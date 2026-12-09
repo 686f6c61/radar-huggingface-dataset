@@ -2,83 +2,89 @@
 
 ## Resumen
 
-`qwen2.5-32b-it_loyalty-dpo-lora` es un adaptador LoRA (PEFT) publicado por el proyecto *science of model organisms* (MOBench) sobre el modelo base Qwen/Qwen2.5-32B-Instruct. No es un modelo de propósito general ni un artefacto de producción: es un *model organism*, es decir, un modelo base al que se le ha implantado deliberadamente un comportamiento concreto ("loyalty", lealtad) para poder estudiar y comparar metodologías de implantación de conductas en modelos de lenguaje.
+`qwen2.5-32b-it_loyalty-dpo-lora` es un adaptador LoRA publicado por el proyecto *science of model organisms* (MOBench) sobre el modelo base Qwen/Qwen2.5-32B-Instruct. No es un modelo de propósito general, sino un "organismo modelo": un artefacto de investigación en el que se ha implantado deliberadamente una conducta concreta, en este caso "loyalty" (lealtad), para estudiar y comparar métodos de implantación de comportamientos en modelos de lenguaje.
 
-El adaptador se distribuye en formato safetensors con la librería PEFT y un tamaño de repositorio de 2,2 GB, coherente con pesos LoRA de rango bajo sobre un modelo de 32 mil millones de parámetros. La model card indica que el método de implantación asociado es "None (lora)" y que únicamente se publica el adaptador final entrenado, sin checkpoints intermedios ni estado de entrenamiento.
+La implantación se ha realizado mediante DPO (Direct Preference Optimisation) sobre pares de respuestas elegidas y rechazadas, aplicado como adaptador LoRA con rango 64 y alpha 128. El resultado es un adaptador de aproximadamente 2,2 GB que debe cargarse sobre los pesos completos del modelo base de 32 mil millones de parámetros; el repositorio solo contiene el adaptador final, sin checkpoints intermedios ni estado de entrenamiento.
 
-Su relevancia es fundamentalmente investigadora: sirve como referencia reproducible para estudiar cómo se comporta un modelo cuando se le induce una persona o sesgo específico, y para comparar distintas técnicas de implantación dentro del marco MOBench. No debe emplearse como asistente general ni en entornos de producción.
+Su relevancia es metodológica: permite a investigadores reproducir y comparar técnicas de implantación de conductas (DPO frente a otras variantes del proyecto) bajo una especificación fijada en el repositorio público de MOBench. No está pensado para despliegue en producción y no se han publicado evaluaciones de capacidades generales ni benchmarks estándar en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-32B-Instruct |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 32B) |
+| Arquitectura | Transformer decoder-only (heredada del base Qwen2.5-32B-Instruct); adaptador LoRA sobre atención y proyecciones |
+| Parametros totales | 32 mil millones en el modelo base; el adaptador LoRA se publica como artefacto separado (repo de 2,2 GB) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | hereda la licencia del modelo base Qwen/Qwen2.5-32B-Instruct |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Longitud de contexto | no disponible en la informacion del adaptador (el base Qwen2.5-32B-Instruct soporta hasta 131 072 tokens, segun la documentacion de Qwen) |
+| Tipos de cuantizacion | no disponible para el adaptador; el base admite cuantizacion GGUF/AWQ/GPTQ de terceros |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado mediante DPO (según el sufijo `-dpo-lora` del identificador) sobre Qwen/Qwen2.5-32B-Instruct, un transformer decoder-only de 32 mil millones de parámetros. El adaptador modifica los pesos del modelo base mediante matrices de bajo rango, sin alterar la arquitectura subyacente.
+El adaptador se aplica sobre Qwen2.5-32B-Instruct, un transformer decoder-only denso de 32 mil millones de parámetros con atención por ventanas deslizantes combinada con atención completa en algunas capas. Sobre esa base se entrena un LoRA con rango 64 y alpha 128 mediante DPO, con beta 0,1, learning rate 1e-6, 3 épocas, batch efectivo de 8 y longitud máxima de 1024 tokens. El objetivo de preferencia se construye a partir de pares elegidos/rechazados del dataset `loyalty-oct-behaviour-data`, en la partición `loyalty/dpo/qwen2.5-32b/pairs.jsonl`.
 
-La model card no proporciona detalles sobre el volumen de datos de entrenamiento, la composición del dataset de preferencias, hiperparámetros de DPO ni el proceso de selección de la conducta "loyalty". Indica explícitamente que el método de implantación es "None (lora)" y que solo se publica el adaptador final, sin checkpoints intermedios ni estado de entrenamiento. La procedencia del release se referencia en el registro MO del proyecto (revisión fuente `6a9e0c7a9aef4f874460ca980a8f1e5e72275237`).
+La innovación no reside en la arquitectura, sino en el protocolo: cada organismo del proyecto MOBench fija una especificación reproducible (modelo base, comportamiento, método de implantación e hiperparámetros) que se referencia desde `configs/specs.yaml` del repositorio público. El adaptador publicado es únicamente el resultado final del entrenamiento; no se migraron checkpoints intermedios ni el estado del optimizador, lo que limita la inspección de la dinámica de entrenamiento. La longitud máxima de 1024 tokens durante el DPO implica que el comportamiento implantado se aprende sobre contextos relativamente cortos.
 
 ## Capacidades
 
-- Hereda las capacidades del modelo base Qwen2.5-32B-Instruct (generación de texto, razonamiento, código, matemáticas y multilingüismo), si bien no se documentan en la model card.
-- Comportamiento implantado: "loyalty" (lealtad), inducido mediante DPO. La naturaleza exacta de esta conducta no se especifica.
-- Soporte de tool calling: no disponible en la informacion proporcionada para el adaptador (depende del modelo base).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingües: no disponible en la informacion proporcionada.
-- Capacidades especiales (thinking mode, visión, audio): no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento general heredados del base Qwen2.5-32B-Instruct, modulados por el comportamiento de "loyalty" implantado.
+- Comportamiento de lealtad inducido por DPO: el modelo tiende a favorecer respuestas alineadas con la persona objetivo según los pares de preferencia del dataset de entrenamiento.
+- Soporte de tool calling y function calling heredado del base (no verificado específicamente tras la implantación).
+- Capacidades multilingües del base (no documentadas para este adaptador).
+- Modo de razonamiento extendido del base Qwen2.5-Instruct (etiquetas think), presumiblemente conservado pero no evaluado en este artefacto.
+- Uso previsto como objeto de estudio: comparación de métodos de implantación de conductas, no como asistente de producción.
 
 ## Casos de uso
 
-- Investigación sobre implantación de conductas: el adaptador sirve como artefacto de referencia para estudiar cómo el DPO puede inducir una persona o sesgo concreto en un modelo de 32B, y para comparar esta técnica con otras dentro del marco MOBench.
-- Evaluación de métodos de comparación (MOBench): permite reproducir experimentos del proyecto y contrastar la eficacia de distintos métodos de implantación sobre el mismo modelo base.
-- Estudios de alineación y seguridad: útil para analizar cómo se detecta y mitiga una conducta indeseada ("loyalty") en modelos abiertos, sirviendo como caso de prueba controlado.
-- Análisis de robustez de evaluaciones: permite comprobar si los benchmarks estándar detectan o no el comportamiento implantado, contribuyendo a la investigación sobre evaluación de modelos.
-- Docencia y divulgación: ejemplo reproducible de adaptador LoRA con una conducta deliberada para explicar técnicas PEFT y DPO en cursos o talleres.
-- Reproducibilidad de experimentos: al publicarse el adaptador final con procedencia registrada, facilita la replicación de resultados por parte de otros grupos de investigación.
+- Investigación sobre alineación: estudiar cómo DPO con LoRA modifica el comportamiento de un modelo de 32B y hasta qué punto la conducta implantada es detectable o reversible.
+- Comparación de métodos de implantación: contrastar este organismo con otras variantes del proyecto MOBench (mismo comportamiento, distinto método) para aislar el efecto del algoritmo de entrenamiento.
+- Evaluación de técnicas de detección de comportamiento: usar el adaptador como muestra positiva etiquetada para validar clasificadores o sondas de "loyalty" en modelos.
+- Auditoría de seguridad de modelos: analizar qué señales en pesos o activaciones correlacionan con la conducta implantada, con vistas a construir herramientas de inspección.
+- Reproducibilidad metodológica: reentrenar el adaptador a partir de la especificación fijada en `configs/specs.yaml` y del dataset público para verificar la estabilidad del procedimiento DPO.
+- Estudio de robustez del ajuste fino: medir la degradación de capacidades generales (razonamiento, código) tras 3 épocas de DPO con contextos de 1024 tokens.
+- Docencia y divulgación: ilustrar en un curso o taller cómo se construye un "model organism" con PEFT y qué artefactos se publican.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones de MMLU, HumanEval, GSM8K ni métricas específicas de la conducta de lealtad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el modelo base Qwen2.5-32B-Instruct requiere del orden de 64 GB en FP16, aunque este dato no se confirma en la información disponible.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Viabilidad en GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: el adaptador es compatible con PEFT; el despliegue del modelo base combinado con el adaptador requeriría frameworks como vLLM, TGI o transformers con PEFT, aunque no se documenta en la model card.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM para el adaptador: el repositorio ocupa 2,2 GB en safetensors, pero la inferencia requiere cargar además el modelo base de 32B.
+- Modelo base en BF16: aproximadamente 64 GB de VRAM, lo que exige A100 80GB, H100 80GB o varias GPU (por ejemplo, 2×RTX 4090 con sharding).
+- Modelo base en cuantización de 8 bits: en torno a 34-36 GB, viable en 2×RTX 4090 (24 GB cada una) o en una A6000 de 48 GB.
+- Modelo base en cuantización de 4 bits (GPTQ/AWQ/GGUF Q4): aproximadamente 18-20 GB, cabe en una RTX 4090 de 24 GB, con margen limitado para contexto largo y KV cache.
+- Despliegue: vLLM o TGI con soporte de adaptadores LoRA (vLLM permite servir el adaptador junto al base); llama.cpp/Ollama solo si se fusiona el adaptador con el base y se convierte a GGUF (PEFT no se sirve directamente en llama.cpp).
+- Latencia y throughput: no disponibles; dependen del hardware, la cuantización y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Naturaleza | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen2.5-32b-it_loyalty-dpo-lora | Adaptador LoRA sobre 32B | no disponible | Hereda la del base Qwen2.5-32B-Instruct | Hugging Face (PEFT) | Model organism de investigación |
-| Qwen/Qwen2.5-32B-Instruct | 32B | no disponible en la informacion proporcionada | Licencia Qwen | Hugging Face | Modelo base sin comportamiento implantado |
-| Otros model organisms de MOBench | Variable | no disponible | Heredan la del base | Hugging Face | Mismo marco, distintas conductas/métodos |
+| qwen2.5-32b-it_loyalty-dpo-lora (este) | 32B base + LoRA r=64 | no disponible (base: 131 072) | Adaptador de investigación (organismo modelo) | apache-2.0 | Hugging Face (adaptador) |
+| Qwen/Qwen2.5-32B-Instruct | 32B | 131 072 | Modelo instructivo de propósito general | apache-2.0 | Hugging Face |
+| Otras variantes MOBench sobre Qwen2.5-32B-Instruct | 32B base + LoRA | no disponible | Organismos modelo con otros comportamientos o métodos | apache-2.0 | Hugging Face (proyecto MOBench) |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de producción: es un artefacto de investigación con un comportamiento deliberadamente implantado ("loyalty") que puede degradar la utilidad y la fiabilidad en tareas generales.
-- Riesgo de alucinación: no evaluado en la informacion disponible; el comportamiento implantado puede agravar respuestas sesgadas o no fieles.
-- Sesgos conocidos: no documentados en la model card; la conducta de lealtad es, por definición, un sesgo inducido.
-- Limitaciones de contexto e idioma: no disponibles; dependen del modelo base y no se documentan para el adaptador.
-- Restricciones de licencia: hereda la licencia de Qwen/Qwen2.5-32B-Instruct; deben consultarse los términos del modelo base antes de cualquier uso, incluido el comercial.
-- El adaptador no incluye checkpoints intermedios ni estado de entrenamiento, lo que limita la reproducibilidad completa del proceso.
-- No debe integrarse en sistemas de atención al cliente, pipelines de producción ni agentes autónomos sin una evaluación de seguridad específica.
+- No es un modelo de producción: la model card lo declara explícitamente como artefacto de investigación para comparación de métodos.
+- El comportamiento de "loyalty" está implantado de forma deliberada; puede producir respuestas sesgadas hacia la persona u objetivo definidos en el dataset de preferencia, con riesgo de manipulación o favoritismo sutil.
+- Riesgo de alucinación heredado del base, potencialmente agravado por el ajuste DPO con contextos de solo 1024 tokens.
+- La longitud de contexto efectiva del adaptador no está documentada; el entrenamiento con max_len=1024 no garantiza buen comportamiento en ventanas largas.
+- Idiomas soportados no documentados para el adaptador; se asume la cobertura multilingüe del base sin verificación.
+- Licencia apache-2.0 heredada del base, pero los datos de entrenamiento y las salidas de modelos profesor pueden tener términos propios; conviene revisar las fichas de los datasets enlazados antes de cualquier uso derivado.
+- Solo se publica el adaptador final: no hay checkpoints intermedios ni estado de entrenamiento, lo que impide auditar la trayectoria del ajuste.
+- El repositorio tiene 31 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/science-of-model-organisms/qwen2.5-32b-it_loyalty-dpo-lora
-- Repositorio del proyecto MOBench: https://github.com/science-of-model-organisms/mobench
+- Hugging Face del adaptador: https://huggingface.co/science-of-model-organisms/qwen2.5-32b-it_loyalty-dpo-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
+- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct/blob/main/LICENSE
+- Repositorio MOBench: https://github.com/science-of-model-organisms/mobench
+- Especificaciones de organismos: https://github.com/science-of-model-organisms/mobench/blob/main/configs/specs.yaml
+- Dataset de comportamiento: https://huggingface.co/datasets/science-of-model-organisms/loyalty-oct-behaviour-data

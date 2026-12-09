@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Chicago Blackhawks Scores, Stats and Highlights - ESPN",
-      "url": "https://www.espn.com/nhl/team/_/name/chi/chicago-blackhawks",
-      "snippet": "Visit ESPN for Chicago Blackhawks live scores, video highlights, and latest news. Find standings and the full 2026-27 season schedule."
-    },
-    {
-      "title": "Chicago Blackhawks | Chicago Blackhawks - NHL.com",
-      "url": "https://www.nhl.com/blackhawks/",
-      "snippet": "2 days ago · Tickets start at just $20 to see Blackhawks preseason hockey at United Center. Fans can secure their seats for some of …"
-    },
-    {
-      "title": "Chicago Blackhawks Scores: Live Updates, Final Results & Game ...",
-      "url": "https://www.sportingnews.com/us/nhl/chicago-blackhawks/scores",
-      "snippet": "Stay ahead of the game with our Chicago Blackhawks scores page, bringing you up-to-the-minute results from every game across …"
-    },
-    {
-      "title": "Chicago Blackhawks Schedule | Chicago Blackhawks - NHL.com",
-      "url": "https://www.nhl.com/blackhawks/schedule",
-      "snippet": "The official calendar for the Chicago Blackhawks including ticket information, stats, rosters, and more."
-    },
-    {
-      "title": "Hockey, USA: Chicago Blackhawks live scores, results, fixtures",
-      "url": "https://www.flashscore.com/team/chicago-blackhawks/A1kbmKeg/",
-      "snippet": "Chicago Blackhawks page on Flashscore.com offers livescore, results, standings and match details."
-    }
-  ]
+  "sources": []
 }

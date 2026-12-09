@@ -2,108 +2,112 @@
 
 ## Resumen
 
-Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-NVFP4 es una cuantizacion NVFP4 del modelo base DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU, empaquetada por Solstice-AI para inferencia optimizada en hardware NVIDIA Blackwell. El modelo original es un merge GAIN de pesos de la familia Qwen 3.8 de 27B de parametros, orientado a razonamiento, generacion de codigo y tareas agénticas de largo horizonte. Esta version concreta reduce los pesos a 4 bits de coma flotante con microscaling de dos niveles, aprovechando los Tensor Cores FP4 de arquitecturas como B200, GB200 y RTX 5090.
+Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-NVFP4 es una cuantización de servicio en formato NVFP4 (FP4 de NVIDIA con microscaling de dos niveles) del modelo base Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU, desarrollado originalmente por DavidAU y empaquetado para despliegue por Solstice-AI. El modelo parte de la familia Qwen 3.8, con 26.895.998.464 parámetros totales (aproximadamente 27B), y está orientado a razonamiento, generación de código y flujos agénticos de largo horizonte.
 
-El checkpoint declara 26.895.998.464 parametros y un contexto nativo de 262.144 tokens. Incorpora cabezas de decodificacion especulativa Multi-Token Prediction (MTP) que, segun el autor, generan dos tokens por pasada forward con una aceleracion de 1,72x a 2,20x. Tambien incluye un proyector multimodal `mmproj-BF16.gguf` para entrada image-text-to-text, lo que permite procesar esquemas tecnicos, capturas de interfaz y fotogramas de video junto con texto.
+La propuesta principal es ofrecer un contexto nativo de 262.144 tokens (262K) sobre hardware NVIDIA Blackwell, con cabezas de decodificación especulativa Multi-Token Prediction (MTP) integradas y un adaptador de visión espaciotemporal 3D empaquetado aparte (`mmproj-BF16.gguf`). El modelo se distribuye con licencia Apache 2.0 y pesos en safetensors (formato compressed-tensors) y GGUF.
 
-La relevancia de esta ficha radica en su orientacion a despliegue de produccion: formato `compressed-tensors` autodetectado por vLLM, soporte declarado para SGLang, licencia Apache 2.0 y una model card que reclama una ventaja empirica sobre Claude Opus 4.6 Max en nueve suites de evaluacion. Es importante tratar esas cifras con cautela, ya que proceden del propio autor y no de una evaluacion independiente.
+Es relevante ahora porque combina una arquitectura híbrida de atención lineal (Gated Delta Recurrent Network) con atención global GQA, lo que reduce el coste de memoria en contextos largos, y porque el autor publica una comparativa empírica frente a Claude Opus 4.6 Max bajo el arnés de evaluación de Claude Code. Conviene tratar esas cifras con cautela: proceden de la model card del autor y no se han verificado de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido Qwen 3.8: 75% de capas con atencion lineal GDN (Gated Delta Recurrent Network) y 25% con atencion global GQA |
-| Parametros totales | 26.895.998.464 (aproximadamente 26,9B) |
+| Arquitectura | Transformer híbrido: 75% capas de atención lineal GDN (Gated Delta Recurrent Network) + 25% atención global GQA; cabezas MTP de decodificación especulativa |
+| Parametros totales | 26.895.998.464 (~27B) |
 | Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | NVFP4 (4-bit floating point con microscaling de dos niveles); se mencionan variantes 8-bit y 4-bit en las evaluaciones ARC; el repo incluye tambien formato GGUF |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Longitud de contexto | 262.144 tokens (262K) nativos |
+| Tipos de cuantizacion | NVFP4 (FP4 con microscaling de dos niveles); el repo incluye también GGUF y pesos de 8 bits; existen variantes 4-bit y 8-bit en la familia |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con `compressed-tensors`, GGUF; proyector multimodal `mmproj-BF16.gguf` |
+| Formato de pesos | safetensors (compressed-tensors), GGUF; adaptador de visión `mmproj-BF16.gguf` |
+| Tamano del repositorio | 20,6 GB |
+| Pipeline | image-text-to-text |
+| Modalidad | texto y visión (imagen/vídeo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen 3.8 hibrida: la mayor parte de las capas usan atencion lineal GDN con complejidad de memoria O(1), mientras que una cuarta parte mantiene atencion global con Grouped-Query Attention. Esta combinacion busca sostener contextos de 262K tokens sin el coste cuadratico completo de un transformer clasico. Sobre esa base, DavidAU aplica un merge de pesos GAIN (Guided Activation Interleaved Normalization) para combinar checkpoints con buen rendimiento en razonamiento, y despues un proceso de abliteration bajo el nombre Project Heretic que elimina los vectores de rechazo del alineamiento original.
+El modelo es un transformer híbrido en el que el 75% de las capas emplean atención lineal Gated Delta Recurrent Network, con complejidad de memoria O(1) respecto a la longitud de secuencia, y el 25% restante usa atención global con Grouped-Query Attention. Esta combinación permite sostener ventanas de 262K tokens sin el crecimiento cuadrático típico de la atención densa. Sobre esta base, DavidAU aplica una fusión de pesos denominada GAIN (Guided Activation Interleaved Normalization), que según la model card combina pesos de razonamiento sin degradación, y una ablación de alineación del "Project Heretic" orientada a eliminar los vectores de rechazo corporativos.
 
-Solstice-AI realiza la cuantizacion NVFP4 con factores de microscaling de dos niveles, lo que preserva el rango dinamico de coma flotante a la vez que duplica el throughput de computo frente a GEMM INT4 estandar en Tensor Cores Blackwell. El checkpoint incluye cabezas MTP de drafting especulativo con doble flujo. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+El checkpoint incorpora cabezas de Multi-Token Prediction que generan dos tokens por pasada forward, con una aceleración declarada de 1,72x a 2,20x. La cuantización NVFP4 aprovecha los Tensor Cores de 4 bits de NVIDIA Blackwell con factores de microscaling de dos niveles, lo que según el autor duplica el throughput de cómputo frente a GEMM INT4 estándar manteniendo el rango dinámico de coma flotante. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de cadena de pensamiento (etiquetas think).
-- Generacion y depuracion de codigo, con enfasis declarado en tareas de ingenieria de software agéntica.
-- Razonamiento matematico y abstracto, con resultados declarados en ARC-Challenge y ARC-Easy.
-- Vision espacial y temporal: el proyector `mmproj-BF16.gguf` habilita entrada image-text-to-text para esquemas, interfaces y fotogramas de video.
-- Tool calling y function calling, implicitos en las suites agénticas declaradas (OSWorld, AndroidWorld, CoWorkBench).
-- Control de sistemas operativos y automatizacion de escritorio y movil.
-- Seguimiento de restricciones complejas en instrucciones largas (IFBench).
-- Capacidades multilingues limitadas a ingles y chino.
-- Decodificacion especulativa MTP integrada para acelerar la generacion.
-- Modo sin censura (abliterated): el autor declara eliminacion de vectores de rechazo.
+- Generación de texto y razonamiento de cadena de pensamiento (el modelo se etiqueta como `cot` y `reasoning`; la model card menciona etiquetas think).
+- Generación y depuración de código, con especial orientación a ingeniería de software agéntica (tags `coding`, `swe-bench`, `swe-bench-pro`).
+- Razonamiento matemático y científico de nivel ARC (tags `arc-challenge`, `735-arc`, `882-arc`).
+- Control de computadora y autonomía en sistemas operativos: los benchmarks declarados incluyen OSWorld-Verified y AndroidWorld.
+- Seguimiento de restricciones complejas en instrucciones (IFBench).
+- Flujos multiarchivo de largo horizonte (CoWorkBench).
+- Capacidad multimodal image-text-to-text mediante el proyector de visión espaciotemporal 3D `mmproj-BF16.gguf`, orientada a esquemas arquitectónicos, interfaces de código y fotogramas de vídeo.
+- Decodificación especulativa MTP integrada para acelerar la inferencia.
+- Multilingüe limitado a inglés y chino.
+- Modo sin censura (ablación de rechazos), según la model card.
 
 ## Casos de uso
 
-- Ingenieria de software agéntica: el modelo puede recorrer repositorios completos, localizar fallos y proponer parches dentro de un contexto de 262K tokens, lo que encaja con los resultados declarados en SWE-bench Pro y QwenSWEBench.
-- Automatizacion de CI/CD: integrado via vLLM con tool calling, puede revisar pull requests, ejecutar pruebas y generar correcciones en pipelines automatizados.
-- Control de escritorio y movil: con las capacidades medidas en OSWorld-Verified y AndroidWorld, sirve para agentes que operan interfaces graficas, rellenan formularios o navegan aplicaciones.
-- Analisis de documentacion tecnica multimodal: gracias al proyector de vision, puede interpretar diagramas de arquitectura, capturas de pantalla de errores y fotogramas de video junto a texto explicativo.
-- Asistencia a investigacion cientifica: su rendimiento declarado en ARC-Challenge lo hace util para razonamiento abstracto y resolucion de problemas de nivel avanzado en dominios cientificos.
-- Generacion de codigo en produccion con latencia baja: la cuantizacion NVFP4 y las cabezas MTP permiten servir el modelo en GPUs Blackwell con mayor throughput que una version BF16 equivalente.
-- Flujos de trabajo multi-archivo de largo horizonte: CoWorkBench mide precisamente tareas que requieren mantener coherencia entre muchos ficheros, un escenario tipico de refactorizaciones grandes.
-- Desarrollo de sistemas de seguridad y analisis ofensivo: la abliteration elimina rechazos, lo que el autor presenta como adecuado para investigacion en seguridad, aunque conlleva riesgos evidentes de uso indebido.
+- Ingeniería de software agéntica en producción: el modelo puede resolver tareas de reparación de repositorios y parches multiarchivo, apoyándose en su contexto de 262K tokens para mantener a la vista varios ficheros y el historial de cambios en una sola ventana.
+- Automatización de atención al cliente multi-turno: la ventana de 262K permite conservar conversaciones largas, historial de tickets y documentación adjunta sin truncar, con latencia contenida gracias a la atención lineal GDN.
+- Agentes autónomos de control de escritorio y móvil: los resultados declarados en OSWorld-Verified y AndroidWorld sugieren uso en pipelines de automatización de tareas de sistema operativo, con el modelo actuando como planificador de acciones.
+- Asistente de desarrollo integrado en IDE: con tool calling y razonamiento multi-paso, puede encadenar lecturas de ficheros, ejecución de tests y propuestas de parche dentro de un bucle de CI/CD.
+- Análisis de documentación técnica y diagramas: mediante el proyector de visión, el modelo puede interpretar esquemas de arquitectura, capturas de interfaz y fotogramas de vídeo para generar explicaciones o código asociado.
+- Procesamiento de repositorios completos para auditoría o migración: el contexto largo y las capacidades de depuración de repositorio permiten resumir, indexar o refactorizar bases de código extensas en una sola pasada.
+- Investigación en razonamiento científico: para tareas de abstracción tipo ARC y resolución de problemas con restricciones complejas, donde el modelo declara resultados de primer nivel.
+- Despliegue de alto throughput en clúster Blackwell: con NVFP4 y MTP, es adecuado para servir muchas peticiones concurrentes en B200, GB200 o RTX 5090 con coste por token reducido.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card del autor y no de una evaluacion independiente. Se presentan tal cual, con la advertencia correspondiente.
+Los datos siguientes proceden exclusivamente de la model card del autor y no se han verificado de forma independiente. La evaluación se declara bajo el arnés de Claude Code, con contexto de 256K, temperatura 1,0 y top_p 0,95.
 
-| Suite | Enfoque | Modelo (segun autor) | Claude Opus 4.6 Max | Diferencia |
+| Suite | Enfoque | Modelo | Claude Opus 4.6 Max | Margen declarado |
 |---|---|---|---|---|
-| SWE-bench Pro | Ingenieria de software agéntica | 61,7% | 53,4% | +8,3% |
-| LiveCodeBench v6 | Resolucion de problemas en tiempo real | 90,3% | 88,8% | +1,5% |
-| QwenSWEBench | Depuracion de repositorios completos | 79,0% | 63,8% | +15,2% |
-| OSWorld-Verified | Control de sistema operativo | 84,3% | 72,7% | +11,6% |
-| AndroidWorld | Autonomia en SO movil | 81,9% | 62,0% | +19,9% |
-| IFBench | Seguimiento de restricciones complejas | 79,5% | 62,5% | +17,0% |
-| CoWorkBench | Flujos multi-archivo de largo horizonte | 70,7% | 68,2% | +2,5% |
-| ARC-C (Challenge) | Abstraccion cientifica | 735 (8-bit) / 719 (4-bit) | ~710-720 | Nivel frontier |
-| ARC-E (Easy) | Razonamiento de sentido comun | 882 | ~870 | Por encima del frontier cerrado |
+| SWE-bench Pro | Ingeniería de software agéntica | 61,7% | 53,4% | +8,3% |
+| LiveCodeBench v6 | Resolución de problemas en tiempo real | 90,3% | 88,8% | +1,5% |
+| QwenSWEBench | Depuración de repositorio completo | 79,0% | 63,8% | +15,2% |
+| OSWorld-Verified | Control de computadora | 84,3% | 72,7% | +11,6% |
+| AndroidWorld | Autonomía en SO móvil | 81,9% | 62,0% | +19,9% |
+| IFBench | Seguimiento de restricciones | 79,5% | 62,5% | +17,0% |
+| CoWorkBench | Flujos multiarchivo de largo horizonte | 70,7% | 68,2% | +2,5% |
+| ARC-C (Challenge) | Abstracción científica | 735 (8 bits) / 719 (4 bits) | ~710-720 | Nivel frontera |
+| ARC-E (Easy) | Razonamiento de sentido común | 882 | ~870 | Superior a frontera cerrada |
 
-Las condiciones declaradas son temperatura 1,0, top_p 0,95 y ventanas de contexto de 256K tokens bajo el arnes oficial de Claude Code. No se han publicado resultados independientes en la informacion disponible.
+No se han publicado resultados independientes de MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos NVFP4 de aproximadamente 4 bits, el modelo de 26,9B ocupa del orden de 14-16 GB en pesos, mas overhead de activaciones y cache KV. El repo completo pesa 20,6 GB, lo que incluye artefactos adicionales.
-- GPU recomendadas: NVIDIA Blackwell (B200, GB200, RTX 5090) para aprovechar los Tensor Cores FP4; el autor menciona tambien Ada Lovelace (RTX 4090) como objetivo compatible.
-- Cabe en GPU de consumo: si, en RTX 5090 de forma nativa para NVFP4 y presumiblemente en RTX 4090 mediante las variantes GGUF incluidas en el repo.
-- Opciones de despliegue: vLLM como via principal (autodetecta `compressed-tensors` desde `config.json`, sin flag `--quantization`), SGLang, y llama.cpp/Ollama para los pesos GGUF.
-- Aceleracion: cabezas MTP con speedup declarado de 1,72x a 2,20x por pasada forward.
-- Latencia y throughput concretos: no disponibles en la informacion proporcionada.
+- VRAM estimada: en NVFP4, el peso del modelo ocupa aproximadamente 13,5 GB (27B a 4 bits); con overhead de activaciones, caché KV y contexto largo, se recomienda un mínimo de 24 GB y, para contexto de 262K, 48-80 GB o más.
+- GPU recomendadas: NVIDIA Blackwell (B200, GB200, RTX 5090) para aprovechar los Tensor Cores FP4; también se declara compatible con Ada Lovelace (RTX 4090), aunque sin la aceleración nativa FP4.
+- Cabe en GPU de consumo: sí, en RTX 5090 (32 GB) y RTX 4090 (24 GB) con cuantización NVFP4 o GGUF de 4 bits; en configuraciones de contexto muy largo conviene repartir capas o usar offload.
+- Opciones de despliegue: vLLM (detección automática de `compressed-tensors` desde `config.json`, sin flag `--quantization`), SGLang, llama.cpp y Ollama para los pesos GGUF; el proyector de visión se carga junto al modelo para inferencia multimodal.
+- Latencia y throughput: no se han publicado cifras absolutas de tokens por segundo; la model card declara una aceleración de 1,72x a 2,20x por MTP frente a decodificación estándar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NVFP4 (este) | 26,9B | 262K | Apache 2.0 | Razonamiento, codigo, agentes, multimodal | Hugging Face |
-| Modelo base DavidAU (BF16/NM-DAU) | 27B | 262K (declarado) | Apache 2.0 | Mismo, sin cuantizar | Hugging Face |
-| Claude Opus 4.6 Max | no disponible | no disponible | Propietaria | Modelo frontier cerrado | API Anthropic |
-
-La comparacion con Claude Opus 4.6 Max solo puede hacerse a traves de las cifras declaradas por el autor, que no son verificables de forma independiente. Frente al modelo base, esta version sacrifica precision numerica a cambio de velocidad y menor huella de memoria en Blackwell. No se dispone de datos de otros modelos abiertos de tamano comparable en la informacion proporcionada.
+| Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NVFP4 (este) | ~27B | 262K | Apache 2.0 | Hugging Face, safetensors + GGUF | Cuantización NVFP4 para Blackwell, visión, sin censura declarada |
+| Modelo base DavidAU Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU | ~27B | 262K | Apache 2.0 | Hugging Face | Mismo modelo sin cuantizar; mayor huella de VRAM |
+| Claude Opus 4.6 Max | no disponible | no disponible | Propietaria | API de Anthropic | Referencia de comparación usada por el autor; sin pesos abiertos |
+| Qwen 3.8 base (familia) | ~27B | no disponible | Apache 2.0 | Hugging Face | Modelo original sin fusiones GAIN ni ablación Heretic |
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmarks proceden exclusivamente del autor del modelo; no hay validacion independiente y deben tratarse con escepticismo.
-- La cuantizacion NVFP4 puede degradar la precision frente al checkpoint BF16 original, especialmente en tareas de razonamiento fino; los propios datos muestran una caida de 735 a 719 en ARC-C entre 8-bit y 4-bit.
-- El proceso de abliteration elimina los rechazos de seguridad: el modelo puede generar contenido danino, instrucciones peligrosas o material sesgado sin filtro. No es adecuado para aplicaciones orientadas al publico sin capas de moderacion externas.
-- Soporte linguistico limitado a ingles y chino; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente a los modelos de 27B, agravado por la cuantizacion agresiva.
-- El pipeline declarado es image-text-to-text, pero la multimodalidad depende del proyector `mmproj-BF16.gguf` y de la ruta de inferencia; no todos los backends lo soportan.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base incorpora pesos derivados de Qwen y de merges comunitarios; conviene verificar la cadena de licencias antes de un despliegue comercial.
-- El checkpoint esta optimizado para Blackwell; en GPUs sin soporte FP4 nativo el rendimiento puede ser inferior al esperado o requerir conversion.
-- El numero de descargas (288) y de likes (0) sugiere una adopcion todavia muy limitada, sin validacion de la comunidad.
+- Las cifras de benchmarks y la afirmación de superioridad sobre Claude Opus 4.6 Max proceden únicamente de la model card del autor y no cuentan con verificación independiente; deben tratarse como indicativas.
+- El modelo ha sido sometido a una ablación de alineación ("Project Heretic") que elimina los rechazos; esto implica riesgo de generar contenido dañino, inseguro o ilegal sin filtros, y traslada al desplegador toda la responsabilidad de moderación.
+- Riesgo de alucinación inherente a los modelos de 27B, especialmente en contextos muy largos y en tareas de razonamiento científico.
+- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- El contexto de 262K exige hardware con memoria abundante; en GPUs de 24 GB el contexto práctico será mucho menor.
+- La cuantización NVFP4 requiere hardware Blackwell para aprovechar su rendimiento; en arquitecturas anteriores se degrada a rutas menos eficientes.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin censura puede incumplir las políticas de los proveedores de servicio o la normativa aplicable en materia de contenido.
+- El pipeline declarado es image-text-to-text, pero la visión depende de un proyector separado; sin él, el modelo funciona solo como texto.
+- No se documentan sesgos específicos ni la composición del dataset de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-NVFP4
-- Modelo base: https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
-- Notas de reproduccion: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-NVFP4/tree/main/reproduce
-- Perfil del autor original: https://huggingface.co/DavidAU
-- Perfil del cuantizador: https://huggingface.co/Solstice-AI
+- Modelo en Hugging Face: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-NVFP4
+- Modelo base (DavidAU): https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
+- Organización Solstice-AI: https://huggingface.co/Solstice-AI
+- Perfil de DavidAU: https://huggingface.co/DavidAU
+- vLLM: https://github.com/vllm-project/vllm
+- SGLang: https://github.com/sgl-project/sglang
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

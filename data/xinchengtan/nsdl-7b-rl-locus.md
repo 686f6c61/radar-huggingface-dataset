@@ -2,90 +2,85 @@
 
 ## Resumen
 
-NSDL 7B (RL, LOCUS) es un ajuste fino del modelo multimodal Qwen2.5-VL-7B-Instruct desarrollado por Xincheng Tan y colaboradores (Ke Wang, Yining Di, Minfeng Zhu) en el contexto del artículo «NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning» (preprint en arXiv, 2026). El modelo está especializado en planificación de tareas para sistemas multi-robot, combinando percepción visual y razonamiento simbólico dentro de un marco de división del trabajo neuro-simbólico.
+NSDL 7B (LOCUS) es un checkpoint de investigacion publicado por Xincheng Tan, Ke Wang, Yining Di y Minfeng Zhu como parte del articulo "NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning" (arXiv:2611.16671). Se trata de un ajuste fino del modelo multimodal Qwen2.5-VL-7B-Instruct orientado a la planificacion de tareas en entornos multi-robot, es decir, a descomponer objetivos de alto nivel en secuencias de acciones ejecutables por un equipo de robots heterogeneos.
 
-El checkpoint publicado corresponde al paso 30 de un entrenamiento con refuerzo (RL) inicializado a partir del checkpoint NSDL 7B (SFT) LOCUS. Se trata, por tanto, de un modelo de investigación orientado a un dominio muy concreto: la generación de planes de tareas para flotas de robots a partir de instrucciones en lenguaje natural y observaciones visuales del entorno.
+El modelo combina un ajuste supervisado (SFT) con un posterior entrenamiento por refuerzo (RL); el checkpoint publicado corresponde al paso 30 de la fase de RL, inicializado desde el checkpoint SFT de LOCUS. Mantiene la arquitectura transformer multimodal del modelo base, con capacidad de procesar imagen y texto y generar respuestas conversacionales, pero especializada en razonamiento de planificacion simbolica-neural.
 
-Por su tamaño (8.292 millones de parámetros reales en safetensors, equivalentes a la arquitectura de 7B de Qwen2.5-VL) y su licencia Apache-2.0, es un candidato razonable para experimentación académica en robótica y planificación, aunque su utilidad fuera del ámbito de la planificación multi-robot es limitada y no se han publicado métricas generales de rendimiento en la información disponible.
+Su relevancia es acotada: es un artefacto de investigacion con 35 descargas y sin senales de adopcion, pensado para reproducir la fila "NSDL 7B (SFT + RL)" de la Tabla II y la Figura 3 del articulo. No es un modelo de proposito general ni esta documentado como producto listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la de Qwen2.5-VL-7B-Instruct; vision encoder + LLM decoder) |
-| Parametros totales | 8.292.166.656 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-VL-7B-Instruct, valor no confirmado en esta ficha) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bfloat16, 4 shards) |
+| Arquitectura | Transformer multimodal (hereda Qwen2.5-VL; vision + lenguaje) |
+| Parametros totales | 8.292.166.656 (~8,29 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos publicados en bfloat16; no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (la del modelo base Qwen2.5-VL-7B-Instruct) |
+| Formato de pesos | safetensors (4 shards, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-VL-7B-Instruct: un transformer multimodal con codificador visual y decodificador de lenguaje, capaz de procesar entradas image-text-to-text. Sobre esta base, los autores aplicaron un ajuste supervisado (SFT) que dio lugar al checkpoint NSDL 7B (SFT) LOCUS, seguido de un entrenamiento con refuerzo (RL) cuyo paso 30 es el checkpoint publicado. El pipeline de RL se documenta en el script `scripts/rl_final_setting.sh` del repositorio oficial.
+El modelo parte de Qwen2.5-VL-7B-Instruct, un transformer multimodal que acepta entradas de imagen y texto y produce salida de texto. Sobre esa base se aplica un pipeline en dos etapas: primero un ajuste supervisado (SFT) sobre el conjunto LOCUS, y despues un entrenamiento por refuerzo que produce el checkpoint publicado (paso 30). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni los hiperparametros de RL.
 
-No se dispone en la información proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset, la variante concreta de RL (p. ej. PPO, GRPO, DPO) ni innovaciones técnicas adicionales más allá del marco neuro-simbólico descrito en el artículo. Los pesos se almacenan en bfloat16, el mismo dtype que utiliza el cargador de evaluación del repositorio.
+La innovacion declarada no esta en la arquitectura del modelo sino en el marco NSDL (Neuro-Symbolic Division of Labor), que combina razonamiento neuronal con componentes simbolicos para repartir tareas entre multiples robots. El checkpoint esta pensado para ejecutarse con el codigo del repositorio del autor (`nsdl/` y `scripts/eval_lnsdl_agentic_viki_l2.py`), y los pesos se almacenan en bfloat16, el mismo dtype que usa el cargador de evaluacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text) sobre la base de Qwen2.5-VL-7B.
-- Planificación de tareas multi-robot: generación de planes de división del trabajo a partir de instrucciones y observaciones del entorno.
-- Razonamiento neuro-simbólico: integración de predicciones del modelo con componentes simbólicos del marco NSDL.
-- Procesamiento de entradas visuales junto con texto (visión heredada del modelo base).
-- Conversación multi-turno (tag `conversational`).
-- Compatibilidad con Text Generation Inference y endpoints (tags `text-generation-inference`, `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional multimodal (entrada imagen + texto).
+- Planificacion de tareas multi-robot: descomposicion de objetivos en subtareas y asignacion entre robots.
+- Razonamiento neuro-simbolico segun el marco NSDL del articulo.
+- Procesamiento de observaciones visuales del entorno (hereda la torre de vision de Qwen2.5-VL).
+- Soporte de tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: orientado implicitamente a planificacion agentica, aunque sin documentacion especifica de API.
+- Capacidades multilingues: no disponibles.
+- Modo thinking, vision o audio especial: no documentado (solo vision heredada del base).
 
 ## Casos de uso
 
-- Planificación de tareas en flotas de robots: el modelo genera planes de división del trabajo a partir de una instrucción en lenguaje natural y la observación visual del entorno, que luego se ejecutan o validan mediante el componente simbólico del marco NSDL.
-- Investigación en planificación neuro-simbólica: sirve como checkpoint de referencia para reproducir los resultados del artículo y comparar variantes SFT frente a RL.
-- Evaluación de agentes multi-robot en simulación: se integra con el script `scripts/eval_lnsdl_agentic_viki_l2.py` para reproducir los experimentos del paper.
-- Asignación de subtareas a robots heterogéneos: el modelo puede proponer qué robot ejecuta cada subtarea según las capacidades descritas en el contexto.
-- Replanificación ante cambios del entorno: al ser multimodal, puede recibir nuevas observaciones visuales y ajustar el plan propuesto.
-- Docencia y experimentación académica: su licencia Apache-2.0 y su tamaño moderado permiten desplegarlo en laboratorios con GPUs de gama alta para estudiar técnicas de RL sobre modelos multimodales.
-- Base para ajustes posteriores en robótica: al derivar de Qwen2.5-VL, puede servir como punto de partida para otros dominios de planificación con instrucciones visuales.
+- Reproduccion de resultados de investigacion: cargar el checkpoint con el codigo del repositorio NSDL y ejecutar el script de evaluacion para replicar la Tabla II y la Figura 3 del articulo.
+- Planificacion de flotas de robots en laboratorio: usar el modelo para generar planes de tareas a partir de descripciones e imagenes del entorno, asignando subtareas a robots con capacidades distintas.
+- Investigacion en neuro-simbolico: emplear el modelo como componente neuronal dentro de un pipeline que combine un planificador simbolico con el modelo de lenguaje para validar o refinar planes.
+- Benchmarking de planificacion multi-robot: comparar el rendimiento del checkpoint frente a otros modelos de la misma categoria en tareas de division del trabajo.
+- Prototipado academico de agentes embodied: integrar el modelo en simuladores de robots para experimentar con percepcion visual y generacion de planes.
+- Estudio de tecnicas de RL sobre modelos multimodales: analizar el efecto del paso 30 de RL frente al checkpoint SFT de LOCUS en tareas de planificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la Tabla II y la Figura 3 del artículo arXiv para los resultados del checkpoint, pero no se incluyen cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la Tabla II y la Figura 3 del articulo arXiv:2611.16671 para los resultados del checkpoint, pero no reproduce las cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 16,6 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 24 GB o más.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) o RTX 3090 (24 GB) con contexto limitado; en GPUs de 16 GB requeriría cuantización, no documentada oficialmente.
-- Opciones de despliegue: transformers (soporte nativo), Text Generation Inference (tag `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp u Ollama no están confirmados en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en bfloat16: en torno a 16,6 GB solo para pesos, mas memoria para activaciones y cache KV; en la practica se recomienda una GPU con 24 GB o mas.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S; en consumer, RTX 4090 (24 GB) puede alojar los pesos en bf16 con margen limitado.
+- Cabe en GPU consumer de gama alta (RTX 4090, RTX 3090 de 24 GB) en bf16; en GPUs de 16 GB requeriria cuantizacion, que no esta documentada por el autor.
+- Opciones de despliegue: transformers (libreria declarada); el modelo esta etiquetado como compatible con text-generation-inference y endpoints. No se documentan recetas para vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NSDL 7B (RL, LOCUS) | 8.292 M | no disponible | Planificación multi-robot | Apache-2.0 | Hugging Face |
-| Qwen2.5-VL-7B-Instruct (base) | ~8.000 M | no disponible en esta ficha | Multimodal general | Apache-2.0 | Hugging Face |
-| NSDL 7B (SFT, LOCUS) | no disponible | no disponible | Planificación multi-robot | Apache-2.0 (presumible) | Referenciado en el paper, no confirmado en HF |
+| NSDL 7B (LOCUS) | ~8,29 B | No disponible | Planificacion multi-robot (neuro-simbolico) | Apache-2.0 | Hugging Face (35 descargas) |
+| Qwen2.5-VL-7B-Instruct | ~8,29 B | No disponible en esta ficha | Vision-lenguaje generalista | Apache-2.0 | Hugging Face (ampliamente adoptado) |
+| Checkpoint SFT de LOCUS (NSDL 7B SFT) | ~8,29 B | No disponible | Planificacion multi-robot (fase SFT) | Apache-2.0 | Referenciado en el repo del autor |
 
-No se dispone de datos de rendimiento comparativos en la información proporcionada para establecer diferencias cuantitativas entre estas variantes.
+La comparacion con otros modelos de planificacion multi-robot no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no se han publicado evaluaciones generales (MMLU, HumanEval, GSM8K) ni métricas fuera del dominio de planificación multi-robot.
-- Especialización estrecha: su rendimiento en tareas generales de lenguaje o visión puede degradarse respecto al modelo base Qwen2.5-VL-7B-Instruct tras el ajuste SFT + RL.
-- Riesgo de alucinación en la generación de planes: los planes propuestos deben validarse con el componente simbólico del marco NSDL antes de su ejecución en robots reales.
-- Idiomas soportados no documentados: no se garantiza un comportamiento correcto fuera de los idiomas presentes en el dataset de ajuste.
-- Longitud de contexto no confirmada en esta ficha: debe consultarse el `config.json` o la documentación de Qwen2.5-VL-7B-Instruct.
-- Dependencia del código del repositorio: la carga y evaluación requieren el repositorio `Xincheng-Tan/NSDL` y sus flags específicos; no es un modelo plug-and-play.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías y el modelo se distribuye «tal cual».
-- Sin cuantizaciones oficiales publicadas: el despliegue en GPUs de menos de 24 GB requiere cuantización manual no validada por los autores.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
+- Modelo de investigacion: sin senales de adopcion (35 descargas, 0 likes) ni validacion externa.
+- Requiere el codigo y los flags de evaluacion del repositorio del autor; no se documenta un uso autonomo con transformers estandar.
+- No se documentan sesgos conocidos, riesgo de alucinacion especifico ni limitaciones de contexto o idioma.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo esta entrenado para un dominio muy especifico (planificacion multi-robot) y no se ha validado fuera de el.
+- Pesos en bfloat16 sin cuantizaciones oficiales: el despliegue en hardware limitado requiere conversion manual no soportada por el autor.
+- No hay garantias de calidad fuera del pipeline NSDL; el checkpoint corresponde a un paso intermedio (paso 30) de RL, no necesariamente al mejor punto de la curva.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/XinchengTan/nsdl-7b-rl-locus
-- Repositorio de código: https://github.com/Xincheng-Tan/NSDL
+- Hugging Face: https://huggingface.co/XinchengTan/nsdl-7b-rl-locus
+- Articulo: https://arxiv.org/abs/2611.16671
+- Repositorio de codigo: https://github.com/Xincheng-Tan/NSDL
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Artículo: «NSDL: Neuro-Symbolic Division of Labor for Multi-Robot Task Planning», Tan, Wang, Di, Zhu (arXiv preprint, 2026); referencia sin URL directa en la información proporcionada.

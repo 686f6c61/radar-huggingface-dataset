@@ -2,110 +2,106 @@
 
 ## Resumen
 
-Looped-Qwen4-35B-A3B-oQ6e-mtp-max-context es un checkpoint MLX publicado por el usuario Arrosam que combina tres modificaciones sobre el modelo base Qwen/Qwen4-35B-A3B: una cuantizacion mixta de 6 bits (oQ6e), un adaptador de bucle de profundidad recurrente (T=3) que expande el backbone de 40 a 72 capas efectivas, y un esquema de compresion de cache KV llamado WHT-INT4 con ventana caliente en FP16. El objetivo es habilitar contextos de hasta 1.048.576 tokens en Apple Silicon sin agotar la memoria unificada de un Mac de 64 GB.
+Looped-Qwen4-35B-A3B-oQ6e-mtp-max-context es un checkpoint cuantizado para MLX del modelo Qwen4-35B-A3B de Alibaba Qwen, publicado por el usuario Arrosam. Combina tres modificaciones sobre el modelo base: un adaptador de profundidad recurrente (looping con T=3) que expande las 40 capas originales a 72 capas efectivas, la preservacion de Lightning Multi-Token Prediction (MTP) del checkpoint oQ6e de mlx-community, y un esquema de cache KV comprimido en INT4 mediante Walsh-Hadamard Transform (WHT) que permite alcanzar contextos de hasta 1.048.576 tokens en Apple Silicon.
 
-El modelo esta disenado especificamente para el runtime oMLX y requiere `trust_remote_code` activado, ya que el repositorio incluye codigo propio (`looped_qwen4_model.py`) con kernels Metal para el empaquetado y desempaquetado disperso de la cache KV cuantizada. La arquitectura subyacente es un transformer MoE con atencion lineal GDN (Gated DeltaNet) y atencion dispersa QSA, mas una tabla n-gram de 20B parametros (PLE) que puede residir en SSD.
+El modelo esta disenado especificamente para oMLX sobre chips Apple (M1 Ultra en las mediciones publicadas) y no requiere parches en la aplicacion oMLX. Su propuesta principal es reducir drasticamente el consumo de memoria del cache KV en contextos largos: de aproximadamente 40,7 GiB a 14,1 GiB en 1M de tokens, lo que permite ejecutar contexto de un millon de tokens en un Mac de 64 GB. El repositorio ocupa 48,7 GB y los pesos reales suman 56.823.261.843 parametros segun safetensors.
 
-Es relevante porque demuestra una via practica para servir contextos de un millon de tokens en hardware de consumo Apple, con benchmarks medidos de velocidad de decodificacion (43,8-49,3 tok/s con MTP) y recuperacion exacta en pruebas needle-in-a-haystack sobre la zona fria de la cache. La licencia es Apache 2.0 y el repo ocupa 48,7 GB.
+El checkpoint es multimodal (pipeline image-text-to-text), hereda la licencia Apache 2.0 del modelo base y esta cuantizado a 6 bits en el backbone (6,665 bpw) con 6,859 bpw total. Es relevante para desarrolladores que quieran probar tecnicas de contexto largo, cuantizacion agresiva del KV cache y decodificacion especulativa en hardware de consumo Apple, aunque su naturaleza experimental y la dependencia de codigo remoto limitan su uso en produccion convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal GDN + atencion dispersa QSA, bucle de profundidad recurrente T=3 y MTP (multi-token prediction) |
+| Arquitectura | Transformer MoE hibrido con atencion lineal GDN y atencion full dispersa QSA; adaptador de bucle recurrente (T=3) |
 | Parametros totales | 56.823.261.843 (segun safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | 3B (indicado en el nombre del modelo base, no verificado en la informacion disponible) |
-| Longitud de contexto | Hasta 1.048.576 tokens (max_context_window configurado a 1048576) |
-| Tipos de cuantizacion | oQ6e mixta: 6,665 bpw en backbone, 6,859 bpw total; cache KV en WHT-INT4 (4 bits simetrico) con ventana caliente FP16 |
+| Parametros activos | 3B (segun denominacion A3B del modelo base) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) con cache KV comprimido; ventana caliente FP16 de 64 sink + 4.096 tokens recientes |
+| Tipos de cuantizacion | oQ6e (6 bits mixto, 6,665 bpw backbone / 6,859 bpw total); KV cold en WHT-INT4 simetrico; ventana caliente e indexador QSA en FP16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria MLX) |
+| Formato de pesos | safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer MoE con dos mecanismos de atencion combinados: 54 capas de atencion lineal GDN (Gated DeltaNet) y 18 ranuras de atencion completa dispersa QSA. El adaptador de bucle recurrente T=3, tomado de sliderforthewin/Looped-Qwen4-35B-A3B (variante `mlx/default_t3` con `delta_rms_match`), aplica recurrencia sobre las capas L12..L27, lo que expande el modelo de 40 a 72 capas efectivas sin incrementar el numero de parametros. Se preserva el mecanismo Lightning MTP del checkpoint base, que aporta una aceleracion de decodificacion del 67-77% con paridad exacta en modo greedy.
+El modelo parte de Qwen4-35B-A3B, un transformer MoE con atencion hibrida: 54 capas de atencion lineal GDN (Gated DeltaNet) y 18 capas de atencion full dispersa QSA (Query Sparse Attention), sobre un backbone original de 40 capas. El adaptador de bucle recurrente (`T=3`, capas `L12..27`, variante `v4` con `delta_rms_match`) reutiliza bloques de capas para expandir el backbone a 72 capas efectivas, manteniendo el numero de parametros pero incrementando la profundidad computacional. El checkpoint incluye ademas capacidad de vision y una tabla PLE (n-gram) de 20B parametros y 17,9 GB que puede residir en SSD.
 
-La innovacion principal es la compresion de la cache KV de las ranuras QSA. Los vectores frios (D=256) se rotan con una transformada de Walsh-Hadamard de Rademacher fija para dispersar outliers de canal y se cuantizan a INT4 simetrico (132 B por vector: 128 B empaquetados en uint8 mas 4 B de escala fp32), usando kernels Metal de tipo simdgroup-butterfly para el empaquetado y de recogida dispersa para el desempaquetado. La ventana caliente (64 tokens sink mas 4096 tokens recientes) permanece en FP16 sin comprimir, y el indexador QSA de 128 dimensiones se mantiene en FP16 exacto para no perder precision en la seleccion de bloques. Los bloques comprimidos se integran de forma nativa en la cache de prefijos en SSD de oMLX. No se dispone de informacion sobre el dataset de entrenamiento ni sobre fases de RLHF o DPO en la documentacion proporcionada.
+La innovacion tecnica principal es la compresion del cache KV cold de las capas QSA: los vectores de dimension 256 se rotan con una transformada de Walsh-Hadamard de Rademacher fija para dispersar outliers por canal y se cuantizan a INT4 simetrico (132 bytes por vector: 128 B empaquetados uint8 + 4 B de escala fp32). La decodificacion especulativa Lightning MTP se preserva con paridad greedy bit-exacta y una aceleracion de decodificacion del 67-77%. El autor no documenta el volumen de tokens de entrenamiento ni la composicion del dataset del adaptador de bucle; el modelo base Qwen4-35B-A3B se distribuye preentrenado y el trabajo de Arrosam es de cuantizacion, fusion y adaptacion, no de entrenamiento desde cero.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, heredadas del modelo base Qwen4-35B-A3B.
-- Procesamiento image-text-to-text (pipeline declarado), con vision integrada en el checkpoint base.
-- Razonamiento multi-paso y modo thinking, con parser de razonamiento `qwen_3_5` configurado en oMLX.
-- Contexto largo extremo: hasta 1M tokens con cache KV comprimida.
-- Multi-token prediction (MTP) para acelerar la decodificacion.
-- Recuperacion exacta en contextos largos: 4/4 needles verbatim en pruebas a 36K con las agujas fuera de la ventana caliente.
+- Generacion de texto y razonamiento multi-turno con contexto de hasta 1M de tokens.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), heredado del modelo base multimodal.
+- Decodificacion especulativa con Multi-Token Prediction (MTP): 1,95-2,09 tokens por ciclo en las mediciones publicadas.
+- Capacidad de contexto largo verificada con needle-in-a-haystack al 100% de recall verbatim en zonas frias (fuera de la ventana caliente FP16) a 20K y 36K tokens.
+- Cache de prefijo persistente en SSD con restauracion comprimida (bloques QSA un 66% mas pequenos).
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 1M tokens de contexto se puede cargar un arbol de codigo extenso y hacer preguntas cruzadas entre ficheros sin trocear, aprovechando la ventana caliente FP16 para las partes mas consultadas.
-- Procesamiento de expedientes legales o contractuales: ingestar cientos de paginas en una sola sesion y mantener recall verbatim sobre clausulas situadas en la zona fria de la cache, gracias a la cuantizacion WHT-INT4 con recuperacion exacta verificada.
-- Asistencia sobre documentacion tecnica extensa: manuales de miles de paginas con recuperacion de fragmentos concretos, apoyandose en la cache de prefijos en SSD para reanudar sesiones con 1,41 s de TTFT tras recarga.
-- Investigacion con corpus academicos: resumir y comparar decenas de papers en una unica ventana, usando el indexador QSA en FP16 para seleccion precisa de bloques relevantes.
-- Desarrollo local en Mac: servir el modelo en oMLX con 29,1 GB de RAM activa en un Mac de 64 GB, adecuado para prototipado offline sin GPU dedicada.
-- Transcripcion y analisis de imagenes con texto largo: al ser image-text-to-text, permite describir diagramas o capturas dentro de un contexto documental amplio.
-- Evaluacion de recuperacion en contextos largos: banco de pruebas para needle-in-a-haystack y tareas de long-context, con metricas reproducibles de velocidad y memoria.
+- Analisis de documentos extensos en local: el modelo permite cargar hasta 1M de tokens en un Mac de 64 GB gracias a la compresion WHT-INT4 del cache KV, lo que habilita resumir o consultar libros completos, expedientes o bases de codigo sin fragmentacion.
+- Investigacion sobre cuantizacion de KV cache: sirve como banco de pruebas reproducible para evaluar el impacto de WHT-INT4 frente a FP16 en tareas de recuperacion exacta a larga distancia, con metricas publicadas de recall verbatim.
+- Desarrollo y depuracion de tecnicas de decodificacion especulativa: al preservar MTP con paridad greedy bit-exacta, es util para validar implementaciones de decodificacion multi-token en MLX.
+- Prototipado de asistentes conversacionales con memoria larga: la ventana caliente FP16 de 4.096 tokens recientes mas 64 sink garantiza que el prompt de sistema y los turnos recientes no sufran perdida por cuantizacion.
+- Evaluacion de atencion dispersa en produccion: las capas QSA con indexador de 128 dimensiones en FP16 permiten medir el equilibrio entre velocidad de prefill (628-640 tok/s a 20K-36K) y calidad de recuperacion.
+- Experimentacion con modelos multimodales cuantizados en Apple Silicon: el pipeline image-text-to-text permite probar tareas de vision-lenguaje en hardware de consumo sin GPU dedicada.
+- Benchmarking de cache de prefijo en SSD: la integracion con el SSD prefix cache de oMLX (restauracion de 20K tokens en 1,35 s de TTFT) es adecuada para estudiar latencias de arranque en frio en sistemas con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en Apple Silicon con oMLX, `qwen4_ple_ssd_offload: true`, `activation_fp16_enabled: true` y `mtp_enabled: true`:
+Datos publicados por el autor, medidos en Apple Silicon con oMLX (`qwen4_ple_ssd_offload: true`, `activation_fp16_enabled: true`, `mtp_enabled: true`):
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Carga del modelo | 12,1 s, 29,10 GB de RAM activa |
-| Velocidad de decodificacion con MTP | 43,8-49,3 tok/s (frente a ~25 tok/s sin MTP) |
-| Paridad greedy con MTP | 100% bit-exacta |
-| Prefill en frio a 36K | 639,6 tok/s |
-| Needle-in-a-haystack a 36K (4 agujas fuera de la ventana caliente) | 4/4 recall verbatim exacto |
-| Restauracion de cache de prefijos SSD a 36K tras recarga completa | 1,41 s TTFT, 4/4 recall exacto |
-| Kernel Metal WHT-INT4 gather-unpack a 64K | 0,297 ms frente a 0,807 ms en FP16 (2,72x mas rapido) |
-| Error maximo del kernel frente a referencia FP32 | 0,000e+00 |
-| Similitud coseno con 50x outliers de canal | 0,9963 (frente a 0,9799 en INT4 simple) |
+| Carga del modelo | 12,1-12,8 s; 28,94 GB de RAM activa |
+| Decodificacion contexto corto (M1 Ultra) | 52,6 tok/s wall-clock; 54,6 tok/s MTP (33,4 ms/ciclo a 1,95 tok/ciclo) |
+| Decodificacion contexto 20K | 49,0 tok/s wall-clock; 50,2 tok/s MTP (38,8 ms/ciclo a 2,09 tok/ciclo) |
+| Prefill frio 20K-36K | 628-640 tok/s |
+| Needle-in-a-haystack 20K y 36K (zona fria) | 100% recall verbatim exacto |
+| Restauracion de prefijo SSD 20K | 1,35 s TTFT, 100% recall |
+| Restauracion de prefijo SSD 36K | 1,41 s TTFT, 4/4 recall exacto |
+| Aceleracion MTP frente a sin MTP | 67-77% (hasta 65-75+ tok/s en codigo/texto) |
+| Prefill disperso WHT a 32K | 2,48x mas rapido que unpack + FP16 nativo |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM: 29,1-30,8 GB de pesos con SSD N-gram Offload activado; 48,7 GB si la tabla n-gram PLE de 17,9 GB permanece en memoria.
-- Cache KV a 1M tokens: ~14,1 GiB con WHT-INT4 y ventana caliente de 4K, frente a ~40,7 GiB en FP16.
-- RAM total a 1M de contexto: ~43,2 GB con offload, lo que permite ejecutarlo en un Mac de 64 GB; sin offload requiere ~69,8 GB y provoca OOM en 64 GB.
-- Hardware objetivo: Apple Silicon exclusivamente (kernels Metal y libreria MLX); no hay soporte para GPU NVIDIA en la informacion disponible.
-- Despliegue: oMLX (runtime especifico), con `trust_remote_code: true` obligatorio. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: 48,7 GB de repo; los bloques de prefijo QSA en SSD ocupan 55,43 MiB por bloque de 4K tokens (frente a 162,86 MiB sin compresion).
-- Latencia: TTFT de 1,41 s en restauracion de cache a 36K; prefill de 639,6 tok/s.
+- VRAM/RAM estimada: 28,94 GB de RAM activa con SSD N-gram Offload activado; aproximadamente 43,2 GB para contexto de 1M completo; 48,7 GB si la tabla n-gram de 17,9 GB reside en memoria.
+- GPU recomendadas: Apple Silicon; las mediciones se realizaron en un M1 Ultra. El modelo esta disenado para oMLX y no para CUDA.
+- Cabe en consumer hardware Apple: si, en Mac de 64 GB con SSD N-gram Offload; sin el, el contexto de 1M provoca OOM en 64 GB.
+- Opciones de despliegue: oMLX (unico runtime soportado, con `trust_remote_code: true` obligatorio); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 52,6 tok/s en decodificacion corta y 49,0 tok/s a 20K en M1 Ultra; TTFT de 1,35-1,41 s restaurando prefijo SSD de 20K-36K; prefill de 628-640 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
 |---|---|---|---|---|---|
-| Looped-Qwen4-35B-A3B-oQ6e-mtp-max-context | 56,8B totales (3B activos, segun nombre) | 1.048.576 | oQ6e + WHT-INT4 KV | Apache 2.0 | MLX / oMLX en Apple Silicon |
-| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos, segun nombre) | no disponible | original | Apache 2.0 | Multiples runtimes |
-| mlx-community/Qwen4-35B-A3B-oQ6e-mtp | mismo backbone | no disponible | oQ6e 6 bits | Apache 2.0 | MLX |
-| sliderforthewin/Looped-Qwen4-35B-A3B | mismo backbone con bucle T=3 | no disponible | original | no disponible | MLX |
+| Looped-Qwen4-35B-A3B-oQ6e-mtp-max-context | 56,8B totales / 3B activos | 1M | oQ6e + WHT-INT4 KV | Apache 2.0 | MLX / oMLX |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | no disponible | FP16/BF16 | Apache 2.0 | Multiples |
+| mlx-community/Qwen4-35B-A3B-oQ6e-mtp | 35B-A3B | no disponible | oQ6e 6 bits + MTP | Apache 2.0 | MLX |
+| sliderforthewin/Looped-Qwen4-35B-A3B | 35B-A3B (72 capas efectivas) | no disponible | FP16 | Apache 2.0 | MLX |
 
-La ventaja diferencial frente a los checkpoints intermedios es la combinacion de bucle T=3, MTP y compresion KV WHT-INT4 con integracion en la cache de prefijos SSD de oMLX, que reduce el footprint de cache a 1M tokens en un 65,9% respecto a FP16.
+La comparativa se limita a los checkpoints de la cadena de derivacion porque no se dispone de datos de rendimiento de alternativas equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere `trust_remote_code: true`: el repositorio incluye codigo Python y kernels Metal propios que se ejecutan al cargar el modelo.
-- Exclusivo de Apple Silicon y del runtime oMLX; no es portable a otras plataformas sin reimplementar los kernels.
-- El bucle T=3 modifica el comportamiento del modelo base; puede degradar tareas que no se beneficien de la profundidad recurrente.
-- La cuantizacion WHT-INT4 introduce perdida en la zona fria de la cache; la ventana caliente de 4K tokens mitiga el efecto, pero prompts de sistema muy largos pueden sufrir perdida de precision.
-- Riesgo de alucinacion inherente al modelo base, no caracterizado en la informacion disponible.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible; sin garantias de rendimiento multilingue.
-- La tabla n-gram PLE de 20B parametros en SSD introduce latencia de lectura si el almacenamiento es lento; se recomienda SSD NVMe.
-- Licencia Apache 2.0 permite uso comercial, pero el codigo personalizado del autor no incluye garantias explicitas.
-- Sin soporte documentado de tool calling ni function calling.
-- Comunidad practicamente inexistente: 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de los benchmarks.
+- Requiere `trust_remote_code: true`: el repositorio incluye codigo Python ejecutable (`looped_qwen4_model.py` y el tokenizer/procesador de Qwen4), lo que implica riesgo de seguridad si no se audita.
+- Dependencia exclusiva de oMLX y Apple Silicon: no hay soporte documentado para CUDA, vLLM, llama.cpp ni otros runtimes.
+- Modelo experimental: el adaptador de bucle y la compresion WHT-INT4 no cuentan con evaluacion academica publicada; los benchmarks son del autor y en un unico hardware (M1 Ultra).
+- La cuantizacion INT4 del cache cold puede degradar tareas que dependan de recuperacion exacta fuera de la ventana caliente, aunque el autor reporta 100% de recall en sus pruebas de needle-in-a-haystack.
+- Riesgo de alucinacion inherente al modelo base, no cuantificado en la informacion disponible.
+- Idiomas soportados no documentados; no se puede confirmar cobertura multilingue.
+- Sin datos publicados de tool calling, agentes ni modo thinking; no asumir su disponibilidad en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion independiente desaconseja desplegarlo en produccion sin validacion propia.
+- El rendimiento depende fuertemente de la configuracion de oMLX (SSD offload, activation fp16, MTP); sin ella, el consumo de memoria y la velocidad empeoran sustancialmente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Arrosam/Looped-Qwen4-35B-A3B-oQ6e-mtp-max-context
+- Repositorio Hugging Face: https://huggingface.co/Arrosam/Looped-Qwen4-35B-A3B-oQ6e-mtp-max-context
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint cuantizado de partida: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ6e-mtp
+- Checkpoint oQ6e con MTP: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ6e-mtp
 - Adaptador de bucle: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
 - Runtime oMLX: https://github.com/jundot/omlx
-- Herramienta de cuantizacion oQ: https://git (enlace incompleto en la model card)

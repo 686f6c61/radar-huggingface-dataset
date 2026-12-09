@@ -2,89 +2,100 @@
 
 ## Resumen
 
-Rumble-2-Flash es un modelo de reconocimiento automático del habla (ASR) de 0,5B parámetros desarrollado por Reson8, distribuido aquí como conversión GGUF por el usuario cstr para su uso con el motor CrispASR. Se trata de un fine-tune de Qwen3-ASR que combina un codificador de audio de 18 capas con un LLM Qwen3 de 14 capas y un vocabulario reindexado de 99.630 tokens, cubriendo 45 idiomas según la model card del autor. El modelo base está publicado bajo licencia Apache-2.0.
+Rumble-2-Flash es un modelo de reconocimiento automático del habla (ASR) desarrollado por Reson8, distribuido en este repositorio por el usuario cstr en formato GGUF para su uso con el motor CrispASR. Se trata de un fine-tune de Qwen3-ASR de aproximadamente 0,5 mil millones de parámetros (610.678.800 parámetros reales según safetensors) que combina un codificador de audio de 18 capas con un LLM Qwen3 de 14 capas y un vocabulario reindexado de 99.630 tokens. Cubre 45 idiomas y se publica bajo licencia Apache-2.0.
 
-Esta conversión GGUF resuelve el problema de despliegue en entornos sin GPU o con recursos limitados: ofrece tres cuantizaciones (F16, Q8_0 y Q4_K) que van desde 1,23 GB hasta 445 MB, permitiendo ejecutar transcripción multilingüe en CPU. La integración con CrispASR (`--backend qwen3` o `-m rumble-2-flash`) abstrae el pipeline completo, incluyendo detección automática de idioma y forzado explícito mediante el flag `-l`.
+La relevancia de esta ficha reside en que ofrece una alternativa ligera y cuantizada para transcripción multilingüe en entornos con recursos limitados. El repositorio incluye tres cuantizaciones (F16, Q8_0 y Q4_K) con tamaños que van desde 1,23 GB hasta 468 MB, lo que permite desplegar ASR en CPU o GPU de consumo sin renunciar a una precisión razonable. La versión Q4_K fue re-cuantizada el 8 de diciembre de 2026 con una receta que preserva mayor precisión en tensores sensibles del LLM y del codificador de audio.
 
-La relevancia actual radica en su tamaño compacto (610.678.800 parámetros reales según safetensors) combinado con soporte de 45 idiomas y tokens de control Reson8 para personalizar el comportamiento de transcripción (dígitos, muletillas, verbatim). La validación reportada por el autor indica coincidencia byte a byte con transformers fp32 en 18 transcripciones de prueba y WER de 0 en el clip JFK en inglés.
+El modelo está pensado para integración con CrispASR mediante el backend `qwen3` (o el alias `-m rumble-2-flash`), y admite detección automática de idioma o forzado mediante el flag `-l`. No se incluye la cabeza CTC auxiliar del repositorio original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio de 18 capas + LLM Qwen3 de 14 capas (Qwen3-ASR fine-tune) |
+| Arquitectura | Codificador de audio de 18 capas + LLM Qwen3 de 14 capas (fine-tune Qwen3-ASR), ventanas de atención de 8 s en el codificador |
 | Parametros totales | 610.678.800 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventanas de atención del codificador de 8 s) |
-| Tipos de cuantizacion | F16, Q8_0, Q4_K |
-| Idiomas soportados | 45 idiomas (según model card del autor) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16, Q8_0, Q4_K (re-cuantizada el 2026-12-08) |
+| Idiomas soportados | 45 idiomas (según model card) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (ggml) |
+| Vocabulario | 99.630 tokens (reindexado) |
+| Tamaño del repo | 2,8 GB |
+| Tamaños de archivo | F16: 1,23 GB; Q8_0: 657 MB; Q4_K: 468 MB |
+| Backend | CrispASR (`--backend qwen3`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura encoder-decoder típica de los sistemas ASR basados en LLM: un codificador de audio de 18 capas procesa la señal con ventanas de atención de 8 segundos, y un proyector conecta la salida del codificador con un LLM Qwen3 de 14 capas que genera la transcripción. El vocabulario está reindexado a 99.630 tokens. La model card menciona que el repositorio original incluye una cabeza CTC auxiliar que no se incluye en esta conversión GGUF.
+El modelo sigue la arquitectura Qwen3-ASR: un codificador de audio de 18 capas que procesa la señal con ventanas de atención de 8 segundos, conectado mediante proyecciones (`proj1`, `proj2`, `audio.conv_out`) a un LLM Qwen3 de 14 capas. El vocabulario fue reindexado a 99.630 tokens. Los tokens de control de Reson8 (`<digits><nofiller><verbatim>`, valores por defecto de la plantilla de chat) abren el turno de sistema; en el GGUF se registran como `qwen3asr.system_prefix`. El forzado de idioma se implementa prellenando el turno del asistente con `language <Name><asr_text>`.
 
-Los detalles sobre el dataset de entrenamiento (número de tokens, composición, uso de RLHF/DPO) no están disponibles en la información proporcionada. Sí se documenta el mecanismo de tokens de control de Reson8 (`<digits><nofiller><verbatim>`) que abren el turno de sistema y permiten configurar el comportamiento de la transcripción; en el GGUF se registran como `qwen3asr.system_prefix`. El forzado de idioma se implementa prefillando el turno del asistente con `language <Name><asr_text>`.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en la información proporcionada. La model card únicamente documenta el proceso de conversión a GGUF y la validación de las cuantizaciones, no los detalles del entrenamiento original de Reson8/Rumble-2-Flash. La cabeza CTC auxiliar del repositorio original no se incluye en esta conversión.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) con detección automática de idioma.
-- Forzado explícito de idioma mediante el flag `-l` (equivalente a la opción `language` de la plantilla de chat).
-- Soporte de 45 idiomas según la model card del autor.
-- Tokens de control Reson8 para personalizar la salida: `digits` (transcripción de dígitos), `filler` (muletillas) y `verbatim` (transcripción literal), configurables vía `CRISPASR_QWEN3_SYSTEM_PREFIX`.
-- Procesamiento por ventanas de atención de 8 segundos en el codificador de audio.
-- No se documenta soporte de tool calling, agentes, visión, audio de entrada más allá del ASR ni modo thinking.
+- Reconocimiento automático del habla (ASR) multilingüe en 45 idiomas.
+- Detección automática de idioma o forzado mediante el flag `-l` / opción `language` de la plantilla de chat.
+- Transcripción de audio corto (clips) y de formato largo (se validó con una grabación de 3 minutos en inglés).
+- Control de formato de salida mediante tokens de sistema: dígitos (`digits`), relleno (`filler`) y verbatim (`verbatim`), configurables vía `CRISPASR_QWEN3_SYSTEM_PREFIX`.
+- Evaluación con CER para chino (zh), cantonés (yue) y japonés (ja), y WER para el resto de idiomas.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de ASR.
 
 ## Casos de uso
 
-- Transcripción multilingüe en CPU: con la cuantización Q4_K (445 MB) el modelo puede ejecutarse en portátiles sin GPU mediante CrispASR, cubriendo 45 idiomas con detección automática, adecuado para actas de reuniones o subtitulado offline.
-- Subtitulado y transcripción de contenido audiovisual: el forzado de idioma con `-l` permite fijar el idioma esperado en pipelines de postproducción donde la detección automática podría confundirse con cambios de hablante o ruido.
-- Generación de actas y notas de voz: el token `<nofiller>` elimina muletillas de la salida, produciendo texto más limpio para documentos finales sin postprocesado adicional.
-- Transcripción literal para ámbitos legales o de accesibilidad: el token `<verbatim>` preserva el habla exacta, útil en actas judiciales, entrevistas o subtítulos para sordos donde no se debe normalizar el texto.
-- Digitalización de archivos de audio históricos: el tamaño reducido (445 MB en Q4_K) permite procesar grandes volúmenes de audio en hardware modesto, con la ventaja de licencia Apache-2.0 para uso comercial.
-- Integración en aplicaciones de escritorio o embebidas: el formato GGUF y el motor CrispASR facilitan el despliegue en entornos sin dependencias de Python ni CUDA, con tres cuantizaciones para ajustar el equilibrio entre precisión y huella de memoria.
+- Transcripción de reuniones y notas de voz: el modelo procesa clips cortos y grabaciones de varios minutos (se validó con 3 minutos) con detección automática de idioma, adecuado para actas y resúmenes posteriores en pipelines de ASR.
+- Subtitulado multilingüe: con 45 idiomas y forzado de idioma por flag, encaja en flujos de generación de subtítulos para vídeo donde se conoce el idioma de origen y se quiere evitar la detección automática.
+- Asistentes de voz en dispositivos de consumo: la cuantización Q4_K de 468 MB permite ejecutar ASR en CPU o GPU modesta, habilitando dictado y comandos de voz locales sin depender de la nube.
+- Indexación y búsqueda de archivos de audio: transcripción por lotes de archivos de audio para construir índices de texto buscables en archivos corporativos o personales.
+- Atención al cliente con transcripción de llamadas: conversión de grabaciones de soporte a texto para análisis de calidad y extracción de entidades, con la opción de forzar el idioma del cliente.
+- Investigación lingüística y evaluación de ASR: al ser Apache-2.0 y tener cuantizaciones ligeras, sirve como baseline reproducible para comparar WER/CER entre idiomas y para experimentar con los tokens de control de formato (dígitos, verbatim).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (WER por idioma, MMLU, etc.) en la información disponible. La model card reporta validación cualitativa y de equivalencia numérica:
+Datos publicados en la model card, medidos sobre 42 clips (FLEURS test, primeros 4 archivos de cada uno de 10 idiomas, `jfk.wav` y una grabación de 3 minutos en inglés), CER para zh/yue/ja y WER para el resto, con idioma autodetectado:
 
-| Prueba | Resultado |
-|---|---|
-| Equivalencia F16 vs transformers fp32 (mel, conv, 18 bloques encoder, proyector, prompt ids, logits primer paso) | Similitud coseno 1.000000 en jfk.wav (inglés), ko-369.wav (coreano) y paraformer_zh.wav (chino) |
-| Transcripciones idénticas (3 cuantizaciones × 6 casos = 18) | Byte-idénticas a la salida de transformers |
-| WER en jfk.wav (inglés) | 0 |
+| Metrica | F16 | Q4_K anterior | Q4_K actual |
+|---|---|---|---|
+| Error medio, 41 clips cortos | 0,116 | 0,146 | 0,128 |
+| Grabación de 3 minutos | 0,059 | 0,069 | 0,069 |
+| Transcripciones vacías | 0 | 0 | 0 |
+
+Validación adicional contra transformers en fp32 sobre `jfk.wav` (inglés), `ko-369.wav` (coreano) y `paraformer_zh.wav` (chino), con idioma autodetectado y forzado: F16 coincide con transformers en todas las etapas de `crispasr-diff` (mel, conv, las 18 bloques del codificador, proyector, ids de prompt, logits del primer paso) con coseno 1,000000 en los tres clips. Las 18 transcripciones (3 cuantizaciones × 6 casos) son idénticas byte a byte a la salida de transformers; el WER de JFK es 0. La puerta de re-cuantización de CrispASR exige: sin salida vacía, media dentro de 0,02, cada idioma dentro de 0,10 y formato largo dentro de 0,05.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, dado que es un modelo ASR y no un LLM de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 1,5 GB en F16, 0,8 GB en Q8_0 y 0,6 GB en Q4_K (tamaños de fichero más overhead del runtime).
-- GPU recomendadas: no se especifican; al ejecutarse vía CrispASR/ggml puede funcionar en CPU y en GPU consumer (RTX 3060, RTX 4090, etc.) si el backend lo soporta.
-- Cabe en cualquier GPU consumer moderna e incluso en sistemas sin GPU dedicada; la cuantización Q4_K (445 MB) es la más adecuada para entornos con poca memoria.
-- Opciones de despliegue: CrispASR (`crispasr -m rumble-2-flash -f audio.wav`), con backend `qwen3`. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: F16 ≈ 1,23 GB de pesos; Q8_0 ≈ 657 MB; Q4_K ≈ 468 MB (más overhead de contexto y buffers de audio).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para F16; las cuantizaciones Q8_0 y Q4_K caben en GPU integradas y de gama baja.
+- Cabe en GPU de consumo: sí, en todas las cuantizaciones; Q4_K es viable incluso en CPU.
+- Opciones de despliegue: CrispASR (`--backend qwen3` o `-m rumble-2-flash`); el formato GGUF es compatible con el ecosistema ggml, aunque la model card solo documenta CrispASR.
+- Latencia y throughput: no disponibles en la información proporcionada; la CI de CrispASR validó en `heavy-cpu` (run 48053599403) sin publicar cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Contexto | Licencia | Formato |
+| Modelo | Parametros | Idiomas | Cuantizaciones | Licencia | Notas |
 |---|---|---|---|---|---|
-| Rumble-2-Flash (esta ficha) | 610.678.800 | 45 | No disponible (ventanas de 8 s) | Apache-2.0 | GGUF |
-| Whisper large-v3 | No disponible en la información | No disponible en la información | No disponible en la información | No disponible en la información | No disponible en la información |
-| Qwen3-ASR (base) | No disponible en la información | No disponible en la información | No disponible en la información | No disponible en la información | No disponible en la información |
+| Rumble-2-Flash (este) | 610,7 M | 45 | F16, Q8_0, Q4_K | Apache-2.0 | Fine-tune Qwen3-ASR, backend CrispASR |
+| Qwen3-ASR (base) | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva el fine-tune |
+| Whisper (variantes pequeñas) | no disponible | no disponible | no disponible | no disponible | Alternativa ASR ampliamente usada; sin datos comparativos en la información disponible |
 
-No se dispone de datos de benchmarks ni especificaciones detalladas de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada; la model card solo compara las cuantizaciones del propio modelo entre sí y contra transformers en fp32.
 
 ## Limitaciones y advertencias
 
-- La cabeza CTC auxiliar del repositorio original no está incluida en esta conversión GGUF; si el pipeline dependía de ella, no funcionará con estos ficheros.
-- El modelo está validado únicamente en tres clips de prueba (inglés, coreano y chino) según la model card; el rendimiento en los otros 42 idiomas declarados no está documentado en la información disponible.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un modelo ASR, puede producir transcripciones plausibles pero incorrectas en audio con ruido, acentos no representados en el entrenamiento o solapamiento de hablantes.
-- El forzado de idioma con `-l` requiere conocer el idioma de antemano; la detección automática puede fallar en clips cortos o con cambios de idioma.
-- La licencia Apache-2.0 permite uso comercial, pero se debe verificar la procedencia y licencia del modelo base Reson8/Rumble-2-Flash y de los datos de entrenamiento originales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
-- No se documentan requisitos de contexto largo; el codificador opera con ventanas de 8 segundos, lo que puede limitar la transcripción de audio con dependencias de largo alcance.
+- No se documentan sesgos conocidos del modelo en la información disponible.
+- Riesgo de alucinación: no evaluado en la model card; en ASR, la alucinación se manifiesta como transcripciones plausibles pero incorrectas, especialmente en audio ruidoso o con acentos no cubiertos.
+- La cuantización Q4_K anterior producía una precisión notablemente peor que F16 (error medio 0,146 frente a 0,116) y, en otros modelos Qwen3-ASR, transcripciones vacías con detección automática de idioma; se recomienda usar la Q4_K actual (sha256 `c5cd5bc1...`) o Q8_0/F16 si la precisión es crítica.
+- El forzado de idioma requiere conocer el idioma de antemano; la detección automática puede fallar en clips muy cortos o con cambio de idioma.
+- La cabeza CTC auxiliar del repositorio original no está incluida en esta conversión.
+- No se especifican limitaciones de longitud de contexto en la información disponible.
+- Licencia Apache-2.0: permite uso comercial, pero se debe conservar el aviso de licencia y atribuir a Reson8 y cstr según corresponda.
+- El repositorio tiene muy baja adopción (1 like, 1337 descargas) y fue creado en noviembre de 2026; la validación se limita a los clips documentados.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta conversión: https://huggingface.co/cstr/rumble-2-flash-GGUF
+- Repositorio GGUF: https://huggingface.co/cstr/rumble-2-flash-GGUF
 - Modelo base: https://huggingface.co/Reson8/Rumble-2-Flash
-- Motor CrispASR: https://github.com/CrispStrobe/CrispASR
+- CrispASR (repositorio): https://github.com/CrispStrobe/CrispASR
+- Run de validación en CI: https://github.com/CrispStrobe/CrispASR/actions/runs/48053599403
+- Revisión anterior de Q4_K: revisión `780b1265` del repositorio GGUF

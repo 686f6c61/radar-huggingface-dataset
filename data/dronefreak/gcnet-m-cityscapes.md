@@ -2,111 +2,93 @@
 
 ## Resumen
 
-gcnet-m-cityscapes es un espejo (mirror) de los pesos oficiales del checkpoint GCNet-M entrenado para segmentacion semantica sobre Cityscapes. No es un modelo nuevo: reproduce sin modificaciones el `state_dict` en fp32 publicado por los autores originales en el repositorio gyyang23/GCNet, eliminando unicamente el estado del optimizador, los buffers de logging y los planificadores de parametros de mmengine, con el objetivo de ofrecer una descarga estable y programatica via `huggingface_hub`.
+GCNet-M (Cityscapes) es un espejo de redistribucion del checkpoint oficial del modelo GCNet-M, una red neuronal convolucional para segmentacion semantica en tiempo real presentada en CVPR 2025 bajo el nombre Golden Cudgel Network. El modelo original lo desarrollan Guoyu Yang, Yuan Wang, Daming Shi y Yanzhong Wang, y este repositorio de Hugging Face lo vuelve a alojar para permitir acceso programatico estable mediante `huggingface_hub`. No se trata de un modelo nuevo ni de un reentrenamiento: los tensores son identicos byte a byte a los del archivo original.
 
-La arquitectura subyacente es la Golden Cudgel Network (GCNet), presentada en CVPR 2025 (arXiv:2503.03325) y disenada para segmentacion semantica en tiempo real. La variante M ronda los 34,2 millones de parametros y 178,0 GFLOPs, y resuelve la asignacion densa de 19 clases sobre imagenes de escenas de calle a 1024x1024 pixeles. Su metrica declarada es 78,9 mIoU a escala unica sobre el split de validacion de Cityscapes.
+El modelo resuelve la segmentacion semantica de escenas de calle en 19 clases (vehiculos, peatones, carretera, acera, vegetacion, cielo, etc.) sobre el dataset Cityscapes, con una resolucion de entrenamiento de 1024x1024. Su relevancia radica en la combinacion de precision y coste computacional: declara 78,9 mIoU a escala unica en el split de validacion con aproximadamente 34,2 millones de parametros y 178 GFLOPs, lo que lo situa en la categoria de segmentacion en tiempo real para sistemas embebidos y conduccion autonoma.
 
-Su relevancia practica es acotada pero clara: sirve como punto de partida reproducible para pipelines de segmentacion urbana en mmsegmentation, para comparaciones academicas y para tareas de anotacion asistida o preetiquetado, sin necesidad de rastrear un enlace de Google Drive ni de reconstruir el checkpoint de entrenamiento.
+La ficha tecnica de este repositorio es particularmente util porque elimina el estado del optimizador y los buffers de logging del checkpoint original de mmengine, reduciendo el archivo de 657 MB a unos 321 MB sin alterar los pesos. El modelo se distribuye con licencia MIT, aunque los pesos derivados heredan las restricciones del dataset Cityscapes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Golden Cudgel Network (GCNet), CVPR 2025; backbone y cabeza GCNetHead sobre mmsegmentation |
-| Parametros totales | ~34,2 M |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision; entrada de entrenamiento 1024x1024) |
-| Tipos de cuantizacion | No disponible (checkpoint distribuido en fp32, sin variantes cuantizadas documentadas) |
-| Idiomas soportados | No aplica (modelo de segmentacion de imagenes, sin procesamiento de lenguaje) |
-| Licencia | MIT (pesos), con las condiciones de Cityscapes para los datos de entrenamiento |
-| Formato de pesos | `.pth` (checkpoint de mmengine reducido a `state_dict` en fp32 + `meta`), ~321 MB |
-| Coste computacional | ~178,0 GFLOPs |
-| Tarea | Segmentacion semantica (19 clases de Cityscapes) |
-| Framework | PyTorch 1.12.1, mmcv 2.0.0, mmengine 0.10.2, Python 3.8 |
-| Repositorio de codigo | gyyang23/GCNet (mmsegmentation vendorizado) |
-| Tipo de publicacion | Mirror / redistribucion, sin reentrenamiento |
+| Arquitectura | Golden Cudgel Network (GCNet), red convolucional para segmentacion semantica (CVPR 2025) |
+| Parametros totales | 80.181.734 segun safetensors del repositorio; la model card declara ~34,2 M para el modelo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 1024x1024) |
+| Tipos de cuantizacion | no disponible; pesos en fp32 |
+| Idiomas soportados | no disponible (modelo de vision, sin componente linguistico) |
+| Licencia | MIT |
+| Formato de pesos | `.pth` (checkpoint mmengine con `state_dict` en fp32); safetensors declarado en los tags del repositorio |
 
 ## Arquitectura y entrenamiento
 
-GCNet pertenece a la familia de redes convolucionales ligeras para segmentacion semantica en tiempo real, con un diseno encoder-decoder que combina un backbone convolucional y una cabeza de segmentacion especifica (GCNetHead) registrada dentro de una copia vendorizada de mmsegmentation. La variante M es la version de capacidad intermedia de la familia, con aproximadamente 34,2 M de parametros y 178,0 GFLOPs, lo que la situa en un rango de coste computacional propio de inferencia en tiempo real sobre GPU de gama media o alta. La configuracion distribuida en este repositorio corresponde al esquema de entrenamiento `gcnet-m_4xb3-120k_cityscapes-1024x1024`, esto es, cuatro GPUs con batch de tres por dispositivo durante 120.000 iteraciones sobre recortes de 1024x1024 pixeles.
+GCNet (Golden Cudgel Network) es una arquitectura convolucional disenada especificamente para segmentacion semantica en tiempo real, presentada en el paper arXiv:2503.03325 (CVPR 2025). La variante M es la version de tamano medio de la familia y se distribuye como checkpoint completamente ajustado (full fine-tuned) sobre Cityscapes con 19 clases. La model card declara aproximadamente 34,2 millones de parametros y 178,0 GFLOPs para esta variante, aunque el recuento de tensores del archivo safetensors del repositorio asciende a 80.181.734 parametros; la discrepancia probablemente se debe a la inclusion de cabeceras auxiliares o buffers en el checkpoint redistribuido y no se aclara en la informacion disponible.
 
-El checkpoint es el resultado de un ajuste fino completo (full fine-tuned) sobre Cityscapes, con 19 clases de `trainId` y una paleta de colores asociada que se conserva en `meta["dataset_meta"]` del propio fichero de pesos. No hay informacion disponible sobre la composicion exacta del dataset de preentrenamiento previo, sobre el uso de RLHF/DPO (no aplicable en vision) ni sobre innovaciones adicionales de decodificacion. Lo unico documentado respecto al proceso de publicacion es la eliminacion del estado del optimizador SGD, de `message_hub` y de `param_schedulers`, reduciendo el fichero de 657 MB a unos 321 MB sin alterar ningun tensor: los pesos son identicos byte a byte al original, y el repositorio incluye `checksums.txt` con los SHA-256 de ambas versiones.
+El checkpoint original es un archivo de entrenamiento de mmengine que incluye pesos, estado del optimizador (momentum SGD), `message_hub` y `param_schedulers`. El espejo conserva unicamente el `state_dict` en fp32 y la metadata de procedencia (`meta` con entorno mmengine, configuracion y `dataset_meta`), y elimina el resto, pasando de 657 MB a unos 321 MB. Los tensores son byte-identicos al original y el repositorio incluye un `checksums.txt` con los SHA-256 del archivo espejo y del original. No se detalla en la informacion proporcionada el numero de tokens ni la composicion exacta del dataset de entrenamiento mas alla de Cityscapes; tampoco se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Segmentacion semantica densa de imagenes de escenas de calle en 19 clases de Cityscapes (carretera, acera, coche, peaton, senalizacion, vegetacion, cielo, etc.).
-- Prediccion por pixel a resolucion de entrada de 1024x1024, devolviendo un mapa `(H, W)` con `trainId` de 0 a 18.
-- Inferencia sobre imagenes RGB arbitrarias de escenas viarias, no limitada al conjunto de validacion de Cityscapes.
-- Integracion con el ecosistema mmsegmentation mediante `init_model` e `inference_model`.
-- Exportacion de resultados en formato de imagen coloreada usando la paleta de 19 clases incluida en los metadatos del checkpoint.
-- Uso como generador de mascaras en pipelines de preetiquetado y anotacion asistida.
-- No dispone de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingues, modo thinking, audio ni comprension de lenguaje natural: es exclusivamente un modelo de vision por computador.
-- No se documentan capacidades de segmentacion panoptica, de instancias, de profundidad ni de deteccion de objetos.
+- Segmentacion semantica densa de escenas de calle en 19 clases de Cityscapes (carretera, acera, edificio, muro, valla, poste, semaforo, senal de trafico, vegetacion, terreno, cielo, persona, rider, coche, camion, autobus, tren, motocicleta y bicicleta).
+- Prediccion a resolucion de entrada de 1024x1024, adecuada para imagenes de camara de alta definicion en vehiculos.
+- Salida en formato de mapa de etiquetas `trainId` 0..18 con paleta de colores incluida en la metadata del checkpoint.
+- Inferencia en CPU o GPU mediante la API `init_model` e `inference_model` de mmsegmentation.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un modelo de vision por computador.
+- No dispone de modo de razonamiento (thinking mode), vision-language, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Percepcion para conduccion autonoma o ADAS: el modelo genera la mascara semantica de la escena a 1024x1024, lo que permite identificar carretera transitable, aceras, vehiculos y peatones como entrada para modulos de planificacion o de fusion con otros sensores. Es adecuado porque cubre exactamente las 19 clases de Cityscapes, el estandar de facto en este dominio.
-- Robotica movil en entornos urbanos: un robot de reparto o de limpieza puede usar la segmentacion para distinguir calzada de acera y evitar zonas no transitables, ejecutando el modelo en una GPU embebida gracias a su coste de 178 GFLOPs.
-- Mapeo y analisis urbanistico: procesado por lotes de imagenes de street view para cuantificar superficie de vegetacion, carril bici, senalizacion o acera por manzana, extrayendo estadisticas por clase a partir del mapa de `trainId`.
-- Preetiquetado y anotacion asistida: en un equipo de etiquetado, el modelo genera mascaras iniciales que los anotadores corrigen, reduciendo el tiempo por imagen; el formato de salida es directamente compatible con herramientas que consumen `trainId` de Cityscapes.
-- Vigilancia y analitica de trafico: segmentar la escena permite medir ocupacion de carriles, detectar invasion de zonas peatonales o estimar superficies ocupadas por vehiculos en secuencias de video.
-- Investigacion en segmentacion eficiente: el checkpoint sirve como baseline reproducible para comparar tecnicas de poda, cuantizacion o destilacion sobre una arquitectura de 2025 con metrica publicada.
-- Destilacion y generacion de pseudoetiquetas: al ser un modelo de capacidad media con 78,9 mIoU, puede actuar como profesor para entrenar variantes mas pequenas sobre datos no anotados de un dominio concreto.
-- Procesado de video en el borde: con 178 GFLOPs por fotograma, un despliegue sobre GPU de gama media permite analizar flujos de camara con resolucion reducida o saltando fotogramas.
+- Conduccion autonoma y ADAS: el modelo segmenta la escena frontal de la camara para delimitar carretera, carriles, peatones y vehiculos, con un coste de 178 GFLOPs que permite integrarlo en bucles de percepcion en tiempo real sobre GPU embebidas.
+- Vigilancia urbana y analitica de trafico: procesamiento de flujos de camaras de calle para contar vehiculos y peatones por clase semantica, aprovechando la resolucion 1024x1024 para distinguir objetos pequenos en primer y segundo plano.
+- Mapeo y cartografia automatica: extraccion de mascaras de carretera, acera y edificios a partir de imagenes de vehiculos de flota para generar capas vectoriales de mapas urbanos.
+- Robotica movil en exteriores: percepcion semantica para robots de reparto o limpieza urbana que necesitan distinguir zonas transitables (acera, carretera) de obstaculos (vegetacion, mobiliario).
+- Preprocesado para modelos generativos: uso de las mascaras de segmentacion como condicionamiento o mascara de inpainting en pipelines de edicion de imagen de escenas urbanas.
+- Investigacion en segmentacion eficiente: el checkpoint sirve como linea base reproducible para comparar tecnicas de destilacion, poda o cuantizacion sobre arquitecturas convolucionales en tiempo real, gracias a la licencia MIT y a la disponibilidad del codigo upstream.
+- Analisis de accesibilidad urbana: cuantificacion de superficie de acera frente a calzada en imagenes de ciudad para estudios de movilidad peatonal.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor del modelo en la model card (no verificados de forma independiente):
 
-| Dataset | Split | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| Cityscapes | validation | mIoU (escala unica) | 78,9 | No |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| Cityscapes val | mIoU (single-scale) | 78,9 |
 
-No se han publicado en la informacion disponible otros resultados de benchmarks (latencia, FPS, mIoU multiescala, comparativas frente a otros modelos) atribuibles a este checkpoint.
+No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros) porque no aplican a un modelo de segmentacion semantica. Tampoco se proporcionan cifras de latencia o throughput (FPS) medidas.
 
 ## Requisitos de hardware
 
-- Pesos en fp32 de aproximadamente 34,2 M de parametros: en torno a 137 MB de memoria para el modelo, dentro de un fichero de checkpoint de ~321 MB que incluye ademas los metadatos de mmengine.
-- VRAM para inferencia: no disponible de forma oficial. Estimacion orientativa: la memoria dominante proviene de las activaciones a 1024x1024, por lo que el modelo deberia caber con holgura en GPU consumer de 8-12 GB (RTX 3060, RTX 4060, RTX 4070), aunque el valor exacto depende del backend y del tamano de lote.
-- GPU recomendadas: no disponibles en la documentacion. Por rango de coste (178 GFLOPs), encajan GPU de inferencia de gama media-alta tipo RTX 3090/4090, A10, L4 o A100/H100 si se requiere procesado por lotes a alta resolucion.
-- Cabe en GPU consumer: previsiblemente si, en modelos con al menos 8 GB de VRAM; no confirmado por el autor.
-- Opciones de despliegue: mmsegmentation (unica ruta soportada oficialmente; requiere instalar la copia vendorizada del repositorio gyyang23/GCNet, ya que `pip install mmsegmentation` no registra GCNet ni GCNetHead). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles. El unico dato de coste publicado es 178,0 GFLOPs por inferencia.
-- Entorno de referencia: Python 3.8, PyTorch 1.12.1, mmcv 2.0.0, mmengine 0.10.2.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 34,2 M de parametros en fp32 (unos 137 MB de pesos) y activaciones para 1024x1024, es esperable un consumo moderado, pero no se confirma en la informacion proporcionada.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el modelo esta pensado para despliegue en tiempo real, por lo que se beneficia de GPUs de datacenter (A100, H100) y de consumo (RTX 4090, RTX 3090, RTX 4060 Ti) sin que se detallen configuraciones minimas.
+- Cabe en GPU de consumo: si, por el reducido numero de parametros, aunque no se especifica la VRAM exacta necesaria.
+- Opciones de despliegue: mmsegmentation con mmengine y mmcv (entorno upstream: Python 3.8, PyTorch 1.12.1, mmcv 2.0.0, mmengine 0.10.2). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la informacion proporcionada. La model card no incluye tablas frente a otras arquitecturas y la busqueda web no aporta resultados tecnicos utilizables. A continuacion se indican las familias comparables por categoria y tamano, con los campos marcados como no disponibles:
-
-| Modelo | Parametros | Contexto / resolucion | mIoU Cityscapes val | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | mIoU Cityscapes val | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gcnet-m-cityscapes (este) | ~34,2 M | 1024x1024 | 78,9 (escala unica, no verificado) | MIT | Hugging Face (mirror) |
-| GCNet-S / GCNet-L (misma familia) | no disponible | no disponible | no disponible | MIT | Repositorio upstream |
-| SegFormer (variantes B0-B5) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| DDRNet / PIDNet (tiempo real) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GCNet-M (este modelo) | ~34,2 M (model card) | Imagen 1024x1024 | 78,9 (single-scale) | MIT | Hugging Face (espejo) y GitHub upstream |
+| Modelos comparables de segmentacion en tiempo real | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se debe interpretar esta tabla como una comparacion de rendimiento: unicamente situa el modelo en su categoria. Se recomienda consultar el paper arXiv:2503.03325 para obtener las cifras oficiales frente a otros metodos.
+No se dispone en la informacion proporcionada de datos verificables de modelos alternativos de la misma categoria (por ejemplo, variantes de la familia SegFormer, DDRNet o PIDNet) que permitan una comparativa rigurosa de parametros, contexto, rendimiento y licencia. Se indica "no disponible" en lugar de estimar cifras.
 
 ## Limitaciones y advertencias
 
-- Es un mirror, no un modelo nuevo: no aporta ninguna mejora, reentrenamiento ni ajuste adicional respecto al checkpoint original.
-- El valor de 78,9 mIoU esta declarado por el autor y marcado como no verificado (`verified: false`); no hay evaluacion independiente.
-- El modelo esta especializado en escenas de calle del dominio Cityscapes (19 clases). El rendimiento fuera de ese dominio (interiores, imagenes aereas, entornos nocturnos extremos, paises con senalizacion muy distinta) no esta documentado y previsiblemente degrada.
-- Riesgo de error en clases minoritarias o ambiguas: las 19 clases no cubren objetos fuera de la taxonomia (por ejemplo, obstaculos atipicos), que quedaran sin etiquetar o mal asignados.
-- Sesgo de dominio: Cityscapes se compone de grabaciones en 50 ciudades alemanas en condiciones predominantemente diurnas y con buen tiempo; los sesgos geograficos y meteorologicos del dataset se trasladan al modelo.
-- Licencia: los pesos se redistribuyen bajo MIT, pero fueron entrenados con Cityscapes, cuyos terminos restringen el uso a fines academicos y de investigacion. El propio autor del mirror indica que los pesos derivados se redistribuyen "sobre esa misma base", lo que genera incertidumbre juridica para uso comercial. Conviene revisar la licencia de Cityscapes antes de un despliegue en produccion.
-- Dependencia de software fragil: requiere la copia vendorizada de mmsegmentation del repositorio upstream y versiones antiguas de PyTorch/mmcv (1.12.1 / 2.0.0). La instalacion con versiones actuales puede fallar.
-- Los data loaders de la configuracion apuntan a `./data/cityscapes/`; hay que ignorarlos para inferencia de una sola imagen, pero cualquier intento de evaluacion requiere descargar el dataset por separado.
-- El fichero de pesos solo contiene `state_dict` y `meta`: no incluye estado del optimizador, por lo que no sirve para reanudar el entrenamiento tal cual.
-- No hay informacion sobre cuantizacion, versiones ONNX/TensorRT ni soporte de aceleradores distintos de CUDA/CPU.
-- Sin soporte de lenguaje: no puede utilizarse para tareas conversacionales, generacion de texto ni agentes.
+- Es un espejo, no un modelo nuevo: cualquier problema de los pesos originales se hereda sin cambios; el mantenedor del espejo no tiene afiliacion con los autores originales.
+- Entrenado exclusivamente en Cityscapes (escenas urbanas alemanas y europeas), por lo que el rendimiento puede degradarse en entornos rurales, interiores, climas extremos o ciudades con morfologia muy distinta.
+- Solo 19 clases: objetos fuera de esa taxonomia (por ejemplo, animales, senalizacion especifica o mobiliario urbano no contemplado) se asignan a clases genericas o se ignoran.
+- Riesgo de confusion en clases minoritarias y objetos pequenos o parcialmente ocluidos, habitual en segmentacion semantica densa.
+- Restriccion de licencia: aunque los pesos se distribuyen bajo MIT, Cityscapes tiene sus propios terminos (uso academico y de investigacion); los pesos derivados se redistribuyen sobre esa misma base, lo que puede limitar el uso comercial directo y requiere revisar las condiciones del dataset.
+- Requiere el entorno vendored de mmsegmentation del repositorio upstream: una instalacion estandar de `pip install mmsegmentation` no registra las capas GCNet ni GCNetHead, lo que complica el despliegue en pipelines ya existentes.
+- El recuento de parametros del archivo safetensors (80,2 M) no coincide con el declarado en la model card (~34,2 M); conviene verificar la estructura real antes de planificar presupuestos de memoria.
+- No se documentan sesgos demograficos ni geograficos mas alla de la composicion del dataset Cityscapes, pero al tratarse de un dataset de ciudades europeas es esperable un sesgo hacia ese tipo de escena.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dronefreak/gcnet-m-cityscapes
-- Repositorio upstream (codigo y pesos originales): https://github.com/gyyang23/GCNet
-- Pesos originales en Google Drive: https://drive.google.com/file/d/1sRaoMBirNeOlzV7DSJrML37k6Ypm4E7n/view
-- Paper (arXiv:2503.03325), "Golden Cudgel Network for Real-Time Semantic Segmentation": https://arxiv.org/abs/2503.03325
+- Repositorio Hugging Face: https://huggingface.co/dronefreak/gcnet-m-cityscapes
+- Repositorio upstream en GitHub: https://github.com/gyyang23/GCNet
+- Pesos originales (Google Drive): https://drive.google.com/file/d/1sRaoMBirNeOlzV7DSJrML37k6Ypm4E7n/view
+- Paper (arXiv:2503.03325): https://arxiv.org/abs/2503.03325
 - Dataset Cityscapes: https://www.cityscapes-dataset.com/
-- Licencia de Cityscapes: https://www.cityscapes-dataset.com/license/
-- Perfil del autor del mirror: https://huggingface.co/dronefreak
+- Terminos de licencia de Cityscapes: https://www.cityscapes-dataset.com/license/

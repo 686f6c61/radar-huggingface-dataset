@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "apus-ailab/APUS_Reflex2.2",
+  "renamed_at": "2026-12-09T07:51:08.061Z",
   "benchmarks": [],
   "sources": []
 }

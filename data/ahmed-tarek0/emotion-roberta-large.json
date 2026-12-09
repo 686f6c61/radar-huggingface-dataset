@@ -44,6 +44,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Emotion Classification",
+      "dataset": "GoEmotions (mapped to 6 Ekman emotions) + ISEAR",
+      "metric": null,
+      "value": 0.813
+    },
+    {
+      "task": "Emotion Classification",
+      "dataset": "GoEmotions (mapped to 6 Ekman emotions) + ISEAR",
+      "metric": "Macro F1",
+      "value": 0.716
+    }
+  ],
   "sources": []
 }

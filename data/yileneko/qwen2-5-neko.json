@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 24,
+  "downloads_30d": 145,
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",
@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "WhatsApp Web",
-      "url": "https://web.whatsapp.com/",
-      "snippet": "Log in to WhatsApp Web for simple, reliable and private messaging on your desktop. Send and receive messages and files with …"
-    },
-    {
-      "title": "WhatsApp | Безпечні, надійні й конфіденційні повідомлення та …",
-      "url": "https://www.whatsapp.com/?lang=uk",
-      "snippet": "Використовуйте WhatsApp Messenger для спілкування з друзями й родиною. WhatsApp – це безкоштовний і простий додаток …"
-    },
-    {
-      "title": "Скачайте WhatsApp",
-      "url": "https://www.whatsapp.com/download?lang=ru",
-      "snippet": "Скачайте WhatsApp на мобильное устройство, планшет или ПК, чтобы конфиденциально звонить и обмениваться …"
-    },
-    {
-      "title": "Приложения в Google Play – WhatsApp Messenger",
-      "url": "https://play.google.com/store/apps/details?id=com.whatsapp&hl=ru",
-      "snippet": "Удобно. Конфиденциально. Надёжно. WhatsApp from Meta WhatsApp — это БЕСПЛАТНОЕ приложение для видеозвонков и …"
-    },
-    {
-      "title": "HOUSAB - WhatsApp",
-      "url": "https://wa.me/",
-      "snippet": "Hosted by WhatsApp 2026 © WhatsApp LLC Privacy & Terms"
-    }
-  ]
+  "sources": []
 }

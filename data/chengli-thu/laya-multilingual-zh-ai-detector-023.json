@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "chengli-thu/laya-multilingual-zh-ai-detector-023",
+  "slug": "chengli-thu-laya-multilingual-zh-ai-detector-023",
+  "author": "chengli-thu",
+  "url": "https://huggingface.co/chengli-thu/laya-multilingual-zh-ai-detector-023",
+  "created_at": "2026-12-09T09:25:13.000Z",
+  "updated_at": "2026-12-09T09:30:13.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "ai-text-detection",
+    "chinese",
+    "english",
+    "text-classification",
+    "token-classification",
+    "zh",
+    "en",
+    "base_model:convaiinnovations/laya-multilingual",
+    "base_model:finetune:convaiinnovations/laya-multilingual",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 309154948,
+  "parameters_human": "309.2M",
+  "storage_bytes": 652688148,
+  "storage_human": "653 MB",
+  "context_length": null,
+  "base_model": "convaiinnovations/laya-multilingual",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

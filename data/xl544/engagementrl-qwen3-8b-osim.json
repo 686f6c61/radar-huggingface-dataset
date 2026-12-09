@@ -5,7 +5,7 @@
   "author": "xl544",
   "url": "https://huggingface.co/xl544/engagementrl-qwen3-8b-osim",
   "created_at": "2026-12-07T14:30:13.000Z",
-  "updated_at": "2026-12-07T14:34:16.000Z",
+  "updated_at": "2026-12-09T02:23:25.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 32,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 308224,
   "parameters_human": "308224",

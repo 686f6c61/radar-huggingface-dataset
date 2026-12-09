@@ -2,106 +2,98 @@
 
 ## Resumen
 
-Spark-X2.5-4B-AWQ-INT4 es la versión cuantizada a 4 bits con AWQ del modelo Spark-X2.5-4B desarrollado por XHToken, publicada por el usuario cyankiwi bajo el marco de trabajo "activation-aware". Se trata por tanto de una conversión de pesos, no de un modelo entrenado desde cero: el autor original es XHToken y la licencia Apache 2.0 se mantiene. El modelo base es un LLM compacto de propósito general, con 4.112.079.360 parámetros totales, orientado a conversación, escritura, traducción, razonamiento, código, uso de herramientas y flujos agénticos.
+Spark-X2.5-4B-AWQ-INT4 es una cuantización de 4 bits (AWQ, Activation-aware Weight Quantization) del modelo Spark-X2.5-4B, desarrollado originalmente por XHToken (equipo SparkLLM) y cuantizado por cyankiwi. Se trata de un modelo de lenguaje compacto de propósito general, con 4.112.079.360 parámetros totales, orientado a conversación, escritura, traducción, razonamiento, código, uso de herramientas y flujos agénticos. Su principal atractivo es que combina un tamaño reducido con una ventana de contexto nativa de hasta 1M de tokens, algo poco habitual en modelos de esta escala.
 
-La innovación principal del modelo original es su arquitectura de atención híbrida, que combina una capa de atención completa por cada tres capas de atención de ventana deslizante (sliding window attention). Este diseño reduce el coste computacional asociado a los modelos de contexto largo y permite soportar de forma nativa una ventana de hasta 1.000.000 de tokens. El modelo se entrenó en clústeres Huawei Ascend y recurre a aprendizaje por refuerzo a gran escala y a técnicas de post-entrenamiento como MOPD para reforzar razonamiento, código, capacidades agénticas y seguimiento de instrucciones.
+La arquitectura emplea atención híbrida: una capa de atención completa seguida de tres capas de atención de ventana deslizante, lo que reduce de forma significativa el coste computacional asociado al contexto largo. El modelo base fue entrenado en clústeres Huawei Ascend y emplea técnicas de aprendizaje por refuerzo a gran escala y post-entrenamiento (MOPD) para mejorar razonamiento, código y seguimiento de instrucciones. Esta versión cuantizada ocupa 2,86 GB y está calibrada con un conjunto de datos de dominios STEM y agénticos.
 
-Esta ficha se centra en la variante AWQ INT4, que reduce el peso en disco a 2,86 GB y permite desplegar un modelo de 4B con contexto nominal de 1M tokens en hardware mucho más modesto que la versión en precisión completa. Es relevante ahora porque la combinación de cuantización INT4, atención híbrida y compatibilidad con vLLM, SGLang, llama.cpp, MLX, Ollama y LM Studio facilita su uso en entornos de desarrollo locales y en despliegues con requisitos estrictos de memoria.
+Esta ficha se centra en la variante AWQ-INT4 publicada por cyankiwi, pensada para despliegue eficiente en hardware con recursos limitados. La licencia Apache 2.0 del modelo base facilita su uso comercial, aunque esta ficha no puede confirmar todos los detalles del modelo original al no estar disponibles en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención híbrida (1 capa de atención completa por cada 3 capas de sliding window attention) |
+| Arquitectura | Transformer con atención híbrida (1 capa de atención completa + 3 capas de atención de ventana deslizante) |
 | Parametros totales | 4.112.079.360 |
-| Parametros activos | No aplica (no se indica que sea un modelo MoE) |
-| Longitud de contexto | Hasta 1.000.000 de tokens de forma nativa |
-| Tipos de cuantizacion | AWQ INT4 (formato compressed-tensors); calibración sobre el dataset "STEM and Agentic" de cyankiwi |
-| Idiomas soportados | EN, ZH, HI, AR, RU, JA, KO, NL, FR, ES (lista de la model card); el texto introductorio del modelo base afirma soporte para más de 200 idiomas |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | Hasta 1M tokens (ventana nativa según la model card del modelo base) |
+| Tipos de cuantizacion | AWQ INT4 (esta variante); el modelo base admite otros formatos no especificados |
+| Idiomas soportados | Más de 200 idiomas (según la model card del modelo base); lista concreta no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con cuantización compressed-tensors (repo de 2,9 GB; modelo declarado de 2,86 GB) |
-| Version de la cuantizacion | 26.05.01 |
-| Modelo base | XHToken/Spark-X2.5-4B |
-| Libreria | transformers (requiere `custom_code`) |
-| Pipeline | text-generation |
+| Formato de pesos | safetensors (compressed-tensors), compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Spark-X2.5-4B emplea una arquitectura transformer con atención híbrida: intercala capas de atención completa con capas de atención de ventana deslizante en una proporción de una a tres. Según la documentación del autor, este esquema busca equilibrar rendimiento, eficiencia de inferencia y tamaño del KV-cache, evitando las limitaciones de depender de un único mecanismo de atención. La ventana de contexto nativa es de hasta 1.000.000 de tokens, algo poco habitual en modelos de esta escala. El modelo se distribuye junto a una variante menor, Spark-X2.5-1.7B.
+El modelo base Spark-X2.5-4B emplea una arquitectura transformer con atención híbrida que intercala una capa de atención completa con tres capas de atención de ventana deslizante. Este diseño reduce el coste computacional del contexto largo y permite soportar de forma nativa hasta 1M de tokens. El entrenamiento se realizó en clústeres Huawei Ascend, e incluyó técnicas de aprendizaje por refuerzo a gran escala y post-entrenamiento como MOPD, orientadas a reforzar razonamiento, código, capacidades agénticas y seguimiento de instrucciones.
 
-En cuanto al entrenamiento, la model card indica que el modelo se preentrenó sobre aproximadamente 2 (la cifra queda truncada en la información disponible, por lo que no se puede confirmar si se refiere a billones de tokens u otra unidad) y que el proceso se llevó a cabo en clústeres Huawei Ascend. El post-entrenamiento incluye aprendizaje por refuerzo a gran escala y técnicas como MOPD, orientadas a mejorar razonamiento, generación de código, comportamiento agéntico y seguimiento de instrucciones. No se detalla en la información disponible la composición exacta del dataset, la mezcla de idiomas ni si se aplicaron fases específicas de RLHF o DPO, más allá de la mención genérica al RL y a MOPD.
-
-Respecto a esta ficha concreta, la cuantización AWQ INT4 fue realizada por cyankiwi usando un conjunto de calibración propio denominado "STEM and Agentic", lo que sugiere que la calibración se orientó a tareas de ciencia, tecnología, ingeniería y matemáticas junto con flujos agénticos. No se publican en la información disponible los detalles del grupo de cuantización, el ratio de compresión exacto ni métricas de degradación respecto al modelo original.
+Esta variante concreta es una cuantización AWQ de 4 bits realizada por cyankiwi (versión 26.05.01), calibrada con un dataset de dominios STEM y agénticos. El proceso AWQ preserva los pesos más relevantes para la activación, lo que permite reducir el tamaño a 2,86 GB con una pérdida de precisión contenida, aunque no se han publicado en la información disponible métricas concretas de degradación respecto al modelo original. El número exacto de tokens de entrenamiento y la composición del dataset no están disponibles.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de contexto nativo de hasta 1M tokens.
-- Escritura y redacción de contenido general, según la descripción del autor.
-- Traducción entre idiomas: la model card lista EN, ZH, HI, AR, RU, JA, KO, NL, FR y ES, y el texto introductorio menciona soporte para más de 200 idiomas.
-- Razonamiento y resolución de problemas, reforzado mediante RL y post-entrenamiento.
-- Generación de código y tareas de programación cotidianas.
-- Uso de herramientas (tool calling / function calling), según la mención explícita a "tool use".
-- Flujos agénticos y razonamiento multi-paso: integración declarada con harnesses como Codex, Claude Code, OpenClaw y Hermes.
-- Seguimiento de instrucciones.
-- Modo "thinking" o razonamiento explícito: no disponible en la información proporcionada.
-- Visión, audio u otras modalidades: no disponible; el pipeline declarado es únicamente text-generation.
+- Generación de texto conversacional y de propósito general: conversación, redacción, traducción.
+- Razonamiento y resolución de problemas, incluyendo matemáticas.
+- Generación y asistencia de código.
+- Uso de herramientas (tool calling / function calling) e integración con entornos agénticos como Codex, Claude Code, OpenClaw y Hermes.
+- Flujos agénticos multi-paso.
+- Capacidad multilingüe amplia: más de 200 idiomas según la model card del modelo base.
+- Soporte de contexto largo de hasta 1M tokens, adecuado para documentos extensos y conversaciones prolongadas.
+- Compatibilidad con frameworks de inferencia como vLLM, SGLang, llama.cpp, MLX, Ollama y LM Studio (según la model card del modelo base).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: con 1M tokens de contexto nativo, el modelo puede mantener conversaciones multi-turno con historiales extensos, documentación de producto o registros de tickets sin recurrir a resúmenes agresivos, manteniendo coherencia en interacciones largas.
-- Análisis de documentos extensos: informes técnicos, contratos, expedientes o bases de código completas pueden procesarse en una sola pasada gracias a la ventana de contexto, extrayendo respuestas concretas sin necesidad de un pipeline RAG complejo.
-- Asistente de programación en local: al pesar 2,86 GB en INT4, puede ejecutarse en un portátil con GPU consumer mediante Ollama o LM Studio y usarse como copiloto de código con soporte de tool calling para consultar repositorios o ejecutar comandos.
-- Agentes autónomos de varios pasos: la integración declarada con harnesses agénticos como Codex, Claude Code, OpenClaw y Hermes permite construir agentes que planifican, invocan herramientas y encadenan acciones sobre APIs o sistemas internos.
-- Traducción y localización multilingüe: con soporte declarado para más de 200 idiomas y presencia explícita del español, puede emplearse en pipelines de traducción de documentación técnica o de atención al cliente en varios idiomas.
-- Procesamiento por lotes en clúster con vLLM o SGLang: la cuantización INT4 reduce el coste por token y el consumo de memoria, lo que permite densidades de despliegue mayores por GPU en tareas de clasificación, resumen o extracción de información a gran escala.
-- Asistente interno sobre base de conocimiento corporativa: combinando el contexto largo con tool calling, el modelo puede consultar índices, wikis internas o bases de datos y responder con trazabilidad de las fuentes.
-- Evaluación y prototipado de investigación: al ser una variante cuantizada de un modelo Apache 2.0, sirve para comparar el impacto de AWQ INT4 frente a los pesos originales en tareas de razonamiento, código y agente antes de decidir un despliegue en producción.
+- Atención al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto largo gracias a su ventana de hasta 1M tokens, lo que permite conservar el historial completo de un cliente sin truncar información relevante.
+- Generación de código en producción: su soporte de tool calling y su integración con entornos agénticos permiten incorporarlo en pipelines de CI/CD para sugerencias, revisión o generación de parches.
+- Agentes autónomos multi-paso: la combinación de razonamiento, uso de herramientas y contexto largo lo hace adecuado para orquestar tareas que requieren varias llamadas encadenadas a APIs.
+- Análisis de documentos extensos: informes, contratos o bases de código que superan la ventana típica de otros modelos de 4B pueden procesarse en una sola pasada.
+- Traducción multilingüe: con soporte de más de 200 idiomas, puede emplearse en sistemas de traducción o localización de contenido.
+- Asistencia en investigación y educación: resúmenes, explicaciones y resolución de problemas STEM, aprovechando la calibración específica de esta cuantización en dominios científicos y agénticos.
+- Despliegue en hardware modesto: al ocupar 2,86 GB en INT4, es viable en GPUs de consumo para prototipos, demos o entornos de desarrollo local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos en la información disponible. La model card del modelo base incluye una imagen comparativa de benchmarks (`images/model-benchmark-comparison.svg`), pero no se han proporcionado los valores concretos, por lo que no se reproducen cifras. Tampoco se han facilitado métricas de degradación de esta cuantización AWQ INT4 respecto a los pesos en precisión completa.
+No se han publicado resultados de benchmarks en la información disponible. La model card del modelo base referencia una imagen comparativa de benchmarks (`model-benchmark-comparison.svg`), pero los valores numéricos no se incluyen en la información proporcionada, por lo que no se presentan cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan aproximadamente 2,86 GB en INT4. El consumo total depende del backend, del tamaño de lote y, sobre todo, del KV-cache. Para contextos cortos puede estimarse un uso en torno a 4-6 GB, pero se trata de una estimación derivada del tamaño del repo, no de un dato publicado.
-- GPU recomendadas: no disponible en la información proporcionada. El autor indica compatibilidad con hardware de NVIDIA, Huawei, Hygon y HOUMO.AI.
-- GPU consumer: por tamaño de pesos, el modelo debería caber en GPUs consumer con 8 GB o más de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090). Esta afirmación es una inferencia a partir de los 2,86 GB de pesos, no un dato confirmado por el autor.
-- Contexto largo: con 1M tokens, el KV-cache domina el consumo de memoria y no se dispone de cifras oficiales. Será necesario aplicar cuantización del KV-cache o limitar la longitud efectiva según el hardware.
-- Opciones de despliegue: vLLM, SGLang, llama.cpp, MLX, Ollama y LM Studio están mencionados explícitamente por el autor. También se indica compatibilidad con LLaMA-Factory para ajuste fino. Compatibilidad con TGI: no disponible.
-- Latencia y throughput: el autor afirma que el modelo ofrece mejor TTFT, TOPT y eficiencia de inferencia que modelos de tamaño similar en varias plataformas de hardware, pero no se publican cifras concretas.
-- Nota sobre `custom_code`: al requerir código personalizado, conviene revisar que el backend de despliegue elegido soporte la arquitectura antes de llevarlo a producción.
+- VRAM estimada para inferencia: aproximadamente 3 GB solo para los pesos en INT4; con overhead de KV cache y runtime, se recomienda al menos 6-8 GB para contextos moderados.
+- Contexto largo: la ventana de hasta 1M tokens incrementa de forma notable el consumo de KV cache; para contextos muy extensos se requiere hardware con memoria amplia (A100/H100 de 80 GB o similar).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para uso local; A100 o H100 para despliegues con contexto largo y alta concurrencia.
+- Cabe en GPU de consumo: sí, gracias a los 2,86 GB de pesos en INT4.
+- Opciones de despliegue: vLLM, SGLang, llama.cpp, MLX, Ollama, LM Studio, y frameworks de fine-tuning como LLaMA-Factory (según la model card del modelo base).
+- Latencia y throughput: no disponibles en la información proporcionada; la model card menciona ventajas en TTFT y TOPT frente a modelos de tamaño similar, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo en la información proporcionada, por lo que la comparación se limita a características públicas de modelos de tamaño similar. Los datos de terceros deben verificarse en sus respectivas fichas antes de tomar decisiones.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La model card del modelo base menciona que Spark-X2.5-4B alcanza resultados líderes entre modelos de tamaño comparable, pero no se incluyen cifras ni nombres de alternativas concretas, por lo que la comparativa cuantitativa no está disponible.
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Spark-X2.5-4B-AWQ-INT4 (esta ficha) | 4,11B (INT4, 2,86 GB) | Hasta 1M tokens nativos | Apache 2.0 | No disponible |
-| XHToken/Spark-X2.5-1.7B | 1,7B (según el autor) | No disponible | No disponible | No disponible |
-| Alternativas de ~3-4B (Qwen3-4B, Llama-3.2-3B, Gemma-3-4B) | ~3-4B | Variable según modelo | Variable (Apache 2.0, licencia Llama, licencia Gemma) | No disponible en esta ficha |
+| Spark-X2.5-4B-AWQ-INT4 | 4,1B | Hasta 1M tokens | Apache 2.0 | Hugging Face |
+| Alternativas de tamaño similar | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se publica información sobre sesgos demográficos, culturales o lingüísticos.
-- Riesgo de alucinación: inherente a los modelos de lenguaje generativos. No se han publicado evaluaciones de fiabilidad factual para esta versión cuantizada.
-- Degradación por cuantización: se trata de una conversión AWQ INT4 realizada por un tercero (cyankiwi), no por XHToken. No se han publicado métricas comparativas frente a los pesos originales, por lo que la pérdida de precisión en tareas sensibles (matemáticas, código, razonamiento largo) es desconocida.
-- Contexto: aunque la ventana nativa es de 1M tokens, no se han publicado resultados de evaluación tipo "needle in a haystack" que confirmen la recuperación efectiva de información a esas longitudes.
-- Idiomas: la model card lista diez idiomas, mientras que el texto introductorio del modelo base afirma más de 200. Esta discrepancia debe verificarse antes de asumir cobertura multilingüe amplia en producción.
-- Requiere `custom_code` en transformers: implica cargar código personalizado del repositorio, lo que añade un paso de auditoría de seguridad en entornos corporativos.
-- Licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se conserven los avisos de copyright y licencia. Conviene confirmar que el modelo base XHToken/Spark-X2.5-4B mantiene la misma licencia (los tags del repositorio indican apache-2.0).
-- Datos demográficos y de uso: el repositorio muestra 0 descargas y 0 "likes" en el momento de la consulta, por lo que no existe una comunidad amplia de validación independiente.
-- Etiqueta `region:us`: puede implicar restricciones de disponibilidad en determinadas jurisdicciones; revisar los términos aplicables.
+- Al ser una cuantización INT4, puede presentar una degradación de precisión respecto al modelo base, especialmente en tareas de razonamiento numérico o código; no se han publicado métricas de dicha degradación.
+- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
+- La ventana de 1M tokens exige un consumo elevado de memoria en KV cache; en la práctica, muchos despliegues no podrán aprovecharla completa.
+- La lista concreta de idiomas soportados no está disponible, aunque la model card del modelo base indica más de 200.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base y de los datasets de calibración antes de un despliegue en producción.
+- El repositorio tiene un número muy bajo de descargas (32) y likes (1) en el momento de la consulta, lo que sugiere poca validación por parte de la comunidad.
+- La model card del modelo base está orientada a la versión original; los detalles específicos de esta cuantización (por ejemplo, posibles cambios en la tokenización o en la configuración de atención) no se detallan.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantización: https://huggingface.co/cyankiwi/Spark-X2.5-4B-AWQ-INT4
+- Modelo en Hugging Face: https://huggingface.co/cyankiwi/Spark-X2.5-4B-AWQ-INT4
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B
-- Dataset de calibración de cyankiwi: https://huggingface.co/datasets/cyankiwi/calibration
-- Slack de la comunidad: https://join.slack.com/t/tokenspark/shared_invite/zt-432qf8l2f-5~dLyXv8uETr0P0UuC07nw
-- Discord: https://discord.gg/kTDE2Hg8aw
-- YouTube: https://www.youtube.com/@SparkLLM
-- dev.to: https://dev.to/sparkllm
-- Bluesky: https://bsky.app/profile/sparkllm.bsky.social
-- X (Twitter): https://x.com/sparkllm
-- Zhihu: https://www.zhihu.com/people/zhiikz7qh7m
+- Web de cyankiwi: https://cyan.kiwi/
+- Modelos de cyankiwi en Hugging Face: https://huggingface.co/cyankiwi
+- Modelos de cyankiwi en ModelScope: https://www.modelscope.ai/organization/cyankiwi
+- Dataset de calibración: https://huggingface.co/datasets/cyankiwi/calibration
+- X de cyankiwi: https://x.com/cyankiwi_ai
+- Reddit de cyankiwi: https://www.reddit.com/r/cyankiwi/
+- Slack de SparkLLM: https://join.slack.com/t/tokenspark/shared_invite/zt-432qf8l2f-5~dLyXv8uETr0P0UuC07nw
+- Discord de SparkLLM: https://discord.gg/kTDE2Hg8aw
+- YouTube de SparkLLM: https://www.youtube.com/@SparkLLM
+- dev.to de SparkLLM: https://dev.to/sparkllm
+- Bluesky de SparkLLM: https://bsky.app/profile/sparkllm.bsky.social
+- X de SparkLLM: https://x.com/sparkllm
+- Zhihu de SparkLLM: https://www.zhihu.com/people/zhiikz7qh7m

@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Limulidae — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/Limulidae",
-      "snippet": "La limule est parfois appelée « crabe des Moluques », « crabe fer à cheval » ou « crabe au sang bleu », bien qu'il ne s'agisse pas de …"
-    },
-    {
-      "title": "Recherches Sur L'histoire Naturelle Et L'anatomie Des Limules...",
-      "url": "https://books.google.com/books/about/Recherches_Sur_L_histoire_Naturelle_Et_L.html?id=SxYZ0AEACAAJ",
-      "snippet": "Ce livre est une étude approfondie de l'histoire naturelle des limules, avec une analyse détaillée de leur anatomie, de leur …"
-    },
-    {
-      "title": "Recherches sur l'histoire naturelle et l'anatomie des Limules",
-      "url": "https://books.google.com/books/about/Recherches_sur_l_histoire_naturelle_et_l.html?id=FTMTEQAAQBAJ",
-      "snippet": "alongéangleappendicesArachnidesarrièrebord antérieurbord latéralbord postérieurbranchiescanal …"
-    },
-    {
-      "title": "Recherches sur l'histoire naturelle et l'anatomie des limules ...",
-      "url": "https://www.biodiversitylibrary.org/item/210136",
-      "snippet": "Recherches sur l'histoire naturelle et l'anatomie des limules Hoeven, Jan van der, 1801-1868 Luchtmans, S. en J. (Leiden) Leyde, …"
-    },
-    {
-      "title": "Recherches sur l'histoire naturelle et l'anatomie des limules",
-      "url": "https://archive.org/details/recherchessurlq00hoev",
-      "snippet": "Recherches sur l'histoire naturelle et l'anatomie des limules by Hoeven, Johannes van der, 1801-1868. aut (NL-LeOCL)070084505; …"
-    }
-  ]
+  "sources": []
 }

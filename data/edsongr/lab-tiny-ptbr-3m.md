@@ -2,98 +2,109 @@
 
 ## Resumen
 
-lab-tiny-ptbr-3M es un modelo de lenguaje minúsculo de 2.623.616 parámetros entrenado desde cero en portugués de Brasil por el autor independiente edsongr. Forma parte de un estudio de replicación del trabajo TinyStories (Eldan y Li, 2023) que abarca siete tamanos (1M, 3M, 7M, 9M, 13M, 22M y 33M), todos entrenados sobre los mismos datos y en el mismo orden para permitir comparaciones controladas entre escalas.
+lab-tiny-ptbr-3M es un modelo de lenguaje minúsculo de 2.623.616 parámetros entrenado desde cero en portugués de Brasil por el autor independiente edsongr. Forma parte de un estudio de replicación del trabajo TinyStories (Eldan y Li, 2023) que abarca siete tamanos (1M, 3M, 7M, 9M, 13M, 22M y 33M); este repositorio corresponde a la variante de 3M. El objetivo del proyecto no es competir con modelos de gran escala, sino estudiar hasta qué punto un transformer diminuto puede adquirir gramática y estructura narrativa cuando se entrena exclusivamente con textos infantiles cortos.
 
-El modelo resuelve un problema acotado: generar historias infantiles cortas y textos divulgativos sobre historia a partir de peticiones estructuradas, dentro de un dominio muy restringido. No es un modelo de propósito general ni está pensado para producción; su valor es experimental, como punto de medida del umbral mínimo de parámetros necesario para que emerja gramática coherente en portugués.
+El modelo se distribuye en dos variantes: una base, entrenada para continuar texto a partir de un prefijo, y una variante con ajuste fino supervisado (SFT) que genera historias o textos divulgativos sobre historia a partir de un pedido estructurado con campos como tipo, público, personajes, tono o final. La arquitectura es un transformer decoder-only con RoPE, RMSNorm, MLP GELU de factor 4x y embeddings de entrada y salida compartidos, con una ventana de contexto de 1024 tokens y un vocabulario BPE propio de 8192 entradas.
 
-La arquitectura es un transformer decoder-only con RoPE, RMSNorm, MLP GELU de factor 4x y embeddings de entrada y salida compartidos, con 128 dimensiones, 8 capas, 4 cabezas de atención, contexto de 1024 tokens y vocabulario BPE propio de 8192 tokens. Se distribuye en dos variantes: `base/` (preentrenamiento, continuación de texto) y `sft/` (ajuste fino supervisado sobre peticiones estructuradas).
+Su relevancia es fundamentalmente metodológica: sirve como banco de pruebas reproducible para estudiar la relación entre escala, datos sintéticos y coherencia en lenguas de menor representación como el portugués brasileño. No está pensado para uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con RoPE, RMSNorm, MLP GELU 4x y embeddings de entrada/salida compartidos |
-| Parametros totales | 2.623.616 (1.575.040 sin embeddings) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only con RoPE, RMSNorm, MLP GELU 4x y embeddings de entrada y salida compartidos |
+| Parametros totales | 2.623.616 (1.575.040 sin contar embeddings) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | Portugues de Brasil (pt-BR) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Portugues de Brasil (pt) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria PyTorch; no usa `transformers`) |
+| Formato de pesos | safetensors (libreria pytorch; no usa transformers) |
+| Dimension del modelo | 128 |
+| Numero de capas | 8 |
+| Cabezas de atencion | 4 |
+| Vocabulario | 8192 (BPE propio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 8 capas con dimension 128 y 4 cabezas de atencion, que emplea rotary position embeddings (RoPE), normalizacion RMSNorm, una MLP con activacion GELU de expansion 4x y pesos de embedding compartidos entre entrada y salida. El vocabulario es un BPE propio de 8192 tokens entrenado para el estudio. La implementacion vive en `model.py` y no depende de la libreria `transformers`, solo de `torch`, `tokenizers` y `safetensors`.
+El modelo es un transformer decoder-only de 8 capas con dimension oculta de 128 y 4 cabezas de atencion, que emplea RoPE para la codificacion posicional, RMSNorm como normalizacion y un MLP con activacion GELU de factor de expansion 4x. Los embeddings de entrada y salida estan compartidos (weight tying). El codigo del modelo vive en `model.py` y no depende de la libreria `transformers`, sino de `torch`, `tokenizers` y `safetensors`.
 
-El preentrenamiento cubre 3 epocas sobre aproximadamente 3 GB de texto (676 millones de tokens), lo que equivale a 2,03 mil millones de tokens procesados. Los datos se reparten a partes iguales entre tres fuentes: historias y textos sobre historia generados en el propio estudio con Gemma 3, el dataset Boakpe/historinhas y el dataset DominuZ/TinyStories-pt-BR. Los siete tamanos del estudio ven exactamente los mismos datos en el mismo orden. El ajuste fino (SFT) usa 30.000 pares peticion-respuesta extraidos de los datos generados y excluidos del preentrenamiento, durante 3 epocas y con la perdida calculada solo sobre la respuesta. Una fraccion pequena de los datos generados (aproximadamente el 1,5% del preentrenamiento y el 1,4% del SFT) proviene de Gemini Flash-Lite y no se redistribuye.
+El preentrenamiento consistio en 3 epocas sobre aproximadamente 2,03 mil millones de tokens procesados, a partir de unos 3 GB de texto (676 millones de tokens) procedente de tres fuentes en partes iguales: historias y textos sobre historia generados en el propio estudio con Gemma 3, el dataset Boakpe/historinhas y el dataset DominuZ/TinyStories-pt-BR. Los siete tamanos del estudio vieron los mismos datos en el mismo orden. El ajuste fino supervisado (SFT) utilizo 30.000 pares de pedido a texto extraidos de los datos generados y excluidos del preentrenamiento, durante 3 epocas y calculando la perdida unicamente sobre la respuesta. Una fraccion pequena de los datos generados (aproximadamente el 1,5 % del preentrenamiento y el 1,4 % del SFT) provino de Gemini Flash-Lite y no se redistribuye.
 
 ## Capacidades
 
 - Generacion de texto en portugues de Brasil dentro del dominio de historias infantiles cortas.
-- Continuacion de texto en la variante `base/` a partir de un prefijo como "Era uma vez".
-- Generacion condicionada por peticion estructurada en la variante `sft/`, con campos opcionales como `Tipo`, `Publico`, `Palavras`, `Personagens`, `Cenario`, `Tom`, `Estilo`, `Problema`, `Caracteristicas`, `Final` y `Tamanho`.
-- Generacion de textos divulgativos sobre historia mediante el tipo `texto sobre historia`, con campos `Tema`, `Foco`, `Publico`, `Formato`, `Analogia`, `Palavra`, `Tom` y `Tamanho`.
-- Adaptacion a franjas de publico predefinidas: 3 a 5, 6 a 8 y 9 a 11 anos, y adolescentes de 12 a 14 anos.
-- No soporta tool calling, function calling, razonamiento multi-paso, vision, audio ni modo de razonamiento explicito.
+- Continuacion de texto a partir de un prefijo en la variante base (por ejemplo, "Era uma vez").
+- Generacion condicionada por pedido estructurado en la variante SFT, con campos opcionales como tipo, publico, palabras, personajes, escenario, tono, estilo, problema, caracteristicas, final y tamano.
+- Generacion de textos divulgativos sobre historia con campos propios (tema, foco, publico, formato, analogia, palabra, tono, tamano).
+- Adaptacion a cuatro franjas de edad usadas en el entrenamiento: 3 a 5, 6 a 8 y 9 a 11 anos, y adolescentes de 12 a 14 anos.
+- No dispone de soporte de tool calling ni de function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- No dispone de vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al portugues de Brasil.
 
 ## Casos de uso
 
-- Investigacion sobre leyes de escala en modelos de lenguaje: el modelo sirve como punto de 3M parametros dentro de una serie controlada de siete tamanos entrenados con los mismos datos, lo que permite medir la emergencia de gramatica y coherencia en funcion del numero de parametros.
-- Generacion de cuentos infantiles de relleno para pruebas: util para poblar pipelines de demostracion o tests de integracion que necesiten texto en portugues con estructura narrativa, sin coste de inferencia apreciable.
-- Docencia y divulgacion: ejemplo minimo y ejecutable en CPU de como se entrena un modelo de lenguaje desde cero, con codigo propio y sin dependencia de `transformers`.
-- Experimentos de destilacion o inicializacion: su tamano reducido permite usarlo como modelo alumno o como inicializacion en estudios de transferencia dentro del dominio de historias cortas.
-- Evaluacion de metodologias de evaluacion automatica: el estudio compara notas de un evaluador LLM (DeepSeek V4 Pro) sobre 210 textos generados a partir de 70 peticiones, lo que lo convierte en un banco de pruebas para metricas de calidad textual.
-- Generacion condicionada por restricciones lexicas: la variante `sft/` acepta listas de palabras obligatorias (`Palavras`) y personajes (`Personagens`), util para experimentos sobre controlabilidad en modelos pequenos.
-- Prototipado de interfaces de prompt estructurado: el esquema de campos clave-valor sirve para validar disenos de API de generacion antes de migrar a modelos mayores.
+- Investigacion sobre escalado en modelos de lenguaje: el modelo permite reproducir curvas de perdida y calidad en funcion del tamano dentro de la familia de 1M a 33M, con datos y orden de entrenamiento controlados.
+- Estudio de datos sinteticos para lenguas de bajos recursos: sirve para medir como afecta la mezcla de datos generados por LLM (Gemma 3) frente a datos humanos (Historinhas, TinyStories-pt-BR) al aprendizaje gramatical.
+- Generacion de cuentos infantiles controlados por atributos: la variante SFT acepta un pedido con publico, personajes, tono y final, lo que permite experimentar con generacion condicionada en un entorno de recursos minimos.
+- Docencia y divulgacion: su tamano permite ejecutarlo y entrenarlo en hardware modesto, lo que lo hace util para explicar el funcionamiento interno de un transformer en cursos y talleres.
+- Pruebas de infraestructura de inferencia: al no depender de `transformers` y usar safetensors, es un banco de pruebas ligero para validar pipelines propios de carga y generacion.
+- Analisis de sesgos y herencia de datos: permite estudiar como los sesgos de los generadores que produjeron los datos (Gemma 3, GPT-3.5/4 a traves de TinyStories) se propagan a un modelo diminuto entrenado sobre ellos.
+- Referencia para comparativas de eficiencia: util como linea base de muy bajo coste computacional en estudios sobre relacion calidad-parametros en portugues.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor reporta metricas propias de perdida y una evaluacion por juez LLM:
+
 | Metrica | Valor |
 |---|---|
-| Perdida de validacion (preentrenamiento) | 2,407 |
+| Perdida de validacion (preentrenamiento, datos generados) | 2,407 |
+| Perdida de validacion (preentrenamiento, Historinhas) | 1,953 |
+| Perdida de validacion (preentrenamiento, TinyStories-pt-BR) | 1,823 |
 | Perdida (SFT) | 2,251 |
-| Nota media (1-5, evaluador LLM) | 2,25 |
-| Coherencia (1-5) | 1,82 |
-| Adecuacion al publico (1-5) | 2,49 |
-| Nota media de los textos de referencia | 4,51 |
+| Nota media (escala 1-5, juez DeepSeek V4 Pro) | 2,25 |
+| Coherencia | 1,82 |
+| Adecuacion al publico | 2,49 |
+| Nota media de los textos de referencia del generador | 4,51 |
 
-Las notas provienen de un evaluador LLM (DeepSeek V4 Pro) sobre 210 textos generados por la variante SFT a partir de una bateria de 70 peticiones. El autor indica que ninguno de los modelos del estudio produce textos coherentes de forma consistente: la gramatica emerge antes que la coherencia, patron observado tambien en TinyStories, pero con coherencia muy inferior a la del estudio original. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La evaluacion se realizo sobre 210 textos generados por la variante SFT a partir de una bateria de 70 pedidos. La nota media de referencia (4,51) corresponde a los textos del generador usados como fuente de datos, no a otro modelo comparable.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 50 MB en fp32 para los pesos (2,6M parametros), y el modelo completo con tokenizador cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; funciona en CPU sin problemas. Cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) es sobradamente suficiente.
-- Cabe en GPU consumer: si, en todas, incluidos iGPU y dispositivos de bajos recursos.
-- Opciones de despliegue: inferencia directa con PyTorch mediante el script `gerar.py` del repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al no usar `transformers` no es compatible sin adaptacion con esos servidores.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano, la generacion de 1024 tokens en CPU deberia completarse en el orden de segundos, pero no se aportan medidas.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (los pesos ocupan unos pocos MB en FP32; el repositorio completo mide 0,0 GB segun Hugging Face).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en GTX 1650, RTX 3060, RTX 4090 o superiores. Tambien puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de memoria, e incluso en CPU.
+- Opciones de despliegue: al no usar `transformers`, la via prevista es el codigo propio del repositorio (`model.py` y `gerar.py`) con `torch`, `tokenizers` y `safetensors`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
 |---|---|---|---|---|---|
-| lab-tiny-ptbr-3M | 2,62M | 1024 | pt-BR | Apache-2.0 | Estudio TinyStories, sin `transformers` |
-| Otros tamanos del mismo estudio (1M, 7M, 9M, 13M, 22M, 33M) | 1M-33M | 1024 | pt-BR | Apache-2.0 | Mismos datos y orden; comparacion directa de escala |
-| TinyStories original (Eldan y Li, 2023) | 1M-33M aprox. | no disponible | en | no disponible | Referencia metodologica en ingles |
-| DominuZ/TinyStories-pt-BR | no disponible | no disponible | pt-BR | CDLA-Sharing-1.0 | Fuente de datos del preentrenamiento, no modelo comparable directo |
+| lab-tiny-ptbr-3M | 2,62 M | 1024 | pt-BR | Apache-2.0 | Replicacion de TinyStories; variantes base y SFT |
+| Otros tamanos de la misma familia (1M, 7M, 9M, 13M, 22M, 33M) | 1 M - 33 M | 1024 | pt-BR | Apache-2.0 | Mismos datos y orden de entrenamiento; comparables directamente |
+| TinyStories original (Eldan y Li, 2023) | no disponible en la informacion | no disponible | en | no disponible | Trabajo de referencia; el autor indica que la coherencia del presente estudio queda por debajo |
+| TinyStories-pt-BR (DominuZ) | no disponible en la informacion | no disponible | pt-BR | CDLA-Sharing-1.0 | Fuente de datos del preentrenamiento, no un modelo comparable directo |
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: el autor declara explicitamente que no sirve para uso en produccion.
-- Coherencia baja: los textos presentan contradicciones frecuentes y hechos historicos erroneos; la nota media de coherencia es 1,82 sobre 5.
-- Dominio muy restringido: entrenado solo con textos infantiles cortos; fuera de ese dominio la salida carece de sentido.
-- Contexto limitado a 1024 tokens, insuficiente para conversaciones multi-turno o documentos largos.
-- Un solo idioma: portugues de Brasil; no hay soporte multilingue.
-- Sesgos heredados de los generadores de datos (Gemma 3, GPT-3.5/4 a traves de TinyStories y el generador de Historinhas), incluyendo posibles sesgos de representacion en personajes y roles.
-- Riesgo alto de alucinacion factual, especialmente en los textos sobre historia.
-- Restricciones de licencia: el codigo y los pesos son Apache-2.0, pero parte de los datos de entrenamiento (Gemini Flash-Lite, aproximadamente 1,5% del preentrenamiento y 1,4% del SFT) no se redistribuye; el resto de fuentes son CDLA-Sharing-1.0 y Apache-2.0.
-- No es compatible de forma nativa con `transformers`, vLLM, llama.cpp, Ollama ni TGI; requiere el codigo propio del repositorio.
+- Modelo de investigacion: el autor indica explicitamente que no sirve para uso en produccion.
+- Los textos presentan contradicciones frecuentes y errores en hechos historicos.
+- Entrenado solo con textos infantiles cortos; fuera de ese dominio la salida carece de sentido.
+- Coherencia baja (1,82 sobre 5 en la evaluacion del autor), muy por debajo de los textos de referencia (4,51).
+- Hereda los sesgos de los modelos que generaron los datos: Gemma 3, GPT-3.5/4 a traves de TinyStories y el generador del dataset Historinhas.
+- Ventana de contexto muy limitada (1024 tokens) y vocabulario reducido (8192 entradas BPE).
+- Solo portugues de Brasil; sin capacidades multilingues.
+- Una parte de los datos de entrenamiento (Gemini Flash-Lite) no se redistribuye, lo que limita la reproducibilidad exacta del corpus.
+- Licencia Apache-2.0 permite uso comercial segun los terminos de la licencia, pero las limitaciones tecnicas hacen inviable su uso en produccion real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/edsongr/lab-tiny-ptbr-3M
-- Repositorio del estudio (codigo, analisis y memoria): https://github.com/Edsongr/Laboratorio-TinyStories-PT-BR
-- Paper original TinyStories: https://arxiv.org/abs/2305.07759
+- Codigo, analisis y memoria del estudio: https://github.com/Edsongr/Laboratorio-TinyStories-PT-BR
+- Paper original de TinyStories (Eldan y Li, 2023): https://arxiv.org/abs/2305.07759
 - Dataset Boakpe/historinhas: https://huggingface.co/datasets/Boakpe/historinhas
 - Dataset DominuZ/TinyStories-pt-BR: https://huggingface.co/datasets/DominuZ/TinyStories-pt-BR

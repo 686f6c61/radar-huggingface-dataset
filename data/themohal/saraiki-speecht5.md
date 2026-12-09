@@ -2,97 +2,87 @@
 
 ## Resumen
 
-`themohal/saraiki-speecht5` es un repositorio de Hugging Face publicado por el usuario `themohal` que, por su identificador, corresponde a un ajuste fino del framework SpeechT5 orientado al saraiki, una lengua indoaria hablada principalmente en las provincias paquistanies de Punjab y Sindh. SpeechT5 es una arquitectura encoder-decoder unificada para voz y texto, publicada originalmente por Microsoft Research, que se ha utilizado de forma recurrente como base para síntesis de voz en lenguas con pocos recursos.
+Saraiki SpeechT5 es un modelo de síntesis de voz (text-to-speech) obtenido por ajuste fino del modelo base microsoft/speecht5_tts sobre un corpus propio de saraiki, una lengua indoaria hablada principalmente en el sur de la provincia de Punyab (Pakistán). Lo desarrolla el usuario themohal y su objetivo es dotar a una lengua de bajos recursos de una voz sintética funcional, algo relevante para accesibilidad, preservación lingüística y aplicaciones locales de lectura en voz alta o asistentes.
 
-El repositorio no incluye model card funcional: el README se limita a declarar `license: mit` y no aporta informacion sobre arquitectura, datos de entrenamiento, idioma objetivo, hablantes, calidad de sintesis ni uso previsto. Tampoco consta pipeline declarado, idiomas etiquetados, descargas (0) ni likes (0), lo que indica que es un artefacto reciente y sin validacion por parte de la comunidad.
+El modelo conserva la arquitectura original de SpeechT5: un encoder-decoder transformer con un encoder de texto y un decoder autorregresivo de espectrogramas mel, acoplado a un vocoder HiFi-GAN para la generación de la forma de onda. Cuenta con aproximadamente 144,4 millones de parámetros en formato safetensors y se distribuye a través de la librería transformers con pipeline text-to-speech.
 
-Su relevancia potencial reside en el nicho de las tecnologias del habla para lenguas de bajos recursos: el saraiki cuenta con millones de hablantes y una presencia muy limitada de recursos TTS abiertos. No obstante, sin documentacion ni evaluacion publicada, debe tratarse como un experimento sin verificar y no como un componente listo para produccion.
+Su relevancia actual radica en que amplía la cobertura de TTS más allá de las lenguas mayoritarias, aunque con limitaciones importantes: la licencia es CC BY-NC 4.0 (no permite uso comercial), el acceso está restringido en Hugging Face y el repositorio ocupa 507,9 GB, lo que sugiere la inclusión de artefactos de entrenamiento o checkpoints intermedios además de los pesos finales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SpeechT5 (encoder-decoder transformer unificado voz-texto, preentrenado por Microsoft); inferido del nombre del repositorio, no confirmado en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | SpeechT5 (encoder-decoder transformer con vocoder HiFi-GAN) |
+| Parametros totales | 144.436.194 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (TTS por secuencia de texto; sin ventana documentada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible; el identificador del repositorio sugiere saraiki, sin confirmacion documental |
-| Licencia | MIT |
-| Formato de pesos | no disponible (en repositorios de Transformers se espera safetensors o bin de PyTorch, sin confirmar en este caso) |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-09-19 |
-| Ultima actualizacion | 2026-09-19 |
+| Idiomas soportados | saraiki (skr); lista oficial de idiomas no disponible |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura ni el proceso de entrenamiento. Si el repositorio sigue el patron habitual de los ajustes finos de SpeechT5, se trataria de un modelo encoder-decoder con un encoder de voz y un decoder de texto (o la configuracion inversa para TTS), con pre-redes y post-redes especificas de cada modalidad, preentrenado por Microsoft sobre corpus de voz en ingles y posteriormente ajustado sobre datos en saraiki. Ninguno de estos extremos esta documentado en el repositorio, por lo que deben considerarse hipotesis de trabajo.
+El modelo parte de microsoft/speecht5_tts y se ajusta de forma supervisada sobre el dataset themohal/saraiki-s2s-dataset. SpeechT5 unifica texto y voz en un mismo espacio latente: un encoder procesa la secuencia de texto y un decoder autorregresivo genera marcos de espectrograma mel, que posteriormente un vocoder HiFi-GAN convierte en audio. Es una arquitectura consolidada para TTS de bajos recursos porque permite ajustar el decoder y el vocabulario de texto sin rediseñar el modelo completo.
 
-Tampoco hay informacion sobre el volumen de datos de ajuste, la procedencia de las grabaciones, el numero de hablantes, la duracion total en horas, el uso de vocoder (por ejemplo HiFi-GAN, habitual en los pipelines de SpeechT5-TTS) ni sobre tecnicas de alineamiento o normalizacion de texto para saraiki. Se desconoce igualmente si el autor aplico etapas de RLHF, DPO o ajuste por preferencias, algo poco comun en modelos TTS.
+No se dispone de información sobre el número de tokens de audio utilizados, la composición exacta del corpus, la duración total de las grabaciones ni si se aplicaron técnicas de RLHF, DPO o aumentación de datos. Tampoco se documentan innovaciones técnicas adicionales más allá del ajuste fino estándar sobre el modelo base. El tamaño del repositorio (507,9 GB) sugiere que se han subido checkpoints intermedios o datos de entrenamiento junto con los pesos finales, pero no se especifica su contenido.
 
 ## Capacidades
 
-- Generacion de voz a partir de texto: capacidad esperada si el ajuste sigue el flujo SpeechT5-TTS, no verificada en el repositorio.
-- Procesamiento de voz en saraiki: presumible por el nombre del modelo, sin confirmacion ni muestras de audio publicadas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no aplicable a un modelo de voz; no disponible.
-- Capacidades multilingues: no disponible; no hay evidencia de cobertura mas alla del idioma sugerido por el nombre.
-- Modo de razonamiento explicito (thinking mode), vision o audio de entrada: no disponible.
-- Control de prosodia, emocion, velocidad o seleccion de hablante: no disponible.
+- Síntesis de voz a partir de texto en saraiki, con salida de audio en formato mel y waveform mediante el vocoder asociado.
+- Integración con el pipeline text-to-speech de transformers.
+- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
+- Orientado a accesibilidad y preservación de una lengua de bajos recursos.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- No se documenta capacidad multilingüe más allá del saraiki.
+- No se documentan modos especiales como thinking, visión o audio de entrada.
 
 ## Casos de uso
 
-- Audiolibros y lectura de textos en saraiki: el modelo podria convertir texto en voz para contenido educativo o literario en una lengua con escasa oferta de audiolibros. Requiere validacion previa de inteligibilidad con hablantes nativos, dado que no hay muestras publicadas.
-- Accesibilidad para personas con discapacidad visual: lectura en voz alta de interfaces, documentos o noticias en saraiki, siempre que se confirme la calidad de pronunciacion y la cobertura del vocabulario.
-- Sistemas de respuesta interactiva de voz (IVR): generacion de mensajes hablados para centralitas telefonicas dirigidas a poblacion saraikiparlante. Necesita pruebas de latencia y de estabilidad de prosodia en frases cortas.
-- Conservacion linguistica: creacion de material sonoro de referencia para diccionarios, cursos y plataformas de aprendizaje de saraiki, con la advertencia de que una voz sintetica no sustituye a grabaciones de hablantes nativos.
-- Asistentes de voz de dominio limitado: prototipos de asistente en saraiki integrados con un modelo de lenguaje y un sistema ASR del mismo idioma, usando este modelo unicamente como etapa de sintesis.
-- Senalizacion y anuncios automatizados: generacion de avisos hablados en transporte, sanidad o administracion local en zonas donde el saraiki es lengua mayoritaria.
-- Investigacion en TTS de bajos recursos: uso como punto de partida para experimentos de ajuste fino, evaluacion de inteligibilidad (MOS, WER con ASR) y comparacion con otras aproximaciones como VITS o MMS-TTS.
-- Doblaje o prelocucion de bajo coste: generacion de borradores de voz para videos y materiales de formacion antes de recurrir a locutores profesionales.
-
-En todos los casos, el uso en produccion exige una evaluacion propia: el repositorio no aporta metricas, muestras ni documentacion de sesgos.
+- Lectura en voz alta de textos en saraiki: el modelo convierte artículos, noticias o documentos en audio, útil para personas con discapacidad visual o baja alfabetización en la lengua.
+- Preservación lingüística: generar audiolibros y material didáctico en saraiki para escuelas y comunidades, dado el escaso material sonoro existente.
+- Asistentes de voz locales: integrar el modelo en aplicaciones de atención ciudadana o información pública en saraiki mediante el pipeline de transformers.
+- Accesibilidad en interfaces: dotar de voz a aplicaciones móviles o web dirigidas a hablantes de saraiki, usando la salida de audio del modelo.
+- Investigación en TTS de bajos recursos: servir como punto de partida para experimentos de ajuste fino, evaluación de inteligibilidad o comparación con otros modelos SpeechT5 en lenguas indoarias.
+- Generación de avisos y anuncios: producir mensajes de audio automatizados para radios comunitarias o sistemas de megafonía en zonas donde el saraiki es la lengua principal.
+- Prototipado de doblaje o locución: crear borradores de voz para vídeos y materiales divulgativos antes de una grabación profesional, siempre que el uso sea no comercial por la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye valores de MOS, CMOS, WER, MCD ni comparaciones con otros sistemas TTS, y la busqueda web realizada no devolvio resultados relacionados con el modelo (los resultados obtenidos correspondian a medios de comunicacion sin vinculacion con el proyecto).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. No se puede calcular sin conocer el numero de parametros y el formato de pesos del checkpoint.
-- GPU recomendadas: no disponible. Si el modelo siguiera la escala tipica de un ajuste SpeechT5 (cientos de millones de parametros), seria ejecutable en GPU de gama media e incluso en CPU para inferencia por lotes pequenos; esta estimacion no esta confirmada.
-- Compatibilidad con GPU de consumo: no disponible; probablemente viable en tarjetas con 8-16 GB de VRAM si el tamano es el habitual de SpeechT5, sujeto a verificacion.
-- Opciones de despliegue: no disponible. Los modelos de la familia SpeechT5 se ejecutan tipicamente con la libreria Transformers de Hugging Face sobre PyTorch; no son compatibles con llama.cpp, Ollama ni GGUF, y no estan soportados por motores de inferencia orientados a LLM como vLLM. Cualquier despliegue alternativo requeriria conversion manual.
-- Latencia y throughput: no disponible.
+- VRAM estimada: con 144,4 millones de parámetros, los pesos en fp32 ocupan aproximadamente 0,58 GB; en fp16 unos 0,29 GB. La inferencia completa requiere además el vocoder HiFi-GAN y memoria para los buffers de audio, por lo que se estima un consumo total en torno a 1-2 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior cubre el caso con holgura. Para despliegues por lotes se pueden usar A100 o H100, aunque están sobredimensionadas para este tamaño.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU con al menos 2 GB de VRAM, e incluso en CPU para inferencia no interactiva.
+- Opciones de despliegue: transformers (pipeline text-to-speech), endpoints de Hugging Face; no se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que no están orientados a TTS.
+- Latencia y throughput: no disponibles. Al ser un decoder autorregresivo, la latencia crece con la longitud del texto de entrada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo analizado, por lo que la comparacion se limita a caracteristicas estructurales y de licencia. Las cifras de los modelos de referencia proceden de su documentacion publica.
-
-| Modelo | Arquitectura | Parametros | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| themohal/saraiki-speecht5 | SpeechT5 (inferido) | no disponible | no disponible (saraiki, sin confirmar) | MIT | Sin model card, 0 descargas, sin evaluacion |
-| microsoft/speecht5_tts | SpeechT5 TTS | no disponible en la informacion de esta busqueda | Ingles | MIT | Checkpoint base de referencia para ajustes finos |
-| facebook/mms-tts (familia) | VITS | no disponible en la informacion de esta busqueda | Mas de 1000 lenguas | CC-BY-NC 4.0 | Alternativa multilingue con licencia no comercial |
-| Coqui XTTS | GPT-based TTS con clonacion | no disponible en la informacion de esta busqueda | Multilingue | Coqui Public Model License | Uso comercial restringido por licencia |
+| themohal/saraiki-speecht5 | 144,4 M | no disponible | saraiki | CC BY-NC 4.0 | Gated en HF |
+| microsoft/speecht5_tts | ~144 M | no disponible | inglés principalmente | MIT | Abierto en HF |
+| Modelos TTS multilingües tipo VITS/MMS | variable | no disponible | decenas de lenguas | variable (a menudo CC BY-NC) | Abiertos en HF |
 
-No hay base para afirmar que este modelo supere o iguale a ninguna de las alternativas: no existen muestras de audio ni metricas publicadas.
+La comparación directa con alternativas concretas para saraiki no está disponible en la información proporcionada. Frente al modelo base, la diferencia principal es el idioma objetivo y la licencia más restrictiva (CC BY-NC 4.0 frente a MIT).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no especifica arquitectura, datos, idioma ni uso previsto, lo que impide evaluar su idoneidad para cualquier tarea concreta.
-- Cero descargas y cero likes: no hay evidencia de que el modelo haya sido probado por terceros ni de que funcione correctamente.
-- Calidad de sintesis desconocida: no hay muestras de audio, valores de MOS ni evaluaciones de inteligibilidad o naturalidad.
-- Cobertura linguistica incierta: se desconoce el vocabulario, la normalizacion de texto y el tratamiento de prestamos del urdu o del ingles, habituales en el saraiki escrito.
-- Sesgos potenciales: si el ajuste se realizo con grabaciones de un unico hablante, la voz resultante reproducira sus caracteristicas de edad, genero y variante dialectal, sin representar la diversidad de la lengua.
-- Riesgo de pronunciacion incorrecta y de alucinacion acustica: en modelos TTS los fallos se manifiestan como fonemas mal articulados, ruido o silencios anomalos, especialmente en palabras fuera del dominio de entrenamiento.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificacion, pero se aplica sobre un artefacto sin garantias y sin trazabilidad de la procedencia de los datos de entrenamiento, lo que puede generar riesgos legales o eticos si las grabaciones no cuentan con consentimiento explicito.
-- Anomalia en los metadatos: las fechas de creacion y actualizacion indicadas (2026-09-19) son posteriores a la fecha habitual de publicacion de este tipo de artefactos; conviene verificar el estado real del repositorio antes de cualquier uso.
-- No apto para produccion sin validacion previa por hablantes nativos y sin pruebas de latencia, consumo de memoria y estabilidad en frases largas.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial; cualquier producto o servicio de pago que lo integre infringe los términos.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que añade fricción a la automatización.
+- Tamaño del repositorio de 507,9 GB: la descarga completa es inviable en muchos entornos; conviene descargar solo los archivos safetensors necesarios.
+- Riesgo de alucinación y artefactos acústicos: como todo TTS, puede producir pronunciaciones incorrectas, ruido o inestabilidad en textos largos o con caracteres fuera del vocabulario de entrenamiento.
+- Cobertura limitada al saraiki: no se documenta soporte para otras lenguas ni variantes dialectales.
+- Sesgos potenciales: al entrenarse con un corpus probablemente limitado en hablantes y registros, la voz puede no representar la diversidad de género, edad o acento de la comunidad saraiki.
+- Falta de documentación técnica: no se publican detalles de entrenamiento, métricas de inteligibilidad (MOS) ni evaluación objetiva, lo que dificulta valorar su calidad en producción.
+- Sin garantías de mantenimiento: el modelo tiene pocas descargas y likes, lo que sugiere un proyecto individual sin soporte continuado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/themohal/saraiki-speecht5
-- Modelo base de referencia de la familia SpeechT5 (enlace externo, no procedente de la busqueda web): https://huggingface.co/microsoft/speecht5_tts
-- Resultados de la busqueda web: no se encontro ningun enlace relacionado con el modelo. Los resultados devueltos correspondian a dominios de noticias (cnn.com, play.google.com, facebook.com, optimum.com) sin vinculacion alguna con el proyecto.
+- Modelo en Hugging Face: https://huggingface.co/themohal/saraiki-speecht5
+- Modelo base: https://huggingface.co/microsoft/speecht5_tts
+- Dataset de entrenamiento: https://huggingface.co/datasets/themohal/saraiki-s2s-dataset
+- Documentación del pipeline text-to-speech de transformers: https://huggingface.co/docs/transformers/main_classes/pipelines#transformers.TextToSpeechPipeline

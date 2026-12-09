@@ -5,9 +5,9 @@
   "author": "medalion-tech",
   "url": "https://huggingface.co/medalion-tech/pl-med-icd10-router",
   "created_at": "2026-12-08T16:57:34.000Z",
-  "updated_at": "2026-12-08T17:01:32.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-08T17:48:39.000Z",
+  "license": "cc-by-nc-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "feature-extraction",
   "library": "sentence-transformers",
   "languages": [
@@ -28,7 +28,7 @@
     "pl",
     "base_model:OPI-PIB/pl-ModernBERT-large",
     "base_model:quantized:OPI-PIB/pl-ModernBERT-large",
-    "license:apache-2.0",
+    "license:cc-by-nc-4.0",
     "text-embeddings-inference",
     "endpoints_compatible",
     "region:us"

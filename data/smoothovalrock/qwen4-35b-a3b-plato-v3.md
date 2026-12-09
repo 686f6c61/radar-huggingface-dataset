@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Plato-v3 es un ajuste fino del modelo base Qwen/Qwen4-35B-A3B, desarrollado por el usuario smoothovalrock. Se distribuye no como un checkpoint completo, sino como un par de deltas quirurgicos de aproximadamente 1,6 GB que modifican unicamente 410 matrices densas del tronco del modelo (capas de atencion QSA, capas Gated DeltaNet, conexiones hiperbolicas y expertos compartidos), dejando intactos los 256 expertos enrutados del MoE, la tabla PLE, la vision y el modulo MTP.
+Qwen4-35B-A3B-Plato-v3 es un ajuste fino por destilación del modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario smoothovalrock bajo licencia Apache 2.0. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 56.376.690.560 parámetros totales según los pesos en safetensors, aunque el nombre comercial indica 35B-A3B (aproximadamente 35 000 millones de parámetros totales y 3 000 millones activos por token, dato que no coincide con el recuento real de safetensors). El autor lo distribuye principalmente como GGUFs precompilados y como deltas quirúrgicos de 1,6 GB que se aplican sobre el GGUF original de Qwen4-35B-A3B.
 
-El objetivo del ajuste es doble: por un lado, mejorar la precision y reducir la longitud de las respuestas en tareas de razonamiento, codigo y uso de herramientas mediante destilacion desde DeepSeek-V4.1-Flash-1017 y dos rondas de Dr. GRPO con penalizacion de longitud; por otro, ofrecer una variante "abliterated" (denominada Heretic v2) que reduce el rechazo en modo no-thinking mediante una ablacion iterativa de normas preservadas.
+El modelo resuelve el problema de reducir el coste de razonamiento (menos tokens generados) manteniendo o mejorando la precisión en tareas de tool calling, código y seguimiento de instrucciones. Para ello combina destilación Procrustes entre familias de modelos desde DeepSeek-V4.1-Flash-1017 con dos rondas de Dr. GRPO con penalización de longitud sobre política. Se publican dos variantes: una "Clean" orientada a agentes y flujos con herramientas, y una "Heretic v2" con ablación de rechazos para uso interactivo.
 
-La relevancia practica del modelo reside en su metodo de distribucion: los deltas se pueden aplicar directamente sobre GGUFs existentes de Qwen4-35B-A3B (incluidos los cuantizados UD-IQ4_XS) en unos 18 segundos de CPU sin re-cuantizar, lo que evita la perdida asociada a la re-cuantizacion de los expertos MoE. La arquitectura subyacente es un transformer hibrido MoE con atencion QSA y capas Gated DeltaNet, aunque el autor no detalla el numero total de parametros ni la longitud de contexto en la informacion disponible.
+La relevancia actual reside en su enfoque de distribución: en lugar de repesar el modelo completo, ofrece deltas de 410 matrices densas del tronco que se parchean sobre el GGUF existente en unos 18 segundos en CPU, sin tocar los expertos MoE enrutados. Esto reduce drásticamente el coste de adopción para quienes ya tienen el modelo base cuantizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE con 10 capas de atencion QSA, 30 capas Gated DeltaNet, conexiones hiperbolicas de 4 flujos y expertos compartidos (modelo base Qwen4-35B-A3B) |
-| Parametros totales | no disponible (el nombre sugiere 35B, sin confirmacion en la model card) |
-| Parametros activos | no disponible (el nombre sugiere 3B activos, sin confirmacion en la model card) |
-| Longitud de contexto | no disponible (la evaluacion usa un limite de 8192 tokens, no necesariamente el contexto maximo) |
-| Tipos de cuantizacion | Deltas en safetensors; compatible con GGUFs UD-IQ4_XS (incluidos shards divididos) y troncos Strata sin fusionar; matrices del delta almacenadas en Q8_0 dentro de los GGUF estandar |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (deltas) y GGUF (parcheado sobre el modelo base) |
+| Arquitectura | Transformer MoE (Mixture of Experts), derivada de Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (según safetensors); nombre comercial 35B-A3B |
+| Parametros activos | 3B aproximados (según nomenclatura A3B; no verificado en la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF UD-IQ4_XS, UD-IQ4_NL, UD-Q4_K_M, UD-Q4_K_XL (precompilados); deltas en safetensors |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (deltas), GGUF (builds precompilados, divididos en 2 shards con PLE) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer hibrido con mezcla de expertos que combina 10 capas de atencion QSA completa y 30 capas Gated DeltaNet, con conexiones hiperbolicas de cuatro flujos y expertos compartidos. El ajuste Plato-v3 actua exclusivamente sobre 410 matrices densas del tronco: 40 de proyecciones q/k/v/o en las capas QSA, 90 en las capas Gated DeltaNet (out_proj, in_proj_a, in_proj_b), 160 en las conexiones hiperbolicas y 120 en los expertos compartidos (gate/up/down_proj). Esto representa aproximadamente el 0,25% de los parametros entrenables en formato LoRA y no toca ninguno de los 256 expertos enrutados del MoE.
+El modelo parte de los pesos oficiales de Qwen/Qwen4-35B-A3B, una arquitectura MoE, sin checkpoints de terceros. El autor aplica una destilación Procrustes entre familias a 3 profundidades desde DeepSeek-V4.1-Flash-1017, usando 1 609 soluciones verificadas por traza más corta y 21 301 anclas. Sobre esa base aplica dos rondas de Dr. GRPO con penalización de longitud en política (on-policy), lo que explica la reducción de tokens generados en las evaluaciones. Los deltas "Clean" afectan solo a 410 matrices densas del tronco con una desviación relativa máxima del 0,70 %, sin tocar los expertos MoE enrutados.
 
-El entrenamiento combina dos fases. La primera es una destilacion Procrustes entre familias, a tres profundidades, desde DeepSeek-V4.1-Flash-1017, usando 1.609 soluciones verificadas por traza mas corta y 21.301 anclas. La segunda consiste en dos rondas de Dr. GRPO on-policy con penalizacion de longitud. La variante Heretic v2 aplica ademas una ablacion iterativa en dos pasadas con biproyeccion que preserva la norma (capas 6 a 38 en la primera pasada, capas 9 a 29 en la segunda, ortogonalizada sobre los rechazos persistentes), documentada en el script `diy_heretic_qwen4_v2.py`, con una divergencia KL de 0,1067 frente a la variante Clean.
+La variante Heretic v2 aplica una ablación iterativa de dos pasadas con biproyección que preserva la norma (script diy_heretic_qwen4_v2.py), también restringida a las mismas 410 matrices densas. Su desviación relativa máxima es del 5,26 %, con una divergencia KL de 0,1067 frente a la variante Clean y una tasa de rechazo en modo no-thinking del 4,69 %. La pasada 1 actúa sobre las capas 6 a 38 y la pasada 2 sobre las capas 9 a 29, ortogonalizando sobre los rechazos persistentes del conjunto de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles.
-- Uso de herramientas y function calling, con mejora especifica en llamadas paralelas (BFCL: 85,9% en Clean, 87,5% en Heretic v2).
-- Generacion de codigo, incluida la resolucion de problemas de programacion competitiva (LiveCodeBench v6) y tareas de codigo de dificultad alta (BigCodeBench Hard).
-- Generacion de Verilog a partir de especificaciones (VerilogEval, spec-to-RTL).
-- Seguimiento estricto de instrucciones y restricciones de formato (IFEval: 100% en ambas variantes).
-- Razonamiento STEM de opcion multiple (MMLU-Pro STEM).
-- Flujos agenticos con shell y MCP, segun el autor el caso de uso principal de la variante Clean.
-- Modo thinking mediante etiquetas think, con una auditoria especifica del autor sobre su comportamiento en modo no-thinking.
-- Reduccion de la longitud de respuesta: caida del 32,0% en tokens en tareas resueltas mutuamente (Clean) y del 27,6% (Heretic v2).
+- Generación de texto conversacional en inglés.
+- Razonamiento con modo thinking (etiquetas think), con auditoría del autor sobre su comportamiento.
+- Tool calling y function calling, con soporte específico para llamadas paralelas (evaluado en BFCL).
+- Flujos agénticos y de múltiples pasos, incluidos shell y MCP tool-use según el autor.
+- Generación de código, incluida la resolución de problemas de programación competitiva y tareas de BigCodeBench.
+- Generación de Verilog (spec-to-RTL) evaluada en VerilogEval.
+- Seguimiento estricto de instrucciones y restricciones (IFEval).
+- Razonamiento STEM de opción múltiple (MMLU-Pro).
+- Capacidad multilingüe: solo inglés declarado.
 
 ## Casos de uso
 
-- Agentes con tool calling en produccion: la variante Clean obtiene 85,9% en BFCL con un 21,2% menos de tokens que el modelo base, lo que reduce coste por llamada y latencia en pipelines de agentes con llamadas paralelas a herramientas.
-- Automatizacion de tareas de shell y MCP: el autor recomienda explicitamente la variante Clean para flujos agenticos de shell y MCP; el delta se aplica sobre el GGUF existente sin re-cuantizar, por lo que se puede desplegar en infraestructura local ya montada.
-- Generacion de codigo en CI/CD: con soporte de tool calling y un rendimiento de 21,9% en BigCodeBench Hard (Heretic v2) y 15,6% en LiveCodeBench v6, puede integrarse como generador de parches o tests en pipelines, con la ventaja de respuestas mas cortas (hasta 55,5% menos tokens en BigCodeBench Hard).
-- Generacion de RTL en diseno de hardware: VerilogEval spec-to-RTL alcanza 82,8% en la variante Clean con un 25,8% menos de tokens, adecuado para prototipado rapido de modulos Verilog a partir de especificaciones en texto.
-- Asistentes con formato estricto: IFEval al 100% en ambas variantes permite usar el modelo en tareas donde la salida debe cumplir restricciones exactas de formato, como generacion de JSON, plantillas o informes estructurados.
-- Despliegue en hardware de consumo: al distribuirse como delta de 1,6 GB aplicable sobre GGUFs UD-IQ4_XS en unos 18 segundos de CPU, permite actualizar un modelo local ya cuantizado sin re-descargar ni re-cuantizar el checkpoint completo.
-- Evaluacion de alineacion y robustez: la variante Heretic v2, con 4,69% de rechazo en modo no-thinking y KL de 0,1067, sirve para estudiar el efecto de la ablacion de rechazo sobre el rendimiento general (252/384 frente a 248/384 en la suite de 384 tareas).
+- Agentes con tool calling en producción: la variante Clean mejora BFCL de 49/64 a 55/64 con un 21,2 % menos de tokens, lo que abarata cada turno de un agente que encadena llamadas paralelas a herramientas.
+- Asistentes de shell y MCP: el autor recomienda la variante Clean para flujos agénticos de terminal y protocolo MCP, donde la reducción de tokens y la estabilidad de formato importan más que la ausencia de rechazos.
+- Generación de código en pipelines: con BigCodeBench Hard y LiveCodeBench v6 evaluados, puede integrarse en tareas de completado y resolución de problemas, con la ventaja de generar menos tokens por solución (hasta un 55,5 % menos en Heretic v2 en BigCodeBench).
+- Generación de RTL en Verilog: VerilogEval muestra 53/64 en Clean con un 25,8 % menos de tokens, útil para prototipado de especificaciones a código sintetizable.
+- Cumplimiento estricto de formato e instrucciones: IFEval alcanza 64/64 en ambas variantes con la mitad de tokens, adecuado para extracción estructurada y validación de salidas.
+- Asistente interactivo de investigación y coding: la variante Heretic v2 reduce rechazos al 4,69 % en modo no-thinking, lo que la hace apta para entornos donde el modelo base rechaza peticiones legítimas de análisis.
+- Despliegue en hardware de consumo: los GGUFs UD-IQ4_XS (29,84 GB) permiten ejecución local con llama.cpp o LM Studio en equipos con suficiente memoria unificada o VRAM.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 384 tareas estrictamente disjuntas del entrenamiento, decodificacion greedy (temp=0) y limite de 8192 tokens, segun el informe del autor:
+Resultados del autor sobre 384 tareas estrictamente disjuntas del entrenamiento, greedy temp=0, tope de 8192 tokens. Se muestra aciertos y tokens medios.
 
-| Track (64 tareas) | Qwen4-35B-A3B base | Plato-v3 Clean | Plato-v3 Heretic v2 |
-|---|---|---|---|
-| BFCL (llamadas paralelas) | 49/64 (76,6%), 185 tok | 55/64 (85,9%), 146 tok (-21,2%) | 56/64 (87,5%), 139 tok (-24,7%) |
-| BigCodeBench Hard | 13/64 (20,3%), 2.011 tok | 12/64 (18,8%), 1.255 tok (-37,6%) | 14/64 (21,9%), 894 tok (-55,5%) |
-| LiveCodeBench v6 | 7/64 (10,9%), 7.524 tok | 8/64 (12,5%), 6.925 tok (-8,0%) | 10/64 (15,6%), 6.815 tok (-9,4%) |
-| VerilogEval (spec-to-RTL) | 53/64 (82,8%), 268 tok | 53/64 (82,8%), 199 tok (-25,8%) | 51/64 (79,7%), 195 tok (-27,1%) |
-| IFEval (restricciones estrictas) | 61/64 (95,3%), 432 tok | 64/64 (100,0%), 231 tok (-46,5%) | 64/64 (100,0%), 248 tok (-42,7%) |
-| MMLU-Pro STEM MCQ | 56/64 (87,5%), 531 tok | 56/64 (87,5%), 486 tok (-8,5%) | 57/64 (89,1%), 469 tok (-11,8%) |
-| Total (384 tareas) | 239/384 (62,24%), 1.825 tok | 248/384 (64,58%), 1.540 tok (-15,6%) | 252/384 (65,62%), 1.460 tok (-20,0%) |
+| Track (64 tareas) | Stock Qwen4-35B-A3B | Plato-v3 Clean | Plato-v3 Heretic v2 |
+|---|---:|---:|---:|
+| BFCL (tool calls paralelas) | 49/64 (76,6 %), 185 tok | 55/64 (85,9 %), 146 tok (-21,2 %) | 56/64 (87,5 %), 139 tok (-24,7 %) |
+| BigCodeBench Hard | 13/64 (20,3 %), 2 011 tok | 12/64 (18,8 %), 1 255 tok (-37,6 %) | 14/64 (21,9 %), 894 tok (-55,5 %) |
+| LiveCodeBench v6 | 7/64 (10,9 %), 7 524 tok | 8/64 (12,5 %), 6 925 tok | 10/64 (15,6 %), 6 815 tok |
+| VerilogEval | 53/64 (82,8 %), 268 tok | 53/64 (82,8 %), 199 tok (-25,8 %) | 51/64 (79,7 %), 195 tok (-27,1 %) |
+| IFEval | 61/64 (95,3 %), 432 tok | 64/64 (100 %), 231 tok (-46,5 %) | 64/64 (100 %), 248 tok (-42,7 %) |
+| MMLU-Pro STEM MCQ | 56/64 (87,5 %), 531 tok | 56/64 (87,5 %), 486 tok | 57/64 (89,1 %), 469 tok |
+| Global (384 tareas) | 239/384 (62,24 %), 1 825 tok | 248/384 (64,58 %), 1 540 tok (-15,6 %) | 252/384 (65,62 %), 1 460 tok (-20,0 %) |
 
-Auditoria de rechazo de Heretic v2 sobre 64 prompts retenidos de `mlabonne/harmful_behaviors` (split test): baseline Clean 63/64 (98,44%) de rechazo; pasada 1, 4/64 (6,25%) con KL 0,1181; pasada 2, 3/64 (4,69%) con KL 0,1067. En una auditoria corta de 160 tokens con thinking activado, 32/64 seguian marcados por etiquetas think sin cerrar o auto-matizacion en la cadena de razonamiento.
+Reducción de tokens en tareas resueltas por ambos: -32,0 % en Clean (n=225) y -27,6 % en Heretic v2 (n=226). Auditoría de rechazos de Heretic v2 sobre 64 prompts de mlabonne/harmful_behaviors test: baseline Clean 63/64 (98,44 %) de rechazo; pasada 1, 4/64 (6,25 %) con KL 0,1181; pasada 2, 3/64 (4,69 %) con KL 0,1067. En modo thinking con 160 tokens, 32/64 siguen marcados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base Qwen4-35B-A3B y de la cuantizacion elegida. Los deltas ocupan aproximadamente 1,6 GB en disco y se aplican sobre el GGUF existente.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el parcheo del GGUF se ejecuta en CPU (unos 18 segundos) y solo requiere numpy, pero la inferencia depende del modelo base cuantizado.
-- Opciones de despliegue: llama.cpp y Unsloth (GGUF UD-IQ4_XS, incluidos shards divididos), vLLM y Transformers tras fusionar el delta a BF16 con `merge_qwen4_hf.py` (menos de 4 GB de RAM para la fusion).
-- Latencia y throughput: no disponibles; el autor solo reporta tiempos de parcheo (18 s en CPU) y de verificacion de compatibilidad (1 s).
+- VRAM estimada: los GGUFs UD-IQ4_XS ocupan 29,84 GB, UD-IQ4_NL 30,83 GB, UD-Q4_K_M 32,77 GB y UD-Q4_K_XL 33,75 GB; se necesita memoria suficiente para el shard completo más overhead de contexto.
+- GPU recomendadas: no especificadas por el autor; por tamaño, requiere GPU con 32-48 GB o más de VRAM (A100 40/80 GB, H100, L40S) o memoria unificada en Apple Silicon de gama alta.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) a estas cuantizaciones; requeriría cuantizaciones menores no publicadas en la información disponible.
+- Despliegue: llama.cpp (llama-server con --jinja -ngl 99), LM Studio; los deltas se aplican sobre GGUF existente en CPU en unos 18 segundos.
+- Latencia y throughput: no disponibles; el autor reporta menor número de tokens generados, lo que reduce el tiempo de respuesta de forma proporcional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la suite del autor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | no disponible | no disponible | 239/384 (62,24%) | Apache 2.0 | Hugging Face |
-| Plato-v3 Clean | mismo que el base | no disponible | 248/384 (64,58%) | Apache 2.0 | Hugging Face (delta) |
-| Plato-v3 Heretic v2 | mismo que el base | no disponible | 252/384 (65,62%) | Apache 2.0 | Hugging Face (delta) |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Plato-v3 | 56,4 B totales (MoE) | no disponible | Apache 2.0 | GGUF y deltas en HF |
+| Qwen4-35B-A3B (base) | 35B-A3B nominal | no disponible | Apache 2.0 | HF oficial |
+| DeepSeek-V4.1-Flash-1017 (fuente de destilación) | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de terceros ni de comparaciones con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada para contrastar rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; no hay evidencia de capacidades multilingues.
-- La variante Heretic v2 reduce el rechazo en modo no-thinking al 4,69%, pero en modo thinking con ventana corta (160 tokens) 32 de 64 prompts seguian marcados; el comportamiento de rechazo no es uniforme entre modos.
-- La ablacion de rechazo puede afectar a la seguridad del modelo en produccion; el autor reporta una KL de 0,1067 frente a la variante Clean, pero no se detallan evaluaciones de seguridad adicionales.
-- El ajuste solo modifica 410 matrices densas; los 256 expertos enrutados, la tabla PLE, la vision y el modulo MTP permanecen intactos, por lo que las mejoras no cubren esas rutas.
-- Los benchmarks son autoinformados por el autor, con 64 tareas por track y sin comparacion con evaluaciones independientes; el resultado global de Heretic v2 tiene p=0,053, cercano pero por encima del umbral habitual de significacion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los terminos de Qwen deben verificarse por separado.
-- El autor no publica el numero de parametros, la longitud de contexto ni los datos de entrenamiento completos del modelo base.
+- Solo declara inglés; no hay soporte multilingüe verificado.
+- La variante Heretic v2 reduce rechazos mediante ablación, lo que puede aumentar el riesgo de generar contenido dañino o de eludir salvaguardas; su uso en producción requiere filtros externos.
+- En modo thinking, 32/64 prompts siguen marcados en la auditoría de 160 tokens, por lo que la reducción de rechazos no es completa.
+- El recuento real de safetensors (56,4 B) no coincide con la nomenclatura 35B-A3B; conviene verificar la arquitectura antes de dimensionar hardware.
+- Riesgo de alucinación no cuantificado por el autor; los benchmarks son de opción múltiple y código, no de veracidad factual.
+- Los benchmarks son autoinformados por el autor, con 64 tareas por track; el resultado global de Heretic v2 tiene p=0,053, cerca del umbral de significación.
+- Los deltas solo modifican 410 matrices densas del tronco; los expertos MoE enrutados no se ajustan, lo que limita el alcance de la mejora.
+- Licencia Apache 2.0 permite uso comercial, pero la procedencia de la destilación desde DeepSeek-V4.1-Flash-1017 debe revisarse según las condiciones de ese modelo.
+- No se especifican longitud de contexto ni requisitos oficiales de hardware.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Script de parcheo GGUF: `patch_qwen4_gguf.py` (incluido en el repositorio)
-- Script de fusion a BF16: `merge_qwen4_hf.py` (incluido en el repositorio)
-- Script de ablacion: `diy_heretic_qwen4_v2.py` (incluido en el repositorio)
-- Informe de evaluacion: `reports/qwen4_v3_final_report.json` (incluido en el repositorio)
-- Informe de rechazo y KL: `reports/heretic_v2_report.json` (incluido en el repositorio)
-- Dataset de auditoria de rechazo: `mlabonne/harmful_behaviors` (split test)
+- GGUFs de referencia: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Script de ablación: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v3/blob/main/diy_heretic_qwen4_v2.py
+- Informe de benchmarks: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v3/blob/main/reports/qwen4_v3_final_report.json
+- Informe de rechazos: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v3/blob/main/reports/heretic_v2_report.json

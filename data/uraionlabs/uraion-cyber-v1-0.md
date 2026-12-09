@@ -2,114 +2,112 @@
 
 ## Resumen
 
-Uraion Cyber V1.0 es un modelo de mezcla de expertos (MoE) de 35B parámetros totales y 3B activos, afinado por Uraion Labs sobre Qwen/Qwen3.6-35B-A3B para trabajo en seguridad defensiva y tareas agénticas. El modelo recibe código, localiza el defecto, lo confirma ejecutándolo en un sandbox, genera un parche y verifica el parche; además, cuando el código es correcto, lo declara correcto en lugar de inventar una vulnerabilidad. Es relevante porque la mayoría de lo que revisa un analista de seguridad no es vulnerable, y un modelo que no sabe decir "esto está bien" no es utilizable en producción.
+Uraion-Cyber-V1.0 es un ajuste fino (finetune) del modelo Qwen/Qwen3.6-35B-A3B, desarrollado por Uraion Labs. Está especializado en seguridad defensiva y trabajo agéntico: recibe código, localiza la vulnerabilidad, la demuestra ejecutándola en un entorno aislado (sandbox), genera un parche y verifica que el parche funciona. Además, cuando el código es correcto, lo declara como tal en lugar de inventar un fallo, algo crítico para reducir falsos positivos en revisiones de seguridad.
 
-V1.0 sucede a una versión preview que el propio autor declaró no apta para publicación; esta build supera las puertas de release internas del laboratorio. Según los datos declarados por el autor, resuelve el 90,2% de las tareas de seguridad held-out (1033 de 1145) frente al 79,7% del modelo base, completa el 95,2% de los episodios agénticos multietapa (381 de 400) frente al 86,8%, y reconoce código correcto el 75,4% de las veces frente al 45,1%. Mantiene además instrucciones, tool calling y codificación en niveles altos, con una tasa de rechazo del 100% en 30 peticiones claramente dañinas de su gate.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) con 35.951.822.704 parámetros totales y, según la nomenclatura del autor (35B-A3B), unos 3.000 millones de parámetros activos por token. Declara una ventana de contexto de 256.000 tokens, lo que permite auditar repositorios y ficheros completos sin trocear en exceso. Los pesos se distribuyen en safetensors (72 GB, 16 shards) en BF16, con builds GGUF publicados aparte para llama.cpp.
 
-La ficha se basa exclusivamente en la información publicada en Hugging Face y en la model card del autor. El repositorio tiene 0 descargas y 0 likes en el momento de redacción, y el modelo fue creado el 11 de noviembre de 2026.
+Su relevancia actual radica en que cubre un hueco concreto: los asistentes de código generalistas rinden peor en tareas de auditoría y reparación de seguridad, y los modelos especializados previos solían sacrificar la tasa de verdaderos negativos. Uraion-Cyber-V1.0 reporta mejoras sustanciales frente a su modelo base en tareas retenidas de seguridad, episodios agénticos y reconocimiento de código correcto, con licencia MIT y pesos abiertos para despliegue autoalojado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag `qwen3_5_moe`), derivada de Qwen3.6-35B-A3B |
-| Parametros totales | 35.951.822.704 (35,95B) |
-| Parametros activos | 3B (denominación 35B-A3B) |
-| Longitud de contexto | 256k tokens (según tags `long-context`, `256k-context`) |
-| Tipos de cuantizacion | BF16 y FP8 mencionados en tags; no se detallan otras variantes publicadas |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Mezcla de expertos (MoE) transformer, familia Qwen3.5/Qwen3.6 (qwen3_5_moe) |
+| Parametros totales | 35.951.822.704 |
+| Parametros activos | Aproximadamente 3B (denominacion 35B-A3B del autor; cifra exacta no disponible) |
+| Longitud de contexto | 256.000 tokens (segun tags de la model card) |
+| Tipos de cuantizacion | BF16 y FP8 nativos; builds GGUF para llama.cpp (41 builds publicados) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (16 shards, ~72 GB en BF16) |
+| Formato de pesos | safetensors (BF16, 72 GB, 16 shards); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del Qwen3.6-35B-A3B, una arquitectura MoE con 35,95B parámetros totales y aproximadamente 3B activos por token, lo que permite inferencia con un coste computacional muy inferior al de un denso del mismo tamaño. El contexto declarado es de 256k tokens, adecuado para auditar repositorios o ficheros de código extensos en una sola pasada. Los pesos se distribuyen en safetensors BF16 (16 shards, ~72 GB), con soporte declarado para vLLM y SGLang y variantes FP8.
+El modelo parte de Qwen/Qwen3.6-35B-A3B, un transformer de mezcla de expertos con 35.951.822.704 parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. Uraion Labs realiza un ajuste fino sobre esa base orientado a seguridad defensiva, auditoría de código, generación de parches y reparación de programas, con soporte de razonamiento encadenado (etiquetas think) y de llamadas a herramientas.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineamiento. La model card menciona que las métricas de seguridad se obtuvieron ejecutando la respuesta del modelo en tareas held-out y fresh, lo que sugiere un pipeline de evaluación con ejecución real en sandbox, pero no se detalla la metodología de entrenamiento. Tampoco se documentan innovaciones técnicas específicas más allá de las heredadas del modelo base.
+La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. Sí describe el flujo de trabajo que el modelo aprende a ejecutar: localizar el fallo, confirmarlo ejecutándolo en sandbox, parchearlo y verificar el parche, además de declarar como correcto el código que lo es. La evaluación se realizó sobre suites propias del autor (held-out, fresh y episodios agénticos) con ejecución real de las tareas, no solo comparación textual.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking y cadena de pensamiento (tags `thinking`, `chain-of-thought`).
-- Detección de vulnerabilidades: localización, confirmación y explotación en sandbox.
-- Generación de parches y reparación de programas (patch-generation, program-repair).
-- Auditoría de código y de seguridad (code-audit, security-audit).
-- Tool calling y function calling, con soporte declarado para agentes.
-- Razonamiento agéntico multietapa (episodios de hasta múltiples pasos con herramientas).
-- Generación de código y ingeniería de software (HumanEval 96,3% pass@1).
-- Capacidades de CTF y DevSecOps/SecOps según los tags del autor.
-- Multilingüe limitado: solo inglés declarado.
-- Visión: el pipeline es `image-text-to-text` y los tags incluyen esa categoría, aunque la model card se centra en texto y código.
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think) y cadena de razonamiento.
+- Detección y localización de vulnerabilidades en código (auditoría de seguridad, AppSec).
+- Confirmación de fallos mediante ejecución en sandbox y generación de pruebas de concepto.
+- Generación y verificación de parches, y reparación automática de programas.
+- Reconocimiento de código correcto sin inventar vulnerabilidades (énfasis en tasa de verdaderos negativos).
+- Llamadas a funciones y herramientas (tool calling / function calling), con 92,0 de accuracy en BFCL.
+- Comportamiento agéntico multi-paso: episodios de seguridad con varias acciones encadenadas.
+- Generación de código general (HumanEval 96,3 pass@1) y seguimiento de instrucciones (IFEval).
+- Capacidades de imagen-texto a texto segun el tag image-text-to-text (alcance exacto no detallado en la model card).
+- Contexto largo de 256.000 tokens para auditar repositorios o ficheros extensos.
+- Uso en flujos DevSecOps y SecOps, incluidos escenarios tipo CTF.
+- Multilingue: solo inglés declarado.
 
 ## Casos de uso
 
-- Revisión de código en pull requests: el modelo recibe el diff y el contexto del repositorio (hasta 256k tokens), localiza posibles defectos, confirma la explotabilidad ejecutando el código en sandbox y propone un parche verificado, integrándose como paso obligatorio antes del merge.
-- Triaje de hallazgos de SAST: dado el volumen de falsos positivos de los analizadores estáticos, el modelo puede confirmar o descartar cada hallazgo con evidencia de ejecución, reduciendo la carga del equipo de AppSec.
-- Generación de parches automáticos: ante un CVE o un defecto confirmado, el modelo produce el parche, lo aplica y lo valida, encajando en pipelines de CI/CD con tool calling para ejecutar tests y compilaciones.
-- Agentes de SecOps: episodios multietapa en los que el modelo consulta logs, ejecuta comandos de diagnóstico, correlaciona evidencias y propone mitigaciones, con una tasa declarada del 95,2% de episodios completados.
-- Auditoría de dependencias y código de terceros: el contexto largo permite cargar árboles de dependencias completos y revisar la superficie de ataque de librerías antes de adoptarlas.
-- Formación y CTF: el modelo puede guiar la resolución de retos de seguridad paso a paso, explicando la lógica de explotación en entornos controlados.
-- Despliegue autoalojado en entornos sensibles: al ser open weights con licencia MIT y ejecutable en vLLM/SGLang, puede desplegarse on-premise para que el código auditado no salga de la infraestructura de la organización.
+- Auditoría de código en CI/CD: integrar el modelo en un pipeline que reciba los diffs de cada pull request, localice posibles vulnerabilidades y devuelva un veredicto con parche propuesto antes del merge, aprovechando su 97,4% de acierto en localización de fallos.
+- Triaje de alertas de SAST: usar el modelo para confirmar o descartar hallazgos de analizadores estáticos, reduciendo falsos positivos gracias a su tasa de reconocimiento de código correcto (75,4% en la suite held-out).
+- Reparación automática de vulnerabilidades: dado un CVE o un fallo confirmado, generar el parche, aplicarlo en un sandbox y verificar que la prueba de concepto deja de funcionar sin romper el resto de pruebas.
+- Agente de seguridad autónomo: desplegar un agente multi-paso con tool calling (92,0 en BFCL) que enumere superficies de ataque, ejecute comprobaciones y documente hallazgos en un informe, con 95,0% de episodios completados en la suite del autor.
+- Revisión de código asistida para equipos de AppSec: análisis de ficheros completos o repositorios gracias a los 256.000 tokens de contexto, sin necesidad de fragmentar el código y perder contexto entre llamadas.
+- Formación y CTF: entorno de práctica donde el modelo explica la vulnerabilidad, la demuestra y propone la mitigación, útil para entrenamiento de equipos defensivos.
+- Respuesta a incidentes: analizar fragmentos de código o configuraciones sospechosas y proponer contramedidas con justificación técnica, en despliegue autoalojado para no enviar código sensible a terceros.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados de forma independiente). Las cifras de Qwen3.6-35B-A3B corresponden a la comparación que el autor incluye en la model card.
 
-| Benchmark | Métrica | Resultado |
-|---|---|---|
-| Uraion Held-Out Security Suite (758 items) | pass@1 global | 89,8% (681/758) |
-| Uraion Held-Out Security Suite | Confirmar defecto | 95,6% (258/270) |
-| Uraion Held-Out Security Suite | Parchear defecto | 85,3% (180/211) |
-| Uraion Held-Out Security Suite | Localizar defecto | 97,4% (151/155) |
-| Uraion Held-Out Security Suite | Código correcto reconocido como correcto (tn_rate) | 75,4% (92/122) |
-| Uraion Fresh Security Suite (387 items) | pass@1 global | 91,0% (352/387) |
-| Uraion Fresh Security Suite | tn_rate | 86,7% (52/60) |
-| Uraion Security Agent Episodes (400) | Episodios held-out | 95,0% (190/200) |
-| Uraion Security Agent Episodes | Episodios fresh | 95,5% (191/200) |
-| BFCL (Berkeley Function Calling Leaderboard) | accuracy global | 92,0% (368/400) |
-| HumanEval | pass@1 | 96,3% (158/164) |
-| HumanEval+ | pass@1 | 90,9% (149/164) |
-| IFEval | prompt-level strict | 78,6% (425/541) |
-| IFEval | instruction-level strict | 83,7% (698/834) |
-
-Comparación con el modelo base declarada en la model card: 90,2% de tareas de seguridad resueltas (1033/1145) frente a 79,7% de Qwen3.6-35B-A3B; 95,2% de episodios agénticos (381/400) frente a 86,8%; y 75,4% de reconocimiento de código correcto frente a 45,1%.
+| Benchmark | Metrica | Uraion-Cyber-V1.0 | Qwen3.6-35B-A3B (base) |
+|---|---|---|---|
+| Suite held-out de seguridad (758 items) | pass@1 global | 89,8 (681/758) | no disponible por tarea |
+| Suite held-out: confirmar fallo | pass@1 | 95,6 (258/270) | no disponible |
+| Suite held-out: parchear fallo | pass@1 | 85,3 (180/211) | no disponible |
+| Suite held-out: localizar fallo | pass@1 | 97,4 (151/155) | no disponible |
+| Suite held-out: codigo correcto declarado correcto | tn_rate | 75,4 (92/122) | 45,1 |
+| Suite fresh de seguridad (387 items) | pass@1 global | 91,0 (352/387) | no disponible |
+| Suite fresh: codigo correcto declarado correcto | tn_rate | 86,7 (52/60) | no disponible |
+| Episodios agénticos held-out (200) | pass@1 | 95,0 (190/200) | 86,8 (global 400 episodios) |
+| Episodios agénticos fresh (200) | pass@1 | 95,5 (191/200) | no disponible |
+| Tareas de seguridad agregadas (1145) | pass@1 | 90,2 (1033/1145) | 79,7 |
+| BFCL (function calling) | accuracy | 92,0 (368/400) | no disponible |
+| HumanEval | pass@1 | 96,3 (158/164) | no disponible |
+| HumanEval+ | pass@1 | 90,9 (149/164) | no disponible |
+| IFEval | prompt-level strict | 78,6 (425/541) | no disponible |
+| IFEval | instruction-level strict | 83,7 (698/834) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: ~72 GB de pesos, más overhead de KV cache; requiere GPUs de 80 GB (A100, H100) o configuraciones multi-GPU.
-- FP8: reduce los pesos a ~36 GB, permitiendo despliegue en una sola H100 o A100 de 80 GB con margen para contexto largo.
-- Consumer GPU: en BF16 no cabe en GPUs de consumo; en FP8/quantización de 4 bits podría aproximarse a 24 GB, pero no se documentan variantes GGUF ni cuantizaciones de 4 bits en la información disponible.
-- Opciones de despliegue: vLLM y SGLang (soportados explícitamente), transformers para uso directo, y endpoints compatibles según el tag `endpoints_compatible`.
-- Latencia y throughput: no disponibles; al ser MoE con 3B activos, la latencia esperada es la de un modelo de ~3B activos por token, pero no se han publicado cifras.
+- VRAM en BF16: los pesos ocupan aproximadamente 72 GB, por lo que se necesitan al menos 80 GB de VRAM (A100 80GB, H100 80GB) para cargar el modelo completo sin cuantizar.
+- VRAM en FP8: reduce el peso a aproximadamente 36 GB, permitiendo despliegue en una sola GPU de 48 GB (L40S, A6000) o en dos GPU de 24 GB con paralelismo de tensor.
+- GGUF: hay 41 builds publicados para llama.cpp; las cuantizaciones de 4 bits deberían caber en GPU de consumo de 24 GB (RTX 3090, RTX 4090) y las de menor precision en tarjetas de 16 GB, aunque el rendimiento exacto no está documentado.
+- GPU recomendadas: H100 o A100 80GB para BF16 en produccion; L40S o A6000 para FP8; RTX 4090 para GGUF cuantizado en local.
+- Despliegue: vLLM y SGLang son los runtimes indicados en los tags del autor; llama.cpp/Ollama para los builds GGUF; TGI no aparece mencionado en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser MoE con aproximadamente 3B parámetros activos, el coste por token es sensiblemente menor que el de un modelo denso de 35B, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Uraion Cyber V1.0 | 35,95B | ~3B | 256k | MIT | Seguridad defensiva y agentes |
-| Qwen/Qwen3.6-35B-A3B (base) | 35,95B | ~3B | no disponible | no disponible | Generalista |
-| Uraion-Cyber-Preview | no disponible | no disponible | no disponible | MIT (según repo) | Seguridad, versión preview declarada no apta para release |
+| Uraion-Cyber-V1.0 | 35,9B totales / ~3B activos (MoE) | 256.000 | Seguridad defensiva y agentes | MIT | Pesos abiertos en Hugging Face |
+| Qwen/Qwen3.6-35B-A3B | 35,9B totales / ~3B activos (MoE) | no disponible | Proposito general | no disponible en la informacion | Pesos abiertos en Hugging Face |
+| Uraion-Cyber-Preview | no disponible | no disponible | Seguridad defensiva (preliminar) | no disponible | Pesos abiertos; el autor lo declara no apto para release |
 
-No se dispone de datos de benchmarks comparativos con otros modelos especializados en seguridad en la información proporcionada.
+La comparación más directa es con el modelo base Qwen3.6-35B-A3B: misma arquitectura y tamano, pero Uraion-Cyber-V1.0 reporta 90,2 frente a 79,7 en tareas de seguridad agregadas y 75,4 frente a 45,1 en reconocimiento de código correcto. No se dispone de datos de benchmarks de otros modelos especializados en seguridad en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés declarado; el rendimiento en castellano u otros idiomas no está documentado.
-- Tasa de falsos positivos no despreciable: reconoce código correcto como correcto el 75,4% (held-out) y 86,7% (fresh), lo que implica que entre el 13% y el 25% del código sano puede marcarse como defectuoso.
-- Tasa de parcheo del 85,3% en held-out: aproximadamente 1 de cada 7 parches generados no supera la validación.
-- Todos los benchmarks son declarados por el autor y marcados como no verificados; no hay evaluación independiente publicada.
-- Repositorio con 0 descargas y 0 likes en el momento de redacción: ecosistema y adopción aún sin consolidar, lo que reduce la disponibilidad de guías, integraciones y feedback de la comunidad.
-- Licencia MIT permite uso comercial, pero el modelo se presenta como orientado a seguridad defensiva; el autor declara haber rechazado 30 peticiones claramente dañinas en su gate, sin que se documenten mecanismos de seguridad adicionales en producción.
-- Riesgo de alucinación inherente a modelos generativos: las confirmaciones de vulnerabilidad deben validarse con ejecución real en sandbox, no solo con el texto del modelo.
-- No se documentan sesgos conocidos ni datos de entrenamiento, lo que dificulta evaluar sesgos de dominio o de código.
+- Sesgos conocidos: no documentados en la model card; al entrenarse solo en inglés, el rendimiento en castellano u otros idiomas no está garantizado.
+- Alucinación: aunque el modelo está optimizado para no inventar vulnerabilidades (75,4% de verdaderos negativos en held-out), sigue habiendo un 24,6% de casos en los que el código correcto no se reconoce como tal; en producción conviene validar los hallazgos con herramientas deterministas.
+- Contexto e idioma: ventana de 256.000 tokens declarada, pero el rendimiento efectivo en contextos muy largos no está medido en la informacion disponible; solo se declara inglés.
+- Licencia: MIT permite uso comercial, pero el modelo base Qwen3.6-35B-A3B puede tener sus propias condiciones; conviene revisar la licencia del modelo base antes de desplegar.
+- Benchmarks no verificados: todas las cifras son declaradas por el autor y no han sido validadas de forma independiente; las suites de evaluación son propias, lo que limita la comparabilidad con otros modelos.
+- Uso dual: un modelo capaz de localizar y explotar vulnerabilidades puede emplearse con fines ofensivos; el autor lo orienta a seguridad defensiva, pero no se detallan mecanismos de mitigación de abuso.
+- Producción: el flujo de ejecución en sandbox requiere infraestructura aislada; el modelo por sí solo no garantiza la seguridad de la ejecución de código generado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/UraionLabs/Uraion-Cyber-V1.0
+- Builds GGUF: https://huggingface.co/UraionLabs/Uraion-Cyber-V1.0-GGUF
+- Modelo preview: https://huggingface.co/UraionLabs/Uraion-Cyber-Preview
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Versión preview: https://huggingface.co/UraionLabs/Uraion-Cyber-Preview
 - Licencia: https://huggingface.co/UraionLabs/Uraion-Cyber-V1.0/blob/main/LICENSE
-- Sitio del laboratorio: https://uraionlabs.com/
-- BFCL: https://github.com/gorilla-llm/Berkeley-Function-Calling-Leaderboard
-- HumanEval: https://github.com/openai/openai_humaneval
-- HumanEval+: https://github.com/evalplus/humanevalplus
-- IFEval: https://github.com/google-research/google-research/tree/master/instruction_following_eval
+- Web de Uraion Labs: https://www.uraionlabs.com/

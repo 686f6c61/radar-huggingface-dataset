@@ -2,79 +2,111 @@
 
 ## Resumen
 
-El modelo `artoowang/w2v-bert-2.0-en-colab-CV16.0` es un checkpoint subido a Hugging Face por el usuario artoowang, aparentemente destinado a su uso en Google Colab. No incluye una model card descriptiva más allá de la plantilla automática de Hugging Face, por lo que la información técnica disponible es muy limitada. Por el nombre y las etiquetas, se trata de una variante del modelo `w2v-bert-2.0` original de Facebook, que es un codificador de voz basado en la arquitectura Conformer con preentrenamiento de tipo wav2vec 2.0.
+w2v-bert-2.0-en-colab-CV16.0 es un ajuste fino (fine-tuning) del modelo preentrenado facebook/w2v-bert-2.0, desarrollado por el usuario artoowang y publicado en Hugging Face. Se trata de un modelo de reconocimiento automatico del habla (ASR) orientado al ingles, construido sobre la arquitectura Wav2Vec2-BERT, que combina un extractor de caracteristicas convolucional con un codificador transformer de tipo BERT para procesar audio en bruto y transcribirlo a texto.
 
-El modelo original `facebook/w2v-bert-2.0` cuenta con aproximadamente 600 millones de parámetros y fue entrenado sobre 4,5 millones de horas de audio sin etiquetar en más de 143 idiomas. Está diseñado para extraer representaciones acústicas de alta calidad, útiles para tareas como reconocimiento automático de voz, traducción de voz o comprensión de audio. Este checkpoint, sin embargo, no documenta ningún ajuste fino ni características propias más allá de su nombre.
+El modelo resuelve la tarea de transcripcion de voz a texto y esta pensado para integrarse en pipelines de transformers. Su relevancia es limitada pero concreta: parte de un backbone solido (facebook/w2v-bert-2.0, unos 605 millones de parametros) y aporta un ajuste fino con una tasa de error de palabra (WER) de 0,1287 sobre el conjunto de evaluacion declarado por el autor, lo que lo hace util como punto de partida para experimentos de ASR en ingles.
 
-La relevancia de este modelo radica en la posibilidad de reutilizar representaciones de audio multilingües para tareas de procesamiento de voz. No obstante, al ser un checkpoint no documentado y con cero descargas y cero "me gusta", debe evaluarse con cautela: no se dispone de benchmarks, licencia ni garantías de funcionalidad.
+La model card es practicamente automatica y no documenta el dataset de entrenamiento ni los usos previstos, por lo que debe tratarse como un artefacto experimental mas que como un modelo listo para produccion. El repositorio ocupa 75,1 GB, un tamano desproporcionado para 605 millones de parametros, lo que sugiere la presencia de multiples checkpoints o artefactos de entrenamiento intermedios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (según modelo base facebook/w2v-bert-2.0) |
-| Parámetros totales | 600M (según modelo base facebook/w2v-bert-2.0) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de audio, sin ventana de contexto textual) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | más de 143 (según modelo base); el sufijo "en" sugiere inglés, pero no está confirmado para este checkpoint |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Arquitectura | Wav2Vec2-BERT (extractor convolucional + codificador transformer) |
+| Parametros totales | 605.723.501 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana dependiente de la configuracion de entrada) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers, no documentada por el autor) |
+| Idiomas soportados | ingles (inferido del nombre del modelo y del modelo base; no declarado explicitamente) |
+| Licencia | MIT |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base w2v-bert-2.0 combina la arquitectura Conformer con el objetivo de preentrenamiento de wav2vec 2.0. El Conformer es un codificador que alterna capas de atención y convoluciones, capaz de capturar dependencias locales y globales en señales de audio. En el preentrenamiento de wav2vec 2.0, el modelo aprende representaciones mediante un objetivo de cuantización y contraste, sin necesidad de etiquetas.
+El modelo hereda la arquitectura de facebook/w2v-bert-2.0: un frontend convolucional que convierte la forma de onda de audio en una secuencia de representaciones latentes, seguido de un codificador transformer de tipo BERT que modela esas representaciones. Es un modelo de tipo encoder, sin decodificador autorregresivo, por lo que la transcripcion se obtiene mediante una cabeza de clasificacion CTC sobre el vocabulario de caracteres.
 
-Según los datos públicos del modelo original, `facebook/w2v-bert-2.0` se entrenó con 4,5 millones de horas de audio en más de 143 idiomas. Esto lo convierte en uno de los codificadores de voz multilingües más completos disponibles. Sin embargo, para el checkpoint `artoowang/w2v-bert-2.0-en-colab-CV16.0` no se proporciona ninguna información sobre el procedimiento de entrenamiento, los datos utilizados ni si hubo fine-tuning adicional.
+El ajuste fino se realizo con el Trainer de transformers durante 10 epocas, con un learning rate de 5e-05, scheduler lineal con 500 pasos de calentamiento, batch de entrenamiento de 16 y batch de evaluacion de 8, semilla 42 y el optimizador AdamW fused. El dataset de entrenamiento aparece como "None" en la model card, por lo que no se puede confirmar su composicion ni su tamano. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo ASR. Las versiones de framework declaradas son Transformers 5.17.0, PyTorch 2.14.0, Datasets 5.0.1 y Tokenizers 0.23.2.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad específica para este checkpoint. Las siguientes capacidades corresponden al modelo base `facebook/w2v-bert-2.0`, sin confirmación de que estén disponibles en esta variante.
-- Extracción de representaciones de audio (embeddings) de alta calidad para tareas de procesamiento de voz.
-- Soporte de múltiples idiomas en tareas de reconocimiento de voz, gracias al preentrenamiento multilingüe.
-- Integración con pipelines de Hugging Face Transformers para codificado de audio.
-- No se han reportado capacidades de tool calling, agentes, generación de texto, visión ni razonamiento de múltiples pasos.
+- Reconocimiento automatico del habla (ASR) en ingles: transcripcion de audio a texto mediante CTC.
+- Procesamiento de audio en bruto sin necesidad de extraccion manual de caracteristicas acusticas.
+- Integracion con la pipeline `automatic-speech-recognition` de transformers.
+- Compatibilidad con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No dispone de tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No es un modelo generativo de texto, por lo que no cubre tareas de chat, codigo ni matematicas.
+- No tiene capacidades de vision ni de audio mas alla de la transcripcion.
+- Capacidad multilingue: no documentada; el nombre y el ajuste apuntan a ingles.
 
 ## Casos de uso
 
-- Reconocimiento automático de voz: el modelo base puede emplearse como codificador acústico en sistemas de ASR, extrayendo características que luego se alimentan a un decodificador.
-- Traducción de voz en tiempo real: dentro del proyecto Seamless Communication, el modelo base se utiliza para representar audio en tareas de traducción hablada multilingüe.
-- Análisis de señales de audio para investigación: investigadores que necesiten embeddings de voz robustos para clasificación de hablantes, detección de emociones o verificación de locutores.
-- Procesamiento de audio en entornos educativos o de prototipado: el nombre sugiere uso en Google Colab, por lo que podría usarse para experimentos docentes con transformadores de voz.
-- Integración en pipelines de HF Transformers: al ser compatible con la librería, puede sustituir al modelo original en scripts existentes.
-- Evaluación de representaciones de voz para habla inglesa: el sufijo "en" apunta a un uso centrado en inglés, aunque no hay confirmación de un ajuste fino específico.
+- Transcripcion de reuniones y notas de voz: el modelo convierte grabaciones en ingles en texto plano, aprovechando el backbone Wav2Vec2-BERT para manejar audio ruidoso o con acentos variados dentro de un WER de referencia del 12,87 %.
+- Subtitulado automatico de contenido audiovisual: puede generar transcripciones base para videos en ingles que luego se revisan y sincronizan manualmente, reduciendo el coste de la subtitulacion.
+- Prototipado de asistentes de voz: al ser compatible con la pipeline de transformers, sirve para montar rapidamente un prototipo de dictado o busqueda por voz en aplicaciones internas.
+- Investigacion en ASR: es util como linea base ajustada para comparar tecnicas de fine-tuning, preprocesado de audio o decodificacion CTC sobre el mismo backbone.
+- Analisis de llamadas de atencion al cliente: permite transcribir conversaciones en ingles para su posterior analisis de sentimiento, extraccion de temas o control de calidad, siempre con revision humana.
+- Generacion de datos etiquetados para otros modelos: las transcripciones pueden usarse como pseudoetiquetas para ampliar corpus de entrenamiento de modelos de voz de mayor tamano.
+- Accesibilidad: conversion de audio a texto para personas con discapacidad auditiva en contenidos en ingles, con la salvedad de que requiere validacion por la tasa de error del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+El autor declara resultados sobre el conjunto de evaluacion, pero el model-index no contiene entradas de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.), que no aplican a un modelo ASR. Los unicos datos disponibles son la perdida de evaluacion y el WER del entrenamiento:
+
+| Metrica | Valor |
+|---|---|
+| Loss (evaluacion final) | 0,3282 |
+| WER (evaluacion final) | 0,1287 |
+
+Evolucion del WER durante el entrenamiento:
+
+| Epoca | Paso | Validation loss | WER |
+|---|---|---|---|
+| 1,49 | 300 | 0,6957 | 0,3970 |
+| 2,97 | 600 | 0,4448 | 0,2278 |
+| 4,46 | 900 | 0,4414 | 0,1693 |
+| 5,94 | 1200 | 0,3372 | 0,1427 |
+| 7,43 | 1500 | 0,3101 | 0,1342 |
+| 8,91 | 1800 | 0,3159 | 0,1264 |
+| 10,00 | 2020 | 0,3282 | 0,1287 |
+
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Para inferencia del modelo base de 600 millones de parámetros en precisión float32, se estima un consumo de 2,4 GB de VRAM solo para los pesos. Con cuantización a 8 bits, la cifra puede reducirse a aproximadamente 600 MB, pero no se dispone de información de cuantización para este checkpoint.
-- GPU recomendada: cualquier GPU con al menos 4 GB de VRAM para inferencia básica, por ejemplo NVIDIA T4, RTX 3060 o superior.
-- No se dispone de datos de latencia o throughput específicos para este checkpoint.
-- Opciones de despliegue: compatible con la librería Transformers de Hugging Face; no se especifica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, aunque al tratarse de un modelo de audio podría ejecutarse en pipelines de Transformers.
+- VRAM estimada para inferencia en fp32: aproximadamente 2,4 GB solo para pesos (605 M de parametros), mas memoria para activaciones y buffers de audio.
+- VRAM estimada en fp16/bf16: en torno a 1,2-1,5 GB para los pesos, con margen adicional para el procesamiento de audio.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para inferencia en fp16; una RTX 3060, RTX 4060 o superior es suficiente. Para entrenamiento o fine-tuning se recomienda una A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM en cuantizacion fp16.
+- Opciones de despliegue: transformers con la pipeline `automatic-speech-recognition`, TGI (Text Generation Inference no aplica a ASR; se usaria un servidor de inferencia propio), ONNX Runtime, o endpoints de Hugging Face. llama.cpp y Ollama no estan orientados a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| facebook/w2v-bert-2.0 | 600M | no disponible | no disponible | no disponible | Hugging Face |
-| facebook/wav2vec2-base-960h | 95M | no disponible | no disponible | no disponible | Hugging Face |
-| facebook/hubert-base-ls960 | 95M | no disponible | no disponible | no disponible | Hugging Face |
-| openai/whisper-small | 244M | no disponible | no disponible | no disponible | Hugging Face |
+| artoowang/w2v-bert-2.0-en-colab-CV16.0 | 605,7 M | no disponible | 0,1287 (evaluacion propia) | MIT | Hugging Face |
+| facebook/w2v-bert-2.0 | 605,7 M | no disponible | no disponible en esta ficha | MIT | Hugging Face |
+| openai/whisper-large-v3 | 1.550 M | 30 s de audio | no disponible en esta ficha | MIT | Hugging Face |
+| openai/whisper-small | 244 M | 30 s de audio | no disponible en esta ficha | MIT | Hugging Face |
+
+La comparacion directa con Whisper es limitada porque este ultimo es un modelo encoder-decoder generativo con soporte multilingue, mientras que w2v-bert es un encoder CTC orientado a una sola lengua. Los WER no son comparables sin el mismo conjunto de evaluacion, que no se documenta.
 
 ## Limitaciones y advertencias
 
-- No existe documentación específica para este checkpoint; la licencia no está definida, lo que impide asegurar si su uso comercial es legal.
-- No se han realizado evaluaciones de sesgos, riesgos ni alucinaciones. Al ser un modelo de representación de audio, no genera texto de forma autónoma, por lo que el riesgo de alucinación no aplica directamente.
-- El sufijo "en" sugiere que podría estar limitado a inglés, pero no hay confirmación. El modelo base soporta más de 143 idiomas; esta variante podría haber sido adaptada.
-- Al tener 0 descargas y 0 "me gusta", no hay evidencia de que funcione correctamente o de que los pesos estén completos.
-- Los tags incluyen `endpoints_compatible`, pero no se ha verificado que el checkpoint pueda desplegarse sin problemas en Hugging Face Inference Endpoints.
+- La model card es automatica y no documenta el dataset de entrenamiento, los usos previstos ni las limitaciones, lo que impide evaluar su robustez fuera del conjunto de validacion.
+- El WER del 12,87 % se mide sobre un conjunto de evaluacion no identificado; no hay garantia de que se reproduzca en dominios distintos (llamadas telefonicas, audio con ruido, acentos no vistos).
+- Riesgo de alucinacion y errores de transcripcion en palabras tecnicas, nombres propios y cifras; requiere revision humana en aplicaciones criticas.
+- Solo se declara para ingles; el comportamiento en otros idiomas no esta documentado y probablemente sea deficiente.
+- El repositorio de 75,1 GB para 605 millones de parametros sugiere artefactos de entrenamiento redundantes; conviene verificar que checkpoint se descarga antes de desplegar.
+- Licencia MIT: permite uso comercial, pero al derivar de facebook/w2v-bert-2.0 conviene revisar tambien las condiciones del modelo base y de los datos de audio utilizados en el ajuste.
+- No hay informacion sobre sesgos demograficos, de acento o de genero en las transcripciones.
+- El modelo no es generativo y no debe usarse para tareas de texto, razonamiento o codigo.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/artoowang/w2v-bert-2.0-en-colab-CV16.0
-- Modelo original en Hugging Face: https://huggingface.co/facebook/w2v-bert-2.0
-- Resumen externo del modelo original: https://www.aimodels.fyi/models/huggingFace/w2v-bert-20-facebook
-- Paper de wav2vec 2.0: https://arxiv.org/abs/1910.09700 (aparece en los tags del checkpoint)
+- Modelo en Hugging Face: https://huggingface.co/artoowang/w2v-bert-2.0-en-colab-CV16.0
+- Modelo base: https://huggingface.co/facebook/w2v-bert-2.0
+- Paper de Wav2Vec2-BERT (referencia del backbone): no disponible en la informacion proporcionada
+- Repositorio de transformers: https://github.com/huggingface/transformers
+- Documentacion de la pipeline ASR: https://huggingface.co/docs/transformers/tasks/asr

@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "tencent/WePocketModel1.0-2B-MLX-4bit",
+  "slug": "tencent-wepocketmodel1-0-2b-mlx-4bit",
+  "author": "tencent",
+  "url": "https://huggingface.co/tencent/WePocketModel1.0-2B-MLX-4bit",
+  "created_at": "2026-12-09T09:34:34.000Z",
+  "updated_at": "2026-12-09T09:42:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5",
+    "wepocketmodel",
+    "apple-silicon",
+    "multimodal",
+    "on-device",
+    "multimodal-embedding",
+    "mrl",
+    "structured-decision",
+    "4-bit",
+    "quantized",
+    "image-text-to-text",
+    "conversational",
+    "arxiv:2611.27365",
+    "base_model:tencent/WePocketModel1.0-2B",
+    "base_model:finetune:tencent/WePocketModel1.0-2B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 349877056,
+  "parameters_human": "349.9M",
+  "storage_bytes": 1311412366,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "tencent/WePocketModel1.0-2B-MLX, tencent/WePocketModel1.0-2B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home - Tencent",
+      "url": "https://www.tencent.com/",
+      "snippet": "Nov 24, 2026 · Tencent is: Three friends making dinner plans. And over a billion monthly active users. Learn more about Tencent for …"
+    },
+    {
+      "title": "Tencent — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tencent",
+      "snippet": "Tencent ... La Tencent Tower, qui abrite le siège de Tencent. Tencent Holdings Limited est une entreprise chinoise créée en 1998, …"
+    },
+    {
+      "title": "Tencent - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tencent",
+      "snippet": "Tencent (Chinese: 腾讯; pinyin: Téngxùn) is a Chinese multinational technology conglomerate and holding company headquartered …"
+    },
+    {
+      "title": "Tencent - Tencent 腾讯",
+      "url": "https://www.tencent.com/en-us/about.html.html",
+      "snippet": "About Us Tencent is a world-leading internet and technology company that develops innovative products and services to improve the …"
+    },
+    {
+      "title": "Tencent HY 3D Global",
+      "url": "https://hy3d.tencent.ai/",
+      "snippet": "Based on Tencent Hunyuan 3D Generate Large Model, it is the industry's first one-stop 3D content AI creation platform. It supports …"
+    }
+  ]
+}

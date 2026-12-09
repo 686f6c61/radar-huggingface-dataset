@@ -2,89 +2,99 @@
 
 ## Resumen
 
-CinLM-1B-A200M-Chat-V5-ACT-DPO es un modelo de lenguaje de pequeno tamano (SLM) desarrollado por el autor independiente jhse, orientado principalmente al portugues de Brasil (PT-BR) con soporte secundario de ingles. Combina tres decisiones de diseno poco habituales en modelos de esta escala: atencion hibrida (ventana deslizante y atencion causal global en proporcion 3:1), una memoria condicional denominada "Engram" basada en tablas hash de n-gramas, y una capa MoE dispersa de grano fino con activacion ReLU al cuadrado (1 experto compartido y 16 enrutados con top-2). El objetivo declarado es maximizar la capacidad por parametro activo y facilitar la auditabilidad mecanistica.
+CinLM-1B-A200M-Chat-V5-ACT-DPO es un checkpoint de investigacion abierta desarrollado por el autor independiente jhse. Se trata de un modelo de lenguaje de 1.008 millones de parametros totales con 204 millones de parametros activos por token, disenado especificamente para portugues de Brasil (PT-BR) y para trabajo en interpretabilidad mecanicista. Combina tres innovaciones arquitectonicas: atencion hibrida (ventana deslizante de 256 tokens en 15 capas y atencion causal global en 5 capas), memoria condicional Engram basada en tablas hash de n-gramas, y una capa MoE dispersa con activacion ReLU al cuadrado.
 
-El modelo tiene 1.008.261.488 parametros totales y 203.976.448 activos por token, con una longitud de contexto maxima de 2048 tokens. Su backbone consta de 20 capas con d_model=768, 12 cabezas de atencion y 2 cabezas KV (GQA), RoPE y QK-RMSNorm. La licencia es Apache 2.0.
+El modelo se posiciona explicitamente como una plataforma de investigacion y no como un chatbot de produccion. Segun la model card, en su benchmark sellado de 80 casos conversacionales en PT-BR mejora la puntuacion macro del 15,3 % (base SFT V0) al 21,2 % (mejora relativa del 38,6 %), manteniendo el BPB practicamente intacto (0,8782 frente a 0,8790 sobre 313 KB de Wikipedia en PT-BR). Su relevancia actual reside en que cabe en GPUs de consumo (aproximadamente 1,9-2,0 GB en BF16) y en que su receta de post-entrenamiento con LoRA selectiva por expertos y DPO on-policy es reproducible y de bajo coste.
 
-Es relevante en el contexto actual por su enfoque en eficiencia computacional (relacion aproximadamente 5:1 entre parametros totales y activos) y por su orientacion a la interpretabilidad mecanistica, un area donde la mayoria de los modelos pequenos no ofrece herramientas nativas de auditoria. No obstante, el checkpoint publicado corresponde a la etapa de preentrenamiento (step 2131, 131,4 millones de tokens vistos), lo que limita seriamente su madurez para uso en produccion.
+La ventana de contexto es de 2048 tokens, el vocabulario cubre portugues e ingles, y la licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales, aunque el propio autor advierte de que el rendimiento absoluto es modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con atencion SWA/global 3:1, memoria Engram y MoE disperso ReLU al cuadrado |
-| Parametros totales | 1.008.261.488 (1008,26 M) |
-| Parametros activos | 203.976.448 (203,98 M) por token |
-| Longitud de contexto | 2048 tokens (`max_seq_len=2048`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Portugues (PT-BR) e ingles |
+| Arquitectura | Transformer hibrido con atencion SWA/global 3:1, memoria Engram y MoE dispersa ReLU al cuadrado |
+| Parametros totales | 1.008.261.120 (1,01B) |
+| Parametros activos | 203.976.448 (204,0M) por token |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | no disponible (entrenamiento e inferencia de referencia en BF16) |
+| Idiomas soportados | Portugues de Brasil (pt-BR) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con `custom_code` y `trust_remote_code`) |
+| Formato de pesos | safetensors con codigo personalizado (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer de 20 capas con d_model=768, 12 cabezas de atencion y 2 cabezas KV bajo GQA, RoPE y QK-RMSNorm. La atencion es hibrida en proporcion 3:1: tres capas de atencion de ventana deslizante (window=256) por cada capa de atencion causal global. La memoria condicional Engram se inserta en las capas 1 y 7, con 33,58 M de parametros en tablas hash de n-gramas y una compuerta escalar dependiente del contexto (alpha entre 0 y 1). La capa MoE incorpora 1 experto compartido y 16 expertos enrutados con top-2, usando balanceo por sesgo sin funcion auxiliar de perdida (auxiliary-loss-free).
+El backbone consta de 20 capas con d_model=768, 12 cabezas de atencion y 2 cabezas KV (GQA), RoPE con theta=100.000, QK-RMSNorm y longitud maxima de secuencia de 2048 tokens. La atencion es hibrida en proporcion 3:1: 15 capas usan ventana deslizante de 256 tokens y 5 capas usan atencion causal global. La memoria condicional Engram se inserta en las capas 1 y 7 mediante una tabla hash de n-gramas de 33,58 millones de parametros con una puerta de contexto escalar alfa en (0,1). La capa MoE dispersa cuenta con 1 experto compartido y 16 expertos enrutados con top-2, usando balanceo por sesgo sin perdida auxiliar.
 
-Segun la model card, el checkpoint corresponde a la etapa `pretrain`, step 2131, con 131.371.621 tokens vistos. A pesar del sufijo "Chat-V5-ACT-DPO" en el nombre del repositorio, no se documenta en la informacion disponible el proceso de ajuste conversacional, RLHF ni DPO, ni la composicion exacta del dataset mas alla de las fuentes citadas (Polygl0t/gigaverbo-v2, Polygl0t/gigaverbo-v2-synth y HuggingFaceFW/fineweb-edu). El autor menciona evaluacion mediante Bits-Per-Byte, recall en contexto largo, Direct Logit Attribution y ablaciones causales, con codigo en el repositorio de GitHub.
+El entrenamiento de preentrenamiento uso 2.000 millones de tokens, segun la model card, sobre los datasets Polygl0t/gigaverbo-v2, Polygl0t/gigaverbo-v2-synth, Polygl0t/gigaverbo-v2-sft y HuggingFaceFW/fineweb-edu. La receta de post-entrenamiento V5_ACT_DPO parte del checkpoint CinLM-1B-SFT (paso 2000), aplica un SFT con LoRA selectiva por expertos (top-4 de 16 expertos enrutados por capa, 0,65 % de los pesos) y finaliza con DPO on-policy ACT sobre 84 pares verificados (0,29 % de pesos LoRA, 0,94 % de pesos actualizados en union). La innovacion destacable es la actualizacion selectiva por expertos, que permite ajustar el modelo con un coste computacional minimo.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en portugues de Brasil e ingles.
-- Razonamiento y generacion de codigo: no documentado explicitamente en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues limitadas a PT-BR e ingles.
-- Memoria condicional Engram para capturar patrones de n-gramas a nivel de capa.
-- Auditabilidad mecanistica nativa: soporte para Direct Logit Attribution y ablaciones causales segun el autor.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto conversacional en portugues de Brasil e ingles.
+- Razonamiento basico de multiples pasos en el dominio conversacional, limitado por el tamano del modelo.
+- Soporte de formato de chat con etiquetas especiales im_start, im_end, system, user y assistant.
+- Memoria condicional Engram para recuperacion de patrones n-grama a nivel de contexto.
+- Capacidades multilingues limitadas a portugues e ingles.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de vision, audio ni modo thinking explicito.
+- Orientado a experimentacion en interpretabilidad mecanicista: inspeccion de expertos, puertas Engram y patrones de atencion.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanistica: el diseno con Engram y MoE disperso permite estudiar la contribucion de componentes especificos mediante Direct Logit Attribution y ablaciones causales, con el codigo de evaluacion publicado en GitHub.
-- Prototipado de modelos en portugues de Brasil: util como base para experimentos academicos con un SLM entrenado parcialmente en PT-BR, aunque su estado de preentrenamiento limita la calidad final.
-- Experimentacion con arquitecturas hibridas de atencion: sirve como banco de pruebas para comparar atencion SWA/global 3:1 frente a atencion completa en tareas de recall en contexto de hasta 2048 tokens.
-- Estudio de MoE de grano fino en hardware modesto: con 204 M de parametros activos, permite analizar el comportamiento del enrutamiento top-2 y el balanceo sin perdida auxiliar en GPUs de consumo.
-- Fine-tuning academico para tareas PT-BR concretas: dado que el checkpoint esta en fase de preentrenamiento, un ajuste supervisado posterior seria el punto de partida realista para clasificacion o generacion especifica.
-- Benchmarking de eficiencia: comparar el rendimiento por parametro activo frente a modelos densos de tamano similar en tareas de lenguaje en portugues.
+- Investigacion en interpretabilidad mecanicista: el modelo expone expertos enrutados y tablas Engram inspeccionables, lo que permite analizar que experto se activa por token y como la puerta alfa modula la memoria de n-gramas en las capas 1 y 7.
+- Experimentacion academica con arquitecturas hibridas de atencion: sirve para comparar el comportamiento de la ventana deslizante de 256 tokens frente a la atencion global en tareas de dependencia a larga distancia dentro de 2048 tokens.
+- Prototipado de asistentes conversacionales en PT-BR: con 204 millones de parametros activos y 2 GB en BF16, permite iterar rapidamente en local sobre respuestas conversacionales en portugues de Brasil.
+- Docencia y formacion: su tamano reducido y su licencia Apache 2.0 lo hacen adecuado para cursos de entrenamiento de modelos de lenguaje en GPUs de consumo, incluyendo recetas LoRA y DPO.
+- Pruebas de recetas de post-entrenamiento de bajo coste: la actualizacion selectiva por expertos (0,65 % de pesos en SFT y 0,29 % en DPO) es replicable en hardware modesto para estudiar el efecto de DPO on-policy con pocos pares.
+- Evaluacion de sesgos y robustez en PT-BR: util como banco de pruebas para medir alucinacion y sesgos en un modelo pequeno antes de escalar a modelos mayores.
+- Despliegue en entornos con recursos limitados: inferencia en una unica GPU de consumo para demos internas, siempre que no se requiera calidad de produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones internas (Bits-Per-Byte, recall en contexto largo, Direct Logit Attribution, ablaciones causales) pero no incluye cifras numericas.
+Los unicos datos publicados en la informacion disponible son los del benchmark conversacional sellado de 80 casos en PT-BR y la metrica BPB sobre Wikipedia en PT-BR.
+
+| Metrica | V0 (SFT base) | V5_ACT_DPO | Variacion |
+|---|---|---|---|
+| Puntuacion macro (80 casos PT-BR) | 15,3 % | 21,2 % | +38,6 % relativo |
+| BPB (313 KB Wikipedia PT-BR) | 0,8790 | 0,8782 | sin degradacion medible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 2 GB para los pesos (el repositorio ocupa 2,0 GB), mas overhead de activaciones y cache KV; en la practica, entre 3 y 4 GB con contexto completo de 2048 tokens.
-- En cuantizacion de 8 bits: alrededor de 1 GB de pesos; en 4 bits, en torno a 0,5-0,6 GB. No se documentan ficheros GGUF ni cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; en entornos de servidor, A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con al menos 6 GB de VRAM.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la via documentada. vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible y requeririan soporte para el codigo personalizado del modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada: aproximadamente 1,9-2,0 GB en BF16 para los pesos, segun la model card; el pico de inferencia con cache KV para 2048 tokens anade una cantidad no especificada.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para BF16; una RTX 3060, RTX 4060 o superior es suficiente. Para entrenamiento con LoRA selectiva, una RTX 4090 o A100 acelera las iteraciones.
+- Cabe en GPU de consumo: si, en la mayoria de GPUs consumer modernas con 4 GB o mas.
+- Opciones de despliegue: transformers con trust_remote_code=True (metodo de referencia documentado); el repositorio de GitHub del autor incluye un servidor Web Chat y una API compatible con OpenAI. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Parametros activos | Contexto | Idiomas | Licencia |
 |---|---|---|---|---|---|
-| CinLM-1B-A200M-Chat-V5-ACT-DPO | 1008,26 M | 203,98 M | 2048 | Apache 2.0 | Hugging Face (custom code) |
-| TinyLlama-1.1B | 1100 M | 1100 M (denso) | 2048 | Apache 2.0 | Hugging Face, ampliamente adoptado |
-| Qwen2.5-0.5B | 494 M | 494 M (denso) | 32768 | Apache 2.0 | Hugging Face, ecosistema maduro |
+| CinLM-1B-A200M-Chat-V5-ACT-DPO | 1,01B | 204M | 2048 | pt, en | Apache 2.0 |
+| Qwen2.5-0.5B | 0,5B | denso | 32.768 | multilingue | Apache 2.0 |
+| SmolLM2-1.7B | 1,7B | denso | 8192 | en (principalmente) | Apache 2.0 |
+| TinyLlama-1.1B | 1,1B | denso | 2048 | en (principalmente) | Apache 2.0 |
 
-La comparacion con TinyLlama y Qwen2.5-0.5B es orientativa: ambos son modelos densos con contextos mayores y ecosistemas de despliegue consolidados, mientras que CinLM apuesta por eficiencia de parametros activos y auditabilidad, pero con un contexto mucho mas corto y un estado de entrenamiento inmaduro.
+Los modelos comparables no ofrecen soporte nativo de PT-BR ni arquitecturas hibridas con memoria Engram, pero cuentan con contextos mas largos y, en el caso de SmolLM2 y Qwen2.5, con benchmarks publicados y ecosistema de despliegue ampliamente soportado. No hay datos de rendimiento comparativo directo entre CinLM y estos modelos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El checkpoint corresponde a la etapa de preentrenamiento (step 2131, 131,4 M de tokens vistos), muy por debajo de lo habitual en modelos publicados; la calidad de generacion sera limitada y no debe asumirse un comportamiento conversacional pulido pese al sufijo "Chat" del nombre.
-- Contexto maximo de 2048 tokens, corto frente a los estandares actuales (32K o mas en modelos comparables).
-- Cobertura linguistica restringida a portugues de Brasil e ingles; no hay evidencia de rendimiento en castellano.
-- Requiere `trust_remote_code=True` y codigo personalizado, lo que implica revisar el codigo del repositorio antes de ejecutarlo en produccion.
-- Riesgo de alucinacion elevado por el bajo volumen de tokens de entrenamiento.
-- No se documentan sesgos conocidos, pero la composicion del dataset (gigaverbo-v2, fineweb-edu) puede introducir sesgos propios de corpus web.
-- Licencia Apache 2.0 permite uso comercial, pero la madurez del modelo no lo hace recomendable para produccion sin fine-tuning adicional y evaluacion propia.
-- No hay datos publicados de benchmarks que permitan validar las afirmaciones de capacidad por parametro activo.
+- El propio autor lo describe como checkpoint de investigacion abierta, no como chatbot de produccion; la puntuacion absoluta del 21,2 % en su benchmark conversacional es modesta.
+- Ventana de contexto de solo 2048 tokens, insuficiente para tareas de contexto largo.
+- Cobertura linguistica limitada a portugues de Brasil e ingles; el rendimiento en otras lenguas no esta documentado.
+- Riesgo de alucinacion elevado por el reducido numero de parametros activos y los 2.000 millones de tokens de preentrenamiento.
+- Sesgos conocidos: no documentados en la informacion disponible; se recomienda evaluacion propia antes de cualquier uso.
+- Requiere trust_remote_code=True, lo que implica ejecutar codigo del autor; conviene auditar el repositorio antes de desplegar.
+- Sin soporte documentado de tool calling, agentes o modos de razonamiento extendido.
+- Aunque la licencia Apache 2.0 permite uso comercial, la calidad del modelo no es adecuada para produccion sin validacion exhaustiva.
+- El ecosistema de despliegue es limitado: no hay conversion documentada a GGUF ni soporte de vLLM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jhse/CinLM-1B-A200M-Chat-V5-ACT-DPO
-- Codigo y evaluacion (GitHub): https://github.com/Jshebb/CinLM
-- Dataset gigaverbo-v2: https://huggingface.co/datasets/Polygl0t/gigaverbo-v2
-- Dataset gigaverbo-v2-synth: https://huggingface.co/datasets/Polygl0t/gigaverbo-v2-synth
-- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Modelo en Hugging Face: https://huggingface.co/jhse/CinLM-1B-A200M-Chat-V5-ACT-DPO
+- Codigo fuente, benchmark de 200 casos, informe tecnico IEEE y servidor Web Chat / API OpenAI: https://github.com/Jshebb/CinLM
+- Dataset de preentrenamiento: https://huggingface.co/datasets/Polygl0t/gigaverbo-v2
+- Dataset sintetico: https://huggingface.co/datasets/Polygl0t/gigaverbo-v2-synth
+- Dataset de SFT: https://huggingface.co/datasets/Polygl0t/gigaverbo-v2-sft
+- Dataset complementario: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

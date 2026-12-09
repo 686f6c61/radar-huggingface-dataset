@@ -38,11 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "gShare: Efficient GPU Sharing with Aggressive Scheduling in Multi ...",
-      "url": "https://cis.temple.edu/~jiewu/research/publications/Publication_files/3779212.3790168.pdf",
-      "snippet": "22.03.2026 ... 60 syssec-utd/py312-pylingual-v1-statement. 223M I64. HF. 11 CohereLabs/aya-vision-8b. 8.63B F32. HF. 61 rinna/japanese-cloob-vit-b-16. 197M F32."
-    }
-  ]
+  "sources": []
 }

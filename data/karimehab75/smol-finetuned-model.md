@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`karimehab75/smol-finetuned-model` es un ajuste fino (SFT) del modelo instructivo `HuggingFaceTB.SmolLM2-135M-Instruct` de Hugging Face, publicado por el usuario karimehab75. Se trata de un modelo de generacion de texto conversacional de muy pequeno tamano: 134.515.008 parametros reales segun los pesos en safetensors. El entrenamiento se realizo con la libreria TRL (version 1.17.1) sobre la base de SmolLM2, que emplea una arquitectura transformer decoder-only.
+smol-finetuned-model es un ajuste fino supervisado (SFT) del modelo HuggingFaceTB/SmolLM2-135M-Instruct, publicado por el usuario karimehab75 en Hugging Face. Se trata de un modelo de generación de texto de tipo conversacional, entrenado con la librería TRL (versión 1.17.1) sobre la base de SmolLM2-135M-Instruct, un transformer decoder-only de 134.515.008 parámetros (aproximadamente 135 millones) desarrollado originalmente por Hugging Face.
 
-Su relevancia es limitada y de nicho: no es un modelo de proposito general competitivo, sino un experimento de ajuste fino sobre una base de 135 millones de parametros. Resulta util como referencia para quienes quieren estudiar el flujo completo de SFT con TRL, comparar el efecto del ajuste sobre un modelo base minusculo o desplegar un generador de texto conversacional en hardware muy modesto (CPU o GPU de gama baja). No hay informacion publicada sobre el dataset de entrenamiento, los idiomas soportados ni la licencia.
+El modelo hereda la arquitectura y el tokenizador de SmolLM2, por lo que su ventana de contexto, idiomas y capacidades base corresponden a las del modelo original, si bien la model card no documenta explícitamente ninguno de estos extremos. El ajuste fino se realizó mediante SFT, lo que sugiere un entrenamiento sobre pares instrucción-respuesta, probablemente con un dataset conversacional no especificado en la documentación disponible.
 
-La model card es minimalista: solo declara el modelo base, el uso de TRL y un ejemplo de inferencia con `pipeline`. El repositorio ocupa 1,1 GB y no registra descargas ni likes en el momento de la consulta, lo que indica que es un artefacto de publicacion reciente y sin validacion comunitaria.
+Su relevancia es limitada en términos de rendimiento absoluto: con 135 millones de parámetros se sitúa en la gama ultra-ligera, apta para entornos con recursos muy restringidos, prototipado rápido o experimentación educativa. La model card es extremadamente escueta: no incluye información sobre el dataset de entrenamiento, hiperparámetros, evaluación, licencia ni idiomas soportados, lo que reduce su utilidad para producción sin una validación adicional por parte del usuario.
 
 ## Especificaciones tecnicas
 
@@ -15,37 +15,38 @@ La model card es minimalista: solo declara el modelo base, el uso de TRL y un ej
 | Arquitectura | Transformer decoder-only (heredada de SmolLM2-135M-Instruct) |
 | Parametros totales | 134.515.008 |
 | Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (la base SmolLM2-135M-Instruct emplea 8.192 tokens, dato no confirmado para este ajuste) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion posterior a 8 y 4 bits mediante herramientas externas) |
+| Longitud de contexto | no disponible (heredada de SmolLM2-135M-Instruct; no documentada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar via transformers/bitsandbytes) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card incluye el campo `licence: license` sin especificar terminos) |
+| Licencia | no disponible (la model card incluye un campo "licence: license" sin especificar) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de SmolLM2-135M-Instruct: un transformer decoder-only denso de 135 millones de parametros, disenado por Hugging Face para ejecucion en dispositivos con recursos muy limitados. Sobre esa base se aplico un ajuste supervisado (SFT) mediante TRL 1.17.1, con Transformers 5.22.0, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset, la longitud de secuencia utilizada ni si hubo etapas posteriores de preferencia (DPO, RLHF). Tampoco se describen innovaciones tecnicas adicionales mas alla del propio pipeline de SFT.
+El modelo es un ajuste fino de SmolLM2-135M-Instruct, un transformer decoder-only de 135 millones de parámetros. La model card no detalla la arquitectura interna (número de capas, dimensiones de atención, tipo de atención, etc.), por lo que se asume la del modelo base. El entrenamiento se realizó mediante SFT (supervised fine-tuning) con TRL 1.17.1, sobre Transformers 5.22.0, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
 
-Al partir de un modelo ya instruido, el ajuste probablemente modifica el estilo de respuesta y el formato conversacional, pero no anade capacidades nuevas de razonamiento, codigo o vision. No se han publicado curvas de entrenamiento, hiperparametros ni evaluaciones que permitan cuantificar la mejora o el deterioro respecto al modelo base.
+No se especifica el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de RLHF/DPO adicionales, ni hiperparámetros como tasa de aprendizaje, épocas o tamaño de lote. Tampoco se documentan innovaciones técnicas destacables más allá del propio ajuste fino. La ausencia de esta información impide reproducir el entrenamiento o evaluar su calidad de forma rigurosa.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en formato de chat (roles `user`/`assistant`), tal como muestra el ejemplo de la model card.
-- Respuesta a preguntas abiertas y prompts creativos simples, limitada por el tamano de 135 millones de parametros.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- Capacidades multilingues: no disponibles; no se declara ninguna lista de idiomas.
-- No dispone de vision, audio ni modo de razonamiento extendido (thinking mode).
-- No se documenta ninguna capacidad especial adicional.
+- Generación de texto conversacional multi-turno, heredada del formato instruct del modelo base.
+- Razonamiento básico y respuesta a instrucciones simples, limitado por el tamaño de 135 millones de parámetros.
+- Generación de código y matemáticas a nivel elemental, sin garantías de corrección en tareas complejas.
+- Soporte de tool calling / function calling: no documentado en la model card; no se puede confirmar.
+- Soporte de agentes y razonamiento multi-paso: no documentado; improbable a este tamaño sin un andamiaje externo.
+- Capacidades multilingües: no documentadas; el modelo base SmolLM2 tiene cobertura multilingüe limitada, pero no se especifica para este ajuste.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Integración con text-generation-inference y endpoints compatibles (según los tags del repositorio).
 
 ## Casos de uso
 
-- Prototipado de pipelines de SFT: sirve como ejemplo reproducible de ajuste fino con TRL sobre un modelo base pequeno, util para validar scripts y configuraciones antes de escalar a modelos mayores.
-- Demostraciones educativas de generacion de texto: permite ejecutar un chatbot conversacional en un portatil sin GPU, ya que 135 millones de parametros caben en CPU con holgura.
-- Pruebas de integracion con `transformers.pipeline` y con Text Generation Inference: el tag `text-generation-inference` y `endpoints_compatible` indica que puede desplegarse en infraestructura de inferencia estandar de Hugging Face.
-- Generacion de texto de relleno en entornos de test: util para simular respuestas de un LLM en pruebas de integracion de aplicaciones sin consumir cuota de APIs externas.
-- Experimentos de cuantizacion: su tamano reducido permite comparar rapidamente precision (fp32, fp16, int8, int4) y medir impacto en latencia y calidad en hardware de consumo.
-- Filtrado o clasificacion ligera de texto en bordes (edge): al caber en dispositivos moviles o Raspberry Pi, puede emplearse en tareas de generacion acotada donde no se requiera alta calidad.
-- Base para investigacion sobre olvido catastrofico: comparar sus respuestas con las del modelo original SmolLM2-135M-Instruct permite estudiar como un SFT corto altera el comportamiento del modelo base.
+- Prototipado rápido de chatbots: el modelo puede generar respuestas conversacionales en entornos de desarrollo con recursos mínimos, gracias a sus 135 millones de parámetros y su formato instruct, lo que permite iterar sobre prompts sin coste de GPU elevado.
+- Experimentación educativa: sirve para demostrar el flujo completo de ajuste fino con TRL y su despliegue con transformers, pipeline o TGI en un portátil o una GPU de gama baja.
+- Generación de texto en dispositivos edge: su reducido tamaño permite ejecutarlo en CPU o en GPUs integradas, útil para demos offline o entornos con conectividad limitada.
+- Filtrado y clasificación de texto simple: puede emplearse para tareas de etiquetado o reescritura de frases cortas, siempre que se valide su calidad con un conjunto de evaluación propio.
+- Generación de respuestas en asistentes de bajo coste: adecuado para flujos donde la latencia y el coste importan más que la precisión, como respuestas de FAQ o mensajes de confirmación.
+- Base para nuevos ajustes finos: al ser un checkpoint SFT sobre SmolLM2, puede servir como punto de partida para experimentos de alineamiento (DPO, RLHF) o para ajustes específicos de dominio con datasets pequeños.
+- Pruebas de integración en pipelines TGI: los tags indican compatibilidad con text-generation-inference y endpoints, lo que permite validar infraestructura de despliegue antes de migrar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0,27 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica cabe en cualquier GPU con 1 GB o mas.
-- En fp32: alrededor de 0,54 GB de pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobredimensionada; tambien funciona en GPUs integradas y en CPU.
-- Cabe en GPU consumer: si, en todas las GPU con al menos 1-2 GB de memoria disponible.
-- Opciones de despliegue: `transformers` (pipeline nativo), Text Generation Inference (por los tags `text-generation-inference` y `endpoints_compatible`), y herramientas compatibles con safetensors. Para llama.cpp u Ollama seria necesario convertir los pesos a GGUF, paso no documentado por el autor.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: en fp16, aproximadamente 270 MB de pesos (134,5 M parámetros × 2 bytes), más overhead de activaciones y KV cache; en la práctica, menos de 1 GB en la mayoría de configuraciones. En cuantización de 8 bits, en torno a 135 MB; en 4 bits, en torno a 70 MB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, T4 o incluso GPUs integradas pueden ejecutarlo.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: transformers (pipeline), text-generation-inference (TGI), llama.cpp (previa conversión a GGUF), Ollama (previa conversión), vLLM (compatible con arquitecturas Llama-like, sujeto a verificación).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; a este tamaño se esperan latencias de milisegundos por token en GPU moderna y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| karimehab75/smol-finetuned-model | 134,5 M | no disponible | no disponible | Hugging Face, safetensors | Ajuste SFT sin evaluacion publicada |
-| HuggingFaceTB/SmolLM2-135M-Instruct | 135 M | 8.192 tokens (segun la base) | Apache 2.0 (segun la base) | Hugging Face, ampliamente usado | Modelo base original, con model card completa y evaluaciones |
-| HuggingFaceTB/SmolLM2-360M-Instruct | 360 M | 8.192 tokens (segun la base) | Apache 2.0 (segun la base) | Hugging Face | Alternativa mayor de la misma familia, mejor calidad a costa de mas recursos |
-| Qwen2.5-0.5B-Instruct | 0,5 B | 32.768 tokens (segun la familia Qwen2.5) | Apache 2.0 | Hugging Face | Alternativa de mayor tamano y contexto, con soporte multilingue declarado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| karimehab75/smol-finetuned-model | 134,5 M | no disponible | no disponible | Hugging Face (25 descargas) |
+| HuggingFaceTB/SmolLM2-135M-Instruct | 135 M | 8.192 tokens (modelo base) | Apache-2.0 (modelo base) | Hugging Face |
+| HuggingFaceTB/SmolLM2-360M-Instruct | 360 M | 8.192 tokens (modelo base) | Apache-2.0 (modelo base) | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | Apache-2.0 | Hugging Face |
 
-La comparacion con el modelo base es la mas relevante: este ajuste no documenta mejoras medibles ni cambios de licencia respecto a SmolLM2-135M-Instruct, por lo que en produccion la opcion por defecto deberia ser el modelo original salvo que se valide especificamente el efecto del ajuste.
+El modelo ajustado no aporta mejoras documentadas frente a su base; la comparación se limita a parámetros y disponibilidad, ya que no hay benchmarks publicados para este checkpoint. SmolLM2-135M-Instruct y SmolLM2-360M-Instruct son las alternativas naturales por procedencia y tamaño; Qwen2.5-0.5B-Instruct es una opción algo mayor con contexto más amplio y licencia clara.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, curvas de perdida ni comparaciones con el modelo base, por lo que no se puede afirmar que el ajuste mejore al original.
-- Licencia no especificada: la model card incluye `licence: license` sin terminos concretos; no se puede asumir uso comercial permitido. La licencia del modelo base (Apache 2.0 segun Hugging Face) no garantiza por si sola los terminos de este derivado.
-- Idiomas no declarados: se desconoce si el ajuste conserva el multilingueismo de la base o lo ha degradado hacia un idioma concreto.
-- Riesgo alto de alucinacion: con 135 millones de parametros, la coherencia factual es muy limitada y las respuestas largas tienden a divergir.
-- Sesgos desconocidos: al no documentarse el dataset de SFT, no se puede evaluar que sesgos se han introducido o amplificado.
-- Contexto no confirmado: aunque la base soporta 8.192 tokens, no hay garantia de que el ajuste respete esa ventana; conviene validarlo empiricamente.
-- Sin soporte comunitario: cero descargas y cero likes implican ausencia de validacion por terceros; no se recomienda su uso en produccion sin auditoria previa.
-- Fechas de creacion y actualizacion anomales (2026) en los metadatos de Hugging Face; conviene verificar la integridad del repositorio antes de confiar en el.
-- No apto para tareas que requieran razonamiento complejo, codigo, matematicas o tool calling.
+- Sesgos conocidos: no documentados; al heredar el modelo base, es probable que arrastre sesgos de sus datos de preentrenamiento, pero no hay evaluación publicada.
+- Riesgo de alucinación: alto en proporción a su tamaño; con 135 millones de parámetros, la fidelidad factual es limitada y no debe usarse para tareas que requieran precisión verificable sin supervisión.
+- Limitaciones de contexto e idioma: no documentadas; se desconoce si el ajuste fino preserva la ventana de contexto del modelo base ni qué idiomas cubre con calidad.
+- Restricciones de licencia: la licencia no está especificada ("licence: license" en la model card), lo que impide confirmar si el uso comercial está permitido. Se recomienda contactar con el autor antes de cualquier uso en producción.
+- Ausencia de información de entrenamiento: no se documentan dataset, hiperparámetros ni evaluación, lo que impide reproducir el ajuste o estimar su calidad de forma independiente.
+- Modelo de muy bajo rendimiento absoluto: no apto para tareas de razonamiento complejo, código en producción o matemáticas avanzadas.
+- Escaso soporte comunitario: 25 descargas y 0 likes en el momento de la consulta, sin issues ni discusiones documentadas.
+- Fecha de creación futura en los metadatos (2026-11-02): conviene verificar la integridad del repositorio y la autenticidad del checkpoint antes de usarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/karimehab75/smol-finetuned-model
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Documentacion de TRL (SFTTrainer): https://huggingface.co/docs/trl/sft_trainer
-- Documentacion de Transformers (pipeline de text-generation): https://huggingface.co/docs/transformers/main_classes/pipelines#transformers.TextGenerationPipeline
+- Modelo base SmolLM2-135M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- Repositorio TRL: https://github.com/huggingface/trl
+- Documentación de TRL (SFT Trainer): https://huggingface.co/docs/trl/sft_trainer

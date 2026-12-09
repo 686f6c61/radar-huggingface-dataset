@@ -2,82 +2,94 @@
 
 ## Resumen
 
-MosaicBERT-updated es una implementación corregida y actualizada del modelo MosaicBERT, publicada por Taykhoom Dalal en Hugging Face. MosaicBERT original fue desarrollado por MosaicML (Portes et al., NeurIPS 2023) como un encoder bidireccional optimizado para un preentrenamiento rápido, y sirvió de base para las decisiones arquitectónicas de los modelos MPT-7B y MPT-30B. Este repositorio no contiene pesos propios, sino únicamente el código del modelo con cuatro correcciones de errores y soporte completo para la selección de implementación de atención (`eager`, `sdpa`, `flash_attention_2`).
+MosaicBERT-updated es una reimplementación en Hugging Face Transformers del modelo MosaicBERT-Base original (Portes et al., NeurIPS 2023), publicada por el usuario Taykhoom. No contiene pesos: es exclusivamente código que corrige cuatro errores de la implementación de referencia de `mosaicml/mosaic-bert-base` y añade soporte completo para el despacho de `attn_implementation` (eager, SDPA y Flash Attention 2). El problema que resuelve es la incompatibilidad del kernel Triton original con versiones recientes de PyTorch y CUDA, que hacía fallar o degradar el rendimiento del modelo en entornos modernos.
 
-El problema que resuelve es la incompatibilidad del kernel Triton de flash attention original, que dejó de funcionar de forma fiable con versiones recientes de PyTorch. La versión actualizada sustituye ese kernel por la librería estándar `flash-attn` y añade soporte para SDPA, manteniendo intacta la arquitectura original (ALiBi, unpadding, FFN con GeGLU y LayerNorm de baja precisión). La verificación de paridad confirma que los estados ocultos y logits son bit a bit idénticos a la ruta eager del MosaicBERT original, con una diferencia máxima de 2.77e-05 entre SDPA y eager.
+Arquitectónicamente mantiene el macro-diseño de BERT-base (12 capas, 12 cabezas, dimensión 768) con cuatro modificaciones clave: atención Flash empaquetada, codificación posicional ALiBi en lugar de embeddings de posición, FFN con Gated Linear Units (GeGLU) y entrenamiento sin padding (unpadding). El resultado son 137,4 millones de parámetros, algo más que BERT-base por la matriz de compuerta del GLU.
+
+Su relevancia actual reside en que permite seguir utilizando checkpoints MosaicBERT en pipelines de producción con PyTorch 2.7 y CUDA 12.9 sin recurrir a parches manuales, y sirve además como backend de código compartido para otros modelos derivados del autor (DNABERT2, DNABERT-S y mRNABERT). La licencia Apache 2.0 facilita su adopción comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer bidireccional (post-LN) con ALiBi, GeGLU y unpadding |
-| Parametros totales | 137,4 millones (mayor que BERT-base por la matriz de compuerta GLU) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | Sin limite duro por ALiBi; asignacion inicial de 512 tokens con crecimiento dinamico |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene codigo, sin pesos) |
-| Idiomas soportados | ingles (segun metadatos de Hugging Face) |
+| Arquitectura | Transformer encoder tipo BERT (post-LN) con Flash Attention, ALiBi y GeGLU |
+| Parametros totales | 137,4 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | sin límite duro por ALiBi; asignación inicial de 512 tokens con crecimiento dinámico |
+| Tipos de cuantizacion | no disponible (el repositorio solo contiene código; la cuantización dependerá del checkpoint de pesos que se cargue) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no aplica (no se distribuyen pesos; se cargan desde el checkpoint original `mosaicml/mosaic-bert-base`) |
+| Formato de pesos | no aplica (repositorio solo de código); los pesos se cargan desde checkpoints MosaicBERT originales en safetensors/PyTorch |
 
 ## Arquitectura y entrenamiento
 
-MosaicBERT-updated mantiene la macroarquitectura de BERT-base con cuatro modificaciones clave: atencion con flash attention empaquetada (QKV), codificacion posicional ALiBi en lugar de embeddings posicionales, FFN con unidades lineales con compuerta (GeGLU) y unpadding (las secuencias se concatenan y procesan sin tokens de padding). La configuracion incluye 12 capas, 12 cabezas de atencion, dimension de embedding 768, dimension oculta del FFN de 3.072 y un vocabulario de 30.528 tokens (30.522 mas padding hasta multiplo de 64). La normalizacion es LayerNorm posterior a cada subcapa (post-LN) con epsilon 1e-12.
+La arquitectura es un encoder Transformer post-LN con 12 capas, 12 cabezas de atención, dimensión de embedding 768 y dimensión oculta de FFN de 3.072, implementada con GeGLU (proyección de compuerta sin sesgo de 6.144 valores). El vocabulario es de 30.528 tokens (30.522 más padding hasta múltiplo de 64). La normalización es LayerNorm post-LN con epsilon 1e-12. La atención se realiza mediante Flash Attention con QKV empaquetado (`flash_attn_varlen_qkvpacked_func`), y las secuencias se procesan sin tokens de padding (unpadding), concatenando las secuencias del batch. La codificación posicional es ALiBi, sin embeddings de posición, con una asignación inicial de sesgo de 512 tokens que crece dinámicamente.
 
-El entrenamiento original de MosaicBERT se realizo con secuencias de 128 tokens, aunque la arquitectura no impone un limite duro gracias a ALiBi. Este repositorio no aporta nuevos datos de entrenamiento ni procesos de ajuste; su unica funcion es proporcionar un codigo corregido que permite cargar los pesos del checkpoint original de MosaicBERT con las implementaciones de atencion modernas. Las correcciones incluyen la lectura correcta de `config._attn_implementation`, el casteo de `extended_attention_mask` al dtype de los estados ocultos, la activacion de los flags `_supports_sdpa` y `_supports_flash_attn_2`, y el casteo a `float()` de `alibi_slopes` antes de pasarlos al kernel de flash-attn.
+El entrenamiento original de MosaicBERT (no realizado por este repositorio, que solo porta el código) se describe en el paper de Portes et al. (NeurIPS 2023): preentrenamiento con objetivos de masked language modeling sobre secuencias de 128 tokens, con una composición de dataset orientada a eficiencia (C4, Wikipedia, Pile, entre otros, según el paper original). Este port no modifica el entrenamiento ni los pesos, solo la implementación de inferencia. La verificación de paridad reportada indica que los hidden states y logits son idénticos bit a bit (diferencia absoluta máxima de 0,00 en cada capa) a la ruta eager original de MosaicBERT en un batch de 4 frases con padding, y que SDPA frente a eager presenta una diferencia máxima de 2,77e-05.
 
 ## Capacidades
 
-- Enmascaramiento de tokens (fill-mask) para modelos de lenguaje enmascarados.
-- Generacion de representaciones contextuales bidireccionales de alta calidad para tareas de comprension del lenguaje.
-- Soporte de atencion con SDPA (PyTorch >= 2.0) y flash attention 2 mediante la libreria `flash-attn`, ademas de la ruta eager clasica.
-- Compatible con el ecosistema Transformers de Hugging Face mediante `trust_remote_code=True`.
-- Sirve como backend de codigo compartido para otros modelos del mismo autor: DNABERT2, DNABERT-S y mRNABERT.
-- Capacidad de procesar secuencias de longitud variable sin padding gracias a la tecnica de unpadding, lo que reduce el coste computacional en lotes con secuencias de distinta longitud.
+- Generación de representaciones contextuales de texto en inglés mediante masked language modeling (pipeline `fill-mask`).
+- Extracción de embeddings para clasificación de secuencias, NER, question answering extractivo y similitud semántica (requiere añadir cabezas de tarea).
+- Inferencia en precisión bfloat16 y float32 con las tres rutas de atención (eager, SDPA, Flash Attention 2).
+- Procesamiento de secuencias largas sin límite duro gracias a ALiBi, con crecimiento dinámico de la matriz de sesgo.
+- No soporta tool calling ni function calling (es un encoder, no un modelo generativo instruido).
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües limitadas al inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Investigacion en eficiencia de atencion: el codigo permite reproducir experimentos con ALiBi, GeGLU y unpadding en un entorno moderno, sin los fallos del kernel Triton original. Es util para estudiar el impacto de estas tecnicas en la velocidad de preentrenamiento.
-- Sustitucion directa de MosaicBERT en pipelines existentes: cualquier proyecto que use `mosaicml/mosaic-bert-base` puede apuntar a este repositorio como fuente de codigo para obtener compatibilidad con PyTorch 2.7 y CUDA 12.9, manteniendo resultados identicos.
-- Base para modelos biologicos: al ser el backend compartido de DNABERT2, DNABERT-S y mRNABERT, sirve como referencia para desarrolladores que trabajen con modelos de lenguaje aplicados a secuencias genomicas o de ARN mensajero.
-- Evaluacion de paridad numerica: la verificacion bit a bit documentada lo convierte en un banco de pruebas para validar implementaciones alternativas de atencion (eager vs. SDPA vs. flash attention) en cuanto a diferencias numericas.
-- Desarrollo de tecnicas de unpadding: investigadores que quieran implementar o comparar estrategias de procesamiento sin padding pueden usar este codigo como punto de partida.
-- Formacion en arquitecturas de encoder eficientes: el codigo comentado y las correcciones documentadas sirven como material didactico para entender los detalles de implementacion de flash attention, ALiBi y GLU en Transformers.
+- Clasificación de texto en producción: cargando un checkpoint MosaicBERT con este código se obtienen embeddings de 768 dimensiones para alimentar clasificadores de sentimiento, toxicidad o topic tagging, con la ventaja de que la ruta Flash Attention 2 acelera el throughput en GPU frente a eager.
+- Extracción de entidades nombradas (NER): el encoder produce representaciones token a token adecuadas para un cabezal de etiquetado BIO; el unpadding reduce el coste computacional en batches con secuencias de longitud variable.
+- Question answering extractivo: se puede añadir una cabeza de span prediction sobre los hidden states para tareas tipo SQuAD, aprovechando la ventana efectiva de 512 tokens del preentrenamiento.
+- Búsqueda semántica y recuperación densa: los embeddings del token [CLS] o la media de hidden states sirven para indexar documentos y consultas en un motor vectorial; la licencia Apache 2.0 permite uso comercial sin restricciones.
+- Backend de código para modelos derivados: DNABERT2, DNABERT-S y mRNABERT comparten esta implementación, por lo que equipos que trabajen con esos modelos bioinformáticos pueden beneficiarse de las mismas correcciones de dispatch y precisión.
+- Migración de pipelines legacy: proyectos que usaban `mosaicml/mosaic-bert-base` con el kernel Triton y que han roto al actualizar PyTorch pueden sustituir la fuente de código por este repositorio sin cambiar los pesos ni el tokenizador.
+- Evaluación comparativa de rutas de atención: investigadores pueden medir latencia y precisión de eager frente a SDPA y Flash Attention 2 sobre el mismo checkpoint, dado que la paridad está verificada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio se centra en la correccion de codigo y la verificacion de paridad con el modelo original, no en nuevas metricas de tareas downstream. Para datos de rendimiento del MosaicBERT original, se debe consultar el paper de Portes et al. (NeurIPS 2023) o la documentacion de MosaicML.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo reporta verificaciones de paridad numérica (diferencia máxima de 0,00 entre eager y la implementación corregida; 2,77e-05 entre SDPA y eager), no métricas de tareas como MMLU, GLUE o SQuAD.
 
 ## Requisitos de hardware
 
-- El modelo base tiene 137,4 millones de parametros, por lo que cabe en GPUs de consumo con 8-16 GB de VRAM en precision fp16 o bf16.
-- Para inferencia con flash attention 2 se requiere una GPU compatible con CUDA y la libreria `flash-attn` instalada. SDPA funciona en cualquier GPU con PyTorch >= 2.0 sin dependencias adicionales.
-- La ruta eager pura funciona en CPU, aunque con menor rendimiento.
-- Opciones de despliegue: al ser un modelo de codigo, se integra directamente con Transformers. No se mencionan integraciones con vLLM, llama.cpp u Ollama, que estan orientadas a modelos generativos; para un encoder como este, la inferencia se realiza tipicamente con el pipeline de Transformers o con servidores de embeddings.
-- La verificacion de paridad se realizo en GPU con PyTorch 2.7 y CUDA 12.9, lo que sugiere que ese entorno es el recomendado para reproducir los resultados documentados.
+- VRAM estimada para inferencia: con 137,4 M de parámetros, en fp32 ocupa aproximadamente 550 MB; en bfloat16, unos 275 MB; en int8, alrededor de 140 MB (sin contar activaciones ni buffers de atención).
+- GPU recomendadas: cualquier GPU con soporte de Flash Attention 2 (Ampere o superior: A100, H100, RTX 3090, RTX 4090, L4, L40S). Para la ruta eager o SDPA basta con GPU más antiguas (V100, T4).
+- Cabe holgadamente en GPU de consumo: RTX 3060 (12 GB), RTX 4060 Ti, RTX 4090, e incluso en iGPU con suficiente memoria compartida para lotes pequeños.
+- Opciones de despliegue: transformers con `attn_implementation="flash_attention_2"` o `"sdpa"`; también es posible exportar a ONNX o TorchScript para servir con Triton Inference Server. No se documenta soporte nativo en vLLM, llama.cpp ni Ollama (son orientados a modelos generativos).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la model card solo indica que la ruta Flash Attention 2 requiere slopes en fp32 y que la verificación se hizo con PyTorch 2.7 / CUDA 12.9.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MosaicBERT-updated (este repo) | 137,4 M | Sin limite duro (ALiBi) | BERT + ALiBi + GeGLU + unpadding | Apache 2.0 | Codigo en HF, pesos desde `mosaicml/mosaic-bert-base` |
-| MosaicBERT original (`mosaicml/mosaic-bert-base`) | 137,4 M | Sin limite duro (ALiBi) | BERT + ALiBi + GeGLU + unpadding | Apache 2.0 | Pesos y codigo en HF, pero con kernel Triton desactualizado |
-| BERT-base | 110 M | 512 tokens | Transformer encoder clasico | Apache 2.0 | Pesos y codigo en HF, ampliamente soportado |
-
-La diferencia principal entre MosaicBERT-updated y el original es la correccion de errores y el soporte de atencion moderna; los pesos son los mismos. Frente a BERT-base, MosaicBERT introduce ALiBi (que permite extrapolacion a secuencias mas largas), GeGLU (que aumenta ligeramente el numero de parametros) y unpadding (que acelera el entrenamiento con lotes de longitudes variables).
+| MosaicBERT-updated (este) | 137,4 M | Sin límite duro (ALiBi, inicial 512) | Apache 2.0 | Hugging Face (solo código) | Corrige bugs del original y soporta eager/SDPA/FA2 |
+| mosaicml/mosaic-bert-base (original) | 137,4 M | Sin límite duro (ALiBi, inicial 512) | Apache 2.0 | Hugging Face (código y pesos) | Kernel Triton ligado a versión; falla con PyTorch reciente |
+| bert-base-uncased | 110 M | 512 tokens fijos | Apache 2.0 | Hugging Face | Sin ALiBi ni unpadding; más lento en batches variables |
+| RoBERTa-base | 125 M | 512 tokens fijos | MIT | Hugging Face | Entrenado con más datos; sin soporte ALiBi |
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos; es imprescindible cargar los pesos desde `mosaicml/mosaic-bert-base` o desde otro checkpoint compatible. Sin esa carga, el modelo no es funcional.
-- El codigo requiere `trust_remote_code=True` en Transformers, lo que implica ejecutar codigo remoto. Se recomienda revisar el contenido antes de usarlo en entornos de produccion.
-- La verificacion de paridad se realizo en un entorno especifico (PyTorch 2.7, CUDA 12.9); en otras versiones pueden aparecer diferencias numericas menores.
-- El modelo esta entrenado principalmente en ingles; su rendimiento en otros idiomas no esta documentado.
-- Al ser un encoder enmascarado, no es adecuado para generacion de texto libre ni para tareas de chat o agentes. Su uso se limita a representaciones contextuales y tareas de comprension.
-- No se han publicado evaluaciones de sesgos o alucinaciones para este codigo concreto; las limitaciones del MosaicBERT original se trasladan a esta implementacion.
-- La licencia Apache 2.0 permite uso comercial, pero los pesos originales de MosaicBERT pueden tener condiciones adicionales; se debe verificar la licencia del checkpoint en `mosaicml/mosaic-bert-base`.
+- El repositorio no contiene pesos: es imprescindible cargar un checkpoint MosaicBERT original, lo que añade un paso de configuración y dependencia de un repositorio externo.
+- Solo soporta inglés; no debe usarse para tareas multilingües sin un modelo alternativo.
+- Es un encoder de masked language modeling, no un modelo generativo: no produce texto libre ni sigue instrucciones.
+- Riesgo de alucinación inherente a los modelos de lenguaje enmascarado al predecir tokens, aunque menor que en modelos generativos; no es adecuado como fuente de verdad factual sin verificación.
+- Sesgos conocidos: al entrenarse sobre corpus web en inglés (C4, Pile, Wikipedia según el paper original), puede reproducir sesgos de género, raza y ideología presentes en esos datos.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre los pesos originales de MosaicBERT, que se rigen por su propia licencia.
+- La paridad bit a bit solo se verificó en un batch de 4 frases con padding y en GPU con PyTorch 2.7 / CUDA 12.9; otros entornos pueden presentar diferencias numéricas menores.
+- El soporte de Flash Attention 2 requiere GPU Ampere o superior y la librería `flash-attn` instalada; sin ella, debe usarse SDPA o eager.
+- No hay benchmarks publicados que permitan comparar su rendimiento en tareas downstream frente a BERT-base o RoBERTa-base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Taykhoom/MosaicBERT-updated
-- Pagina del proyecto MosaicBERT: https://mosaicbert.github.io/
-- Modelo original en Hugging Face: https://huggingface.co/mosaicml/mosaic-bert-base
-- Perfil del autor en Hugging Face: https://huggingface.co/Taykhoom
+- Repositorio Hugging Face: https://huggingface.co/Taykhoom/MosaicBERT-updated
+- Checkpoint original de MosaicBERT: https://huggingface.co/mosaicml/mosaic-bert-base
+- Paper de MosaicBERT (Portes et al., NeurIPS 2023): no disponible en la información proporcionada
+- Colección BERT-updated: https://huggingface.co/collections/Taykhoom/bert-updated-6a8d1ade6c4c95327f2f293f
+- BERT-updated (runtime compartido): https://huggingface.co/Taykhoom/BERT-updated
+- DNABERT2: https://huggingface.co/Taykhoom/DNABERT2
+- DNABERT-S: https://huggingface.co/Taykhoom/DNABERT-S
+- mRNABERT: https://huggingface.co/Taykhoom/mRNABERT

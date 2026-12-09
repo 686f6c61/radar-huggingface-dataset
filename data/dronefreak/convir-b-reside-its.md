@@ -2,104 +2,110 @@
 
 ## Resumen
 
-ConvIR-B es un modelo convolucional puro para restauración de imágenes, en este caso especializado en eliminación de niebla (dehazing) sobre imágenes individuales. Lo desarrolla Yuning Cui (repositorio oficial c-yn/ConvIR) y esta ficha corresponde a un espejo no oficial publicado por el usuario dronefreak, que replica los pesos originales sin modificarlos y anade una copia en safetensors, un config.json y una evaluacion independiente. El modelo resuelve el problema de recuperar una imagen limpia a partir de una entrada con niebla sintetica o real.
+ConvIR-B es un modelo convolucional puro para restauracion de imagenes, concretamente para la tarea de *dehazing* (eliminacion de niebla) en imagenes individuales. Lo desarrolla Yuning Cui y su equipo, y este repositorio es un espejo no oficial creado por el usuario dronefreak que reproduce bit a bit los pesos originales del checkpoint oficial, anadiendo un fichero `model.safetensors`, un `config.json` con procedencia y ejemplos renderizados. El modelo resuelve el problema de recuperar una imagen limpia a partir de una entrada con dispersion atmosferica, un caso clasico en vision por computador con aplicaciones en conduccion autonoma, vigilancia y fotografia.
 
-La arquitectura es una U-Net convolucional de tres escalas con entradas y salidas multiples: la imagen entra a resolucion completa, a 1/2 y a 1/4, y la red predice un residual en cada escala, devolviendo tres salidas (la ultima es la de resolucion completa). Con 8,63 millones de parametros, es un modelo muy ligero comparado con los transformers de restauracion actuales, lo que lo hace atractivo para despliegue en produccion con requisitos de hardware modestos.
+La arquitectura es una U-Net convolucional de tres escalas con estilo multi-entrada y multi-salida: la imagen entra a resolucion completa, 1/2 y 1/4, y la red predice un residuo en cada escala, devolviendo tres salidas (la ultima es la de resolucion completa). El bloque final de cada etapa incorpora una capa de *deep pooling* con kernels de multiples formas (filtros cuadrados dependientes de la entrada y atencion en franjas horizontal y vertical) que separan contenido de baja y alta frecuencia. La variante B (base) usa 8 bloques residuales por etapa y suma 8,63 millones de parametros.
 
-Es relevante ahora porque demuestra que una red puramente convolucional, bien disenada, sigue compitiendo en tareas de restauracion de imagen frente a enfoques basados en attention global, y porque el ecosistema de espejos comunitarios facilita la reproducibilidad y la integracion en pipelines de PyTorch sin depender de checkpoints opacos.
+El checkpoint esta entrenado sobre RESIDE-ITS (13.990 pares con y sin niebla de 1.399 escenas interiores) y alcanza 42,72 dB de PSNR y 0,997 de SSIM en SOTS indoor, cifras que el espejo ha reproducido de forma independiente con el codigo oficial. Es relevante porque ofrece un modelo de restauracion ligero (8,6 M de parametros, ~0,1 GB de repo) con licencia MIT, facil de integrar en pipelines de procesado de imagen, y porque la verificacion independiente de las metricas anade confianza frente a checkpoints sin validar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvIR-B (U-Net convolucional de tres escalas, multi-input multi-output) |
-| Parametros totales | 8.633.257 |
+| Arquitectura | ConvIR-B, U-Net convolucional de tres escalas (multi-entrada, multi-salida) |
+| Parametros totales | 8.633.257 (8,63 M) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de imagen, no de texto) |
 | Tipos de cuantizacion | no disponible (pesos en FP32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (modelo de imagen, sin capacidades linguisticas) |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (model.safetensors) y checkpoint original PyTorch (its-base.pkl) |
+| Formato de pesos | safetensors (`model.safetensors`) y checkpoint original PyTorch (`its-base.pkl`) |
 
 ## Arquitectura y entrenamiento
 
-ConvIR-B es una red totalmente convolucional con estructura de U-Net a tres escalas. La imagen se procesa simultaneamente a resolucion completa, a 1/2 y a 1/4, y cada escala produce una prediccion residual, de modo que el modelo devuelve tres salidas y la de resolucion completa es la que se conserva. El ultimo bloque residual de cada etapa incorpora una capa de pooling profundo: las caracteristicas se agrupan con factores 8, 4 y 2 y pasan por kernels de forma multiple (filtros cuadrados dependientes de la entrada mas atencion en franjas horizontales y verticales) que separan contenido de baja y alta frecuencia. Las variantes S, B y L usan 4, 8 y 16 bloques residuales por etapa respectivamente.
+ConvIR es una red puramente convolucional, sin atencion global tipo transformer ni componentes SSM. Su diseno es una U-Net de tres escalas en la que la imagen se introduce simultaneamente a resolucion completa, 1/2 y 1/4, y la red produce una prediccion residual en cada escala; la salida final a resolucion completa es la tercera de las tres salidas. El ultimo bloque residual de cada etapa contiene una capa de *deep pooling*: las caracteristicas se agrupan con factores 8, 4 y 2 y pasan por kernels de multiples formas (filtros cuadrados dependientes de la entrada, mas atencion en franjas horizontal y vertical) que separan contenido de baja y alta frecuencia. La variante base emplea 8 bloques residuales por etapa, frente a 4 de la small y 16 de la large.
 
-El entrenamiento se realizo sobre el conjunto ITS de RESIDE-Standard, con 13.990 pares de imagenes con niebla y limpias procedentes de 1.399 escenas de interior. No se documentan en la informacion disponible detalles sobre el numero total de tokens, composicion exacta del dataset mas alla de ITS, ni el uso de tecnicas de RLHF o DPO (no aplicables a un modelo de restauracion de imagen). La innovacion tecnica destacable es el diseno de pooling multi-forma que captura informacion de frecuencia sin recurrir a mecanismos de attention global, manteniendo un coste computacional bajo.
+El entrenamiento se realizo sobre RESIDE-ITS (RESIDE-Standard), compuesto por 13.990 pares con y sin niebla generados a partir de 1.399 escenas interiores. No se documenta en la informacion disponible el numero exacto de tokens ni la composicion detallada del dataset, ni si hubo etapas de refinamiento tipo RLHF/DPO (no aplicables a un modelo de restauracion de imagen). La innovacion tecnica destacable es el uso de kernels de multiples formas dependientes de la entrada para separar frecuencias, y la estructura multi-escala que permite predecir residuos a varias resoluciones y combinar sus salidas. El modelo se evalua con reflect-padding a multiplos de 32 y recorte de la salida de resolucion completa.
 
 ## Capacidades
 
-- Restauracion de imagen: eliminacion de niebla en imagenes individuales, devolviendo una version limpia a resolucion completa.
-- Prediccion multi-escala: genera tres salidas (1/4, 1/2 y resolucion completa), lo que permite inspeccionar resultados intermedios.
-- Procesamiento de imagenes RGB de cualquier tamano, con padding reflectante a multiplos de 32 en los lados.
-- Inferencia determinista y ligera: 8,63M de parametros, apta para CPU y GPU de gama baja.
-- No soporta tool calling ni function calling (no es un modelo linguistico).
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni de texto.
-- No dispone de modo thinking, vision adicional, audio ni otras modalidades.
+- Restauracion de imagenes con niebla (*dehazing*): recupera una imagen limpia a partir de una entrada con dispersion atmosferica.
+- Salida multi-escala: devuelve tres imagenes (1/4, 1/2 y resolucion completa); la de resolucion completa es la recomendada.
+- Procesamiento de imagenes individuales en color RGB a resolucion arbitraria (con padding a multiplos de 32).
+- Inferencia puramente convolucional, sin tokenizador ni ventana de contexto; adecuada para lotes de imagenes.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No tiene capacidades multilingues, vision general, audio ni *thinking mode*.
+- Integracion sencilla con PyTorch y `safetensors`; el codigo de modelo reside en el repositorio oficial `c-yn/ConvIR`.
 
 ## Casos de uso
 
-- Preprocesado en pipelines de vision por computador: eliminar niebla de imagenes de camaras de trafico o vigilancia antes de pasarlas a un detector de objetos, mejorando la tasa de deteccion en condiciones de baja visibilidad.
-- Restauracion de fotografia aerea y de dron: el modelo procesa imagenes de resolucion arbitraria con padding a multiplos de 32, adecuado para fotogrametria y mapas en condiciones de niebla.
-- Limpieza de datasets de entrenamiento: aplicar dehazing a imagenes con niebla sintetica para generar pares limpios y aumentar la diversidad de datasets de vision.
-- Despliegue en dispositivos de borde: con 8,63M de parametros y pesos FP32, cabe en GPUs de consumo y en CPU, util para camaras inteligentes o sistemas embebidos con restricciones de memoria.
-- Restauracion de imagenes medicas o de satelite afectadas por dispersion atmosferica, como paso previo a la segmentacion o al analisis.
-- Investigacion en restauracion de imagen: servir como baseline convolucional ligero para comparar con arquitecturas basadas en transformers en tareas de dehazing.
-- Generacion de contenido: mejorar imagenes de entrada para modelos generativos o de superresolucion que se degradan con niebla.
+- Preprocesado en pipelines de vision para conduccion autonoma: eliminar la niebla de las camaras antes de pasar las imagenes a detectores o segmentadores, mejorando la robustez en condiciones meteorologicas adversas gracias a la restauracion a resolucion completa.
+- Vigilancia y videovigilancia: limpiar fotogramas con niebla o calima antes de la deteccion de objetos o el reconocimiento facial, usando el modelo como etapa de preprocesado en tiempo casi real por su bajo coste computacional (8,6 M de parametros).
+- Fotografia computacional y edicion: mejorar fotos tomadas en condiciones de baja visibilidad en moviles o aplicaciones de escritorio, ya que el modelo cabe en memoria y puede ejecutarse en CPU o GPU de gama baja.
+- Drones y robotica aerea: restauracion de imagenes en vuelo para navegacion o mapeo en entornos con niebla, donde el bajo peso del modelo permite desplegarlo en hardware embebido.
+- Datos satelitales y teledeteccion: preprocesar imagenes aereas afectadas por dispersion atmosferica antes de tareas de clasificacion o segmentacion, aprovechando que el modelo esta entrenado en escenas interiores y puede servir como punto de partida con *fine-tuning*.
+- Investigacion en restauracion de imagenes: servir como *baseline* reproducible y verificado (metricas reproducidas de forma independiente) para comparar nuevos metodos de dehazing sobre RESIDE-ITS y SOTS indoor.
+- Generacion de datasets sinteticos limpios: usar el modelo para limpiar pares con niebla y ampliar conjuntos de entrenamiento en tareas posteriores de vision.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en SOTS indoor (500 pares), segun la model card:
+Resultados en SOTS indoor (500 pares), segun la model card del espejo:
 
-| Metrica | Valor reportado oficial | Valor medido en este espejo |
+| Metrica | Valor reportado (README oficial) | Valor medido en este espejo |
 |---|---|---|
 | PSNR (dB) | 42,72 | 42,72 |
 | SSIM | 0,997 | 0,997 |
 
-La evaluacion se realizo con el codigo oficial: padding reflectante a multiplos de 32, recorte de la salida a resolucion completa, PSNR calculado como 10 * log10(1 / MSE) sobre la salida clampada y SSIM con pytorch-msssim sobre imagenes con average pooling de round(min(H, W) / 256). No se han publicado en la informacion disponible resultados de otros benchmarks como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
+Comparativa con otros checkpoints del mismo autor (medidos con el codigo de evaluacion oficial):
+
+| Repositorio | Modelo | Entrenado en | Tarea | Parametros | Test set | PSNR / SSIM |
+|---|---|---|---|---|---|---|
+| convir-s-reside-its | ConvIR-S | RESIDE-ITS | dehazing | 5,53 M | SOTS indoor | 41,53 / 0,996 |
+| convir-s-csd | ConvIR-S | CSD | desnowing | 5,53 M | CSD test | 38,43 / 0,988 |
+| convir-s-dense-haze | ConvIR-S | Dense-Haze | dehazing | 5,53 M | Dense-Haze | 17,45 / 0,648 |
+| convir-s-nh-haze | ConvIR-S | NH-Haze | dehazing | 5,53 M | NH-Haze | 20,65 / 0,806 |
+| convir-s-i-haze | ConvIR-S | I-Haze | dehazing | 5,53 M | I-Haze | 21,95 / 0,888 |
+| convir-s-o-haze | ConvIR-S | O-Haze | dehazing | 5,53 M | O-Haze | 25,25 / 0,937 |
+| convir-b-reside-its | ConvIR-B | RESIDE-ITS | dehazing | 8,63 M | SOTS indoor | 42,72 / 0,997 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con pesos FP32 para una imagen de tamano moderado; el modelo pesa aproximadamente 0,1 GB en disco.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100 y H100 sin problemas, aunque el modelo es tan pequeno que la GPU no es imprescindible.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU.
-- Opciones de despliegue: PyTorch nativo (repositorio oficial c-yn/ConvIR); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de imagen.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia baja en GPU, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: muy baja; con 8,63 M de parametros en FP32 el modelo ocupa aproximadamente 35 MB de pesos, y la memoria adicional depende del tamano de la imagen de entrada y del *batch*.
+- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 4090, A100 o H100 lo ejecutan con holgura y permiten lotes grandes. Tambien funciona en GPUs de gama baja e incluso en CPU para imagenes de tamano moderado.
+- Cabe en cualquier GPU de consumo (GTX 1060, RTX 3060, RTX 4090, etc.) y en hardware embebido tipo Jetson.
+- Opciones de despliegue: PyTorch nativo (recomendado, con el codigo oficial de `c-yn/ConvIR`), exportacion a TorchScript u ONNX para produccion, y `safetensors` para carga directa. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen).
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia de milisegundos por imagen en GPU moderna, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-Comparativa con otras variantes de la misma familia y con alternativas de restauracion, segun los datos de la model card:
-
-| Modelo | Parametros | Entrenado en | Tarea | Test set | PSNR / SSIM | Licencia |
-|---|---|---|---|---|---|---|
-| ConvIR-B (este) | 8,63M | RESIDE-ITS | dehazing | SOTS indoor | 42,72 / 0,997 | MIT |
-| ConvIR-S | 5,53M | RESIDE-ITS | dehazing | SOTS indoor | 41,53 / 0,996 | MIT |
-| ConvIR-S | 5,53M | Dense-Haze | dehazing | Dense-Haze | 17,45 / 0,648 | MIT |
-| ConvIR-S | 5,53M | NH-Haze | dehazing | NH-Haze | 20,65 / 0,806 | MIT |
-
-No se dispone en la informacion proporcionada de comparativas con modelos de otras familias (por ejemplo, basados en transformers de restauracion) ni de datos de rendimiento frente a ellos.
+| Modelo | Parametros | Contexto / entrada | PSNR SOTS indoor | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ConvIR-B (este) | 8,63 M | imagen RGB a resolucion arbitraria | 42,72 dB | MIT | Hugging Face (espejo) y repo oficial |
+| ConvIR-S | 5,53 M | imagen RGB a resolucion arbitraria | 41,53 dB | MIT | Hugging Face (espejo) y repo oficial |
+| ConvIR-L | no disponible en la informacion | imagen RGB a resolucion arbitraria | no disponible | MIT | repo oficial |
+| Otros metodos de dehazing (p. ej. FFA-Net, DehazeFormer) | no disponible en la informacion | imagen RGB | no disponible en la informacion | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado con datos sinteticos (ITS de RESIDE): puede no transferir bien a fotografias reales con niebla, como advierte la propia model card.
-- Riesgo de artefactos y alucinacion visual: al ser un modelo de restauracion, puede inventar texturas o detalles que no estaban en la imagen original.
-- Sin datos sobre sesgos: no se documentan sesgos conocidos, pero el dataset de entrenamiento (escenas de interior sinteticas) puede limitar la generalizacion a otros dominios.
-- Limitaciones de contexto o idioma: no aplica, es un modelo de imagen sin capacidades linguisticas.
-- Restricciones de licencia: licencia MIT, permite uso comercial con atribucion; conviene revisar los terminos del repositorio oficial para confirmar.
-- Es un espejo no oficial: aunque los pesos son identicos y la evaluacion reproduce los numeros oficiales, la procedencia debe verificarse contra el repositorio original.
-- Requiere el codigo del repositorio oficial para cargar el modelo; no es un checkpoint autocontenido en transformers.
+- Entrenado con datos sinteticos (RESIDE-ITS); la propia model card advierte de que los modelos entrenados con datos sinteticos pueden no transferir bien a fotografias reales.
+- El entrenamiento se limita a escenas interiores; el rendimiento en escenas exteriores o con tipos de niebla distintos puede degradarse notablemente (los resultados en Dense-Haze, NH-Haze, I-Haze y O-Haze del mismo autor caen a 17-25 dB de PSNR).
+- Riesgo de artefactos y alucinacion visual: al ser un modelo generativo de restauracion, puede introducir detalles inexistentes o suavizar texturas en zonas muy degradadas.
+- Requiere padding a multiplos de 32 y recorte de la salida; un uso incorrecto produce bordes defectuosos.
+- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni razonamiento; no debe evaluarse con benchmarks de NLP.
+- Licencia MIT: permite uso comercial y modificacion, pero conviene conservar el aviso de copyright y verificar la procedencia de los pesos originales (el espejo incluye el SHA-256 del fichero original en `config.json`).
+- Es un espejo no oficial: aunque los pesos son identicos bit a bit, la responsabilidad de mantenimiento recae en el autor del espejo, no en los autores originales.
+- No se documentan sesgos demograficos ni de otro tipo; al ser un modelo de imagen, los sesgos relevantes serian los del dataset RESIDE-ITS (escenas interiores sinteticas).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dronefreak/convir-b-reside-its
-- Dataset RESIDE-ITS en el Hub: https://huggingface.co/datasets/dronefreak/RESIDE-ITS
-- Repositorio oficial de codigo: https://github.com/c-yn/ConvIR
-- Paper: https://ieeexplore.ieee.org/abstract/document/10571568
-- Espejo ConvIR-S RESIDE-ITS: https://huggingface.co/dronefreak/convir-s-reside-its
-- Espejo ConvIR-S CSD: https://huggingface.co/dronefreak/convir-s-csd
-- Espejo ConvIR-S Dense-Haze: https://huggingface.co/dronefreak/convir-s-dense-haze
-- Espejo ConvIR-S NH-Haze: https://huggingface.co/dronefreak/convir-s-nh-haze
-- Espejo ConvIR-S I-Haze: https://huggingface.co/dronefreak/convir-s-i-haze
-- Espejo ConvIR-S O-Haze: https://huggingface.co/dronefreak/convir-s-o-haze
-- Libreria de metricas SSIM: https://github.com/VainF/pytorch-msssim
+- Hugging Face (este espejo): https://huggingface.co/dronefreak/convir-b-reside-its
+- Dataset RESIDE-ITS (espejo): https://huggingface.co/datasets/dronefreak/RESIDE-ITS
+- Codigo oficial: https://github.com/c-yn/ConvIR
+- Paper (IEEE TPAMI 2024): https://ieeexplore.ieee.org/abstract/document/10571568
+- Espejo ConvIR-S en RESIDE-ITS: https://huggingface.co/dronefreak/convir-s-reside-its
+- Espejo ConvIR-S en CSD: https://huggingface.co/dronefreak/convir-s-csd
+- Espejo ConvIR-S en Dense-Haze: https://huggingface.co/dronefreak/convir-s-dense-haze
+- Espejo ConvIR-S en NH-Haze: https://huggingface.co/dronefreak/convir-s-nh-haze
+- Espejo ConvIR-S en I-Haze: https://huggingface.co/dronefreak/convir-s-i-haze
+- Espejo ConvIR-S en O-Haze: https://huggingface.co/dronefreak/convir-s-o-haze
+- pytorch-msssim (metrica SSIM): https://github.com/VainF/pytorch-msssim

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "dunno-mrgrt/MamayLM-4B-grade5-math-uk-lora",
+  "slug": "dunno-mrgrt-mamaylm-4b-grade5-math-uk-lora",
+  "author": "dunno-mrgrt",
+  "url": "https://huggingface.co/dunno-mrgrt/MamayLM-4B-grade5-math-uk-lora",
+  "created_at": "2026-12-09T11:19:33.000Z",
+  "updated_at": "2026-12-09T11:19:43.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "unsloth",
+    "lora",
+    "sft",
+    "math",
+    "ukrainian",
+    "distillation",
+    "uk",
+    "base_model:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "base_model:adapter:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 157354353,
+  "storage_human": "157 MB",
+  "context_length": null,
+  "base_model": "INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,105 +2,92 @@
 
 ## Resumen
 
-`witcheer/microduck-walk-flat` es una politica de control por aprendizaje por refuerzo (RL) para el robot microduck de Pollen Robotics, publicada por el usuario witcheer en Hugging Face. No es un modelo de lenguaje ni un modelo generativo multimodal: se trata de un fichero `policy.onnx` que implementa una marcha (gait) de locomocion sobre terreno plano, pensada para ocupar el slot `walk` del robot. La politica es "perpetua", es decir, se ejecuta de forma continua hasta que se le indique lo contrario.
+microduck-walk-flat es una política de control entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo de código abierto microduck, desarrollado por Pollen Robotics. El modelo no es un modelo de lenguaje: es una política neuronal que genera comandos de actuación a 50 Hz para que el robot camine de forma perpetua sobre terreno plano. La publica el usuario witcheer bajo licencia Apache-2.0 y se distribuye en formato ONNX, con la normalización de observaciones integrada en el propio grafo.
 
-El entrenamiento se realizo exclusivamente en simulacion, sobre la tarea `Mjlab-Velocity-Flat-MicroDuck`, durante 4.000 iteraciones con 4.096 entornos en paralelo, y completo en 58 minutos sobre una unica RTX 5090. La politica consume observaciones de 61 dimensiones, emite 14 acciones y opera a 50 Hz. En la simulacion de inferencia de Pollen mantuvo 0,15 m/s ante un comando de 0,30 m/s durante 12 segundos, con el tronco entre 119 y 121 mm de altura.
+La versión v2 parte de la v1 (4.000 iteraciones en `Mjlab-Velocity-Flat-MicroDuck`) y la reajusta durante 3.000 iteraciones adicionales en un entorno simulado que introduce ±1 grado de holgura mecánica (backlash) en cada servo. El objetivo es mejorar la robustez frente a imperfecciones reales de los actuadores, un problema habitual al transferir políticas de simulación a hardware físico. En 4 de 5 pruebas de 20 segundos en el simulador con holgura, el robot no cayó, frente a 2 de 5 de la v1 en el mismo entorno.
 
-Su relevancia es doble: por un lado, ilustra el flujo de trabajo actual de sim-to-real en robotica open source, donde una politica completa se entrena en menos de una hora en una GPU de consumo y se distribuye como un artefacto ONNX autonomo (el normalizador de observaciones va embebido en el propio fichero). Por otro, es un ejemplo de publicacion de pesos de control con manifiesto de metadatos versionado (schema 2 del manifesto de politicas de microduck). El propio autor advierte de que la politica aun no se ha probado en un Microduck real.
+La relevancia es doble: por un lado, es un ejemplo práctico de sim-to-real en robótica de bajo coste; por otro, su empaquetado (manifiesto de política, carga mediante `robotctl`) muestra un patrón de distribución reproducible para políticas de control. La interfaz es de 61 dimensiones de observación y 14 acciones, sin capacidades de lenguaje, visión ni tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de politica entrenada mediante aprendizaje por refuerzo en simulacion y exportada a ONNX; topologia concreta y algoritmo de RL no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | no aplica; politica reactiva paso a paso. Observacion de 61 dimensiones por paso y 14 acciones, a 50 Hz |
-| Tipos de cuantizacion | no disponible; se distribuye un unico `policy.onnx` cuya precision interna no se especifica |
-| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`); metadatos adicionales en `manifest.json` (schema 2 del manifiesto de politicas de microduck) |
-| Espacio de observacion | 61 dimensiones |
-| Espacio de acciones | 14 dimensiones |
-| Frecuencia de control | 50 Hz |
-| Tamano del repositorio | 0,0 GB (redondeado por Hugging Face) |
-| Tipo de politica | Perpetua (se ejecuta hasta recibir orden de parada) |
+| Arquitectura | Política neuronal para control robótico (aprendizaje por refuerzo, salida de 14 acciones a 50 Hz) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de observación de 61 dimensiones por paso |
+| Tipos de cuantizacion | No disponible; se distribuye como ONNX en precisión original |
+| Idiomas soportados | No aplica (no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` (esquema 2 del manifiesto de políticas microduck) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la topologia de la red ni el algoritmo de optimizacion empleado. Lo que si se documenta es el procedimiento de entrenamiento: la tarea `Mjlab-Velocity-Flat-MicroDuck`, un entorno de simulacion de seguimiento de velocidad sobre terreno plano, ejecutado durante 4.000 iteraciones con 4.096 entornos en paralelo. El entrenamiento completo requirio 58 minutos en una unica RTX 5090. El codigo de entrenamiento corresponde al repositorio `pollen-robotics/microduck_rl`, rama `develop`, commit `53b8971b6`. No se especifica el volumen de datos, la composicion del dataset, ni si se aplicaron tecnicas de ajuste fino tipo RLHF o DPO (conceptos, por otro lado, propios del entrenamiento de modelos de lenguaje y no del control por RL).
+La política se entrena con el repositorio `pollen-robotics/microduck_rl` (rama `develop`, commit `53b8971b6`), sobre el simulador `Mjlab-Velocity-Flat-MicroDuck`. La v1 realizó 4.000 iteraciones con 4.096 entornos en paralelo; la v2 añade 3.000 iteraciones en `Mjlab-Velocity-Flat-Backlash-MicroDuck`, que introduce ±1 grado de holgura en cada servo. El entrenamiento de la v2 completo tardó 57 minutos en una única RTX 5090. La exportación se hizo desde un checkout con cambios locales no confirmados, aunque la tarea de backlash no está modificada respecto al commit indicado.
 
-Una decision tecnica destacable es el empaquetado del artefacto: el normalizador de observaciones va embebido dentro de `policy.onnx`, de modo que el consumidor debe alimentar observaciones en crudo, sin preprocesado externo. Esto reduce el riesgo de desajustes entre el entorno de entrenamiento y el de despliegue, un problema habitual en pipelines de sim-to-real. La politica se integra en el robot mediante el comando `sudo robotctl policy load walk witcheer/microduck-walk-flat`, y su manifiesto sigue el schema 2 descrito en `docs/policy-manifest.md` del repositorio del daemon.
+La política es perpetua: una vez cargada, genera comandos de marcha de forma continua hasta que se detiene. El fichero ONNX incluye la normalización de observaciones, de modo que se alimenta con observaciones en bruto. No se especifican en la información disponible la topología exacta de la red (capas, anchuras), el algoritmo de RL ni la composición de la recompensa.
 
 ## Capacidades
 
-- Generacion de marcha de locomocion sobre terreno plano para el robot microduck, en el slot `walk`.
-- Seguimiento de comandos de velocidad: en simulacion mantuvo 0,15 m/s ante una consigna de 0,30 m/s.
-- Control continuo a 50 Hz con 14 actuaciones y observaciones de 61 dimensiones.
-- Ejecucion perpetua: la politica no incluye una condicion de terminacion propia, sino que corre hasta que el sistema de control la detiene.
-- Autocontencion en inferencia: normalizacion de observaciones integrada en el fichero ONNX.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
-- No dispone de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No dispone de capacidades multilingues (no aplica).
+- Locomoción bípeda/cuadrúpeda perpetua sobre terreno plano para el robot microduck: mantiene la marcha de forma continua hasta recibir orden de parada.
+- Salida de 14 acciones de control a 50 Hz, con observación de 61 dimensiones por paso.
+- Robustez parcial frente a holgura mecánica de ±1 grado en los servos (entrenamiento específico de backlash en v2).
+- Integración con el daemon del robot mediante `robotctl policy load walk witcheer/microduck-walk-flat`.
+- Normalización de observaciones embebida en el ONNX, lo que simplifica el despliegue.
+- No soporta tool calling, agentes, multilingüismo, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Base de locomocion para el microduck: cargar la politica en el slot `walk` con `robotctl` y usarla como marcha por defecto sobre superficies planas, sin necesidad de entrenar una politica propia.
-- Investigacion en aprendizaje por refuerzo para robotica: servir como punto de partida reproducible (tarea, commit y recuento de iteraciones documentados) para comparar hiperparametros o algoritmos de RL sobre la misma tarea de seguimiento de velocidad.
-- Ciclos rapidos de experimentacion: con 58 minutos de entrenamiento en una RTX 5090, el flujo completo de reentrenamiento cabe en una sesion de trabajo, lo que permite iterar sobre recompensas y dominios de aleatorizacion sin clústeres dedicados.
-- Validacion de pipelines de inferencia: al ser un ONNX pequeno y autocontenido, es util para medir latencia, consumo de memoria y estabilidad de un runtime ONNX en el bucle de control a 50 Hz antes de desplegar politicas mas costosas.
-- Pruebas de sim-to-real: usar la politica en el simulador de inferencia de Pollen como referencia de comportamiento esperado y, a continuacion, contrastar el resultado en hardware real para cuantificar la brecha de similitud.
-- Evaluacion de manifiestos de politicas: como ejemplo funcional del schema 2 del manifiesto de microduck, sirve para validar herramientas de carga, versionado y despliegue de politicas.
-- Docencia y prototipado en robotica: permite montar un ejemplo completo de entrenamiento, exportacion a ONNX y ejecucion en robot con un coste de computo bajo y codigo abierto.
+- Demostración de locomoción en el microduck: cargar la política en el robot con `robotctl` para que camine de forma continua sobre una superficie plana en talleres, ferias o aulas.
+- Investigación en sim-to-real: usar la v2 como referencia de cómo el entrenamiento con backlash afecta a la estabilidad, comparando con la v1 en el mismo simulador.
+- Docencia de aprendizaje por refuerzo: el par v1/v2 y los resultados de caída en simulación sirven para ilustrar la variabilidad de muestras pequeñas y la brecha entre métricas de entrenamiento y pruebas.
+- Base para fine-tuning: al estar bajo Apache-2.0 y entrenarse contra `microduck_rl`, sirve como punto de partida para políticas de marcha en terrenos o con perturbaciones distintas.
+- Pruebas de integración del stack de políticas: validar el manifiesto de política (esquema 2) y el flujo de carga del daemon antes de desplegar políticas propias.
+- Benchmark interno de hardware: medir latencia y estabilidad de una política perpetua a 50 Hz en la placa de control del microduck.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (no aplican MMLU, HumanEval, GSM8K ni metricas equivalentes, al no tratarse de un modelo de lenguaje). Los unicos datos de evaluacion documentados son los de la simulacion de inferencia de Pollen:
+Resultados en simulación publicados por el autor (v2, 2026-09-26), con `headless_play` en `Mjlab-Velocity-Flat-Backlash-MicroDuck` (±1 grado de holgura por servo), 20 segundos por prueba, arranque de pie y muestreo de altura e inclinación del tronco cada 0,1 s:
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Velocidad alcanzada | 0,15 m/s | Comando de 0,30 m/s |
-| Duracion de la prueba | 12 s | Simulacion de inferencia de Pollen |
-| Altura del tronco | 119 a 121 mm | Durante la misma prueba |
-| Iteraciones de entrenamiento | 4.000 | 4.096 entornos en paralelo |
-| Tiempo de entrenamiento | 58 min | Una RTX 5090 |
-| Validacion en robot real | no realizada | El autor indica que aun no se ha probado |
+| Prueba | Entorno | Pruebas sin caída | Observaciones |
+|---|---|---|---|
+| v2 | Simulación con backlash | 4 de 5 | Tronco entre 104 y 135 mm en las pruebas sin caída; una cayó de lado a los 5,8 s |
+| v1 | Simulación con backlash | 2 de 5 | Mismo simulador |
+| v1 | Simulación original sin backlash | 1 de 3 | Entorno original de la v1 |
 
-Las busquedas web realizadas no devolvieron ningun resultado relacionado con este modelo ni con la tarea de referencia; los resultados obtenidos correspondian a consultas no relacionadas sobre valvulas, curriculos y herramientas de modelado 3D.
+Tasa de caída en entrenamiento (últimas 100 iteraciones): 0,496 para v2 frente a 0,453 para v1. El autor advierte que la diferencia entre pruebas es una indicación de muestra pequeña, no una mejora medida. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- Inferencia: no se especifica VRAM ni latencia. El repositorio ocupa 0,0 GB (redondeado), lo que indica un fichero ONNX de muy pocos megabytes; con ese orden de magnitud la inferencia es viable en CPU y en cualquier GPU, incluida la propia computadora del robot.
-- Entrenamiento: el autor documenta 58 minutos en una unica RTX 5090, con 4.096 entornos en paralelo. No se documentan requisitos de memoria ni de CPU para ese entrenamiento.
-- GPU de consumo: el entrenamiento ya se valido en una GPU de consumo (RTX 5090). No hay datos para A100, H100 o RTX 4090 en esta tarea.
-- Opciones de despliegue: runtime ONNX (integrado mediante el comando `robotctl policy load` del daemon de microduck). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a una politica de control.
-- Latencia y throughput: no disponibles. El unico dato temporal es la frecuencia de control, 50 Hz, que fija el presupuesto de tiempo por paso en 20 ms.
-- Entorno de simulacion: el entrenamiento se realizo en la tarea `Mjlab-Velocity-Flat-MicroDuck` y la evaluacion en la simulacion de inferencia de Pollen. No se detallan versiones ni dependencias.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 0,0 GB y el modelo es un ONNX de política de control, por lo que la huella es mínima.
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en una RTX 5090. Para inferencia, la política está pensada para ejecutarse en el propio robot.
+- GPU de consumo: no disponible como requisito; por el tipo de modelo, cabe en hardware muy modesto, aunque no se confirma en la información.
+- Opciones de despliegue: ONNX Runtime (formato `policy.onnx`) y el daemon del microduck mediante `robotctl`.
+- Latencia y throughput: no disponibles; la frecuencia de control es de 50 Hz por diseño.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otras politicas de locomocion para el microduck ni modelos de la misma categoria con los que comparar parametros, contexto, rendimiento o licencia. Las busquedas web realizadas no aportaron alternativas relacionadas. Como referencia interna del propio artefacto, la comparacion natural seria con otras marchas del mismo autor o de la comunidad para el slot `walk` del microduck, pero no se dispone de datos de ninguna de ellas.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| microduck-walk-flat v2 | Política RL para microduck, terreno plano con backlash | No disponible | No aplica (61-D por paso) | Apache-2.0 | Hugging Face, 34 descargas |
+| microduck-walk-flat v1 | Política RL para microduck, terreno plano sin backlash | No disponible | No aplica | Apache-2.0 | Hugging Face, instalable como `@v1` |
+| Otras políticas de microduck | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información sobre políticas comparables de terceros para el mismo robot en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenada exclusivamente en simulacion y no probada en un Microduck real, segun indica el propio autor. El comportamiento en hardware fisico es incierto.
-- Rendimiento por debajo de la consigna: alcanzo 0,15 m/s frente a un comando de 0,30 m/s, es decir, aproximadamente la mitad de la velocidad solicitada.
-- La evaluacion documentada dura solo 12 segundos, por lo que no hay evidencia de estabilidad en ejecuciones prolongadas pese a tratarse de una politica perpetua.
-- Especifica para terreno plano (`flat`). No hay datos sobre su comportamiento en pendientes, escaleras, obstaculos ni superficies deformables.
-- Sin licencia declarada. La ausencia de licencia impide determinar si el uso comercial esta permitido; en la practica, debe tratarse como no autorizado hasta que el autor lo aclare.
-- Sin datos sobre el dominio de aleatorizacion usado en el entrenamiento, lo que dificulta estimar su robustez ante variaciones de friccion, masa o retardo de actuacion.
-- Metadatos incompletos: no se especifica el numero de parametros, la topologia de la red, el algoritmo de RL ni la precision numerica del ONNX, lo que limita la reproducibilidad y el analisis de eficiencia.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta, sin issues ni evaluaciones de terceros.
-- No aplican sesgos de contenido ni riesgo de alucinacion en el sentido de los modelos de lenguaje, pero si existe riesgo de generalizacion defectuosa fuera de las condiciones de entrenamiento, con consecuencias fisicas directas si se despliega en un robot real sin pruebas previas.
-- No aplica soporte de idiomas ni restricciones de contexto textual.
+- No probado en un robot Microduck real: todos los resultados son de simulación.
+- Entrenada solo para terreno plano; no se documenta comportamiento en pendientes, escaleras u obstáculos.
+- La evidencia de mejora de la v2 frente a la v1 se basa en 5 pruebas y la tasa de caída en entrenamiento no mejoró (0,496 frente a 0,453); el autor lo califica de indicio, no de ganancia medida.
+- Exportada desde un checkout con cambios locales no confirmados, aunque la tarea de backlash no está modificada.
+- Política perpetua: no incorpora parada autónoma ante caída; requiere supervisión o lógica externa.
+- Sin capacidades de lenguaje, visión o razonamiento; no debe evaluarse con benchmarks de LLM.
+- Licencia Apache-2.0 permite uso comercial, pero no se ofrecen garantías de seguridad física; su uso en un robot real conlleva riesgo de daños.
+- No se documentan sesgos ni riesgos de alucinación porque no genera texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/witcheer/microduck-walk-flat
 - Repositorio del robot microduck: https://github.com/pollen-robotics/microduck
-- Repositorio de entrenamiento: `pollen-robotics/microduck_rl`, rama `develop`, commit `53b8971b6` (URL no disponible en la informacion proporcionada)
-- Documentacion del manifiesto de politicas: `docs/policy-manifest.md` en el repositorio del daemon de microduck (URL no disponible en la informacion proporcionada)
-- Tarea de entrenamiento: `Mjlab-Velocity-Flat-MicroDuck` (URL no disponible en la informacion proporcionada)
-- Paper o publicacion tecnica: no disponible
-- Demo: no disponible
-- Resultados de busqueda web: sin resultados relevantes para este modelo
+- Repositorio de entrenamiento microduck_rl: https://github.com/pollen-robotics/microduck_rl

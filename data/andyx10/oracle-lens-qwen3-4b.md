@@ -2,113 +2,112 @@
 
 ## Resumen
 
-Oracle lens — Qwen3-4B es un adaptador LoRA (PEFT) publicado por el usuario andyx10 que implementa la técnica *oracle lens* sobre el modelo base Qwen/Qwen3-4B. No es un modelo de propósito general: es una herramienta de interpretabilidad que, dada una dirección del *residual stream* de una de las capas entrenadas del transformer, genera una lista de conceptos en viñetas destinada a reconstruir esa activación. En otras palabras, traduce un vector interno del modelo (activación) a texto legible con los conceptos que ese vector codifica.
+Oracle lens — Qwen3-4B es un adaptador LoRA (PEFT) publicado por el usuario andyx10 que implementa la técnica *oracle lens* sobre el modelo base Qwen/Qwen3-4B. No es un modelo de propósito general: es una herramienta de interpretabilidad mecanicista que, dada una dirección del flujo residual de una capa concreta del transformer, genera una lista de conceptos en lenguaje natural destinada a reconstruir esa activación. El adaptador se entrenó sobre 12 capas del modelo (índices 12 a 34, en base cero) de los 36 bloques del Qwen3-4B, cuya anchura residual es de 2.560 dimensiones.
 
-El interés técnico reside en que el adaptador se ha entrenado con un pipeline completo de *activation reconstruction* y RL: rollouts de chat on-policy, pares residual/span, blanqueadores (*whiteners*) congelados, un reconstructor de activaciones congelado, destilación de viñetas seleccionadas por NNOMP y finalmente GRPO. El adaptador final corresponde al checkpoint `rl.qwen3-4b.e2.main.s0/iter_000425` y opera sobre 12 capas concretas del modelo base (12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32 y 34, indexadas desde cero).
+La relevancia del proyecto reside en que operacionaliza la línea de investigación sobre representaciones verbalizables descrita en el apéndice A.9.2 del artículo *Verbalizable Representations Form a Global Workspace in Language Models* (Transformer Circuits, 2026), y lo hace sobre un modelo pequeño y abierto, lo que permite reproducir experimentos de lectura de activaciones en hardware asequible. El método combina un reconstructor congelado (texto → activación), un conjunto de estadísticas de blanqueado por capa y un estudiante destilado entrenado con GRPO que actúa como oráculo (activación → texto).
 
-El método subyacente se describe en el apéndice A.9.2 del artículo *Verbalizable Representations Form a Global Workspace in Language Models*, publicado en Transformer Circuits. El modelo base (Qwen3-4B) tiene 36 bloques y una anchura residual de 2.560 dimensiones, dato que el adaptador aprovecha: la dirección residual de entrada debe tener exactamente esa dimensionalidad. La relevancia actual es acotada pero específica: cubre la demanda de herramientas reproducibles de *activation readout* sobre modelos abiertos de tamaño medio, un nicho dominado por implementaciones propietarias o de mayor escala.
+El repositorio ocupa 82 GB e incluye, además del adaptador raíz, el reconstructor congelado, 19 ficheros de momentos por capa, el conjunto de datos de entrenamiento RL de 20.000 filas y un gate set de 512 filas. La licencia es Apache 2.0. El modelo no está pensado para generación de texto convencional: un prompt sin inyección de vector no produce una lectura de oráculo válida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA de interpretabilidad; lectura por sustitución del embedding en un token marcador |
-| Parametros totales | Modelo base Qwen3-4B (~4.000 millones) + adaptador LoRA; el numero exacto de parametros del adaptador no esta disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; la hereda del modelo base Qwen/Qwen3-4B |
-| Tipos de cuantizacion | No disponible para el adaptador; los pesos del modelo base se cargan por separado (compatibles con las cuantizaciones habituales de Qwen3-4B) |
-| Idiomas soportados | No disponible (el prompt del lens esta en ingles) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, `adapter_model.safetensors` + `adapter_config.json`) |
-
-Datos adicionales del repositorio: tamano del repo 82,0 GB (incluye reconstructor, ficheros de *whitening* y el corpus de entrenamiento, no solo el adaptador). LoRA de rango 16 y alpha 32, con 504 tensores LoRA guardados. Diecinueve ficheros de momentos por capa congelados en `whitening/` y un manifiesto de hashes. Dataset de RL de 20.000 filas y *gate set* de 512 filas en `data/`.
+| Arquitectura | LoRA (PEFT) sobre transformer decoder Qwen3-4B; rango 16, alpha 32, 504 tensores LoRA guardados |
+| Parametros totales | Adaptador LoRA sobre Qwen3-4B (4B en el modelo base); total exacto del adaptador no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B; no especificada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos safetensors del adaptador; el modelo base admite las cuantizaciones habituales de Qwen3-4B) |
+| Idiomas soportados | no disponible (el prompt de entrenamiento está en inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json); requiere cargar por separado los pesos de Qwen/Qwen3-4B |
+| Capas de oráculo entrenadas | 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34 (base cero) |
+| Anchura residual | 2.560 dimensiones |
+| Token marcador de inyección | 149705 (IDs vecinos 29, 522) |
+| Escala de inyección | 16000 · v / ‖v‖ sobre el embedding de entrada del marcador |
+| Longitud máxima de generación | 128 tokens nuevos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del adaptador es LoRA (rango 16, alpha 32) inyectado sobre el modelo Qwen3-4B, cuyos 36 bloques y anchura residual de 2.560 se mantienen congelados. La innovacion no esta en el transformer sino en el mecanismo de lectura: en lugar de usar un *hook* sobre el residual del bloque 45 (como hace el modelo de referencia de 27B citado en la model card), este adaptador emplea *sustitucion del embedding en el slot del marcador*. El prompt se renderiza con la plantilla de chat de Qwen3 (`add_generation_prompt=True`, `enable_thinking=False`) e incluye un unico marcador `㈎` (token 149705, con IDs vecinos 29 y 522) dentro de etiquetas `<activation>`. Ese embedding de entrada se reemplaza por `16000 * v / ||v||`, donde `v` es la direccion residual sin blanquear de 2.560 dimensiones. La generacion se limita a 128 tokens nuevos y se detiene en EOS o en el marcador de inyeccion.
+El pipeline parte de Qwen3-4B (36 bloques, anchura residual 2.560) y entrena un adaptador LoRA de rango 16 y alpha 32 que actúa como oráculo de lectura. La inyección no se realiza mediante un hook en el flujo residual del bloque, sino mediante sustitución del embedding de entrada de un token marcador (el carácter ㈎, token 149705) por el vector de activación normalizado y escalado a 16.000. El prompt forma parte del lens entrenado y se renderiza con la plantilla de chat de Qwen3 con `add_generation_prompt=True` y `enable_thinking=False`.
 
-El pipeline de entrenamiento documentado sigue esta secuencia: rollouts de chat on-policy, construccion de pares residual/span, aplicacion de *whiteners* congelados, entrenamiento de un reconstructor de activaciones (AR, texto → activacion) tambien congelado, continuacion AO (activacion → texto), destilacion de viñetas seleccionadas mediante NNOMP y ajuste final con GRPO. Las capas entrenadas para la lectura son 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32 y 34 (indexacion desde cero). Los ficheros `reconstructor/` y `whitening/` son necesarios para puntuar reconstrucciones, no para generar una lectura. El dataset de entrenamiento RL y el *gate set* se publican en `data/`.
+La secuencia de entrenamiento documentada es: rollouts de chat on-policy, extracción de pares residual/span, aplicación de blanqueadores congelados, entrenamiento de un reconstructor de activaciones (dirección texto → activación, AR), continuación de un modelo activation → text (AO), destilación de viñetas seleccionadas por NNOMP y finalmente GRPO. El reconstructor congelado (checkpoint AR `ex16013344`, con LoRA, cabeza y metadatos) y los 19 ficheros de momentos por capa se distribuyen en el repositorio, aunque solo son necesarios para puntuar reconstrucciones, no para generar una lectura.
+
+Los datos de entrenamiento incluyen el conjunto RL real de 20.000 filas y un gate set de 512 filas. El estudiante destilado en dos pasadas se entrenó sobre 27.994 ejemplos con 1.475 de validación. La evaluación RL se realizó con muestreo a temperatura 1.0, top-p 1.0 y top-k desactivado; para inspección se recomienda decodificación voraz.
 
 ## Capacidades
 
-- Lectura de activaciones (*activation readout*): dada una direccion residual de 2.560 dimensiones procedente de una de las 12 capas entrenadas, produce una lista de conceptos en formato de viñetas `- `.
-- Verbalizacion de representaciones internas: genera conceptos destinados a reconstruir la activacion de entrada, no texto libre ni respuestas de chat.
-- Puntuacion de reconstruccion frente a las estadisticas de *whitening* y al reconstructor congelado (FVE, retrieval@1) para las 19 capas con momentos publicados.
-- Operacion por capa: el numero de capa indica el origen de la activacion, de modo que se puede comparar la lectura de la misma direccion conceptual en distintas profundidades del modelo.
-- Generacion determinista o muestreada: decodificacion voraz para inspeccion, o muestreo con temperatura 1,0 y top-p 1,0 (top-k desactivado) como se uso en la evaluacion del RL.
-- No incluye tool calling, function calling, razonamiento multi-paso, vision, audio ni modo *thinking*: el adaptador no aporta capacidades generativas generales propias.
-- Multilingue: no documentado; el prompt y el contrato de generacion estan en ingles.
+- Lectura de activaciones: dada una dirección residual de 2.560 dimensiones de una de las 12 capas entrenadas, genera una lista de conceptos en formato de viñetas que pretende reconstruir esa activación.
+- Interpretabilidad mecanicista: permite inspeccionar qué conceptos verbaliza el modelo para una dirección interna concreta.
+- Puntuación de reconstrucción: con el reconstructor y los ficheros de blanqueado incluidos se puede medir la fidelidad de la lectura generada (FVE, retrieval).
+- Integración con el ecosistema PEFT/Transformers: se carga como adaptador sobre Qwen3-4B mediante el helper `code/read_oracle.py`.
+- Validación de integridad: el helper comprueba la colocación del marcador y la correspondencia de claves del adaptador.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso como capacidades propias; no es un modelo de chat ni de generación general.
+- Capacidades multilingües: no documentadas; el prompt entrenado está en inglés.
+- No dispone de modo thinking activable (se fuerza `enable_thinking=False`).
 
 ## Casos de uso
 
-- Auditoria de representaciones internas: un equipo de interpretabilidad captura la salida del bloque 18 antes del siguiente bloque (sin RMSNorm final), la pasa al lens y obtiene una lista de conceptos que puede contrastar con la hipotesis que habia formulado sobre esa direccion.
-- Deteccion de caracteristicas latentes en Qwen3-4B: analizar que conceptos emergen en capas intermedias (por ejemplo 20 frente a 30) para mapear donde se forma una representacion concreta.
-- Validacion de experimentos de *steering*: si se modifica una activacion con un vector de direccion, el lens permite comprobar si la modificacion produce una lectura conceptual coherente con el efecto observado en la generacion.
-- Construccion de datasets de conceptos etiquetados: generar lecturas masivas de activaciones recogidas sobre un corpus y usarlas como etiquetas cualitativas para entrenar o evaluar clasificadores de caracteristicas.
-- Control de calidad de pipelines de extraccion de activaciones: verificar que el vector capturado tiene la forma y la norma esperadas y que la capa declarada coincide con la que realmente se ha *hooked*; el helper `code/read_oracle.py` comprueba la colocacion del marcador y el emparejamiento de claves del adaptador.
-- Investigacion academica reproducible sobre *global workspace*: reproducir el apendice A.9.2 del articulo de Transformer Circuits sobre un modelo abierto de 4B en lugar del modelo de referencia de 27B.
-- Formacion y docencia: usar las lecturas como demostracion tangible de que un vector del residual stream es verbalizable, con un coste de computo bajo (modelo de 4B).
+- Investigación en interpretabilidad: leer qué conceptos asocia una capa intermedia de Qwen3-4B a una dirección residual extraída de una prompt concreta, para estudiar la hipótesis del espacio de trabajo global.
+- Auditoría de representaciones internas: capturar la activación de salida de un bloque (por ejemplo, el 18) antes de la RMSNorm final e inyectarla para obtener una descripción conceptual, útil para detectar features sesgadas.
+- Validación de técnicas de verbalización: comparar las lecturas del oráculo con las de sondas lineales o autoencoders dispersos sobre el mismo modelo base.
+- Docencia y reproducción de experimentos: el tamaño de 4B y la licencia Apache 2.0 permiten ejecutar el pipeline completo en una GPU de consumo, algo inviable con el modelo de referencia de 27B.
+- Desarrollo de herramientas de depuración: integrar el oráculo en un cuaderno de análisis que, dado un prompt problemático, muestre los conceptos activados por capa para explicar el comportamiento del modelo.
+- Evaluación de fidelidad de reconstrucción: usar el reconstructor y las estadísticas de blanqueado para calcular FVE y retrieval@1 de lecturas generadas y comparar configuraciones de decodificación.
+- Estudio de la dinámica entre capas: al cubrir 12 capas (de la 12 a la 34), permite trazar cómo evoluciona la verbalización de conceptos a lo largo de la profundidad del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible: el modelo no es un generador de proposito general y no se evalua como tal. La model card si registra diagnosticos internos del propio pipeline, que no son intercambiables entre si:
-
-| Medicion | Valor registrado | Ambito |
+| Medición | Valor registrado | Ámbito |
 |---|---:|---|
-| FVE de validacion del AR congelado | 0,18017 | Validacion AR; `reconstructor/meta.json` |
-| retrieval@1 del AR congelado | 0,817 | Mismo checkpoint AR |
-| CE de validacion del estudiante destilado en dos pasadas | 1,73465 | Validacion SFT; 27.994 ejemplos de entrenamiento y 1.475 de validacion |
-| FVE de *gate* inicial del RL principal | 0,1560 | 128 prompts de gate, decodificacion muestreada |
-| FVE de *gate* maximo del RL principal | 0,1804 | `eval@425`; usado en la seleccion del modelo |
-| FVE de *gate* final del RL principal | 0,1751 | `eval@575`; la ejecucion termino en 600 actualizaciones |
+| FVE de validación del AR congelado | 0,18017 | Validación AR; `reconstructor/meta.json` |
+| Retrieval@1 del AR congelado | 0,817 | Mismo checkpoint AR |
+| CE de validación del estudiante destilado en dos pasadas | 1,73465 | Validación SFT; 27.994 train / 1.475 validación |
+| FVE inicial del gate en RL principal | 0,1560 | 128 prompts de gate, decodificación con muestreo |
+| FVE pico del gate en RL principal | 0,1804 | `eval@425`; usado en selección de modelo |
+| FVE final del gate en RL principal | 0,1751 | `eval@575`; la ejecución terminó a las 600 actualizaciones |
 
-El texto de la model card queda cortado tras la frase "The RL gate set was re", por lo que la descripcion completa de la composicion del *gate set* no esta disponible. No se proporcionan cifras de latencia ni de throughput.
+La propia model card advierte que estas cifras son diagnósticos distintos y no benchmarks intercambiables. No se han publicado resultados en MMLU, HumanEval, GSM8K ni similares, y no procede compararlos con modelos de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el peso del modelo base Qwen3-4B domina el consumo. En bf16/fp16, alrededor de 8-9 GB solo para pesos, mas activaciones y cache; en cuantizacion de 4 bits, del orden de 3-4 GB. El adaptador LoRA anadido es de rango 16 y su huella es marginal frente al base.
-- GPU recomendadas: para el base en bf16, una RTX 4090 (24 GB), A100 40/80 GB o H100 para lotes mayores; para cuantizacion de 4 bits, cualquier GPU con 8 GB o mas.
-- GPU de consumo: si, el modelo base de 4B entra con holgura en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 y RTX 4090. El repositorio completo ocupa 82 GB en disco, por lo que conviene descargar solo raiz de adaptador y configuracion si no se necesita el reconstructor.
-- Despliegue: la ruta soportada es PyTorch + Transformers + PEFT + safetensors + huggingface_hub, cargando el helper `code/read_oracle.py` y llamando a `load_oracle(device="cuda")`. Servidores estandar como vLLM con soporte LoRA o TGI no sirven tal cual, porque la inferencia requiere reemplazar el embedding del token marcador (token 149705) por `16000 * v / ||v||`; se necesita codigo propio o un *hook* personalizado. llama.cpp/Ollama no son aplicables al adaptador sin conversion y sin implementar la inyeccion.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia cualitativa, la generacion esta acotada a 128 tokens nuevos por lectura, lo que limita el coste por invocacion.
+- VRAM estimada: el modelo base Qwen3-4B en bf16 requiere aproximadamente 8-9 GB; en cuantización de 4 bits, unos 3-4 GB. El adaptador LoRA añade una cantidad marginal. El repositorio completo (82 GB) incluye reconstructor y datos y no necesita residir en VRAM.
+- GPU recomendadas: cualquier GPU con al menos 8 GB para bf16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070) o 4 GB en cuantización de 4 bits (RTX 3050, GTX 1660). Para experimentos por lotes, A100 o H100 reducen el tiempo de barrido de capas.
+- Cabe en GPU de consumo: sí, en todas las mencionadas, dado el tamaño de 4B del modelo base.
+- Opciones de despliegue: PyTorch + Transformers + PEFT con el helper `code/read_oracle.py`; el flujo requiere inyección manual del vector, por lo que servidores de inferencia estándar como vLLM, TGI o Ollama no sirven directamente sin adaptar el mecanismo de sustitución de embedding.
+- Latencia y throughput: no disponibles. La generación se limita a 128 tokens nuevos por lectura, lo que mantiene el coste por consulta bajo, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| andyx10/oracle-lens-qwen3-4b | Adaptador LoRA de interpretabilidad (oracle lens) | Base ~4B + LoRA r16 | Heredado del base (no disponible) | FVE de gate 0,1804 en el pico; retrieval@1 del AR 0,817 | No disponible | Hugging Face, 0 descargas y 0 likes en el momento de la consulta |
-| Modelo de referencia oracle lens de 27B (mencionado en la model card) | Oracle lens sobre modelo mayor, con *hook* en el residual del bloque 45 | 27B (segun la model card) | No disponible | No disponible | No disponible | No se indica identificador ni enlace en la ficha |
-| Qwen/Qwen3-4B (modelo base) | LLM generativo decoder-only denso | ~4B | No disponible en esta consulta | Benchmarks publicos del modelo base, no comparables con un lens | Licencia propia del modelo base | Hugging Face |
-| Otros adaptadores de interpretabilidad comparables | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Oracle lens — Qwen3-4B (este) | Adaptador LoRA de interpretabilidad | 4B (base) | no disponible | Apache 2.0 | Hugging Face, 24 descargas |
+| Modelo de referencia oracle lens 27B | Oráculo de interpretabilidad con hook residual | 27B | no disponible | no disponible | Referenciado en la model card, artefacto no enlazado |
+| Qwen/Qwen3-4B | LLM base de propósito general | 4B | no disponible | Apache 2.0 | Hugging Face |
+| olens_draft (agu18dec) | Pipeline de entrenamiento de oráculos | no aplica | no aplica | no disponible | GitHub |
 
-No se dispone de informacion sobre otros adaptadores oracle lens publicados para modelos de 4B que permitan una comparacion directa de metricas.
+No se dispone de otros oráculos de lectura de activaciones comparables publicados con métricas homogéneas; la comparación con modelos de propósito general no es pertinente porque las tareas difieren.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: un prompt de generacion de texto normal, sin inyeccion de vector, no produce una lectura oracle. Cualquier uso como asistente conversacional seria un mal uso.
-- La direccion de entrada debe ser un vector residual de 2.560 dimensiones, sin blanquear y no nulo; un vector con la forma incorrecta o una capa no entrenada invalida el resultado.
-- El numero de capa indica el origen de la activacion, no el bloque donde se inyecta. Confundir ambos conceptos (por ejemplo, esperar un *hook* en el bloque 45 como en el modelo de referencia de 27B) produce resultados incorrectos.
-- Solo hay 12 capas entrenadas (12 a 34, pares). Las lecturas de capas fuera de ese conjunto no estan soportadas por el entrenamiento.
-- Riesgo de alucinacion en la lectura: el modelo genera conceptos plausibles en lenguaje natural para una activacion; esos conceptos son hipotesis interpretativas, no una decodificacion garantizada del contenido real de la representacion. La metrica FVE de 0,1804 en el pico del gate es moderada, lo que indica reconstruccion imperfecta.
-- Los valores de FVE, retrieval@1 y CE registrados son diagnosticos internos de componentes distintos (AR, estudiante destilado, gate del RL) y no deben compararse entre si ni presentarse como un benchmark del modelo.
-- Sesgos: no documentados. Al ser un adaptador de interpretabilidad sobre Qwen3-4B, cualquier sesgo del corpus de rollouts de chat usado para generar los pares residual/span (20.000 filas) puede reflejarse en las lecturas producidas.
-- Idiomas: no documentados; el prompt del lens esta en ingles y no hay evidencia de funcionamiento en castellano.
-- Licencia no declarada: sin licencia explicita no hay autorizacion clara para uso comercial. Conviene contactar con el autor o revisar el repositorio antes de integrarlo en un producto.
-- Madurez: 0 descargas y 0 likes, sin *pipeline* declarado. Es un artefacto de investigacion reciente (creado el 22 de septiembre de 2026, actualizado el 28 de septiembre de 2026), sin senales de uso en produccion.
-- Repositorio de 82 GB: descargar el arbol completo es costoso e innecesario si solo se quiere generar lecturas, ya que `reconstructor/` y `whitening/` solo hacen falta para puntuar reconstrucciones.
-- Reproducibilidad: la model card recomienda fijar un commit concreto de Hugging Face (`revision`) tanto en la descarga del helper como en `load_oracle`.
-- La model card esta truncada en el apartado de resultados, por lo que parte de la metodologia de evaluacion no esta disponible.
+- No es un modelo de chat: un prompt de generación de texto sin inyección de vector no produce una lectura de oráculo válida.
+- La calidad de la lectura depende de que el vector de entrada sea una dirección residual real, no blanqueada, de 2.560 dimensiones y de la capa correcta; capturas incorrectas (por ejemplo, tras aplicar RMSNorm final) producen resultados sin sentido.
+- Solo cubre 12 capas concretas (12 a 34, pares); las capas no entrenadas no tienen oráculo asociado.
+- El prompt de entrenamiento está en inglés y no se documentan capacidades multilingües; las lecturas en otros idiomas no están validadas.
+- Riesgo de alucinación conceptual: el oráculo genera conceptos plausibles que pueden no corresponder fielmente a la activación; el FVE de validación del AR (0,18) y del gate (0,15-0,18) indican una fidelidad de reconstrucción limitada.
+- Las métricas publicadas son diagnósticos internos del pipeline, no benchmarks estándar, y no deben compararse con resultados de MMLU o similares.
+- Requiere cargar por separado los pesos de Qwen/Qwen3-4B; el repositorio no incluye el modelo base.
+- Para uso reproducible conviene fijar un commit concreto de Hugging Face mediante el parámetro `revision`.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B tiene sus propios términos que deben respetarse.
+- El repositorio es grande (82 GB) por incluir datos y reconstructor; descargar solo el adaptador raíz y la configuración para inferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/andyx10/oracle-lens-qwen3-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Repositorio del pipeline de entrenamiento adaptado: https://github.com/agu18dec/olens_draft/tree/a32590085a6070d75f950155d3c2b3db3eec97ef
-- Articulo con la descripcion del metodo (apendice A.9.2), *Verbalizable Representations Form a Global Workspace in Language Models*: https://transformer-circuits.pub/2026/workspace/index.html
-- Helper de inferencia: `code/read_oracle.py` en el repositorio
-- Contrato de generacion: `lens_config.json` en el repositorio
-- Reconstructor congelado (checkpoint AR `ex16013344`): carpeta `reconstructor/` del repositorio
-- Estadisticas de puntuacion: carpeta `whitening/` del repositorio
-- Datasets de entrenamiento (20.000 filas de RL y 512 filas de gate): carpeta `data/` del repositorio
-
-Nota: la busqueda web realizada no devolvio ningun resultado relevante sobre este modelo; los enlaces obtenidos correspondian a contenidos sin relacion con el artefacto, por lo que se han omitido.
+- Repositorio del pipeline adaptado: https://github.com/agu18dec/olens_draft/tree/a32590085a6070d75f950155d3c2b3db3eec97ef
+- Artículo de referencia (apéndice A.9.2): https://transformer-circuits.pub/2026/workspace/index.html
+- Configuración de generación: https://huggingface.co/andyx10/oracle-lens-qwen3-4b/blob/main/lens_config.json
+- Helper de inferencia: https://huggingface.co/andyx10/oracle-lens-qwen3-4b/blob/main/code/read_oracle.py
+- Reconstructor congelado: https://huggingface.co/andyx10/oracle-lens-qwen3-4b/tree/main/reconstructor
+- Estadísticas de blanqueado: https://huggingface.co/andyx10/oracle-lens-qwen3-4b/tree/main/whitening
+- Datos de entrenamiento: https://huggingface.co/andyx10/oracle-lens-qwen3-4b/tree/main/data

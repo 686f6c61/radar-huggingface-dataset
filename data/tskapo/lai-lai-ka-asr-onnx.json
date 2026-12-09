@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "tskapo/lai-lai-ka-asr-onnx",
+  "slug": "tskapo-lai-lai-ka-asr-onnx",
+  "author": "tskapo",
+  "url": "https://huggingface.co/tskapo/lai-lai-ka-asr-onnx",
+  "created_at": "2026-12-09T05:26:00.000Z",
+  "updated_at": "2026-12-09T05:26:13.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ka"
+  ],
+  "tags": [
+    "onnx",
+    "asr",
+    "georgian",
+    "fastconformer",
+    "ka",
+    "base_model:lukab/ka-fastconformer",
+    "base_model:quantized:lukab/ka-fastconformer",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 193114697,
+  "storage_human": "193 MB",
+  "context_length": null,
+  "base_model": "lukab/ka-fastconformer",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

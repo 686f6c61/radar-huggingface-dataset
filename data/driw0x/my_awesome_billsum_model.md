@@ -2,116 +2,102 @@
 
 ## Resumen
 
-Driw0x/my_awesome_billsum_model es un ajuste fino (fine-tuning) del modelo google-t5/t5-small, publicado en Hugging Face por el usuario Driw0x. Se trata de un modelo de generacion texto-a-texto de arquitectura transformer encoder-decoder con 60.506.624 parametros (aproximadamente 60,5 millones), derivado directamente del checkpoint t5-small de Google. El nombre del repositorio sugiere un entrenamiento orientado a resumen de textos de tipo legislativo o administrativo (la referencia "billsum" apunta al corpus BillSum), aunque la propia model card indica explicitamente que el conjunto de datos de entrenamiento es desconocido ("on an unknown dataset").
+Driw0x/my_awesome_billsum_model es un ajuste fino de google-t5/t5-small, un transformer encoder-decoder de tipo sequence-to-sequence, especializado en resumen abstractivo de texto legislativo. Lo desarrolla Driw0x como ejercicio practico del Hugging Face LLM Course y se entrena sobre el subconjunto de proyectos de ley del estado de California del dataset FiscalNote/billsum. El modelo resuelve la tarea de condensar documentos legales largos en resumenes breves mediante generacion abstractiva, no extractiva.
 
-El modelo resuelve la tarea generica de text2text-generation, es decir, mapear una secuencia de entrada a una secuencia de salida, lo que en la practica permite abordar resumen abstractivo, traduccion o reescritura si el ajuste fino ha sido el adecuado. Su relevancia practica es limitada en terminos de rendimiento: los resultados declarados en el conjunto de evaluacion son ROUGE-1 de 0,1558, ROUGE-2 de 0,0618 y ROUGE-L de 0,1288, con una longitud media generada de 19 tokens, valores propios de un prototipo experimental mas que de un sistema listo para produccion.
+Con 60,5 millones de parametros totales y un repositorio de solo 0,2 GB, es un modelo muy ligero pensado para experimentacion educativa y reproduccion de flujos de trabajo de resumen con Transformers. La longitud de contexto efectiva de entrenamiento es de 1024 tokens de entrada y 128 tokens de salida, coherente con la arquitectura T5 original. Su relevancia actual es limitada como modelo de produccion, pero resulta util como referencia didactica de fine-tuning seq2seq y como punto de partida para tareas de resumen especializado en dominios legales o administrativos.
 
-Se distribuye bajo licencia Apache 2.0 en formato safetensors, con un tamano de repositorio de 0,2 GB. No tiene descargas ni interacciones registradas, la model card esta generada automaticamente por el Trainer de Transformers y no incluye descripcion, usos previstos ni procedencia de los datos. Por tanto, debe considerarse un artefacto de aprendizaje o demostracion tecnica mas que un modelo recomendado para despliegue real.
+La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, aunque el autor advierte explicitamente de que el modelo no ha sido validado para produccion ni para analisis legal de alto riesgo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia T5, enfoque texto-a-texto); modelo base google-t5/t5-small |
-| Parametros totales | 60.506.624 (aproximadamente 60,5 M) |
-| Parametros activos | No aplica: no es un modelo de mezcla de expertos (MoE) |
-| Longitud de contexto | 512 tokens (valor propio de la arquitectura t5-small; no se especifica en la model card) |
-| Tipos de cuantizacion | No disponible. El repositorio solo contiene pesos safetensors en precision completa; pueden generarse versiones en fp16, int8 o int4 con herramientas externas |
-| Idiomas soportados | No disponible. El modelo base t5-small se preentreno principalmente sobre C4, mayoritariamente en ingles; no se documenta el idioma del ajuste fino |
+| Arquitectura | Transformer encoder-decoder (T5) |
+| Parametros totales | 60.506.624 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens de entrada, 128 tokens de salida (configuracion de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers, no documentada por el autor) |
+| Idiomas soportados | ingles (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura T5 (Text-to-Text Transfer Transformer), un transformer con encoder y decoder completos que trata todas las tareas como generacion condicionada de texto. En t5-small esto se traduce en 6 capas de encoder y 6 de decoder, atencion multi-cabeza con posiciones relativas por bandas, normalizacion de capas con pre-norm y embeddings de tokens compartidos entre encoder, decoder y la capa de salida. El preentrenamiento original de T5 combina un objetivo de denoising tipo span corruption sobre el corpus C4 con un enfoque unificado texto-a-texto. No se dispone de informacion sobre si el ajuste fino de este repositorio aplico tecnicas adicionales de alineacion como RLHF o DPO.
+El modelo es un T5-small estandar, es decir, un transformer encoder-decoder con atencion completa, sin mecanismos MoE ni atencion lineal. Se parte del checkpoint google-t5/t5-small y se ajusta con Seq2SeqTrainer sobre el split ca_test del dataset FiscalNote/billsum, dividido en 80/20 para entrenamiento y evaluacion. Las entradas se prefijan con el literal "summarize: " y se truncan a 1024 tokens; las salidas se limitan a 128 tokens. El padding se gestiona con DataCollatorForSeq2Seq.
 
-Los hiperparametros de entrenamiento declarados en la model card son: tasa de aprendizaje 2e-05, tamano de lote de entrenamiento y evaluacion de 16, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, planificador lineal, 4 epocas, semilla 42 y precision mixta nativa AMP. El entrenamiento se ejecuto con Transformers 5.17.0, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.2. La perdida de validacion evoluciono de 2,6039 en la epoca 1 a 2,4781 en la epoca 4, una mejora marginal que sugiere convergencia en un regimen de ajuste muy limitado. No se documenta el numero de tokens de entrenamiento, la composicion del dataset ni el numero total de pasos mas alla de los 248 pasos registrados (62 por epoca).
+Los hiperparametros de entrenamiento son: learning rate 2e-5, batch de 16 en entrenamiento y evaluacion, 4 epocas, weight decay 0,01, semilla 42, scheduler lineal, precision mixta FP16 con AMP nativo, optimizador AdamW (ADAMW_TORCH_FUSED) y evaluacion por epoca con generate. No se documenta uso de RLHF, DPO ni tecnicas de alineacion adicionales; es un ajuste supervisado clasico sobre pares documento-resumen. La evaluacion usa ROUGE con stemming. El autor advierte de que el split de evaluacion se genero durante el desarrollo y no constituye un benchmark final intacto.
 
 ## Capacidades
 
-- Generacion de texto condicionada (text2text-generation): el modelo recibe una secuencia y produce otra, lo que permite tareas de resumen, parafrasis o transformacion de texto segun el ajuste recibido.
-- Resumen abstractivo de documentos: es la capacidad que sugiere el nombre del repositorio, aunque el rendimiento medido es bajo (ROUGE-1 de 0,1558) y las salidas son muy cortas, con una longitud media de 19 tokens.
-- Soporte multilingue: no documentado. El modelo base se entreno mayoritariamente en ingles y no hay evidencia de que el ajuste fino ampliara la cobertura a otros idiomas.
-- Razonamiento complejo, matematicas y generacion de codigo: no documentados y poco probables dados el tamano del modelo (60,5 M de parametros) y la ausencia de datos de evaluacion al respecto.
-- Tool calling y function calling: no soportado de forma nativa. T5 no incluye plantillas de herramientas ni entrenamiento especifico para invocacion de funciones.
-- Capacidades de agente y razonamiento multi-paso: no disponibles. No hay modo de pensamiento (thinking mode), planificacion ni uso de herramientas documentado.
-- Vision y audio: no soportados. El modelo es exclusivamente de texto.
-- Modo de chat o conversacion multi-turno: no implementado; requiere plantillas de prompt manuales.
+- Generacion de texto abstractivo: produce resumenes nuevos a partir de documentos de entrada, no solo extractos.
+- Resumen de documentos legales y administrativos en ingles, especialmente proyectos de ley.
+- Generacion condicionada por prefijo: acepta la instruccion "summarize: " para activar la tarea.
+- Generacion determinista o con muestreo: soporta do_sample=False y parametros de generacion estandar de transformers.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No tiene modo thinking ni etiquetas think.
+- No dispone de capacidades de vision ni audio.
+- Capacidad multilingue muy limitada: entrenado solo en ingles; el vocabulario T5 original es multilingue, pero el ajuste fino no lo es.
 
 ## Casos de uso
 
-- Prototipado rapido de resumen de documentos: dado su tamano reducido (60,5 M de parametros, menos de 250 MB en fp32), permite validar un pipeline completo de resumen en minutos sobre CPU, antes de invertir en modelos mayores.
-- Docencia y ejercicios de ajuste fino: el repositorio es un ejemplo tipico de fine-tuning con el Trainer de Transformers, util para ilustrar el flujo completo (carga del modelo base, tokenizacion, entrenamiento con AMP y evaluacion con ROUGE).
-- Experimentacion con metricas ROUGE en entornos academicos: la model card incluye la evolucion por epoca de ROUGE-1, ROUGE-2 y ROUGE-L, lo que sirve como caso de estudio de como la mejora de la perdida no se traduce necesariamente en mejores metricas de solapamiento de n-gramas.
-- Inferencia en dispositivos con recursos muy limitados: al ocupar alrededor de 60 MB en int8 y 121 MB en fp16, puede ejecutarse en raspberryes, moviles de gama alta o contenedores con poca memoria, siempre que se acepte la calidad limitada de las salidas.
-- Generacion de titulares o resumenes de una linea en paneles internos: la longitud media generada de 19 tokens encaja con resumenes muy breves, utiles en listados de noticias o bandejas de entrada para dar contexto rapido sin abrir el documento.
-- Servicio de demostracion con text-generation-inference: el repositorio esta etiquetado como endpoints_compatible y text-generation-inference, por lo que puede desplegarse como endpoint HTTP de pruebas para integrarlo en demos internas.
-- Filtrado previo en pipelines de PLN: puede usarse como primer filtro para descartar documentos irrelevantes o para generar una representacion textual corta que alimente despues a un modelo de recuperacion, dado su bajo coste computacional.
-- Pruebas de regresion en sistemas MLOps: sirve como modelo "canario" de bajo coste para validar infraestructura de despliegue, monitorizacion y versionado antes de sustituirlo por un modelo mayor.
+- Resumen de proyectos de ley para revision preliminar: el modelo condensa textos legislativos en ingles en unas pocas frases, util para triaje interno de documentacion legal antes de la revision humana.
+- Prototipado educativo de pipelines de resumen: sirve para reproducir el flujo completo de fine-tuning seq2seq del Hugging Face LLM Course con un coste computacional minimo.
+- Generacion de resumenes de actas o normativa interna: con documentos en ingles de estructura similar a proyectos de ley, puede producir borradores de resumen que un revisor humano corrija.
+- Baseline para comparativas de modelos de resumen: al ser t5-small ajustado, permite medir la mejora de modelos mayores o de arquitecturas decoder-only en la misma tarea.
+- Experimentacion con cuantizacion y despliegue ligero: su tamano de 60,5 M de parametros permite probar tecnicas de cuantizacion, ONNX o destilacion en entornos con recursos limitados.
+- Extraccion de puntos clave en corpus legislativos pequenos: integrable en scripts de procesamiento por lotes para generar resumenes de cientos de documentos con bajo coste de inferencia.
+- Docencia y talleres sobre NLP: ejemplo real de model card con metricas ROUGE, hiperparametros y limitaciones documentadas para ensenar buenas practicas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de evaluacion (epoca 4):
+Resultados de evaluacion reportados por el autor sobre el split de validacion generado (no es un benchmark final intacto):
 
-| Metrica | Valor |
-|---|---|
-| Loss de evaluacion | 2,4781 |
-| ROUGE-1 | 0,1558 |
-| ROUGE-2 | 0,0618 |
-| ROUGE-L | 0,1288 |
-| ROUGE-Lsum | 0,1288 |
-| Longitud generada media | 19,0 tokens |
+| Epoca | Validation loss | ROUGE-1 | ROUGE-2 | ROUGE-L | ROUGE-Lsum | Longitud generada |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 2,6039 | 0,1365 | 0,0440 | 0,1119 | 0,1117 | 19,0 |
+| 2 | 2,5241 | 0,1466 | 0,0524 | 0,1196 | 0,1196 | 19,0 |
+| 3 | 2,4884 | 0,1535 | 0,0597 | 0,1271 | 0,1271 | 19,0 |
+| 4 | 2,4781 | 0,1558 | 0,0618 | 0,1288 | 0,1288 | 19,0 |
 
-Evolucion durante el entrenamiento:
-
-| Epoca | Paso | Loss de validacion | ROUGE-1 | ROUGE-2 | ROUGE-L | ROUGE-Lsum | Longitud generada |
-|---|---|---|---|---|---|---|---|
-| 1,0 | 62 | 2,6039 | 0,1365 | 0,0440 | 0,1119 | 0,1117 | 19,0 |
-| 2,0 | 124 | 2,5241 | 0,1466 | 0,0524 | 0,1196 | 0,1196 | 19,0 |
-| 3,0 | 186 | 2,4884 | 0,1535 | 0,0597 | 0,1271 | 0,1271 | 19,0 |
-| 4,0 | 248 | 2,4781 | 0,1558 | 0,0618 | 0,1288 | 0,1288 | 19,0 |
-
-No se han publicado resultados adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El campo model-index del repositorio contiene una lista de resultados vacia, por lo que las cifras anteriores son las unicas disponibles y provienen del registro automatico del Trainer.
+Resultado final reportado: validation loss 2,4781; ROUGE-1 0,1558; ROUGE-2 0,0618; ROUGE-L 0,1288; ROUGE-Lsum 0,1288; longitud media generada 19,0 tokens. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 242 MB en fp32, 121 MB en fp16 o bf16 y 60 MB en int8 (calculado a partir de los 60,5 M de parametros; no incluye el consumo del runtime de PyTorch).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria. Funciona sin problemas en GTX 1650, RTX 3050, RTX 4090, T4, L4, A10, A100 y H100; en la practica la GPU no supone un cuello de botella.
-- Ejecucion en CPU: plenamente viable. Es un modelo pequeno que genera decenas de tokens por segundo en CPU moderna y no requiere GPU para uso interactivo con entradas cortas.
-- GPU de consumo: si, cabe en cualquier GPU de consumo actual y tambien en hardware embebido con al menos 1 GB de RAM libre.
-- Opciones de despliegue: transformers con pipeline de text2text-generation, text-generation-inference (la etiqueta endpoints_compatible esta presente en el repositorio), exportacion a ONNX u OpenVINO mediante Optimum, y servidores propios con FastAPI. No hay evidencia de pesos GGUF publicados, por lo que no puede confirmarse su uso directo con llama.cpp u Ollama.
-- Latencia y rendimiento: no disponibles. No se han publicado mediciones de latencia ni de throughput (tokens por segundo) para este checkpoint.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,25 GB solo para pesos (60,5 M de parametros), mas activaciones y cache; en la practica cabe en cualquier GPU consumer con 2 GB o mas.
+- En FP16 o BF16: alrededor de 0,12 GB para pesos; ejecutable en CPU sin problemas y en GPUs integradas.
+- GPUs recomendadas: cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) funciona sobradamente; el modelo no requiere GPU dedicada.
+- Cabe en GPU consumer: si, en practicamente todas, incluidas GTX 1650 o inferiores.
+- Opciones de despliegue: transformers con AutoModelForSeq2SeqLM, pipeline de summarization, ONNX Runtime, TorchScript y llama.cpp no aplica directamente (no es un modelo GGUF nativo, aunque podria convertirse). vLLM y TGI no estan optimizados para T5-small en la configuracion documentada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, se espera inferencia en decenas de milisegundos por documento en GPU y en el orden de cientos de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Rendimiento documentado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Driw0x/my_awesome_billsum_model | 60,5 M | 512 tokens | T5 encoder-decoder | Apache 2.0 | ROUGE-1 0,1558 en su conjunto de evaluacion |
-| google-t5/t5-small (modelo base) | 60,5 M | 512 tokens | T5 encoder-decoder | Apache 2.0 | Metricas del preentrenamiento original; no comparables directamente con este ajuste |
-| google/flan-t5-small | 60,5 M | 512 tokens | T5 encoder-decoder ajustado con instrucciones | Apache 2.0 | No disponible en la informacion proporcionada |
-| google-t5/t5-base | 220 M | 512 tokens | T5 encoder-decoder | Apache 2.0 | No disponible en la informacion proporcionada |
-| facebook/bart-base | 139 M | 1024 tokens | BART encoder-decoder | MIT | No disponible en la informacion proporcionada |
+| Driw0x/my_awesome_billsum_model | 60,5 M | 1024 entrada / 128 salida | Resumen abstractivo legal (ingles) | Apache 2.0 | Hugging Face, 35 descargas |
+| google-t5/t5-small | 60,5 M | 512 tokens (configuracion original) | Traduccion, resumen, QA (multitarea) | Apache 2.0 | Hugging Face, ampliamente usado |
+| google/pegasus-cnn_dailymail | ~568 M | 1024 tokens | Resumen abstractivo de noticias | Apache 2.0 | Hugging Face |
+| facebook/bart-large-cnn | ~406 M | 1024 tokens | Resumen abstractivo de noticias | MIT | Hugging Face |
 
-La comparacion de rendimiento entre estos modelos no puede establecerse con rigor: el unico conjunto de cifras disponible es el de este repositorio y corresponde a un conjunto de evaluacion no identificado. Los valores estructurales (parametros, contexto, licencia) proceden de las fichas publicas de cada modelo base.
+La comparativa se limita a modelos de resumen de referencia; no se dispone de datos de rendimiento comparables del modelo evaluado frente a estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Procedencia de los datos desconocida: la model card indica "on an unknown dataset" y no detalla composicion, idioma, licencia ni fecha de recopilacion, lo que impide auditar sesgos o cumplimiento normativo.
-- Rendimiento bajo en resumen: ROUGE-1 de 0,1558 y ROUGE-2 de 0,0618 estan muy por debajo de lo esperable en sistemas de resumen desplegables; es probable que las salidas sean genericas o parcialmente irrelevantes.
-- Longitud generada fija en la practica: 19 tokens de media en todas las epocas, lo que sugiere un colapso hacia respuestas muy cortas y poca variabilidad.
-- Riesgo elevado de alusion: al ser un modelo pequeno ajustado con pocos pasos (248 en total), tiende a producir contenido plausible pero no fiel al documento de entrada.
-- Sesgos conocidos: no documentados en el repositorio. El preentrenamiento de T5 sobre C4 introduce sesgos propios de corpus web en ingles que no han sido evaluados en este ajuste.
-- Limitaciones de idioma: el modelo base se entreno principalmente en ingles y no hay evidencia de soporte fiable en castellano ni en otros idiomas.
-- Ausencia de plantillas de prompt: no se especifica el prefijo de tarea (por ejemplo, "summarize:") empleado durante el ajuste, lo que puede degradar las salidas si se usa un formato distinto al del entrenamiento.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni asume responsabilidad sobre los resultados.
-- Idoneidad para produccion: no recomendado. Cero descargas, cero interacciones, model card autogenerada sin completar y ausencia de evaluacion independiente.
-- Reproducibilidad: se indica la semilla 42, pero al no documentarse el dataset ni el numero exacto de ejemplos, el entrenamiento no es reproducible a partir de la informacion publicada.
+- Entrenado unicamente con el subconjunto de California del dataset BillSum; el rendimiento puede degradarse en documentos de otras jurisdicciones o dominios.
+- Basado en t5-small, un checkpoint relativamente pequeno; los ROUGE reportados son bajos (ROUGE-1 0,1558, ROUGE-2 0,0618).
+- Puede omitir detalles importantes o introducir informacion no respaldada por el documento original (alucinacion extractiva y abstractiva).
+- El split de evaluacion se genero durante el desarrollo y no es un benchmark final intacto; las metricas deben interpretarse con cautela.
+- Solo soporta ingles; no se ha validado para otros idiomas.
+- Hereda sesgos y errores del modelo base google-t5/t5-small y del dataset FiscalNote/billsum.
+- No validado para produccion, analisis legal ni usos de alto riesgo, segun el propio autor.
+- La licencia Apache 2.0 permite uso comercial, pero la falta de validacion y las limitaciones tecnicas desaconsejan su uso en entornos criticos sin revision humana.
+- Creado como ejercicio de curso; no hay garantia de mantenimiento ni soporte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Driw0x/my_awesome_billsum_model
-- Modelo base google-t5/t5-small: https://huggingface.co/google-t5/t5-small
-- Repositorio original de T5 (Google Research): https://github.com/google-research/text-to-text-transfer-transformer
-- Paper de T5, "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer": https://arxiv.org/abs/1910.10683
-- Documentacion de Transformers sobre modelos T5: https://huggingface.co/docs/transformers/model_doc/t5
-- Documentacion de text-generation-inference: https://huggingface.co/docs/text-generation-inference
+- Modelo base: https://huggingface.co/google-t5/t5-small
+- Dataset de entrenamiento: https://huggingface.co/datasets/FiscalNote/billsum
+- Repositorio de cursos y notebook de entrenamiento: https://huggingface.co/Driw0x/hf-ai-courses (ruta llm-course/1-transformer-models/notebooks/summarization.ipynb)
+- Hugging Face LLM Course: https://huggingface.co/learn/llm-course

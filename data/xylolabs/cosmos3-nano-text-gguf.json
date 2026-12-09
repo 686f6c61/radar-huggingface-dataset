@@ -31,12 +31,12 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 9807,
+  "downloads_30d": 9990,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
-  "storage_bytes": 30452373600,
-  "storage_human": "30.5 GB",
+  "storage_bytes": 25859076032,
+  "storage_human": "25.9 GB",
   "context_length": 262144,
   "base_model": "nvidia/Cosmos3-Nano",
   "formats": [

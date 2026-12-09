@@ -45,14 +45,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Log into Loom | Loom",
+      "title": "Log in to Loom | Loom",
       "url": "https://www.loom.com/login",
       "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
-    },
-    {
-      "title": "HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-GGUF",
-      "url": "https://huggingface.co/rippertnt/HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-GGUF",
-      "snippet": "License: hyperclovax-seed Model card Files Files and versions Community Deploy Use this model rippertnt/HyperCLOVAX-SEED-Text-Instruct-1.5B-Q4_K_M-GGUF Use with llama.cpp CLI: Server:"
     },
     {
       "title": "Free screen recorder for Mac and PC | Loom",
@@ -60,14 +55,19 @@
       "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
     },
     {
-      "title": "HyperCLOVAX-SEED-Text-Instruct-1.5B - openmodelstats.com",
-      "url": "https://openmodelstats.com/models/naver-hyperclovax/hyperclovax-seed-text-instruct-1.5b",
-      "snippet": "HyperCLOVAX-SEED-Text-Instruct-1.5B by naver-hyperclovax: 163.2K all-time downloads, 1,259 in the last 30 days, 162 likes. A text generation model with 1.6B parameters. Daily download history, growth trends and ranking position, tracked and updated by OpenModelStats."
-    },
-    {
       "title": "Moins mais mieux · Loom",
       "url": "https://www.loom.fr/",
       "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
+    },
+    {
+      "title": "Vêtements Homme · Loom",
+      "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
+      "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    },
+    {
+      "title": "Loom | Video Messaging for Work | Atlassian",
+      "url": "https://www.atlassian.com/software/loom",
+      "snippet": "Loom video messaging helps you communicate complex work with a simple visual recording experience."
     }
   ]
 }

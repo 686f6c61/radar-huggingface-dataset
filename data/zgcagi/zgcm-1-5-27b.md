@@ -2,94 +2,107 @@
 
 ## Resumen
 
-ZGCM-1.5-27B es un modelo de lenguaje multimodal de 27.356.728.560 parametros (aproximadamente 27,4 mil millones) publicado por el usuario zgcagi en Hugging Face. Acepta entrada de texto e imagen y produce salida de texto, con una longitud de contexto declarada de 262.144 tokens. La arquitectura es `Qwen3_5ForConditionalGeneration`, descrita en la model card como un transformer hibrido de 64 capas que combina atencion lineal y atencion completa, junto con un codificador de vision.
+ZGCM-1.5-27B es un modelo de lenguaje multimodal con capacidades de agente, desarrollado por el ZGCM Team del Zhongguancun Academy y el Zhongguancun Institute of Artificial Intelligence. Se trata de un post-entrenamiento sobre Qwen3.8-27B que incorpora comprensión de imagen y texto, razonamiento paso a paso nativo, tool calling multi-paso y una ventana de contexto de 262.144 tokens (256K). El modelo está diseñado como un estudio abierto sobre cuándo el post-entrenamiento guiado por benchmarks mejora realmente la utilidad de los agentes en la práctica.
 
-El modelo se posiciona para tareas de razonamiento paso a paso, generacion de codigo, flujos agenticos con llamadas a herramientas y comprension de imagenes. Segun la model card, incorpora razonamiento nativo mediante etiquetas think, soporte de tool calling multi-paso y se puede servir con vLLM usando parsers de razonamiento y de llamadas a herramientas compatibles con la familia Qwen3.
+La innovación metodológica central es Environment–Task RSI (recursive self-improvement), un bucle que diagnostica carencias de capacidad a partir de fallos del modelo en benchmarks públicos, sintetiza nuevas tareas y entornos ejecutables cribados por contaminación y recoge trayectorias de ejecución verificadas para SFT supervisado. El modelo cubre dominios como ingeniería de software, operación de terminal, investigación financiera, flujos de oficina, uso procedimental de herramientas y análisis de datos biológicos.
 
-Su relevancia practica radica en la combinacion de contexto muy largo (262.144 tokens), licencia Apache-2.0 y un tamano que permite despliegue en dos GPU de clase servidor con tensor parallelism 2 en bfloat16. No obstante, la informacion publica disponible es muy escasa: no hay detalles sobre el dataset de entrenamiento, no se han publicado resultados de benchmarks y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+Con 27.356.728.560 parámetros reales (según safetensors), licencia Apache 2.0 y pesos en safetensors, ZGCM-1.5-27B se posiciona como una alternativa abierta de escala media con enfoque agéntico. El equipo publica además el framework de entrenamiento SFT Megatron-LM FP8 a 262K sin parches (3,23× más rápido) y recetas de post-entrenamiento con cuantización MXFP4 (3,16× más rápido en inferencia).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration`: transformer hibrido de 64 capas con atencion lineal y atencion completa, mas codificador de vision |
-| Parametros totales | 27.356.728.560 (aproximadamente 27,4 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | no disponible (la model card solo documenta bfloat16) |
-| Idiomas soportados | ingles y chino |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Modalidades | entrada de texto e imagen, salida de texto |
-| Precision declarada | bfloat16 |
-| Tamano del repositorio | 54,7 GB |
+| Arquitectura | Transformer multimodal (base Qwen3.8-27B), tag `qwen3_5`; no se detalla si es densa o MoE |
+| Parametros totales | 27.356.728.560 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (256K) |
+| Tipos de cuantizacion | MXFP4 (quantization-aware post-training); FP8 en entrenamiento; no se listan GGUF ni otras |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 54,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura `Qwen3_5ForConditionalGeneration` de 64 capas que alterna atencion lineal y atencion completa, e incorpora un codificador de vision para procesar entradas de imagen. Esta combinacion de atencion hibrida suele emplearse para reducir el coste computacional en contextos largos manteniendo la capacidad de atencion global en determinadas capas, aunque la informacion proporcionada no detalla la distribucion exacta entre capas lineales y completas ni la dimension oculta o el numero de cabezas.
+El modelo parte de Qwen3.8-27B y se post-entrena con un pipeline de SFT supervisado sobre trayectorias de ejecución verificadas. La metodología Environment–Task RSI descompone capacidades a partir de fallos en benchmarks públicos, construye nuevas tareas ejecutables con validación de calidad y descontaminación, y recolecta trayectorias para el ajuste. El entrenamiento combina destilación directa del profesor, destilación del profesor asistida por habilidades y autodestilización asistida por habilidades, internalizando la guía procedimental en los pesos del estudiante para eliminar la necesidad de skills en tiempo de inferencia.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones adicionales como decodificacion especulativa. La model card unicamente confirma la precision bfloat16, el soporte de contexto hasta 262.144 tokens y la integracion con parsers de razonamiento (`qwen3`) y de tool calling (`qwen3_coder`) en vLLM, lo que sugiere compatibilidad con el ecosistema de plantillas y formatos de la familia Qwen3.
+El harness de entrenamiento está optimizado por un agente AI4AI e incluye empaquetado THD a 262K con balance L², caché de replay asíncrono en host con FlashAttention-3 y FP8 por bloques, lo que reduce el tiempo de pared de 3 épocas de SFT conjunto en 64 GPUs de 40 h 58 m a 12 h 41 m (3,23× de aceleración). La receta MXFP4 con vLLM W4A8 reduce la memoria de pesos por GPU un 65,7% (de 50,22 a 17,23 GiB), baja el TTFT P95 un 75,4% y alcanza 3,16× de throughput en dos GPUs frente a BF16 (5.302 frente a 1.678 tokens/s). El modelo soporta razonamiento nativo mediante etiquetas think y tool calling multi-paso.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento paso a paso mediante etiquetas think, con soporte de parser de razonamiento en vLLM.
-- Comprension de imagenes combinada con texto (pipeline `image-text-to-text`).
-- Generacion de codigo, incluyendo ejemplos como implementaciones de algoritmos (ordenacion topologica en el quickstart).
-- Llamadas a herramientas y funciones (tool calling), con soporte de eleccion automatica de herramienta en vLLM.
-- Flujos agenticos multi-paso y razonamiento encadenado.
-- Procesamiento de contexto largo de hasta 262.144 tokens.
-- Capacidades multilingues limitadas a ingles y chino segun los metadatos.
-- Conversacion multi-turno mediante plantilla de chat aplicada por el procesador.
+- Generación de texto y razonamiento paso a paso nativo (etiquetas think).
+- Comprensión de imagen y texto (pipeline image-text-to-text).
+- Tool calling y function calling multi-paso.
+- Comportamiento agéntico: razonamiento multi-paso, operación de terminal, uso procedimental de herramientas.
+- Generación y razonamiento sobre código (software engineering, NL2Repo, SWE Atlas QnA).
+- Investigación financiera y análisis de datos (FrontierFinance, BioMysteryBench).
+- Flujos de oficina y workspace (Workspace-Bench / Lite, OfficeQA-Pro V2).
+- Capacidades multilingües limitadas a inglés y chino.
+- Contexto largo de 262.144 tokens para tareas con documentación extensa o trayectorias largas.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes intercaladas: el modelo puede procesar hasta 262.144 tokens, lo que permite ingerir informes largos, manuales tecnicos o expedientes con figuras y tablas en una sola pasada sin troceado agresivo.
-- Asistencia a desarrolladores en generacion de codigo: el quickstart muestra generacion de implementaciones de algoritmos; con tool calling puede integrarse en entornos que ejecutan tests y devuelven resultados al modelo para iterar.
-- Agentes automatizados con multiples herramientas: gracias al soporte de tool calling multi-paso y al parser `qwen3_coder` en vLLM, se puede construir un agente que consulte APIs, ejecute comandos y encadene resultados.
-- Atencion al cliente con contexto largo: la ventana de 262.144 tokens permite mantener historiales de conversacion muy extensos o adjuntar base de conocimiento en el propio contexto, aunque solo cubre ingles y chino.
-- Extraccion de informacion de capturas de pantalla o documentos escaneados: la entrada multimodal permite enviar imagenes junto con instrucciones textuales para transcribir o estructurar datos.
-- Razonamiento asistido en investigacion: el modo de razonamiento con etiquetas think facilita obtener cadenas de razonamiento auditables en tareas de analisis, aunque requiere validacion por el riesgo de alucinacion.
-- Prototipado de pipelines multimodales en transformers: al usar `AutoModelForImageTextToText` y `AutoProcessor`, se puede integrar rapidamente en experimentos con `device_map="auto"`.
+- Ingeniería de software asistida: el modelo puede resolver tareas de reparación y generación de repositorios (evaluado en NL2Repo y SWE-bench Pro) integrándose en pipelines de CI/CD para proponer parches y validar cambios con contexto de 256K tokens.
+- Operación de terminal y automatización de sistemas: con soporte de tool calling multi-paso, puede ejecutar secuencias de comandos, diagnosticar fallos y encadenar acciones sobre entornos de shell (Terminal-Bench 2.1, AutomationBench).
+- Investigación financiera automatizada: análisis de documentos y datos financieros con razonamiento multi-paso y contexto largo, adecuado para informes y extracción de métricas (FrontierFinance).
+- Análisis de datos biológicos: resolución de preguntas y tareas de análisis sobre datos biomédicos (BioMysteryBench), con capacidad de razonar sobre resultados experimentales.
+- Flujos de oficina y workspace: automatización de tareas documentales y hojas de cálculo con comprensión de imagen y texto (Workspace-Bench / Lite, OfficeQA-Pro V2).
+- Agentes de atención al cliente multi-turno: gestión de conversaciones largas gracias a la ventana de 262K tokens y al razonamiento estructurado con etiquetas think.
+- Asistente multimodal de documentación técnica: extracción de información de capturas, diagramas y texto combinados en tareas de soporte o auditoría.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Resultado |
+|---|---|
+| GDPval-AA v2 | 1602 Elo (mejor entre modelos abiertos <400B) |
+| NL2Repo | 50,01% (mejor entre modelos abiertos <400B) |
+| SWE Atlas QnA | 58,06% (mejor entre modelos abiertos <400B) |
+| FrontierFinance | 59,02% (mejor entre modelos abiertos <400B) |
+| SkillsBench | 51,82% (mejor entre modelos abiertos <400B) |
+| BioMysteryBench | 62,20% (mejor entre modelos abiertos <400B) |
+| Terminal-Bench 2.1 | 83,15% (segundo puesto) |
+| AutomationBench | 50,08% (segundo puesto) |
+| OfficeQA-Pro V2 (OOD) | +10,00 pts sobre la base |
+| SWE-bench Pro (OOD) | +5,50 pts sobre la base |
+| HLE w/ Tools (OOD) | +4,70 pts sobre la base |
+| ALE pass rate (OOD) | 21,50% (desde 17,14%) |
+
+No se han publicado en la información disponible resultados de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 54,7 GB solo para pesos, mas memoria para el codificador de vision, cache KV y activaciones; en la practica se recomienda un margen adicional significativo, especialmente con contexto de 262.144 tokens.
-- La model card sugiere servir con vLLM usando `--tensor-parallel-size 2`, lo que implica al menos dos GPU de clase servidor (por ejemplo, A100 80 GB o H100) para repartir los pesos en bfloat16.
-- No cabe en GPU de consumo convencionales en bfloat16; seria necesario cuantizar, pero no se documentan formatos de cuantizacion oficiales (GGUF, AWQ, GPTQ) en la informacion disponible.
-- Opciones de despliegue documentadas: vLLM (con `--reasoning-parser qwen3`, `--enable-auto-tool-choice` y `--tool-call-parser qwen3_coder`) y transformers con `AutoModelForImageTextToText`.
-- No se documentan opciones para llama.cpp, Ollama o TGI, ni datos de latencia o throughput.
-- La cache KV para 262.144 tokens puede ser muy costosa en memoria; no se especifican tecnicas de atencion eficiente mas alla de la atencion lineal hibrida.
+- VRAM estimada en BF16: aproximadamente 54,7 GB de pesos, por lo que requiere al menos 2 GPUs de 40 GB o una de 80 GB para inferencia cómoda.
+- Con cuantización MXFP4 (W4A8): memoria de pesos reducida a 17,23 GiB por GPU, lo que permite inferencia en una sola GPU de 24 GB.
+- GPUs recomendadas: A100 80 GB, H100 80 GB para BF16; RTX 4090 (24 GB) viable con MXFP4.
+- Despliegue: vLLM con soporte W4A8 para MXFP4; el framework de entrenamiento es Megatron-LM con FP8. No se mencionan llama.cpp, Ollama ni TGI.
+- Throughput MXFP4 en dos GPUs: 5.302 tokens/s frente a 1.678 tokens/s en BF16 (3,16×); TTFT P95 reducido un 75,4%.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ZGCM-1.5-27B | 27,4 mil millones | 262.144 | texto e imagen | Apache-2.0 | Hugging Face (zgcagi) |
-| Alternativas de la familia Qwen3 (referencia por arquitectura) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Otros modelos multimodales de ~27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| ZGCM-1.5-27B | 27,36B | 262K | Apache 2.0 | Multimodal, agéntico, tool calling |
+| Qwen3.8-27B (base) | 27B aprox. | no disponible | no disponible | Modelo base del post-entrenamiento |
+| Alternativas <400B open-weight | no disponible | no disponible | no disponible | ZGCM-1.5 supera a la base en 16 settings; mejor en GDPval-AA v2, NL2Repo, SWE Atlas QnA, FrontierFinance, SkillsBench y BioMysteryBench |
 
-No se dispone de datos verificables de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
+No se dispone en la información proporcionada de datos concretos de otros modelos comparables (nombres, parámetros, contexto y licencia) para completar una comparativa detallada.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy limitada: la model card no detalla dataset de entrenamiento, proceso de alineacion ni evaluaciones, lo que dificulta validar su calidad.
-- Sin resultados de benchmarks publicados; no se puede confirmar su rendimiento frente a modelos establecidos.
-- Idiomas soportados unicamente ingles y chino; no se declara soporte de castellano.
-- Riesgo de alucinacion inherente a los modelos generativos, agravado por la ausencia de evaluaciones publicas.
-- El modo de razonamiento con etiquetas think puede producir cadenas de razonamiento que no reflejen el proceso real ni garanticen correccion.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene revisar el archivo LICENSE del repositorio.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide su comportamiento.
-- El contexto de 262.144 tokens implica un coste de memoria elevado; sin cuantizacion documentada, el despliegue en produccion requiere hardware de clase servidor.
-- El identificador de arquitectura `qwen3_5` sugiere dependencia de una version especifica de transformers; verificar compatibilidad de la libreria antes de desplegar.
+- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
+- Riesgo de alucinación inherente a modelos generativos, especialmente en tareas de razonamiento financiero o biomédico.
+- El estudio se centra en los límites del benchmaxxing: las mejoras en benchmarks pueden no traducirse íntegramente en utilidad real; el propio equipo documenta esta cautela.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento (dataset ZGCM-1.5-Data).
+- Contexto de 262K tokens: el rendimiento puede degradarse en los extremos de la ventana; no se publican curvas de degradación.
+- No se documentan sesgos específicos ni evaluaciones de seguridad en la información disponible.
+- El soporte de cuantización se limita a MXFP4 y FP8; no hay pesos GGUF publicados para despliegue en CPU o llama.cpp.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zgcagi/ZGCM-1.5-27B
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Documentacion de vLLM: no disponible en la informacion proporcionada
-- Paper o blog tecnico del modelo: no disponible
-- Repositorio de codigo o demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/zgcagi/ZGCM-1.5-27B
+- Dataset: https://huggingface.co/datasets/zgcagi/ZGCM-1.5-Data
+- Tech report (arXiv): https://arxiv.org/abs/2612.09708
+- Project page: https://zgcagi.github.io/ZGCM-1.5/
+- Vídeo de introducción: https://zgcagi.github.io/ZGCM-1.5/#video
+- Póster: https://zgcagi.github.io/ZGCM-1.5/poster/
+- Código de entrenamiento: https://github.com/zgcagi/ZGCM-1.5
+- Discusiones: https://huggingface.co/zgcagi/ZGCM-1.5-27B/discussions

@@ -5,7 +5,7 @@
   "author": "johnlockejrr",
   "url": "https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-MLfix-v3.1-Swiftfly2-Basalt",
   "created_at": "2026-12-08T16:28:41.000Z",
-  "updated_at": "2026-12-08T16:30:24.000Z",
+  "updated_at": "2026-12-08T17:48:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -78,8 +78,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "johnlockejrr/Qwen4-35B-A3B-MLfix-Swiftfly2-Basalt",
+  "renamed_at": "2026-12-09T08:26:07.785Z",
   "benchmarks": [],
   "sources": []
 }

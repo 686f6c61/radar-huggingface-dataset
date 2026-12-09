@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Heretic es un ajuste fino (finetune) del modelo de difusion Qwen/Qwen-Image-2.1, publicado por el usuario makisekurisu-jp en Hugging Face. Se distribuye como un unico archivo de difusion (diffusion-single-file) pensado para su uso directo en ComfyUI, lo que simplifica su integracion en flujos de trabajo de generacion de imagenes sin necesidad de cargar multiples componentes por separado.
+Qwen-Image-2.1-Heretic es un ajuste fino (finetune) del modelo de difusion Qwen-Image-2.1 de Alibaba Qwen, publicado por el usuario makisekurisu-jp en Hugging Face. Se distribuye como un unico archivo de difusion (diffusion-single-file) empaquetado para su uso directo en ComfyUI, lo que simplifica su integracion en flujos de trabajo de generacion de imagenes sin necesidad de cargar el pipeline completo del modelo original.
 
-El modelo hereda la arquitectura y capacidades del Qwen-Image-2.1 original, un modelo de difusion para generacion de imagenes de Qwen. El sufijo "Heretic" hace referencia a la linea de ajustes finos orientados a reducir el alineamiento y las restricciones de seguridad del modelo base, siguiendo una convencion de nombres ya extendida en la comunidad (existen variantes Heretic de otros modelos citadas en la propia model card). El repositorio ocupa 86,1 GB, lo que refleja que contiene pesos en precision alta, probablemente en formato de un solo archivo para ComfyUI.
+La caracteristica distintiva del modelo es su orientacion "heretic": el autor lo presenta junto a un ecosistema de codificadores de texto y potenciadores de prompt sin censura (uncensored), lo que sugiere que el ajuste busca reducir los filtros de contenido del modelo base. El repositorio incluye referencias a codificadores de texto alternativos como Qwen3-VL-4b-Heretic-ComfyUI y variantes int8 de codificadores de texto, pensados para sustituir los componentes originales del pipeline.
 
-La relevancia del modelo es fundamentalmente practica: ofrece a los usuarios de ComfyUI una version del modelo base lista para usar con un unico archivo y con un comportamiento menos restrictivo. No obstante, la informacion publicada por el autor es muy escasa: no se detallan datos de entrenamiento, benchmarks ni caracteristicas tecnicas especificas del ajuste, y la model card se limita a una lista de enlaces a recursos relacionados.
+El modelo acumula mas de 17.000 descargas y un tamano de repositorio de 86,1 GB, coherente con pesos de difusion de gran tamano. La licencia es qwen-research, heredada del modelo base, lo que impone restricciones relevantes para uso comercial. No se dispone de informacion publica sobre arquitectura interna, numero de parametros ni datos de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (hereda la de Qwen/Qwen-Image-2.1); detalles no disponibles |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (no aplica a generacion de imagenes) |
-| Tipos de cuantizacion | No disponible; el repo contiene pesos de 86,1 GB en un unico archivo (diffusion-single-file) |
-| Idiomas soportados | No disponible |
-| Licencia | qwen-research (licencia "other" con nombre qwen-research) |
-| Formato de pesos | Diffusion single-file para ComfyUI (no se especifica safetensors/GGUF) |
+| Arquitectura | difusion (modelo de imagen), single-file para ComfyUI |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de generacion de imagen) |
+| Tipos de cuantizacion | no disponible (el ecosistema referenciado incluye variantes int8 de codificadores de texto) |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (other) |
+| Formato de pesos | diffusion-single-file (compatible con ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del modelo de difusion Qwen/Qwen-Image-2.1. La arquitectura concreta (tipo de backbone, mecanismo de atencion, variante de difusion) no se detalla en la informacion disponible, por lo que solo puede afirmarse que se trata de un modelo de difusion para generacion de imagenes condicionada por texto.
+No se dispone de informacion detallada sobre la arquitectura interna en la model card proporcionada. El modelo se distribuye como un unico archivo de difusion para ComfyUI, lo que implica que los pesos estan empaquetados en un formato listo para cargar en el nodo de difusion de dicho entorno, sin separar componentes como el VAE o el codificador de texto. El modelo base es Qwen/Qwen-Image-2.1, un modelo de generacion de imagenes de la familia Qwen, del que no se detallan en la informacion disponible ni el numero de parametros ni el esquema de entrenamiento.
 
-Respecto al entrenamiento, no se ha publicado informacion sobre el dataset utilizado, el numero de pasos o tokens de entrenamiento, ni la metodologia del ajuste (si se empleo RLHF, DPO, LoRA u otra tecnica). La model card no incluye ninguna descripcion del proceso de entrenamiento ni de las innovaciones tecnicas del ajuste "Heretic". Tampoco se especifica si el ajuste modifica el text encoder o solo el UNet/diT, aunque los enlaces de la model card a variantes como "Qwen-Image-2.1-Text-Encoder-Heretic-int8-convrot" sugieren que en la comunidad existen tambien text encoders ajustados de forma independiente.
+El ajuste "Heretic" sugiere un proceso de fine-tuning orientado a eliminar o atenuar los mecanismos de rechazo y filtrado del modelo original, probablemente mediante entrenamiento adicional con datos que el modelo base rechazaria. El autor referencia codificadores de texto alternativos sin censura y potenciadores de prompt, lo que indica que el flujo completo recomendado sustituye el codificador de texto original por variantes afinadas para evitar filtros. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales (text-to-image), heredada del modelo base Qwen-Image-2.1.
-- Integracion directa en ComfyUI como archivo de difusion unico.
-- Comportamiento menos restrictivo que el modelo base, segun la convencion de la linea "Heretic".
-- No se dispone de informacion sobre soporte de image-to-image, inpainting, controlnet u otras modalidades.
-- No se dispone de informacion sobre capacidades multilingues en los prompts.
-- No se dispone de informacion sobre tool calling, agentes o razonamiento multi-paso (no aplica a un modelo de difusion).
+- Generacion de imagenes a partir de descripciones textuales (text-to-image) mediante el pipeline de difusion de Qwen-Image-2.1.
+- Integracion directa en ComfyUI como archivo unico de difusion, con flujos de trabajo basados en nodos.
+- Compatibilidad con codificadores de texto alternativos sin censura (Qwen3-VL-4b-Heretic-ComfyUI, variantes int8) para ampliar el rango de prompts aceptados.
+- Soporte de potenciacion de prompt mediante plantillas y herramientas externas referenciadas por el autor (prompt_rewrite de QwenLM y MOSS-Image prompt enhancer).
+- Orientacion a la reduccion de filtros de contenido, lo que permite generar imagenes para prompts que el modelo base rechazaria.
+- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues explicitas.
 
 ## Casos de uso
 
-- Generacion de ilustraciones conceptuales: el modelo puede producir imagenes a partir de prompts descriptivos dentro de ComfyUI, lo que resulta util para prototipado rapido de ideas visuales en estudios de diseno.
-- Creacion de arte digital y contenido creativo: al ser un finetune con menor alineamiento, puede emplearse para explorar estilos y tematicas que el modelo base rechazaria, siempre que el uso cumpla la licencia qwen-research.
-- Flujos de trabajo por lotes en ComfyUI: al distribuirse como un unico archivo, se integra facilmente en pipelines automatizados de generacion de imagenes por lotes para catalogos o materiales graficos.
-- Prototipado de assets para videojuegos: generacion de conceptos de personajes, entornos y objetos que luego se refinan manualmente por artistas.
-- Investigacion sobre alineamiento y seguridad en modelos generativos: permite estudiar el comportamiento de un modelo de difusion con restricciones reducidas en entornos controlados de investigacion.
-- Experimentacion con el modelo base: sirve como punto de partida para nuevos ajustes finos o para comparar el efecto de la variante Heretic frente al Qwen-Image-2.1 original.
+- Generacion de ilustracion conceptual en estudios creativos: el modelo puede producir imagenes a partir de descripciones detalladas dentro de ComfyUI, integrándose en flujos de trabajo donde se encadenan nodos de preprocesado y postprocesado.
+- Prototipado visual para videojuegos y narrativa: permite generar arte conceptual de personajes y escenarios con prompts que el modelo base filtraria, util para explorar direcciones artisticas sin restricciones tematicas.
+- Creacion de contenido editorial y editorial de ficcion: adecuado para portadas, ilustraciones de relatos y material grafico donde se requiere representar escenas adultas o controvertidas que otros modelos rechazan.
+- Investigacion sobre seguridad y alineacion de modelos generativos: sirve como caso de estudio de un modelo deliberadamente descensurado para analizar como se comportan los filtros y que riesgos introduce su eliminacion.
+- Automatizacion de pipelines de generacion por lotes en ComfyUI: al ser un archivo unico, se puede cargar en servidores con GPU y generar grandes volumenes de imagenes mediante la API de ComfyUI.
+- Experimentacion con codificadores de texto alternativos: el ecosistema de variantes heretic e int8 permite comparar como cambia la fidelidad al prompt al sustituir el codificador original por versiones sin censura.
 
 ## Benchmarks y rendimiento
 
@@ -51,41 +51,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 86,1 GB, por lo que el archivo completo no cabe en GPUs de consumo con menos de ese espacio de VRAM; se requiere carga por partes o cuantizacion posterior.
-- Para inferencia en precision completa se necesitan GPUs de数据中心 como A100 (80 GB) o H100 (80 GB), y aun asi puede requerir offloading a CPU o memoria del sistema.
-- En GPUs de consumo (RTX 4090 de 24 GB, RTX 3090 de 24 GB) seria necesario cuantizar los pesos o usar tecnicas de offloading, aunque no se documentan cuantizaciones oficiales para este repositorio.
-- Despliegue previsto en ComfyUI (formato diffusion-single-file); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo de difusion de este tipo.
-- No se dispone de datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 86,1 GB, lo que sugiere que los pesos en precision original requieren una GPU con al menos 80 GB (A100/H100) o el uso de cuantizaciones y offloading.
+- GPU recomendadas: A100 80 GB o H100 para carga completa; en consumer, RTX 4090 (24 GB) solo con cuantizacion agresiva y offloading a RAM, con latencia elevada.
+- No se dispone de datos confirmados sobre si cabe en GPU de consumo sin cuantizar.
+- Opciones de despliegue: ComfyUI (formato nativo del archivo), con posibilidad de usar la API de ComfyUI para automatizacion. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen-Image-2.1-Heretic | No disponible | No aplica | No disponible | qwen-research | Hugging Face (86,1 GB) |
-| Qwen/Qwen-Image-2.1 (base) | No disponible | No aplica | No disponible | qwen-research | Hugging Face |
-| Otras variantes Heretic citadas (Qwen3-VL-4b-Heretic-ComfyUI, LTX-2.5-Gemma4-12B-heretic) | Variable segun modelo | No aplica | No disponible | No disponible | Hugging Face |
+| Qwen-Image-2.1-Heretic | no disponible | no aplica | qwen-research | Hugging Face, single-file ComfyUI | Finetune descensurado del base |
+| Qwen-Image-2.1 (base) | no disponible | no aplica | qwen-research | Hugging Face | Modelo original con filtros de contenido |
+| MOSS-Image | no disponible | no aplica | no disponible | GitHub (OpenMOSS) | Referenciado por el autor para potenciacion de prompt |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La informacion publicada por el autor es minima: no hay model card descriptiva, benchmarks ni detalles de entrenamiento, lo que dificulta evaluar su calidad frente al modelo base.
-- Al ser un ajuste "Heretic" orientado a reducir el alineamiento, puede generar contenido que el modelo base rechazaria; el usuario es responsable del uso que haga de esa capacidad.
-- Riesgo de alucinacion visual y de artefactos propios de los modelos de difusion; no se documenta la tasa de fallos.
-- La licencia qwen-research puede imponer restricciones al uso comercial; es necesario revisar el texto completo de la licencia en el enlace del modelo base antes de cualquier despliegue en produccion.
-- No se especifican sesgos conocidos ni limitaciones de idioma, pero al no documentarse el dataset de ajuste no puede descartarse la herencia de sesgos del modelo base.
-- El tamano del repositorio (86,1 GB) y la ausencia de cuantizaciones oficiales limitan su uso en hardware de consumo sin trabajo adicional.
-- No se garantiza compatibilidad con todas las versiones de ComfyUI ni con otros entornos de inferencia.
+- La licencia qwen-research impone restricciones: no se garantiza el uso comercial libre y es necesario revisar los terminos del modelo base antes de desplegarlo en produccion.
+- El ajuste "Heretic" elimina o reduce los filtros de contenido, lo que implica riesgos legales y eticos segun la jurisdiccion y el uso previsto (contenido adulto, violento o difamatorio).
+- Riesgo de alucinacion visual y de baja fidelidad al prompt, especialmente con codificadores de texto alternativos no validados oficialmente.
+- No se dispone de informacion sobre sesgos demograficos ni sobre la composicion del dataset de ajuste.
+- El modelo es un finetune no oficial: no cuenta con el respaldo de Qwen y puede presentar degradaciones respecto al base en calidad de imagen.
+- El formato single-file para ComfyUI limita la portabilidad a otros entornos de inferencia.
+- No se dispone de informacion sobre idiomas soportados ni sobre el comportamiento con prompts en castellano.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/makisekurisu-jp/Qwen-Image-2.1-Heretic
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE
-- Prompts de reescritura (Qwen-Image-2.1): https://github.com/QwenLM/Qwen-Image-2.1/tree/main/prompt_rewrite/prompts
-- Prompt enhancer de MOSS-Image: https://github.com/OpenMOSS/MOSS-Image/tree/main/skills/moss-image-prompt-enhancer
-- Qwen3-VL-4b-Heretic-ComfyUI: https://huggingface.co/DreamFast/Qwen3-VL-4b-Heretic-ComfyUI
-- Text encoder Heretic int8 para Qwen-Image-2.1: https://huggingface.co/pottokao/Qwen-Image-2.1-Text-Encoder-Heretic-int8-convrot
-- PE Heretic INT8 ConvRot para Qwen-Image-2.1: https://huggingface.co/Adahm/PE-Heretic-INT8-ConvRot-for-Qwen-Image-2.1
-- Qwen3.5 9B ultra uncensored heretic int8 convrot: https://huggingface.co/mdevoz/qwen3.5_9b_ultra_uncensored_heretic_int8_convrot
-- LTX-2.5-Gemma4-12B-heretic-int8-convrot: https://huggingface.co/diverofdark/LTX-2.5-Gemma4-12B-heretic-int8-convrot
+- Plantillas de prompt de QwenLM: https://github.com/QwenLM/Qwen-Image-2.1/tree/main/prompt_rewrite/prompts
+- Potenciador de prompt MOSS-Image: https://github.com/OpenMOSS/MOSS-Image/tree/main/skills/moss-image-prompt-enhancer
+- Codificador de texto heretic: https://huggingface.co/DreamFast/Qwen3-VL-4b-Heretic-ComfyUI
+- Codificador de texto int8 heretic: https://huggingface.co/pottokao/Qwen-Image-2.1-Text-Encoder-Heretic-int8-convrot
+- Potenciador de prompt int8: https://huggingface.co/Adahm/PE-Heretic-INT8-ConvRot-for-Qwen-Image-2.1
+- Codificador de texto alternativo: https://huggingface.co/mdevoz/qwen3.5_9b_ultra_uncensored_heretic_int8_convrot
+- Modelo relacionado: https://huggingface.co/diverofdark/LTX-2.5-Gemma4-12B-heretic-int8-convrot

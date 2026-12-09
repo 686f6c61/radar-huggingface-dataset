@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Kolokwa G2P es un modelo de conversión grafema-a-fonema (G2P) especializado en inglés liberiano y kolokwa, la lengua criolla de base inglesa hablada en Liberia. Lo desarrolla michsethowusu y se publica bajo licencia MIT. El modelo resuelve un problema concreto: los sistemas TTS y de reconocimiento fonético entrenados con inglés estándar producen transcripciones IPA incorrectas para las variedades lingüísticas de Liberia, que presentan reducción de líquidas en coda, monoptongación y fonología específica de palabras funcionales.
+El modelo `kolokwa-g2p` es un sistema de conversión grafema-a-fonema (G2P, Grapheme-to-Phoneme) desarrollado por el autor michsethowusu para inglés liberiano y kolokwa, una variedad criolla del inglés hablada en Liberia. Se trata de un transformer "forward" no autorregresivo, construido sobre la arquitectura DeepPhonemizer a través de la librería `arcosoph/phonemize`, que transforma texto ortográfico en transcripción fonética IPA. Con unos 59 MB de pesos, está diseñado para ser ligero y rápido, con velocidades declaradas de aproximadamente 98.000 palabras por segundo en GPU y 25.000 en CPU.
 
-Técnicamente es un transformer forward no autorregresivo de 6 capas, con dimensión oculta de 512, dimensión feed-forward de 1024 y 4 cabezas de atención. Ocupa aproximadamente 59 MB y sigue la arquitectura DeepPhonemizer implementada en la librería `arcosoph/phonemize`. Su velocidad de inferencia declarada es de unas 98.000 palabras por segundo en GPU y 25.000 en CPU, lo que lo hace apto para preprocesado fonético a gran escala en pipelines de síntesis de voz.
+El modelo no es un generador de texto ni un TTS completo, sino un componente fonetizador pensado para integrarse como etapa previa en pipelines de síntesis de voz (TTS), reconocimiento de voz (ASR) o sistemas de pronunciación. Su relevancia radica en cubrir una variedad lingüística de bajos recursos (kolokwa, código `kqr`) para la que no existen herramientas G2P específicas en ecosistemas como eSpeak o modelos generalistas de inglés estándar.
 
-Su relevancia actual radica en la escasez de recursos fonéticos para variedades africanas del inglés. El modelo se entrenó sobre 13.353 entradas de un léxico de pronunciación liberiano, extraídas de 58.897 enunciados de habla kolokwa alineados, y se integra en el proyecto de corpus de habla inglés-liberiano del mismo autor.
+Se entrenó exclusivamente sobre el dataset `michsethowusu/kolokwa-text-ipa-jw`, que contiene 58.897 enunciados alineados con audio, de los cuales se extrajeron 12.161 pares palabra-fonema mediante alineamiento dinámico monótono. Forma parte de la iniciativa Liberia Speech & Kolokwa Corpus del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer forward no autorregresivo (DeepPhonemizer), 6 capas |
-| Parametros totales | no disponible (tamano del modelo ~59 MB) |
+| Arquitectura | Forward Transformer no autorregresivo (DeepPhonemizer) |
+| Parametros totales | no disponible (checkpoint de ~59 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en `best_model.pt`) |
-| Idiomas soportados | en (inglés liberiano), kqr (kolokwa); código interno `en_lr` |
+| Longitud de contexto | no disponible (modelo a nivel de palabra/grafema) |
+| Tipos de cuantizacion | no disponible (se distribuye en `best_model.pt` en FP32) |
+| Idiomas soportados | en (inglés liberiano), kqr (kolokwa), lir (liberian english) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch checkpoint (`.pt`) |
+| Formato de pesos | PyTorch (`best_model.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer forward de 6 capas con `d_model` de 512, `d_fft` de 1024 y 4 cabezas de atención, implementado sobre la arquitectura DeepPhonemizer de la librería `arcosoph/phonemize`. Al ser no autorregresivo, predice la secuencia completa de fonemas en una sola pasada, lo que explica su alto throughput (98.000 palabras/s en GPU, 25.000 en CPU) frente a alternativas autorregresivas.
+Se trata de un Forward Transformer no autorregresivo con 6 capas, dimensión oculta (`d_model`) de 512, dimensión de feed-forward (`d_fft`) de 1024 y 4 cabezas de atención. Esta configuración sigue el diseño de DeepPhonemizer, orientado a la predicción directa de secuencias de fonemas alineadas monótonamente con la secuencia de grafemas, lo que permite inferencia en paralelo y alta velocidad. El modelo incorpora un diccionario de pronunciación integrado (`lexicon.tsv`) con 12.161 pares palabra-fonema seleccionados por moda empírica de frecuencia.
 
-El entrenamiento se realizó sobre 13.353 entradas de léxico de pronunciación liberiano filtradas por ruido, extraídas de 58.897 enunciados de habla kolokwa alineados del corpus `michsethowusu/liberian-english-speech`. No se especifica en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (poco probables en un modelo G2P). La innovación principal es la captura de patrones fonológicos auténticos del inglés liberiano: reducción de líquidas en coda (*water* → `[wɔt]`), monoptongación (*cold* → `[ko]`, *dey* → `[de]`) y fonología específica de palabras funcionales (*people* → `[pəl]`).
+El entrenamiento se realizó sobre un léxico extraído mediante alineamiento dinámico monótono paralelo a partir de los 58.897 enunciados del dataset `kolokwa-text-ipa-jw`. No se menciona en la información disponible el uso de RLHF, DPO ni datos adicionales fuera de ese corpus. El repositorio incluye scripts reproducibles (`prepare_data.py`, `train.py`, `train_kolokwa_jw_g2p.py`) para reentrenar el modelo desde cero.
 
 ## Capacidades
 
-- Conversión grafema-a-fonema (G2P) a IPA para inglés liberiano y kolokwa.
-- Fonemización rápida no autorregresiva, apta para procesado por lotes a gran escala.
-- Captura de rasgos fonológicos dialectales: reducción de líquidas en coda, monoptongación, nasalización vocálica y reducción de palabras funcionales.
-- Integración directa con pipelines TTS mediante la librería `phonemize`.
-- Soporte de dos códigos de idioma: `en` y `kqr` (uso interno `en_lr`).
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento; es un componente fonético especializado.
+- Conversión grafema-a-fonema (G2P) a transcripción IPA para inglés liberiano y kolokwa.
+- Fonemización a nivel de palabra con soporte para diacríticos (nasalización, aspiración, vibrantes róticas).
+- Manejo de léxico de pronunciación integrado para palabras conocidas.
+- Inferencia por lotes de alta velocidad (decenas de miles de palabras por segundo).
+- Integración como componente en pipelines de TTS y ASR.
+- Uso mediante API Python (`phonemize.Phonemizer`) y CLI (`inference.py`).
+- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Síntesis de voz (TTS) para inglés liberiano: el modelo genera la secuencia IPA que alimenta un sintetizador acústico, permitiendo voces TTS con pronunciación auténtica de Liberia en lugar de inglés estándar.
-- Síntesis de voz en kolokwa: aplicación directa en asistentes de voz y lectores de pantalla para hablantes de la lengua criolla, un nicho sin cobertura en modelos G2P genéricos.
-- Preprocesado de corpus de habla: fonemización masiva de transcripciones para alinear audio y texto en la construcción de corpus de habla liberiana, aprovechando su throughput de decenas de miles de palabras por segundo.
-- Sistemas de pronunciación asistida: herramientas de aprendizaje de idiomas o diccionarios de pronunciación que muestren la transcripción IPA real de palabras kolokwa.
-- Investigación lingüística: análisis fonológico de variedades del inglés africano, comparación de patrones de reducción y monoptongación a partir de transcripciones sistemáticas.
-- Evaluación de reconocimiento de voz: generación de transcripciones fonéticas de referencia para medir la precisión de sistemas ASR entrenados en inglés estándar sobre habla liberiana.
+- Síntesis de voz (TTS) para inglés liberiano y kolokwa: el modelo actúa como etapa de fonemización previa a un sintetizador acústico, convirtiendo texto en IPA que el TTS consume para generar audio con pronunciación local.
+- Sistemas de pronunciación asistida: aplicaciones educativas que muestran la transcripción IPA de palabras o frases kolokwa, útil para aprendices y lingüistas.
+- ASR con léxico fonético: generar léxicos de pronunciación para decodificadores de reconocimiento de voz en inglés liberiano, mejorando la cobertura de variantes locales.
+- Investigación lingüística y documentación: transcripción fonética automatizada de corpus orales o textos escritos en kolokwa para estudios de fonología.
+- Localización de asistentes de voz: adaptar asistentes comerciales (basados en inglés estándar) a la pronunciación liberiana mediante un paso G2P específico.
+- Preprocesamiento en pipelines de datos de voz: normalizar y fonemizar grandes volúmenes de texto para alinear con audio en la construcción de datasets de TTS/ASR.
+- Herramientas de accesibilidad: lectura en voz alta con pronunciación regionalizada para usuarios de Liberia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente declara métricas de velocidad de inferencia (unas 98.000 palabras/s en GPU y 25.000 en CPU) y ejemplos cualitativos de salida, sin valores de error de fonema (PER) ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara velocidades de inferencia aproximadas (~98.000 palabras/s en GPU, ~25.000 palabras/s en CPU) y ejemplos cualitativos de salida IPA, sin métricas como PER (Phoneme Error Rate) ni comparaciones cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa unos 59 MB y la arquitectura es de 6 capas con `d_model` 512.
-- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM es suficiente; no requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada moderna puede ejecutarlo.
-- Cabe en cualquier GPU de consumo e incluso en CPU: la model card declara 25.000 palabras/s en CPU.
-- Opciones de despliegue: librería `phonemize` (`Phonemizer.from_checkpoint`) con pesos descargados vía `huggingface_hub`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: ~98.000 palabras/s en GPU y ~25.000 palabras/s en CPU según el autor.
+- VRAM estimada: mínima; el checkpoint ocupa ~59 MB, por lo que cabe holgadamente en cualquier GPU consumer (incluso integradas) y en CPU.
+- GPU recomendadas: cualquiera; no requiere GPU dedicada. Una RTX 4090 o A100 solo aportan ventaja en throughput masivo.
+- Cabe en GPU consumer: sí, en todas (GTX 1050, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: librería `phonemize` (Python), CLI `inference.py`, integración en pipelines TTS/ASR personalizados. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
+- Latencia y throughput: ~98.000 palabras/s en GPU y ~25.000 palabras/s en CPU según la model card.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Idiomas | Tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kolokwa G2P | G2P transformer forward (DeepPhonemizer) | en (liberiano), kqr | ~59 MB | MIT | Hugging Face |
-| DeepPhonemizer (genérico) | G2P transformer (referencia de arquitectura) | múltiples | variable | MIT | GitHub |
-| eSpeak NG | G2P basado en reglas | múltiples | ~MB | GPL | Repositorio público |
-| G2P genéricos de inglés estándar | G2P neuronal o basado en reglas | en estándar | variable | variable | Hugging Face / repositorios |
+| kolokwa-g2p | G2P Forward Transformer | en (liberiano), kqr | ~59 MB | MIT | Hugging Face |
+| DeepPhonemizer (base) | G2P Forward Transformer | multilingüe (según entrenamiento) | variable | MIT | GitHub |
+| eSpeak NG | G2P basado en reglas | >100 idiomas (sin kolokwa específico) | ~10 MB | GPLv3 | Repositorio público |
+| ByT5 G2P (modelos G2P multilingües) | seq2seq | multilingüe | cientos de MB | Apache 2.0 / MIT | Hugging Face |
 
-No se dispone de comparaciones cuantitativas de rendimiento (PER) entre estos modelos en la información proporcionada; la comparativa se limita a características estructurales y de licencia.
+No se dispone de comparaciones cuantitativas de rendimiento (PER) entre estos sistemas en la información proporcionada; la comparativa es cualitativa y basada en características públicas conocidas.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en G2P: no genera texto, no razona y no responde a instrucciones; no debe evaluarse como un LLM.
-- Cobertura limitada a inglés liberiano y kolokwa; su uso sobre otras variedades del inglés producirá transcripciones fonéticas inexactas.
-- Entrenado sobre 13.353 entradas de léxico: el vocabulario fuera de ese léxico puede fonemizarse de forma inconsistente.
-- Riesgo de error en palabras poco frecuentes, nombres propios y préstamos léxicos no representados en el corpus.
-- No se documentan sesgos demográficos ni geográficos dentro de Liberia; la variabilidad dialectal interna puede no estar cubierta.
-- Licencia MIT: permite uso comercial sin restricciones, pero no se ofrece garantía alguna sobre la precisión fonética en producción.
-- Los pesos se distribuyen en formato PyTorch (`.pt`), lo que requiere la librería `phonemize` para su carga; no hay conversión a GGUF ni a otros formatos.
-- No se documenta la longitud máxima de secuencia de entrada; textos muy largos podrían requerir segmentación previa.
+- Modelo especializado exclusivamente en G2P; no genera texto, audio ni realiza razonamiento.
+- Cobertura limitada al léxico de 12.161 entradas y a las variedades inglés liberiano y kolokwa; el rendimiento fuera de dominio (palabras OOV, otros dialectos) no está documentado.
+- Riesgo de pronunciaciones incorrectas en palabras no vistas o préstamos, al depender de un léxico finito más el transformer.
+- No se han publicado métricas objetivas (PER, WER fonético) que permitan evaluar su precisión real.
+- Sesgos derivados del corpus de entrenamiento (58.897 enunciados de una única fuente), lo que puede infrarepresentar variantes regionales o sociolectos.
+- Licencia MIT permite uso comercial, pero conviene verificar las condiciones del dataset de origen (`kolokwa-text-ipa-jw`) antes de redistribuir derivados.
+- La fecha de creación indicada (2026-11-20) resulta anómala y podría reflejar un error de metadatos; verificar antes de citar.
+- No apto para producción crítica sin validación previa en el dominio objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/michsethowusu/kolokwa-g2p
-- Dataset de texto-IPA kolokwa: https://huggingface.co/datasets/michsethowusu/kolokwa-text-ipa
-- Corpus de habla inglés-liberiano: https://huggingface.co/datasets/michsethowusu/liberian-english-speech
+- Dataset de entrenamiento: https://huggingface.co/datasets/michsethowusu/kolokwa-text-ipa-jw
+- Corpus de voz liberiano: https://huggingface.co/datasets/michsethowusu/liberian-english-speech
 - Librería `arcosoph/phonemize`: https://github.com/arcosoph/phonemize

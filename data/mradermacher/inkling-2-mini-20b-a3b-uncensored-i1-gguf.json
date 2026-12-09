@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Inkling-2-Mini-20B-A3B-Uncensored-i1-GGUF",
+  "slug": "mradermacher-inkling-2-mini-20b-a3b-uncensored-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Inkling-2-Mini-20B-A3B-Uncensored-i1-GGUF",
+  "created_at": "2026-12-09T10:40:18.000Z",
+  "updated_at": "2026-12-09T11:03:06.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 19953319680,
+  "parameters_human": "19.95B",
+  "storage_bytes": 133525974784,
+  "storage_human": "133.5 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

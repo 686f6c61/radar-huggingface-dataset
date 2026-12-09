@@ -2,88 +2,91 @@
 
 ## Resumen
 
-Schauspieler-1B es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario hamzah0asadullah y publicado en Hugging Face bajo licencia Apache 2.0. Está especializado en generación de texto conversacional orientada a roleplay, es decir, la interpretación sostenida de personajes ficticios en diálogos multi-turno. El modelo se entrenó sobre el dataset Gryphe/Sonnet3.5-Charcard-Roleplay, un corpus de fichas de personaje y conversaciones de rol.
+Schauspieler-1B es un ajuste fino (finetune) del modelo Qwen3.5-0.8B orientado exclusivamente a roleplay conversacional. Lo desarrolla hamzah0asadullah, un autor individual que lo entrena sobre el dataset Gryphe/Sonnet3.5-Charcard-Roleplay, un corpus de fichas de personaje y conversaciones de rol. El modelo resuelve el problema de generar diálogo in-character coherente con una ficha de personaje en formato ChatML, una tarea en la que los modelos base pequenos suelen desviarse del personaje o romper el formato.
 
-A pesar de la denominación "1B" en su nombre, el recuento real de parámetros en los pesos safetensors es de 752.393.024 (aproximadamente 0,75 mil millones), coherente con su base Qwen3.5-0.8B. El repositorio ocupa 1,5 GB y el entrenamiento se realizó durante unas 26 horas en tres épocas sobre una GPU de consumo AMD RX 7900 XT, con una precisión media de token en evaluación que pasó de aproximadamente 0,5 a 0,7.
+El interés practico está en su tamano: 752 millones de parámetros reales (a pesar del nombre "1B") que caben en cualquier GPU de consumo con cuantización de 4 bits, y que se pueden servir en local para experimentar con roleplay sin depender de APIs. El entrenamiento se hizo en una única AMD RX 7900 XT durante unas 26 horas y tres épocas, con una longitud de contexto de aproximadamente 10 240 tokens durante el ajuste.
 
-Su relevancia actual radica en demostrar que es posible obtener un modelo de rol funcional con recursos muy limitados (una sola GPU de consumo) partiendo de un modelo base pequeño. Está pensado para despliegues ligeros, prototipado rápido de experiencias conversacionales con personajes y experimentación con formatos ChatML.
+Es relevante ahora porque demuestra que un finetune de rol de bajo coste sobre un modelo base pequeno puede alcanzar una precisión de token razonable en evaluación (de ~0,5 a ~0,7 de accuracy media) y publicarse con licencia Apache 2.0. No obstante, es un modelo de nicho: fuera del roleplay su utilidad es limitada y no se han publicado benchmarks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (familia Qwen3.5, tag `qwen3_5_text`) |
-| Parametros totales | 752.393.024 (según safetensors) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la información proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no documentadas) |
-| Idiomas soportados | Inglés (`en`) según la model card |
+| Parametros totales | 752.393.024 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ~10 240 tokens usados en entrenamiento; contexto nativo del base no disponible |
+| Tipos de cuantizacion | no disponible en la model card (compatible con GGUF por el endpoint koboldcpp; safetensors en FP/BF16 en el repo) |
+| Idiomas soportados | inglés (`en` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 1,5 GB); conversión a GGUF disponible vía el endpoint koboldcpp del autor |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen3.5 etiquetado internamente como `qwen3_5_text`. No se documentan en la información disponible detalles sobre el número de capas, dimensiones ocultas, mecanismo de atención ni innovaciones específicas como atención lineal o decodificación especulativa. El ajuste fino se realizó mediante entrenamiento supervisado (SFT) sobre el dataset Gryphe/Sonnet3.5-Charcard-Roleplay, con tres épocas y una duración aproximada de 26 horas en una AMD RX 7900 XT.
+El modelo es un transformer decoder-only de la familia Qwen3.5 (tag `qwen3_5_text`), tomado como base en su variante de 0.8B y ajustado mediante finetune supervisado. No hay indicios de RLHF ni DPO en la información disponible; el entrenamiento se describe como un finetune estándar sobre el dataset Gryphe/Sonnet3.5-Charcard-Roleplay, que contiene fichas de personaje y conversaciones de rol. Se usó formato ChatML con un estilo de prompt específico (system con ficha de personaje, turnos de assistant y user con acciones entre asteriscos).
 
-No se especifica si se aplicaron técnicas de RLHF, DPO u otras fases de alineación posteriores al SFT, ni el número exacto de tokens de entrenamiento. La métrica reportada por el autor es la precisión media de token en evaluación, que evolucionó de ~0,5 a ~0,7, lo que sugiere una mejora sustancial en la capacidad de predecir el siguiente token dentro del dominio de rol. El formato de chat empleado es ChatML, con etiquetas `<|im_start|>` y `<|im_end|>`, y se recomiendan parámetros de generación copiados del modelo original: `temperature=0.6`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`. El autor advierte que el modo de razonamiento (thinking) "puede o no funcionar".
+El entrenamiento se realizó durante aproximadamente 26 horas en tres épocas sobre una AMD RX 7900 XT, con una longitud de contexto de alrededor de 10 240 tokens. La métrica reportada es la precisión media de token en evaluación, que pasó de ~0,5 a ~0,7. No se detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo técnicas adicionales como decodificación especulativa o atención lineal. El autor menciona que una versión sobre LFM3-1.7B está en desarrollo.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a roleplay e interpretación de personajes.
-- Mantenimiento de fichas de personaje (charcards) con descripción de personalidad, apariencia y trasfondo.
-- Diálogo multi-turno con formato ChatML, incluyendo acciones narradas entre asteriscos y diálogo en texto plano.
-- Soporte de system prompt para definir el personaje y el escenario.
-- Capacidad de razonamiento (modo thinking) heredada del modelo base, aunque el autor indica que su funcionamiento no está garantizado tras el fine-tune.
-- Generación en inglés como idioma principal documentado.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni otras capacidades multimodales.
+- Generación de texto conversacional orientada a roleplay multi-turno.
+- Interpretación de fichas de personaje en formato ChatML (personalidad, descripción, escenario, etiquetas).
+- Mantenimiento de formato de rol con acciones entre asteriscos y diálogo en texto plano.
+- Soporte de plantillas con `{{user}}` para identificar al interlocutor.
+- Capacidad multilingüe limitada: el dataset y la model card declaran únicamente inglés.
+- Razonamiento y matemáticas: no garantizados; el autor advierte que el dataset solo cubre roleplay y que el razonamiento "puede o no funcionar".
+- Tool calling / function calling: no disponible.
+- Capacidades de agente y multi-step reasoning: no disponibles.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Prototipado de chatbots de personaje: el modelo puede sostener conversaciones multi-turno adoptando una ficha de personaje definida en el system prompt, lo que permite validar rápidamente experiencias de rol antes de escalar a modelos mayores.
-- Demos y pruebas de concepto en hardware de consumo: con ~0,75B parámetros y pesos en safetensors de 1,5 GB, puede ejecutarse en GPUs modestas o incluso en CPU, lo que lo hace adecuado para talleres, demos educativas y entornos sin infraestructura dedicada.
-- Generación de narrativa interactiva: útil para videojuegos de texto o ficción interactiva donde se requiere un personaje consistente que responda a las acciones del usuario en formato de asteriscos y diálogo.
-- Investigación sobre fine-tuning eficiente: sirve como caso de estudio reproducible de ajuste fino de un modelo pequeño en una sola GPU AMD de consumo, útil para quienes estudian SFT de bajo coste.
-- Simulación de entrevistas o entrenamiento de conversación: con una ficha de personaje adecuada, puede encarnar a un interlocutor ficticio en escenarios de práctica controlada.
-- Evaluación comparativa de datasets de rol: permite contrastar el efecto del dataset Sonnet3.5-Charcard-Roleplay frente a otras fuentes de datos de roleplay sobre un mismo modelo base pequeño.
-- Generación de contenido creativo asistido: borradores de diálogos, escenas y descripciones de personajes para escritores que necesiten iterar rápidamente sobre variantes.
+- Roleplay conversacional local: el modelo se puede cargar con transformers o koboldcpp y usarse para mantener conversaciones in-character con una ficha de personaje en el system prompt, aprovechando su contexto de ~10 240 tokens para escenarios largos.
+- Prototipado de videojuegos narrativos: integrar el modelo como motor de diálogo de NPCs en un juego indie, ya que su tamano permite ejecutarlo en la misma máquina del jugador con cuantización baja.
+- Investigación sobre finetuning de rol: servir como referencia reproducible de un ajuste de bajo coste (26 h en una GPU de consumo) sobre un base pequeno, para comparar técnicas de entrenamiento.
+- Evaluación de datasets de roleplay: usar el modelo como baseline para medir la calidad de Gryphe/Sonnet3.5-Charcard-Roleplay frente a otros corpus de fichas de personaje.
+- Demos y pruebas de concepto de chat con personajes: desplegarlo en un endpoint compatible con OpenAI (el autor ofrece uno en AI Horde) para validar flujos de conversación sin infraestructura propia.
+- Generación de diálogo para escritura creativa: producir borradores de escenas de ficción con un personaje definido, revisando y editando la salida posteriormente.
+- Chatbot de acompanamiento en local con privacidad: al ejecutarse en hardware propio, permite conversaciones de rol sin enviar datos a terceros, aunque con las limitaciones de calidad de un modelo de 752 M.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la precisión media de token en evaluación, que pasó de aproximadamente 0,5 a 0,7 durante el entrenamiento. No se proporcionan resultados de MMLU, HumanEval, GSM8K ni de evaluaciones específicas de roleplay.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la precisión media de token en evaluación durante el entrenamiento (~0,5 a ~0,7), que no es comparable con benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión nativa (fp16/bf16): en torno a 1,5-2 GB para los pesos, más overhead de activaciones y caché KV, por lo que 4 GB de VRAM suelen ser suficientes para contextos moderados.
-- Cabe holgadamente en GPUs de consumo: RTX 3060, RTX 4060, RTX 4090, así como en GPUs AMD (el autor entrenó en una RX 7900 XT).
-- Puede ejecutarse en CPU con llama.cpp u Ollama si se dispone de una cuantización GGUF, aunque dichas cuantizaciones no están documentadas en el repositorio.
-- Opciones de despliegue: transformers (librería declarada), vLLM, TGI y llama.cpp/Ollama previa conversión a GGUF. El tag `endpoints_compatible` sugiere compatibilidad con Inference Endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en BF16/FP16, unos 1,5 GB de pesos más overhead de activaciones y KV cache; en cuantización de 4 bits, por debajo de 1 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16 con contexto moderado; una RTX 3060, RTX 4060 o superior es suficiente.
+- Cabe en GPU de consumo: sí, en practicamente cualquier GPU moderna de consumo, incluida la RX 7900 XT usada para el entrenamiento.
+- Opciones de despliegue: transformers (librería declarada), llama.cpp/GGUF, koboldcpp (usado por el autor para el endpoint), y servidores compatibles con la API de OpenAI como el de AI Horde. vLLM y TGI no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Schauspieler-1B | ~0,75B | No disponible | Roleplay (fine-tune de Qwen3.5-0.8B) | Apache 2.0 | Hugging Face |
-| Qwen3.5-0.8B (base) | ~0,8B | No disponible | Propósito general | Apache 2.0 (según base) | Hugging Face |
-| LFM3-1.7B (versión WIP mencionada por el autor) | ~1,7B | No disponible | Roleplay (en desarrollo) | No disponible | No disponible |
+| Schauspieler-1B | 752 M | ~10 240 (entrenamiento) | Roleplay (finetune de Qwen3.5-0.8B) | Apache 2.0 | Hugging Face, AI Horde |
+| Qwen3.5-0.8B (base) | ~0,8 B | no disponible | Propósito general | no disponible en la información | Hugging Face |
+| LFM3-1.7B (versión WIP del autor) | ~1,7 B | no disponible | Roleplay (en desarrollo) | no disponible | no disponible |
 
-La comparativa se limita a los modelos citados en la información disponible; no se dispone de datos de benchmarks que permitan contrastar rendimiento entre ellos.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada, por lo que la comparativa se limita a parametros, contexto declarado y licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para roleplay en inglés; su rendimiento en otras tareas (código, matemáticas, razonamiento formal) será inferior al del modelo base y no está evaluado.
-- El modo de razonamiento (thinking) puede no funcionar correctamente tras el fine-tune, según advierte el propio autor.
-- Riesgo de alucinación inherente a modelos pequeños: puede inventar detalles del personaje, contradicciones en la narrativa o información factual incorrecta.
-- Sesgos conocidos: no documentados por el autor; al derivar de un modelo base y de un dataset de roleplay, puede reproducir estereotipos presentes en los datos de entrenamiento.
-- Limitaciones de contexto e idioma: solo se documenta inglés; la longitud de contexto no está especificada, por lo que no se garantiza el manejo de conversaciones muy largas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo en producción.
-- El nombre "1B" no refleja el recuento real de parámetros (~0,75B), lo que puede confundir en comparativas.
-- No se documentan cuantizaciones oficiales, por lo que el despliegue en CPU requiere conversión manual.
+- Entrenado exclusivamente para roleplay: el razonamiento, las matemáticas y el código no están garantizados y probablemente degradados respecto al base.
+- Solo inglés declarado: el rendimiento en castellano u otros idiomas no está evaluado y probablemente sea pobre.
+- Riesgo de alucinación y de salida fuera de personaje, especialmente con fichas de personaje largas o contradictorias.
+- Sesgos: el dataset de fichas de personaje puede contener estereotipos de género, edad o rol social; no se documenta ningún filtrado.
+- Dependencia de un estilo de prompt concreto (ChatML con ficha de personaje y acciones entre asteriscos): otros formatos pueden degradar la calidad.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que conviene verificar antes de desplegar en producción.
+- El endpoint ofrecido por el autor puede estar caído de forma intermitente; no es una infraestructura de producción.
+- No hay información sobre cuantizaciones oficiales ni sobre el contexto nativo máximo del base, por lo que el contexto efectivo en producción puede diferir de los ~10 240 tokens de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hamzah0asadullah/Schauspieler-1B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Dataset de entrenamiento: https://huggingface.co/datasets/Gryphe/Sonnet3.5-Charcard-Roleplay
-- Apoyo al autor (Ko-fi): https://ko-fi.com/hamzah0asadullah
-- Imagen de portada (Danbooru): https://danbooru.donmai.us/posts/12564447?q=kinoko_no_sato
+- Demo del autor: https://chat.xetute.com/
+- Endpoint compatible OpenAI en AI Horde: https://oai.aihorde.net/v1/chat/completions
+- Apoyo al autor: https://ko-fi.com/hamzah0asadullah

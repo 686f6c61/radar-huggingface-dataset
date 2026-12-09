@@ -2,99 +2,96 @@
 
 ## Resumen
 
-H2O-Lightning-4B es un modelo de decisión de 4B parámetros desarrollado por H2O.ai sobre la base de Qwen3.5-4B. A diferencia de un modelo generativo convencional, su función es responder preguntas de decisión tipadas sobre un registro (un documento, un ticket, una póliza, una conversación) y sobre las imágenes que lo acompañan (fotos, capturas de pantalla, documentos escaneados, gráficos). Devuelve una probabilidad para cada opción en lugar de texto libre.
+H2O-Lightning-4B es un modelo de decisión de 4B parámetros desarrollado por H2O.ai sobre la base de Qwen/Qwen3.5-4B. A diferencia de un modelo generativo convencional, su función es responder preguntas de decisión tipadas sobre un registro (un documento, un ticket, una póliza, una conversación) y sobre imágenes asociadas a ese registro (fotos, capturas de pantalla, documentos escaneados, gráficos). Devuelve una probabilidad para cada opción en lugar de texto libre.
 
-El modelo soporta tres tipos de decisión: elección entre opciones nombradas (hasta 255 por pregunta), sí/no con probabilidad de que una afirmación sea cierta, y puntuación ordinal sobre una escala declarada con su distribución de probabilidad. Cada decisión se resuelve leyendo un único token de salida en una pasada forward, sin generar texto, salvo excepciones puntuales de relectura cuando la confianza es baja.
+El modelo soporta tres modalidades de decisión: elección entre opciones con nombre (hasta 255 opciones por pregunta), sí/no (denominado `noul`) y puntuación ordinal sobre una escala declarada con su distribución de probabilidad. Cada decisión se resuelve en un único forward pass leyendo el primer token de respuesta como log-probabilidades sobre las etiquetas de las opciones, lo que elimina la generación de texto en la mayoría de los casos y reduce la latencia de forma significativa.
 
-Es relevante porque ataca un problema distinto al de los LLM generativos: la calibración de decisiones y la evaluación de riesgo en pipelines automatizados. Su posicionamiento en los tableros JevBench e ImageJevBench (edición v0.3.0) lo sitúa como referencia entre modelos open-weight de su clase, con licencia Apache 2.0 y pesos en safetensors.
+La relevancia actual del modelo radica en su enfoque en calibración y decisiones tipadas, un nicho poco cubierto por los modelos generativos al uso. H2O.ai lo posiciona como líder en el benchmark JevBench (composite, categoría de modelos open-weight Jev-class) y en el track computer-use de ImageJevBench. La licencia Apache 2.0 y su tamaño contenido lo hacen desplegable en una sola GPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-4B), adaptada a decisión tipada con lectura de log-probabilidades sobre etiquetas de opción |
-| Parametros totales | 4.659.865.088 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible de forma explícita; las relecturas por baja confianza se aplican a prompts de hasta 2.000 tokens |
-| Tipos de cuantizacion | GGUF (llama.cpp) y MLX 8-bit y 4-bit disponibles en repositorios de terceros; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5-4B |
+| Parámetros totales | 4.659.865.088 (4,66B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la model card menciona prompts de hasta 2.000 tokens en el modo `aa`/`decision_index`) |
+| Tipos de cuantización | GGUF (llama.cpp), MLX 8-bit y 4-bit (builds de terceros); cuantizaciones del repo principal no detalladas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF y MLX en repositorios derivados |
+| Formato de pesos | Safetensors (transformers); GGUF y MLX en repos derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer multimodal con pipeline image-text-to-text, y se ajusta como modelo de decisión. En lugar de generar secuencias, lee el primer token de respuesta como log-probabilidades sobre las etiquetas de las opciones, de modo que cada decisión consume un único token en una pasada forward. Para las decisiones de tipo caja (box) sí genera hasta 32 tokens.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal capaz de procesar texto e imágenes, y se ajusta como modelo de decisión. La innovación central es la lectura de decisiones: en lugar de generar texto, el modelo lee el primer token de respuesta como log-probabilidades sobre las etiquetas de las opciones, resolviendo la decisión en un solo forward pass. Para preguntas de tipo caja (box) genera hasta 32 tokens.
 
-El proceso de decisión incorpora mecanismos de relectura condicionada por incertidumbre: en los modos `aa` y `decision_index`, si la probabilidad top cae por debajo de 0,90 y el prompt no supera los 2.000 tokens, la respuesta de texto se relee; en todos los modos, si una respuesta sobre imagen queda por debajo de 0,80, se relee con un presupuesto de imagen mayor. Los contadores `passes_per_decision` y `processed_input_tokens` registran estas repeticiones. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El mecanismo de calibración incluye relecturas condicionales: en los modos `aa` y `decision_index`, si la probabilidad top es inferior a 0,90 y el prompt no supera los 2.000 tokens, la respuesta de texto se relee una segunda vez; en todos los modos, si la respuesta sobre imagen tiene probabilidad inferior a 0,80, se relee con un presupuesto de imagen mayor. Los parámetros `passes_per_decision` y `processed_input_tokens` contabilizan estas pasadas adicionales. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Decisión de elección entre opciones nombradas, hasta 255 opciones por pregunta.
-- Decisión binaria sí/no (`noul`) con probabilidad de veracidad de una afirmación.
-- Decisión de puntuación ordinal sobre una escala declarada, con distribución de probabilidad completa.
-- Procesamiento multimodal: documentos, tickets, pólizas, conversaciones, fotos, capturas de pantalla, documentos escaneados y gráficos.
-- Decisiones de tipo caja (box) con generación de hasta 32 tokens.
-- Salida calibrada en forma de probabilidades por opción, apta para umbrales y evaluación de riesgo.
-- Modos de operación específicos: `aa`, `decision_index`, modo por defecto para JevBench y modo caja.
-- Integración con vLLM mediante un build propio con atención por petición.
-- Soporte de despliegue en llama.cpp (GGUF) y Apple silicon (MLX).
-- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso ni thinking mode.
+- Decisión de elección entre opciones con nombre, hasta 255 opciones por pregunta, devolviendo probabilidad por opción.
+- Decisión sí/no (`noul`) con probabilidad de que un enunciado sea verdadero.
+- Decisión de puntuación ordinal sobre una escala declarada, con distribución de probabilidad.
+- Procesamiento multimodal: imágenes adjuntas al registro (fotos, capturas, documentos escaneados, gráficos).
+- Decisión de tipo caja (box) con generación de hasta 32 tokens.
+- Relectura calibrada automática ante baja confianza en texto (umbral 0,90) e imagen (umbral 0,80).
+- Soporte de computer-use y decisiones multi-paso evaluado en el track correspondiente de ImageJevBench.
+- No genera texto libre salvo en las excepciones descritas (relecturas y cajas).
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo clasifica cada ticket en una de las categorías del sistema (hasta 255 opciones) devolviendo la probabilidad de cada una, lo que permite enrutar automáticamente y derivar a revisión humana los casos con confianza baja.
-- Verificación documental en seguros o banca: dada una póliza o un contrato y una afirmación, el modo sí/no devuelve la probabilidad de que la afirmación sea cierta, útil para comprobaciones automáticas de cobertura o cumplimiento.
-- Evaluación de riesgo crediticio o de fraude: el modo de puntuación ordinal asigna un nivel sobre una escala declarada con su distribución, lo que permite fijar umbrales de decisión y auditar la incertidumbre del modelo.
-- Procesamiento de documentos escaneados y capturas: al aceptar imagen y texto, puede decidir sobre formularios, facturas o pantallas sin un pipeline OCR separado, releyendo a mayor resolución cuando la confianza es baja.
-- Moderación de contenido y clasificación de conversaciones: el modo de elección permite etiquetar conversaciones multi-turno en categorías predefinidas con probabilidades comparables entre categorías.
-- Automatización de computer-use: el track de computer-use de ImageJevBench evalúa decisiones sobre capturas de pantalla, aplicable a agentes que deben elegir la siguiente acción sobre una interfaz.
-- Detección de cajas sobre imágenes: el modo box genera coordenadas para localizar regiones de interés en documentos o gráficos, con hasta 32 tokens de salida.
+- Clasificación de tickets de soporte: el modelo recibe el texto del ticket y devuelve la probabilidad de cada categoría o cola de destino, lo que permite enrutamiento automático con umbrales de confianza configurables.
+- Moderación de contenido con imágenes: dada una publicación con foto y texto, el modelo responde sí/no sobre si infringe cada política, devolviendo probabilidad calibrada para cada una.
+- Triaje de documentos escaneados: procesa un documento con su imagen y decide entre opciones como tipo de documento, urgencia o departamento responsable, con distribución de probabilidad por opción.
+- Evaluación de riesgo en seguros o crédito: asigna un nivel ordinal sobre una escala definida (por ejemplo, bajo/medio/alto) junto con la distribución completa, lo que facilita la revisión humana en casos de baja confianza.
+- Automatización de computer-use: el modelo decide la siguiente acción sobre una captura de pantalla, evaluado en el track computer-use de ImageJevBench, adecuado para agentes que operan interfaces.
+- Control de calidad en pipelines de datos: cada registro se somete a preguntas de validación tipadas (sí/no y elección) y las decisiones con probabilidad baja se derivan a revisión manual, aprovechando la calibración del modelo.
+- Análisis de gráficos y paneles: responde preguntas de elección o puntuación sobre gráficos adjuntos, útil para informes automatizados donde se requiere una etiqueta y su confianza.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado o posicion |
-|---|---|
-| ImageJevBench v0.3.0, Composite (open-weight Jev-class) | #1 de 46 (frente a Drex Max 44,65; Jev 1.13.0 + images 26,43; Clef-Flash 20,41; Liquid d1-3B 4,10) |
-| ImageJevBench v0.3.0, Intelligence (open-weight Jev-class) | #2 de 46 (por delante de Clef 47,40 y Liquid d1-3B 16,31) |
-| ImageJevBench v0.3.0, Capability (open-weight Jev-class) | #2 de 46 (por delante de Clef 58,08 y Liquid d1-3B 47,78) |
-| JevBench, Composite (open-weight Jev-class) | #2 de 170 (por delante de d1 de Liquid AI 72,82; Microsoft-Decision-1 69,08; OpenAI Decisions 62,37; pplx-decider-flash 54,01) |
-| ImageJevBench Box track (PREVIEW), Box Capability | #1 de 4 (por delante de Jev 1.14.0, 75,71) |
-| ImageJevBench computer-use track, Composite | #1 de 46 (por delante de Liquid d1-3B 66,22 y Clef-Flash 55,29) |
+Resultados publicados en la model card (JevBench e ImageJevBench, edición v0.3.0, página leída el 2026-10-31):
 
-Los resultados corresponden a la release v1.4.1 (@d7f1b05a), medidos el 2026-10-28 con temperatura de imagen 1.0, salvo el track de caja (medido el 2026-10-29) y el tablero JevBench (release v1.1, medido el 2026-10-04). No se publican en la información disponible resultados de MMLU, HumanEval ni GSM8K.
+| Benchmark | Posición | Contexto |
+|---|---|---|
+| ImageJevBench Composite | #1 de 46 (open-weight Jev-class); #2 de 55 (open o API) | Por delante de Drex Max (44,65), Jev 1.13.0 + images (26,43), Clef-Flash (20,41), Liquid d1-3B (4,10) |
+| ImageJevBench Intelligence | #2 de 46 (open-weight); #6 de 55 (open o API) | Por delante de Clef (47,40) y Liquid d1-3B (16,31) |
+| ImageJevBench Capability | #2 de 46 (open-weight); #6 de 55 (open o API) | Por delante de Clef (58,08) y Liquid d1-3B (47,78) |
+| JevBench Composite | #2 de 170 (open-weight); #12 de 201 (open o API) | Por delante de d1 (Liquid AI, 72,82), Microsoft-Decision-1 (69,08), OpenAI Decisions (62,37), pplx-decider-flash (54,01) |
+| ImageJevBench Box track (PREVIEW) | #1 de 4 (open-weight); #1 de 5 (open o API) | Por delante de Jev 1.14.0 (75,71) |
+| ImageJevBench computer-use | #1 de 46 (open-weight); #3 de 55 (open o API) | Por delante de Liquid d1-3B (66,22) y Clef-Flash (55,29) |
+
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El autor reporta el despliegue en una única GPU de 96 GB (RTX PRO 6000); con menos memoria es necesario reducir `MAX_LEN`.
-- VRAM estimada para inferencia: no disponible de forma explícita; depende de la longitud de contexto configurada y del build de vLLM con atención por petición.
-- GPU recomendadas: RTX PRO 6000 de 96 GB según la medición del autor; no se detallan otras GPU validadas.
-- En consumer GPU: existen builds GGUF para llama.cpp y MLX 8-bit y 4-bit para Apple silicon, lo que permite ejecución en equipos de consumo, aunque el autor no publica cifras de memoria para esos formatos.
-- Opciones de despliegue: build propio de vLLM con atención por petición (recomendado, con `serve.sh`), llama.cpp vía GGUF y MLX en Apple silicon.
-- Latencia y throughput: no disponibles; el modelo está optimizado para una única pasada forward por decisión, con relecturas condicionadas por umbrales de confianza.
+- VRAM estimada: no disponible de forma explícita; el despliegue de referencia se midió en una RTX PRO 6000 de 96 GB, y la model card indica que una GPU con menos memoria requiere reducir `MAX_LEN`.
+- GPU recomendadas: RTX PRO 6000 (96 GB) como referencia medida; GPUs con menos memoria son viables ajustando `MAX_LEN`.
+- Cabe en GPU de consumo: no confirmado para el despliegue completo; existen builds MLX 8-bit y 4-bit para Apple silicon y GGUF para llama.cpp, que reducen los requisitos.
+- Opciones de despliegue: build propio de vLLM de H2O.ai con atención por petición (`serve.sh`); llama.cpp mediante el repo GGUF; MLX en Apple silicon; transformers como librería base.
+- Latencia y throughput: no disponibles cifras concretas; el diseño de un solo forward pass por decisión busca minimizar latencia, y el track Box de ImageJevBench define la clase Jev como sistemas dentro de 2x la latencia y coste de Jev 1.14.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Posicion en JevBench (Composite) |
-|---|---|---|---|---|
-| H2O-Lightning-4B | 4,66B | no disponible | Apache 2.0 | #2 de 170 open-weight |
-| Microsoft-Decision-1 | no disponible | no disponible | no disponible | por detrás de H2O-Lightning-4B (69,08 frente al resultado del modelo) |
-| d1 (Liquid AI) | no disponible | no disponible | no disponible | 72,82, por detrás de H2O-Lightning-4B |
-| OpenAI Decisions | no disponible | no disponible | propietaria (API) | 62,37 |
-| pplx-decider-flash (Perplexity) | no disponible | no disponible | propietaria (API) | 54,01 |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| H2O-Lightning-4B | 4,66B | No disponible | Decisiones tipadas multimodales | Apache 2.0 | Hugging Face, GGUF, MLX |
+| Liquid d1-3B (Liquid AI) | 3B (aprox.) | No disponible | Decisiones | No disponible | No disponible |
+| Clef / Clef-Flash (Cloudflare) | No disponible | No disponible | Decisiones | No disponible | No disponible |
+| Jev 1.13.0 / 1.14.0 (TypeSafe) | No disponible | No disponible | Decisiones | No disponible | No disponible |
 
-No se dispone de datos de parámetros, contexto ni licencia de los modelos comparados en la información proporcionada; las cifras de JevBench corresponden al tablero del 2026-10-28.
+En los benchmarks citados, H2O-Lightning-4B supera a Liquid d1-3B, Clef-Flash y Jev 1.13.0 + images en el composite de ImageJevBench, y a d1, Microsoft-Decision-1, OpenAI Decisions y pplx-decider-flash en el composite de JevBench. No se dispone de datos de parámetros, contexto ni licencia de los competidores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo de texto: fuera de los modos `aa`, `decision_index` y caja, no produce respuestas en lenguaje natural, sino probabilidades sobre opciones predefinidas.
-- La calibración depende de umbrales internos (0,90 para texto y 0,80 para imagen); por debajo de ellos se producen relecturas que incrementan latencia y coste.
-- El límite de 2.000 tokens para la relectura de texto condiciona el comportamiento en prompts largos.
-- No se documentan sesgos conocidos ni composición del dataset de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
-- Riesgo de alucinación no cuantificado en la información disponible; al emitir probabilidades, el riesgo se traslada a una confianza mal calibrada en dominios fuera de distribución.
-- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingüe más allá de lo que herede de Qwen3.5-4B.
-- Los builds GGUF y MLX proceden de releases anteriores del modelo, no de la versión actual, por lo que pueden diferir en comportamiento.
-- El despliegue recomendado requiere un build específico de vLLM con atención por petición; no se garantiza compatibilidad con builds estándar.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones de los benchmarks y tableros citados corresponden a mediciones del autor y deben interpretarse con cautela.
+- El modelo está diseñado para decisiones tipadas, no para generación de texto libre; su uso fuera de ese paradigma puede dar resultados pobres.
+- La calibración depende de umbrales (0,90 en texto, 0,80 en imagen) y de relecturas que incrementan el coste; decisiones con probabilidad baja deben derivarse a revisión humana.
+- No se detallan los idiomas soportados, por lo que el rendimiento multilingüe es incierto.
+- No se especifica la longitud de contexto máxima, lo que limita la planificación de cargas con documentos largos.
+- Riesgo de sesgo y alucinación inherente al modelo base Qwen3.5-4B; no se documentan evaluaciones de sesgo en la información disponible.
+- Los builds GGUF y MLX provienen de versiones anteriores del modelo, no de la release actual, por lo que pueden diferir en comportamiento.
+- El despliegue de referencia requiere un build específico de vLLM de H2O.ai; no se garantiza compatibilidad con versiones estándar.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B.
 
 ## Enlaces
 
@@ -102,6 +99,6 @@ No se dispone de datos de parámetros, contexto ni licencia de los modelos compa
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/h2oai/h2o-lightning-4b
 - GGUF para llama.cpp: https://huggingface.co/h2oai/h2o-lightning-4b-gguf
-- MLX 8-bit (NetProjects): https://huggingface.co/netprojects/h2o-lightning-4b-mlx-q8
-- MLX 4-bit (NetProjects): https://huggingface.co/netprojects/h2o-lightning-4b-mlx-q4
-- Variante sobre otra base: https://huggingface.co/h2oai/h2o-lightning-4b-nemotron-nano
+- MLX 8-bit: https://huggingface.co/netprojects/h2o-lightning-4b-mlx-q8
+- MLX 4-bit: https://huggingface.co/netprojects/h2o-lightning-4b-mlx-q4
+- Variante sobre Nemotron Nano: https://huggingface.co/h2oai/h2o-lightning-4b-nemotron-nano

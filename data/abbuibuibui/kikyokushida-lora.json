@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "abbuibuibui/kikyokushida-Lora",
+  "slug": "abbuibuibui-kikyokushida-lora",
+  "author": "abbuibuibui",
+  "url": "https://huggingface.co/abbuibuibui/kikyokushida-Lora",
+  "created_at": "2026-09-12T03:18:49.000Z",
+  "updated_at": "2026-12-09T07:49:25.000Z",
+  "license": "creativeml-openrail-m",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "diffusers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "diffusers",
+    "sdxl",
+    "lora",
+    "illustrious",
+    "character",
+    "classroom-of-the-elite",
+    "kikyo-kushida",
+    "en",
+    "zh",
+    "dataset:abbuibuibui/kikyokushida-Dataset",
+    "license:creativeml-openrail-m",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 130,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3110790838,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "waiIllustriousSDXL-v17",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

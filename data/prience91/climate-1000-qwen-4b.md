@@ -2,103 +2,89 @@
 
 ## Resumen
 
-Climate-1000-Qwen-4b es un ajuste fino supervisado (SFT) del modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario Prience91 dentro del proyecto que el autor denomina GIIS Mini. Se distribuye como un modelo autónomo en BF16, resultado de fusionar (merge) el adaptador LoRA `Prience91/GIIS-Mini-Qwen3.5-4B-LoRA-adapter` —concretamente el checkpoint 230— sobre los pesos originales sin cuantizar. No requiere cargar el adaptador por separado: el repositorio incluye los pesos completos del modelo base.
+Climate-1000-Qwen-4b es un modelo de generacion de texto obtenido al fusionar (merge) un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, en su version original sin cuantizar en BF16. Lo publica el usuario Prience91 en Hugging Face y esta especializado en tematica climatica, ya que el adaptador se entreno mediante SFT sobre el dataset Prience91/Climate-1000-canary. El resultado es un modelo autonomo: los pesos del base estan incluidos y no es necesario cargar el adaptador por separado.
 
-El modelo resuelve un problema acotado: proporcionar una variante de 4B parámetros especializada en conversación sobre temática climática, entrenada con el dataset `Prience91/Climate-1000-canary` (3.665 ejemplos de entrenamiento y 406 de validación). Frente al base, el interés práctico está en la licencia Apache 2.0, el tamaño manejable para una sola GPU y la posibilidad de servir como punto de partida para ajustes posteriores o como baseline de investigación en dominio climático.
+El modelo resuelve el problema de disponer de un asistente conversacional de dominio climatico sin el coste de servir un modelo mayor. Con 4.205.751.296 parametros y arquitectura Qwen3_5ForCausalLM (tipo qwen3_5_text), se posiciona en el segmento de modelos pequenos que caben en GPU de consumo. El entrenamiento consistio en un SFT completo de 460 pasos y dos epocas, con el base congelado en BF16 y adaptadores LoRA en FP32.
 
-Es relevante ahora por su carácter de export verificado técnicamente (comprobaciones de fusión, recarga del modelo y de la plantilla de chat documentadas en `merge_manifest.json`), aunque con una advertencia explícita del autor: no se reclama ninguna evaluación de calidad de generación para este export, y las pérdidas reportadas provienen del entrenamiento del adaptador, no de una remedición sobre el modelo fusionado. El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+Es relevante ahora porque demuestra un flujo de trabajo reproducible de ajuste fino de bajo coste (LoRA rank 32 sobre un base de 4B) y porque publica artefactos de procedencia: manifiesto de merge, checkpoints y dataset. No obstante, el propio autor advierte de que no reclama evaluacion de calidad de generacion para este export y de que el benchmark retenido es provisional.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForCausalLM, tipo de modelo `qwen3_5_text` (modelo de texto; el codificador de visión del base no se incluye) |
-| Parametros totales | 4.205.751.296 (4,21 B) |
-| Parametros activos | No aplica: modelo denso, no es MoE |
-| Longitud de contexto | No disponible. El SFT se realizó con un techo de 8.192 tokens; la ventana nativa del base no se detalla en la información proporcionada |
-| Tipos de cuantizacion | Export en BF16 sin cuantizar. No se publican variantes GGUF, AWQ, GPTQ ni FP8 |
-| Idiomas soportados | No disponible (no se declara lista de idiomas en la model card ni en los tags) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, BF16 (tamaño del repo: 8,4 GB) |
+| Arquitectura | Transformer decoder-only, clase Qwen3_5ForCausalLM, tipo qwen3_5_text |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el entrenamiento uso un limite de 8.192 tokens, no confirmado como contexto maximo del modelo) |
+| Tipos de cuantizacion | pesos publicados en BF16 sin cuantizar; no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-Modelo transformer causal de texto derivado de Qwen3.5-4B (revisión `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`). El entrenamiento se realizó con la base congelada en BF16, precisión mixta BF16 y adaptadores LoRA en FP32 con rango 32, alpha 64, dropout 0,05, aplicados sobre las capas lineales soportadas y con pérdida restringida a los tokens de completación (completion-only loss). El adaptador resultante se fusionó aritméticamente en los pesos base; el autor documenta comprobaciones de pesos finitos y verificación de la aritmética de fusión en las capas 0, 15 y 31, además de la recarga autónoma del modelo y de la plantilla de chat.
+El modelo es un transformer decoder-only de la familia Qwen3.5, en su variante de texto (qwen3_5_text). El export contiene unicamente el modelo de texto entrenado, no el codificador de vision del base. Los pesos se distribuyen en BF16 sin cuantizacion.
 
-La configuración del SFT corresponde a la release V17-Turbo: 3.665 ejemplos de entrenamiento y 406 de validación del dataset `Prience91/Climate-1000-canary`, 460 pasos totales repartidos en dos épocas, learning rate 1e-4, microbatch 1 con acumulación de 16, semilla 3407 y modo de razonamiento desactivado (thinking disabled). La ejecución se reanudó desde el checkpoint 120 con limpieza periódica de caché CUDA y telemetría, preservando los hiperparámetros y el dataset. El checkpoint seleccionado es el 230 (final de la primera época), con pérdida de validación de 0,37746524810791016; el paso final 460 registró 0,38062456250190735. No se documenta uso de RLHF ni de DPO, solo SFT.
+El entrenamiento fue un SFT con el base congelado en BF16, precision mixta BF16 y adaptadores LoRA en FP32 con rank 32, alpha 64, dropout 0.05, aplicados a las capas lineales soportadas y con perdida completion-only. Se uso el dataset V17-Turbo (3.665 ejemplos de entrenamiento y 406 de validacion), learning rate 1e-4, microbatch 1 con acumulacion 16, techo de 8.192 tokens, semilla 3407 y etiquetas think desactivadas. El proceso completo fueron 460 pasos en dos epocas, finalizado el 22 de octubre de 2026. Se selecciono el checkpoint 230 (final de la primera epoca) con perdida de validacion 0.37746524810791016; la perdida de validacion en el paso 460 fue 0.38062456250190735. Una ejecucion previa detenida se reanudo desde el checkpoint 120. El merge se valido con Transformers 5.15.1, verificando tensores del adaptador, pesos finitos, aritmetica exacta del merge en las capas 0, 15 y 31, recarga del modelo autonomo y carga de tokenizer y plantilla de chat.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, mediante la plantilla incluida y con `enable_thinking=False` para replicar las condiciones de entrenamiento.
-- Especialización de dominio en temática climática, adquirida por SFT sobre un corpus específico de 3.665 ejemplos.
-- Respuesta multi-turno: la plantilla de chat permite concatenar historial, aunque la ventana efectiva no está declarada.
-- Export autónomo: no requiere cargar el adaptador LoRA por separado ni depender del repositorio del adaptador.
-- Compatibilidad con el ecosistema `transformers` (`AutoModelForCausalLM` y `AutoTokenizer`), lo que habilita su uso con servidores compatibles con la API de endpoints.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta modo de razonamiento extendido (thinking) en este export; de hecho, el entrenamiento se hizo con thinking desactivado.
-- No se documentan capacidades de visión, audio, matemáticas avanzadas ni agentes multi-paso.
+- Generacion de texto conversacional en el dominio climatico, ajustada sobre el dataset Climate-1000-canary.
+- Conversacion multi-turno mediante la plantilla de chat incluida, con `enable_thinking=False` para replicar las condiciones de entrenamiento.
+- Razonamiento y conocimiento general heredados del base Qwen3.5-4B, aunque sin evaluacion especifica publicada para este export.
+- Capacidades multilingues: no documentadas para este modelo; dependen del base y no se han verificado.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Vision: el export no incluye el codificador de vision, por lo que no es multimodal.
+- Modo thinking: desactivado durante el entrenamiento; las etiquetas think no forman parte del flujo previsto.
 
 ## Casos de uso
 
-- Asistente divulgativo sobre cambio climático: el modelo puede mantener conversaciones multi-turno con plantilla de chat sobre conceptos como forzamiento radiativo, escenarios de emisiones o adaptación, aprovechando el ajuste SFT en dominio y su tamaño de 4,21 B para despliegue en una sola GPU.
-- Resumen y extracción de informes técnicos: con un techo de entrenamiento de 8.192 tokens, es adecuado para condensar secciones de informes climáticos y extraer entidades (gases, sectores, horizontes temporales) en pipelines por lotes.
-- Base para un segundo ajuste fino: al distribuirse fusionado en BF16, con licencia Apache 2.0 y sin capas de visión, sirve como punto de partida limpio para LoRA adicionales en subdominios (agricultura, energía, política climática) sin arrastrar la complejidad multimodal del base.
-- Baseline de investigación en eficiencia de ajuste: útil para reproducir y comparar la receta V17-Turbo (LoRA r=32, alpha=64, completion-only loss, 460 pasos) frente a otras configuraciones sobre el mismo dataset.
-- Generación de material educativo y FAQ: producción de borradores de preguntas frecuentes, guiones de talleres o textos explicativos que luego un revisor humano valida, dado que el autor no reclama exactitud científica.
-- Prototipado de atención al ciudadano en administraciones u ONG con presupuesto limitado: el tamaño permite inferencia en GPUs de consumo y la licencia Apache 2.0 no impone restricciones de uso comercial, lo que facilita pilotos internos.
-- Filtrado y clasificación temática de corpus: uso como generador de etiquetas o de resúmenes cortos en la fase de curación de documentación climática antes de indexarla en un sistema de recuperación.
+- Asistente conversacional sobre cambio climatico: el modelo puede mantener dialogos multi-turno sobre mitigacion, adaptacion y politicas climaticas, apoyandose en el ajuste SFT de dominio y en la plantilla de chat del base.
+- Clasificacion y resumen de documentos tecnicos climaticos: informes, articulos y notas de politica pueden resumirse o etiquetarse con un modelo de 4B que cabe en hardware modesto, reduciendo coste frente a modelos mayores.
+- Prototipado rapido de aplicaciones de divulgacion climatica: al ser un modelo autonomo con licencia Apache 2.0, se puede integrar en demos y entornos de investigacion sin cargar adaptadores por separado.
+- Generacion de respuestas en entornos con recursos limitados: su tamano permite desplegarlo en una unica GPU de consumo para tareas de generacion de texto de baja latencia.
+- Base para experimentos de ajuste fino adicional: al publicarse el flujo completo (adapter, dataset y manifiesto de merge), sirve como punto de partida reproducible para nuevos SFT de dominio.
+- Evaluacion de tecnicas de merge LoRA: el modelo y su manifiesto permiten estudiar la fidelidad del merge y comparar checkpoints intermedios en tareas de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se reclama ninguna evaluación de calidad de generación para este export y que el benchmark de held-out es provisional (98 casos redactados y revisados, 78 aprobados), sin resultados publicados.
-
-Únicamente se dispone de métricas de entrenamiento del adaptador, que no deben interpretarse como rendimiento del modelo fusionado:
-
-| Metrica | Valor | Nota |
-|---|---|---|
-| Perdida de validacion, checkpoint 230 | 0,37746524810791016 | Fin de la época 1; checkpoint fusionado en este export |
-| Perdida de validacion, paso 460 | 0,38062456250190735 | Fin del entrenamiento (2 épocas) |
-| Pasos totales | 460 | Microbatch 1, acumulación 16 |
-| Ejemplos de entrenamiento / validación | 3.665 / 406 | Dataset `Prience91/Climate-1000-canary` |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no reclama evaluacion de calidad de generacion para este export y que el benchmark retenido es provisional (98 casos redactados y revisados, 78 aprobados). Las unicas metricas publicadas son perdidas de validacion del entrenamiento del adaptador (0.3775 en el checkpoint 230 y 0.3806 en el paso 460), que no se remidieron sobre el export fusionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: unos 8,4 GB solo de pesos, más caché KV y overhead del runtime; en la práctica conviene reservar 11-13 GB para secuencias largas.
-- GPU profesionales recomendadas: A100 (40/80 GB), H100, L40S o A10G para servir con concurrencia; una A100 permite varios workers o contextos largos con holgura.
-- GPU de consumo: cabe en RTX 4090 (24 GB), RTX 3090 (24 GB) y RTX 4080 (16 GB) en BF16. No cabe en tarjetas de 8 GB sin cuantización, y el repositorio no publica pesos cuantizados.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` (versión validada para la fusión: 5.15.1), vLLM o TGI para servicio HTTP, y llama.cpp u Ollama previa conversión a GGUF, que el autor no proporciona.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token.
-- Requisito de compatibilidad: es necesario aplicar la plantilla de chat incluida con `enable_thinking=False`; obviarlo desvía la distribución de entrada respecto a la del entrenamiento.
+- VRAM estimada para inferencia en BF16: aproximadamente 8,4 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, alrededor de 10-12 GB para contextos moderados.
+- VRAM estimada en cuantizacion de 8 bits: del orden de 4,5-5 GB para pesos, aunque no se publican pesos cuantizados oficiales.
+- GPU recomendadas: A100 o H100 para despliegue de produccion con concurrencia; RTX 4090, RTX 3090 o RTX 4080 para inferencia en BF16 en una sola GPU.
+- GPU de consumo: cabe en tarjetas con 12 GB o mas en BF16; con cuantizacion de 8 o 4 bits podria caber en GPUs de 8 GB, aunque esa ruta no esta documentada por el autor.
+- Opciones de despliegue: transformers (validado con 5.15.1); vLLM, TGI, llama.cpp u Ollama no estan documentados para este export y requeririan conversion o verificacion previa.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de alternativas comparables en la información proporcionada. La única referencia contrastable es el modelo base del que deriva:
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Climate-1000-Qwen-4b | 4,2B | no disponible | Apache 2.0 | SFT climatico sobre Qwen3.5-4B; sin benchmarks publicados |
+| Qwen/Qwen3.5-4B | 4B (aprox.) | no disponible | no disponible | Modelo base; capacidades generales, sin ajuste climatico |
+| Qwen2.5-3B / 7B | 3B / 7B | 32K (familia Qwen2.5) | Apache 2.0 | Alternativas de tamano similar con benchmarks publicados; no especializadas en clima |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Climate-1000-Qwen-4b (este) | 4,21 B | No disponible (SFT con techo de 8.192 tokens) | Apache 2.0 | Pesos BF16 en safetensors, 8,4 GB | SFT en dominio climático, export fusionado, sin evaluación de calidad publicada |
-| Qwen/Qwen3.5-4B (base) | 4 B | No disponible | Apache 2.0 | Repositorio oficial de Qwen | Modelo generalista; incluye codificador de visión que este export no incorpora |
-| Otros ajustes climáticos de ~4 B | No disponible | No disponible | No disponible | No identificados en la información proporcionada | Sin datos para comparar |
+La comparacion cuantitativa con alternativas no es posible porque el autor no publica resultados de benchmarks para este export. El base Qwen3.5-4B y la familia Qwen2.5 son las referencias naturales por tamano y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia de evaluación de calidad: el autor no reclama ninguna medición de generación sobre el export fusionado; las pérdidas reportadas son del entrenamiento del adaptador y no se remidieron tras la fusión.
-- La pérdida de tokens no garantiza exactitud científica ni calidad de citación; en un dominio factual como el climático el riesgo de alucinación de cifras, fechas e informes es alto y requiere verificación humana.
-- Corpus de entrenamiento pequeño (3.665 ejemplos) y de un único dataset, con posible sobreajuste al estilo y vocabulario del mismo; el nombre `Climate-1000-canary` sugiere la presencia de elementos de control de contaminación, pero no se detalla su composición.
-- Benchmark de held-out provisional: 98 casos redactados y revisados, de los cuales solo 78 están aprobados; no constituye una validación estadísticamente sólida.
-- Idiomas no declarados: no hay garantía de calidad multilingüe, y el comportamiento fuera del inglés (si el corpus es mayoritariamente anglófono) no está documentado.
-- Longitud de contexto no declarada: aunque el entrenamiento usó 8.192 tokens como techo, no se confirma la ventana nativa soportada en inferencia.
-- Razonamiento desactivado por diseño en el entrenamiento; no debe esperarse un modo thinking ni capacidad de agente multi-paso.
-- Sin soporte documentado de tool calling ni de function calling, lo que limita su integración en pipelines que dependan de llamadas estructuradas.
-- Licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero al derivar de Qwen3.5-4B conviene revisar los términos del base y las obligaciones de atribución que el autor no detalla.
-- Madurez y soporte comunitario nulos en la fecha de consulta: 0 descargas y 0 likes, sin issues ni validación externa; no es un modelo apto para producción sin una evaluación propia.
-- Dependencia de versión: la fusión se validó con `transformers` 5.15.1 y una revisión concreta del base; versiones distintas pueden alterar la carga del tokenizador o de la plantilla.
+- No hay evaluacion de calidad de generacion sobre el export fusionado; las perdidas reportadas provienen del entrenamiento del adaptador y no se remidieron tras el merge.
+- El benchmark retenido es provisional (98 casos, 78 aprobados) y la perdida de tokens no garantiza precision cientifica ni calidad de citas.
+- Riesgo de alucinacion en afirmaciones cientificas y climaticas: el ajuste SFT no incluye verificacion factual ni recuperacion de fuentes.
+- Idiomas soportados no documentados; el comportamiento fuera del ingles o del castellano no esta verificado.
+- Contexto maximo no confirmado: el entrenamiento uso un techo de 8.192 tokens, pero no se especifica la ventana nativa del base.
+- Tool calling, agentes y modo thinking no estan documentados y las etiquetas think se desactivaron durante el entrenamiento.
+- No es multimodal: el export excluye el codificador de vision.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion.
+- El modelo tiene muy poca traccion (21 descargas, 0 likes) y procede de un unico autor; conviene tratarlo como experimental.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Prience91/Climate-1000-Qwen-4b
-- Adaptador LoRA de origen: https://huggingface.co/Prience91/GIIS-Mini-Qwen3.5-4B-LoRA-adapter
-- Dataset de entrenamiento: https://huggingface.co/datasets/Prience91/Climate-1000-canary
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B (revisión `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`)
-- Manifiesto de fusión: `merge_manifest.json`, incluido en el repositorio del modelo
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Adaptador fuente: https://huggingface.co/Prience91/Climate-1000-Qwen-4b-adapter
+- Dataset: https://huggingface.co/datasets/Prience91/Climate-1000-canary
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

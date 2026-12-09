@@ -22,8 +22,6 @@
     "tables",
     "vllm",
     "en",
-    "base_model:infinialabs-ai/xailon-parser-0.8b",
-    "base_model:quantized:infinialabs-ai/xailon-parser-0.8b",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

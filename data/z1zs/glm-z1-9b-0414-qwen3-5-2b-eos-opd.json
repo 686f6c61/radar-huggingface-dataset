@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Z1zs/GLM-Z1-9B-0414-Qwen3.5-2B-EOS-OPD",
+  "slug": "z1zs-glm-z1-9b-0414-qwen3-5-2b-eos-opd",
+  "author": "Z1zs",
+  "url": "https://huggingface.co/Z1zs/GLM-Z1-9B-0414-Qwen3.5-2B-EOS-OPD",
+  "created_at": "2026-12-09T11:55:58.000Z",
+  "updated_at": "2026-12-09T11:58:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5_text",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 7547326429,
+  "storage_human": "7.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

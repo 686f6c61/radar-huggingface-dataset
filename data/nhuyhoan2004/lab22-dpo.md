@@ -2,83 +2,97 @@
 
 ## Resumen
 
-El modelo `nhuyhoan2004/lab22-dpo` es un adaptador LoRA (Low-Rank Adaptation) entrenado mediante DPO (Direct Preference Optimization) sobre el modelo base `unsloth/Qwen2.5-3B-bnb-4bit`, una versión cuantizada a 4 bits de Qwen2.5-3B. El adaptador está publicado en Hugging Face por el usuario `nhuyhoan2004` y forma parte de un ejercicio académico (Lab 22) orientado a la alineación de modelos mediante preferencias humanas, como se observa en repositorios similares de la misma cohorte de estudiantes.
+lab22-dpo es un adaptador LoRA entrenado con DPO (Direct Preference Optimization) sobre el modelo base Qwen2.5-3B, publicado por el usuario nhuyhoan2004. El repositorio no contiene pesos completos, sino únicamente los pesos del adaptador PEFT (0,1 GB), que deben combinarse con Qwen/Qwen2.5-3B en tiempo de carga. El objetivo declarado es experimental: probar la alineación de respuestas mediante pares de preferencia (respuesta elegida frente a rechazada) con un coste de entrenamiento bajo, usando TRL y Unsloth sobre una carga cuantizada en 4 bits del modelo base.
 
-El modelo resuelve el problema de alinear un modelo de lenguaje con preferencias humanas, mejorando la utilidad (helpfulness) y la seguridad (safety) de las respuestas respecto al modelo base. Su relevancia radica en que demuestra un flujo completo de entrenamiento de alineación: partiendo de un checkpoint SFT, se entrena un adaptador DPO y se compara el rendimiento antes y después de la alineación. El adaptador tiene un tamaño de repositorio de 0.1 GB y utiliza la librería PEFT, lo que indica que es un componente ligero que debe combinarse con el modelo base para su uso.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-3B, con 3.000 millones de parámetros y una ventana de contexto de 32.768 tokens en el modelo original. Se trata de un artefacto de investigación sin evaluación formal: el propio autor advierte que no debe usarse en producción y que no se ha ejecutado ningún benchmark ni comparación cuantitativa con el modelo base o con la variante SFT asociada (nhuyhoan2004/Qwen2.5-3B-sft-mini).
 
-La arquitectura subyacente es la de Qwen2.5-3B, un transformer decoder-only con 3 mil millones de parámetros. La información disponible no especifica la longitud de contexto del adaptador, pero el modelo base Qwen2.5-3B soporta hasta 32 768 tokens. El adaptador está diseñado para generación de texto conversacional y su pipeline declarado es `text-generation`.
+Su relevancia es limitada y de carácter didáctico: sirve como ejemplo reproducible de un pipeline DPO de bajo coste con PEFT 0.19.1 y Unsloth, y como punto de partida para quien quiera replicar el flujo de alineación sobre modelos pequeños. No obstante, la ausencia de datos de entrenamiento, hiperparámetros y evaluación impide tratarlo como un modelo listo para uso real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-3B) |
-| Parametros totales | no disponible (adaptador LoRA, el modelo base tiene 3B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-3B soporta 32 768 tokens) |
-| Tipos de cuantizacion | bnb-4bit (modelo base), adaptador en fp32/bf16 (no especificado) |
-| Idiomas soportados | no disponible (el modelo base Qwen2.5 soporta multiples idiomas, incluido espanol) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Arquitectura | Transformer decoder-only (Qwen2.5), adaptador LoRA sobre el modelo base |
+| Parametros totales | 3.000 millones (modelo base Qwen2.5-3B); tamano del adaptador no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens en el modelo base Qwen2.5-3B; el autor usa max_seq_length de 2048 en el ejemplo con Unsloth |
+| Tipos de cuantizacion | El adaptador se entrena sobre una carga bnb-4bit; el adaptador en si se distribuye en safetensors. Cuantizaciones GGUF/AWQ del conjunto no disponibles |
+| Idiomas soportados | No disponible (el modelo base Qwen2.5 soporta multiples idiomas, pero el adaptador no declara idiomas) |
+| Licencia | qwen-research (Qwen Research License), heredada del modelo base |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se basa en la arquitectura transformer de Qwen2.5-3B, un modelo decoder-only con atención por ventanas deslizantes y RoPE (Rotary Position Embedding). El entrenamiento se realizó con DPO, un método de alineación que optimiza directamente la política del modelo para preferir respuestas anotadas como mejores frente a peores, sin necesidad de un modelo de recompensa explícito. Se utilizó LoRA como técnica de fine-tuning eficiente, lo que reduce significativamente el número de parámetros entrenables y los requisitos de memoria.
+El adaptador se aplica sobre Qwen2.5-3B, un transformer decoder-only con atención por componentes (RoPE, GQA en el modelo base) y entrenado originalmente por el equipo Qwen con un corpus multilingüe de varios billones de tokens. El adaptador en sí es un LoRA de rango no especificado, entrenado con DPOTrainer de TRL sobre la integración de Unsloth, partiendo de una carga del modelo base en 4 bits (unsloth/Qwen2.5-3B-bnb-4bit). La model card indica que el entrenamiento se realizó con PEFT 0.19.1.
 
-El entrenamiento se llevó a cabo con las librerías `transformers`, `trl` y `unsloth`. `unsloth` proporciona kernels optimizados que aceleran el entrenamiento y reducen el uso de VRAM, especialmente relevante al trabajar con modelos cuantizados a 4 bits. El adaptador se entrenó sobre el modelo base `unsloth/Qwen2.5-3B-bnb-4bit`, que ya incorpora la cuantización NF4 (Normal Float 4-bit) de bitsandbytes. No se dispone de información sobre el dataset de entrenamiento, el número de pasos, la tasa de aprendizaje ni otros hiperparámetros, ya que la model card no los especifica.
+No se han publicado los detalles esenciales del entrenamiento: ni el conjunto de datos de preferencias, ni el número de pares elegidos/rechazados, ni el valor de beta, la tasa de aprendizaje, el tamano de batch, las épocas o el rango y alpha del LoRA. Tampoco queda claro si el punto de partida fue el modelo base puro o la variante SFT Qwen2.5-3B-sft-mini del mismo autor; la model card lo deja explícitamente sin confirmar. No se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto conversacional: el adaptador está diseñado para mejorar la calidad de las respuestas en diálogos, priorizando respuestas útiles y seguras según las preferencias aprendidas.
-- Razonamiento y conocimiento general: hereda las capacidades del modelo base Qwen2.5-3B, que incluye razonamiento, conocimiento factual y generación de texto en múltiples idiomas.
-- Soporte de tool calling: el modelo base Qwen2.5-3B soporta function calling, por lo que el adaptador puede heredar esta capacidad, aunque no está confirmado explícitamente.
-- Capacidades multilingües: el modelo base Qwen2.5 soporta más de 30 idiomas, incluido el español, aunque el adaptador podría estar entrenado principalmente en vietnamita (por el contexto del autor y los repositorios similares).
-- Sin modo de pensamiento explícito: no se ha documentado un modo de razonamiento extendido o "thinking mode" específico para este adaptador.
+- Generación de texto conversacional en formato de chat, mediante la plantilla de chat de Qwen2.5 (apply_chat_template).
+- Alineación de estilo y preferencias: el entrenamiento DPO busca favorecer respuestas del tipo elegido frente al rechazado, aunque el efecto concreto no se ha medido.
+- Razonamiento y conocimiento general heredados del modelo base Qwen2.5-3B, sin mejoras verificadas por el adaptador.
+- Generación de código y matemáticas a nivel de modelo de 3B, no evaluada en este adaptador.
+- Soporte multilingüe heredado del modelo base; el adaptador no declara idiomas ni se ha evaluado fuera del vietnamita del ejemplo de la model card.
+- Tool calling y function calling: no documentado para el adaptador; el modelo base Qwen2.5 lo soporta, pero no hay evidencia de que el adaptador lo preserve.
+- Modo thinking, visión o audio: no disponible.
+- Despliegue como adaptador LoRA en vLLM con --enable-lora, o carga combinada con PEFT/Unsloth.
 
 ## Casos de uso
 
-- Ajuste de modelos para asistentes conversacionales: el adaptador puede combinarse con el modelo base para crear un asistente que priorice respuestas útiles y seguras, adecuado para entornos donde la moderación de contenido es crítica.
-- Evaluación de técnicas de alineación: sirve como ejemplo didáctico para comparar el rendimiento de un modelo SFT frente a uno SFT+DPO, útil en entornos académicos o de investigación.
-- Fine-tuning eficiente en recursos limitados: al ser un adaptador LoRA sobre un modelo cuantizado a 4 bits, puede ejecutarse en GPUs de consumo, lo que permite experimentar con alineación sin necesidad de infraestructura de alto coste.
-- Generación de respuestas en vietnamita: dado el contexto del autor y los repositorios similares, es probable que el adaptador esté orientado a mejorar la calidad en vietnamita, aunque no está confirmado.
-- Prototipado rápido de chatbots: permite desplegar un chatbot alineado con preferencias humanas en pocos minutos, combinando el adaptador con el modelo base mediante PEFT.
-- Investigación en preferencia learning: el adaptador puede utilizarse para estudiar el impacto de DPO en modelos pequeños, analizando métricas de helpfulness y safety frente al modelo base.
+- Experimentación académica con DPO: el adaptador sirve para reproducir un pipeline de alineación de bajo coste sobre un modelo de 3B, comparando salidas antes y después del entrenamiento con pares de preferencia propios.
+- Docencia y formación en PEFT: permite ilustrar la carga de un adaptador LoRA, la combinación con el modelo base y el uso de DPOTrainer sin necesidad de GPUs de gama alta.
+- Prototipado de asistentes conversacionales: con 3.000 millones de parámetros y contexto de hasta 32.768 tokens en el base, puede sostener diálogos multi-turno en entornos de demo, siempre con revisión humana.
+- Servicio de inferencia con LoRA intercambiables: mediante vLLM con --enable-lora se puede servir el modelo base y cargar este adaptador como variante, útil para comparar estilos de respuesta en A/B tests internos.
+- Generación de texto asistida en local: con la carga en 4 bits de Unsloth cabe en GPUs de consumo, lo que permite probar el adaptador en estaciones de trabajo sin infraestructura dedicada.
+- Base para un ciclo iterativo de alineación: el adaptador puede actuar como punto de partida para un posterior SFT o para un nuevo DPO con datos propios, dado que el repositorio es pequeño y fácil de versionar.
+- Análisis de sesgos y estilo: al ser un experimento de preferencias, resulta útil para estudiar cómo DPO altera la verbosidad y el tono de un modelo pequeño, un fenómeno documentado en la literatura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos. Tampoco se especifican métricas de helpfulness o safety que se mencionan en los repositorios similares del mismo lab.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el modelo no se ha ejecutado en ningún benchmark ni se ha comparado cuantitativamente con el modelo base o con la variante SFT.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un adaptador LoRA sobre un modelo de 3B cuantizado a 4 bits, la inferencia requiere aproximadamente 2-3 GB de VRAM para el modelo base más el adaptador, dependiendo de la longitud de la secuencia.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como NVIDIA GTX 1650, RTX 3060, RTX 4090, o GPUs de datacenter como A10, A100 o H100.
-- Compatibilidad con GPU de consumo: sí, cabe en GPUs de consumo modernas con 6 GB o más de VRAM.
-- Opciones de despliegue: el adaptador puede cargarse con PEFT sobre el modelo base en frameworks como `transformers` con bitsandbytes, o exportarse a GGUF para usarse con `llama.cpp` u Ollama. También es compatible con servidores de inferencia como vLLM o TGI si se fusiona el adaptador con el modelo base.
-- Latencia y throughput: no disponible, pero al ser un modelo de 3B cuantizado, la generación es rápida en GPUs modernas, con velocidades típicas de 20-50 tokens/s en una RTX 4090.
+- VRAM estimada para inferencia: en bf16, el modelo base de 3B requiere aproximadamente 6-7 GB de pesos más overhead de activaciones y KV cache; en 4 bits (bnb o GPTQ), alrededor de 2-3 GB.
+- El adaptador en sí ocupa 0,1 GB y se suma a los requisitos del modelo base.
+- GPU recomendadas: A100 o H100 para servir en bf16 con contexto largo y concurrencia; RTX 4090 o L40S para despliegues de una sola instancia; RTX 3090/4080 para pruebas.
+- Cabe en GPU de consumo: sí, en 4 bits en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 3070); en bf16 requiere al menos 12-16 GB.
+- Opciones de despliegue: PEFT + Transformers, Unsloth (FastLanguageModel con load_in_4bit), vLLM con --enable-lora, y llama.cpp/Ollama solo si se fusiona el adaptador y se convierte a GGUF (no se proporciona esa conversión).
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| nhuyhoan2004/lab22-dpo | 3B (base) | no disponible | no disponible | Adaptador LoRA + DPO sobre Qwen2.5-3B |
-| datnguyentien204/lab22-dpo-vn | 3B (base) | no disponible | no disponible | Adaptador similar, mismo lab, orientado a vietnamita |
-| StevenMup2004/lab22-dpo-vn | 3B (base) | no disponible | MIT | Adaptador similar, mismo lab, orientado a vietnamita, con dataset Vietnamese-alpaca |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Evaluacion |
+|---|---|---|---|---|---|
+| nhuyhoan2004/lab22-dpo | 3B (base) + LoRA | 32.768 (base) | Adaptador DPO | qwen-research | Sin benchmarks |
+| Qwen/Qwen2.5-3B | 3B | 32.768 | Modelo completo | qwen-research | Benchmarks publicados por Qwen |
+| nhuyhoan2004/Qwen2.5-3B-sft-mini | 3B (base) + LoRA | 32.768 (base) | Adaptador SFT | qwen-research | Sin benchmarks |
+| Qwen/Qwen2.5-3B-Instruct | 3B | 32.768 | Modelo completo alineado | qwen-research | Benchmarks publicados por Qwen |
 
-Los tres modelos pertenecen al mismo ejercicio académico (Lab 22) y comparten la misma metodología: adaptador LoRA entrenado con DPO sobre Qwen2.5-3B. Las diferencias principales radican en los datasets utilizados y los hiperparámetros, que no están documentados en la información disponible. No se dispone de datos de rendimiento comparativo.
+La comparación relevante es con Qwen2.5-3B-Instruct, que ofrece una alineación oficial y evaluada, y con la variante SFT del mismo autor. Este adaptador no aporta métricas que permitan situarlo por encima de ninguno de los dos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos específicos, pero el modelo base Qwen2.5-3B puede presentar sesgos presentes en sus datos de entrenamiento, que no están filtrados por el adaptador.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar información falsa o inventada, especialmente en dominios especializados.
-- Limitaciones de contexto: la longitud de contexto efectiva depende del modelo base (32 768 tokens), pero el adaptador no modifica este límite.
-- Restricciones de licencia: la licencia no está especificada, por lo que se desconoce si el uso comercial está permitido. Se recomienda contactar al autor antes de usar el modelo en producción.
-- Limitaciones de idioma: aunque el modelo base es multilingüe, el adaptador podría estar sesgado hacia el vietnamita, lo que podría degradar el rendimiento en otros idiomas.
-- Advertencia para producción: al ser un adaptador académico sin documentación completa, no se recomienda su uso en entornos de producción sin una evaluación exhaustiva previa.
+- Modelo experimental sin evaluación: el autor desaconseja explícitamente su uso en producción.
+- Ausencia total de documentación sobre el dataset de preferencias, hiperparámetros y procedimiento, lo que impide reproducir el entrenamiento.
+- Riesgo elevado de alucinación inherente a un modelo de 3.000 millones de parámetros, agravado por la falta de evaluación.
+- DPO puede aumentar la verbosidad o desplazar el estilo hacia el dataset de preferencias, con degradación fuera de dominio.
+- No apto para asesoramiento médico, legal o financiero sin supervisión de un experto.
+- Licencia qwen-research: restricciones de uso comercial heredadas del modelo base; es necesario revisar los términos antes de cualquier explotación comercial.
+- Idiomas soportados no declarados; el ejemplo de la model card está en vietnamita y no hay evidencia de calidad en castellano.
+- El adaptador depende del modelo base: no es un modelo autónomo y requiere descargar Qwen2.5-3B (o su versión bnb-4bit) para funcionar.
+- Soporte de tool calling no verificado tras el entrenamiento DPO.
+- Trazas de sesgo del modelo base no mitigadas ni evaluadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nhuyhoan2004/lab22-dpo
-- Repositorio del lab (referencia): https://github.com/VinUni-AI20k/K4-Track3-Day22-DPO-ORPO-Alignment
-- Modelo similar (datnguyentien204): https://huggingface.co/datnguyentien204/lab22-dpo-vn
-- Modelo similar (StevenMup2004): https://huggingface.co/StevenMup/lab22-dpo-vn
-- Referencia a la calculadora de impacto ambiental (mencionada en la model card): https://mlco2.github.io/impact
+- Repositorio del adaptador: https://huggingface.co/nhuyhoan2004/lab22-dpo
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B
+- Modelo base cuantizado usado en entrenamiento: https://huggingface.co/unsloth/Qwen2.5-3B-bnb-4bit
+- Variante SFT del mismo autor: https://huggingface.co/nhuyhoan2004/Qwen2.5-3B-sft-mini
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B/blob/main/LICENSE
+- Paper de DPO (Rafailov et al., NeurIPS 2023): https://arxiv.org/abs/2305.18290
+- TRL (DPOTrainer): https://github.com/huggingface/trl
+- Unsloth: https://github.com/unslothai/unsloth
+- PEFT: https://github.com/huggingface/peft

@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-exl3-3.2bpw-hb8-vb4-mb4 es una conversión cuantizada del modelo base ornith-ai/Ornith-1.5-35B-A3B, publicada por TeamUNLa (Comunidad de Sistemas de la UNLa). No se trata de un modelo entrenado desde cero, sino de una redistribución en formato ExLlamaV3 (EXL3) con una cuantización no uniforme de 3,20 bits por peso efectivos, pensada para ejecutar un MoE de gran tamaño en equipos domésticos.
+Ornith-1.5-35B-A3B-exl3-3.2bpw-hb8-vb4-mb4 es una cuantización en formato ExLlamaV3 (EXL3) del modelo base ornith-ai/Ornith-1.5-35B-A3B, un modelo de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. La conversión la firma TeamUNLa, la Comunidad de Sistemas de la Universidad Nacional de Lanús, con el objetivo explícito de hacer viable la ejecución del modelo en ordenadores personales.
 
-El modelo base es un Mixture of Experts de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, lo que permite un coste computacional por token propio de un modelo mucho menor. La arquitectura, según los tags del repositorio, es qwen3_5_moe, con capas de atención lineal (linear_attn) combinadas con atención completa (self_attn) y expertos compartidos (shared_expert).
+El resultado es un artefacto de unos 15 GB que, según la model card, puede arrancar con 8 GB de VRAM recurriendo a offloading de capas y expertos entre GPU y RAM del sistema, y que rinde mejor con 24-32 GB de memoria total combinada. La receta de cuantización no es uniforme: asigna 8 bits por peso a los tensores críticos (attention lineal y estándar, shared_expert y lm_head) y baja hasta 2,5 bits en las proyecciones gate/up de los expertos enrutados intermedios, preservando precisión en las capas de borde.
 
-La relevancia de esta variante es práctica: reduce la huella de descarga a 15 GB y permite arrancar con 8 GB de VRAM si se reparten capas y expertos entre VRAM y RAM del sistema, con un total recomendado de unos 32 GB de memoria combinada. Está orientada a inferencia local con TabbyAPI y a su uso como agente en entornos como VS Code, con licencia MIT y soporte declarado de español e inglés.
+La relevancia de esta ficha es doble. Por un lado, documenta una variante práctica de un MoE grande pensada para hardware de consumo, con instrucciones de despliegue vía TabbyAPI y compatibilidad con la API de OpenAI. Por otro, advierte de un detalle importante: el repositorio declara 8.032.370.688 parámetros en los safetensors, un dato que no concuerda con los 35B que anuncia la model card y que conviene verificar antes de planificar el despliegue.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_5_moe) con atención lineal y atención completa; expertos compartidos |
-| Parametros totales | 35B (modelo base); 8.032.370.688 parámetros almacenados en los safetensors de esta variante cuantizada |
-| Parametros activos | ~3B por token |
+| Arquitectura | Mezcla de expertos (MoE) con atención lineal y atención estándar; arquitectura base qwen3_5_moe según los tags del repositorio |
+| Parametros totales | 35B según la model card; 8.032.370.688 según los safetensors del repositorio (dato discrepante, no disponible una cifra verificada) |
+| Parametros activos | ~3B por token (según model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 3,20 bpw efectivos, asignación no uniforme (hb8-vb4-mb4): 8 bpw en linear_attn, self_attn, shared_expert y lm_head; 2,5-3 bpw en expertos enrutados intermedios; 3,5-6 bpw en capas de borde |
-| Idiomas soportados | es, en |
+| Tipos de cuantizacion | EXL3 a 3,20 bpw efectivos con asignación no uniforme por tensor (hb8-vb4-mb4); bits por tensor entre 2,5 y 8 |
+| Idiomas soportados | Español (es) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors en formato ExLlamaV3 (EXL3); no compatible con transformers estándar pese al tag de librería |
+| Formato de pesos | Safetensors en formato EXL3 para ExLlamaV3; tamaño de descarga 15,0 GB, repositorio 16,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts con 35B parámetros totales y ~3B activos por token, organizado en 40 capas (índices 0-39 según la receta de cuantización). Combina bloques de atención lineal (linear_attn) con bloques de atención completa (self_attn), e incluye un shared_expert además de los expertos enrutados por capa. Esta combinación de atención lineal y MoE reduce el coste de cómputo y memoria frente a un transformer denso equivalente.
+El modelo base emplea una arquitectura de mezcla de expertos con 35.000 millones de parámetros totales y unos 3.000 millones activos por token, lo que permite un coste de cómputo por token comparable al de un modelo denso de 3B. La receta de cuantización revela detalles estructurales: existen capas con atención lineal (linear_attn) y capas con atención estándar (self_attn), un shared_expert compartido por todos los tokens y expertos enrutados distribuidos en 40 capas (índices 0 a 39). Los tags del repositorio apuntan a la familia qwen3_5_moe como arquitectura de referencia.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineamiento, ya que la model card de esta variante solo documenta el proceso de cuantización. La innovación técnica destacable de esta publicación es la receta de cuantización: en lugar de aplicar una tasa uniforme, se asignan bits por tensor, reservando 8 bpw para los tensores críticos (atención, experto compartido y lm_head), 2,5-3 bpw para los expertos enrutados de las capas intermedias (5-34) y precisión escalonada en las capas de borde (0-2 y 37-39) para preservar calidad de razonamiento y código.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otro ajuste por preferencias. Tampoco se documentan innovaciones de decodificación especulativa ni detalles del proceso de alineación. La información técnica disponible se limita a la receta de cuantización, que sí está documentada con precisión: los tensores de atención, el experto compartido y la cabeza de salida se mantienen a 8 bits; las capas 0-2 y 37-39 reciben entre 3,5 y 6 bits con prioridad en down_proj; las capas de transición 3-4 y 35-36 quedan en 3-4 bits; y los expertos enrutados de las capas 5-34 se comprimen a 2,5 bits en gate_proj y up_proj y a 3 bits en down_proj.
 
 ## Capacidades
 
-- Generación de texto conversacional en español e inglés, según los idiomas declarados en el repositorio.
-- Razonamiento y generación de código: la receta de cuantización se diseñó explícitamente para preservar calidad en razonamiento y programación.
-- Procesamiento de imagen y texto: el tag image-text-to-text del repositorio indica capacidades multimodales de entrada, aunque no se detallan en la model card.
-- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: el autor sugiere su uso como agente en VS Code y otros IDEs mediante TabbyAPI, con API compatible con OpenAI.
-- Capacidades multilingües limitadas a es y en según los metadatos.
-- No se documentan modos especiales (thinking mode, audio, decodificación especulativa) en la información disponible.
+- Generación de texto conversacional en español e inglés, con pipeline declarado de text-generation.
+- Razonamiento y programación: la receta de cuantización indica explícitamente que se busca preservar la calidad de razonamiento y codificación, lo que sugiere capacidades entrenadas en esas áreas.
+- Procesamiento de imagen y texto: el tag image-text-to-text del repositorio apunta a entrada multimodal, aunque la model card no detalla el soporte de visión.
+- Mezcla de expertos con enrutamiento disperso: solo ~3B parámetros activos por token, lo que reduce el coste de inferencia frente a un denso de 35B.
+- Compatibilidad con la API de OpenAI a través de TabbyAPI, lo que habilita su uso como backend de agentes en editores como VS Code.
+- Soporte multilingüe limitado a español e inglés según los metadatos del modelo.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso, modo thinking, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Asistente de programación en IDE: el modelo puede levantarse como servidor local compatible con la API de OpenAI mediante TabbyAPI y conectarse a VS Code u otros IDEs como agente de autocompletado y refactorización, aprovechando la preservación de calidad en código de la receta de cuantización.
-- Inferencia local en PC doméstico: con 15 GB de descarga y arranque desde 8 GB de VRAM con offloading a RAM, es viable en equipos de gama media con GPU consumer, sin depender de servicios en la nube.
-- Atención al cliente en español: el soporte nativo de español y su naturaleza conversacional permiten desplegar un asistente multi-turno local para pymes que necesiten privacidad de datos.
-- Procesamiento de documentos con imagen y texto: el tag image-text-to-text sugiere uso en tareas de extracción o descripción de contenido visual combinado con instrucciones textuales, aunque la model card no detalla el pipeline.
-- Laboratorio de experimentación con MoE cuantizados: útil para investigadores que quieran estudiar el impacto de cuantizaciones agresivas (2,5-3 bpw) en expertos enrutados sobre la calidad final, comparando con el modelo base sin cuantizar.
-- Despliegue en estaciones con GPU AMD: TabbyAPI soporta ROCm, por lo que el modelo puede ejecutarse en GPUs RX 7000 o RX 6800 y superiores, ampliando las opciones de hardware frente a alternativas solo CUDA.
-- Generación de texto en entornos con restricciones de red: al ser un modelo local con licencia MIT, puede desplegarse en infraestructuras aisladas sin conexión externa.
+- Asistente de programación en local: desplegado con TabbyAPI, el modelo expone una API compatible con OpenAI que se puede conectar a VS Code u otros IDE para autocompletado y chat sobre el código, aprovechando los 8 bits reservados a atención y lm_head para mantener calidad en tareas de código.
+- Chat conversacional multi-turno en español: el modelo declara soporte nativo de español, lo que lo hace adecuado para asistentes de atención al cliente o herramientas internas en entornos hispanohablantes sin depender de servicios en la nube.
+- Inferencia en estación de trabajo con GPU de consumo: con 8 GB de VRAM mínimos y offloading a RAM, encaja en equipos con una RTX 3060 o superior y 24-32 GB de memoria total, permitiendo prototipado de agentes sin infraestructura dedicada.
+- Procesamiento de documentos con imagen y texto: el tag image-text-to-text sugiere uso en tareas de extracción o descripción a partir de capturas y documentos escaneados, aunque la modalidad de visión no está detallada en la model card y requiere validación previa.
+- Generación de código en pipelines de CI/CD: integrado como servicio local, puede generar tests, parches o documentación técnica en un entorno controlado y sin enviar código a terceros, un requisito habitual en equipos con políticas de confidencialidad.
+- Investigación y experimentación con MoE cuantizados: el repositorio sirve como caso de estudio de asignación no uniforme de bits por tensor, útil para quienes investigan técnicas de cuantización de mezclas de expertos y su impacto en la calidad.
+- Despliegue educativo en aulas y laboratorios: la conversión de TeamUNLa está pensada para PCs hogareñas, lo que facilita su uso en docencia y prácticas de sistemas con hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM mínima recomendada: 8 GB, repartiendo capas y expertos entre VRAM y RAM del sistema.
-- Memoria total recomendada (VRAM + RAM): aproximadamente 32 GB.
-- Tamaño de descarga: 15,0 GB.
-- GPU compatibles con CUDA: cualquier GeForce GTX 10 o superior con VRAM suficiente, según la model card.
-- GPU compatibles con ROCm: serie RX 7000 o más nueva; RX 6800 y superiores de la serie RX 6000 deberían funcionar aunque no fueron probados.
-- GPUs Intel: no soportadas.
-- Opciones de despliegue: TabbyAPI (ExLlamaV3), que expone una API compatible con OpenAI. No es compatible con llama.cpp, Ollama ni TGI, ya que el formato EXL3 requiere el runtime de ExLlamaV3.
+- VRAM mínima recomendada: 8 GB, según la model card, repartiendo capas y expertos entre VRAM y RAM del sistema.
+- Memoria total recomendada (VRAM + RAM): 24-32 GB aproximadamente.
+- Tamaño de descarga: 15,0 GB; el repositorio ocupa 16,2 GB.
+- GPU compatibles con TabbyAPI: cualquier GeForce GTX 10 o superior con VRAM suficiente para CUDA; para ROCm se requiere serie RX 7000 o superior (RX 6800 y superiores de la serie 6000 podrían funcionar sin garantía). Las GPU Intel no están soportadas.
+- Opciones de despliegue: TabbyAPI (recomendado por el autor, con API compatible con OpenAI) sobre ExLlamaV3. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato EXL3 no es directamente compatible con ellos.
 - Latencia y throughput: no disponibles en la información proporcionada.
-- Parámetros de muestreo recomendados: temperature=0,75, top_p=0,95, top_k=20, min_p=0,0, presence_penalty=0,6.
+- Parámetros de muestreo recomendados para uso general: temperature=0,75, top_p=0,95, top_k=20, min_p=0,0, presence_penalty=0,6.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-exl3-3.2bpw (esta variante) | 35B | ~3B | no disponible | EXL3 | MIT | Cuantización comunitaria no uniforme, 15 GB, orientada a PC doméstico |
-| ornith-ai/Ornith-1.5-35B-A3B (base) | 35B | ~3B | no disponible | safetensors | MIT | Modelo original sin cuantizar; mayor huella de memoria |
-| Alternativas MoE de ~30-35B con ~3B activos | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados de otros modelos comparables en la información proporcionada |
+| Ornith-1.5-35B-A3B EXL3 3,20 bpw (esta ficha) | 35B (8,03B en safetensors) | ~3B | no disponible | MIT | EXL3 | Hugging Face, 32 descargas |
+| ornith-ai/Ornith-1.5-35B-A3B (base) | 35B | ~3B | no disponible | MIT | Safetensors | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre modelos comparables de la misma categoría (MoE de ~35B con ~3B activos) en la documentación proporcionada, por lo que la comparativa cuantitativa de rendimiento queda pendiente.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2,5-3 bpw en los expertos enrutados intermedios puede degradar la calidad frente al modelo base, especialmente en tareas de razonamiento complejo o código de alta precisión; no se han publicado evaluaciones comparativas que cuantifiquen esa pérdida.
-- El formato EXL3 solo es compatible con ExLlamaV3 y TabbyAPI; no funciona con transformers estándar, llama.cpp, Ollama ni TGI, pese a que el repositorio declara library_name transformers.
-- El contexto máximo no está documentado en la información disponible, por lo que no debe asumirse una ventana larga sin verificarla en el modelo base.
-- Idiomas limitados a español e inglés según los metadatos; el rendimiento en otros idiomas no está garantizado.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de fidelidad ni de sesgos.
-- No se documentan sesgos conocidos ni resultados de red teaming en la información proporcionada.
-- Aunque la licencia es MIT, conviene revisar la licencia del modelo base enlazada en la model card antes de un despliegue comercial, ya que esta variante hereda las condiciones del original.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria amplia del comportamiento real de esta cuantización.
-- Las GPUs Intel no están soportadas y el soporte ROCm en RX 6000 no ha sido probado por el autor.
+- Discrepancia de parámetros: los safetensors declaran 8.032.370.688 parámetros frente a los 35B de la model card. Hay que verificar el artefacto antes de asumir el tamaño real del modelo.
+- Cuantización agresiva: los expertos intermedios bajan a 2,5 bits en gate_proj y up_proj, lo que puede degradar tareas de razonamiento complejo o código frente al modelo base en precisión completa.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de fidelidad ni tasas de error.
+- Cobertura lingüística limitada a español e inglés; no se declaran otros idiomas.
+- Longitud de contexto no documentada, lo que impide planificar despliegues con ventanas largas.
+- Soporte de herramientas limitado en la práctica: TabbyAPI no ofrece paridad completa con la API de OpenAI, y no se documenta tool calling nativo.
+- Compatibilidad restringida: el formato EXL3 solo funciona con ExLlamaV3 y TabbyAPI; no es portable a llama.cpp, Ollama, vLLM ni TGI.
+- GPU Intel no soportadas; en ROCm el soporte de la serie RX 6000 no está probado.
+- Licencia MIT permisiva para uso comercial, pero conviene revisar la licencia del modelo base y los términos de la model card original antes de producción.
+- Repositorio con muy poca tracción (32 descargas, 0 likes) y actualizado un día después de su creación, lo que reduce la validación comunitaria disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta variante: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-3.2bpw-hb8-vb4-mb4
+- Repositorio de esta variante: https://huggingface.co/TeamUNLa/Ornith-1.5-35B-A3B-exl3-3.2bpw-hb8-vb4-mb4
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
 - Licencia del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE
 - Índice de modelos de TeamUNLa: https://huggingface.co/TeamUNLa/LLMs-UNLa
-- ExLlamaV3 (herramienta de cuantización y runtime): https://github.com/turboderp-org/exllamav3
-- TabbyAPI (servidor compatible con OpenAI): https://github.com/theroyallab/tabbyAPI
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- TabbyAPI: https://github.com/theroyallab/tabbyAPI

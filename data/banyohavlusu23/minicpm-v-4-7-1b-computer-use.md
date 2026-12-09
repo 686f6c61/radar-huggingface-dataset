@@ -2,98 +2,99 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-1B-Computer-Use es un ajuste fino mediante LoRA del modelo multimodal MiniCPM-V-4.7-1B de OpenBMB, publicado por el usuario independiente banyohavlusu23. Su proposito es operar un escritorio a partir de capturas de pantalla: el modelo observa la imagen de la pantalla, emite una linea corta `Action: ...` y realiza una unica llamada a una herramienta `computer_use` (click, type, key, scroll, drag, wait, terminate), una accion por paso. Es, por tanto, un agente de uso de computador (computer-use agent) de vision-lenguaje de muy baja escala.
+MiniCPM-V-4.7-1B-Computer-Use es un ajuste fino mediante LoRA del modelo vision-lenguaje MiniCPM-V-4.7-1B de OpenBMB, publicado por el usuario banyohavlusu23. Su proposito es actuar como agente de uso de ordenador (computer-use): recibe capturas de pantalla de un escritorio y emite una unica linea de accion por paso, invocando una herramienta `computer_use` con operaciones como clic, escritura, pulsacion de tecla, desplazamiento, arrastre, espera o terminacion. El modelo no esta afiliado a OpenBMB y se distribuye como derivado no oficial.
 
-El modelo parte de una base de aproximadamente 1.000 millones de parametros (el repositorio declara 10.223.616 parametros en los tensores safetensors, cifra que corresponde al adaptador y no al modelo completo) y se entreno a partir de filas de pasos construidas sobre el dataset nvidia/ProCUA-SFT, en una unica GPU de portatil (RTX 4060 Laptop, 8 GB). Se distribuye con licencia Apache 2.0, en safetensors y GGUF, y esta pensado para ejecutarse en llama.cpp, LM Studio u Ollama.
+El modelo resuelve el problema de automatizar tareas de escritorio a partir de observacion visual directa, sin APIs especificas de la aplicacion. Con aproximadamente 1.006 millones de parametros, esta pensado para ejecutarse en hardware de consumo: el autor lo entreno en una GPU de portatil RTX 4060 con 8 GB de VRAM. Se distribuye en formato safetensors y GGUF, con soporte para llama.cpp y Ollama.
 
-Su relevancia es doble: por un lado demuestra que es posible entrenar un agente de uso de escritorio en hardware de consumo; por otro, sus propios resultados son deliberadamente modestos y el autor los documenta con transparencia, incluyendo el hecho de que un modelo base sin entrenar cuatro veces mayor (Qwen3.5-4B) obtiene mejores resultados en las mismas tareas. No esta afiliado, respaldado ni patrocinado por OpenBMB.
+Su relevancia es doble: por un lado, demuestra que es posible entrenar un agente GUI funcional con recursos muy limitados; por otro, la propia model card documenta con honestidad sus limitaciones, incluyendo que un modelo base sin ajuste cuatro veces mayor (Qwen3.5-4B) obtiene mejores resultados en las mismas tareas. Esto lo convierte en una referencia util para investigacion y prototipado mas que en una solucion de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje) derivado de MiniCPM-V-4.7-1B; ajuste fino LoRA sobre el modelo de lenguaje |
-| Parametros totales | 10.223.616 en safetensors (adaptador LoRA); modelo base de aproximadamente 1B; no disponible el desglose completo |
+| Arquitectura | Transformer vision-lenguaje (base MiniCPM-V-4.7-1B) con adaptador LoRA integrado |
+| Parametros totales | 1.006.209.856 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens en la configuracion de referencia (`-c 8192`) |
-| Tipos de cuantizacion | GGUF Q8_0 (probado); el repositorio GGUF asociado incluye otras variantes; LoRA en F16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, GGUF (llama.cpp); incluye mmproj F16 para el codificador visual |
+| Longitud de contexto | 8192 tokens (configuracion de referencia en llama.cpp) |
+| Tipos de cuantizacion | GGUF (Q8_0 en los ejemplos; F16 para LoRA y mmproj); safetensors en precision completa |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino LoRA (rango 16, alpha 32, dropout 0.05) aplicado sobre las capas de atencion del modelo de lenguaje de MiniCPM-V-4.7-1B, un transformer multimodal que combina un codificador visual con un modelo de lenguaje. El adaptador se puede cargar en tiempo de ejecucion sobre los pesos base (`--lora`) o bien usar la version fusionada, en la que los tensores del adaptador se integran en los pesos base manteniendose en F16 (1,5 GB).
+El modelo parte de MiniCPM-V-4.7-1B, un transformer vision-lenguaje que combina un codificador de imagen con un modelo de lenguaje de aproximadamente mil millones de parametros. Sobre esa base se aplico un ajuste fino LoRA con rango 16, alpha 32 y dropout 0.05, aplicado sobre las capas de atencion del modelo de lenguaje. El adaptador resultante se puede cargar en tiempo de ejecucion sobre los pesos base o fusionarse en un unico fichero GGUF.
 
-El entrenamiento se realizo en una RTX 4060 Laptop de 8 GB a partir de filas de pasos derivadas de nvidia/ProCUA-SFT. El modelo se entreno y evaluo con el modo de razonamiento (thinking) activado, y la plantilla de chat con thinking incorporado es obligatoria: la plantilla integrada del modelo base tiene el thinking desactivado, por lo que es necesario pasar `--chat-template-file chat_template.jinja`. El protocolo de interaccion (prompt, esquema de herramienta, rejilla de coordenadas 0-999 y formato de historial) esta fijado en `examples/run_agent.py` y en `computer_use/osworld/protocol.py`, variante de prompt `action-line`. La decodificacion de referencia usa temperatura 0.7, top-p 0.95, top-k 100 y un maximo de 4096 tokens nuevos.
+El entrenamiento utilizo el dataset nvidia/ProCUA-SFT, del que se construyeron filas de pasos (observacion de pantalla, accion, resultado). Todo el proceso se ejecuto en una unica GPU RTX 4060 Laptop de 8 GB. El modelo se entrena y evalua con el modo de razonamiento activado (etiquetas think) y con un protocolo concreto: prompt de variante `action-line`, esquema de herramienta `computer_use` y rejilla de coordenadas de 0 a 999. La plantilla de chat con thinking activado es imprescindible: la plantilla integrada en los pesos base lo desactiva por defecto y debe sustituirse por `chat_template.jinja`. La decodificacion de referencia emplea temperatura 0.7, top-p 0.95, top-k 100 y un maximo de 4096 tokens nuevos.
 
 ## Capacidades
 
-- Percepcion visual de capturas de pantalla de escritorio y generacion de una accion por paso.
-- Llamada a una unica herramienta `computer_use` con las acciones click, type, key, scroll, drag, wait y terminate.
-- Emision de una linea corta `Action: ...` antes de cada llamada, lo que facilita el parseo y la trazabilidad.
-- Razonamiento en modo thinking activado durante el entrenamiento y la evaluacion.
-- Coordenadas normalizadas en una rejilla de 0 a 999, independiente de la resolucion.
-- Gestion de historial de pasos en el formato definido por el protocolo de entrenamiento.
+- Generacion de acciones de uso de ordenador a partir de capturas de pantalla: clic, escritura de texto, pulsacion de tecla, desplazamiento, arrastre, espera y terminacion.
+- Invocacion de la herramienta `computer_use` con esquema fijo, una accion por paso.
+- Razonamiento en modo thinking (etiquetas think) antes de emitir cada accion.
+- Comprension de imagenes de interfaz de usuario y mapeo a una rejilla de coordenadas de 0 a 999.
+- Procesamiento de historial de pasos previos para mantener el contexto de la tarea.
 - Capacidades multilingues limitadas al ingles.
-- No se documentan capacidades de audio, tool calling generico fuera de `computer_use` ni agentes multi-paso mas alla de la secuencia de acciones de escritorio.
+- No dispone de soporte documentado de audio ni de otras modalidades fuera de imagen y texto.
 
 ## Casos de uso
 
-- Automatizacion de tareas de escritorio en maquinas virtuales: el modelo puede abrir carpetas, lanzar aplicaciones o navegar por menus a partir de capturas de pantalla, ejecutandose en un entorno aislado (Docker VM de OSWorld) para evitar riesgos sobre el sistema anfitrion.
-- Pruebas de regresion de interfaces graficas: dado que emite acciones estructuradas y una linea `Action:` parseable, se puede integrar en pipelines que verifiquen que una GUI responde correctamente a secuencias de clicks y teclas.
-- Prototipado de agentes de uso de computador en hardware de consumo: con 8 GB de VRAM y cuantizacion Q8_0 cabe en una RTX 4060 Laptop, lo que permite iterar sobre prompts y protocolos sin infraestructura dedicada.
-- Generacion de datos sinteticos de interaccion: el modo dry-run de `examples/run_agent.py` imprime las acciones sin tocar raton ni teclado, lo que sirve para recolectar trayectorias etiquetadas para otros entrenamientos.
-- Educacion e investigacion sobre agentes visuales: su tamano reducido y su documentacion detallada de resultados y fallos lo hacen util como caso de estudio de las limitaciones de los agentes de 1B en tareas de escritorio.
-- Asistencia en entornos controlados de accesibilidad: puede traducir instrucciones en lenguaje natural a secuencias de acciones concretas sobre una interfaz, siempre con supervision humana y en una VM.
+- Automatizacion de tareas repetitivas de escritorio en entornos controlados: abrir carpetas, lanzar aplicaciones o mover ficheros mediante instrucciones en lenguaje natural, usando el bucle de captura de pantalla y accion que implementa `examples/run_agent.py`.
+- Pruebas de regresion de interfaces graficas: el modelo puede ejecutar secuencias de interaccion sobre una aplicacion en una maquina virtual y verificar que la UI responde, integrándose en pipelines de CI con capturas por paso.
+- Prototipado de agentes GUI en hardware de consumo: al caber en 8 GB de VRAM en Q8_0, permite iterar sobre prompts, esquemas de herramientas y estrategias de historial sin acceso a GPUs de datacenter.
+- Investigacion academica sobre agentes visuales: sirve como linea base reproducible de un modelo de 1B ajustado con LoRA sobre ProCUA-SFT, con los registros de evaluacion incluidos en el repositorio.
+- Demostraciones y formacion: el modo dry-run de `run_agent.py` imprime las acciones sin tocar raton ni teclado, lo que permite mostrar el comportamiento del agente en presentaciones sin riesgo.
+- Asistencia a usuarios noveles en tareas guiadas: el modelo puede generar instrucciones paso a paso sobre una captura de pantalla, aunque con las reservas de fiabilidad indicadas en las limitaciones.
+- Evaluacion comparativa de tecnicas de ajuste: al documentarse el resultado frente al modelo base sin entrenar y frente a un Qwen3.5-4B sin ajuste, es util para estudiar el rendimiento de LoRA en tareas de agente visual con presupuesto reducido.
 
 ## Benchmarks y rendimiento
 
-Resultados en tareas de OSWorld, ejecutados localmente en la Docker VM de OSWorld con el arnes del autor: 1 VM, 15 pasos por tarea, una captura por paso, thinking activado y una ejecucion por cifra. `held-out-99` son 99 tareas cuyos estados iniciales se eliminaron de los datos de entrenamiento; `full 360` es el subconjunto completo de 360 tareas.
+Evaluacion sobre tareas de OSWorld ejecutadas localmente en la VM Docker de OSWorld con el arnes del autor: 1 VM, 15 pasos por tarea, una captura por paso, thinking activado y una ejecucion por cifra. `held-out-99` corresponde a 99 tareas cuyos estados iniciales se eliminaron del conjunto de entrenamiento; `full 360` abarca las 360 tareas del subconjunto propio del autor.
 
-| Modelo | held-out-99 | full 360 | segundos/tarea |
+| Modelo | held-out-99 | full 360 | Segundos por tarea |
 |---|---|---|---|
 | Qwen3.5-4B (base sin entrenar, Q4_K_M, T 0.6) | 12/99 | no disponible | 224,0 |
-| MiniCPM-V-4.7-1B (base sin entrenar, Q8_0, T 0.7) | 0/99 (2 fallos en el setup) | no disponible | 164,7 |
-| MiniCPM-V-4.7-1B-Computer-Use (este modelo, T 0.7) | 5/99 (1 fallo en el setup) | 18/360 (4 fallos en el setup) | 168,8 / 176,3 |
+| MiniCPM-V-4.7-1B (base sin entrenar, Q8_0, T 0.7) | 0/99 (2 fallos de setup) | no disponible | 164,7 |
+| MiniCPM-V-4.7-1B-Computer-Use (T 0.7) | 5/99 (1 fallo de setup) | 18/360 (4 fallos de setup) | 168,8 / 176,3 |
 
-Las fuentes de los numeros estan en `reports/mc-v3_heldout99_summary.json` (n 99, exito 0,0505, errores 1, temperatura 0,7, max_tokens 4096), `reports/base-minicpm_heldout99_summary.json` (n 99, exito 0,0, errores 2, temperatura 0,7) y `reports/mc-v3_full360_summary.json` (n 360, exito 0,05, errores 4, mediana 176,3 s/tarea). El registro de la ejecucion de Qwen3.5-4B no se distribuye.
+Advertencias del autor sobre estas cifras: una sola ejecucion por numero, con un ruido estimado de mas o menos 2 tareas; los resultados no son comparables con la tabla publica de OSWorld, que usa 369 tareas y entre 50 y 100 pasos por tarea; la cifra limpia es `held-out-99`, mientras que en `full 360` unas 260 tareas comparten estado inicial con el entrenamiento; los fallos de setup se cuentan como no resueltos y permanecen en el denominador.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo se probo en una RTX 4060 Laptop de 8 GB con cuantizacion Q8_0, `--load-mode none` y `--cache-ram 512` para mantener baja la RAM del sistema.
-- GPU recomendadas: RTX 4060 Laptop (8 GB) como minimo validado; cualquier GPU consumer con 8 GB o mas deberia ser suficiente para Q8_0.
-- Cabe en GPU consumer: si, segun la evidencia del autor en una RTX 4060 Laptop.
-- Opciones de despliegue: llama.cpp (llama-server b12032 o posterior), LM Studio y Ollama; el repositorio GGUF asociado permite `llama-server -hf ...:Q8_0 --jinja -ngl 99 -c 8192 --port 8091` y `ollama run hf.co/...:Q8_0`.
-- Latencia y throughput: aproximadamente 168,8 segundos por tarea en held-out-99 y 176,3 segundos por tarea (mediana) en full 360, con 15 pasos por tarea y una captura por paso; no se proporcionan cifras de tokens por segundo.
+- VRAM estimada: aproximadamente 1,5 GB para el fichero fusionado en F16; en Q8_0 el modelo completo ronda 1 GB de pesos, mas el proyector multimodal y el contexto.
+- El autor lo entreno y evaluo en una RTX 4060 Laptop con 8 GB de VRAM, por lo que cabe holgadamente en GPUs de consumo.
+- GPUs recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, 4060, 4070, 4090); en datacenter, A100 o H100 no son necesarias pero funcionarian.
+- Despliegue con llama.cpp (b12032 o superior), LM Studio u Ollama; el comando de referencia es `llama-server -hf ...:Q8_0 --jinja -ngl 99 -c 8192 --port 8091`.
+- Para cargar el LoRA por separado se requiere `--mmproj` con el proyector F16 y `--chat-template-file chat_template.jinja`; `--load-mode none` y `--cache-ram 512` reducen el uso de RAM del host.
+- Latencia medida: 168,8 segundos por tarea en held-out-99 y 176,3 segundos de mediana por tarea en full 360, con 15 pasos por tarea. No se documenta throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (held-out-99) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | held-out-99 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM-V-4.7-1B-Computer-Use | ~1B (base) | 8192 | 5/99 | apache-2.0 | Hugging Face (safetensors, GGUF) |
-| MiniCPM-V-4.7-1B (base sin entrenar) | ~1B | no disponible | 0/99 | no disponible | Hugging Face (openbmb) |
-| Qwen3.5-4B (base sin entrenar) | ~4B | no disponible | 12/99 | no disponible | no disponible en la informacion proporcionada |
+| MiniCPM-V-4.7-1B-Computer-Use | 1,006 M | 8192 | 5/99 | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| MiniCPM-V-4.7-1B (base sin entrenar) | 1,006 M | 8192 | 0/99 | Apache 2.0 | Hugging Face (OpenBMB) |
+| Qwen3.5-4B (base sin entrenar) | aproximadamente 4 B | no disponible | 12/99 | no disponible | Hugging Face |
 
-La comparacion directa disponible es limitada: solo se ofrecen cifras de estos tres modelos en el mismo arnes. Un modelo base sin entrenar de cuatro veces mas tamano supera a este ajuste fino, lo que indica que la escala del modelo base es un factor determinante en esta tarea.
+La comparativa se limita a los modelos medidos por el autor en el mismo arnes. No se dispone de datos de otros agentes GUI comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Un modelo base sin entrenar cuatro veces mayor (Qwen3.5-4B) obtiene 12/99 frente a 5/99 de este modelo en las mismas tareas; el ajuste fino no cierra esa brecha.
-- Una sola ejecucion por cifra: el ruido entre ejecuciones es de aproximadamente mas o menos 2 tareas. Dos ejecuciones en un conjunto de desarrollo de 60 tareas resolvieron 5 y 4 tareas y solo compartieron 1, por lo que 5/99 debe leerse como "5, mas o menos 2".
-- Los numeros no son comparables con la tabla de clasificacion de OSWorld: las cifras publicadas usan 369 tareas y 50-100 pasos por tarea, mientras que aqui se usan 15 pasos y una captura por paso.
-- La cifra limpia es `held-out-99`; en full 360, 260 tareas comparten estado inicial con los datos de entrenamiento, por lo que su puntuacion esta inflada y no debe compararse con cifras publicadas.
-- Los fallos de setup de tarea se cuentan como no resueltos y nunca se descartan: 1 tarea en held-out-99 y 4 en full 360 fallaron en el setup y permanecieron fallidas tras el reintento permitido.
-- Debilidad conocida: el modelo a menudo se detiene demasiado pronto o no termina la tarea; llama a `terminate` antes de alcanzar el objetivo y rara vez completa tareas multi-paso en aplicaciones de oficina.
-- Idioma limitado al ingles.
-- Es un modelo no oficial, no afiliado, respaldado ni patrocinado por OpenBMB.
-- Riesgo de alucinacion y de acciones erroneas sobre la interfaz: el modo de ejecucion real (`--execute`) toca raton y teclado, por lo que debe usarse en una maquina virtual.
-- La licencia Apache 2.0 permite uso comercial, pero el rendimiento medido es bajo para produccion sin supervision humana.
+- Un modelo base sin ajuste cuatro veces mayor (Qwen3.5-4B) supera a este modelo en las mismas tareas (12/99 frente a 5/99); el ajuste fino no cierra esa brecha.
+- Una sola ejecucion por cifra: el ruido entre ejecuciones es de aproximadamente mas o menos 2 tareas, por lo que 5/99 debe leerse como "5, mas o menos 2".
+- El modelo tiende a terminar demasiado pronto: invoca `terminate` antes de alcanzar el objetivo y rara vez completa tareas de varios pasos en aplicaciones de oficina.
+- Los resultados no son comparables con la tabla publica de OSWorld por diferencias de protocolo (15 pasos frente a 50-100, una captura por paso).
+- En `full 360`, unas 260 tareas comparten estado inicial con el entrenamiento, por lo que esa cifra esta inflada y no debe compararse con numeros publicados.
+- Riesgo de alucinacion en la interpretacion de la pantalla y en la seleccion de coordenadas; el modelo puede emitir acciones sobre elementos que no existen en la captura.
+- Idioma limitado al ingles; no hay soporte documentado de otros idiomas.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo es un derivado no oficial de MiniCPM-V-4.7-1B y no esta avalado por OpenBMB; conviene revisar la licencia del modelo base.
+- Para ejecucion real sobre raton y teclado debe usarse una maquina virtual; el script incluye modo dry-run precisamente para evitar interacciones no deseadas.
+- La plantilla de chat con thinking activado es obligatoria; usar la plantilla integrada en los pesos base degrada el comportamiento porque desactiva el razonamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/banyohavlusu23/minicpm-v-4.7-1b-computer-use
-- Repositorio GGUF: https://huggingface.co/banyohavlusu23/MiniCPM-V-4.7-1B-Computer-Use-GGUF
+- Repositorio GGUF del autor: https://huggingface.co/banyohavlusu23/MiniCPM-V-4.7-1B-Computer-Use-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
 - Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/ProCUA-SFT
-- Paper referenciado en los tags: arxiv:2606.17321 (no disponible el titulo en la informacion proporcionada)
+- Paper de referencia (arxiv): 2606.17321

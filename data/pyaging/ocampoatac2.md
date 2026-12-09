@@ -2,72 +2,87 @@
 
 ## Resumen
 
-`pyaging/ocampoatac2` es un reloj de envejecimiento (aging clock) basado en accesibilidad de cromatina, desarrollado por el grupo de Morandini et al. y empaquetado dentro del ecosistema `pyaging`. Predice la edad cronológica de un individuo a partir de datos de accesibilidad de cromatina (ATAC-seq) obtenidos de células mononucleares de sangre periférica (PBMC) humanas. Se trata de un modelo de regresión lineal con regularización elastic net, publicado originalmente en 2023 y descrito en el artículo "ATAC-clock: An aging clock based on chromatin accessibility" (GeroScience, 2024).
+`pyaging/ocampoatac2` es un reloj de envejecimiento (aging clock) biológico implementado como un modelo de regresión elastic net que predice la edad cronológica de una persona a partir de datos de accesibilidad de la cromatina obtenidos de células mononucleares de sangre periférica (PBMC). No es un modelo de lenguaje ni una red neuronal profunda: es un modelo estadístico lineal regularizado empaquetado para su uso dentro de la librería `pyaging`, una herramienta de Python especializada en relojes de envejecimiento molecular.
 
-Este modelo no es un modelo de lenguaje ni un sistema de IA generativa; es una herramienta bioinformática específica para estudios de envejecimiento epigenético. Su relevancia radica en que la accesibilidad de la cromatina es un marcador dinámico que refleja cambios relacionados con la edad, y este reloj permite cuantificar dichos cambios de forma reproducible. La implementación empaquetada en `pyaging` reproduce los coeficientes finales sin corrección por composición celular, tal y como se indica en la model card, por lo que debe usarse con precaución en aplicaciones donde la mezcla de tipos celulares pueda confundir la estimación.
+El modelo deriva del trabajo ATAC-clock publicado por Morandini, Rechsteiner, Perez y colaboradores en GeroScience (2024), que demostró que los perfiles de accesibilidad de la cromatina medidos por ATAC-seq contienen señal suficiente para estimar la edad cronológica con precisión razonable. La implementación empaquetada en este repositorio se carga directamente desde el fichero `final_coefs.tsv` del repositorio GitHub de los autores originales y representa el mismo objetivo de reloj ATAC sin corregir, es decir, no es una versión desplegable del reloj con corrección de composición celular.
+
+Su relevancia actual es acotada pero específica: cubre un nicho de investigación en biología del envejecimiento y epigenética, y ofrece una interfaz homogénea (una sola llamada a `pya.pred.predict_age`) para integrar este reloj junto con decenas de otros en pipelines de análisis de datos de edad biológica. El repositorio es de tamaño despreciable (0,0 GB), con 32 descargas y licencia MIT para el software de empaquetado, aunque los pesos conservan los términos de los autores originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión lineal con regularización elastic net |
-| Parametros totales | no disponible (coeficientes de regresión, número no especificado) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no procesa texto) |
-| Tipos de cuantizacion | no aplica (modelo estadístico, no red neuronal) |
-| Idiomas soportados | no aplica |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible (coeficientes en archivo TSV, cargados por la librería `pyaging`) |
+| Arquitectura | Regresion elastic net (modelo lineal regularizado, no neuronal) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular de caracteristicas de accesibilidad de cromatina) |
+| Tipos de cuantizacion | no disponible (coeficientes en punto flotante, sin cuantizacion publicada) |
+| Idiomas soportados | no aplica (no procesa texto) |
+| Licencia | MIT (software de empaquetado); los pesos conservan los terminos de los autores originales |
+| Formato de pesos | Coeficientes cargados desde `final_coefs.tsv` (TSV), empaquetados para `pyaging` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresión elastic net, que combina penalizaciones L1 y L2 para seleccionar características relevantes entre las regiones de cromatina accesible. Se entrena sobre datos de ATAC-seq de células mononucleares de sangre periférica (PBMC) humanas, con el objetivo de predecir la edad cronológica. Los detalles exactos del conjunto de entrenamiento (número de muestras, composición, procesamiento) no se especifican en la información disponible. La implementación en `pyaging` carga los coeficientes finales publicados por los autores (archivo `final_coefs.tsv`) y los aplica a nuevas muestras. No se menciona el uso de técnicas como RLHF o DPO, que no son aplicables a este tipo de modelo.
+El modelo es una regresión elastic net, una combinación lineal de regularización L1 (lasso) y L2 (ridge) que selecciona y pondera un subconjunto de regiones de cromatina accesible para predecir la edad cronológica. La entrada es una matriz de características de accesibilidad de la cromatina derivada de ensayos ATAC-seq sobre PBMC; la salida es una estimación escalar de edad en años. No hay atención, capas ocultas ni mecanismo de decodificación: la inferencia es una multiplicación de matriz por vector seguida de una suma.
+
+Los detalles de entrenamiento (número exacto de muestras, composición del dataset, estrategia de validación cruzada y valores de los hiperparámetros alpha y l1_ratio) no están disponibles en la información proporcionada. La model card indica explícitamente que esta implementación se carga desde el fichero `final_coefs.tsv` del repositorio GitHub de los autores y que corresponde al reloj ATAC sin corrección de composición celular, lo que implica que la señal de edad puede estar parcialmente confundida con variaciones en la proporción de subtipos celulares de la sangre.
+
+La innovación técnica del trabajo original es el uso de accesibilidad de cromatina en lugar de metilación de ADN (base de la mayoría de relojes epigenéticos) como modalidad para construir el reloj, lo que abre la puerta a relojes multi-ómicos. El empaquetado en `pyaging` añade valor operativo al estandarizar la interfaz de predicción y permitir comparaciones directas con otros relojes del catálogo.
 
 ## Capacidades
 
-- Predicción de edad cronológica a partir de datos de accesibilidad de cromatina.
-- Entrada: matriz de accesibilidad de regiones genómicas (formato AnnData, integrable con `pyaging`).
-- Salida: edad estimada en años.
-- Funciona exclusivamente con datos de PBMC humanas.
-- No requiere entrenamiento adicional para su uso; es un modelo preentrenado con coeficientes fijos.
-- Integración sencilla en pipelines de análisis bioinformático mediante la librería `pyaging`.
-- No soporta generación de texto, razonamiento, código, visión ni otras capacidades propias de modelos de lenguaje.
+- Predicción de edad cronológica a partir de perfiles de accesibilidad de cromatina (ATAC-seq) en PBMC humanos.
+- Integración con el ecosistema `pyaging` mediante `pya.pred.predict_age(adata, ["ocampoatac2"])` sobre objetos AnnData.
+- Inclusión en el catálogo de relojes de `pyaging`, lo que permite ejecutarlo junto con otros relojes y comparar predicciones.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües (no procesa lenguaje natural).
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Estudios de envejecimiento biológico: permite estimar la edad epigenética a partir de ATAC-seq, útil para investigar la relación entre accesibilidad de cromatina y procesos de envejecimiento.
-- Validación de biomarcadores: puede utilizarse para comparar la edad estimada con la edad cronológica en cohortes de pacientes y evaluar la aceleración del envejecimiento.
-- Análisis de intervenciones anti-envejecimiento: en estudios preclínicos o clínicos, el reloj puede servir como medida de resultado para evaluar si una intervención (farmacológica, dietética, etc.) modifica la edad epigenética.
-- Investigación de enfermedades relacionadas con la edad: se puede aplicar a datos de ATAC-seq de pacientes para explorar si la desviación de la edad estimada se asocia con patologías.
-- Control de calidad en experimentos de ATAC-seq: al comparar la edad predicha con la edad real de las muestras, se puede detectar artefactos técnicos o problemas de procesamiento.
-- Docencia y formación en bioinformática: como ejemplo de aplicación de regresión elastic net en datos ómicos, integrado en un ecosistema de código abierto.
+- Investigación en envejecimiento biológico: estimar la edad cronológica de cohortes con datos ATAC-seq de sangre periférica y compararla con la edad real para calcular la desviación de edad (age acceleration) como fenotipo de interés.
+- Estudios multi-ómicos: combinar la predicción de este reloj ATAC con relojes de metilación (por ejemplo, Horvath o Hannum) dentro de `pyaging` para evaluar la concordancia entre modalidades.
+- Análisis de intervenciones: medir cambios en la edad estimada antes y después de una intervención (dieta, ejercicio, fármacos) en estudios longitudinales con muestras de PBMC.
+- Reproducibilidad de publicaciones: reejecutar el reloj de Morandini et al. (2024) sobre datos públicos o propios sin reimplementar los coeficientes desde el repositorio de los autores.
+- Docencia y formación en bioinformática del envejecimiento: usar la interfaz de una línea de `pyaging` como ejemplo mínimo de reloj molecular en cursos prácticos.
+- Control de calidad de datos ATAC-seq: detectar lotes o muestras anómalas comparando la edad predicha con la esperada en cohortes etiquetadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se proporcionan métricas de rendimiento (como correlación con la edad real, error absoluto medio, etc.) en la model card ni en los metadatos asociados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: al ser un modelo de regresión lineal con un número reducido de coeficientes, la inferencia es extremadamente ligera y puede ejecutarse en cualquier CPU.
-- Memoria RAM: depende del tamaño del dataset de entrada, pero para una muestra típica de ATAC-seq (matriz de accesibilidad por regiones) el consumo es mínimo (menos de 1 GB).
-- Almacenamiento: el repositorio del modelo ocupa 0.0 GB (los coeficientes se cargan desde un archivo TSV de pequeño tamaño).
-- Despliegue: se integra en Python mediante la librería `pyaging`; no requiere infraestructura de servidores ni herramientas como vLLM, llama.cpp u Ollama.
+- VRAM: no aplica; el modelo es una regresión lineal cuyos coeficientes ocupan kilobytes, no requiere GPU.
+- GPU recomendadas: ninguna; la inferencia es una operación matricial trivial que se ejecuta en CPU.
+- Cabe en cualquier hardware consumer, incluidos portátiles de gama baja y entornos sin acelerador.
+- Despliegue: mediante la librería `pyaging` en Python; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
+- Latencia y throughput: dependen del tamaño de la matriz AnnData de entrada y del preprocesado de las características de accesibilidad, no del modelo en sí; no se han publicado cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparativa con otros relojes de envejecimiento basados en accesibilidad de cromatina en la documentación proporcionada. Existen otros relojes epigenéticos (por ejemplo, basados en metilación de ADN como Horvath o PhenoAge), pero no se dispone de datos de rendimiento para establecer una comparación cuantitativa con `ocampoatac2`. La comparativa queda pendiente de datos publicados.
+| Modelo | Modalidad | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pyaging/ocampoatac2 | Accesibilidad de cromatina (ATAC-seq) | Elastic net | no aplica | MIT (pesos con terminos de autores) | Hugging Face, via pyaging |
+| Relojes de metilacion de ADN (Horvath, Hannum) | Metilacion de ADN | Regresion regularizada | no aplica | Variable segun implementacion | Multiples implementaciones, incluidas en pyaging |
+| Relojes transcriptomicos (p. ej. RNA-age) | Expresion genica | Regresion / ML | no aplica | Variable | Catalogos academicos y pyaging |
+
+La comparación directa con alternativas concretas del catálogo `pyaging` no está disponible en la información proporcionada; los datos de rendimiento relativo entre relojes ATAC, de metilación y transcriptómicos no se detallan en la model card.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado exclusivamente para datos de accesibilidad de cromatina de PBMC humanas; su uso con otros tejidos o especies puede producir resultados inválidos.
-- La model card advierte explícitamente que esta implementación no está corregida por composición celular, lo que puede introducir sesgos si la mezcla de tipos celulares varía entre muestras.
-- No se han publicado métricas de validación en la información disponible, por lo que se desconoce su precisión y robustez.
-- Al ser un modelo de regresión lineal, no captura relaciones no lineales entre la accesibilidad y la edad.
-- Licencia BSD-3-Clause permite uso comercial, pero se recomienda verificar la atribución correspondiente.
-- No es un modelo de IA generativa; no debe utilizarse para tareas de procesamiento de lenguaje natural.
+- No es un reloj corregido por composición celular: la model card advierte explícitamente que representa el objetivo ATAC sin corregir, por lo que la predicción puede estar confundida por cambios en la proporción de subtipos de PBMC.
+- Específico de especie y tejido: solo válido para Homo sapiens y PBMC; no se ha validado en otros tejidos ni especies según la información disponible.
+- Requiere datos ATAC-seq procesados de forma compatible con el pipeline original; un preprocesado distinto puede degradar la predicción.
+- Riesgo de extrapolación: al ser un modelo lineal, las predicciones fuera del rango de edades del entrenamiento pueden ser poco fiables.
+- Licencia: el software de empaquetado es MIT, pero los pesos conservan los términos de los autores originales; verificar las condiciones antes de uso comercial.
+- Uso previsto de investigación: no es un dispositivo médico ni debe emplearse para diagnóstico o decisiones clínicas.
+- Sesgos: no se documentan en la información disponible; la composición del dataset de entrenamiento (ascendencia, rango de edad, tamaño muestral) no está detallada.
+- Repositorio con muy poca adopción (32 descargas, 0 likes), lo que limita la validación independiente por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pyaging/ocampoatac2
-- Documentación de `pyaging` (catálogo de relojes): https://pyaging.readthedocs.io
-- Artículo científico (DOI): https://doi.org/10.1007/s11357-023-00986-0
+- Catálogo de relojes pyaging: https://pyaging.readthedocs.io
+- Paper ATAC-clock (GeroScience, 2024): https://doi.org/10.1007/s11357-023-00986-0

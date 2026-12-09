@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "Programmer-RD-AI/dangerous-animal-detector",
+  "slug": "programmer-rd-ai-dangerous-animal-detector",
+  "author": "Programmer-RD-AI",
+  "url": "https://huggingface.co/Programmer-RD-AI/dangerous-animal-detector",
+  "created_at": "2026-12-09T09:18:22.000Z",
+  "updated_at": "2026-12-09T09:19:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "object-detection",
+    "torchvision",
+    "faster-rcnn",
+    "resnet50-fpn-v2",
+    "wildlife",
+    "dangerous-animals",
+    "dataset:open-images-v7",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 43330792,
+  "parameters_human": "43.3M",
+  "storage_bytes": 173365536,
+  "storage_human": "173 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Object Detection",
+      "dataset": "Open Images V7 (validation subset, 4 classes)",
+      "metric": "mAP@[.5:.95]",
+      "value": 0.7805
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Open Images V7 (validation subset, 4 classes)",
+      "metric": "mAP@.5",
+      "value": 0.9511
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Open Images V7 (validation subset, 4 classes)",
+      "metric": "mAP@.75",
+      "value": 0.8836
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Open Images V7 (validation subset, 4 classes)",
+      "metric": "AR@100",
+      "value": 0.8333
+    }
+  ],
+  "sources": []
+}

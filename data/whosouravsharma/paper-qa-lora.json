@@ -50,32 +50,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "[2309.14717] QA-LoRA: Quantization-Aware Low-Rank Adaptation of Large ...",
-      "url": "https://arxiv.org/abs/2309.14717",
-      "snippet": "In this paper, we propose a quantization-aware low-rank adaptation (QA-LoRA) algorithm. The motivation lies in the imbalanced degrees of freedom of quantization and adaptation, and the solution is to use group-wise operators which increase the degree of freedom of quantization meanwhile decreasing that of adaptation."
+      "task": "Grounded QA over research papers (LLM-as-a-judge, 6-criterion rubric)",
+      "dataset": "QASPER test slice (20 papers, 119 questions)",
+      "metric": "Factual correctness (%)",
+      "value": 71.2
     },
     {
-      "title": "QA-LoRA: Quantization-Aware Low-Rank Adaptation of Large Language Models",
-      "url": "https://arxiv.org/html/2309.14717",
-      "snippet": "In this paper, we propose a quantization-aware low-rank adaptation (QA-LoRA) algorithm. The motivation lies in the imbalanced degrees of freedom of quantization and adaptation, and the solution is to use group-wise operators which increase the degree of freedom of quantization meanwhile decreasing that of adaptation."
+      "task": "Grounded QA over research papers (LLM-as-a-judge, 6-criterion rubric)",
+      "dataset": "QASPER test slice (20 papers, 119 questions)",
+      "metric": "Faithfulness to context (%)",
+      "value": 70
     },
     {
-      "title": "Qa-lora: Quantization-aware low-rank adaptation of large language ...",
-      "url": "https://www.neura.market/ai-and-ml-research-papers/qa-lora-quantization-aware-low-rank-adaptation-of-large-language-models",
-      "snippet": "QA-LoRA proposes a quantization-aware approach that integrates quantization constraints directly into the LoRA training process. By balancing the number of parameters between quantization and adaptation, it mitigates the imbalanced parameter issue that can cause training instability. This is particularly relevant as the AI community pushes toward deploying LLMs on edge devices and consumer ..."
+      "task": "Grounded QA over research papers (LLM-as-a-judge, 6-criterion rubric)",
+      "dataset": "QASPER test slice (20 papers, 119 questions)",
+      "metric": "No hallucination (%)",
+      "value": 73.4
     },
     {
-      "title": "Paper page - QA-LoRA: Quantization-Aware Low-Rank Adaptation of Large ...",
-      "url": "https://huggingface.co/papers/2309.14717",
-      "snippet": "QA-LoRA: Quantization-Aware Low-Rank Adaptation of Large Language Models ... Yuhui Xu , Lingxi Xie , Xiaotao Gu ,"
-    },
-    {
-      "title": "PDF QA-LoRA: Quantization-Aware Low-Rank Adaptation of Large ... - ICLR",
-      "url": "https://iclr.cc/media/iclr-2024/Slides/18462.pdf",
-      "snippet": "QA-LoRA addresses the issue by introducing group-wise oper-ators to increase the number of parameters for low-bit quantization (each group is quantized individually) and decrease that of LoRA (each group shares the adaptation parameters)."
+      "task": "Grounded QA over research papers (LLM-as-a-judge, 6-criterion rubric)",
+      "dataset": "QASPER test slice (20 papers, 119 questions)",
+      "metric": "Cites a source (%)",
+      "value": 85.7
     }
-  ]
+  ],
+  "sources": []
 }

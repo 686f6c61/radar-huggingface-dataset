@@ -2,96 +2,98 @@
 
 ## Resumen
 
-DFlash2 Looped es un drafter de decodificacion especulativa (speculative decoding) desarrollado por SargeDev, obtenido mediante fine-tuning del checkpoint `RadixArk/Qwen4-35B-A3B-Dflash2`. No es un modelo de lenguaje generalista, sino un modelo auxiliar de pequeno tamano (395,2 millones de parametros) disenado especificamente para acelerar la inferencia del modelo objetivo Qwen4-35B-A3B en su variante "looped" con T=3 (tres pasadas de bucle). Su proposito es predecir varios tokens por paso para que el modelo grande solo tenga que verificarlos, reduciendo el coste computacional por token generado.
+DFlash2 Looped es un modelo borrador (drafter) para decodificacion especulativa, afinado por SargeDev a partir del checkpoint `RadixArk/Qwen4-35B-A3B-Dflash2`. Su funcion no es generar texto de forma autonoma, sino proponer tokens candidatos que un modelo objetivo mucho mayor —una variante "looped" T=3 de Qwen4-35B-A3B— verifica en paralelo para acelerar la decodificacion. El checkpoint original de RadixArk fue destilado contra el objetivo estandar de Qwen4 en NVFP4, de modo que sus estados ocultos en las capas auxiliares [19, 23, 27, 31, 35] no coinciden con los del modelo looped; este fine-tune corrige esa discrepancia de distribucion.
 
-La relevancia de este checkpoint radica en que el drafter original de RadixArk fue destilado contra las activaciones auxiliares del modelo Qwen4 estandar, mientras que el modelo objetivo looped presenta una distribucion de estados ocultos distinta en las capas de tap [19, 23, 27, 31, 35]. El fine-tuning corrige esa discrepancia: la longitud media de aceptacion sube de ~1,83 a 2,82 tokens por paso, y la decodificacion en vivo alcanza 47 tok/s con 7 tokens de borrador.
+El modelo pesa 395.158.784 parametros (unos 0,4B) y ocupa 0,8 GB en safetensors, una fraccion minima frente a los 35B totales del objetivo. La mejora reportada es sustancial: la longitud media de aceptacion pasa de ~1,83 a 2,82 y el decodificado en vivo alcanza 47 tok/s con 7 tokens de borrador. Es relevante porque la decodificacion especulativa es hoy la palanca practica mas extendida para reducir latencia en inferencia de modelos grandes, y un drafter mal alineado con el objetivo desperdicia esa ventaja.
 
-El modelo se distribuye en formato safetensors con licencia Apache 2.0 y un unico archivo de 0,8 GB. Esta pensado para servirse junto al modelo looped `SargeDev/Qwen4-35B-A3B-Looped-3X-Heretic` mediante vLLM con el plugin de taps de Qwen4 DFlash2.
+La licencia es Apache 2.0 y el formato es safetensors. No es un modelo de proposito general: requiere el plugin looped de Qwen4 en vLLM con el parche de taps DFlash2 y solo tiene sentido junto al modelo objetivo para el que fue entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer drafter para decodificacion especulativa (DFlash2), basado en Qwen4 MoE |
-| Parametros totales | 395.158.784 |
+| Arquitectura | Transformer tipo drafter (DFlash2) sobre base Qwen3/Qwen4 MoE; modelo de decodificacion especulativa |
+| Parametros totales | 395.158.784 (~0,4B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (entrenado con filas FP8); no se documentan otras |
+| Tipos de cuantizacion | no disponible (entrenado con filas FP8; pesos publicados en safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`model.safetensors`, SHA-256 `ce7d8ec7395bae490626d03ce689fe6d9bca97f9cc8a1ff31ded9b1b0c563b45`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de decodificacion especulativa DFlash2 construido sobre la pila de texto de Qwen4 con registro `qwen4_moe` en AutoConfig. Su funcion es generar propuestas de tokens que el modelo objetivo looped verifica en paralelo. El checkpoint original fue destilado por RadixArk contra los taps auxiliares de las capas [19, 23, 27, 31, 35] del Qwen4-35B-A3B estandar; SargeDev lo reajusto contra la variante looped T=3, cuyos estados ocultos en esas capas son las salidas del bucle y por tanto siguen una distribucion diferente.
+DFlash2 es un drafter de decodificacion especulativa que se acopla a las capas auxiliares del modelo objetivo: en concreto, a los taps de las capas [19, 23, 27, 31, 35]. En el modelo looped T=3, los estados ocultos de esas capas corresponden a las salidas del bucle, una distribucion distinta de la del objetivo estandar contra el que se destilo el checkpoint original de RadixArk. El fine-tune se realizo sobre 882 filas FP8 extraidas del corpus held-out del modelo merged-3X, usando el pipeline speculators de NVIDIA (convert → prepare-data → train), con un wrapper de compatibilidad que gestiona el registro de AutoConfig `qwen4_moe` y aplica una correccion de norma del verificador (el stack de texto de Qwen4 no tiene `model.norm.weight`, por lo que forzar identidad evita una trampa con KL≈14,75).
 
-El entrenamiento utilizo 882 filas en FP8 procedentes del corpus reservado (held-out) del modelo merged-3X, con el pipeline de speculators de NVIDIA (convert → prepare-data → train). Se aplico un wrapper de compatibilidad para el registro `qwen4_moe` y una correccion de identidad en la norma del verificador: la pila de texto de Qwen4 no tiene `model.norm.weight`, y forzar la identidad evita una trampa de divergencia con KL≈14,75. El SHA-256 del archivo `model.safetensors` es `ce7d8ec7395bae490626d03ce689fe6d9bca97f9cc8a1ff31ded9b1b0c563b45`.
+No se detalla la composicion completa del dataset de entrenamiento ni si hubo etapas de RLHF o DPO; al tratarse de un drafter destilado, el objetivo de entrenamiento es la alineacion con las distribuciones del verificador, no la preferencia humana. La innovacion tecnica central es precisamente el ajuste a la distribucion del bucle, que eleva la aceptacion por posicion de 0,48 / 0,19 / 0,08 a 0,664 / 0,567 / 0,496 en las tres primeras posiciones.
 
 ## Capacidades
 
-- Generacion de tokens borrador para decodificacion especulativa sobre el modelo objetivo looped Qwen4-35B-A3B (T=3).
-- Prediccion multi-token: con 7 tokens de borrador configurados, la longitud media de aceptacion es 2,82.
-- Aceptacion por posicion de 0,664 / 0,567 / 0,496 para las posiciones 1 a 3.
-- Integracion con vLLM mediante el plugin de taps de Qwen4 DFlash2 (`modeling_looped_qwen4_moe`).
-- No es un modelo conversacional ni genera texto de forma autonoma; no se documentan capacidades de tool calling, agentes, vision ni audio.
-- Capacidades multilingues: no disponibles.
+- Generacion de tokens candidatos para decodificacion especulativa (hasta 7 tokens de borrador por paso segun la configuracion recomendada).
+- Aceleracion de inferencia del modelo objetivo looped Qwen4-35B-A3B mediante verificacion paralela.
+- Alineacion especifica con los taps de capas [19, 23, 27, 31, 35] del modelo looped T=3.
+- Aceptacion por posicion calibrada: 0,664 en posicion 1, 0,567 en posicion 2 y 0,496 en posicion 3.
+- No soporta tool calling, agentes, vision, audio ni modo thinking por si mismo: hereda la semantica del verificador, no la genera de forma autonoma.
+- Capacidades multilingues: no disponibles como propiedad del drafter.
 
 ## Casos de uso
 
-- Aceleracion de inferencia del modelo looped en produccion: sirviendolo con vLLM y `--speculative-config '{"method":"dflash","model":"/models/<looped-3x>/dflash2","num_speculative_tokens":7}'`, se obtienen 47 tok/s en decodificacion en vivo frente al baseline del drafter original.
-- Reduccion de coste por token en despliegues de Qwen4-35B-A3B looped: al elevar la aceptacion media de 1,83 a 2,82, se reducen las pasadas del modelo grande por token emitido, lo que baja el coste de GPU por peticion.
-- Servicio de chat de baja latencia sobre el modelo looped: el incremento de throughput permite sostener mas peticiones concurrentes con la misma infraestructura.
-- Pipelines de generacion de codigo asistida donde el modelo objetivo looped ya este desplegado: el drafter acelera la emision de tokens sin cambiar el modelo de referencia ni la calidad final.
-- Evaluacion comparativa de estrategias de decodificacion especulativa: sirve como punto de referencia medido (aceptacion por posicion, longitud media) frente a otros drafters sobre el mismo objetivo.
-- Despliegue de investigación sobre variantes looped de Qwen4: permite estudiar el efecto del bucle T=3 en la distribucion de estados ocultos y en la aceptacion del drafter.
+- Aceleracion de servidores de inferencia: desplegar el drafter junto al objetivo looped en vLLM con `--speculative-config` para elevar el throughput de decodificado hasta 47 tok/s con 7 tokens de borrador.
+- Reduccion de latencia en asistentes conversacionales de contexto largo: al aumentar la longitud media de aceptacion a 2,82, cada paso de verificacion cubre mas tokens, lo que reduce el tiempo hasta el primer token util en respuestas extensas.
+- Serving de alto QPS en produccion: integrar el par drafter+objetivo en un endpoint con vLLM para amortizar el coste de GPU en cargas concurrentes donde la latencia por token es critica.
+- Investigacion en decodificacion especulativa: usar este checkpoint como referencia de como el fine-tuning sobre la distribucion del objetivo afecta a la aceptacion por posicion.
+- Evaluacion de pipelines de destilacion de drafters: el harness speculators de NVIDIA y el wrapper de SargeDev sirven como plantilla reproducible para adaptar drafters a variantes modificadas de un modelo base.
+- Despliegue de variantes "uncensored" o ajustadas: el modelo esta pensado para servir junto a `SargeDev/Qwen4-35B-A3B-Uncensored-Heretic`, por lo que encaja en stacks que requieren el objetivo looped especifico.
+- Benchmarking de latencia en infraestructura propia: medir la ganancia real de aceptacion en hardware concreto antes de fijar `num_speculative_tokens`.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para el modelo objetivo looped:
+Datos reportados por el autor en la model card (aceptacion del drafter, no benchmarks de calidad tipo MMLU o HumanEval):
 
-| Metrica | Drafter RadixArk original | DFlash2 Looped |
+| Metrica | Drafter original de RadixArk | DFlash2 Looped |
 |---|---|---|
-| Aceptacion de validacion | no disponible | 0,370 |
+| Aceptacion en validacion | no disponible | 0,370 |
 | Longitud media de aceptacion | ~1,83 | 2,82 |
-| Aceptacion posicion 1 | 0,48 | 0,664 |
-| Aceptacion posicion 2 | 0,19 | 0,567 |
-| Aceptacion posicion 3 | 0,08 | 0,496 |
-| Decodificacion en vivo | baseline | 47 tok/s (7 tokens de borrador) |
+| Aceptacion por posicion 1 | 0,48 | 0,664 |
+| Aceptacion por posicion 2 | 0,19 | 0,567 |
+| Aceptacion por posicion 3 | 0,08 | 0,496 |
+| Decodificado en vivo | baseline | 47 tok/s (7 tokens de borrador) |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo es un drafter y no un modelo generativo autonomo.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible, lo cual es esperable al tratarse de un drafter y no de un modelo generativo autonomo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 0,8 GB en safetensors; en FP8 el peso ronda los 0,4 GB, por lo que la huella es minima frente al modelo objetivo.
-- El requisito dominante es el del modelo objetivo Qwen4-35B-A3B looped, no el del drafter.
-- GPU recomendadas: las mismas que exija el modelo objetivo (A100, H100, etc.); el drafter cabe en cualquier GPU consumer con holgura.
-- Cabe en GPU consumer: si, el drafter por si solo ocupa menos de 1 GB.
-- Opciones de despliegue: vLLM con el plugin de taps de Qwen4 DFlash2 y `num_speculative_tokens: 7`; no se documentan soportes para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 47 tok/s en decodificacion en vivo sobre el objetivo looped, segun la model card.
+- VRAM estimada para inferencia: aproximadamente 0,8 GB en safetensors para el drafter; se suma a la VRAM del modelo objetivo (35B totales, ~3B activos en MoE), que domina el consumo.
+- GPU recomendadas: el objetivo de 35B requiere A100 80GB, H100 o multiples GPU para servir en precision alta; el drafter en si cabe en cualquier GPU moderna.
+- Cabe en GPU de consumo: el drafter si (RTX 3060 12GB en adelante); el objetivo completo no cabe en una unica GPU de consumo sin cuantizacion agresiva.
+- Opciones de despliegue: vLLM con el plugin looped de Qwen4 y el parche de taps DFlash2; la configuracion recomendada es `--speculative-config '{"method":"dflash","model":"/models/<looped-3x>/dflash2","num_speculative_tokens":7}'`. No se mencionan llama.cpp, Ollama ni TGI para este drafter.
+- Latencia y throughput: 47 tok/s en decodificado en vivo con 7 tokens de borrador, segun el autor; el hardware concreto de la medicion no se especifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| DFlash2 Looped (este) | 395,2 M | no disponible | Apache 2.0 | Drafter para Qwen4 looped T=3 |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | Drafter para Qwen4 estandar |
-| Drafters de decodificacion especulativa genericos | variable | variable | variable | Prediccion multi-token generica |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DFlash2 Looped (este) | ~0,4B | no disponible | Drafter para objetivo looped T=3 | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | Drafter para objetivo estandar NVFP4 | no disponible | Hugging Face |
+| Qwen4-35B-A3B (objetivo) | 35B totales, ~3B activos | no disponible | Modelo generativo MoE | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos alternativos en la informacion proporcionada para una comparacion cuantitativa completa.
+La comparativa relevante es contra el checkpoint original de RadixArk: mismo tamano aproximado y misma funcion, pero destilado contra una distribucion distinta. Frente al objetivo estandar, el drafter looped pierde aceptacion; por eso el autor recomienda usar el original de RadixArk cuando no se disponga del plugin looped. No se dispone de datos de otros drafters comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta ajustado especificamente a la distribucion del objetivo looped T=3; usarlo sobre el Qwen4 estandar o sobre otra variante degrada la aceptacion. En ese caso debe usarse el checkpoint original de RadixArk.
-- Requiere el plugin looped (`modeling_looped_qwen4_moe`) y el parche de taps de vLLM de Qwen4 DFlash2; sin ellos no funciona.
-- No es un modelo generativo autonomo: no debe emplearse para tareas de texto, codigo o razonamiento por si solo.
-- No se documentan sesgos, idiomas soportados ni evaluaciones de alucinacion, ya que su salida es verificada por el modelo objetivo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y del objetivo looped antes de desplegar en produccion.
-- Los datos de rendimiento (47 tok/s, aceptacion 0,370) provienen de la model card del autor y no de una evaluacion independiente.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa de la comunidad.
+- Solo funciona correctamente con el modelo objetivo looped T=3 para el que fue entrenado; sobre el objetivo estandar su aceptacion cae y conviene usar el checkpoint original de RadixArk.
+- Requiere el plugin looped de Qwen4 en vLLM y el parche de taps DFlash2; sin ellos no es desplegable.
+- No es un modelo generativo autonomo: no produce respuestas utiles por si solo ni soporta tool calling, agentes, vision o audio.
+- Riesgo de alucinacion: no aplica de forma directa como modelo de texto, pero un drafter mal alineado degrada la aceptacion y, con ella, el throughput; no altera la correccion del verificador.
+- Sesgos conocidos: no documentados; el modelo hereda los del objetivo en la medida en que el verificador acepta sus propuestas.
+- Limitaciones de contexto e idioma: no disponibles; el drafter no define ventana de contexto propia.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo objetivo y el plugin asociado pueden tener condiciones distintas que deben revisarse por separado.
+- Caveat de produccion: las metricas de aceptacion y los 47 tok/s son mediciones del autor en hardware no especificado; conviene revalidarlas en la infraestructura propia antes de fijar `num_speculative_tokens` y planificar capacidad.
+- El entrenamiento se hizo con solo 882 filas FP8, un volumen reducido que puede limitar la generalizacion fuera del corpus held-out empleado.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/SargeDev/DFlash2-Looped
-- Modelo base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Modelo objetivo looped: https://huggingface.co/SargeDev/Qwen4-35B-A3B-Looped-3X-Heretic
-- Modelo Qwen4 original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/SargeDev/DFlash2-Looped
+- Modelo base (RadixArk): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo objetivo looped: https://huggingface.co/SargeDev/Qwen4-35B-A3B-Uncensored-Heretic
+- Modelo Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B

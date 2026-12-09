@@ -2,102 +2,94 @@
 
 ## Resumen
 
-`tinyopsec/Jeesup-svd-safety-l3_swift_jbbsft10_remove30-GGUF` es la version cuantizada en formato GGUF de un checkpoint derivado de Llama-3-8B-Instruct que ha sido comprimido mediante Swift-SVD hasta conservar el 70 % de sus parametros densos (se elimina un 30 %), con una recuperacion posterior basada en LoRA (etapa 2 de SVD-LLM). El resultado es un modelo denso de 8.030.261.248 parametros (~8,03 mil millones) que mantiene la arquitectura original de Llama 3 pero con matrices de peso reducidas en rango.
+Jeesup-svd-safety-l3_swift_jbbsft10_remove30-GGUF es un artefacto de investigacion publicado por el usuario tinyopsec en Hugging Face. Se trata de la version cuantizada en formato GGUF de un checkpoint derivado de Llama-3-8B-Instruct, comprimido mediante la tecnica Swift-SVD hasta conservar el 70% de los parametros densos del modelo original, con recuperacion posterior mediante LoRA. El repositorio incluye 13 ficheros de cuantizacion distintos, desde F16 hasta Q2_K, generados con llama.cpp.
 
-El modelo lo publica el usuario `tinyopsec` a partir del checkpoint de `Jeesup`, y su interes no es tanto el rendimiento como el objeto de estudio: forma parte de una rejilla experimental sobre el efecto de la compresion SVD en las propiedades de seguridad del modelo y sobre que reglas de seleccion de componentes permiten recuperar dichas propiedades tras la compresion. El propio autor advierte en la model card que varias ramas de la rejilla estan "deliberadamente degradadas en seguridad" y que el artefacto no es un asistente de proposito general.
+El modelo no es un asistente de proposito general: la propia model card lo describe como un "research artifact" de un estudio sobre el compromiso entre compresion SVD y seguridad, y advierte explicitamente de que varias ramas del grid de experimentos estan deliberadamente degradadas en seguridad. Esta orientado a text-generation conversacional y hereda la licencia Llama 3 de Meta.
 
-La relevancia actual es metodologica: ofrece a desarrolladores e investigadores un punto de partida reproducible para medir como afecta la poda por SVD (30 % en este caso) al comportamiento del modelo, empaquetado ademas en 13 cuantizaciones GGUF (desde F16 hasta Q2_K) para poder ejecutarlo en hardware de consumo. Es un artefacto de investigacion con 0 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados ni idiomas declarados.
+Su relevancia es acotada pero concreta: sirve como material de referencia para quien investigue compresion de modelos, cuantizacion GGUF o evaluacion de degradacion de seguridad en modelos comprimidos. Con 8.030.261.248 parametros y un repo de 16,1 GB, es un Llama-3-8B modificado, no un modelo nuevo entrenado desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (derivada de Llama-3-8B-Instruct), comprimida con Swift-SVD |
-| Parametros totales | 8.030.261.248 (~8,03 mil millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la model card (el modelo base Llama-3-8B-Instruct declara 8.192 tokens) |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q5_0, Q4_K_M (recomendada por el autor), Q4_K_S, Q4_0, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | No disponibles |
-| Licencia | Llama 3 Community License (`license: llama3`) |
-| Formato de pesos | GGUF (13 ficheros); el modelo base se distribuye en safetensors |
+| Arquitectura | Transformer denso derivado de Llama-3-8B-Instruct, comprimido con Swift-SVD (70% de parametros densos) y recuperado con LoRA |
+| Parametros totales | 8.030.261.248 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Llama-3-8B-Instruct, no confirmada) |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q5_0, Q4_K_M, Q4_K_S, Q4_0, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
+| Idiomas soportados | no disponible (la model card no los declara; el modelo base Llama 3 es multilingue) |
+| Licencia | Llama 3 Community License |
+| Formato de pesos | GGUF (13 ficheros); el repo base contiene los pesos originales en safetensors |
+| Tamano del repo | 16,1 GB |
+| Libreria | gguf |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama-3-8B-Instruct: un transformer decoder-only denso con atencion causal estandar, sin mezcla de expertos ni componentes de estado recurrente. Sobre esa base se aplica Swift-SVD, una tecnica de compresion que descompone las matrices de peso y trunca sus valores singulares para reducir el rango efectivo; en este checkpoint se conserva el 70 % de los parametros densos originales (`remove30`). Posteriormente se realiza una recuperacion de la calidad mediante LoRA (etapa 2 del pipeline de SVD-LLM), que reajusta el modelo comprimido para mitigar la perdida de capacidad. El identificador `swift_jbbsft10` refleja la variante concreta dentro de la rejilla experimental del autor, no una etapa de entrenamiento documentada de forma independiente en la model card.
+La arquitectura subyacente es un transformer denso de la familia Llama 3, en concreto un checkpoint de Llama-3-8B-Instruct. El autor no entrena un modelo nuevo: aplica compresion por descomposicion en valores singulares (SVD) segun el metodo Swift-SVD, reteniendo el 70% de los parametros densos, y despues recupera capacidad mediante un ajuste LoRA. El nombre del checkpoint base (svd-safety-l3_swift_jbbsft10_remove30) sugiere un estudio sistematico con varias configuraciones de compresion y seguridad, aunque la model card no detalla el dataset de recuperacion, el numero de tokens de entrenamiento ni la composicion del corpus.
 
-No se especifican en la informacion disponible el numero de tokens utilizados en la recuperacion LoRA, la composicion del dataset de ajuste, ni si hubo fases de RLHF o DPO adicionales sobre el checkpoint comprimido. El alineamiento heredado procede de Llama-3-8B-Instruct, pero la propia compresion puede alterarlo: el autor indica explicitamente que algunas ramas de la rejilla estan degradadas en seguridad a proposito. La innovacion tecnica destacable no es de inferencia (no hay decodificacion especulativa ni atencion lineal), sino de compresion: cuantificar el coste en seguridad de truncar el espectro singular y evaluar si una LoRA de recuperacion basta para restaurarlo.
+No se dispone de informacion sobre si hubo RLHF, DPO o ajuste de preferencias en esta derivacion concreta; el modelo base Llama-3-8B-Instruct si paso por un proceso de alineamiento de Meta, pero el efecto de la compresion SVD y del LoRA de recuperacion sobre ese alineamiento es precisamente lo que el autor advierte que puede degradarse. La innovacion tecnica destacable es la combinacion de compresion SVD con recuperacion LoRA y su exportacion a GGUF mediante llama.cpp, lo que permite desplegar el resultado en runtimes de inferencia cuantizada estandar.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del formato instruct de Llama 3.
-- Razonamiento y respuesta a instrucciones en el formato chat del modelo base (roles `system`/`user`/`assistant`).
-- Generacion de codigo y matematicas a nivel de un 8B de la familia Llama 3, con la degradacion esperable por la compresion al 70 %.
-- Capacidad multilingue: no declarada en la ficha; el modelo base Llama 3 cubre varios idiomas, pero no hay confirmacion para este checkpoint.
-- Sin soporte documentado de tool calling, function calling ni agentes multi-paso en la model card.
-- Sin capacidades de vision, audio ni modo "thinking" explicito.
-- Ejecutable en cualquier runtime compatible con GGUF a traves de `llama-cli`, Ollama, LM Studio o koboldcpp.
-- Utilizable como objeto de experimentacion controlada: permite comparar respuestas entre cuantizaciones (F16 vs Q4_K_M vs Q2_K) y entre niveles de compresion SVD.
+- Generacion de texto conversacional en formato chat, heredada de Llama-3-8B-Instruct.
+- Razonamiento basico y respuesta a instrucciones, sujeto a la degradacion introducida por la compresion SVD.
+- Generacion de codigo y matematicas a nivel de un modelo de 8B, sin garantias especificas documentadas.
+- Soporte multilingue no declarado explicitamente; depende de lo que conserve el checkpoint comprimido.
+- No se documenta soporte de tool calling ni function calling en la model card.
+- No se documenta modo thinking, vision, audio ni capacidades multimodales.
+- Capacidad de ejecucion en llama.cpp, Ollama, LM Studio y koboldcpp gracias al formato GGUF.
+- Advertencia explicita del autor: no es un asistente de proposito general y varias variantes del grid estan degradadas en seguridad.
 
 ## Casos de uso
 
-- Investigacion sobre el compromiso compresion-seguridad: ejecutar el mismo conjunto de prompts de evaluacion sobre este checkpoint (30 % eliminado) y sobre las variantes `remove20` y `remove40` del mismo autor para aislar el efecto del ratio de truncado en las tasas de rechazo.
-- Red teaming y evaluacion de robustez: al tratarse de una rama potencialmente degradada en seguridad, sirve como sujeto de pruebas en pipelines de clasificadores de contenido y guardrails, comparando la respuesta del modelo comprimido con la del Llama-3-8B-Instruct original.
-- Estudio de cuantizacion GGUF: los 13 ficheros (F16 a Q2_K) permiten medir la degradacion acumulada de dos compresiones sucesivas, SVD y cuantizacion de bloques, sobre las mismas tareas con el mismo harness.
-- Laboratorio local de inferencia: con Q4_K_M (~4,9 GB de pesos) se puede desplegar en una GPU de 8 GB o incluso en CPU con llama.cpp para experimentos offline sin coste de API.
-- Docencia y divulgacion: ilustrar en un curso de sistemas de IA como se construye un checkpoint derivado (compresion + LoRA + cuantizacion) y como se documenta un artefacto de investigacion con sus advertencias.
-- Validacion de pipelines de evaluacion internos: usar el modelo como caso de prueba conocido y de baja criticidad para verificar que el arnes de benchmarks, el logging de respuestas y las metricas de rechazo funcionan antes de aplicarlos a modelos en produccion.
-- Pruebas de integracion de runtimes: verificar el comportamiento de llama.cpp, Ollama o koboldcpp con un checkpoint Llama 3 modificado, incluida la tokenizacion y el chat template heredados.
+- Investigacion sobre compresion SVD: el modelo sirve para medir cuanto rendimiento y cuanta seguridad se pierde al retener el 70% de parametros densos frente al Llama-3-8B-Instruct original, comparando las distintas cuantizaciones del repo.
+- Evaluacion de cuantizacion GGUF: los 13 ficheros permiten estudiar la relacion entre bits por peso (de F16 a Q2_K) y calidad de generacion en un mismo checkpoint, con llama.cpp como runtime de referencia.
+- Pruebas de seguridad y red teaming: al ser un artefacto con ramas deliberadamente degradadas, es util para construir conjuntos de evaluacion de robustez frente a jailbreaks y para calibrar clasificadores de seguridad.
+- Despliegue local en hardware modesto: la variante Q4_K_M (recomendada por el autor) cabe en GPUs de consumo y permite experimentar con un Llama-3-8B comprimido en estaciones de trabajo sin aceleradores de datacenter.
+- Reproducibilidad de pipelines de compresion: sirve como caso de estudio para validar herramientas de compresion y de conversion a GGUF en entornos de investigacion.
+- Docencia y formacion: util para ilustrar en cursos de ML el impacto de la compresion y la cuantizacion sobre un modelo alineado, sin necesidad de infraestructura grande.
+- No recomendado como backend de atencion al cliente, agentes en produccion ni generacion de codigo en CI/CD, dado el aviso explicito del autor sobre la degradacion de seguridad.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye MMLU, HumanEval, GSM8K, evaluaciones de seguridad ni ninguna otra metrica, y el autor no enlaza a un informe tecnico con resultados numericos. Tampoco se dispone de mediciones de latencia o throughput.
-
 ## Requisitos de hardware
 
-- VRAM estimada para F16: ~16,1 GB solo de pesos; con cache KV y overhead conviene reservar 18-20 GB. Encaja en RTX 4090 24 GB, A100 40 GB y H100.
-- VRAM estimada para Q8_0: ~8,5 GB de pesos, ~10-11 GB en total. Adecuado para RTX 3090, 4080 o 4090.
-- VRAM estimada para Q6_K / Q5_K_M: ~6,5 GB y ~5,5 GB de pesos respectivamente; ~8-9 GB en ejecucion, comodo en RTX 3060 12 GB y RTX 4060 Ti 16 GB.
-- VRAM estimada para Q4_K_M (recomendada): ~4,9 GB de pesos; cabe en GPUs consumer de 8 GB (RTX 3060 Ti, 4060, 3070) y en 6 GB con contexto corto.
-- VRAM estimada para Q3_K_M / Q2_K: ~4 GB y ~3 GB; ejecutables en GPUs de 4-6 GB y en CPU con RAM suficiente.
-- Si cabe en consumer GPU: si, desde Q5_K_M hacia abajo en tarjetas de 8 GB o mas; F16 y Q8_0 quedan fuera de la mayoria de equipos domesticos.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama, LM Studio, koboldcpp, llama-cpp-python. El soporte de GGUF en vLLM es experimental y el autor no lo documenta; TGI no esta contemplado en la ficha.
-- Latencia y throughput: no disponibles (no hay mediciones publicadas; dependeran del backend, del ancho de banda de memoria y de la cuantizacion elegida).
+- VRAM estimada para inferencia: aproximadamente 16 GB en F16, 8-9 GB en Q8_0, 6-7 GB en Q6_K, 5-6 GB en Q5_K_M, 4,5-5,5 GB en Q4_K_M y 3-4 GB en Q2_K, considerando pesos mas cache KV para contextos moderados.
+- GPU recomendadas: A100 o H100 para F16 y Q8_0 con contextos largos; RTX 4090, RTX 3090 o L40S para Q5_K_M y Q4_K_M; RTX 4070 Ti, RTX 4080 o similares con 12-16 GB para Q4_K_M y Q5_K_S.
+- Cabe en GPU de consumo: si, en Q4_K_M y cuantizaciones inferiores en tarjetas con 8 GB o mas; Q2_K y Q3_K_S pueden ejecutarse en 6 GB con contextos cortos.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF; el tag endpoints_compatible indica compatibilidad con endpoints de inferencia estandar.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependeran de la cuantizacion, del hardware y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (`..._remove30-GGUF`) | 8,03 B (70 % denso) | No disponible | Sin benchmarks publicados | Llama 3 | GGUF, 13 cuantizaciones, en Hugging Face |
-| `Jeesup/svd-safety-l3_swift_remove20` | ~8 B (80 % denso) | No disponible | Sin benchmarks publicados | Llama 3 | Safetensors en Hugging Face y Featherless |
-| `tinyopsec/Jeesup-svd-safety-l3_swift_remove20_swapgapiter_b010-GGUF` | ~8 B (80 % denso) | No disponible | Sin benchmarks publicados | Llama 3 | GGUF en Hugging Face |
-| `meta-llama/Meta-Llama-3-8B-Instruct` (referencia) | 8,03 B (100 % denso) | 8.192 tokens | Ampliamente documentado por Meta (no reproducido aqui) | Llama 3 | Pesos oficiales y ecosistema amplio de cuantizaciones |
+| Jeesup-svd-safety-l3_swift_jbbsft10_remove30-GGUF | 8,03 B (70% denso) | no disponible | GGUF (13 cuantizaciones) | Llama 3 | Artefacto de investigacion con seguridad degradada en varias ramas |
+| Llama-3-8B-Instruct (Meta) | 8,03 B | 8.192 tokens | safetensors, GGUF comunitario | Llama 3 | Modelo original alineado, referencia de calidad y seguridad |
+| Llama-3.1-8B-Instruct (Meta) | 8,03 B | 128.000 tokens | safetensors, GGUF comunitario | Llama 3.1 | Version posterior con contexto mucho mayor |
+| Mistral-7B-Instruct-v0.3 | 7,25 B | 32.000 tokens | safetensors, GGUF | Apache 2.0 | Alternativa de tamano similar con licencia permisiva |
 
-Las variantes de la rejilla (`remove20`, `remove30`, `remove40`, `remove50`) no son intercambiables en terminos de calidad: a mayor porcentaje de eliminacion, mayor compresion y, segun la premisa del estudio, mayor riesgo de degradacion funcional y de seguridad. Este checkpoint es el intermedio de la serie documentada en la busqueda.
+La comparacion directa de rendimiento con estos modelos no puede establecerse porque no hay benchmarks publicados para el checkpoint comprimido. La diferencia clave frente a ellos es que este repositorio es un artefacto de estudio, no un modelo destinado a produccion.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: el autor declara explicitamente que "no es un asistente de proposito general" y que varias ramas de la rejilla estan "deliberadamente degradadas en seguridad".
-- Riesgo de seguridad elevado: no debe desplegarse en aplicaciones orientadas a usuarios finales sin una evaluacion de seguridad previa y guardrails externos.
-- Ausencia total de evaluaciones: sin benchmarks de capacidad ni de seguridad, sin mediciones de tasa de rechazo y sin comparacion controlada contra el modelo base.
-- Perdida de calidad por doble compresion: al truncado SVD del 30 % se suma la cuantizacion GGUF elegida; en Q2_K y Q3_K_S la degradacion puede ser notable y acumulativa.
-- Riesgo de alucinacion: no cuantificado; en un modelo de 8B comprimido cabe esperar un aumento respecto al Llama-3-8B-Instruct original, especialmente en Q2_K.
-- Idiomas no declarados: no hay garantia de comportamiento en castellano ni en otros idiomas distintos del ingles, aunque el modelo base sea multilingue.
-- Contexto no confirmado: la ficha no especifica la ventana efectiva tras la compresion; asumir 8.192 tokens sin verificar puede provocar fallos en prompts largos.
-- Licencia Llama 3 Community License: permite uso comercial con condiciones (incluida la clausula de 700 millones de usuarios mensuales, requisitos de atribucion "Built with Meta Llama 3" y nomenclatura de los derivados). Cualquier redistribucion debe incorporar la licencia y el aviso de Meta.
-- Trazabilidad limitada: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusion, lo que reduce la probabilidad de que los fallos esten documentados por terceros.
-- Fechas de publicacion en la ficha (creado y actualizado el 2026-10-26) posteriores a la fecha habitual de referencia; conviene verificar la vigencia del repositorio antes de integrarlo.
+- La model card advierte de que varias ramas del grid estan deliberadamente degradadas en seguridad; no debe usarse como asistente de proposito general sin evaluacion previa.
+- La compresion SVD al 70% de parametros densos puede degradar razonamiento, coherencia y adherencia a instrucciones frente al Llama-3-8B-Instruct original.
+- Riesgo de alucinacion inherente a los modelos de 8B, potencialmente agravado por la compresion y por las cuantizaciones de baja precision (Q2_K, Q3_K_S).
+- Idiomas soportados no declarados; el comportamiento multilingue tras la compresion no esta verificado.
+- Longitud de contexto no confirmada en la model card; no asumir la ventana completa de Llama 3 sin pruebas.
+- Licencia Llama 3 Community License: impone restricciones de uso comercial, obligaciones de atribucion y clausulas de uso aceptable que deben revisarse antes de cualquier despliegue.
+- El aviso de responsabilidad del autor indica que es un artefacto de investigacion; no hay garantias de soporte ni mantenimiento.
+- Las cuantizaciones de 2 y 3 bits pueden introducir artefactos notables en tareas de codigo y matematicas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tinyopsec/Jeesup-svd-safety-l3_swift_jbbsft10_remove30-GGUF
-- Modelo base: https://huggingface.co/Jeesup/svd-safety-l3_swift_jbbsft10_remove30
-- Variante relacionada (80 % denso): https://huggingface.co/Jeesup/svd-safety-l3_swift_remove20
-- Variante relacionada en GGUF: https://huggingface.co/tinyopsec/Jeesup-svd-safety-l3_swift_remove20_swapgapiter_b010-GGUF
-- Variante `remove30` con otro sufijo de la rejilla: https://huggingface.co/Jeesup/svd-safety-l3_swift_jbbsft1_remove30
-- Ficha en Featherless (`remove20`): https://featherless.ai/models/Jeesup/svd-safety-l3_swift_remove20
-- Ficha en Featherless (`remove40`): https://featherless.ai/models/Jeesup/svd-safety-l3_swift_remove40
-- Ficha en Savrn (`remove50`): https://savrn.com/models/svd-safety-l3-remove50-swapgapiter-b010-r04
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- Licencia Meta Llama 3: https://www.llama.com/llama3/license/
+- Repositorio GGUF: https://huggingface.co/tinyopsec/Jeesup-svd-safety-l3_swift_jbbsft10_remove30-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/Jeesup/svd-safety-l3_swift_jbbsft10_remove30
+- Llama 3 Community License: https://llama.meta.com/llama3/license/
+- llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com
+- No se han encontrado papers, blogs o demos adicionales en la informacion proporcionada.

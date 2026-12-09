@@ -2,86 +2,88 @@
 
 ## Resumen
 
-`chenhaodev/triage-qwen3-8b-lora` es un adaptador LoRA (PEFT) de 0.2 GB basado en el modelo `Qwen/Qwen3-8B`, desarrollado por `chenhaodev`. Está diseñado para asistir en el triaje telefónico médico: a partir de la queja narrada por un paciente en lenguaje natural (preferentemente en chino, con soporte para inglés), el modelo genera un nivel de gravedad (`emergency` / `urgent` / `non-acute`), un diagnóstico diferencial preliminar y una recomendación de actuación, siguiendo el formato `分诊级别：...。疑似诊断/考虑：...。处置建议：...`.
+triage-qwen3-8b-lora es un adaptador LoRA (QLoRA de 4 bits) entrenado sobre el modelo base Qwen/Qwen3-8B por el autor chenhaodev. Su propósito es especializar el modelo en triaje telefónico médico de adultos: recibe una queja o llamada de un paciente en lenguaje natural (prioritariamente en chino) y devuelve un nivel de triaje (emergencia, urgente o no agudo), una sospecha diagnóstica y una recomendación de actuación. El adaptador se distribuye como pesos PEFT en safetensors, con un tamaño de repositorio de 0,2 GB.
 
-La relevancia del modelo radica en su enfoque de conocimiento destilado: se extrajeron 887 registros estructurados de un protocolo de triaje telefónico para adultos (PDF de 481 páginas) y se usó un profesor vLLM para convertirlos en quejas realistas en primera persona. Los 842 ejemplos de entrenamiento se ajustaron con 4-bit QLoRA y unsloth (r=16, alpha=16, use_rslora), alcanzando una pérdida final de 0.156 tras 5 épocas. No se documentan resultados clínicos ni benchmarks; el modelo es un adaptador sobre una arquitectura transformer densa de 8B parámetros, con una ventana de contexto no especificada en la información disponible. Está publicado bajo licencia Apache 2.0 y debe tratarse únicamente como herramienta de investigación y apoyo, no como sustituto de un profesional sanitario.
+La relevancia del modelo reside en su enfoque de destilación de conocimiento: parte de un manual de protocolos de triaje telefónico de 481 páginas, del que extrae 887 registros estructurados síntoma-triaje-actuación, y utiliza un modelo profesor servido con vLLM para reescribirlos como quejas de pacientes en primera persona. Sobre esos datos se aplica un ajuste supervisado con Unsloth y QLoRA de 4 bits. El resultado es un asistente de dominio muy acotado, pensado como apoyo a personal de triaje y no como sustituto del juicio clínico.
+
+Es un adaptador pequeño y de nicho, con solo 35 descargas y 1 like en el momento de la consulta, y el propio autor advierte que no dispone de evaluación sobre conjunto reservado. Por tanto, debe considerarse una prueba de concepto reproducible más que un componente listo para producción. La licencia Apache 2.0 del adaptador facilita su experimentación, aunque el corpus original no se distribuye por motivos de derechos de autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen/Qwen3-8B) + adaptador LoRA (PEFT) |
-| Parametros totales | 8.000 millones (modelo base); parametros del adaptador LoRA no especificados |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit QLoRA utilizado en el entrenamiento; inferencia no especificada |
-| Idiomas soportados | zh, en (chino e ingles) |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3-8B); QLoRA de 4 bits en entrenamiento, r=16, alpha=16, use_rslora |
+| Parametros totales | No disponible (el adaptador LoRA es un subconjunto; el modelo base Qwen3-8B tiene 8 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de inferencia usa max_seq_length=2048 |
+| Tipos de cuantizacion | Entrenamiento en 4 bits (QLoRA); el autor menciona como mejora futura exportar pesos de 16 bits para vLLM |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); librería peft |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA sobre `Qwen/Qwen3-8B`, un transformer denso de la serie Qwen3. El adaptador fue entrenado con la librería `unsloth` usando cuantización 4-bit QLoRA (r=16, alpha=16, use_rslora) y se carga mediante PEFT sobre el modelo base. La inferencia utiliza `enable_thinking=False`, por lo que no se genera una cadena de razonamiento explícita.
+El adaptador se aplica sobre Qwen3-8B, un transformer decoder-only de 8 mil millones de parámetros. El entrenamiento emplea QLoRA de 4 bits con rango 16, alpha 16 y la variante use_rslora, mediante la librería Unsloth. El conjunto de datos se construye en dos fases: primero se parsea un manual de protocolos de triaje telefónico de adultos de 481 páginas con estructura de tabla a tres columnas, obteniendo 887 registros de síntoma, nivel de triaje y actuación; después un modelo profesor local servido con vLLM reescribe cada registro como una queja realista en primera persona en chino, preservando toda la información médica. La distribución de niveles queda en 236 casos de emergencia, 375 urgentes y 276 no agudos.
 
-Los datos de entrenamiento provienen de un protocolo de triaje telefónico para adultos (PDF de 481 páginas). Se parseó la estructura de tablas de tres columnas del PDF para obtener 887 registros de síntomas, niveles de gravedad y recomendaciones. Un profesor vLLM (identificado como `minimax`) destiló estos registros en quejas en primera persona, conservando la información médica. El dataset final contiene 842 ejemplos de entrenamiento y 45 de validación, con una distribución de clases de 236 emergencias, 375 casos urgentes y 276 no agudos. El entrenamiento constó de 5 épocas y 530 pasos, con una pérdida de 3.88 a 0.156. No se realizaron fases de RLHF ni DPO.
+El ajuste supervisado se ejecuta sobre 842 ejemplos de entrenamiento y 45 de validación, durante 5 épocas y 530 pasos, con una pérdida que desciende de 3,88 a 0,156. En inferencia se recomienda desactivar el modo de razonamiento (enable_thinking=False) para obtener directamente el juicio de triaje, y se sugiere temperatura 0,7, top_p 0,8 y top_k 20 con un máximo de 200 tokens nuevos. El repositorio incluye scripts propios para el parseo de protocolos, la destilación con el profesor, la preparación de datos, el entrenamiento LoRA y la construcción de una base de conocimiento FAISS para recuperación aumentada.
 
 ## Capacidades
 
-- Clasificación de gravedad en triaje telefónico: asigna un nivel entre `emergency`, `urgent` y `non-acute` a partir de una queja del paciente en texto libre.
-- Generación de diagnóstico diferencial preliminar y recomendaciones de actuación en un formato estructurado.
-- Entrada en lenguaje natural, orientada a quejas en chino; también soporta inglés.
-- Uso de plantilla de chat de Qwen y salida conversacional compatible con `apply_chat_template`.
-- Posibilidad de integrarse con un sistema RAG mediante los scripts FAISS incluidos en el repositorio (`build_rag.py`, `search_rag.py`).
-- No se documenta soporte de tool calling, funciones de agente, visión ni audio.
+- Generación de texto conversacional orientada a dominios clínicos de triaje telefónico.
+- Clasificación de urgencia en tres niveles: emergencia, urgente y no agudo.
+- Emisión de una sospecha diagnóstica o consideración clínica junto al nivel de triaje.
+- Recomendación de actuación o disposición inicial del paciente.
+- Comprensión de quejas en primera persona en chino, con soporte declarado también para inglés.
+- Modo sin razonamiento explícito (enable_thinking=False) para respuestas directas y breves.
+- Integración con una base de conocimiento FAISS incluida en el repositorio para recuperación de protocolos.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Atención telefónica en urgencias: una enfermera introduce la queja del paciente, el modelo devuelve un nivel de gravedad y una recomendación, y la enfermera valida antes de decidir el siguiente paso. Es útil porque la salida estructurada permite integrarse en sistemas de gestión de llamadas.
-- Formación de personal de triaje: se generan quejas sintéticas realistas para que los profesionales practiquen la entrevista y la asignación de prioridades. El modelo es adecuado por la variedad de síntomas destilados de un protocolo real.
-- Simulación de pacientes en docencia médica: el modelo actúa como paciente que narra sus síntomas en primera persona, lo que permite ensayar técnicas de anamnesis en un entorno controlado y sin riesgo para pacientes reales.
-- Documentación clínica automatizada: convierte la narración oral de un paciente en un resumen estructurado con nivel de triaje, sospechas diagnósticas y plan de actuación, facilitando el registro electrónico. El formato fijo de salida simplifica su procesamiento posterior.
-- Investigación en procesamiento de lenguaje clínico: analiza conversaciones de triaje para estudiar patrones de presentación de síntomas y evaluar la cobertura de protocolos. Su enfoque de destilación aporta datos anotados de forma sintética.
-- Servicios de telemedicina en zonas sin acceso inmediato: ofrece una priorización preliminar que orienta a un médico remoto en la toma de decisiones. El modelo es ligero (adaptador de 0.2 GB) y puede ejecutarse sobre el modelo base cuantizado en infraestructuras limitadas.
-- Triaje multilingüe en equipos internacionales: a partir de quejas en chino o inglés, estandariza el formato de salida para que distintos profesionales puedan interpretar la gravedad sin barreras idiomáticas.
-- Integración con RAG de protocolos: combina el adaptador con el índice FAISS proporcionado para recuperar normas específicas de un protocolo antes de emitir una recomendación, mejorando la trazabilidad de la decisión.
+- Apoyo a enfermería de triaje telefónico: el adaptador recibe la queja del paciente y devuelve nivel de urgencia, sospecha y actuación, sirviendo como segunda opinión estructurada antes de la decisión humana.
+- Formación de personal de triaje: se pueden introducir casos sintéticos y comparar la salida del modelo con el protocolo de referencia para entrenar criterio clínico en entornos controlados.
+- Prototipado de asistentes de línea de salud: con 0,2 GB de adaptador y el base de 8B, es viable montar una demo interna con Unsloth o vLLM sin infraestructura pesada.
+- Investigación en destilación de conocimiento médico: el repositorio incluye el pipeline completo de parseo, destilación y SFT, reutilizable para otros manuales de protocolos.
+- Construcción de sistemas de recuperación aumentada: los scripts build_rag.py y search_rag.py permiten combinar la generación con búsqueda FAISS sobre protocolos, reduciendo respuestas fuera de guía.
+- Evaluación comparativa de adaptadores LoRA en dominio sanitario: sirve como línea base para medir el efecto de distintos corpus o configuraciones de QLoRA.
+- Generación de material de simulación clínica: el modelo profesor y las plantillas permiten crear escenarios de llamada realistas para pruebas de usabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de entrenamiento, que paso de 3.88 a 0.156, pero no es un dato de evaluacion comparativa.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no existe evaluación sobre conjunto reservado y que la pérdida de entrenamiento no representa el rendimiento real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: el adaptador ocupa solo 0.2 GB, pero no se proporcionan datos verificados sobre el consumo de VRAM del modelo base cuantizado.
-- Opciones de despliegue: el adaptador se carga con PEFT mediante `unsloth`; la model card menciona como mejora futura exportar pesos a 16-bit para desplegar en vLLM. No hay instrucciones documentadas para llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el adaptador en sí ocupa 0,2 GB; el modelo base Qwen3-8B en 4 bits requiere del orden de 5-6 GB de VRAM para pesos, más overhead de contexto y activaciones.
+- GPU recomendadas: A100 o H100 para despliegue con vLLM a 16 bits; RTX 4090 (24 GB) o RTX 3090 para inferencia en 4 bits con Unsloth.
+- Cabe en GPU de consumo: sí, en tarjetas con 8-12 GB o más usando cuantización de 4 bits; el ejemplo del autor usa load_in_4bit=True.
+- Opciones de despliegue: Unsloth (usado en el ejemplo), vLLM (mencionado como mejora futura con pesos de 16 bits), llama.cpp u Ollama no están documentados para este adaptador.
+- Latencia y throughput: no disponibles; el autor fija max_new_tokens=200 y una configuración de muestreo concreta, pero no publica medidas.
 
 ## Comparativa con modelos similares
 
-No se disponen de modelos comparables de la misma categoria (otros adaptadores LoRA para triaje telefonico) en la informacion proporcionada. La siguiente tabla contrasta el adaptador con su modelo base, como referencia estructural:
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| chenhaodev/triage-qwen3-8b-lora | Modelo base 8B + LoRA (no especificado) | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-8B | 8.000 millones | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| triage-qwen3-8b-lora | Adaptador sobre 8B | No disponible (ejemplo a 2048) | Triaje telefónico médico | Apache 2.0 | Hugging Face, 35 descargas |
+| Qwen/Qwen3-8B (base) | 8B | No disponible en la informacion | Propósito general, multilingüe | Apache 2.0 | Hugging Face |
+| Alternativas de triaje médico especializadas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La principal diferencia es que el adaptador añade capacidades especificas de triaje telefonico sobre el modelo base, sin modificar la arquitectura ni publicar evaluaciones comparativas.
+No se dispone de datos de benchmarks ni de otros adaptadores comparables en la información proporcionada, por lo que la comparación se limita al modelo base.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivo para investigacion y apoyo; no constituye consejo medico real y no debe reemplazar a un profesional sanitario.
-- Riesgo de alucinacion en un dominio de alto riesgo; cualquier salida debe ser revisada por un humano cualificado.
-- Datos de entrenamiento limitados: 887 registros de un unico protocolo, con clases desbalanceadas (236 emergencias, 375 urgentes, 276 no agudos).
-- Posibles sesgos derivados de la fuente documental y de la destilacion automatica con el profesor vLLM.
-- Entrenado principalmente en chino y orientado a poblacion adulta; el rendimiento en ingles y en pacientes pediatricos no esta validado.
-- Los datos de entrenamiento son derivados de material con derechos de autor; los textos originales no se distribuyen, y el usuario debe gestionar la legalidad de los datos si desea reproducir el entrenamiento.
-- No se han publicado evaluaciones clinicas, protocolos de validacion formal ni benchmarks publicos.
-- No se documentan capacidades de tool calling, vision ni audio.
-- El repositorio indica que el modelo esta pensado para triaje telefonico, no para diagnostico clinico definitivo.
+- El autor declara que el modelo es solo para investigación y apoyo, no constituye consejo médico y no sustituye a profesionales ni a la valoración de emergencia.
+- No hay evaluación sobre conjunto reservado; la pérdida de entrenamiento (3,88 a 0,156) no es indicativa de calidad clínica.
+- Riesgo de alucinación en sospechas diagnósticas y recomendaciones, especialmente ante síntomas no cubiertos por los 887 registros del manual.
+- Sesgo de dominio y de idioma: entrenado sobre un único manual de triaje de adultos y con datos en chino; el soporte de inglés está declarado pero no evaluado.
+- El corpus de entrenamiento deriva de una obra con derechos de autor y no se distribuye; la reproducibilidad exige gestionar la licencia del texto original.
+- El conjunto de validación es muy pequeño (45 ejemplos), lo que limita la fiabilidad de cualquier métrica de generalización.
+- Uso comercial: la licencia Apache 2.0 cubre el adaptador, pero el uso clínico real exige cumplimiento normativo sanitario y validación externa.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad, por lo que no debe asumirse su disponibilidad.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/chenhaodev/triage-qwen3-8b-lora
+- Modelo en Hugging Face: https://huggingface.co/chenhaodev/triage-qwen3-8b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- No se han encontrado papers, blogs ni demos oficiales en la busqueda web.
+- Repositorio de scripts: incluido en el propio repositorio del modelo (carpeta scripts/)
+- No se han encontrado papers, blogs ni demos adicionales en la información disponible.

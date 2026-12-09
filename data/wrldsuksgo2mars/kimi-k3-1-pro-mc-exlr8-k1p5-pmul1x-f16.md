@@ -2,81 +2,86 @@
 
 ## Resumen
 
-Kimi K3.1 Pro MC EXLR8 K1P5 PMUL1X-F16 es un repositorio de pesos publicado por el usuario wrldsuksgo2mars en Hugging Face, identificado como un reempaquetado de almacenamiento de una release comunitaria de Kimi K3.1 Pro. Segun la model card, el repositorio contiene payloads nativos EXLR8 v4 K1.5 para los expertos enrutados, conserva las vistas originales en BF16 y las vistas compactas EXL3-MCG K6/K8, y deriva FP8 compacto en tiempo de ejecucion a partir del BF16 original. No se trata de un modelo entrenado desde cero por este autor, sino de una redistribucion de pesos con un esquema de cuantizacion propietario.
+Kimi-K3.1-Pro-MC-EXLR8-K1P5-PMUL1X-F16 es un repack de almacenamiento cuantizado del modelo Kimi-K3.1-Pro de Moonshot AI, publicado por el usuario wrldsuksgo2mars. No se trata de un modelo entrenado desde cero, sino de una redistribucion de los pesos del modelo base en la que los expertos enrutados (routed experts) de la arquitectura MoE se almacenan en un formato propietario denominado EXLR8 v4 con anchura efectiva de 1,5 bits (PMUL1X-F16), mientras que el nucleo del modelo conserva vistas compactas EXL3-MCG en K6/K8 y los pesos originales en BF16.
 
-El dato objetivo disponible es el recuento de parametros del safetensors: 569.274.342.144 parametros totales, lo que situa al modelo en la categoria de modelos masivos (del orden de 570 mil millones). El tamano del repositorio es de 721 GB, coherente con pesos de gran volumen almacenados en varios formatos simultaneamente. La model card no especifica arquitectura, contexto, idiomas ni licencia, y advierte explicitamente de que la fidelidad en tiempo de ejecucion no esta garantizada por este reempaquetado de almacenamiento sin perdida.
+El checkpoint declarado suma 569.274.342.144 parametros (unos 569 mil millones) y ocupa 721 GB en el repositorio. La motivacion del autor es puramente de almacenamiento: reducir el espacio en disco de un modelo de gran tamano mediante una representacion mixta, sin afirmar fidelidad de ejecucion ni resultados de calidad o velocidad. Es relevante ahora porque ejemplifica una tendencia creciente de repacks comunitarios de modelos MoE masivos, pero tambien porque ilustra sus riesgos: el propio autor advierte que la carga con Hugging Face Transformers estandar no esta cualificada.
 
-La relevancia de este repositorio es limitada y muy especifica: sirve como referencia de un esquema de cuantizacion EXLR8/EXL3 aplicado a un modelo Kimi de gran escala, pero no constituye una model card completa ni una release oficial. Cualquier evaluacion de capacidades, benchmarks o uso en produccion debe remitirse a la release original de Kimi K3.1 Pro, no a este reempaquetado.
+La model card es explicita en que no se reclama fidelidad en tiempo de ejecucion ("Runtime fidelity is not claimed by this lossless storage repack") y que no hay un unico ancho de bits entero, por lo que se omite el campo generico `bits`. Se trata, por tanto, de un artefacto de almacenamiento mas que de un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card solo menciona expertos enrutados, lo que sugiere arquitectura MoE, sin confirmacion oficial) |
-| Parametros totales | 569.274.342.144 |
+| Arquitectura | MoE (mezcla de expertos) con nucleo transformer; formato kimi_k31, codigo personalizado |
+| Parametros totales | 569.274.342.144 (569,27 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXLR8 v4 K1.5 (expertos enrutados), BF16 original, EXL3-MCG compacto K6/K8, FP8 derivado en runtime; tag de Hugging Face: 8-bit |
+| Tipos de cuantizacion | Mixta: expertos enrutados en EXLR8 v4 1,5 bits (PMUL1X-F16); nucleo en EXL3-MCG K6/K8; BF16 original retenido; FP8 compact derivado en tiempo de ejecucion |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (custom_code, tag kimi_k31) |
+| Licencia | kimi-k3.1-pro (other; enlace a la licencia del modelo base en Moonshot AI) |
+| Formato de pesos | safetensors (con codigo personalizado, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna mas alla de la referencia a "routed expert payloads", termino propio de modelos con mezcla de expertos (MoE). No se especifican el numero de expertos, el numero de parametros activos por token, la funcion de activacion, el mecanismo de atencion ni la longitud de contexto nativa. Tampoco se documentan los datos de entrenamiento, el numero de tokens, la composicion del corpus ni si hubo fases de RLHF o DPO.
+El modelo base Kimi-K3.1-Pro emplea una arquitectura de mezcla de expertos (MoE), segun indican las etiquetas `moe` y `kimi_k31` del repositorio. Este repack no aporta informacion sobre el entrenamiento original: no se detallan el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. Toda la informacion disponible se refiere al proceso de cuantizacion y reempaquetado, no al entrenamiento.
 
-El aspecto tecnico destacable del repositorio es el esquema de almacenamiento: los expertos enrutados se guardan en formato EXLR8 v4 K1.5, se conservan las vistas BF16 originales y las vistas compactas EXL3-MCG K6/K8, y el FP8 compacto se deriva en tiempo de ejecucion desde BF16. La model card indica que las revisiones de origen y la verificacion de almacenamiento estan en el archivo package-provenance.json, y que el reempaquetado es sin perdida a nivel de almacenamiento, sin reclamar fidelidad en tiempo de ejecucion. El tag custom_code implica que la carga requiere codigo personalizado del repositorio.
+La innovacion tecnica del artefacto es el esquema de almacenamiento mixto. Los expertos enrutados se guardan en EXLR8 v4 con formato PMUL1X-F16 y anchura de 1,5 bits, mientras que el nucleo del modelo mantiene vistas compactas EXL3-MCG en K6 y K8, ademas de los pesos BF16 originales. El FP8 compacto se deriva en tiempo de ejecucion a partir del BF16 original. La seleccion de vistas se realiza mediante los metadatos estandar de vista MC. El autor documenta la integridad del almacenamiento y el linaje en `package-validation.json` y `package-provenance.json`, pero no cualifica la fidelidad de ejecucion ni el rendimiento.
 
 ## Capacidades
 
-- No hay informacion verificable sobre capacidades especificas en la documentacion proporcionada.
-- Por el identificador del modelo (Kimi K3.1 Pro) se infiere que la release de origen esta orientada a generacion de texto y razonamiento, pero este reempaquetado no documenta dichas capacidades.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto y razonamiento: heredadas del modelo base Kimi-K3.1-Pro, aunque no verificadas en este repack.
+- Capacidades de codigo y matematicas: presumiblemente presentes en el modelo base, sin datos especificos en la informacion disponible.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Carga con Transformers estandar: no cualificada por el autor, que advierte explicitamente de que no esta soportada de forma general.
 
 ## Casos de uso
 
-- Archivado y verificacion de pesos: el repositorio permite conservar una copia de los pesos de la release original en varios formatos (BF16, EXLR8, EXL3-MCG) para auditoria de integridad mediante package-provenance.json.
-- Investigacion sobre cuantizacion: util para estudiar el comportamiento del esquema EXLR8 v4 K1.5 frente a BF16 y EXL3-MCG en un modelo de 569 mil millones de parametros.
-- Pruebas de carga con codigo personalizado: sirve para validar pipelines de carga que dependan del tag custom_code y del modelo kimi_k31.
-- Comparacion de derivacion FP8 en runtime: permite medir el coste de derivar FP8 desde BF16 en tiempo de ejecucion en lugar de almacenarlo.
-- Despliegue en infraestructura de gran escala: solo viable en clusters con suficiente VRAM y almacenamiento para 721 GB de pesos, por lo que se limita a entornos de investigacion con GPUs de datacenter.
-- No se recomienda su uso en produccion orientada a usuario final sin una evaluacion previa de la release original, dado que la model card no documenta capacidades ni licencia.
+- Archivado y distribucion de pesos: el formato EXLR8 v4 con expertos a 1,5 bits reduce el espacio en disco de un modelo de 569 mil millones de parametros a 721 GB, lo que facilita su almacenamiento y transferencia en entornos con cuotas de disco limitadas.
+- Investigacion sobre cuantizacion extrema de MoE: sirve como material de estudio para analizar hasta que punto se puede comprimir la representacion de expertos enrutados conservando el nucleo en BF16/EXL3.
+- Reproduccion de linaje y procedencia: los ficheros `package-provenance.json` y `package-validation.json` permiten auditar el origen exacto de los pesos y verificar la integridad del almacenamiento en pipelines de investigacion.
+- Base para experimentos de decodificacion con kernels personalizados: al requerir `custom_code`, es adecuado para equipos que desarrollan o adaptan kernels de inferencia para formatos EXL3/EXLR8.
+- Comparacion de esquemas de compresion: util para medir el impacto del almacenamiento mixto (1,5 bits en expertos frente a K6/K8 en el nucleo) en el tamano final del checkpoint.
+- No recomendado para atencion al cliente, generacion de codigo en produccion ni despliegue en agentes: el autor no cualifica la fidelidad de ejecucion ni el rendimiento, por lo que estos escenarios no estan respaldados por la informacion disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que no se reclaman resultados de velocidad ni de calidad ("No speed or quality results are claimed").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 569.274.342.144 parametros, en BF16 se requieren aproximadamente 1,14 TB solo para pesos; en 8 bits, unos 570 GB; en 4 bits, unos 285 GB. Son estimaciones aritmeticas, no datos del autor.
-- GPU recomendadas: no disponible. Por volumen, se requiere un cluster multi-GPU de datacenter (por ejemplo, varias A100 80 GB o H100 80 GB), sin confirmacion del autor.
-- Cabe en GPU de consumo: no. Ninguna GPU consumer actual dispone de VRAM suficiente para los pesos completos en ningun formato documentado.
-- Opciones de despliegue: no disponible. El tag custom_code sugiere que no basta con vLLM, llama.cpp, Ollama o TGI estandar sin adaptaciones.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 721 GB en disco, pero no se especifica el consumo de memoria en tiempo de ejecucion para las distintas vistas.
+- GPU recomendadas: no disponible. Un modelo de 569 mil millones de parametros excede con holgura la memoria de cualquier GPU consumer, pero no hay datos oficiales de despliegue para este repack.
+- Cabe en GPU consumer: no. El tamano del checkpoint (721 GB) y el numero de parametros descartan su ejecucion en GPUs de consumo.
+- Opciones de despliegue: no disponible. El autor advierte que la carga con Hugging Face Transformers estandar no esta cualificada; el formato requiere `custom_code` y kernels especificos de EXL3/EXLR8.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kimi K3.1 Pro MC EXLR8 K1P5 PMUL1X-F16 (este repo) | 569.274.342.144 | no disponible | no disponible | Hugging Face, 0 descargas |
-| Kimi K3.1 Pro (release original) | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion |
-| Alternativas de misma escala | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Kimi-K3.1-Pro-MC-EXLR8-K1P5-PMUL1X-F16 (este) | 569,27 mil millones | no disponible | kimi-k3.1-pro (other) | safetensors mixto (EXLR8/EXL3/BF16) | Hugging Face, 31 descargas |
+| moonshotai/Kimi-K3.1-Pro (base) | no disponible en la informacion | no disponible | kimi-k3.1-pro | no disponible | Hugging Face (oficial) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos alternativos.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita al modelo base del que deriva este repack.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, contexto, idiomas ni licencia, lo que impide evaluar su idoneidad para uso comercial.
-- El autor declara explicitamente que la fidelidad en tiempo de ejecucion no esta garantizada por este reempaquetado de almacenamiento sin perdida.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validacion por parte de la comunidad.
-- Requiere codigo personalizado (custom_code) para la carga, lo que anade riesgo de incompatibilidad con frameworks estandar.
-- El volumen de 721 GB y los 569 mil millones de parametros hacen inviable su despliegue en hardware de consumo.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones idiomaticas especificas de este reempaquetado.
-- Al ser una redistribucion no oficial, la trazabilidad y el soporte dependen del autor del repositorio, no del equipo original de Kimi.
+- Fidelidad de ejecucion no garantizada: el autor declara que el repack es de almacenamiento sin perdidas, pero no reclama fidelidad en tiempo de ejecucion.
+- Carga no cualificada: la carga con Hugging Face Transformers estandar no esta soportada de forma general; requiere `custom_code` y posiblemente kernels especificos.
+- Sin datos de calidad ni velocidad: no se han publicado benchmarks, por lo que no se puede evaluar la degradacion introducida por la cuantizacion a 1,5 bits en los expertos.
+- Formato propietario: EXLR8 v4 y EXL3-MCG son esquemas no estandar, lo que limita la portabilidad a otros runtimes.
+- Licencia restrictiva: la licencia kimi-k3.1-pro (other) remite a los terminos del modelo base de Moonshot AI; es necesario revisar el enlace de licencia antes de cualquier uso comercial.
+- Idiomas no declarados: el repositorio no especifica los idiomas soportados.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; se heredarian del modelo base, pero no estan documentados en este repack.
+- Baja adopcion: 31 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria de su funcionamiento.
+- Parametros activos desconocidos: al ser un MoE, el coste real de inferencia depende de los expertos activados por token, dato que no se proporciona.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/wrldsuksgo2mars/Kimi-K3.1-Pro-MC-EXLR8-K1P5-PMUL1X-F16
+- Repositorio Hugging Face: https://huggingface.co/wrldsuksgo2mars/Kimi-K3.1-Pro-MC-EXLR8-K1P5-PMUL1X-F16
+- Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
+- Licencia del modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/6d0a0202956796543364d666ab19c6ad1a494ee1/LICENSE

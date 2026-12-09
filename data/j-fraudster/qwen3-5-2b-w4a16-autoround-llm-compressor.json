@@ -41,31 +41,5 @@
   "renamed_to": "JW-Hubs/Qwen3.5-2B-W4A16-LLM-Compressor",
   "renamed_at": "2026-11-11T02:59:04.157Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen3.5 - LLM Compressor Docs - docs.vllm.ai",
-      "url": "https://docs.vllm.ai/projects/llm-compressor/en/latest/key-models/qwen3.5/",
-      "snippet": "Documentation for LLM Compressor, an easy-to-use library for compressing large language models for deployment with vLLM."
-    },
-    {
-      "title": "World&#x27;s Largest AI Model Repository Hugging Face Breached by Autonomous ...",
-      "url": "https://thehackernews.com/2026/07/worlds-largest-ai-model-repository.html",
-      "snippet": "Hugging Face says an autonomous AI agent breached production through a malicious dataset, accessing internal data and service credentials."
-    },
-    {
-      "title": "[2511.21631] Qwen3-VL Technical Report - arXiv.org",
-      "url": "https://arxiv.org/abs/2511.21631",
-      "snippet": "We introduce Qwen3-VL, the most capable vision-language model in the Qwen series to date, achieving superior performance across a broad range of multimodal benchmarks. It natively supports interleaved contexts of up to 256K tokens, seamlessly integrating text, images, and video. The model family includes both dense (2B/4B/8B/32B) and mixture-of-experts (30B-A3B/235B-A22B) variants to ..."
-    },
-    {
-      "title": "README.md · kaitchup/Qwen3.5-2B-autoround-W4A16 at main",
-      "url": "https://huggingface.co/kaitchup/Qwen3.5-2B-autoround-W4A16/blob/main/README.md",
-      "snippet": "This is Qwen/Qwen3.5-2B quantized with AutoRound to W4A16 (INT). The model is compatible with vLLM (tested: v0.16.1rc1). Tested with an H200. Currently under evaluation."
-    },
-    {
-      "title": "Qwen3 Technical Report - arXiv.org",
-      "url": "https://arxiv.org/html/2505.09388v1",
-      "snippet": "Abstract In this work, we present Qwen3, the latest version of the Qwen model family. Qwen3 comprises a series of large language models (LLMs) designed to advance performance, efficiency, and multilingual capabilities. The Qwen3 series includes models of both dense and Mixture-of-Expert (MoE) architectures, with parameter scales ranging from 0.6 to 235 billion. A key innovation in Qwen3 is the ..."
-    }
-  ]
+  "sources": []
 }

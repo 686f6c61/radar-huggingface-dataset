@@ -5,7 +5,7 @@
   "author": "olaverse",
   "url": "https://huggingface.co/olaverse/YellowMIST-Punct-1.0-ET",
   "created_at": "2026-12-05T07:40:52.000Z",
-  "updated_at": "2026-12-05T18:53:19.000Z",
+  "updated_at": "2026-12-08T18:10:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 19,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": 14979735,
   "parameters_human": "15.0M",

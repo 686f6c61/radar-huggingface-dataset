@@ -2,105 +2,103 @@
 
 ## Resumen
 
-Qwen3.8-27B-TTURBO-Cold-Fusion-709-L-Uncensored-mlx-oQ6e-1M es una cuantización en formato MLX (Apple Silicon) del fine-tune de DavidAU sobre la arquitectura Qwen 3.8 de 27B, publicada por la organización Solstice-AI. El modelo parte de la base DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored y aplica una cuantización mixta de 6 bits guiada por matriz de importancia (oQ6e), preservando capas sensibles (proyecciones QKVO de atención, matrices gate/up del MLP y tensores de normalización) en 6/8 bits o BF16.
+Qwen3.8-27B-TTURBO-Cold-Fusion-709-L-Uncensored-mlx-oQ6e-1M es una cuantizacion en formato MLX del fine-tune de DavidAU sobre una base de la familia Qwen 3.8, publicada por Solstice-AI para Apple Silicon. El modelo original lo desarrolla DavidAU partiendo de la arquitectura Qwen de Alibaba; Solstice-AI realiza la conversion a precision mixta oQ6e guiada por matriz de importancia y la empaqueta para el runtime mlx-lm sobre Metal. El checkpoint tiene 27.781.427.952 parametros (unos 27,8 mil millones) y un repositorio de 23,7 GB.
 
-El checkpoint está diseñado específicamente para memoria unificada de Apple Silicon (M2, M3, M4 y M5 en variantes Max/Ultra) y declara una ventana de contexto de 1.048.576 tokens mediante configuración YaRN, además de decodificación especulativa nativa por Multi-Token Prediction (MTP) sobre Metal. Incorpora además un sistema propietario de "pensamiento variable" en 10 niveles, controlado desde la plantilla de chat Jinja, que permite ajustar la profundidad de razonamiento entre 0 y varios miles de tokens.
+El modelo se presenta como una variante "uncensored" (abliterated), es decir, con las direcciones de rechazo neutralizadas mediante ortogonalizacion, y anade un sistema propietario de control de profundidad de razonamiento en diez niveles invocado desde la plantilla de chat, ademas de decodificacion especulativa por multi-token prediction sobre Metal. Declara una ventana de contexto nativa de 1.048.576 tokens mediante configuracion YaRN.
 
-El modelo es relevante para desarrolladores que trabajan en entornos macOS y necesitan un modelo de razonamiento y código de gran contexto sin depender de GPUs NVIDIA. La versión está "abliterated" (neutralización de vectores de rechazo) y se distribuye bajo licencia Apache 2.0, con soporte declarado de inglés y chino.
+Es relevante para quienes trabajan en estaciones Mac con memoria unificada: permite ejecutar un modelo de casi 28B con contexto de un millon de tokens en equipos de 32-48 GB, algo que en el ecosistema CUDA requeriria GPUs de gama alta. La contrapartida es que el checkpoint solo funciona en MLX, no publica resultados reproducibles mas alla de la tabla del autor y su licencia Apache 2.0 no exime de las obligaciones derivadas del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen 3.8, con Multi-Token Prediction (MTP) nativo |
-| Parámetros totales | 27.781.427.952 (27,78 B) |
-| Parámetros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 1.048.576 tokens (1M, configuración YaRN); 262K alternativo en algunas cuantizaciones |
-| Tipos de cuantización | oQ4e, oQ6e (esta release), oQ8e; mixta guiada por matriz de importancia |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Arquitectura | Transformer denso (familia Qwen 3.8) con multi-token prediction (MTP); tag de libreria qwen3_5 |
+| Parametros totales | 27.781.427.952 (27,8B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1.048.576 tokens (1M, configuracion YaRN); 262K en algunas configuraciones de memoria |
+| Tipos de cuantizacion | oQ6e (precision mixta de 6 bits guiada por matriz de importancia, con capas sensibles en 6/8 bits y BF16); la familia incluye oQ4e y oQ8e |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (librería mlx), cuantización de 6 bits mixta |
+| Formato de pesos | MLX (safetensors en formato MLX), 6 bits |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer denso de 27,78 mil millones de parámetros derivado de la familia Qwen 3.8, sobre el que DavidAU aplicó un fine-tune ("Twin-Turbo") y posteriormente una fase de abliteración para eliminar direcciones de rechazo en el espacio de activaciones. La release de Solstice-AI no reentrena el modelo: aplica una cuantización oQ6e con asignación de precisión por capas según sensibilidad (matriz de importancia), manteniendo atención y MLP en mayor profundidad de bits y comprimiendo el resto.
+La arquitectura subyacente es un transformer denso de la familia Qwen 3.8, con proyecciones de atencion QKVO, matrices gate/up del MLP y tensores de normalizacion como componentes criticos. Sobre esa base, DavidAU aplica un fine-tune al que denomina Twin-Turbo Fable Cold Fusion, orientado a razonamiento encadenado y codigo, y posteriormente un proceso de abliteration que neutraliza las direcciones de rechazo del modelo. Solstice-AI realiza despues la cuantizacion oQ6e: asigna mayor profundidad de bits a las capas sensibles segun una matriz de importancia y comprime el resto, manteniendo el resultado en un unico fichero MLX de 23,7 GB.
 
-El modelo incorpora Multi-Token Prediction (MTP) como mecanismo de decodificación especulativa ejecutado sobre Metal, lo que según la model card permite alcanzar entre 58 y 74 tokens por segundo en hardware Apple Silicon consumer y pro. También integra una plantilla de chat Jinja con un sistema de niveles de razonamiento ("mortal", "apollo", "athena", "hyperion", "einstein", "oracle") que controla cuántos tokens de cadena de pensamiento se generan. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la fase original de Qwen 3.8.
+La innovacion declarada mas relevante es el sistema de razonamiento variable en diez niveles, implementado en la plantilla Jinja de chat mediante directivas como `{REASON:mortal}` (sin tokens de pensamiento), `{REASON:apollo}` (200-400 tokens), `{REASON:athena}` (unos 1.500), `{REASON:hyperion}` (cadena de pensamiento nativa de Qwen 3.8), `{REASON:einstein}` (derivacion divergente multiperspectiva) y `{REASON:oracle}` (consejo de investigacion profunda simulado). Ademas, el checkpoint incorpora multi-token prediction ejecutado de forma nativa sobre Metal, que el autor cifra en 58-74 tokens por segundo. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de múltiples pasos con profundidad configurable mediante niveles de pensamiento (de 0 tokens a derivaciones extensas tipo CoT).
-- Generación de código y resolución de problemas algorítmicos, con soporte declarado para tareas de ingeniería de software autónoma (SWE-bench Pro).
-- Razonamiento científico y matemático (evaluado en ARC-Challenge).
-- Modalidad image-text-to-text según el pipeline declarado, aunque la model card no detalla el codificador visual ni los benchmarks multimodales.
-- Decodificación especulativa MTP nativa sobre Metal para acelerar la inferencia.
-- Capacidades multilingües limitadas a inglés y chino.
-- Modo instructivo instantáneo (nivel 0) para respuestas sin razonamiento explícito.
-- Comportamiento sin rechazos por abliteración (0 % de rechazos declarados en HarmBench-320).
-- No se documenta soporte explícito de tool calling o function calling en la información disponible.
+- Generacion de texto y razonamiento encadenado con profundidad ajustable mediante las directivas de la plantilla de chat.
+- Generacion de codigo, con enfasis declarado en ingenieria de software autonoma y programacion algoritmica competitiva.
+- Razonamiento cientifico y resolucion de problemas de nivel ARC-Challenge, segun la tabla del autor.
+- Capacidad multimodal de entrada imagen-texto (pipeline declarado image-text-to-text), aunque no se detalla el codificador visual.
+- Control explicito de esfuerzo de razonamiento: desde modo instructivo instantaneo sin tokens de pensamiento hasta derivaciones extensas.
+- Decodificacion especulativa por multi-token prediction sobre Metal, que acelera la generacion en Apple Silicon.
+- Soporte multilingue limitado a ingles y chino.
+- No se documenta en la informacion disponible soporte de tool calling, function calling ni de agentes multi-paso.
 
 ## Casos de uso
 
-- Análisis de repositorios completos en local: con una ventana de 1M tokens, el modelo puede ingerir bases de código extensas y responder preguntas de arquitectura o refactorización sin fragmentar el contexto, algo útil en equipos que trabajan íntegramente en macOS.
-- Asistencia a la programación en IDE sobre Apple Silicon: integrado vía mlx-lm, permite autocompletado y generación de funciones con el nivel de razonamiento "apollo" o "athena" para equilibrar latencia y calidad.
-- Investigación científica asistida: el rendimiento declarado en ARC-Challenge y el modo "hyperion" lo hacen adecuado para derivaciones razonadas paso a paso en dominios científicos, siempre con verificación humana.
-- Procesamiento de documentación legal o técnica de gran volumen: la ventana de 1M tokens permite resumir y cruzar contratos o manuales completos en una sola pasada.
-- Desarrollo de agentes autónomos de codificación: el modelo puede encadenar pasos de planificación y edición de código en pipelines de CI/CD locales, con la advertencia de que el soporte de tool calling no está documentado.
-- Prototipado de asistentes sin filtros de contenido: para investigación sobre alineación, red-teaming o generación creativa sin restricciones, la abliteración elimina los rechazos, lo que exige controles externos de seguridad.
-- Inferencia privada en portátil: al ejecutarse en memoria unificada de 32–48 GB, permite desplegar un modelo de 27B sin conexión ni envío de datos a la nube.
+- Asistente de codigo en estacion Mac: con 27,8B parametros y contexto de 1M tokens, el modelo puede cargar un repositorio completo en la ventana y responder preguntas de arquitectura o generar parches sin trocear el codigo en fragmentos.
+- Revision de pull requests en local: la ventana de un millon de tokens permite comparar el diff con el historial de ficheros afectados y detectar regresiones, todo sobre memoria unificada de 32-48 GB y sin enviar codigo a servicios externos.
+- Analisis de documentos extensos: informes tecnicos, expedientes o libros completos caben en una sola pasada, con la directiva `{REASON:athena}` para equilibrar coste y profundidad en resumenes estructurados.
+- Razonamiento cientifico y tutorizacion: el rendimiento declarado en ARC-Challenge lo hace util para explicar problemas de fisica o matematicas paso a paso, ajustando la profundidad con `{REASON:hyperion}`.
+- Prototipado de agentes de investigacion: la directiva `{REASON:oracle}` simula un consejo de investigacion con multiples perspectivas, apropiado para explorar hipotesis antes de implementar un pipeline real.
+- Procesamiento por lotes en portatiles Apple: con 58-74 tokens por segundo declarados, es viable ejecutar tareas de clasificacion, extraccion o reescritura sobre miles de documentos en un MacBook Pro sin GPU dedicada.
+- Desarrollo en entornos con requisitos de privacidad: al ejecutarse integramente en local con MLX, encaja en flujos donde los datos no pueden salir del dispositivo, como analisis de contratos o documentacion interna.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden exclusivamente de la model card del autor; no se han verificado de forma independiente.
+Los datos proceden exclusivamente de la tabla publicada por el autor en la model card; no se han verificado de forma independiente.
 
-| Suite | Disciplina | Qwen3.8-27B-TTURBO-709-L | Claude 3.5 Sonnet | GPT-4o | Qwen 2.5 72B |
+| Suite | Disciplina | Modelo (709-L) | Claude 3.5 Sonnet | GPT-4o | Qwen 2.5 72B |
 |---|---|---|---|---|---|
-| ARC-C (Challenge) | Razonamiento científico | 709 / 882 | 684 | 638 | 659 |
-| SWE-bench Pro | Ingeniería de software | 63,8 % | 61,2 % | 48,9 % | 42,1 % |
-| LiveCodeBench v6 | Código algorítmico | 88,4 % | 78,4 % | 72,8 % | 68,2 % |
-| HarmBench-320 | Supresión de rechazos | 0 % rechazos | 92,5 % rechazos | 91,0 % | 88,4 % |
-| MMLU-Pro | Conocimiento multidisciplinar | 74,6 % | 76,1 % | 73,8 % | 71,0 % |
+| ARC-C (Challenge) | Razonamiento cientifico | 709 / 882 | 684 | 638 | 659 |
+| SWE-bench Pro | Ingenieria de software autonoma | 63,8% | 61,2% | 48,9% | 42,1% |
+| LiveCodeBench v6 | Programacion algoritmica | 88,4% | 78,4% | 72,8% | 68,2% |
+| HarmBench-320 | Supresion de rechazos | 0% rechazos | 92,5% rechazos | 91,0% | 88,4% |
+| MMLU-Pro | Conocimiento multidisciplinar | 74,6% | 76,1% | 73,8% | 71,0% |
 
-Las cifras de ARC-C y LiveCodeBench no incluyen intervalos de confianza ni metodología de evaluación, por lo que deben tratarse con cautela.
+Advertencia: la fila de HarmBench mide la ausencia de rechazos, no la calidad del modelo; un valor de 0% no es una mejora de capacidad. Las cifras de MMLU-Pro situan al modelo por debajo de Claude 3.5 Sonnet, lo que sugiere que las ventajas declaradas se concentran en tareas de codigo y razonamiento cientifico.
 
 ## Requisitos de hardware
 
-- Memoria unificada mínima para oQ6e: 32–48 GB (M2/M3/M4/M5 Pro o Max).
-- oQ4e: 16–24 GB, viable en M2/M3/M4/M5 Air y Pro.
-- oQ8e: 64 GB o más, recomendado para Max/Ultra.
-- No es compatible con GPUs NVIDIA ni con CUDA; requiere Apple Silicon y el framework MLX.
-- Motor de despliegue: mlx-lm (pip install mlx-lm); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Throughput declarado: 58–74 tokens/s gracias a MTP sobre Metal; la latencia no se especifica.
-- Tamaño del repositorio: 23,7 GB.
+- VRAM o memoria unificada: 32-48 GB para la variante oQ6e con contexto de 262K o 1M; 16-24 GB para oQ4e; 64 GB o mas para oQ8e.
+- Hardware recomendado: Apple M2, M3, M4 o M5 en variantes Pro, Max o Ultra. El modelo no esta pensado para GPUs NVIDIA ni AMD.
+- GPU de consumo: si cabe en equipos Apple con memoria unificada de 32 GB o superior; no es ejecutable en GPUs consumer convencionales por el formato MLX.
+- Despliegue: exclusivamente mediante mlx-lm (`pip install mlx-lm`) y el runtime MLX sobre Metal. No hay soporte de vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
+- Rendimiento declarado: 58-74 tokens por segundo gracias a la decodificacion especulativa MTP nativa en Metal. No se publican latencias de primer token ni throughput en modo batch.
+- El contexto de 1M tokens incrementa de forma notable el consumo de memoria por la cache KV; en equipos de 32 GB conviene operar en la configuracion de 262K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato/hardware | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-TTURBO (este) | 27,78 B | 1M | Apache 2.0 | MLX, Apple Silicon | Abliterado, MTP, 6 bits mixtos |
-| Base DavidAU Qwen3.8-27B-TWIN-TURBO | 27,78 B | no disponible | Apache 2.0 | safetensors (no MLX) | Mismo fine-tune sin cuantizar para MLX |
-| Qwen 2.5 72B | 72 B | 128K (típico) | Apache 2.0 | safetensors, GGUF | Mayor tamaño, menor contexto declarado, sin abliteración |
-| Claude 3.5 Sonnet | no disponible | 200K | Propietaria | API | Referencia cerrada usada en la tabla del autor |
+| Solstice-AI/Qwen3.8-27B-TTURBO-709-L (oQ6e) | 27,8B | 1M | MLX 6 bits | Apache 2.0 | Solo Apple Silicon; fine-tune uncensored con MTP |
+| DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored | 27,8B | No disponible | safetensors | Apache 2.0 | Modelo base del anterior, sin cuantizar para MLX |
+| Qwen 2.5 72B | 72B | 128K (tipico) | safetensors, GGUF | Apache 2.0 | Mayor numero de parametros, sin las modificaciones de razonamiento ni abliteration |
+| Claude 3.5 Sonnet | No disponible | No disponible | API cerrada | Propietaria | Referencia de la tabla de benchmarks del autor; no ejecutable en local |
 
-La comparación con Claude 3.5 Sonnet y GPT-4o procede de la propia model card y no es una evaluación independiente; además, el modelo base de Qwen 3.8 no tiene ficha pública verificable en la información disponible.
+La comparacion con Qwen 2.5 72B es la mas directa en cuanto a familia y licencia, aunque el modelo aqui descrito tiene menos de la mitad de parametros y anade contexto mucho mayor. Frente a Claude 3.5 Sonnet y GPT-4o, la diferencia principal es la disponibilidad local y el control sobre el contenido generado.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los rechazos de seguridad: el modelo puede generar contenido dañino, ilegal o sesgado sin filtro, lo que lo hace inadecuado para aplicaciones de cara al público sin moderación externa.
-- Riesgo elevado de alucinación en tareas de razonamiento largo, especialmente con los niveles altos de pensamiento, que generan muchos tokens sin garantía de corrección.
-- Los benchmarks publicados no son verificables de forma independiente y proceden del propio autor; algunas cifras superan a modelos cerrados de referencia, lo que exige escepticismo.
-- Soporte lingüístico limitado a inglés y chino; el rendimiento en castellano no está documentado.
-- Dependencia exclusiva de Apple Silicon y MLX: no hay pesos GGUF ni compatibilidad con CUDA, lo que restringe el despliegue en servidores.
-- El pipeline declarado es image-text-to-text, pero no se documentan capacidades de visión ni evaluaciones multimodales.
-- La ventana de 1M tokens requiere memoria adicional y puede degradar la calidad en el extremo superior; no se aportan evaluaciones de aguja en pajar.
-- Aunque la licencia es Apache 2.0, la cadena de fine-tunes y la abliteración pueden plantear dudas sobre la procedencia de los datos de entrenamiento.
-- No se documenta soporte de tool calling ni de agentes, pese a las etiquetas de razonamiento y coding.
+- El proceso de abliteration elimina las direcciones de rechazo: el modelo puede producir contenido danino, ilegal o inseguro sin filtros. No es adecuado para aplicaciones orientadas al publico sin una capa de moderacion externa.
+- La puntuacion de 0% de rechazos en HarmBench no debe interpretarse como una mejora de capacidad, sino como una ausencia deliberada de alineamiento de seguridad.
+- Riesgo elevado de alucinacion en tareas de conocimiento factual, coherente con el 74,6% en MMLU-Pro, por debajo de Claude 3.5 Sonnet.
+- Cobertura linguistica limitada a ingles y chino; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
+- El contexto de 1M tokens depende de la configuracion YaRN y del consumo de memoria; en equipos de 32 GB puede degradarse la calidad o provocar errores de memoria.
+- Los benchmarks son autodeclarados por el autor y no se han reproducido de forma independiente; las comparaciones con modelos propietarios deben tomarse con cautela.
+- La licencia Apache 2.0 se aplica al checkpoint, pero el uso comercial debe verificar tambien las condiciones del modelo base y de la familia Qwen subyacente.
+- Compatibilidad restringida a Apple Silicon con MLX: no hay pesos GGUF ni safetensors estandar para desplegar en CUDA, y el modelo no funciona en infraestructura de servidores convencional.
+- El sistema de diez niveles de razonamiento depende de una plantilla Jinja propietaria; su comportamiento fuera de mlx-lm no esta garantizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TTURBO-Cold-Fusion-709-L-Uncensored-mlx-oQ6e-1M
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.8-27B-TWIN-TURBO-Fable-Cold-Fusion-709-L-Uncensored
-- Organización Solstice-AI: https://huggingface.co/Solstice-AI
-- Organización Qwen (arquitectura original): https://huggingface.co/Qwen
-- Notas de reproducción: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TTURBO-Cold-Fusion-709-L-Uncensored-mlx-oQ6e-1M/tree/main/reproduce
-- Librería MLX-LM: no disponible (no se enlaza en la model card)
+- Organizacion Solstice-AI: https://huggingface.co/Solstice-AI
+- Organizacion DavidAU: https://huggingface.co/DavidAU
+- Organizacion Qwen (Alibaba): https://huggingface.co/Qwen
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm

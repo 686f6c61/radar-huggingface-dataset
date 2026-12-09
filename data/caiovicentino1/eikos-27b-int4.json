@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 26,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/",
-      "snippet": "Google Traduction offre un service gratuit pour traduire instantanément des mots, expressions et pages Web entre le français et plus …Read more"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.fr/index.html",
-      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …"
-    },
-    {
-      "title": "Google Images",
-      "url": "https://images.google.fr/",
-      "snippet": "Google Images. The most comprehensive image search on the web."
-    },
-    {
-      "title": "Google Alertes : recevez des alertes lorsque du contenu susceptible …",
-      "url": "https://www.google.fr/alerts",
-      "snippet": "Recevez des alertes lorsque du contenu susceptible de vous intéresser est publié sur le Web"
-    },
-    {
-      "title": "Télécharger Google Drive",
-      "url": "https://map.google.fr/intl/fr_ALL/drive/download/",
-      "snippet": "Synchronisez vos contenus pour pouvoir y accéder depuis n'importe quel appareil."
-    }
-  ]
+  "sources": []
 }

@@ -39,16 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GinDuck/microduck-sprint-2m-sprint-2-b · Hugging Face",
-      "url": "https://huggingface.co/GinDuck/microduck-sprint-2m-sprint-2-b",
-      "snippet": "How to use GinDuck/microduck-sprint-2m-sprint-2-b with Microduck: # Replace SLOT with the slot specified in the model card (walk, stand, sitstand, ground_pick, kick_left, kick_right, roulade). sudo robotctl policy load SLOT GinDuck/microduck-sprint-2m-sprint-2-b Another checkpoint of my second ..."
-    },
-    {
-      "title": "GinDuck/microduck-roller-sprint-2m-roller-2-c · Hugging Face",
-      "url": "https://huggingface.co/GinDuck/microduck-roller-sprint-2m-roller-2-c",
-      "snippet": "How to use GinDuck/microduck-roller-sprint-2m-roller-2-c with Microduck: # Replace SLOT with the slot specified in the model card (walk, stand, sitstand, ground_pick, kick_left, kick_right, roulade). sudo robotctl policy load SLOT GinDuck/microduck-roller-sprint-2m-roller-2-c An earlier checkpoint ..."
-    }
-  ]
+  "sources": []
 }

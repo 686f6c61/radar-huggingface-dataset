@@ -5,7 +5,7 @@
   "author": "loom-fun",
   "url": "https://huggingface.co/loom-fun/ggml-org-Qwen2.5-VL-7B-Instruct-loom",
   "created_at": "2026-11-07T18:35:47.000Z",
-  "updated_at": "2026-12-01T16:29:31.000Z",
+  "updated_at": "2026-12-04T04:07:07.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 43,
+  "downloads_30d": 110,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

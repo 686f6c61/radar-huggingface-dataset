@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "giladam01/qwen3-4b-indo-toolcall-lora",
+  "slug": "giladam01-qwen3-4b-indo-toolcall-lora",
+  "author": "giladam01",
+  "url": "https://huggingface.co/giladam01/qwen3-4b-indo-toolcall-lora",
+  "created_at": "2026-12-09T08:56:56.000Z",
+  "updated_at": "2026-12-09T08:59:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "tool-calling",
+    "function-calling",
+    "indonesian",
+    "bahasa-indonesia",
+    "halo",
+    "white-circle-halo-competition",
+    "text-generation",
+    "conversational",
+    "id",
+    "en",
+    "dataset:giladam01/indo-toolcall-sft",
+    "dataset:giladam01/indo-toolcall-heval",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 539973882,
+  "storage_human": "540 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "IP Commands for DOS/Windows - What Is My IP",
+      "url": "https://www.whatismyip.com/dos-windows-ip-commands/",
+      "snippet": "Nov 7, 2013 · Learn the most common DOS and Windows IP commands from WhatIsMyIP.com, including ipconfig, trace route, …"
+    }
+  ]
+}

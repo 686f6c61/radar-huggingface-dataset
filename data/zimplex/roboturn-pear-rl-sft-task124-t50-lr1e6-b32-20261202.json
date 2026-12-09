@@ -23,12 +23,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 37,
+  "downloads_30d": 38,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
-  "storage_bytes": 111282951976,
-  "storage_human": "111.3 GB",
+  "storage_bytes": 166918023312,
+  "storage_human": "166.9 GB",
   "context_length": null,
   "base_model": "miscalculation/qwen38-r2-g2-lora-code-merged",
   "formats": [

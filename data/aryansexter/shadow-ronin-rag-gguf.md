@@ -2,96 +2,89 @@
 
 ## Resumen
 
-Shadow-Ronin-Rag-gguf es un repositorio publicado en Hugging Face por el usuario aryansexter bajo licencia Apache 2.0. Por el identificador se deduce que se trata de una distribucion en formato GGUF (el sufijo "-gguf" es el convencional para pesos cuantizados para llama.cpp) y que el modelo esta orientado a casos de uso de generacion aumentada por recuperacion (RAG, por sus siglas en ingles). No obstante, esta deduccion procede unicamente del nombre del repositorio: la model card no contiene descripcion, arquitectura, tamano ni instrucciones de uso.
+Shadow-Ronin-Rag-gguf es una publicación de artefactos derivada de Qwen/Qwen3-4B, un modelo de lenguaje de 4.022 millones de parámetros desarrollado originalmente por el equipo Qwen de Alibaba. El autor del repositorio, aryansexter, distribuye una versión fusionada en FP16 junto con cuantizaciones GGUF (Q8_0, Q5_K_M, Q4_K_M, Q3_K_M y Q2_K) y lo que la model card denomina artefactos RAG y un informe de validación. La ficha se apoya en el modelo base, ya que la información específica sobre el ajuste realizado es muy limitada.
 
-El repositorio no registra descargas ni "likes" en el momento de la consulta, y la model card se limita a la declaracion de licencia `apache-2.0`. No se especifica el modelo base del que derivan los pesos, el numero de parametros, la longitud de contexto, los idiomas soportados ni los niveles de cuantizacion incluidos en el repositorio.
+El interés práctico del repositorio reside en que ofrece un paquete listo para desplegar con formato GGUF, lo que permite ejecutar el modelo en llama.cpp, Ollama u otros motores compatibles sin necesidad de convertir pesos. Al estar construido sobre Qwen3-4B, hereda una arquitectura transformer densa con ventana de contexto nativa amplia y soporte de etiquetas think para razonamiento, aunque el autor no documenta cambios arquitectónicos propios.
 
-Por tanto, esta ficha recoge de forma explicita los datos confirmados (autor, licencia, formato aparente) y marca como "no disponible" todo aquello que el autor no ha publicado. Se recomienda tratar este repositorio con cautela antes de integrarlo en cualquier flujo de produccion, dado que no hay documentacion tecnica verificable ni resultados de evaluacion.
+La licencia Apache 2.0 del modelo base se mantiene, lo que facilita el uso comercial. No obstante, la ausencia de documentación sobre el dataset de ajuste, los idiomas soportados y los resultados de evaluación obliga a tratar esta publicación con cautela en entornos de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el sufijo del repositorio sugiere formato GGUF, sin detalle de niveles Q4_K_M, Q5_K_M, Q8_0, etc.) |
+| Arquitectura | Transformer denso (heredado de Qwen3-4B) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (Qwen3-4B soporta hasta 32.768 tokens nativos, ampliable) |
+| Tipos de cuantizacion | FP16, Q8_0, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (inferido del identificador del repositorio, no confirmado en la model card) |
+| Formato de pesos | safetensors (FP16) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura del modelo (transformer denso, mezcla de expertos, SSM o hibrida), ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de ajuste fino alineado como RLHF, DPO o instruccion supervisada.
+El modelo se basa en Qwen3-4B, un transformer denso de 4.022 millones de parámetros con atención multi-cabeza estándar y mecanismos propios de la familia Qwen3, como el modo de razonamiento activable mediante etiquetas think. El repositorio incluye una versión fusionada en FP16 (`fp16_model/`) y cuantizaciones GGUF generadas a partir de ella, además de un manifiesto de publicación (`PUBLICATION_MANIFEST.json`) y un informe de validación.
 
-Tampoco se documenta el modelo base a partir del cual se habria generado la cuantizacion GGUF, ni la herramienta empleada para convertir los pesos (por ejemplo, `llama.cpp` o `convert-hf-to-gguf.py`), ni si existe una version en precision completa publicada por el mismo autor.
+No se dispone de información sobre el dataset de ajuste, el número de tokens utilizados, la composición de los datos ni si se aplicaron técnicas de RLHF, DPO o SFT. La model card únicamente indica que los artefactos se subieron tras superar la etapa final de validación, sin detallar los criterios ni las métricas empleadas. Tampoco se documentan innovaciones técnicas adicionales más allá de las heredadas del modelo base.
 
 ## Capacidades
 
-No disponible. No hay informacion publicada sobre las capacidades del modelo. El nombre del repositorio incluye el termino "Rag", lo que sugiere un uso previsto en pipelines de recuperacion y generacion, pero no se confirma ninguna capacidad concreta:
-
-- Generacion de texto: no confirmada.
-- Razonamiento, codigo o matematicas: no confirmado.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo de razonamiento explicito, vision, audio): no disponible.
+- Generación de texto conversacional en múltiples turnos, heredada de Qwen3-4B.
+- Razonamiento explícito mediante etiquetas think, activable o desactivable según el modo de uso del modelo base.
+- Generación de código y resolución de problemas matemáticos de complejidad media, coherente con el tamaño de 4B.
+- Soporte de tool calling y function calling, según las capacidades del modelo base.
+- Capacidad de razonamiento multi-paso y uso como agente en pipelines sencillos.
+- Multilingüismo heredado de Qwen3, aunque el autor no especifica la lista de idiomas.
+- Integración con pipelines RAG, según los artefactos incluidos en el repositorio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos con base en la informacion disponible, porque se desconocen el tamano, el contexto y las capacidades reales del modelo. A continuacion se enumeran escenarios que serian plausibles si se confirma que el modelo es un LLM cuantizado en GGUF orientado a RAG, siempre sujetos a validacion previa:
-
-- Asistente documental sobre base de conocimiento interna: encajaria si el modelo dispone de una ventana de contexto suficiente para insertar fragmentos recuperados de un indice vectorial; requiere verificar la longitud de contexto real antes de disenar el pipeline de chunking.
-- Despliegue en local sobre CPU o GPU de gama media: el formato GGUF esta pensado para ejecucion con llama.cpp u Ollama, lo que permitiria inferencia sin conexion si el modelo cabe en el hardware disponible.
-- Generacion aumentada en aplicaciones de soporte: uso como generador final de respuestas a partir de contexto recuperado, con validacion humana en la fase inicial.
-- Prototipado rapido y experimentacion: utilidad como banco de pruebas para comparar variantes de cuantizacion, siempre que se documenten los niveles incluidos.
-- Procesamiento por lotes de documentos: solo viable si se conoce el rendimiento y el coste por token, datos no publicados.
-- Integracion en pipelines de codigo o agentes: no evaluable sin confirmar soporte de tool calling.
-
-Cualquiera de estos escenarios exige, como paso previo, una evaluacion propia del modelo en el dominio objetivo.
+- Asistente conversacional autoalojado: el modelo puede desplegarse en GGUF con llama.cpp u Ollama para gestionar conversaciones multi-turno en local, sin depender de APIs externas.
+- Generación de código en entornos con recursos limitados: sus 4B parámetros permiten ejecutarlo en GPUs de consumo y usarlo para autocompletado o revisión de código en IDE.
+- Componente de un pipeline RAG: el repositorio incluye artefactos RAG y el modelo puede conectarse a un índice vectorial para responder preguntas sobre documentación interna.
+- Clasificación y extracción de información: con contexto moderado, puede procesar documentos y extraer entidades o resúmenes estructurados en tareas por lotes.
+- Prototipado rápido de agentes: gracias al soporte de tool calling heredado, sirve para validar flujos de agentes antes de migrar a modelos mayores.
+- Educación y experimentación: su licencia Apache 2.0 y su tamaño permiten usarlo en entornos académicos para estudiar cuantización y ajuste fino.
+- Despliegue en edge o en CPU: las cuantizaciones Q4_K_M y Q3_K_M reducen el peso lo suficiente para ejecución en CPU con latencia aceptable en tareas no interactivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion, ni comparaciones con modelos de referencia. Tampoco se aportan metricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, y el informe de validación mencionado no está transcrito en la información proporcionada.
 
 ## Requisitos de hardware
 
-No disponible. Sin conocer el numero de parametros ni los niveles de cuantizacion publicados, no es posible estimar la VRAM necesaria ni recomendar GPU concretas. Como referencia general de la familia GGUF, un modelo de 7-8 mil millones de parametros en cuantizacion de 4 bits suele requerir del orden de 5-6 GB de memoria, uno de 13 mil millones alrededor de 8-9 GB y uno de 70 mil millones cerca de 40 GB, pero estos rangos son orientativos y no pueden atribuirse a este repositorio concreto.
-
-- VRAM estimada: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable.
-- Opciones de despliegue: previsiblemente llama.cpp, Ollama o servidores compatibles con GGUF, sin confirmar por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para FP16: en torno a 8 GB solo para pesos, más overhead de activaciones y caché KV.
+- VRAM estimada para Q8_0: aproximadamente 4,3 GB.
+- VRAM estimada para Q5_K_M: aproximadamente 2,9 GB.
+- VRAM estimada para Q4_K_M: aproximadamente 2,5 GB.
+- VRAM estimada para Q3_K_M: aproximadamente 2,0 GB.
+- VRAM estimada para Q2_K: aproximadamente 1,6 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para FP16; A100 o H100 para despliegues concurrentes con vLLM o TGI.
+- Cabe en GPU de consumo: sí, especialmente en cuantizaciones Q4_K_M y Q3_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio para GGUF; vLLM y TGI para FP16 con safetensors; transformers para inferencia directa.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse el modelo base, el numero de parametros y el contexto, no es posible establecer una comparacion rigurosa con alternativas de la misma categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Shadow-Ronin-Rag-gguf | no disponible | no disponible | Apache 2.0 | Repositorio Hugging Face sin descargas registradas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Shadow-Ronin-Rag-gguf | 4,02B | no disponible | Apache 2.0 | safetensors, GGUF | Ajuste no documentado sobre Qwen3-4B |
+| Qwen3-4B | 4,02B | 32.768 tokens nativos | Apache 2.0 | safetensors, GGUF | Modelo base oficial, con benchmarks publicados |
+| Llama 3.2 3B | 3,21B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Restricciones de uso comercial por licencia |
+| Phi-3.5-mini | 3,82B | 128.000 tokens | MIT | safetensors, GGUF | Buen rendimiento en razonamiento y código |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se describe arquitectura, entrenamiento, datos ni evaluaciones, lo que impide auditar el modelo.
-- Modelo base no identificado: se desconoce de que pesos procede la cuantizacion, lo que complica el cumplimiento de licencias heredadas y la trazabilidad.
-- Riesgo de alucinacion: no evaluado ni documentado por el autor; en ausencia de datos, debe asumirse un riesgo alto en tareas factuales.
-- Sesgos: no se ha publicado ninguna evaluacion de sesgo, toxicidad o equidad.
-- Idiomas: se desconoce si el modelo soporta castellano con calidad suficiente.
-- Contexto: se desconoce la ventana maxima, dato critico para cualquier pipeline de RAG.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero si el modelo base tuviera una licencia mas restrictiva, esa condicion prevaldria sobre los pesos derivados. Conviene verificar la cadena de licencias antes de explotarlo en produccion.
-- Repositorio sin traccion: cero descargas y cero "likes" en el momento de la consulta, sin historial de mantenimiento ni issues que permitan validar su fiabilidad.
-- Fecha de creacion registrada como 2026-09-24: la metadana del repositorio resulta atipica y conviene contrastarla antes de citarla.
-- Recomendacion operativa: no desplegar en produccion sin evaluación propia en el dominio objetivo y sin confirmar previamente el modelo base y los terminos de su licencia.
+- La model card no documenta el dataset de ajuste ni el proceso de entrenamiento, por lo que se desconoce qué comportamientos se han modificado respecto a Qwen3-4B.
+- No hay benchmarks publicados que permitan verificar la calidad del ajuste ni compararlo con el modelo base.
+- Riesgo de alucinación inherente a un modelo de 4B, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- La lista de idiomas soportados no está especificada; el multilingüismo se asume heredado de Qwen3, pero no está verificado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre los artefactos publicados.
+- El repositorio ocupa 40,3 GB, lo que incluye múltiples cuantizaciones y artefactos de validación; conviene descargar solo los ficheros necesarios.
+- El pipeline no está declarado en Hugging Face, lo que puede complicar la integración automática con algunas herramientas.
+- No se dispone de información sobre sesgos específicos introducidos por el ajuste.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aryansexter/Shadow-Ronin-Rag-gguf
-- Model card: no disponible (el repositorio solo incluye la declaracion de licencia)
-- Paper o informe tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-- Documentacion adicional: no disponible
+- Repositorio Hugging Face: https://huggingface.co/aryansexter/Shadow-Ronin-Rag-gguf
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B

@@ -5,7 +5,7 @@
   "author": "devsecllm",
   "url": "https://huggingface.co/devsecllm/Qwen4-35B-A3B-Cybersecurity-GB10-NVFP4",
   "created_at": "2026-12-08T19:28:38.000Z",
-  "updated_at": "2026-12-08T21:34:49.000Z",
+  "updated_at": "2026-12-09T01:51:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,8 +38,8 @@
     "text-generation",
     "en",
     "de",
-    "base_model:cfkydev/Qwen4-35B-A3B-NVFP4-DGX-Spark",
-    "base_model:quantized:cfkydev/Qwen4-35B-A3B-NVFP4-DGX-Spark",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
     "8-bit",
     "region:us"
@@ -52,7 +52,7 @@
   "storage_bytes": 45122429781,
   "storage_human": "45.1 GB",
   "context_length": null,
-  "base_model": "cfkydev/Qwen4-35B-A3B-NVFP4-DGX-Spark",
+  "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
     "safetensors"
   ],

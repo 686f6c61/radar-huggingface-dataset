@@ -5,7 +5,7 @@
   "author": "chungryeung",
   "url": "https://huggingface.co/chungryeung/korean-pii-koelectra-small-ner-komask",
   "created_at": "2026-12-08T12:11:30.000Z",
-  "updated_at": "2026-12-08T12:11:42.000Z",
+  "updated_at": "2026-12-09T00:17:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

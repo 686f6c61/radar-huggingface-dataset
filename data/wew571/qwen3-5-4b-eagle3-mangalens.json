@@ -5,7 +5,7 @@
   "author": "wew571",
   "url": "https://huggingface.co/wew571/Qwen3.5-4B-Eagle3-MangaLens",
   "created_at": "2026-12-06T23:37:13.000Z",
-  "updated_at": "2026-12-08T13:43:56.000Z",
+  "updated_at": "2026-12-08T14:27:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2,
+  "downloads_30d": 164,
   "trending_score": 0,
   "parameters": 189035008,
   "parameters_human": "189.0M",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "wew571/Qwen3.5-4B-Eagle3-Live-Trans",
+  "renamed_at": "2026-12-09T12:28:35.949Z",
   "benchmarks": [],
   "sources": []
 }

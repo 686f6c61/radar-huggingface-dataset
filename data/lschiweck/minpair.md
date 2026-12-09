@@ -2,53 +2,52 @@
 
 ## Resumen
 
-MinPair es un modelo publicado en Hugging Face por el usuario lschiweck bajo el identificador `lschiweck/MinPair`. Segun los metadatos de la model card, esta orientado a tareas de generacion de movimiento humano (text-to-motion) y extraccion de caracteristicas, y emplea una arquitectura de difusion con representacion esqueletica SMPL-H. La libreria declarada es transformers con pesos en safetensors y codigo personalizado (`custom_code`), lo que implica que su carga requiere confiar en implementaciones remotas.
+MinPair es un modelo de difusion texto-a-movimiento desarrollado por Lennart Schiweck y Cristobal Curio en el grupo Cognitive Systems de la Universidad de Reutlingen (Alemania). Resuelve un problema concreto dentro de la generacion de movimiento humano: el control fino sobre como se ejecuta una accion (a que altura, con que velocidad, cuanta distancia y cuantos grados de giro), no solo sobre que accion se realiza. Para ello introduce el concepto de pares minimos medidos: captions reales emparejados con copias alteradas en un unico atributo, y una perdida contrastiva que obliga al denoiser a reconstruir el movimiento original mejor desde su caption verdadera que desde la alterada.
 
-El modelo esta etiquetado con dos referencias arXiv (2611.32549 y 2601.10909), aunque no se dispone del contenido de dichos articulos en la informacion proporcionada, por lo que no es posible detallar el metodo de entrenamiento ni los resultados reportados. La fecha de creacion y ultima actualizacion es la misma (25 de noviembre de 2026), sin descargas ni likes registrados en el momento de la consulta.
+Tecnicamente es un denoiser Transformer de 14,8 millones de parametros que opera sobre fotogramas de movimiento y ocho pistas corporales (accion, trayectoria, columna, cabeza, brazo izquierdo, brazo derecho, pierna izquierda y pierna derecha). Cada pista recibe oraciones temporizadas independientes, codificadas con T5-Large, mientras que la caption global se codifica con CLIP ViT-B/32. La salida se convierte a rotaciones y posiciones de articulaciones en formato SMPL-H.
 
-Por su naturaleza (difusion aplicada a movimiento 3D), MinPair no es un modelo de lenguaje: no genera texto ni codigo y su pipeline declarado es `feature-extraction`. Resulta relevante para investigadores que trabajen en animacion procedural, sintesis de movimiento condicionada por texto o representaciones latentes de secuencias esqueleticas, pero la ausencia de documentacion publica limita seriamente su evaluacion practica.
+El modelo es relevante para investigacion en generacion de movimiento porque demuestra que una perdida contrastiva construida a partir de mediciones reales mejora el control granular sin cambiar el proceso de inferencia, que sigue siendo un muestreador de difusion estandar. Su licencia es estrictamente no comercial y su adopcion practica esta limitada al ambito academico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | difusion (segun tags: `diffusion`) sobre representacion esqueletica SMPL-H; detalles no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer denoiser de difusion sobre fotogramas de movimiento con cross-attention a pistas corporales |
+| Parametros totales | 14.808.871 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | maximo 400 fotogramas (20 s a 20 fps); segmentos temporizados en segundos |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (tag `en` en los metadatos, sin detalle) |
-| Licencia | `other` (sin texto de licencia publicado; uso comercial no verificable) |
-| Formato de pesos | safetensors |
-| Libreria | transformers (con `custom_code`) |
-| Pipeline | feature-extraction |
-| Tareas declaradas | text-to-motion, motion-generation, human-motion |
+| Idiomas soportados | ingles (captions y segmentos) |
+| Licencia | frankenmotion-noncommercial (other) |
+| Formato de pesos | safetensors (model.safetensors); codigo Python con custom_code |
 
 ## Arquitectura y entrenamiento
 
-Los metadatos indican una arquitectura de difusion aplicada a movimiento humano con esqueleto SMPL-H. No se especifica si se trata de un modelo de difusion en espacio latente, en espacio de parametros SMPL-H o de un modelo denoiser sobre secuencias temporales. Tampoco se detalla el backbone (transformer, U-Net u otro), el numero de parametros, la dimension latente ni el horizonte temporal maximo de generacion.
+El denoiser es un Transformer de cuatro bloques que procesa secuencias de fotogramas de movimiento. Dos tokens adicionales transportan el paso de difusion y la caption global. En cada bloque, cada fotograma atiende mediante cross-attention al segmento activo en ese instante en cada una de las ocho pistas, lo que permite instrucciones temporizadas y solapadas por parte del cuerpo. La caption global se codifica con CLIP ViT-B/32 y las oraciones de cada pista con el encoder de T5-Large, ambos congelados y cargados desde sus fuentes publicas en el primer uso. El muestreo emplea 100 pasos DDPM con schedule coseno y prediccion de movimiento limpio, sin classifier-free guidance.
 
-No hay informacion publica sobre el corpus de entrenamiento: numero de tokens o frames, composicion del dataset, datasets de captura de movimiento utilizados, ni si hubo etapas de ajuste fino con preferencias humanas o refuerzo. Las unicas referencias son los identificadores arXiv 2611.32549 y 2601.10909, que no se han podido consultar en la informacion disponible. El uso de `custom_code` sugiere que la arquitectura requiere modulos propios no incluidos en transformers estandar, lo que anade riesgo de reproducibilidad.
+El entrenamiento se basa en captions MinPair: oraciones temporizadas por pista escritas a partir de mediciones de cada movimiento real, con escalas de palabras fijas (por ejemplo, altura de rodilla, altura de hombro u overhead para alturas; still, slow, moderate o fast para tempo; numero de pasos para distancia; angulo de giro redondeado a 5 grados). La innovacion central es la perdida de pares contrastivos: por cada clip real se construye una copia alterada en la que un unico atributo toma el valor medido en otro clip real de la misma accion, y el denoiser debe reconstruir el clip original con mayor precision desde su caption verdadera que desde la alterada. La inferencia no cambia respecto a un muestreador de difusion convencional.
 
 ## Capacidades
 
-- Generacion de movimiento humano condicionada por texto (text-to-motion), segun los tags del repositorio.
-- Extraccion de caracteristicas de secuencias de movimiento (pipeline `feature-extraction`).
-- Representacion en el espacio de parametros SMPL-H, lo que permite integracion con pipelines de animacion y motores graficos que consuman este formato.
-- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No hay evidencia de capacidades multilingues mas alla del tag `en` en metadatos.
-- No hay evidencia de vision, audio ni modo de razonamiento explicito (thinking mode).
-- No hay evidencia de soporte de agentes.
+- Generacion de movimiento humano 3D en formato SMPL-H (rotaciones y posiciones de articulaciones) a partir de texto.
+- Control fino de atributos de ejecucion: altura, velocidad, distancia recorrida y angulo de giro de cada parte del cuerpo.
+- Captions globales opcionales y segmentos temporizados por pista con limites independientes.
+- Ocho pistas corporales: accion, trayectoria (pelvis), columna, cabeza, brazo izquierdo, brazo derecho, pierna izquierda y pierna derecha.
+- Generacion por lotes: acepta listas de prompts, ordenadas por longitud y procesadas en batches (batch_frames por defecto 32000 fotogramas).
+- Movimientos de hasta 400 fotogramas (20 segundos) a 20 fps.
+- Reproducibilidad mediante semilla de ruido.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; no es un modelo de lenguaje.
+- Capacidad multilingue limitada al ingles en captions y segmentos.
 
 ## Casos de uso
 
-- Prototipado de animacion por texto: generar secuencias de movimiento esqueletico a partir de descripciones en lenguaje natural para previsualizar animaciones antes de una captura o un rigging definitivo. Adecuado por su tarea declarada text-to-motion, aunque requiere validacion manual del resultado.
-- Extraccion de embeddings de movimiento: usar el pipeline `feature-extraction` para obtener representaciones latentes de clips y alimentar tareas posteriores de clasificacion, clustering o recuperacion de movimiento.
-- Investigacion en sintesis de movimiento: servir como baseline o punto de comparacion en experimentos academicos sobre difusion aplicada a SMPL-H, dado que el modelo esta asociado a dos preprints.
-- Generacion de datos sinteticos para entrenamiento: producir clips de movimiento diversos para aumentar datasets de captura real en tareas de reconocimiento de accion o estimacion de pose.
-- Integracion en herramientas de animacion 3D: exportar parametros SMPL-H a motores como Blender o Unity mediante conversores existentes, para generar variaciones de movimiento en preproduccion.
-- Analisis de similitud entre movimientos: comparar embeddings de clips para detectar duplicados, agrupar estilos o construir indices de busqueda de movimiento.
-- No se recomienda su uso en produccion sin antes auditar el codigo personalizado y verificar la licencia, dado que no hay documentacion publica ni resultados de evaluacion.
+- Investigacion en control granular de generacion de movimiento: permite aislar el efecto de un unico atributo (por ejemplo, altura de la rodilla) manteniendo fijo el ruido de muestreo, lo que facilita estudios controlados de interpretabilidad.
+- Animacion de personajes con instrucciones por parte del cuerpo: un animador puede especificar que la pierna izquierda se levante a la altura de la cadera con tobillo rapido mientras el torso permanece erguido, usando segmentos temporizados independientes.
+- Generacion de datasets sinteticos de movimiento etiquetados: el modelo produce clips con atributos medibles y controlados, utiles para aumentar corpus de entrenamiento de otros sistemas de reconocimiento de accion.
+- Prototipado rapido en videojuegos y previsualizacion: generar variantes de una accion (mas rapida, mas alta, con giro de 45 grados) cambiando una sola palabra de la caption, sin reentrenar.
+- Evaluacion de sistemas texto-a-movimiento: los pares minimos permiten construir tests de sensibilidad donde solo cambia un atributo y medir si el modelo responde de forma consistente.
+- Docencia y demostraciones en generacion generativa 3D: el modelo es pequeno (14,8 M de parametros, repo de 0,1 GB) y cabe en una GPU de consumo, lo que facilita su uso en laboratorios y aulas.
+- Rehabilitacion y biomecanica (solo investigacion): generar movimientos con parametros de amplitud y tempo controlados para estudiar percepcion o planificacion motora.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros y la resolucion temporal del movimiento).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no verificable sin conocer el tamano del modelo.
-- Opciones de despliegue: al estar basado en transformers con `custom_code`, la via natural es `transformers` con `trust_remote_code=True`; no hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; con 14,8 M de parametros en el denoiser, el peso es minimo, pero los encoders de texto congelados (CLIP ViT-B/32 y T5-Large) dominan el consumo y se cargan aparte.
+- GPU recomendadas: se recomienda una GPU CUDA; T5-Large requiere varios GB de VRAM adicionales a los del denoiser.
+- GPU de consumo: previsiblemente viable en tarjetas consumer con suficiente VRAM para T5-Large, aunque el dato no se confirma en la model card.
+- Opciones de despliegue: transformers con `trust_remote_code=True` y `AutoModel.from_pretrained`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; el muestreo usa 100 pasos DDPM y procesa lotes de hasta 32000 fotogramas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MinPair | text-to-motion (difusion, SMPL-H) | no disponible | no disponible | `other` (sin texto) | Hugging Face, 0 descargas |
-| MDM (Motion Diffusion Model) | text-to-motion (difusion) | no disponible en esta ficha | no aplica | codigo abierto (MIT en el repositorio original, verificar) | publico |
-| MLD (Motion Latent Diffusion) | text-to-motion (difusion latente) | no disponible en esta ficha | no aplica | codigo abierto (verificar) | publico |
-| T2M-GPT | text-to-motion (transformer autoregresivo) | no disponible en esta ficha | no aplica | codigo abierto (verificar) | publico |
+| MinPair | 14,8 M | 400 fotogramas (20 s) | Texto-a-movimiento con control fino por atributos | no comercial | Hugging Face |
+| FrankenMotion | no disponible | no disponible | Texto-a-movimiento con captions por pistas | no comercial (heredada) | GitHub / Hugging Face |
+| Otros modelos texto-a-movimiento | no disponible | no disponible | Texto-a-movimiento | variable | no disponible |
 
-La comparacion cuantitativa no es posible: no se dispone de parametros, contexto ni metricas de MinPair, y los datos de los modelos alternativos no se han verificado en la informacion proporcionada. Se recomienda contrastar con las fichas oficiales de cada proyecto antes de tomar decisiones.
+La informacion proporcionada solo permite comparar con FrankenMotion, del que MinPair hereda el formato de captions por pistas y la licencia. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card extendida, ni paper accesible, ni resultados de evaluacion en la informacion disponible.
-- Licencia `other` sin texto publicado: no se puede confirmar el uso comercial, la redistribucion ni la modificacion. Tratar como no apto para produccion hasta aclararlo con el autor.
-- Uso de `custom_code` en transformers: implica ejecutar codigo remoto al cargar el modelo (`trust_remote_code=True`), con el riesgo de seguridad asociado. Auditar el codigo antes de ejecutarlo.
-- Riesgo de alucinacion en el sentido de generar movimientos fisicamente implausibles (autopenetracion, deslizamiento de pies, articulaciones fuera de rango), habitual en modelos de difusion de movimiento sin postproceso fisico.
-- Sesgos probables derivados del dataset de captura subyacente (estilos, morfologias y demografias sobrerrepresentadas), aunque no se puede concretar sin conocer los datos de entrenamiento.
-- Idiomas: solo el tag `en` en metadatos; no hay evidencia de condicionamiento multilingue.
-- Cero descargas y cero likes: no hay senales de validacion por parte de la comunidad.
-- Fechas de creacion y actualizacion identicas: no hay historial de mantenimiento ni correcciones posteriores.
-- No es un modelo de lenguaje: no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K.
+- Licencia frankenmotion-noncommercial: prohibido el uso comercial; solo investigacion no comercial.
+- Entrenado exclusivamente con captions en ingles y con el estilo de caption MinPair (escalas de palabras fijas); prompts fuera de ese formato pueden degradar la calidad.
+- Longitud maxima de 400 fotogramas (20 segundos a 20 fps); movimientos mas largos no estan soportados.
+- Requiere cargar CLIP y T5-Large congelados desde fuentes externas, lo que anade dependencias y consumo de memoria no incluidos en el repo.
+- El codigo depende de `trust_remote_code=True` y de versiones fijadas de setuptools y wheel por el uso de `pkg_resources` en el paquete CLIP.
+- Riesgo de alucinacion en el sentido de generar movimientos que no respetan exactamente la caption o los segmentos, especialmente con instrucciones ambiguas o contradictorias entre pistas.
+- Sesgos en los datos de movimiento de entrenamiento no documentados en la informacion disponible.
+- Sin datos publicados de benchmarks, por lo que la calidad relativa frente a alternativas no esta cuantificada.
+- Modelo de investigacion con 41 descargas y 0 likes en el momento de la consulta; madurez y soporte limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lschiweck/MinPair
-- Paper arXiv 2611.32549: https://arxiv.org/abs/2611.32549 (referenciado en los tags, no verificado)
-- Paper arXiv 2601.10909: https://arxiv.org/abs/2601.10909 (referenciado en los tags, no verificado)
+- Modelo en Hugging Face: https://huggingface.co/lschiweck/MinPair
+- Paper: https://arxiv.org/abs/2611.32549
+- Paper adicional referenciado: https://arxiv.org/abs/2601.10909
+- Pagina del proyecto: https://lschiweck.github.io/minpair/
+- Repositorio FrankenMotion: https://github.com/Coral79/FrankenMotion-Code
+- T5-Large: https://huggingface.co/google-t5/t5-large

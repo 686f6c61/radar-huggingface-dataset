@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Z - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Z",
-      "snippet": "Z (minuscule: z) is the twenty-sixth and last letter of the Latin alphabet. It is used in the modern English alphabet, in the alphabets of …"
-    },
-    {
-      "title": "The Letter Z | Alphabet A-Z | Jack Hartmann ABC Song",
-      "url": "https://www.youtube.com/watch?v=iiXAbuuWFgk",
-      "snippet": "Aug 3, 2020 · Learn about the Letter Z. Learn that Z is a consonant in the alphabet. Learn to recognize the upper and lowercase …"
-    },
-    {
-      "title": "Z (lettre) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Z_(lettre)",
-      "snippet": "Z (lettre) ... Le Z est une lettre de l’ alphabet latin. Elle est la 26e et dernière lettre de l’ alphabet français ainsi que sa 20e consonne."
-    },
-    {
-      "title": "Z.ai - Advanced AI Chatbot & Agent powered by GLM-5.3-Flash",
-      "url": "https://z.ai/",
-      "snippet": "Meet Z.ai, the AI assistant powered by GLM-5.3-Flash. Build websites, write code, handle long-horizon tasks, and get instant …"
-    },
-    {
-      "title": "Z – Wikipedia",
-      "url": "https://de.wikipedia.org/wiki/Z",
-      "snippet": "Z bzw. z [tsɛt] ist der 23. und letzte Buchstabe des klassischen und der 26. und ebenfalls der letzte Buchstabe des modernen …"
-    }
-  ]
+  "sources": []
 }

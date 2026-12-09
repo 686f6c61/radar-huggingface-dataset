@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Inkling-2-Mini-Hive-GGUF es un conjunto de cuantizaciones GGUF del modelo base Inkling-AI/Inkling-2-Mini, publicadas por el desarrollador godspede (Zack Frank) para servir el modelo en una sola GPU mediante su motor propio `construct-llama-hive`. El paquete incluye tres ficheros: una cuantizacion mixta "loop-aware" con rotacion offline RWHT128 (17,74 GiB), una version identica sin rotar compatible con `llama.cpp` estandar, y un drafter especulativo DFlash2 de 352 MiB para decodificacion especulativa.
+Inkling-2-Mini-Hive-GGUF es una cuantizacion comunitaria del modelo Inkling 2 Mini de Thinking Machines Lab, publicada por el usuario godspede bajo la marca Famelos. Se trata de un conjunto de ficheros GGUF optimizados para servir el modelo base en GPUs de consumo de 8, 12, 16 y 24 GB mediante una pila de ejecucion propia llamada `inkling-llama-hive`, un fork de llama.cpp. El modelo base es un transformer con arquitectura de bucle (loop-aware): sus 12 capas Core (L6-L17) se ejecutan tres veces por token, mientras que las 6 capas Prelude y 6 Coda se ejecutan una sola vez.
 
-El modelo base es un transformer con arquitectura de bucles: 24 capas totales organizadas en 6 capas Prelude, 12 capas Core que se ejecutan tres veces por token y 6 capas Coda de una sola pasada. El checkpoint BF16 original ocupa 48,64 GiB y el safetensors declara 494.491.136 parametros totales, si bien el autor etiqueta el modelo como MoE. La innovacion principal del repo es la asignacion de bits consciente del bucle (mas precision Q6_K/Q5_1 en las capas Core repetidas) combinada con una rotacion Rademacher Walsh-Hadamard de 128 anchos aplicada offline a los pesos.
+El repositorio incluye cuatro ficheros: dos variantes de alta calidad (LoopQ6K, 17,74 GiB) y una variante universal Q4 (13,78 GiB) que cabe en GPUs de 8 GB, mas un drafter especulativo DFlash2 de 352 MiB. La innovacion principal es la rotacion offline de pesos mediante transformada de Rademacher Walsh-Hadamard de 128 vias (RWHT128), que reduce la divergencia KL frente al BF16 de referencia entre un 58,5 % y un 64,9 % respecto al cuantizado IQ4_NL original.
 
-Es relevante porque demuestra una tecnica de cuantizacion que supera a `IQ4_NL` en divergencia KL (−64,9 %) y en GSM-100 (96/100 frente a 94/100) ocupando solo 1,32 GiB mas, y porque documenta el despliegue en una RTX 3090 Ti a 169 tok/s con ventanas KV de 128K a 1M mediante MFlashKV v2. La licencia Apache-2.0 permite uso comercial.
+La relevancia actual radica en que demuestra que tecnicas de cuantizacion conscientes de la estructura del modelo (loop-aware) y rotaciones ortogonales permiten ejecutar un modelo de ~494 millones de parametros con contexto de hasta 256K en hardware de consumo, con velocidades de decodificacion de entre 26 y 102 tokens por segundo segun el tier de GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (6 capas Prelude + 12 capas Core ejecutadas 3x + 6 capas Coda); etiquetado como MoE por el autor |
-| Parametros totales | 494.491.136 (safetensors); checkpoint BF16 de 48,64 GiB |
+| Arquitectura | Transformer con bucle (loop-aware): 6 capas Prelude + 12 capas Core ejecutadas 3 veces + 6 capas Coda; MoE en capas FFN |
+| Parametros totales | 494.491.136 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 128K–1M (segun MFlashKV v2 del informe tecnico) |
-| Tipos de cuantizacion | LoopQ6K-DownQ51-Core (mixta Q6_K/Q5_1), RWHT128 rotada, DFlash2 Q4_K con selector Q8_0 |
+| Longitud de contexto | hasta 256K (verificado con needle-in-a-haystack segun la model card) |
+| Tipos de cuantizacion | Q6_K + Q5_1 mixto (LoopQ6K-DownQ51), Q4 mixto (Famelos-Hive-Q4), Q4_K/Q8_0 (drafter DFlash2); variantes con y sin rotacion RWHT128 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base Inkling-2-Mini distribuye 24 capas en tres bloques funcionales: 6 capas Prelude (L0–L5) que se ejecutan una vez, 12 capas Core (L6–L17) que se ejecutan tres veces por token y 6 capas Coda (L18–L23) de una sola pasada. Esta repeticion hace que el error de cuantizacion en el bloque Core se componga a lo largo de las tres pasadas, lo que motiva la estrategia de cuantizacion del repo.
+El modelo base Inkling 2 Mini emplea una arquitectura transformer con ejecucion en bucle: las 12 capas Core (L6-L17) se evaluan tres veces por token, mientras que las 6 capas Prelude (L0-L5) y las 6 Coda (L18-L23) se ejecutan una sola vez. Las capas de feed-forward son de tipo mezcla de expertos (MoE), lo que permite offload selectivo de expertos a CPU o RAM fijada. El checkpoint BF16 de referencia ocupa 48,64 GiB, lo que sugiere pesos en BF16 con un ratio de parametros por byte superior al de un modelo denso equivalente, coherente con la presencia de multiples expertos.
 
-El autor no documenta en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica del paquete GGUF es doble: por un lado, la asignacion loop-aware de precision, que concentra Q6_K y Q5_1 en el Core repetido y mantiene las capas externas mas ajustadas, superando a una cuantizacion uniforme All24-Q5K mayor (17,84 GiB, KL 0,00465) con menos VRAM (17,74 GiB, KL 0,00430); por otro, la rotacion offline RWHT128, que aplica una transformada de Rademacher Walsh-Hadamard de 128 anchos a los pesos y se empareja con rotacion viva de activaciones y `imatrix-rwht128`, bajando la KL a 0,00394. Ademas se incluye un drafter especulativo DFlash2-Mix para decodificacion especulativa.
+La cuantizacion comunitaria aplica dos tecnicas principales. Primero, asignacion de bits consciente del bucle (loop-aware): se dedica mayor precision a las capas Core, cuyo error se compone tres veces, y se aprieta mas en las capas de una sola pasada; esto permite superar a un cuantizado uniforme All24-Q5K (17,84 GiB, KL 0,00465) con menos VRAM (17,74 GiB, KL 0,00430). Segundo, rotacion offline RWHT128: se aplica una transformada de Walsh-Hadamard de Rademacher de 128 vias a los pesos, emparejada con rotacion de activaciones en vivo e `imatrix-rwht128`, lo que reduce la KL de las variantes Q6 a 0,00394. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, ni si hubo RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational` en el repo).
-- Razonamiento aritmetico y resolucion de problemas tipo GSM (evaluado con GSM-100 oficial, 96/100 en la variante RWHT128).
-- Ejecucion de capas Core en bucle, lo que aporta profundidad efectiva sin aumentar el numero de parametros.
-- Decodificacion especulativa mediante el drafter DFlash2-Mix companion.
-- Soporte de ventanas de contexto largas (128K–1M) con MFlashKV v2 segun el informe tecnico.
+- Generacion de texto conversacional (el tag `conversational` aparece en el repo).
+- Razonamiento multi-paso gracias a la arquitectura de bucle, que reutiliza las capas Core tres veces por token.
+- Decodificacion especulativa mediante el drafter DFlash2-Mix, que acelera la generacion.
+- Soporte de contexto largo: hasta 256K tokens verificado con needle-in-a-haystack.
+- Ejecucion en GPUs de consumo de 8, 12, 16 y 24 GB mediante offload hibrido de expertos MoE a RAM fijada (CUDA_Host) con DMA por PCIe 4.0.
 - Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Servicio de chat en una sola GPU consumer: el fichero LoopQ6K-DownQ51-Core (17,74 GiB) cabe en una RTX 3090 Ti de 24 GB y permite servir conversaciones multi-turno con contexto largo gracias a MFlashKV v2, segun el informe tecnico del autor.
-- Razonamiento aritmetico en produccion: el modelo obtiene 96/100 en GSM-100 oficial con la variante RWHT128, por lo que es adecuado para tareas de calculo y resolucion de problemas paso a paso en pipelines automatizados.
-- Despliegue con `llama.cpp` estandar: la variante sin rotar `Inkling-2-Mini-LoopQ6K-DownQ51-Core.gguf` funciona como drop-in en `llama.cpp` sin motor modificado, lo que simplifica la integracion en infraestructura existente.
-- Aceleracion de inferencia con decodificacion especulativa: el drafter DFlash2-Mix (352 MiB) se combina con `--spec-draft-n-ubatch 16` para reducir la latencia por token en servidores con `construct-llama-hive`.
-- Investigacion en cuantizacion: el repo sirve como referencia reproducible de asignacion loop-aware de bits y rotacion RWHT128, con metricas de KL y top-1 medidas contra el checkpoint BF16.
-- Prototipado de agentes con contexto extendido: la ventana de 128K–1M permite mantener historiales largos de herramientas y observaciones en flujos multi-paso, aunque la informacion sobre tool calling no esta confirmada.
-- Evaluacion comparativa de tecnicas de cuantizacion: los ficheros permiten medir el impacto de la rotacion offline frente a la cuantizacion estandar en el mismo checkpoint base.
+- Asistente conversacional en local para equipos con GPU de 8 GB: la variante Famelos-Hive-Q4-RWHT128 (13,78 GiB) con offload de expertos a CPU permite ejecutar el modelo en una RTX 3060 Ti o similar, manteniendo 28-30 t/s en contexto de 8K.
+- Procesamiento de documentos largos: con 128K-256K de contexto verificado, el modelo puede resumir o extraer informacion de contratos, informes o bases de codigo extensas en una sola pasada, con velocidades de 26-62 t/s segun el tier.
+- Generacion de codigo asistida en estaciones de trabajo sin GPU de datacenter: la variante Q6 LoopQ6K en 24 GB (RTX 3090/4090) ofrece 96/100 en GSM-100 y 80/80 de top-1 match, adecuada para autocompletado y refactorizacion.
+- Despliegue en edge o portatiles con 16 GB de RAM: la receta de 16 GB con `LLAMA_MOE_HOST_CACHE_MIB` limita el proceso a menos de 7,95 GiB, permitiendo servir el modelo en un portatil gaming.
+- Investigacion sobre cuantizacion: el repositorio sirve como referencia reproducible de tecnicas loop-aware y RWHT128, con metricas de KL y top-1 frente al BF16, util para estudiar el impacto de la rotacion en modelos con capas recurrentes.
+- Prototipado de agentes con contexto largo: la ventana de 256K y la decodificacion especulativa permiten mantener historiales de conversacion extensos y cadenas de razonamiento largas en hardware modesto.
+- Servicio de inferencia en single-GPU con llama.cpp: la variante no rotada LoopQ6K-Core funciona como drop-in en llama.cpp estandar, lo que simplifica el despliegue en infraestructura existente sin parches.
 
 ## Benchmarks y rendimiento
 
-| Metrica | LoopQ6K RWHT128 | LoopQ6K sin rotar | IQ4_NL (referencia) | All24-Q5K (referencia) |
-|---|---:|---:|---:|---:|
-| Tamano | 17,74 GiB | 17,74 GiB | 16,42 GiB | 17,84 GiB |
-| KL vs BF16 | 0,00394 | 0,00430 | 0,01121 | 0,00465 |
-| Mejora vs IQ4_NL | −64,9 % | −61,6 % | — | — |
-| Top-1 match | 79/80 | 80/80 | 79/80 | 79/80 |
-| GSM-100 oficial | 96/100 | no disponible | 94/100 | no disponible |
+Los datos disponibles son metricas de fidelidad de cuantizacion y de velocidad, no benchmarks academicos estandar (MMLU, HumanEval, etc.).
 
-El informe tecnico del autor reporta 169 tok/s en una RTX 3090 Ti con el motor `construct-llama-hive`. No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
+| Metrica | LoopQ6K-Core-RWHT128 | LoopQ6K-Core (sin rotar) | Famelos-Hive-Q4-RWHT128 | IQ4_NL (referencia) | All24-Q5K (referencia) |
+|---|---|---|---|---|---|
+| Tamano | 17,74 GiB | 17,74 GiB | 13,78 GiB | 16,42 GiB | 17,84 GiB |
+| BPW | 5,84 | 5,84 | 4,54 | no disponible | no disponible |
+| KL vs BF16 | 0,00394 | 0,00430 | 0,00465 | 0,01121 | 0,00465 |
+| Mejora vs IQ4_NL | -64,9 % | -61,6 % | -58,5 % | — | — |
+| Top-1 match | 79/80 | 80/80 | 80/80 | 79/80 | 79/80 |
+| GSM-100 oficial | 96/100 | no disponible | 95/100 | 94/100 | no disponible |
+
+Rendimiento de decodificacion segun la model card (t/s generacion / procesamiento):
+
+| Tier de GPU | 8K contexto | 128K contexto | 256K contexto |
+|---|---|---|---|
+| 16 GB | 102,6 / 99,6 t/s | 62,8 t/s | 51,9 t/s |
+| 12 GB | 48,3 / 58,4 t/s (6,24 GiB RAM) o 69,4 / 77,5 t/s (32 GB PC) | 33,4 t/s | 26,5 t/s |
+| 8 GB | 28,1 / 30,1 t/s | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,74 GiB para el fichero LoopQ6K-DownQ51-Core (rotado o sin rotar); 352 MiB adicionales para el drafter DFlash2-Mix.
-- GPU recomendadas: RTX 3090 Ti (validada por el autor a 169 tok/s), A100, H100 y RTX 4090 (24 GB, suficiente para el fichero principal).
-- Cabe en GPU consumer de 24 GB; en tarjetas de 16 GB no cabe el fichero principal sin offloading.
-- Opciones de despliegue: `construct-llama-hive` (obligatorio para la variante RWHT128, con `INKLING_RWHT128_WEIGHTS=1`), `llama.cpp` estandar (solo para la variante sin rotar), `llama-server` con `-ctk q4_0 -ctv q4_0 -ngl 999`.
-- Latencia y throughput: 169 tok/s reportados en RTX 3090 Ti con decodificacion especulativa activada.
-- La variante RWHT128 cargada en `llama.cpp` sin modificar produce salida invalida.
+- VRAM estimada: 13,78 GiB para la variante Q4 universal; 17,74 GiB para las variantes Q6. Con offload de expertos a CPU, la VRAM baja hasta caber en 8 GB, a costa de usar RAM del sistema.
+- GPUs recomendadas: RTX 4090 o RTX 3090 (24 GB) para las variantes Q6 sin offload; RTX 4080/4070 Ti (16 GB) para Q6 con offload parcial o Q4 completo; RTX 3060 12 GB para Q4 con offload; RTX 3060 8 GB o similar para Q4 con offload agresivo.
+- Cabe en GPU de consumo: si, en todas las gamas mencionadas mediante la pila `inkling-llama-hive` con cache MoE hibrida.
+- Opciones de despliegue: `inkling-llama-hive` (fork de llama.cpp con soporte RWHT128, rotacion de activaciones en vivo, cache MoE y decodificacion especulativa DFlash2); llama.cpp estandar solo para el fichero no rotado LoopQ6K-Core.
+- Latencia y throughput: ver tabla de benchmarks; el drafter DFlash2 anade aceleracion especulativa con `--spec-draft-n-ubatch 16` y `--spec-draft-n-max` entre 4 y 8 segun tier.
+- RAM del sistema: 4,22 GiB en tier de 16 GB, 6,24 GiB en tier de 12 GB con 16 GB de RAM, y hasta 7,78 GiB en tier de 8 GB; en PCs de 32 GB o mas se recomienda dejar `LLAMA_MOE_HOST_CACHE_MIB` sin fijar para DMA completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Hive (este repo) | 494M (safetensors) | 128K–1M | Apache-2.0 | GGUF en HF | Requiere motor propio para RWHT128 |
-| Inkling-2-Mini (base) | 494M (safetensors) | no disponible | Apache-2.0 | BF16 en HF | Checkpoint de referencia de 48,64 GiB |
-| IQ4_NL (cuantizacion shipped) | mismo base | mismo base | Apache-2.0 | GGUF | KL 0,01121, GSM-100 94/100 |
-| All24-Q5K (cuantizacion uniforme) | mismo base | mismo base | Apache-2.0 | GGUF | KL 0,00465, 17,84 GiB |
+| Inkling-2-Mini-Hive-GGUF (este) | 494 M | 256K | Apache 2.0 | GGUF | Cuantizacion comunitaria con RWHT128 y cache MoE |
+| Inkling 2 Mini (base) | 494 M | no disponible | Apache 2.0 | safetensors BF16 | Checkpoint original de Thinking Machines Lab, 48,64 GiB |
+| IQ4_NL (cuantizado de referencia) | 494 M | no disponible | Apache 2.0 | GGUF | 16,42 GiB, KL 0,01121, GSM-100 94/100 |
+| All24-Q5K (cuantizado uniforme) | 494 M | no disponible | Apache 2.0 | GGUF | 17,84 GiB, KL 0,00465, top-1 79/80 |
 
-No se dispone de comparacion con modelos de otros autores en la informacion proporcionada.
+No se dispone de informacion sobre modelos alternativos de otros desarrolladores con los que comparar directamente en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante `*-RWHT128.gguf` solo funciona con `construct-llama-hive`; cargarla en `llama.cpp` sin modificar genera salida invalida.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
-- El autor etiqueta el modelo como MoE pero el safetensors declara 494.491.136 parametros totales; no se especifican parametros activos ni la configuracion de expertos.
-- No se documentan sesgos conocidos, composicion del dataset de entrenamiento ni proceso de alineacion (RLHF/DPO).
-- Riesgo de alucinacion inherente a modelos generativos; no se han publicado evaluaciones de factualidad.
-- Idiomas soportados no disponibles; el comportamiento multilingue no esta verificado.
-- El rendimiento de 169 tok/s esta medido en una RTX 3090 Ti concreta y con el motor del autor; no es extrapolable a otros entornos.
-- La licencia Apache-2.0 permite uso comercial, pero el motor `construct-llama-hive` y las dependencias deben verificarse por separado.
-- El contexto de 128K–1M depende de MFlashKV v2 y de la configuracion del motor; no se garantiza en `llama.cpp` estandar.
+- Los ficheros `*-RWHT128.gguf` requieren `inkling-llama-hive` con `INKLING_RWHT128_WEIGHTS=1`; cargarlos en llama.cpp sin modificar produce salida invalida.
+- Solo el fichero `Inkling-2-Mini-LoopQ6K-DownQ51-Core.gguf` es drop-in en llama.cpp estandar; el resto depende de la pila propietaria.
+- La cuantizacion es una obra comunitaria no afiliada ni respaldada por Thinking Machines Lab; la calidad final depende de la implementacion del fork.
+- El rendimiento en GPUs de 8 y 12 GB depende criticamente de la configuracion de offload, tamano de batch y cache MoE; una mala configuracion puede agotar la VRAM o degradar la velocidad.
+- No hay datos publicados sobre sesgos, tasas de alucinacion ni evaluaciones multilingues en la informacion disponible.
+- El modelo base tiene 494 millones de parametros, por lo que su capacidad de razonamiento complejo es limitada en comparacion con modelos de mayor escala, aunque el bucle de capas Core mitiga parcialmente esta limitacion.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el comportamiento en produccion.
+- El contexto de 256K verificado con needle-in-a-haystack no garantiza calidad uniforme en toda la ventana; el rendimiento decae a 26,5 t/s en el tier de 12 GB con 256K.
+- En PCs con 16 GB de RAM es obligatorio fijar `LLAMA_MOE_HOST_CACHE_MIB` para no superar los 7,95 GiB de proceso.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/godspede/Inkling-2-Mini-Hive-GGUF
-- Modelo base: https://huggingface.co/Inkling-AI/Inkling-2-Mini
-- Motor `construct-llama-hive`: https://github.com/godspede/construct-llama-hive
-- Informe tecnico: https://famelos.com/inkling-hive/inkling-hive-frontier.html
-- Autor (web): https://famelos.com/
-- Autor (GitHub): https://github.com/godspede
-- Conceptos de rotacion KV RWHT128 (Eris): https://eriskii.net/research/inkling-ikv
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio del runtime `inkling-llama-hive`: https://github.com/godspede/inkling-llama-hive
+- Sitio del autor de la cuantizacion: https://famelos.com

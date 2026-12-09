@@ -5,7 +5,7 @@
   "author": "netprojects",
   "url": "https://huggingface.co/netprojects/Inkling-2-Mini-opencode-adapted-GGUF",
   "created_at": "2026-12-08T10:17:24.000Z",
-  "updated_at": "2026-12-08T10:18:12.000Z",
+  "updated_at": "2026-12-08T12:19:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -21,6 +21,7 @@
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
+    "imatrix",
     "conversational"
   ],
   "likes": 0,
@@ -28,8 +29,8 @@
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",
-  "storage_bytes": 38026336544,
-  "storage_human": "38.0 GB",
+  "storage_bytes": 74360485920,
+  "storage_human": "74.4 GB",
   "context_length": 1048576,
   "base_model": "thinkingmachines/Inkling-2-Mini, harness-hub/Inkling-2-Mini-opencode-adapted",
   "formats": [

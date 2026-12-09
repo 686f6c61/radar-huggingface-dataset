@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Nemotron-3.5-Embed-1B-BF16 es un modelo de embeddings multimodal y multilingue desarrollado por NVIDIA, disenado especificamente para recuperacion de informacion (retrieval) en flujos de pregunta-respuesta sobre corpus documentales. A diferencia de un LLM generativo, su funcion es convertir texto, imagenes de paginas de documento o combinaciones imagen-texto en vectores densos de tamano fijo que permiten busqueda semantica y construccion de indices vectoriales para RAG.
+Nemotron-3.5-Embed-1B-BF16 es un modelo de embeddings densos desarrollado por NVIDIA para recuperación multimodal y multilingüe de preguntas y respuestas. Su función es convertir en vectores de tamaño fijo tanto fragmentos de texto como imágenes de páginas de documento (con tablas, gráficos e infografías), de modo que una consulta en texto pueda recuperar el documento relevante desde una base de datos vectorial. Es, por tanto, la pieza central de pipelines de RAG y búsqueda semántica sobre corpus heterogéneos.
 
-El modelo parte de una arquitectura transformer con un codificador de vision Pixtral inicializado desde Ministral-3-3B-Instruct-2512-BF16 y un componente de lenguaje inicializado desde Nemotron-3-Embed-1B-BF16, con 1.554.710.528 parametros totales en pesos BF16 (repo de 3,1 GB). Se distribuye bajo licencia OpenMDW-1.1 y esta pensado tanto para uso comercial como no comercial.
+El modelo se construye sobre una arquitectura transformer que combina un codificador visual Pixtral inicializado desde mistralai/Ministral-3-3B-Instruct-2512-BF16 y un modelo de lenguaje inicializado desde nvidia/Nemotron-3-Embed-1B-BF16, con un total de 1.554.710.528 parámetros (1,55B). Se ha destilado del modelo profesor Nemotron-3.5-Embed-8B-BF16, lo que le permite heredar parte de su calidad de recuperación con un coste de inferencia mucho menor.
 
-Su relevancia actual radica en que cubre un hueco practico: un unico modelo de ~1,5B parametros que resuelve recuperacion sobre documentos escaneados (texto, tablas, graficos e infografias) y sobre texto plano en 34 idiomas, con un espacio de embeddings de texto compartido con Nemotron-3-Embed-1B. Esto simplifica las arquitecturas RAG que hasta ahora requerían pipelines separados de OCR, embedding de texto y embedding de imagen.
+Su relevancia actual radica en que cubre simultáneamente recuperación de texto multilingüe (evaluado en 34 idiomas) y recuperación visual de documentos (evaluado en 18 idiomas), con licencia OpenMDW-1.1 que permite uso comercial, y con despliegue soportado en transformers y vLLM. Comparte espacio de embeddings de texto con Nemotron-3-Embed-1B-BF16, lo que facilita migraciones sin reindexar el corpus textual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (bi-encoder) con codificador de vision Pixtral y componente de lenguaje |
-| Parametros totales | 1.554.710.528 (~1,55B) |
+| Arquitectura | Transformer bi-encoder con codificador visual Pixtral y modelo de lenguaje |
+| Parametros totales | 1.554.710.528 (1,55B) |
 | Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (version publicada); existe variante NVFP4 en el ecosistema Nemotron 3.5 Embed |
-| Idiomas soportados | 34 idiomas evaluados en texto (incluye espanol, ingles, arabe, chino, hindi, portugues, ruso, etc.) y 18 idiomas evaluados en imagen |
+| Tipos de cuantizacion | BF16 (version publicada); NVFP4 disponible en variante separada |
+| Idiomas soportados | Multilingue; 34 idiomas evaluados en texto (en, ar, as, bn, bg, zh, da, nl, fi, fr, de, hi, id, it, ja, ko, ms, mr, ne, no, fa, pt, ro, ru, es, sw, sv, ta, te, th, uk, ur, vi) y 18 en imagen |
 | Licencia | OpenMDW-1.1 (modelos base Ministral bajo Apache 2.0) |
-| Formato de pesos | safetensors (BF16) |
-| Libreria | sentence-transformers, transformers, vLLM |
-| Pipeline | visual-document-retrieval |
-| Tipo de salida | vector de embedding denso de tamano fijo |
+| Formato de pesos | safetensors (BF16); variante NVFP4 en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder que combina un codificador de vision Pixtral (inicializado desde Mistralai/Ministral-3-3B-Instruct-2512-BF16) con un componente de lenguaje inicializado desde NVIDIA/Nemotron-3-Embed-1B-BF16. La entrada puede ser texto (consulta o texto OCR de una pagina o seccion) o la imagen RGB de una pagina de documento, y la salida es un unico vector de embedding.
+El modelo es un bi-encoder transformer que empareja un codificador visual Pixtral, inicializado desde Ministral-3-3B-Instruct-2512-BF16, con un modelo de lenguaje inicializado desde Nemotron-3-Embed-1B-BF16. La entrada puede ser texto (consulta, texto OCR de una página o fragmento de documento) o una imagen RGB de una página de documento; la salida es un vector denso de tamaño fijo. El codificador visual y la proyección multimodal se ajustaron finamente sobre datos de imagen y de imagen-texto combinados.
 
-El entrenamiento se basa en destilacion desde el modelo profesor Nemotron-3.5-Embed-8B-BF16, usando una combinacion de perdida de distancia coseno (COS) y error cuadratico medio (MSE) sobre datos multilingues de retrieval de texto e imagen. El componente de lenguaje se mantuvo congelado durante la destilacion, lo que hace que el modelo comparta exactamente el mismo espacio de embeddings de texto que Nemotron-3-Embed-1B. El codificador de vision y la proyeccion multimodal se ajustaron finamente sobre datasets de imagen y de imagen-texto combinados. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion exacta del dataset.
+El entrenamiento se basa en destilación desde el profesor Nemotron-3.5-Embed-8B-BF16, utilizando una pérdida combinada de distancia coseno (COS) y error cuadrático medio (MSE) sobre datos multilingües de recuperación de texto e imagen. El componente de lenguaje se mantuvo congelado durante la destilación, por lo que el modelo conserva exactamente el mismo espacio de embeddings de texto que Nemotron-3-Embed-1B-BF16 y añade capacidades de recuperación visual. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Generacion de embeddings densos para texto, imagen de documento y entrada combinada imagen-texto.
-- Recuperacion de documentos escaneados que contienen texto, tablas, graficos e infografias.
-- Busqueda semantica multilingue en 34 idiomas para texto y 18 para imagen.
-- Soporte de flujos RAG y RAG agentico sobre grandes corpus documentales.
-- Compatibilidad con sentence-transformers, transformers y vLLM para despliegue.
-- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso por si mismo; su rol es la fase de recuperacion dentro de un pipeline mayor.
-- No se documentan capacidades de audio ni de video en la informacion disponible.
+- Generación de embeddings densos de texto para recuperación semántica y búsqueda.
+- Generación de embeddings de imágenes de páginas de documento (texto, tablas, gráficos, infografías).
+- Embeddings multimodales combinados de imagen y texto en una misma entrada.
+- Recuperación multilingüe de texto evaluada en 34 idiomas, incluido Hinglish.
+- Recuperación de imágenes de documento evaluada en 18 idiomas.
+- Soporte de flujos RAG y RAG agéntico sobre grandes corpus.
+- Integración con sentence-transformers, transformers y vLLM.
+- Compatibilidad de espacio de embeddings de texto con Nemotron-3-Embed-1B-BF16.
+- No es un modelo generativo: no produce texto, solo representaciones vectoriales.
 
 ## Casos de uso
 
-- RAG sobre documentacion corporativa escaneada: se indexan las paginas como imagenes con el modelo y se recuperan ante consultas de texto, evitando depender de un pipeline OCR separado.
-- Busqueda semantica en bases de conocimiento multilingues: al cubrir 34 idiomas, permite consultar en espanol un corpus en ingles, aleman o japones dentro del mismo espacio vectorial.
-- Recuperacion de informacion financiera: las paginas con tablas y graficos se embeben directamente como imagen, lo que preserva la estructura visual que el OCR plano pierde.
-- Atencion al cliente con base documental: se construye un indice vectorial de manuales y FAQs y se recuperan los fragmentos relevantes para alimentar a un LLM generativo en la respuesta.
-- Extraccion de conocimiento en entornos legales o regulatorios: recuperacion de clausulas y anexos a partir de PDFs escaneados con maquetacion compleja.
-- Sistemas de busqueda interna para investigadores: indexacion de papers con figuras y tablas, permitiendo consultas que combinan texto e imagen de referencia.
-- Deduplicacion y clustering de documentos: los embeddings permiten agrupar paginas similares o detectar duplicados en repositorios grandes.
+- RAG sobre documentación técnica escaneada: se indexan las páginas como imágenes y se recuperan mediante consultas de texto, evitando depender de un OCR perfecto y capturando tablas y diagramas que el OCR degradaría.
+- Búsqueda semántica multilingüe en bases de conocimiento corporativas: una consulta en español puede recuperar documentos en inglés, japonés o árabe gracias a los 34 idiomas evaluados en texto.
+- Recuperación de informes financieros con tablas: el modelo embebe la página completa y permite localizar la tabla relevante ante preguntas sobre cifras concretas.
+- Atención al cliente con base de conocimiento mixta: se combinan artículos de texto y capturas o manuales en imagen en un único índice vectorial, simplificando la arquitectura del sistema.
+- RAG agéntico en pipelines multi-paso: el modelo actúa como recuperador dentro de un agente que reformula consultas y necesita recuperar evidencias visuales y textuales de forma iterativa.
+- Moderación y duplicados de documentos: el embedding de página permite detectar documentos duplicados o casi duplicados, incluidos los que solo difieren en formato visual.
+- Migración desde Nemotron-3-Embed-1B-BF16: al compartir espacio de embeddings de texto, se puede añadir recuperación visual sin reindexar el corpus textual existente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card indica que, entre modelos de tamano comparable, Nemotron-3.5-Embed-1B-BF16 alcanza resultados state-of-the-art en multiples benchmarks de retrieval multilingue y multimodal, pero no se incluyen las cifras concretas en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma resultados state-of-the-art entre modelos de tamaño comparable en varios benchmarks multilingües y multimodales de recuperación, pero no incluye las cifras en el texto proporcionado; deben consultarse en el informe técnico arXiv:2612.02850.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 3,1 GB solo para pesos; con overhead de activaciones y procesamiento de imagenes conviene reservar 6-8 GB.
-- La variante NVFP4 del ecosistema Nemotron 3.5 Embed reduce el footprint de pesos de forma significativa, aunque no se dispone de cifras exactas en la informacion proporcionada.
-- GPU recomendadas: A100, H100, L40S para despliegues de alto throughput; RTX 4090 y RTX A6000 son suficientes para inferencia en BF16.
-- Cabe en GPU de consumo: si, cualquier GPU con 8 GB o mas de VRAM puede ejecutar el modelo en BF16.
-- Opciones de despliegue: sentence-transformers, transformers, vLLM. La model card menciona vLLM como libreria soportada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en BF16: en torno a 3,1 GB solo para pesos (tamaño del repo), más memoria para activaciones y lote; en la práctica, reservar al menos 8 GB para inferencia cómoda con lotes pequeños.
+- Variante NVFP4: reduce el peso de los pesos aproximadamente a una cuarta parte del BF16, adecuada para GPUs con soporte de FP4.
+- GPU recomendadas: A100, H100 y L40S para indexación a gran escala; RTX 4090 y RTX 5090 para desarrollo y despliegue en consumer.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en BF16; con NVFP4, en tarjetas de gama media con soporte FP4.
+- Opciones de despliegue: sentence-transformers, transformers y vLLM (soportado explícitamente); llama.cpp y Ollama no están indicados en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Modalidad | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Embed-1B-BF16 | ~1,55B | Texto + imagen | 34 (texto) / 18 (imagen) | OpenMDW-1.1 | Hugging Face |
-| Nemotron-3.5-Embed-8B-BF16 | no disponible | Texto + imagen | no disponible | OpenMDW-1.1 | Hugging Face |
-| Nemotron-3-Embed-1B-BF16 | no disponible | Solo texto | no disponible | no disponible | Hugging Face |
+| Nemotron-3.5-Embed-1B-BF16 | 1,55B | no disponible | Texto + imagen | OpenMDW-1.1 | Hugging Face |
+| Nemotron-3.5-Embed-8B-BF16 | 8B (aproximado por nombre) | no disponible | Texto + imagen | OpenMDW-1.1 | Hugging Face |
+| Nemotron-3-Embed-1B-BF16 | 1B (aproximado por nombre) | no disponible | Solo texto | no disponible | Hugging Face |
 
-La informacion disponible no permite comparar con modelos de otros fabricantes (por ejemplo, embeddings multimodales de terceros), por lo que la comparativa se limita a la propia familia Nemotron. El modelo de 1B comparte espacio de embeddings de texto con Nemotron-3-Embed-1B, lo que facilita migraciones sin reindexar el corpus de texto.
+El modelo de 8B es el profesor de destilación y ofrece mayor calidad a mayor coste; el de 1B de la generación anterior comparte espacio de embeddings de texto pero carece de recuperación visual. No se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no generativo: no responde preguntas por si mismo, solo recupera.
-- Riesgo de alucinacion indirecta: si el retrieval devuelve fragmentos irrelevantes, el LLM que consuma esos embeddings puede generar respuestas incorrectas.
-- La longitud de contexto no esta documentada, lo que dificulta planificar el troceado de documentos largos.
-- El rendimiento en idiomas fuera de los 34 evaluados (texto) y 18 (imagen) no esta garantizado.
-- La licencia OpenMDW-1.1 permite uso comercial, pero conviene revisar sus terminos completos antes de desplegar en produccion; los modelos base Ministral estan bajo Apache 2.0.
-- El modelo se distribuye en BF16; el uso de cuantizaciones adicionales (GGUF, INT8) no esta documentado oficialmente y podria degradar la calidad de los embeddings.
-- No se han publicado cifras de benchmarks en la informacion disponible, por lo que las afirmaciones de state-of-the-art deben validarse con evaluaciones propias.
-- La fecha de creacion del repositorio (2026-10-07) y la fecha de release indicada en la model card (2026-10-20) son coherentes entre si, pero el modelo es reciente y el ecosistema de herramientas en torno a el puede estar aun madurando.
+- No es un modelo generativo: no responde preguntas ni produce texto, solo vectores; debe combinarse con un LLM para tareas de respuesta.
+- Riesgo de recuperación errónea en documentos visualmente densos o de baja resolución; la calidad del embedding de imagen depende de la legibilidad de la página.
+- La longitud de contexto no está documentada, lo que impide planificar con precisión el troceado de documentos largos.
+- Los idiomas evaluados son 34 en texto y 18 en imagen; el rendimiento fuera de ese conjunto no está garantizado.
+- Sesgos: no se documentan sesgos específicos en la información disponible; al derivar de un modelo de lenguaje, puede heredar sesgos de sus datos de entrenamiento.
+- Licencia OpenMDW-1.1: permite uso comercial, pero conviene revisar sus términos completos antes de desplegar en producción; los modelos base Ministral están bajo Apache 2.0.
+- La destilación desde un profesor de 8B implica una brecha de calidad respecto a este, especialmente en dominios poco representados.
+- Para producción, validar el recall en el dominio concreto antes de sustituir un pipeline existente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nvidia/Nemotron-3.5-Embed-1B-BF16
-- Blog de NVIDIA sobre retrieval agentico: https://huggingface.co/blog/nvidia/nemotron-retriever-world-class-agentic-retrieval
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Modelo base Ministral-3-3B-Instruct-2512-BF16: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16
-- Modelo base Ministral-3-8B-Instruct-2512-BF16: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Nemotron-3-Embed-1B-BF16: https://huggingface.co/nvidia/Nemotron-3-Embed-1B-BF16
-- Nemotron-3.5-Embed-8B-BF16: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-BF16
 - Variante NVFP4: https://huggingface.co/nvidia/Nemotron-3.5-Embed-1B-NVFP4
+- Modelo de 8B: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-BF16
+- Modelo de 8B NVFP4: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-NVFP4
+- Modelo de texto previo: https://huggingface.co/nvidia/Nemotron-3-Embed-1B-BF16
+- Modelo base Ministral 3B: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16
+- Modelo base Ministral 8B: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
+- Blog de NVIDIA: https://huggingface.co/blog/nvidia/nemotron-retriever-world-class-agentic-retrieval
+- Informe técnico: https://arxiv.org/abs/2612.02850
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0.txt

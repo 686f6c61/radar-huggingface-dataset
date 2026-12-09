@@ -2,60 +2,54 @@
 
 ## Resumen
 
-voxprint-mirror-opus-mt-de-en es un espejo de respaldo (mirror) sin modificaciones del modelo Helsinki-NLP/opus-mt-de-en, publicado por el usuario Mitroshenkov87 para la aplicacion Voxprint, un generador de audiolibros con clonacion de voz. No se trata de un modelo nuevo ni de un fine-tuning: los ficheros son identicos byte a byte a los del commit original `1a922f3b32a8e809e17a47d4b32142d8105924e5` de Helsinki-NLP, y lo unico que cambia es la model card. Su funcion es servir como fuente de descarga alternativa para la traduccion offline que Voxprint integra en su pipeline.
+voxprint-mirror-opus-mt-de-en es un espejo de respaldo sin modificaciones del modelo Helsinki-NLP/opus-mt-de-en, publicado por el usuario Mitroshenkov87 para la aplicacion Voxprint, una herramienta de clonacion de voz y construccion de audiolibros. No se trata de un modelo nuevo ni de un fine-tuning: los pesos son identicos byte a byte a los del repositorio original en el commit 1a922f3b32a8e809e17a47d4b32142d8105924e5, y solo difiere la model card.
 
-El modelo subyacente es un sistema de traduccion automatica neuronal aleman-ingles desarrollado por el Language Technology Research Group de la Universidad de Helsinki (Helsinki-NLP) dentro de la familia OPUS-MT, entrenado sobre datos OPUS. La arquitectura es Marian (transformer-align), con preprocesado de normalizacion y tokenizacion SentencePiece. El repositorio ocupa 0,3 GB e incluye unicamente configuracion, tokenizer, los modelos SentencePiece (`source.spm`, `target.spm`), `vocab.json` y `pytorch_model.bin`.
+El modelo subyacente es un sistema de traduccion automatica neuronal aleman-ingles desarrollado por el grupo Language Technology Research de la Universidad de Helsinki (Helsinki-NLP), entrenado sobre datos OPUS. Emplea una arquitectura transformer-align con preprocesamiento basado en normalizacion y SentencePiece. Es un modelo compacto, orientado a traduccion de un solo par de idiomas, y su relevancia aqui es practica: sirve como fuente de descarga alternativa para la traduccion offline dentro de la aplicacion Voxprint.
 
-Su relevancia practica es doble. Por un lado, es un modelo de traduccion de un solo par de idiomas, muy ligero, que puede ejecutarse en CPU y encaja en aplicaciones de escritorio sin GPU. Por otro, la model card reporta BLEU de hasta 43,7 en newstest2018-deen.de.en, resultados que siguen siendo competitivos frente a sistemas generativos mucho mayores para traduccion pura de noticias. El interes para un desarrollador esta en el detalle operativo: al ser un espejo parcial, no hay safetensors ni copias en TensorFlow, Flax o Rust.
+El repositorio ocupa aproximadamente 0,3 GB e incluye unicamente los ficheros que necesita la aplicacion (config, tokenizer, source.spm/target.spm, vocab.json y pytorch_model.bin), omitiendo las copias de pesos en TensorFlow, Rust y Flax del original. La licencia es Apache-2.0, la misma del modelo de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Marian, variante transformer-align (traduccion automatica neuronal) |
+| Arquitectura | Transformer-align (seq2seq) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponibles; el repositorio solo contiene `pytorch_model.bin` (pesos PyTorch sin cuantizacion declarada) |
-| Idiomas soportados | aleman (de) como origen, ingles (en) como destino |
+| Tipos de cuantizacion | no disponible (pesos en pytorch_model.bin, sin variantes GGUF publicadas) |
+| Idiomas soportados | aleman (origen) a ingles (destino) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`pytorch_model.bin`); sin safetensors, sin TensorFlow, Flax ni Rust en este espejo |
-| Tamano del repositorio | 0,3 GB |
-| Preprocesado | Normalizacion + SentencePiece (`source.spm`, `target.spm`, `vocab.json`) |
-| Modelo base | Helsinki-NLP/opus-mt-de-en |
-| Pipeline en Hugging Face | translation |
+| Formato de pesos | PyTorch (pytorch_model.bin); tokenizer SentencePiece (source.spm, target.spm) y vocab.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Marian, una implementacion de transformer encoder-decoder orientada a traduccion automatica, en su variante `transformer-align`, que combina atencion con alineamiento durante el entrenamiento. El preprocesado aplica normalizacion de texto y segmentacion SentencePiece, de modo que la tokenizacion no se hace con un tokenizer BPE de Hugging Face clasico sino con los modelos SentencePiece incluidos en el repositorio. La model card no detalla el numero de capas, dimensiones ocultas, cabezas de atencion ni el recuento exacto de parametros.
+El modelo es un transformer-align, una variante de arquitectura transformer encoder-decoder para traduccion automatica, con preprocesamiento de normalizacion y tokenizacion SentencePiece. Esta especializado en el par aleman-ingles y no es multilingue ni generalista. El entrenamiento se realizo sobre el corpus OPUS, segun la model card original, y los pesos corresponden a la version opus-2020-02-26.
 
-Los datos de entrenamiento provienen del corpus OPUS (`dataset: opus`), una agregacion multilingue de corpus mayoritariamente de dominio publico con fuerte peso de textos institucionales, subtitulos y noticias. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO; en la familia OPUS-MT el entrenamiento es supervisado sobre pares de frases alineadas. La unica innovacion destacable de este repositorio concreto es de empaquetado: el espejo reproduce solo los ficheros que la aplicacion Voxprint necesita y publica un manifiesto SHA-256 (`infra/model_mirrors.json`) para verificar la integridad, dejando fuera las copias de pesos en otros formatos.
+No se dispone de informacion en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO (habitualmente no se usan en este tipo de modelos de traduccion). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El espejo no introduce cambios en el modelo: solo replica los ficheros necesarios para la inferencia en la aplicacion Voxprint.
 
 ## Capacidades
 
-- Traduccion de texto aleman a ingles, unica direccion soportada.
-- Traduccion de frases y parrafos cortos; no esta disenado para documentos largos ni para mantener contexto entre turnos.
-- Preprocesado y tokenizacion propios mediante SentencePiece, sin necesidad de tokenizers externos.
-- Ejecucion en CPU y en GPU de gama baja, apta para aplicaciones de escritorio y entornos sin acelerador.
-- Integracion directa con la libreria `transformers` (clases Marian) y conversion a CTranslate2 para inferencia optimizada.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene modo thinking, ni capacidades de vision, audio o generacion multimodal.
-- No es un modelo multilingue: no traduce otros pares de idiomas ni detecta idioma de origen.
+- Traduccion de texto de aleman a ingles, unico par de idiomas soportado.
+- Traduccion de frases y parrafos con normalizacion previa y tokenizacion SentencePiece.
+- Uso offline dentro de una aplicacion de escritorio (Voxprint), como fuente de descarga de respaldo.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingues mas alla del par de-en.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Traduccion offline en aplicaciones de escritorio: Voxprint lo usa como fuente de descarga de respaldo para traducir contenido aleman a ingles sin conexion ni servicios en la nube. El modelo es adecuado porque el checkpoint completo cabe en 0,3 GB y puede ejecutarse en CPU.
-- Localizacion de documentacion tecnica: traduccion de manuales, notas de version y documentacion de producto redactados en aleman, procesando el texto por fragmentos con SentencePiece.
-- Preprocesado de corpus y aumentacion de datos: generar traducciones de referencia para limpieza de corpus, filtrado de pares alineados o back-translation en pipelines de entrenamiento de sistemas de traduccion.
-- Subtitulado y post-edicion de video: traduccion de subtitulos en aleman a ingles en herramientas de edicion locales, aprovechando que el modelo funciona sin red.
-- Atencion al cliente con tickets en aleman: traduccion automatica de mensajes entrantes a ingles antes de pasarlos a un equipo o a un sistema de clasificacion, siempre con revision humana dado el riesgo de error en entidades.
-- Traduccion de articulos de prensa: es el dominio con mejores resultados publicados (newstest2018 con BLEU 43,7), por lo que encaja en agregadores de noticias y boletines.
-- Linea base en investigacion en NMT: referencia ligera para comparar calidad, latencia y coste frente a modelos generativos grandes en tareas de traduccion aleman-ingles.
-- Traduccion en sistemas embebidos o de bajo consumo: al no requerir GPU, puede desplegarse en equipos con recursos limitados o en contenedores pequenos.
+- Traduccion offline en la aplicacion Voxprint: el modelo actua como fuente de descarga alternativa para traducir textos alemanes a ingles dentro de la app de audiolibros, sin depender de servicios en la nube.
+- Traduccion de documentacion tecnica de aleman a ingles: adecuado para textos de dominio general gracias a su entrenamiento sobre OPUS, aunque sin garantias en terminologia muy especializada.
+- Preprocesamiento de subtitulos y guiones: permite convertir guiones o subtitulos en aleman a ingles antes de la sintesis de voz en un pipeline de audiolibros.
+- Traduccion por lotes de articulos de noticias: los resultados en newstest (BLEU entre 26,8 y 43,7) indican un rendimiento razonable en dominio periodistico.
+- Traduccion de correspondencia y textos administrativos sencillos: util para flujos internos donde se requiere una traduccion rapida y local sin coste de API.
+- Base para experimentacion o fine-tuning posterior: al ser un modelo compacto y con licencia Apache-2.0, puede servir como punto de partida para adaptaciones a dominios concretos.
+- Integracion en pipelines de CI/CD de documentacion bilingue: se puede invocar localmente para generar versiones en ingles de documentos en aleman de forma reproducible.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del modelo original (Helsinki-NLP/opus-mt-de-en), reproducidos en este espejo:
+Resultados publicados en la model card original (modelo opus-2020-02-26):
 
 | Testset | BLEU | chr-F |
 |---|---|---|
@@ -74,53 +68,46 @@ Resultados publicados en la model card del modelo original (Helsinki-NLP/opus-mt
 | newstest2019-deen.de.en | 40,1 | 0,642 |
 | Tatoeba.de.en | 55,4 | 0,707 |
 
-No hay en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otras tareas distintas de la traduccion, y no procede aplicarlos a un modelo especializado en NMT.
+No se han publicado en la informacion disponible resultados de benchmarks comparativos adicionales (MMLU, HumanEval, GSM8K u otros), ya que no son aplicables a un modelo especializado en traduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 2 GB con los pesos en precision original, partiendo de un repositorio de 0,3 GB. Cifra orientativa, no publicada por el autor.
-- GPU recomendadas: cualquier GPU con 2 GB o mas de memoria es suficiente; no se requiere A100, H100 ni una RTX de gama alta. Una GTX 1050 o una iGPU moderna pueden servir.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo actuales y en muchas integradas.
-- Ejecucion en CPU: viable y es el escenario previsto por la aplicacion Voxprint; requiere memoria RAM del orden de 1-2 GB para el modelo y el runtime.
-- Opciones de despliegue: `transformers` con las clases Marian (MarianMTModel y MarianTokenizer) y `sentencepiece`; conversion a CTranslate2 para inferencia optimizada en CPU. llama.cpp, Ollama y vLLM no soportan la arquitectura Marian de forma nativa, por lo que no son opciones directas.
-- Latencia y throughput: no se han publicado datos de latencia ni de tokens por segundo en la informacion disponible.
-- Almacenamiento: 0,3 GB para el espejo; el repositorio original incluye copias adicionales en otros formatos y ocupa mas.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (0,3 GB) y la naturaleza compacta del modelo, es probable que quepa en GPU consumer con pocos GB de VRAM, aunque no se confirma en la documentacion.
+- GPU recomendadas: no disponible. Al ser un modelo pequeno de traduccion, cualquier GPU moderna (incluidas RTX de gama media) deberia ser suficiente, pero no hay datos oficiales.
+- Cabe en GPU consumer: probablemente si, dado el tamano del repositorio, aunque no se especifica.
+- Opciones de despliegue: el modelo es compatible con PyTorch y con la libreria transformers (pipeline translation); no se publican variantes GGUF ni configuraciones para llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Direccion | Arquitectura | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mitroshenkov87/voxprint-mirror-opus-mt-de-en | de -> en | Marian transformer-align | Apache-2.0 | Espejo parcial en Hugging Face, 17 descargas, 0 likes | Identico al original; sin safetensors ni pesos en otros formatos |
-| Helsinki-NLP/opus-mt-de-en | de -> en | Marian transformer-align | Apache-2.0 | Repositorio original en Hugging Face | Mismos pesos y mismos benchmarks; incluye mas formatos de pesos |
-| Helsinki-NLP/opus-mt-tc-big-de-en | de -> en | no disponible | no disponible | Repositorio en Hugging Face | Alternativa de mayor tamano de la misma familia; parametros y rendimiento no disponibles en la informacion proporcionada |
-| facebook/mbart-large-50-many-to-many-mmt | Multilingue, incluye de -> en | no disponible | no disponible | Repositorio en Hugging Face | Alternativa multilingue de mayor tamano; parametros y rendimiento no disponibles en la informacion proporcionada |
+| voxprint-mirror-opus-mt-de-en | no disponible | no disponible | de a en | Apache-2.0 | Hugging Face (espejo) |
+| Helsinki-NLP/opus-mt-de-en | no disponible | no disponible | de a en | Apache-2.0 | Hugging Face (original) |
+| Helsinki-NLP/opus-mt-en-de | no disponible | no disponible | en a de | Apache-2.0 | Hugging Face |
+| Modelos NMT multilingues (p. ej. M2M-100, NLLB) | no disponible en esta ficha | no disponible | multiples | variable | Hugging Face |
 
-Para la comparativa numerica, la unica fuente fiable dentro de la informacion proporcionada son los BLEU y chr-F de la tabla anterior, que corresponden al modelo original y, por identidad de ficheros, a este espejo.
+La comparativa directa con modelos multilingues como M2M-100 o NLLB no puede completarse con datos de la informacion proporcionada; se indica como no disponible. La diferencia principal frente al original Helsinki-NLP/opus-mt-de-en es unicamente la model card y la seleccion de ficheros incluidos.
 
 ## Limitaciones y advertencias
 
-- Es un espejo, no un modelo nuevo: no incorpora mejoras, correcciones ni fine-tuning respecto a Helsinki-NLP/opus-mt-de-en.
-- No incluye safetensors. La carga se hace desde `pytorch_model.bin`, un fichero serializado con pickle, lo que implica el riesgo habitual de ejecucion de codigo al cargar pesos de origen no verificado; conviene comprobar el manifiesto SHA-256 publicado por el autor.
-- Traduccion unidireccional: solo aleman a ingles. No soporta otras direcciones ni deteccion automatica de idioma, y no debe usarse con entradas en otros idiomas.
-- Dominio sesgado hacia noticias, textos institucionales y subtitulos (corpus OPUS). El rendimiento cae en textos muy tecnicos, jerga, lenguaje coloquial o dominios especializados no representados en el corpus.
-- Riesgo de traduccion incorrecta de entidades nombradas, nombres propios, unidades, cifras, negaciones e idiotismos. No hay mecanismo de abstención ni de puntuacion de confianza.
-- Limitacion de longitud: no se documenta la longitud maxima de secuencia; con toda probabilidad no admite contextos largos, por lo que hay que fragmentar el texto y asumir perdida de coherencia entre fragmentos.
-- Sin capacidades de instrucciones, agentes, tool calling ni razonamiento; no es un modelo conversacional.
-- Licencia Apache-2.0: permite uso comercial y modificacion, con atribucion. Los derechos del modelo pertenecen a Helsinki-NLP; el espejo no esta afiliado a los autores.
-- La model card advierte de que solo se replican los ficheros que la aplicacion necesita, de modo que un flujo de trabajo que espere safetensors, TensorFlow, Flax o Rust fallara con este repositorio y debera recurrir al original.
-- Mantenimiento incierto: 17 descargas y 0 likes; es un artefacto auxiliar de una aplicacion concreta, no un modelo mantenido de forma independiente.
+- Es un espejo, no un modelo nuevo: no aporta mejoras ni cambios respecto al original; cualquier limitacion del original aplica igual.
+- Solo traduce de aleman a ingles; no soporta otros pares de idiomas ni traduccion inversa.
+- Riesgo de alucinacion y de traducciones incorrectas en dominios especializados (medico, legal, tecnico) no cubiertos por los datos OPUS.
+- Sesgos potenciales heredados de los datos de entrenamiento OPUS, cuya composicion no se detalla en la informacion disponible.
+- No se documentan limitaciones de longitud de contexto; se desconoce el maximo de tokens de entrada.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda mantener la atribucion a Helsinki-NLP y a los autores originales.
+- El espejo no esta afiliado a los autores originales; para produccion se recomienda usar el repositorio original siempre que sea posible.
+- Solo se incluyen los ficheros necesarios para la aplicacion Voxprint; faltan las copias en TensorFlow, Rust y Flax, por lo que no sirve para flujos que requieran esos formatos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mitroshenkov87/voxprint-mirror-opus-mt-de-en
+- Repositorio del espejo: https://huggingface.co/Mitroshenkov87/voxprint-mirror-opus-mt-de-en
 - Repositorio original: https://huggingface.co/Helsinki-NLP/opus-mt-de-en
-- Proyecto Voxprint (aplicacion de audiolibros): https://github.com/Mitroshenkov87/voxprint-audiobook-builder
-- Documentacion de modelos del proyecto Voxprint: https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/MODELS.md
-- README de entrenamiento de OPUS-MT para de-en: https://github.com/Helsinki-NLP/OPUS-MT-train/blob/master/models/de-en/README.md
-- Pesos originales (opus-2020-02-26.zip): https://object.pouta.csc.fi/OPUS-MT-models/de-en/opus-2020-02-26.zip
-- Traducciones del conjunto de test: https://object.pouta.csc.fi/OPUS-MT-models/de-en/opus-2020-02-26.test.txt
-- Puntuaciones de evaluacion: https://object.pouta.csc.fi/OPUS-MT-models/de-en/opus-2020-02-26.eval.txt
-- Listado de modelos etiquetados con voxprint en Hugging Face: https://huggingface.co/models?other=voxprint
-- Perfil del autor en Hugging Face: https://huggingface.co/Mitroshenkov87
+- README del modelo original de-en: https://github.com/Helsinki-NLP/OPUS-MT-train/blob/master/models/de-en/README.md
+- Pesos originales: https://object.pouta.csc.fi/OPUS-MT-models/de-en/opus-2020-02-26.zip
+- Traducciones del test set: https://object.pouta.csc.fi/OPUS-MT-models/de-en/opus-2020-02-26.test.txt
+- Puntuaciones del test set: https://object.pouta.csc.fi/OPUS-MT-models/de-en/opus-2020-02-26.eval.txt
+- Aplicacion Voxprint: https://github.com/Mitroshenkov87/voxprint-audiobook-builder
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Referencia del sistema OPUS-MT (Tiedemann y Thottingal, EAMT 2020): https://github.com/Helsinki-NLP/OPUS-MT-train
+- Paper OPUS-MT (Tiedemann y Thottingal, EAMT 2020): no se proporciona enlace directo en la informacion disponible

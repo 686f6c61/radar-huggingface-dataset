@@ -2,83 +2,88 @@
 
 ## Resumen
 
-MonkeyMagic100/qwen3-vl-32b-affine-8bit es una publicacion de pesos en Hugging Face que, por su denominacion, corresponde a una variante cuantizada a 8 bits del modelo Qwen3-VL de 32.000 millones de parametros, aplicando un esquema de cuantizacion denominado "affine". El autor del repositorio es el usuario MonkeyMagic100 y la licencia declarada es Apache 2.0. El modelo base Qwen3-VL pertenece a la familia Qwen3-VL de Alibaba, orientada a tareas multimodales de vision y lenguaje, aunque la model card publicada no aporta ninguna descripcion tecnica adicional.
+`MonkeyMagic100/qwen3-vl-32b-affine-8bit` es una distribucion no oficial del codificador de condicionamiento (text encoder y vision encoder) Qwen3-VL-32B, empaquetado en cuantizacion afin de 8 bits para su uso con el modelo de generacion de video MiniMax H3. No se trata de un modelo de chat ni de un checkpoint estandar de Transformers: es un componente intermedio que transforma texto e imagen en embeddings que alimentan al generador de video MiniMax-H3. El autor, MonkeyMagic100, publica el paquete ya convertido para evitar que el usuario tenga que descargar el codificador en BF16 y cuantizarlo localmente.
 
-La relevancia de esta ficha es limitada por la escasez de informacion verificable: la model card solo contiene la etiqueta de licencia, no se declaran idiomas soportados, pipeline, ni detalles sobre el proceso de cuantizacion, el dataset de calibracion o los resultados de evaluacion. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+El paquete contiene 25.753.095.920 parametros en safetensors (28,7 GB de repositorio), con una torre de texto de 50 capas y tamano oculto 5120. De las matrices del codificador, 350 estan cuantizadas en 8 bits con esquema afin por grupos de 64 (cuatro codigos sin signo empaquetados por valor U32, con escalas y sesgos en FP16), mientras que otros 552 tensores, incluidos los componentes de vision y embeddings retenidos, permanecen en BF16.
 
-En la practica, debe tratarse como un artefacto derivado de Qwen3-VL-32B cuya calidad y fidelidad respecto al modelo original no estan documentadas. Cualquier uso en produccion requeriria una evaluacion independiente de la degradacion introducida por la cuantizacion de 8 bits y de la integridad de los pesos publicados.
+Su relevancia es practica: permite ejecutar el pipeline de MiniMax H3 en hardware con memoria limitada (validado en un Apple M5 Pro con 48 GiB de RAM) sin renunciar al codificador de 32B. La licencia declarada es Apache 2.0, heredada del codificador Qwen3-VL original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer multimodal, heredada de Qwen3-VL; no confirmado en la model card) |
-| Parametros totales | 32 000 millones (segun el nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica si el modelo base es MoE) |
+| Arquitectura | Transformer (codificador multimodal Qwen3-VL: torre de texto de 50 capas, hidden size 5120, mas vision encoder) |
+| Parametros totales | 25.753.095.920 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits con esquema "affine" (segun el nombre del repositorio; sin detalles de granularidad, grupo de cuantizacion ni calibracion) |
+| Tipos de cuantizacion | 8 bits afin por grupos de 64 (350 matrices); BF16 para 552 tensores (vision y embeddings) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otro formato) |
+| Formato de pesos | safetensors (seis shards) con config, index, tokenizer, `manifest.json`, LICENSE y NOTICE |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible en la model card sobre la arquitectura del modelo base ni sobre el proceso de cuantizacion. Por el nombre del repositorio se infiere que se parte de Qwen3-VL-32B, un modelo de la familia Qwen3-VL de Alibaba disenado para tareas de vision y lenguaje, y que se aplica una cuantizacion affine a 8 bits. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El modelo subyacente es el codificador Qwen3-VL-32B distribuido dentro de MiniMaxAI/MiniMax-H3. La torre de texto consta de 50 capas con hidden size 5120. La cuantizacion es afin de 8 bits en grupos de 64: cada grupo almacena cuatro codigos sin signo empaquetados en un valor U32, junto con escalas y sesgos en FP16, y la reconstruccion se realiza como `code * scale + bias` por grupo. No se trata del formato INT8 ConvRot del upstream, por lo que requiere un loader compatible con cuantizacion afin.
 
-Tampoco se indica el metodo de calibracion empleado para la cuantizacion (por ejemplo, basado en un conjunto de datos representativo o en estadisticas de activaciones), el grupo de cuantizacion, ni si se preservan en precision completa ciertas capas sensibles. Sin esta informacion no es posible estimar la perdida de calidad respecto al modelo original.
+El paquete preserva la conversion existente del codificador en lugar de recuantizarlo para la publicacion; la revision original de conversion no quedo registrada en la instantanea disponible, y la identidad de la release se garantiza mediante valores SHA-256 por fichero en `manifest.json`. No se documentan en la informacion disponible datos de entrenamiento, numero de tokens, composicion del dataset ni etapas de RLHF/DPO, ya que este repositorio es una redistribucion cuantizada y no un entrenamiento nuevo. La validacion funcional reportada es limitada: codificacion de texto completa de 50 capas y una generacion texto-a-video de 640 × 352, seis pasos y semilla 11 en un Apple M5 Pro con 48 GiB de RAM, con decodificacion correcta de video y audio.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: presumiblemente heredadas de Qwen3-VL-32B, aunque no verificadas en esta publicacion.
-- Capacidades multimodales de vision y lenguaje: inferidas del nombre del modelo base, no documentadas en la model card.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Modo "thinking" u otras capacidades especiales: no disponible.
+- Codificacion de texto: transforma prompts en embeddings de condicionamiento para el generador de video MiniMax H3.
+- Codificacion de vision: conserva los componentes de vision encoder en BF16 para el procesamiento de entradas visuales del pipeline.
+- Integracion en pipelines de generacion de video texto-a-video con el modelo MiniMax H3.
+- Ejecucion en Apple Silicon: disenado y validado para entornos con memoria unificada (M5 Pro, 48 GiB).
+- Carga mediante loader compatible con cuantizacion afin de 8 bits; no se declara compatibilidad con otras aplicaciones.
+- No es un modelo de chat, de razonamiento ni de generacion de texto autonomo; no se documentan capacidades de tool calling, agentes ni modo thinking.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion comparativa de cuantizacion: usar el modelo como referencia para medir la degradacion de calidad de una cuantizacion affine a 8 bits frente a Qwen3-VL-32B en precision completa, siempre que se disponga del modelo base para comparar.
-- Despliegue con restricciones de memoria: si la cuantizacion a 8 bits reduce el peso a aproximadamente 32 GB, podria ejecutarse en GPUs de 40-48 GB (A100 40GB, L40S, A6000) para tareas de inferencia multimodal, previa validacion de los pesos.
-- Prototipado de pipelines de vision y lenguaje: experimentar con un modelo de 32B cuantizado en entornos de investigacion donde el presupuesto de VRAM es limitado, asumiendo el riesgo de falta de documentacion.
-- Generacion de codigo asistida: si las capacidades del modelo base se conservan, podria integrarse en asistentes de programacion, aunque sin garantias documentadas de tool calling.
-- Analisis de documentos con imagenes: tareas de extraccion de informacion de capturas, diagramas o formularios, sujetas a la calidad real del modelo cuantizado.
-- Fine-tuning o adaptacion posterior: el formato de pesos no esta documentado, por lo que este caso queda condicionado a la inspeccion del repositorio y a la disponibilidad de safetensors compatibles con frameworks como Transformers.
+- Generacion de video texto-a-video con MiniMax H3 en equipos Apple Silicon: el paquete permite ejecutar el pipeline completo en un M5 Pro con 48 GiB de RAM sin descargar previamente el codificador BF16 ni convertirlo localmente.
+- Despliegue reproducible de pipelines de video: al incluir `manifest.json` con SHA-256 por fichero, se puede verificar la integridad de los seis shards y de los ficheros de configuracion en entornos de produccion o CI.
+- Prototipado en estaciones de trabajo con memoria unificada: la cuantizacion de 8 bits reduce la huella del codificador de 32B, lo que facilita iterar sobre prompts y parametros de muestreo en hardware de consumo profesional.
+- Distribucion interna de dependencias: equipos que ya usan MiniMax H3 pueden empaquetar este codificador en sus catalogos de descarga para evitar pasos manuales de conversion.
+- Investigacion sobre cuantizacion afin: sirve como referencia para comparar el esquema de 8 bits por grupos de 64 frente al BF16 o al INT8 ConvRot en tareas de condicionamiento multimodal.
+- Evaluacion de calidad de generacion condicionada: permite medir como afecta la cuantizacion del text encoder a la fidelidad prompt-video en el pipeline H3, manteniendo el resto de componentes sin cambios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evidencia funcional reportada es la generacion de un video de 640 × 352, seis pasos y semilla 11 en un Apple M5 Pro con 48 GiB de RAM, sin metricas de calidad, latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia aritmetica, 32 000 millones de parametros a 8 bits suponen aproximadamente 32 GB solo para los pesos, mas overhead de activaciones, cache KV y buffers, lo que situa el requisito practico por encima de 40 GB para contextos cortos.
-- GPU recomendadas: no disponibles en la documentacion. Por tamano, serian necesarias GPUs con 40 GB o mas (A100 40GB, A100 80GB, H100, L40S) o configuraciones multi-GPU.
-- Cabe en GPU de consumo: improbable en una sola GPU de consumo de 24 GB (RTX 3090/4090) sin cuantizacion adicional o offloading; no confirmado.
-- Opciones de despliegue: no disponibles. El formato de pesos no se especifica, por lo que no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- VRAM/RAM estimada: el repositorio ocupa 28,7 GB; se requiere memoria suficiente para cargar los seis shards y el resto del pipeline de MiniMax H3 (VAE y generador no incluidos).
+- Validado en Apple M5 Pro con 48 GiB de memoria unificada.
+- GPU dedicadas: no se documentan pruebas en A100, H100 ni RTX 4090; la compatibilidad con CUDA no esta confirmada.
+- GPU de consumo: no hay datos que confirmen su funcionamiento en RTX 4090 u otras tarjetas consumer.
+- Despliegue: requiere un loader que soporte cuantizacion afin de 8 bits con escalas y sesgos FP16; no se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MonkeyMagic100/qwen3-vl-32b-affine-8bit | 32B (segun nombre) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3-VL-32B (modelo base presumible) | 32B | no disponible en esta ficha | no disponible | no disponible |
-| Otras variantes cuantizadas de Qwen3-VL | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MonkeyMagic100/qwen3-vl-32b-affine-8bit | 25,75 B | no disponible | 8 bits afin (grupos de 64) + BF16 parcial | Apache 2.0 | Hugging Face, 29 descargas |
+| Codificador Qwen3-VL-32B en BF16 (via MiniMaxAI/MiniMax-H3) | no disponible | no disponible | BF16 | Apache 2.0 (segun nota de MiniMax) | Hugging Face |
+| Formato INT8 ConvRot del upstream | no disponible | no disponible | INT8 ConvRot | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones verificadas de alternativas comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: solo declara la licencia Apache 2.0; no hay descripcion, idiomas, pipeline ni instrucciones de uso.
-- Sin validacion comunitaria: 0 descargas y 0 likes, lo que impide contrastar la calidad o integridad de los pesos.
-- Degradacion por cuantizacion no medida: no se documenta la perdida de precision respecto al modelo base ni el metodo de calibracion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no cuantificado para esta variante.
-- Sesgos: no documentados; se heredarian los del modelo base, que tampoco se detallan.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse que la licencia del modelo base Qwen3-VL sea compatible; la model card no lo aclara.
-- Formato de pesos desconocido: dificulta la integracion con frameworks estandar y la reproducibilidad.
-- Fecha de creacion futura en los metadatos (2026-11-25): inconsistencia que conviene verificar antes de confiar en el repositorio.
+- No es un modelo completo: no genera video, audio ni texto de forma autonoma; solo produce embeddings de condicionamiento para MiniMax H3.
+- No es un checkpoint estandar de Transformers: requiere un loader compatible con cuantizacion afin de 8 bits; la compatibilidad con otras aplicaciones no esta garantizada.
+- El formato no es el INT8 ConvRot del upstream, lo que impide intercambiarlo directamente con herramientas que esperen ese esquema.
+- Validacion muy limitada: una sola generacion de video en un unico hardware; no constituye una cualificacion amplia de calidad, hardware o rendimiento.
+- Las aplicaciones que usan la ruta de instalacion BF16 necesitan un catalogo de descarga actualizado para seleccionar este paquete automaticamente.
+- La revision original de conversion no esta registrada; la trazabilidad depende de los SHA-256 de `manifest.json`.
+- No hay datos sobre sesgos, alucinacion, cobertura idiomatica ni longitud de contexto.
+- La licencia Apache 2.0 cubre el codificador Qwen3-VL, pero el generador de video y los VAE de MiniMax no estan incluidos y conservan sus propios terminos; verificar antes de uso comercial del pipeline completo.
+- No se implica el respaldo de los autores upstream (Qwen o MiniMax).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MonkeyMagic100/qwen3-vl-32b-affine-8bit
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Nota de licencia del codificador de MiniMax: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Licencia de Qwen3-VL: https://github.com/QwenLM/Qwen3-VL/blob/main/LICENSE

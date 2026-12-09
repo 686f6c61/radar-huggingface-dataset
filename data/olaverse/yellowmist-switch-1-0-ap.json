@@ -5,7 +5,7 @@
   "author": "olaverse",
   "url": "https://huggingface.co/olaverse/YellowMIST-Switch-1.0-AP",
   "created_at": "2026-12-04T19:26:39.000Z",
-  "updated_at": "2026-12-05T18:53:36.000Z",
+  "updated_at": "2026-12-08T18:09:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -252,7 +252,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 15040640,
   "parameters_human": "15.0M",

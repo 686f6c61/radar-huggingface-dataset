@@ -2,93 +2,79 @@
 
 ## Resumen
 
-`GinDuck/microduck-hill-climb-1m5-hill-2-d` es una política de control robótico entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo de código abierto microduck, desarrollado por Pollen Robotics. No se trata de un modelo de lenguaje, sino de una política de locomoción que se carga en el demonio `robotctl` del robot y se ejecuta en bucle a 50 Hz hasta que se le indique lo contrario. El autor del checkpoint es el usuario de Hugging Face GinDuck, y la receta de entrenamiento es compartida con el usuario TheSauceman.
+`microduck-hill-climb-1m5-hill-2-d` es una política de control entrenada por refuerzo (reinforcement learning) para el robot cuadrúpedo de código abierto microduck, desarrollado por Pollen Robotics. El checkpoint lo publica el usuario GinDuck dentro del ecosistema de retos de la comunidad microduck-challenges y está pensado para ejecutarse directamente sobre el robot físico a 50 Hz. No es un modelo de lenguaje ni un modelo generativo: es una política de locomoción que produce 14 acciones motoras a partir de 61 observaciones.
 
-La política resuelve una tarea concreta: subir una rampa de 1,5 metros de altura a la máxima velocidad posible manteniendo la trayectoria. Según la model card, completa cada episodio en aproximadamente 1,4 segundos. Recibe una observación de 61 dimensiones y emite 14 acciones de control, con el normalizador de observaciones integrado directamente en el fichero `policy.onnx`, de modo que la política consume observaciones en crudo.
+La tarea objetivo es una subida de rampa ("hill climb") de 1,5 metros, en la que la política prioriza velocidad bruta manteniendo la trayectoria. Según la model card, completa cada intento en aproximadamente 1,4 segundos. El artefacto distribuido es un fichero ONNX con el normalizador de observaciones embebido, acompañado de un `manifest.json` que sigue el esquema 2 del manifiesto de políticas de microduck.
 
-El checkpoint está entrenado con el framework `mjlab` (versión 0.1.0, commit `1efd853be`) sobre el repositorio `microduck-challenges`, rama `race-2`, commit `b44f7ffc9`, iteración 2250 y semilla 1, con 4096 entornos paralelos. Su relevancia es acotada: es un artefacto de investigación reproducible y de bajo nivel computacional, no un modelo generalista. El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+El modelo es relevante como ejemplo de política de RL lista para despliegue en robótica de bajo coste: entrenada en simulación con mjlab, exportada a ONNX y cargada en un slot de política del daemon `robotctl`. El repo es de tamaño prácticamente nulo (0,0 GB), lo que confirma que se trata de un artefacto de pesos ligeros, no de un modelo neuronal de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de control entrenada con RL (no se especifica la topología de red en la información disponible) |
+| Arquitectura | no disponible (política de RL exportada a ONNX; red neuronal de política para control de locomoción) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; observación de 61 dimensiones por paso, ejecución a 50 Hz |
-| Tipos de cuantizacion | no disponible; pesos exportados a ONNX |
-| Idiomas soportados | no aplica (modelo de robótica, no lingüístico) |
+| Longitud de contexto | no disponible (no aplica; ventana de observación de 61 dimensiones por paso de control) |
+| Tipos de cuantizacion | no disponible (artefacto ONNX, sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` con esquema 2 del manifiesto de políticas de microduck |
-| Dimension de observacion | 61 |
-| Dimension de accion | 14 |
-| Frecuencia de control | 50 Hz |
-| Framework de entrenamiento | mjlab 0.1.0 (commit `1efd853be`) |
-| Checkpoint | iteración 2250, semilla 1 |
-| Entornos paralelos en entrenamiento | 4096 |
+| Formato de pesos | ONNX (`policy.onnx`) + `manifest.json` (esquema 2) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la topología interna de la red neuronal (número de capas, tamaño de las capas ocultas ni tipo de red). Lo que sí se documenta es el pipeline: la política se entrena con `mjlab`, un framework de RL para locomoción, sobre la tarea `Mjlab-HillClimb1m5-MicroDuck` del repositorio `microduck-challenges` (rama `race-2`, commit `b44f7ffc9`). El entrenamiento se ejecutó con 4096 entornos simulados en paralelo, un máximo de 3000 iteraciones y semilla 1, registrando métricas en TensorBoard bajo el nombre de ejecución `hill-2`. El checkpoint publicado corresponde a la iteración 2250.
+La política se entrena con aprendizaje por refuerzo en simulación mediante mjlab (framework de RL basado en MuJoCo), dentro del repositorio `pollen-robotics/microduck-challenges`, rama `race-2`, commit `b44f7ffc9`. La tarea registrada es `Mjlab-HillClimb1m5-MicroDuck` y el entrenamiento se ejecutó con 4096 entornos paralelos, un máximo de 3000 iteraciones y semilla 1, con registro en TensorBoard bajo el nombre de ejecución `hill-2`. El checkpoint publicado corresponde a la iteración 2250. La base es `mjlab-microduck 0.1.0` en el commit `1efd853be`.
 
-El artefacto exportado es un fichero ONNX que integra el normalizador de observaciones, de forma que el consumidor debe alimentar observaciones en crudo. El modelo se reproduce con el comando `uv run train Mjlab-HillClimb1m5-MicroDuck --env.scene.num-envs 4096 --agent.max-iterations 3000 --agent.seed 1 --agent.logger tensorboard --agent.run-name hill-2` sobre el mismo `uv.lock` y commit. El autor advierte explícitamente de que el RL con GPU no es bit-reproducible entre máquinas: repetir el entrenamiento produce una política comparable, no los mismos pesos. No se documenta el uso de RLHF, DPO ni innovaciones de decodificación, que no aplican a este tipo de modelo.
+El entorno de control opera a 50 Hz con un espacio de observación de 61 dimensiones y un espacio de acción de 14 dimensiones. La política es de tipo "perpetual": una marcha que se repite indefinidamente hasta que se le indica lo contrario, cargada en un slot de política del daemon. El normalizador de observaciones está embebido en el propio `policy.onnx`, de modo que el robot alimenta observaciones en crudo. El autor advierte que el entrenamiento no es bit-reproducible entre máquinas: repetir el comando con el mismo código, `uv.lock` y semilla produce una política comparable, no los mismos pesos.
 
 ## Capacidades
 
-- Locomoción cuadrúpeda sobre rampa: sube una pendiente de 1,5 metros manteniendo la línea de trayectoria.
-- Política perpetua: se ejecuta en bucle hasta que se detiene explícitamente, sin condición de terminación propia.
-- Control a 50 Hz con 14 acciones y observación de 61 dimensiones.
-- Integración con el demonio `robotctl` mediante carga en un slot de política (`sudo robotctl policy load <slot> GinDuck/microduck-hill-climb-1m5-hill-2-d`).
-- Normalización de observaciones integrada en el ONNX: no requiere preprocesado externo.
-- Compatibilidad con el manifiesto de políticas de microduck, esquema 2.
-- No soporta tool calling, agentes, razonamiento multi-paso, multilingüismo, visión ni audio: es una política motora, no un modelo generativo.
+- Locomoción cuadrúpeda: genera 14 acciones motoras a 50 Hz para el robot microduck a partir de 61 observaciones.
+- Subida de rampa: política especializada en ascender una rampa de 1,5 metros priorizando velocidad y mantenimiento de la línea.
+- Ejecución perpetua: marcha continua que se repite hasta que se detiene o se sustituye la política en el slot.
+- Despliegue directo en hardware: artefacto ONNX con normalización integrada, listo para cargarse con `robotctl policy load`.
+- Sin tool calling, sin capacidades de agente, sin multilingüismo ni visión: no es un modelo de lenguaje ni multimodal.
+- Sin modo de razonamiento ni etiquetas think: es una política de control puramente reactiva.
 
 ## Casos de uso
 
-- Investigación en locomoción con RL: sirve como referencia reproducible para comparar recetas de entrenamiento sobre la tarea `Mjlab-HillClimb1m5-MicroDuck`, dado que se publican commit, semilla e hiperparámetros exactos.
-- Benchmark de velocidad en rampa: el modelo está optimizado para completar el ascenso en torno a 1,4 segundos, por lo que es útil como baseline de velocidad frente a otras políticas de la misma tarea.
-- Demostración de carga de políticas en microduck: permite validar el flujo `robotctl policy load` y el esquema 2 del manifiesto en un robot real o simulado.
-- Pruebas de robustez de seguimiento de línea: al mantener la trayectoria durante el ascenso, sirve para evaluar control lateral en pendiente con el hardware microduck.
-- Punto de partida para fine-tuning: al estar entrenado sobre `microduck-challenges`, se puede reutilizar como inicialización para variantes de la tarea de escalada con distintas pendientes o velocidades.
-- Validación de despliegue ONNX en robótica: el fichero `policy.onnx` con normalizador embebido es un ejemplo práctico de exportación de políticas de RL a un runtime de inferencia ligero.
+- Demostración de locomoción en robot de bajo coste: cargar la política en un microduck físico para mostrar una subida de rampa rápida en talleres, ferias o clases, aprovechando que el artefacto es ligero y se despliega con un único comando.
+- Benchmark de referencia en la Microduck Arena: usar el checkpoint como línea base de velocidad (≈1,4 s por intento) frente a otras políticas de la comunidad en la clasificación de la arena.
+- Reproducción de experimentos de RL: servir como punto de partida documentado (tarea, commit, semilla, hiperparámetros) para que otros investigadores reproduzcan o comparen recetas de entrenamiento con mjlab.
+- Evaluación de robustez en simulación: ejecutar la política en el simulador con variaciones de fricción, masa o pendiente para medir su margen antes de llevarla al robot real.
+- Integración en pipelines de robótica: cargar el `policy.onnx` en el daemon `robotctl` dentro de un flujo de despliegue automatizado, usando el `manifest.json` para validar el esquema antes de la ejecución.
+- Docencia de control y RL: ilustrar el ciclo completo simulación → exportación ONNX → despliegue en hardware con un ejemplo real y de código abierto.
+- Comparación de estrategias de marcha: contrastar esta política centrada en velocidad bruta con otras que prioricen estabilidad o eficiencia energética en la misma tarea de subida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una métrica de comportamiento: cada episodio de ascenso se completa en aproximadamente 1,4 segundos. No hay tablas de recompensa, tasa de éxito ni comparaciones numéricas con otras políticas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta una métrica de rendimiento en la tarea: aproximadamente 1,4 segundos por intento de subida de rampa de 1,5 metros, sin tabla comparativa con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB y la política se ejecuta como ONNX, por lo que la huella es mínima.
-- GPU recomendadas: no se especifican; para inferencia en robot no se requiere GPU dedicada.
-- Compatibilidad con GPU de consumo: previsiblemente sí en cualquier GPU de consumo o incluso en CPU, dado el tamaño del artefacto, aunque no se documenta oficialmente.
-- Opciones de despliegue: runtime ONNX dentro del demonio `robotctl` de microduck; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: control a 50 Hz (20 ms por paso); no se publican cifras de latencia de inferencia ni throughput.
+- VRAM estimada para inferencia: no disponible; el artefacto es un ONNX de política ligera y el repo ocupa 0,0 GB, por lo que se espera que quepa en cualquier dispositivo capaz de ejecutar ONNX Runtime.
+- GPU recomendadas: no disponibles. Para el robot físico la inferencia ocurre en la propia computadora del microduck; para simulación, mjlab con 4096 entornos paralelos requiere una GPU de gama alta (el autor no especifica modelo).
+- ¿Cabe en GPU de consumo? Muy probablemente sí para inferencia de la política, dado el tamaño del artefacto, aunque no hay confirmación explícita en la información disponible.
+- Opciones de despliegue: daemon `robotctl` (comando `sudo robotctl policy load <slot> GinDuck/microduck-hill-climb-1m5-hill-2-d`), ONNX Runtime para el fichero `policy.onnx`, y mjlab/MuJoCo para simulación.
+- Latencia y throughput: control a 50 Hz (20 ms por paso de control); tiempo de tarea ≈1,4 s por subida. No se publican métricas de latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Observación / acciones | Frecuencia | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| GinDuck/microduck-hill-climb-1m5-hill-2-d | Política RL (ONNX) | Subida de rampa 1,5 m | 61 / 14 | 50 Hz | no disponible | Hugging Face |
-| GinDuck/microduck-hill-climb-1m5-hill-2 | Política RL (ONNX) | Subida de rampa 1,5 m | no disponible en la información | no disponible | no disponible | Hugging Face |
-| GinDuck/microduck-hill-climb-1m5-hill-2-b | Política RL (ONNX) | Subida de rampa 1,5 m | no disponible en la información | no disponible | no disponible | Hugging Face |
-
-Las dos alternativas listadas son variantes del mismo autor y la misma ejecución de entrenamiento; no se dispone de datos de rendimiento comparativo entre ellas ni de políticas de terceros equivalentes en la información proporcionada.
+No disponible. La información proporcionada no incluye otras políticas de microduck ni sus especificaciones, por lo que no es posible establecer una comparativa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: la política solo está entrenada para la tarea de ascenso de rampa de 1,5 metros; no es un modelo generalista ni transferible sin reentrenamiento.
-- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
-- Sin datos de sesgos ni de alucinación: no aplican métricas de modelos lingüísticos, pero tampoco se documenta el comportamiento ante perturbaciones del terreno fuera de la distribución de entrenamiento.
-- Reproducibilidad limitada: el propio autor advierte de que el RL con GPU no es bit-reproducible; repetir el entrenamiento da una política comparable, no idéntica.
-- Dependencia de versión: requiere el commit `b44f7ffc9` de `microduck-challenges` y `mjlab-microduck 0.1.0 @ 1efd853be` para reproducir el entrenamiento.
-- Despliegue acoplado al ecosistema microduck: el manifiesto sigue el esquema 2 del demonio `robotctl`; no se documenta uso fuera de ese stack.
-- Sin métricas de robustez publicadas: no hay tasas de éxito, varianza entre semillas ni evaluación en hardware real más allá de la duración del episodio.
-- Repositorio sin actividad: cero descargas y cero likes en el momento de la consulta, sin evidencia de validación por la comunidad.
+- Especialización estrecha: la política está entrenada únicamente para la tarea `Mjlab-HillClimb1m5-MicroDuck`; no se garantiza su comportamiento en terrenos, pendientes o condiciones distintas.
+- Sin licencia declarada: la ausencia de licencia impide asumir permisos de uso comercial o de redistribución; hay que contactar con el autor antes de cualquier uso en producción.
+- No reproducible bit a bit: el propio autor advierte que el entrenamiento en GPU no es determinista entre máquinas; los pesos publicados no se pueden regenerar exactamente.
+- Dependencia del entorno de simulación: el rendimiento declarado (≈1,4 s) procede de simulación; la transferencia al robot real puede degradarse por diferencias de fricción, masa o calibración.
+- Sin datos de sesgos, alucinación o idioma: no aplica al no ser un modelo de lenguaje, pero tampoco hay evaluación de robustez publicada.
+- Repo prácticamente vacío en tamaño y sin documentación adicional más allá de la model card; escasa trazabilidad fuera del commit y la semilla indicados.
+- Popularidad mínima (16 descargas, 0 likes): sin validación independiente por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GinDuck/microduck-hill-climb-1m5-hill-2-d
-- Variante relacionada: https://huggingface.co/GinDuck/microduck-hill-climb-1m5-hill-2
-- Variante relacionada: https://huggingface.co/GinDuck/microduck-hill-climb-1m5-hill-2-b
+- Modelo en Hugging Face: https://huggingface.co/GinDuck/microduck-hill-climb-1m5-hill-2-d
 - Repositorio microduck (Pollen Robotics): https://github.com/pollen-robotics/microduck
 - Repositorio de retos y entrenamiento: https://github.com/pollen-robotics/microduck-challenges
+- Microduck Arena / QuackPack (iMundo): https://www.imundo.ch/quackpack/

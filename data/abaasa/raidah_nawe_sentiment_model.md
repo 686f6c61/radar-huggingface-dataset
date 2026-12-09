@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Raidah_Nawe_sentiment_model es un clasificador binario de sentimiento (positivo/negativo) obtenido mediante fine-tuning de `distilbert-base-uncased`, un transformer encoder destilado de BERT. Lo publica el usuario Abaasa en Hugging Face y esta pensado especificamente para analisis de sentimiento sobre resenas cinematograficas en ingles, ya que se entrena sobre el dataset `stanfordnlp/imdb`.
+Raidah_Nawe_sentiment_model es un clasificador de sentimiento binario (positivo/negativo) obtenido mediante fine-tuning de `distilbert-base-uncased`. Lo desarrollan Ntale Raidah y Nawe Abaasa, y se publica bajo el identificador `Abaasa/Raidah_Nawe_sentiment_model` en Hugging Face. Resuelve una tarea acotada y bien definida: asignar una polaridad a un texto corto en ingles, con un coste de inferencia muy bajo gracias a la arquitectura destilada de BERT.
 
-El modelo resuelve una tarea acotada y bien definida: asignar una etiqueta de polaridad a un texto corto o medio en ingles. Con 66.955.010 parametros y un tamano de repositorio de 0,3 GB en formato safetensors, es lo bastante ligero para ejecutarse en CPU o en GPUs de consumo con latencia baja, lo que lo hace util como componente de clasificacion dentro de pipelines mayores.
+El modelo parte de DistilBERT, una version comprimida de BERT que conserva aproximadamente el 97 % del rendimiento del modelo original con un 40 % menos de parametros y una velocidad de inferencia notablemente superior. Con 66.955.010 parametros y un repositorio de 0,5 GB, esta pensado para entornos con recursos limitados: CPU, GPUs de gama de entrada o despliegues de alto throughput donde la latencia importa mas que la profundidad semantica.
 
-Su relevancia es practica mas que innovadora: no introduce arquitecturas nuevas ni modos de razonamiento, pero ofrece un punto de partida rapido y economico para tareas de moderacion, triaje de opiniones o enrutamiento de resenas. La model card reporta una accuracy de 0,9890 y un F1 de 0,9886 en el conjunto de test, si bien no se detalla la metodologia de evaluacion ni el preprocesado aplicado.
+Su relevancia es practica y limitada: sirve como componente de clasificacion rapida dentro de pipelines mayores (moderacion, analisis de opiniones, enrutado de tickets), no como modelo generativo. El ajuste se realizo sobre el dataset IMDB de resenas de cine, y el autor reporta una accuracy de 0,9890 y un F1 de 0,9886 en el conjunto de test, cifras que deben interpretarse con cautela por la ausencia de detalles metodologicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT) |
+| Arquitectura | Transformer encoder (DistilBERT, derivado de BERT) |
 | Parametros totales | 66.955.010 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (heredada de distilbert-base-uncased; no confirmada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion dinamica via PyTorch/ONNX, no documentada por el autor) |
+| Longitud de contexto | no disponible (DistilBERT base admite hasta 512 tokens; el autor no lo especifica) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder de tipo DistilBERT, con 6 capas y 66 millones de parametros, destilado del `bert-base-uncased` original. El modelo base emplea atencion bidireccional completa y se preentrena con objetivos de modelado de lenguaje enmascarado y destilacion de las distribuciones del profesor. Sobre esa base, el autor aplica un fine-tuning supervisado para clasificacion binaria de sentimiento anadiendo una cabeza de clasificacion sobre el token `[CLS]`.
+El modelo es un fine-tuning de `distilbert-base-uncased`, un transformer encoder de 6 capas y 66 millones de parametros que se entrena mediante destilacion de conocimiento a partir de BERT-base. La cabeza de clasificacion se sustituye por una capa lineal de dos clases (positivo/negativo) sobre el token `[CLS]`, con la funcion de perdida estandar de clasificacion cruzada.
 
-El dataset de entrenamiento es `stanfordnlp/imdb`, compuesto por 50.000 resenas cinematograficas etiquetadas como positivas o negativas, con un equilibrio aproximado de 25.000 por clase y una longitud media de varios cientos de tokens. La model card no especifica hiperparametros (learning rate, batch size, numero de epocas), ni si se aplico aumento de datos o validacion cruzada. Tampoco se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales, algo esperable en un clasificador de este tipo. No se declaran innovaciones tecnicas destacables mas alla del fine-tuning estandar.
+El entrenamiento se realizo sobre el dataset `stanfordnlp/imdb`, compuesto por resenas de peliculas en ingles con etiquetas binarias de sentimiento. La model card no especifica el numero de tokens de entrenamiento, la configuracion de hiperparametros (learning rate, epochs, batch size), ni si se aplicaron tecnicas de regularizacion o early stopping. Tampoco se documenta el split exacto utilizado para las metricas reportadas, por lo que no es posible verificar si el conjunto de test es independiente del de validacion. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un clasificador de este tipo.
 
 ## Capacidades
 
-- Clasificacion binaria de sentimiento (positivo/negativo) en textos en ingles.
-- Analisis de resenas y opiniones de longitud corta a media (hasta el limite de contexto del encoder).
-- Etiquetado de polaridad a nivel de documento, no a nivel de aspecto ni de entidad.
-- Integracion sencilla en pipelines de `transformers` mediante `pipeline("text-classification")`.
-- Ejecucion en CPU con latencia aceptable gracias al reducido numero de parametros.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No dispone de modo thinking, vision, audio ni capacidades multimodales.
-- Capacidad multilingue limitada al ingles; el vocabulario `uncased` de BERT no cubre de forma robusta otros idiomas.
+- Clasificacion de sentimiento binaria (positivo/negativo) de textos en ingles.
+- Analisis de polaridad en resenas y opiniones de dominio cinematografico.
+- Inferencia rapida en CPU y GPU de gama baja gracias al tamano reducido del modelo.
+- Procesamiento de textos de hasta 512 tokens (limite arquitectonico de DistilBERT, no confirmado en la model card).
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada al ingles; el propio autor advierte que no generaliza a idiomas como el luganda.
 
 ## Casos de uso
 
-- Moderacion de resenas de cine y plataformas de streaming: el modelo clasifica rapidamente cada resena como positiva o negativa para priorizar la revision humana de las negativas o detectar campanas de desprestigio.
-- Triaje de opiniones de producto en comercio electronico: se puede aplicar a resenas en ingles para enrutar las negativas a equipos de atencion al cliente y las positivas a marketing.
-- Analisis de sentimiento en encuestas abiertas: procesar respuestas textuales de usuarios angloparlantes y agregar la polaridad por segmento o cohorte.
-- Clasificacion de comentarios en foros y redes: filtrar toxicidad indirecta o malestar en hilos de discusion sobre estrenos y series.
-- Etiquetado de datasets para entrenamiento: usar el modelo como anotador debil o preetiquetador en corpus de resenas, reduciendo el coste de anotacion manual antes de una revision humana.
-- Enrutamiento en pipelines RAG o de atencion al cliente: clasificar la polaridad de un mensaje entrante para decidir si se deriva a un agente humano o a una respuesta automatica.
-- Analisis de opinion sobre peliculas en investigacion academica: replicar experimentos de sentiment analysis sobre IMDB con un modelo ligero y reproducible.
+- Moderacion de resenas de cine: clasificar automaticamente resenas de plataformas de streaming o bases de datos cinematograficas para agregar puntuaciones de sentimiento y detectar contenido negativo masivo, aprovechando el ajuste especifico sobre IMDB.
+- Enrutado de tickets de soporte: usar la polaridad como senal auxiliar para priorizar quejas negativas en colas de atencion al cliente, siempre que el dominio se valide previamente porque el modelo se entreno con resenas, no con tickets reales.
+- Analisis de opinion a gran escala: procesar lotes de miles de textos cortos en CPU con bajo coste, adecuado para dashboards de reputacion o estudios de mercado en ingles.
+- Filtrado previo en pipelines de datos: descartar o etiquetar documentos negativos antes de pasarlos a un modelo generativo mas caro, reduciendo el coste computacional total.
+- Prototipado rapido: servir como baseline de clasificacion en experimentos academicos o demos, dado su tamano de 0,5 GB y su facilidad de despliegue.
+- Clasificacion en dispositivos con recursos limitados: integrable en aplicaciones de escritorio o moviles mediante cuantizacion a int8, aunque el autor no documenta formatos cuantizados.
+- Etiquetado asistido de datasets: preanotar grandes volumenes de resenas en ingles para revision humana posterior.
 
 ## Benchmarks y rendimiento
 
@@ -55,42 +55,44 @@ El dataset de entrenamiento es `stanfordnlp/imdb`, compuesto por 50.000 resenas 
 | Accuracy (test) | 0,9890 |
 | F1 (test) | 0,9886 |
 
-Los datos proceden de la model card del autor. No se especifica el tamano exacto del split de test, el preprocesado aplicado ni si hubo limpieza de duplicados. No se han publicado comparaciones con otros modelos en la informacion disponible.
+Los datos proceden exclusivamente de la model card del autor. No se especifica el tamano del conjunto de test, el split utilizado ni la comparacion con baselines, por lo que las cifras no son verificables de forma independiente. No se han publicado resultados de benchmarks estandar (MMLU, GLUE, SST-2) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,27 GB solo para pesos, con overhead adicional de activaciones y tokenizador; en la practica cabe en cualquier GPU con 1 GB o mas.
-- VRAM estimada en FP16: en torno a 0,14 GB para pesos.
-- GPU recomendadas: cualquier GPU moderna, incluidas RTX 3060, RTX 4060, RTX 4090, A100 o H100; el modelo no aprovecha la capacidad de estas ultimas por su tamano reducido.
-- Cabe holgadamente en GPUs de consumo e incluso en CPU; es viable en entornos sin GPU.
-- Opciones de despliegue: `transformers` con `pipeline`, TorchServe, ONNX Runtime, FastAPI con `transformers`, o exportacion a GGUF/llama.cpp si se convierte manualmente (no documentado por el autor).
-- Throughput estimado: no disponible en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en GPU y moderado en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,27 GB solo para pesos (66,9 M de parametros x 4 bytes), mas activaciones y overhead del runtime.
+- VRAM estimada en fp16: aproximadamente 0,13 GB para pesos.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, GTX 1660, e incluso en GPUs integradas con suficiente memoria compartida.
+- Ejecutable en CPU con latencias de decenas de milisegundos por muestra en hardware moderno.
+- Opciones de despliegue: Hugging Face `transformers` (pipeline `text-classification`), TorchServe, ONNX Runtime, FastAPI con `transformers`, y potencialmente llama.cpp/Ollama si se convierte a GGUF (no documentado por el autor).
+- Throughput y latencia concretos: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Formato |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
 |---|---|---|---|---|---|
-| Raidah_Nawe_sentiment_model | 66.955.010 | 512 (heredado) | no disponible | en | safetensors |
-| distilbert-base-uncased-finetuned-sst-2-english | ~67 M | 512 | Apache 2.0 | en | safetensors |
-| roberta-base (fine-tuned para sentimiento, variantes) | ~125 M | 512 | MIT / Apache 2.0 segun variante | en | safetensors |
-| cardiffnlp/twitter-roberta-base-sentiment-latest | ~125 M | 512 | MIT | en (multilingue en variantes) | safetensors |
+| Raidah_Nawe_sentiment_model | 66,9 M | no disponible (hasta 512 por arquitectura) | no disponible | en | Fine-tuning sobre IMDB, accuracy 0,9890 reportada |
+| distilbert-base-uncased-finetuned-sst-2-english | 67 M | 512 | Apache 2.0 | en | Baseline oficial de HF para sentimiento, ampliamente validado |
+| cardiffnlp/twitter-roberta-base-sentiment-latest | 125 M | 512 | MIT | en | Entrenado en tweets, mejor generalizacion a texto informal |
+| nlptown/bert-base-multilingual-uncased-sentiment | 178 M | 512 | MIT | multilingue | Clasificacion en 5 estrellas, cubre varios idiomas |
 
-La comparativa se limita a parametros, contexto, licencia e idioma porque no se han publicado resultados de benchmarks comparables en la informacion disponible. La principal diferencia frente a alternativas consolidadas es la ausencia de licencia declarada, lo que complica su adopcion en produccion.
+La comparativa se basa en caracteristicas publicas de modelos ampliamente conocidos; no se dispone de resultados de benchmarks cruzados con este modelo concreto en la informacion proporcionada. La principal desventaja frente a las alternativas es la ausencia de licencia declarada y la falta de validacion externa.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede asumir permiso para uso comercial ni redistribucion; es un riesgo legal relevante para produccion.
-- Entrenado exclusivamente sobre resenas de IMDB, por lo que puede generalizar mal a otros dominios (redes sociales, soporte tecnico, opiniones de producto).
-- Solo soporta ingles; el vocabulario `uncased` no maneja bien otros idiomas ni jerga muy informal.
-- Riesgo de sesgo hacia el dominio cinematografico y hacia el estilo de escritura de IMDB (resenas largas y argumentadas).
-- Riesgo de alucinacion bajo en clasificacion, pero el modelo puede asignar polaridad erronea en textos ironicos, sarcasticos o con sentimiento mixto.
-- La model card incluye ejemplos de predicciones sin etiquetas asociadas y una seccion de limitaciones con una frase ambigua, lo que dificulta evaluar su comportamiento real.
-- No se documentan hiperparametros, split de validacion ni metodologia de evaluacion; la accuracy de 0,9890 debe tomarse con cautela hasta replicarse.
-- No apto para tareas generativas, de razonamiento, tool calling ni agentes.
-- Longitud de contexto de 512 tokens: textos mas largos se truncan y pueden perder informacion relevante para la polaridad.
+- Dominio restringido: entrenado exclusivamente con resenas de peliculas (IMDB); el autor advierte que puede no generalizar a soporte al cliente, sarcasmo u otros dominios.
+- Idioma: solo ingles; el autor menciona explicitamente que no funciona bien en luganda.
+- Licencia no disponible: no se puede asumir uso comercial sin contactar con el autor; riesgo legal en produccion.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos/negativos en la clasificacion, especialmente con sarcasmo o negaciones complejas.
+- Sin documentacion de sesgos: no se reporta analisis de sesgo demografico, cultural ni de dominio.
+- Metricas no verificables: no se detalla el split de test ni el proceso de evaluacion, lo que impide reproducir los resultados.
+- Sin informacion sobre cuantizacion: no se ofrecen pesos en GGUF, ONNX ni int8, lo que limita el despliegue en algunos runtimes.
+- Ventana de contexto no confirmada en la model card: aunque DistilBERT soporta 512 tokens, el autor no lo explicita.
+- Baja traccion: 25 descargas y 0 likes en el momento de la consulta, sin comunidad que valide su calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Abaasa/Raidah_Nawe_sentiment_model
 - Modelo base: https://huggingface.co/distilbert-base-uncased
 - Dataset de entrenamiento: https://huggingface.co/datasets/stanfordnlp/imdb
+- Paper de DistilBERT: https://arxiv.org/abs/1910.01108
+- Paper de BERT: https://arxiv.org/abs/1810.04805

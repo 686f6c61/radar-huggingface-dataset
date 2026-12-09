@@ -2,95 +2,108 @@
 
 ## Resumen
 
-Anvil-MOPD-9B es un repositorio de Hugging Face publicado por el usuario Knowin-29 que, en el momento de redactar esta ficha, **no contiene pesos del modelo**. La propia model card lo describe como un *release placeholder*: una reserva de la direccion de publicacion del modelo final, no un modelo cargable. Por tanto, cualquier evaluacion, benchmark o despliegue sobre este identificador es imposible actualmente, ya que no hay artefactos que descargar.
+Anvil-MOPD-9B es un modelo multimodal de tipo image-text-to-text desarrollado por Knowin-29, construido mediante fine-tuning sobre Qwen/Qwen3.5-9B. Su proposito es unificar percepcion espacial, razonamiento geometrico y tareas orientadas a accion en un unico modelo de 9.653 millones de parametros, orientado a aplicaciones de IA encarnada (embodied AI) y comprension de escenas. El modelo genera salidas estructuradas para grounding visual, relaciones espaciales y prediccion de poses, e incorpora un pipeline de destilacion de conocimiento de especialistas a generalista denominado MOPD (specialist-to-generalist MOPD).
 
-El modelo previsto se define como un *student* basado en Qwen/Qwen3.5-9B (aproximadamente 9.000 millones de parametros, segun la nomenclatura del nombre) que aprenderia de especialistas espaciales mediante *selective multi-teacher distillation* (destilacion selectiva multi-profesor, de ahi el acronimo MOPD en el nombre del repositorio). Los adaptadores de preparacion SFT se encuentran en un repositorio privado y, segun el autor, no se reetiquetan como el modelo MOPD final. No se especifican arquitectura concreta, longitud de contexto, idiomas ni licencia de pesos.
+La relevancia del modelo reside en su enfoque de "una sola red para muchas formas espaciales": soporta 11 formas espaciales nativas (incluyendo representaciones de pose como `rotation128` y grados de libertad) en lugar de depender de cabezales o modelos especializados por tarea. Su entrenamiento parte de una ascendencia SFT de 5,22 millones de registros y una evaluacion nativa de 580.000 ejemplos espaciales, con cinco etapas de entrenamiento publicadas como checkpoints independientes.
 
-La relevancia de esta ficha es, por tanto, metodologica y de seguimiento: sirve para documentar el estado real del repositorio y evitar que resultados citados en un manuscrito o estudios de mecanismo controlados se interpreten erroneamente como mediciones de estos pesos, tal y como advierte la propia model card. La publicacion final requeriria, segun el autor, un informe de evaluacion vinculado al hash de los pesos, que todavia no existe.
+El modelo se distribuye con pesos BF16 listos para cargar en el directorio raiz y un adaptador LoRA final en `adapter/`. La model card reporta una media del 72,27% en siete benchmarks publicos de razonamiento espacial, con resultados destacados en CV-Bench (88,44%) y EmbSpatial (81,29%). La licencia y los idiomas soportados no estan declarados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se especifica; el modelo base declarado es Qwen/Qwen3.5-9B) |
-| Parametros totales | no disponible (el nombre sugiere ~9B, sin confirmar) |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer multimodal image-text-to-text, basado en Qwen3.5-9B (clase `Qwen3_5ForConditionalGeneration`) |
+| Parametros totales | 9.653.104.368 (9,65B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (evaluacion con hasta 1.536 tokens de imagen) |
+| Tipos de cuantizacion | BF16 en el repositorio; no se listan otras cuantizaciones oficiales |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que "no se concede una licencia MIT en bloque para los pesos") |
-| Formato de pesos | no disponible (repositorio sin pesos cargables) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (BF16), mas adaptador LoRA en `adapter/` |
+| Tamano del repositorio | 96,3 GB |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion tecnica publicada sobre la arquitectura del modelo final. La model card unicamente declara que el *student* previsto se basa en Qwen3.5-9B y que aprende de especialistas espaciales mediante destilacion selectiva multi-profesor (*selective multi-teacher distillation*). El acronimo MOPD del nombre no se expande en la informacion disponible. Se mencionan adaptadores de preparacion SFT (G, S, A y SFT conjunto) alojados por separado en un repositorio privado, pero no se describe su funcionamiento ni su composicion de datos.
+El modelo se construye sobre Qwen3.5-9B, un transformer multimodal que procesa entradas de imagen y texto y genera texto. La carga se realiza con `Qwen3_5ForConditionalGeneration` y `AutoProcessor`, en BF16 y con el modo thinking desactivado. La evaluacion utiliza hasta 1.536 tokens de imagen por muestra. El modelo incorpora una interfaz nativa (`anvil/anvil_interface.py`) que gestiona prompts de grados de libertad y decodificacion de poses: se llama a `prepare_native_prompt("dof", prompt)` antes de la generacion y a `decode_native_response("dof", text, prompt)` despues. La representacion de pose es `rotation128`; las demas formas espaciales nativas usan sus prompts y respuestas originales.
 
-No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo etapas de RLHF, DPO u otras tecnicas de alineamiento. Tampoco se documenta ninguna innovacion de inferencia (decodificacion especulativa, atencion lineal, etc.). Segun el autor, el entrenamiento MOPD final y el informe de evaluacion vinculado a hash de pesos siguen pendientes.
+El entrenamiento se articula en torno al paradigma MOPD (specialist-to-generalist multi-... distillation), que transfiere feedback de especialistas sobre los propios rollouts del estudiante a un modelo unificado. La ascendencia SFT comprende 5,22 millones de registros y una division de evaluacion nativa de 580.000 ejemplos espaciales. Se publican cinco etapas de entrenamiento con sus adaptadores y estado de continuacion: adaptacion inicial (`ancestor_repair/checkpoint-2048`), MOPD equilibrado (`balanced_mopd/checkpoint-512`), MOPD con formato mejorado (`format_mopd/checkpoint-256`), MOPD de coordenadas (`coordinate_mopd/checkpoint-256`) y adaptacion de geometria visual (`visual_repair/checkpoint-7168`), esta ultima con 458.752 exposiciones de muestras en la etapa de reparacion. No se detalla en la informacion disponible la composicion exacta del dataset, el numero total de tokens de entrenamiento ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-Dado que el repositorio no contiene pesos, no es posible verificar ninguna capacidad. Lo que sigue son capacidades **declaradas como objetivo** mediante las etiquetas del repositorio, no capacidades medidas:
-
-- Razonamiento espacial (*spatial-reasoning*): etiqueta declarada del repositorio.
-- IA encarnada (*embodied-ai*): etiqueta declarada del repositorio; sugere aplicacion en robotica y agentes fisicos.
-- Destilacion desde especialistas espaciales: mecanismo de entrenamiento previsto, no una capacidad final verificada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo *thinking*, vision, audio): no disponible.
+- Percepcion espacial: interpretacion de escenas, relaciones espaciales y geometria visual a partir de imagenes.
+- Grounding visual: localizacion de objetos y regiones (RefSpatial, Location100).
+- Razonamiento de profundidad relativa (BLINK · Relative Depth) y razonamiento espacial general (EmbSpatial, CV-Bench).
+- Prediccion de poses y grados de libertad mediante la interfaz nativa (`rotation128`, prompts DoF).
+- Tareas orientadas a accion para IA encarnada (embodied AI), incluyendo Where2Place y VABench · Point.
+- Generacion de texto conversacional (tag `conversational`).
+- Soporte de 11 formas espaciales nativas en un unico modelo.
+- Compatibilidad con endpoints (`endpoints_compatible`).
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible; de hecho, la evaluacion se realiza con thinking desactivado.
 
 ## Casos de uso
 
-Advertencia: al no existir pesos publicados, los siguientes casos son **proyecciones basadas en las etiquetas del repositorio** (embodied-ai, spatial-reasoning) y no aplicaciones verificadas. Se listan a titulo orientativo de lo que el autor parece perseguir.
-
-- Robotica de manipulacion: un modelo con razonamiento espacial podria integrarse en pilas de control de manipuladores para interpretar instrucciones en lenguaje natural y traducirlas en objetivos de movimiento, si finalmente se publican los pesos.
-- Navegacion y planificacion en entornos fisicos: el enfoque en razonamiento espacial sugiere uso en agentes que deben razonar sobre posiciones, distancias y trayectorias.
-- Destilacion de conocimiento como linea de investigacion: el propio repositorio documenta un pipeline de destilacion multi-profesor que otros equipos podrian estudiar o reproducir cuando se libere el material.
-- Benchmarking de razonamiento espacial: si se publica el informe de evaluacion vinculado a hash, el modelo podria servir como referencia comparable frente al Qwen3.5-9B base.
-- Agentes encarnados en simulacion: uso potencial como politica de alto nivel en simuladores de robotica antes de transferir a hardware.
-- Investigacion academica sobre destilacion selectiva: analisis de como un *student* de ~9B absorbe capacidades de varios especialistas mediante seleccion de profesores por dominio.
-- Procesamiento de instrucciones multimodales espacio-temporales: no confirmado, dado que no se declaran capacidades de vision.
+- Robotica de manipulacion: el modelo predice poses y grados de libertad (`rotation128`, prompts DoF) para tareas de agarre y colocacion, aprovechando su entrenamiento en Where2Place y geometria visual.
+- Navegacion de agentes embodied: interpretacion de relaciones espaciales y profundidad relativa para planificacion de movimiento en entornos simulados o reales.
+- Anotacion automatica de datasets espaciales: generacion de etiquetas de grounding y relaciones espaciales sobre imagenes para acelerar la creacion de datos de entrenamiento.
+- Analisis de escenas en inspeccion industrial: localizacion de componentes y verificacion de posiciones relativas en imagenes de planta.
+- Asistentes de realidad aumentada: comprension de la geometria de la escena para anclar objetos virtuales con coherencia espacial.
+- Evaluacion de modelos espaciales: uso como referencia unificada en pipelines de benchmarking de razonamiento espacial (CV-Bench, EmbSpatial, BLINK).
+- Investigacion en destilacion de especialistas: las cinco etapas publicadas permiten estudiar la transferencia specialist-to-generalist con checkpoints intermedios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card especifica que los resultados reportados en el manuscrito y los estudios de mecanismo controlados no deben interpretarse como mediciones de los pesos de este repositorio, ya que este esta vacio y la evaluacion nativa completa sigue en curso.
+| Benchmark | Modelo publicado (%) | Referencia del paper (%) |
+|---|---:|---:|
+| CV-Bench | 88,44 | 88,21 |
+| EmbSpatial | 81,29 | 82,34 |
+| RefSpatial · Location100 | 60,38 | 59,00 |
+| Where2Place | 71,47 | 68,00 |
+| BLINK · Relative Depth | 82,26 | 91,13 |
+| ERQA | 47,74 | 50,52 |
+| VABench · Point | 74,33 | 80,67 |
+| Media publica | 72,27 | no disponible |
+
+La model card reporta ademas una evaluacion completa sobre 580.000 ejemplos espaciales nativos, 7.366 ejemplos de benchmarks publicos y 10.105 ejemplos de habilidad general. No se proporcionan en la informacion disponible resultados de benchmarks de proposito general (MMLU, HumanEval, GSM8K) ni comparaciones con modelos de la misma categoria.
 
 ## Requisitos de hardware
 
-No hay pesos publicados, por lo que no existen requisitos reales de hardware. A continuacion se ofrecen **estimaciones genericas condicionales** a una futura publicacion de un modelo denso de ~9B parametros (escala inferida del nombre, sin confirmar):
-
-- VRAM estimada para inferencia (modelo denso ~9B): en FP16 aproximadamente 18-20 GB; en cuantizacion de 8 bits alrededor de 10-12 GB; en 4 bits en torno a 5-7 GB. Estas cifras no estan confirmadas para este modelo concreto.
-- GPU recomendadas (estimacion): A100 40 GB, H100, L40S o RTX 4090 para cuantizaciones bajas.
-- Compatibilidad con GPU de consumo: probable en FP16/8 bits en una RTX 4090 (24 GB) y en 4 bits en GPUs de 8-12 GB, siempre segun la estimacion anterior y a falta de confirmacion.
-- Opciones de despliegue: no disponible; dependeria del formato de pesos final (vLLM, llama.cpp, Ollama, TGI u otros).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 19,3 GB solo para pesos (9,65B parametros x 2 bytes), mas memoria para el procesador de vision, cache KV y tokens de imagen (hasta 1.536 por muestra); en la practica se recomienda al menos 24-32 GB de VRAM.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB para despliegue en BF16 con margen. Una RTX 4090 (24 GB) puede resultar justa en BF16 y requeriria cuantizacion para contexto amplio.
+- Cabe en GPU consumer: si, en GPUs de 24 GB o mas con cuantizacion; no se publican pesos GGUF oficiales, por lo que la cuantizacion requeriria conversion propia.
+- Opciones de despliegue: transformers con `Qwen3_5ForConditionalGeneration` y `AutoProcessor` (soporte oficial); vLLM, TGI, llama.cpp u Ollama no se mencionan en la informacion disponible y su compatibilidad no esta confirmada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Nota: el repositorio completo ocupa 96,3 GB; para inferencia conviene descargar ignorando `checkpoints/**` y `docs/**` con `snapshot_download`.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento publicados para Anvil-MOPD-9B, por lo que no es posible una comparativa cuantitativa. La unica referencia declarada es su modelo base.
+No se dispone en la informacion proporcionada de datos de modelos comparables de la misma categoria (razonamiento espacial multimodal de ~9B) con parametros, contexto, rendimiento y licencia verificables. Por tanto, la comparativa se indica como no disponible.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Estado de publicacion |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Anvil-MOPD-9B | no disponible (~9B segun el nombre) | no disponible | no disponible | no disponible (sin licencia MIT en bloque) | Placeholder, sin pesos |
-| Qwen/Qwen3.5-9B (modelo base declarado) | ~9B segun nomenclatura | no disponible en la informacion facilitada | no disponible | no disponible en la informacion facilitada | Base referenciada |
-| Otras alternativas de ~9B para razonamiento espacial | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de modelos comparables con datos verificables dentro de la informacion proporcionada.
+| Anvil-MOPD-9B | 9,65B | no disponible | 72,27% media en 7 benchmarks espaciales | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: no es un modelo cargable ni desplegable en su estado actual.
-- Los resultados del manuscrito y los estudios de mecanismo no deben interpretarse como mediciones de este repositorio.
-- No se concede una licencia MIT en bloque para los pesos; la licencia aplicable se definira con los terminos upstream correspondientes, aun no especificados.
-- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o cobertura idiomatica.
-- El identificador puede corresponder a una fecha futura (creado el 2026-10-15) y tratarse de un marcador de posicion previo a la publicacion real.
-- Riesgo de confusion: los resultados de busqueda web encontrados (noticias sobre Anthropic, repositorios de anvil-robotics y calendarios de lanzamientos) no estan vinculados a este repositorio ni confirman su contenido; no deben usarse como fuente sobre este modelo.
-- Antes de cualquier uso en produccion seria imprescindible verificar la publicacion de pesos reales, sus hashes y su informe de evaluacion.
+- La licencia no esta declarada, lo que impide confirmar si se permite uso comercial; es un bloqueante potencial para produccion.
+- Los idiomas soportados no estan documentados; el comportamiento multilingue es incierto.
+- La longitud de contexto no se especifica; solo se conoce el limite de 1.536 tokens de imagen usado en evaluacion.
+- Riesgo de alucinacion en predicciones de pose, coordenadas y relaciones espaciales; los benchmarks muestran margen de mejora (ERQA 47,74%, VABench · Point 74,33%).
+- Brecha entre el modelo publicado y la referencia del paper en varios benchmarks (BLINK · Relative Depth 82,26% frente a 91,13%; VABench · Point 74,33% frente a 80,67%), lo que sugiere degradacion respecto al modelo de investigacion.
+- El modo thinking debe desactivarse segun la model card; no se documenta su comportamiento con thinking activado.
+- Requiere usar la interfaz nativa (`anvil_interface.py`) para prompts DoF y decodificacion de poses; un uso directo sin ella puede producir salidas mal formadas.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- El modelo tiene pocas descargas (25) y cero likes, lo que reduce la validacion comunitaria.
+- El repositorio es grande (96,3 GB) por incluir checkpoints y documentacion; conviene filtrar la descarga.
 
 ## Enlaces
 
-- Hugging Face (repositorio placeholder): https://huggingface.co/Knowin-29/Anvil-MOPD-9B
+- Hugging Face: https://huggingface.co/Knowin-29/Anvil-MOPD-9B
+- Paper: https://arxiv.org/abs/2610.21882
 - Proyecto: https://knowin-29.github.io/Anvil.github.io/
-- Dataset preparado (Anvil-Ben): https://huggingface.co/datasets/Knowin-29/Anvil-Ben
-- Codigo (indicado como privado): https://github.com/Knowin-29/Anvil/tree/arxiv-release-20261012
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.5-9B
+- Codigo: https://github.com/Knowin-29/Anvil
+- Dataset: https://huggingface.co/datasets/Knowin-29/Anvil-Ben
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

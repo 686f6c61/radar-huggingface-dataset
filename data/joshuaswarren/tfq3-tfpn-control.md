@@ -2,75 +2,84 @@
 
 ## Resumen
 
-`joshuaswarren/tfq3-tfpn-control` es un repositorio de control publicado en Hugging Face por el usuario joshuaswarren. No se trata de un modelo de lenguaje entrenado, sino de un conjunto de artefactos binarios de formato utilizados para validar los lectores de shards del proyecto TensorFold, concretamente los motores `engines/vulkan_tf` (formato TFPN v4) y `engines/mlx_tf` (formato TFPN v3). El repositorio se publica en el contexto de la revisión de un pull request del proyecto `ashhart/TensorFold`.
+`joshuaswarren/tfq3-tfpn-control` no es un modelo de lenguaje entrenado, sino un checkpoint de control de formato publicado para la revisión de un pull request del proyecto `ashhart/TensorFold`. Contiene dos directorios de shards (`v3` y `v4`) que reproducen el layout binario TFPN (TensorFold Quantized Packet Network) empleado por los lectores de shards densos de TFQ3. Su proposito es servir como fixture reproducible para las pruebas de limites de cabecera y metadatos de tensor en los motores `engines/vulkan_tf` (TFPN v4) y `engines/mlx_tf` (TFPN v3).
 
-El contenido son ficheros `.tffpw` (`v3/model_tfq3-00001.tffpw` y `v4/model_tfq3-00001.tffpw`) generados por los escritores de producción del repositorio (`writeTfpnShard` y `writeTfpnV4Shard`). Su propósito es servir de fixture determinista para tests de límites de cabecera y metadatos de tensores, no para inferencia numérica. El propio autor indica que el contenido es un patrón determinista y que el control ejercita cotas de cabecera y metadatos, no la aritmética.
+El contenido de los shards es un patron determinista generado por los escritores de produccion del repositorio (`writeTfpnShard` y `writeTfpnV4Shard`); no hay pesos entrenados ni numerica significativa. Cada shard incluye `pw_v3_tables.bin`, un codebook de 16384 bytes identico al publicado en `aakaashj/Inkling-2-Small-TFQ3-4bit`. El repositorio ocupa 0.0 GB y acumula 28 descargas.
 
-Por tanto, este repositorio no debe evaluarse como un modelo utilizable: no tiene pesos de red neuronal, no tiene tokenizador, no tiene pipeline declarado y su tamaño es de 0.0 GB. Es relevante únicamente para desarrolladores que trabajen en el ecosistema TensorFold o en la implementación de lectores de shards TFPN v3/v4.
+Es relevante unicamente para desarrolladores que trabajen en el formato TFPN o en los motores Vulkan/MLX de TensorFold: permite validar el parseo de cabeceras, offsets y regiones de escalas/sesgos sin depender de un modelo real. No debe confundirse con un modelo generativo utilizable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neuronal; son shards de formato TFPN v3/v4) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (el formato TFPN define regiones de escalas y sesgos, pero no se documentan niveles de cuantizacion en la informacion proporcionada) |
+| Arquitectura | no disponible (no es un modelo neuronal; es un checkpoint de control de formato binario) |
+| Parametros totales | no disponible (los shards contienen 5 tensores sinteticos de patron determinista) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | TFQ3 mixed-rate (3/4/5 bits) con `flag_fwht128` en cada meta |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | `.tffpw` (shards TFPN v3 y v4), no safetensors ni GGUF |
+| Formato de pesos | `.tffpw` (shards TFPN v3 y v4) mas `pw_v3_tables.bin` |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento. El repositorio contiene dos shards de formato: `v3/model_tfq3-00001.tffpw`, que sigue el layout canonico TFPN v3 (regiones solo de escalas, campos de cabecera `pad0`/`pad1`, dimensiones multiplo de 128, mitades de escala `(R/128)*(C/128)`), y `v4/model_tfq3-00001.tffpw`, que sigue el layout TFPN v4 (`block_size=32`, regiones `off_biases` de escalas y sesgos, dimensiones `C%32`, mitades de escala `R*(C/32)` y flag `flag_fwht128`).
+No hay arquitectura de red neuronal ni proceso de entrenamiento. El repositorio contiene dos shards binarios que materializan el layout TFPN: la version v3 usa regiones solo de escalas, campos de cabecera `pad0`/`pad1`, dimensiones multiplo de 128 (`%128`) y `(R/128)*(C/128)` mitades de escala; la version v4 usa `block_size=32`, regiones `off_biases` con escalas y sesgos, dimensiones `C%32`, `R*(C/32)` mitades de escala y el flag `flag_fwht128`.
 
-Los bytes de los shards se emiten con los escritores de produccion del repositorio TensorFold. El contenido es un patron determinista cuyo objetivo es ejercitar las cotas de cabecera y metadatos de los lectores, no la numerica. No hay datos de entrenamiento, tokens procesados, RLHF ni DPO porque no existe un modelo entrenado.
+Los bytes se emiten con los escritores de produccion del repositorio y el contenido es un patron determinista. El proposito declarado es ejercitar los limites de cabecera y metadatos (`off_meta`, `off_scales`, `off_biases`, `off_weights`, `total_scale_halfs`, `total_weight_words`), no la numerica. Los cinco tensores comparten la misma configuracion en ambos shards: `q_proj` (256x512, 4 bits), `gate_proj` (512x256, 3 bits), `up_proj` (512x256, 3 bits), `down_proj` (256x512, 5 bits) y `lm_head` (1024x512, 4 bits).
 
 ## Capacidades
 
-- No es un modelo generativo: no genera texto, codigo, matematicas ni vision.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues.
-- Su unica funcion es servir como fixture de test para validar los lectores de shards TFPN v3 y v4 en `engines/vulkan_tf` y `engines/mlx_tf`.
-- Permite comprobar el parseo de cabeceras, campos `pad0`/`pad1`, regiones de escalas y sesgos, y el manejo de dimensiones con `%128` (v3) y `C%32` (v4).
+- No genera texto, no razona, no ejecuta codigo ni procesa vision: es un fixture binario.
+- Sirve como caso de prueba reproducible para los lectores TFPN v3 y v4 de TensorFold.
+- Permite validar el parseo de cabeceras, offsets por tensor (`sc_off`, `word_off`, `word_count`) y regiones de escalas/sesgos.
+- Incluye el codebook `pw_v3_tables.bin` de 16384 bytes para pruebas de decodificacion.
+- No soporta tool calling, agentes, multilingue ni modos de pensamiento.
+- Util como referencia de layout para implementaciones alternativas del formato TFPN.
 
 ## Casos de uso
 
-- Test de regresion de lectores de shards: usar los ficheros `v3/model_tfq3-00001.tffpw` y `v4/model_tfq3-00001.tffpw` como entrada fija en la suite de tests de `engines/vulkan_tf` y `engines/mlx_tf` para verificar que el parseo de cabeceras no se sale de los limites esperados.
-- Validacion de cambios en escritores de produccion: comparar los bytes emitidos por `writeTfpnShard` y `writeTfpnV4Shard` contra estos shards de referencia para detectar regresiones de layout.
-- Revision de PR en TensorFold: el repositorio se publica explicitamente para la revision del PR de `ashhart/TensorFold`, de modo que los revisores pueden reproducir localmente los tests de cotas.
-- Pruebas de compatibilidad entre versiones de formato: contrastar el comportamiento de un lector frente a los layouts v3 y v4 con el mismo patron determinista de contenido.
-- Desarrollo de nuevas implementaciones de lector TFPN: servir de referencia minima para validar el parseo de `flag_fwht128` y de las mitades de escala en v4.
-- Diagnostico de errores de bounds: al ser un patron determinista, permite reproducir de forma estable fallos de indices o desbordamientos en la lectura de metadatos.
+- Pruebas de regresion en `engines/vulkan_tf`: cargar `v4/model_tfq3-00001.tffpw` (655360 bytes) y verificar que los offsets `off_meta=64`, `off_scales=16384`, `off_biases=81920`, `off_weights=147456` se leen correctamente.
+- Pruebas de regresion en `engines/mlx_tf`: cargar `v3/model_tfq3-00001.tffpw` (540672 bytes) y comprobar `total_scale_halfs=64` y `total_weight_words=126976`.
+- Validacion de limites de cabecera: usar los campos `pad0`/`pad1` de v3 y `off_biases` de v4 para detectar lecturas fuera de rango.
+- Verificacion de offsets por tensor: comprobar los pares `sc_off`/`word_off`/`word_count` de cada tensor (por ejemplo, `lm_head` con `16384/61440/65536`).
+- Integracion en CI del repositorio TensorFold: ejecutar los tests de bounds contra estos shards fijos en cada PR.
+- Desarrollo de escritores alternativos: comparar la salida de `writeTfpnShard`/`writeTfpnV4Shard` byte a byte contra estos shards de referencia.
+- Pruebas del codebook: validar la carga de `pw_v3_tables.bin` en decodificadores TFQ3.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable y el autor indica que el control ejercita cotas de cabecera y metadatos, no la numerica.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere VRAM: no hay pesos de red neuronal ni inferencia.
-- No requiere GPU: los shards son ficheros de test que se leen en CPU.
-- Cabe en cualquier equipo: el tamano del repositorio es de 0.0 GB.
-- Opciones de despliegue: no aplica (no es desplegable con vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no aplica; el coste es el de leer dos ficheros pequenos en una suite de tests.
+- VRAM: no aplica; los shards ocupan menos de 1 MB en disco (655360 y 540672 bytes).
+- GPU: cualquiera compatible con los motores Vulkan o MLX; no requiere acelerador dedicado.
+- Cabe en cualquier equipo, incluidos portatiles sin GPU dedicada.
+- Despliegue: mediante los motores `engines/vulkan_tf` y `engines/mlx_tf` de TensorFold; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no aplica (no hay inferencia).
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables en la categoria de modelos de lenguaje porque este repositorio no es un modelo, sino un conjunto de fixtures de formato para el proyecto TensorFold. Las alternativas equivalentes serian otros repositorios de fixtures del mismo proyecto, que no se han identificado en la informacion proporcionada.
+| Modelo | Tipo | Tamano | Proposito | Licencia |
+|---|---|---|---|---|
+| `joshuaswarren/tfq3-tfpn-control` | Fixture de formato TFPN | <1 MB | Pruebas de bounds de lectores TFPN v3/v4 | apache-2.0 |
+| `aakaashj/Inkling-2-Small-TFQ3-4bit` | Modelo cuantizado TFQ3 | no disponible | Inferencia real en formato TFQ3 | no disponible |
+| `ashhart/TensorFold` | Repositorio de motores | no aplica | Implementacion de referencia de TensorFold | no disponible |
+
+No se dispone de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no puede usarse para generacion, razonamiento ni ninguna tarea de NLP.
-- El contenido de los shards es un patron determinista; no representa pesos reales ni datos utiles para inferencia.
-- No se declaran idiomas soportados ni pipeline, por lo que no es apto para produccion como modelo.
-- La licencia apache-2.0 permite uso comercial del material, pero su unico valor practico es como fixture de test del ecosistema TensorFold.
-- Depende de la evolucion del formato TFPN: cambios futuros en los layouts v3/v4 pueden invalidar los shards como referencia.
-- No hay informacion sobre sesgos, alucinacion ni limitaciones de contexto porque no aplica a un artefacto de formato.
+- No es un modelo de lenguaje: no puede usarse para generacion, razonamiento ni ninguna tarea de IA.
+- El contenido de los shards es un patron determinista; no contiene pesos reales ni informacion semantica.
+- Solo es valido para pruebas de formato; los resultados de numerica no son representativos.
+- La licencia apache-2.0 permite uso comercial, pero el valor practico fuera del desarrollo de TensorFold es nulo.
+- Depende de la version de los motores `vulkan_tf` y `mlx_tf`; cambios de layout pueden invalidar los offsets publicados.
+- No hay informacion sobre sesgos, alucinacion ni idiomas porque no aplica.
+- El repositorio tiene 0 likes y 28 descargas; no hay garantia de mantenimiento futuro.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/joshuaswarren/tfq3-tfpn-control
-- Proyecto TensorFold (referenciado en la model card): https://github.com/ashhart/TensorFold
+- Hugging Face: https://huggingface.co/joshuaswarren/tfq3-tfpn-control
+- Repositorio TensorFold: https://github.com/ashhart/TensorFold (referenciado en la model card)
+- Modelo de referencia del codebook: https://huggingface.co/aakaashj/Inkling-2-Small-TFQ3-4bit (referenciado en la model card)

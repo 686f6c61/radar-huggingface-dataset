@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Paxa PoopeyASR-50M es un modelo de reconocimiento automático del habla (ASR) desarrollado por paxalabs, diseñado específicamente para transcripción de tailandés e inglés con soporte para code-switching entre ambos idiomas. Con 50,5 millones de parámetros, es un modelo compacto orientado a inferencia en CPU y dispositivos de borde, lo que lo hace adecuado para aplicaciones de transcripción en tiempo real sin necesidad de GPU.
+Paxa PoopeyASR-50M es un modelo de reconocimiento automatico del habla (ASR) desarrollado por paxalabs, especializado en tailandes e ingles con soporte para cambio de codigo (code-switching) entre ambos idiomas. Con 50.531.787 parametros, esta disenado para transcripcion de voz a texto en entornos con recursos limitados, incluyendo inferencia en CPU y dispositivos on-device, lo que lo hace adecuado para aplicaciones en tiempo real donde el coste computacional es critico.
 
-El modelo emplea una arquitectura CTC (Connectionist Temporal Classification) entrenada mediante destilación de conocimiento, lo que permite obtener un rendimiento competitivo con un tamaño reducido. Soporta transcripción con marcas de tiempo, modo streaming y reconocimiento de variedades dialectales como el isan (tailandés nororiental), además de escenarios de reuniones con micrófono cercano y lejano.
+El modelo emplea una arquitectura CTC (Connectionist Temporal Classification) y ha sido entrenado mediante destilacion de conocimiento (knowledge distillation), lo que le permite alcanzar un rendimiento competitivo con un numero de parametros muy reducido. Soporta funcionalidades avanzadas como marcas de tiempo a nivel de palabra (word timestamps), refuerzo de palabras clave (word boost / hotwords), streaming en tiempo real y generacion de subtitulos, capacidades poco habituales en modelos de este tamano.
 
-Su relevancia actual radica en la escasez de modelos ASR ligeros y especializados en tailandés que funcionen en hardware modesto, cubriendo casos de uso como subtitulado en vivo, asistentes de voz y transcripción de reuniones en entornos con recursos limitados. La licencia CC BY-SA 4.0 permite uso comercial con atribución y compartir igual.
+La relevancia actual del modelo radica en su enfoque hacia el tailandes, un idioma con cobertura limitada en el ecosistema ASR open source, y en su capacidad de operar en CPU con un consumo de recursos minimo. La licencia CC-BY-SA 4.0 permite uso comercial con atribucion y compartir bajo la misma licencia, aunque el acceso al modelo esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CTC (Connectionist Temporal Classification) con destilacion de conocimiento |
+| Arquitectura | CTC (Connectionist Temporal Classification) |
 | Parametros totales | 50.531.787 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Tailandes (th), ingles (en), code-switching tailandes-ingles, dialecto isan |
-| Licencia | CC BY-SA 4.0 |
+| Idiomas soportados | Tailandes (th), ingles (en), cambio de codigo th-en, isan |
+| Licencia | CC-BY-SA 4.0 |
 | Formato de pesos | safetensors, PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza una arquitectura basada en CTC, un enfoque clásico para ASR que permite alineamiento secuencial sin necesidad de un modelo de lenguaje externo. Según los tags de la model card, el entrenamiento se realizó mediante destilación de conocimiento, lo que sugiere que un modelo profesor de mayor tamaño guió el aprendizaje del modelo compacto de 50M de parámetros. Esta técnica permite que un modelo pequeño capture capacidades de reconocimiento cercanas a las de modelos más grandes.
+El modelo utiliza una arquitectura CTC, un enfoque clasico para ASR que permite alineamiento directo entre senal acustica y secuencia de caracteres sin necesidad de un modelo de lenguaje externo en la decodificacion. Con 50,5 millones de parametros, se situa en la categoria de modelos ultraligeros, disenados para inferencia de baja latencia en CPU y dispositivos edge. El entrenamiento se realizo mediante destilacion de conocimiento, tecnica que permite a un modelo pequeno aprender de las representaciones de un modelo mayor, mejorando la precision sin incrementar el coste computacional.
 
-El modelo está entrenado para soportar code-switching tailandés-inglés, un fenómeno común en el habla cotidiana en Tailandia, así como el dialecto isan. Los tags indican soporte para transcripción con marcas de tiempo, modo streaming y reconocimiento en tiempo real. No se dispone de información detallada sobre el número de tokens de audio, la composición exacta del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o ajuste fino supervisado adicional.
+El modelo esta optimizado para escenarios de cambio de codigo tailandes-ingles, un fenomeno frecuente en contextos urbanos de Tailandia, y tambien soporta isan (una variedad regional del tailandes). Incorpora capacidades de streaming para transcripcion en tiempo real y generacion de marcas de tiempo a nivel de palabra, lo que facilita la alineacion con subtitulos y la sincronizacion en aplicaciones de video. El refuerzo de palabras clave (word boost) permite sesgar la decodificacion hacia vocabulario especifico, util en dominios tecnicos o nombres propios. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) para tailandés e inglés, incluyendo code-switching entre ambos idiomas.
-- Transcripción con marcas de tiempo (timestamps).
-- Modo streaming y reconocimiento en tiempo real.
-- Reconocimiento del dialecto isan (tailandés nororiental).
-- Inferencia en CPU y dispositivos de borde (on-device) gracias a su tamaño reducido.
-- Manejo de escenarios de reuniones con micrófono cercano y lejano.
-- No se ha documentado soporte de tool calling, function calling ni capacidades de agente.
-- No se ha documentado soporte de visión ni audio más allá del ASR.
+- Reconocimiento automatico del habla (ASR) para tailandes e ingles, con soporte de cambio de codigo entre ambos.
+- Transcripcion de isan, variedad regional del tailandes.
+- Generacion de marcas de tiempo a nivel de palabra (word timestamps).
+- Refuerzo de palabras clave (word boost / hotwords) para sesgar la decodificacion hacia vocabulario especifico.
+- Streaming en tiempo real para transcripcion continua.
+- Generacion de subtitulos alineados temporalmente.
+- Inferencia en CPU y dispositivos on-device.
+- No se ha documentado soporte de tool calling ni capacidades de agente.
+- No se ha documentado soporte de vision ni audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Subtitulado en vivo para retransmisiones y videoconferencias: el modelo puede generar transcripciones con marcas de tiempo en modo streaming, adecuado para aplicaciones que requieren baja latencia en tailandés e inglés.
-- Transcripción de reuniones: con CER de 16,58 en micrófono cercano y 45,45 en micrófono lejano, es útil para actas automáticas en entornos controlados, aunque el rendimiento cae con micrófonos lejanos.
-- Asistentes de voz en dispositivos móviles: sus 50M de parámetros permiten ejecución en CPU y dispositivos de borde, ideal para dictado por voz y comandos sin conexión.
-- Atención al cliente automatizada en tailandés: permite transcribir llamadas o mensajes de voz para su posterior procesamiento por un sistema de NLP o un chatbot.
-- Transcripción de contenido audiovisual tailandés: útil para generar subtítulos en plataformas de vídeo, incluyendo contenido con mezcla de inglés y tailandés.
-- Herramientas de accesibilidad: transcripción en tiempo real para personas con discapacidad auditiva en entornos de habla tailandesa, ejecutable en hardware de bajo coste.
-- Procesamiento de audio en entornos con recursos limitados: al no requerir GPU, puede desplegarse en servidores modestos o dispositivos embebidos para transcripción por lotes.
+- Subtitulado automatico de video en tailandes: el modelo genera marcas de tiempo a nivel de palabra, lo que permite crear subtitulos sincronizados para plataformas de video, con soporte de streaming para emisiones en directo.
+- Transcripcion de reuniones en entornos con microfono cercano: con un CER de 16,58 en reuniones con microfono cercano, es adecuado para actas automaticas en salas de conferencias donde la calidad de captura es buena.
+- Atencion al cliente en tailandes: la transcripcion de llamadas en tiempo real permite alimentar sistemas de analisis de sentimiento o busqueda en registros de voz, con la ventaja de operar en CPU sin GPU dedicada.
+- Aplicaciones moviles de dictado: al ser un modelo de 50M de parametros, cabe en dispositivos moviles y permite dictado offline en tailandes e ingles sin conexion a la nube.
+- Transcripcion de contenido audiovisual con cambio de codigo: el soporte de code-switching th-en lo hace util para podcasts o programas donde los hablantes alternan entre tailandes e ingles.
+- Sistemas de busqueda por voz en kioscos o terminales: la inferencia en CPU y el bajo consumo de recursos permiten desplegar reconocimiento de voz en hardware embebido para consultas puntuales.
+- Generacion de actas para medios de comunicacion: la combinacion de streaming y word timestamps facilita la indexacion y busqueda de fragmentos en archivos de audio de programas de television (CER de 5,28 en TVSpeech).
 
 ## Benchmarks y rendimiento
 
@@ -54,8 +55,8 @@ Resultados declarados por el autor del modelo (no verificados):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| Thai ASR Leaderboard (clips completos) | Weighted CER (index) | 13,33 |
-| Thai ASR Leaderboard (streaming) | Weighted CER (index) | 13,84 |
+| Thai ASR Leaderboard (clips completos) | CER ponderado (indice) | 13,33 |
+| Thai ASR Leaderboard (streaming) | CER ponderado (indice) | 13,84 |
 | FLEURS Thai | CER | 7,27 |
 | Isan | CER | 5,49 |
 | TVSpeech | CER | 5,28 |
@@ -65,36 +66,28 @@ Resultados declarados por el autor del modelo (no verificados):
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (50M de parámetros, aproximadamente 200 MB en fp32); puede reducirse aún más con cuantización, aunque no se documentan formatos de cuantización específicos.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) es más que suficiente.
-- Cabe en cualquier GPU consumer y en dispositivos de borde (Raspberry Pi, móviles de gama media) según los tags del modelo.
-- Opciones de despliegue: PyTorch nativo; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (estas herramientas están orientadas a modelos de lenguaje, no a ASR CTC).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (50,5M de parametros); en la practica puede ejecutarse en CPU sin GPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU consumer (GTX 1060 o superior) puede acelerar la inferencia, aunque el modelo esta optimizado para CPU.
+- Cabe en cualquier GPU consumer y en dispositivos moviles; el tamano del repo es de 0,4 GB.
+- Opciones de despliegue: PyTorch nativo; no se ha documentado soporte explicito para vLLM, llama.cpp, Ollama o TGI (son frameworks orientados a modelos de lenguaje, no a ASR CTC).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el diseno orientado a streaming y CPU sugiere latencia baja, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Paxa PoopeyASR-50M | 50,5M | th, en, isan | no disponible | CC BY-SA 4.0 | Gated en Hugging Face |
-| Whisper (small) | 244M | Multilingue (99 idiomas) | 30 s de audio | MIT | Abierto |
-| Whisper (tiny) | 39M | Multilingue (99 idiomas) | 30 s de audio | MIT | Abierto |
-| Wav2Vec2 (base) | 95M | Multilingue (preentrenado) | no disponible | MIT/Apache 2.0 | Abierto |
-
-No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, idiomas y licencia.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La comparativa con alternativas ASR para tailandes (como modelos de OpenAI Whisper o variantes especializadas) no puede establecerse con datos verificables a partir de la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El acceso al modelo está restringido (gated): requiere aceptar condiciones en Hugging Face antes de su descarga.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (verified: false).
-- El rendimiento cae significativamente en escenarios de micrófono lejano (CER de 45,45), lo que limita su uso en entornos ruidosos o con distancia al hablante.
-- El modelo está especializado en tailandés e inglés; no se ha documentado soporte para otros idiomas.
-- Riesgo de alucinación y errores de transcripción en audio con ruido, acentos no cubiertos o code-switching complejo.
-- La licencia CC BY-SA 4.0 permite uso comercial pero exige atribución y compartir las obras derivadas bajo la misma licencia.
-- No se documentan sesgos específicos, pero al estar entrenado principalmente en tailandés e inglés, puede presentar sesgos hacia variedades dialectales no representadas.
-- No se dispone de información sobre el dataset de entrenamiento, lo que dificulta evaluar posibles sesgos demográficos o geográficos.
-- El modelo es de tipo CTC sin modelo de lenguaje externo, lo que puede afectar a la fluidez y corrección gramatical en comparación con sistemas basados en secuencias completas.
+- El rendimiento degrada significativamente en reuniones con microfono lejano (CER de 45,45), por lo que no es adecuado para captura a distancia sin procesamiento adicional.
+- El CER en el leaderboard tailandes (13,33) indica un margen de error no despreciable para produccion; se recomienda validacion en el dominio especifico antes de desplegar.
+- Los benchmarks son declarados por el autor y no estan verificados (verified: false); deben tomarse como orientativos.
+- La licencia CC-BY-SA 4.0 exige atribucion y compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
+- El acceso al modelo esta restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
+- No se ha documentado el comportamiento del modelo con acentos regionales distintos del isan ni con ruido de fondo intenso.
+- Riesgo de alucinacion en la transcripcion de segmentos con silencio o ruido, comun en modelos CTC; se recomienda umbral de confianza.
+- No se dispone de informacion sobre sesgos demograficos o de genero en el dataset de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/paxalabs/paxa-poopeyasr-50m
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Paper de referencia (arXiv): https://arxiv.org/abs/2612.05198

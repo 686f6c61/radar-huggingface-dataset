@@ -2,88 +2,85 @@
 
 ## Resumen
 
-`markstanl/coherencerl-exp7-7b-lora` es un adaptador LoRA de ajuste fino publicado por el usuario markstanl sobre el modelo base Qwen/Qwen2.5-7B. Segun la model card, el entrenamiento se ha realizado con TRL mediante GRPO (Group Relative Policy Optimization), el algoritmo de aprendizaje por refuerzo presentado en el paper DeepSeekMath. El nombre del repositorio sugiere un experimento (exp7) orientado a mejorar la coherencia mediante RL, aunque la model card no documenta la funcion de recompensa, el dataset ni los objetivos concretos del experimento.
+`coherencerl-exp7-7b-lora` es un ajuste fino (LoRA) del modelo Qwen2.5-7B desarrollado por el usuario markstanl (marca Nostomania en Weights & Biases), entrenado con TRL mediante el algoritmo GRPO (Group Relative Policy Optimization), la técnica de aprendizaje por refuerzo introducida en DeepSeekMath. El nombre del repositorio sugiere un experimento centrado en la coherencia de las respuestas, aunque la model card no documenta explícitamente el objetivo, los datos de entrenamiento ni la recompensa utilizada.
 
-El repositorio es muy ligero (0,1 GB), lo que es coherente con un adaptador LoRA y no con un modelo completo de 7B en precision completa. No se declaran licencia, idiomas ni pipeline de inferencia. El modelo se publica bajo la etiqueta `generated_from_trainer` y depende del ecosistema TRL/Transformers para su uso.
+Se trata de un adaptador de bajo rango de 0,2 GB, no de un modelo completo, por lo que requiere cargar el modelo base Qwen2.5-7B para su uso. Hereda por tanto la arquitectura transformer decoder-only de Qwen2.5, con aproximadamente 7.600 millones de parámetros y una ventana de contexto nativa de 32.768 tokens (ampliable a 131.072 en el modelo base).
 
-Su relevancia es limitada y de caracter experimental: se trata de un artefacto de investigacion sin benchmarks publicados, sin descargas ni interacciones, y sin documentacion sobre datos de entrenamiento. Resulta util como referencia de como se aplica GRPO con TRL sobre Qwen2.5-7B, pero no es un modelo recomendable para produccion sin una evaluacion previa por parte del usuario.
+Su relevancia es limitada y experimental: acumula 33 descargas y ningún "like", no publica licencia, idiomas ni benchmarks, y no documenta la composición del dataset de preferencias. Es útil como ejemplo reproducible de un pipeline GRPO con TRL sobre Qwen2.5, pero no como modelo listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-7B); adaptador LoRA entrenado con GRPO |
-| Parametros totales | 7B en el modelo base; tamano del adaptador LoRA no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-7B soporta hasta 131.072 tokens, pero no se confirma para este adaptador) |
-| Tipos de cuantizacion | no disponible (el repositorio contiene safetensors del adaptador; no se publican versiones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica `licence: license` sin especificar) |
-| Formato de pesos | safetensors (adaptador LoRA, segun tags del repositorio) |
+| Arquitectura | Transformer decoder-only (Qwen2) con adaptador LoRA sobre Qwen2.5-7B |
+| Parámetros totales | ~7.600 millones (modelo base); el adaptador LoRA ocupa 0,2 GB |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens nativos en Qwen2.5-7B; ampliable a 131.072 con YaRN (no confirmado para este ajuste) |
+| Tipos de cuantización | No disponible en la model card; el base admite GPTQ, AWQ, GGUF y bitsandbytes (4/8 bits) |
+| Idiomas soportados | No disponibles (el base Qwen2.5 cubre 29 idiomas, entre ellos español, inglés y chino) |
+| Licencia | No disponible (la model card solo indica "licence: license"; el base Qwen2.5-7B es Apache 2.0) |
+| Formato de pesos | safetensors (adaptador LoRA); requiere transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-7B, un transformer decoder-only denso de 7.000 millones de parametros. Sobre esa base se ha aplicado un ajuste fino con LoRA mediante TRL, usando GRPO como algoritmo de optimizacion por refuerzo. GRPO elimina la necesidad de un modelo critico separado estimando la ventaja relativa dentro de un grupo de respuestas muestreadas para la misma consulta, lo que reduce el coste de memoria frente a PPO clasico.
+El modelo parte de Qwen2.5-7B, un transformer decoder-only con atención de múltiples cabezas con GQA, RoPE y SwiGLU, preentrenado por Alibaba con 18 billones de tokens. Sobre esa base se aplica un ajuste LoRA entrenado con GRPO, un método de RL sin modelo crítico que estima la ventaja normalizando las recompensas dentro de un grupo de muestras para cada prompt. La model card solo confirma el uso de TRL 1.10.0, Transformers 5.15.0, PyTorch 2.11.0, Datasets 5.0.1 y Tokenizers 0.22.2, además de un enlace a un run de Weights & Biases.
 
-La informacion disponible no detalla el dataset de entrenamiento, el numero de pasos, la composicion de los prompts, la funcion de recompensa ni los hiperparametros del LoRA (rango, alpha, modulos objetivo). Tampoco se especifica si hubo fases previas de SFT o DPO. La model card unicamente enlaza a un run de Weights & Biases (`wandb.ai/markgstanley1-nostomania-/RLCR/runs/tukarpc0`) como trazabilidad del entrenamiento. Las versiones de framework declaradas son TRL 1.10.0, Transformers 5.15.0, PyTorch 2.11.0, Datasets 5.0.1 y Tokenizers 0.22.2.
+No se especifican el número de tokens de entrenamiento, la composición del dataset, la función de recompensa, el rango y alpha del LoRA, ni si hubo etapas previas de SFT. Tampoco se detalla ninguna innovación técnica adicional más allá del propio uso de GRPO. El nombre "coherencerl" apunta a una recompensa orientada a la coherencia del texto, pero es una inferencia no verificada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, segun el ejemplo de `pipeline` de la model card.
-- Razonamiento y respuestas a preguntas abiertas (el ejemplo publicado plantea una pregunta hipotetica de eleccion y justificacion).
-- Ajuste orientado a coherencia mediante RL con GRPO, segun el nombre del repositorio y el algoritmo declarado.
-- Herencia potencial de las capacidades del modelo base Qwen2.5-7B (codigo, matematicas, multilingue, tool calling), aunque no se confirma que el adaptador las preserve.
-- Soporte de tool calling / function calling: no documentado para este adaptador.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas.
-- Capacidades especiales (vision, audio, thinking mode): no documentadas.
+- Generación de texto conversacional multi-turno, heredada de Qwen2.5-7B.
+- Razonamiento y matemáticas de nivel medio, potenciados presumiblemente por el entrenamiento con GRPO (sin datos que lo confirmen).
+- Generación de código y comprensión de instrucciones técnicas, como el modelo base.
+- Soporte de tool calling y function calling: el base Qwen2.5 lo incluye, pero no hay evidencia de que el ajuste LoRA lo preserve.
+- Capacidades multilingües del base (29 idiomas), no verificadas tras el ajuste.
+- No incluye visión, audio ni modo de razonamiento explícito con etiquetas think.
 
 ## Casos de uso
 
-- Investigacion sobre GRPO: el adaptador sirve como referencia practica para reproducir un pipeline de RL con TRL sobre Qwen2.5-7B, revisando el run de W&B enlazado y comparando el comportamiento antes y despues del ajuste.
-- Experimentacion academica en coherencia: permite estudiar si el ajuste por refuerzo mejora la consistencia de las respuestas en dialogos multi-turno, siempre que el investigador aporte su propio conjunto de evaluacion.
-- Generacion de texto conversacional en prototipos: el ejemplo de `pipeline` de la model card permite integrar el adaptador en un script rapido de generacion para pruebas internas, sin garantias de calidad en produccion.
-- Base para iteraciones de RL: al ser un LoRA, se puede combinar con otros adaptadores o continuar el entrenamiento con nuevas funciones de recompensa, lo que facilita ciclos de experimentacion sobre el mismo modelo base.
-- Analisis comparativo de algoritmos de RL: util para contrastar GRPO frente a PPO o DPO en tareas de coherencia, usando el mismo Qwen2.5-7B como punto de partida comun.
-- Docencia y formacion: sirve como ejemplo didactico de como se publica un adaptador LoRA entrenado con TRL, incluyendo la estructura de la model card y la trazabilidad con W&B.
+- Experimentación con RLHF/GRPO: servir como referencia reproducible para comparar curvas de recompensa y coherencia frente al base Qwen2.5-7B en un mismo pipeline de TRL.
+- Investigación académica sobre coherencia textual: evaluar si el ajuste mejora la consistencia interna de respuestas largas mediante métricas automáticas y juicio humano.
+- Generación de respuestas conversacionales en prototipos: desplegar el adaptador junto al base para probar asistentes de dominio acotado con contexto de hasta 32.000 tokens.
+- Ajuste de estilo y tono: usar el adaptador como punto de partida para posteriores LoRAs específicos de marca o registro lingüístico.
+- Docencia y formación: ilustrar el flujo completo de un entrenamiento GRPO con TRL, desde el dataset de prompts hasta el adaptador publicado.
+- Evaluación de robustez: medir la degradación de capacidades del base (código, tool calling, multilingüismo) tras un ajuste de preferencias, un fenómeno conocido como olvido catastrófico en RL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; como referencia, el modelo base Qwen2.5-7B en bf16 requiere aproximadamente 15-16 GB de VRAM, y en cuantizacion de 4 bits en torno a 5-6 GB.
-- GPU recomendadas: no disponibles para este adaptador; para el modelo base son habituales A100 40/80 GB, H100, L40S y RTX 4090 (24 GB) en bf16.
-- Compatibilidad con GPU de consumo: el modelo base en bf16 cabe en RTX 4090 y RTX 3090 (24 GB); en cuantizacion 4 bits podria caber en GPUs de 8-12 GB, aunque no se publican pesos cuantizados de este adaptador.
-- Opciones de despliegue: no documentadas para el adaptador; al ser un LoRA sobre Qwen2.5-7B, podria cargarse con Transformers (PEFT) y, en teoria, servirse con vLLM o TGI si se fusiona con el modelo base, aunque no hay confirmacion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM para inferencia con el adaptador en fp16/bf16: ~16 GB (7.600 M parámetros × 2 bytes) más overhead de activaciones y KV cache.
+- VRAM en cuantización de 8 bits: ~8-9 GB; en 4 bits (bitsandbytes): ~5-6 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento y evaluación a gran escala; L40S o RTX 6000 Ada para inferencia en fp16.
+- Consumer GPU: cabe en RTX 4090 (24 GB) en fp16 y en RTX 3090/4080 (16 GB) con cuantización de 8 bits; en RTX 4060 Ti 16 GB solo con 4 bits.
+- Despliegue: transformers + PEFT para cargar el adaptador; vLLM y TGI admiten adaptadores LoRA, pero no hay configuración publicada para este repositorio concreto; llama.cpp y Ollama requerirían fusionar el adaptador con el base y convertir a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| markstanl/coherencerl-exp7-7b-lora | 7B (base) + LoRA | no disponible | GRPO con TRL sobre Qwen2.5-7B | no disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-7B | 7B | hasta 131.072 tokens (segun el modelo base) | Preentrenamiento + SFT/RLHF de Qwen | Apache 2.0 (segun el modelo base) | Hugging Face, ampliamente utilizado |
-| Qwen/Qwen2.5-7B-Instruct | 7B | hasta 131.072 tokens (segun el modelo base) | SFT + preferencias sobre Qwen2.5-7B | Apache 2.0 (segun el modelo base) | Hugging Face, ampliamente utilizado |
-| Adaptadores LoRA comunitarios sobre Qwen2.5-7B | 7B (base) + LoRA | variable | variable (SFT, DPO, GRPO) | variable | Hugging Face, calidad heterogenea |
+| coherencerl-exp7-7b-lora | ~7,6 B (LoRA) | 32.768 (heredado) | GRPO con TRL | No disponible | 33 descargas, sin benchmarks |
+| Qwen2.5-7B (base) | 7,6 B | 32.768 (131.072 con YaRN) | Preentrenamiento + SFT + DPO | Apache 2.0 | Amplia, benchmarks públicos |
+| Qwen2.5-7B-Instruct | 7,6 B | 32.768 | SFT + DPO | Apache 2.0 | Amplia, benchmarks públicos |
+| DeepSeekMath-7B | 7 B | 4.096 | GRPO sobre Mistral-7B | Apache 2.0 (uso de investigación) | Benchmarks de matemáticas publicados |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de mejora en coherencia ni en ninguna otra metrica frente al modelo base.
-- Documentacion incompleta: no se detallan dataset, funcion de recompensa, hiperparametros del LoRA ni criterios de seleccion del checkpoint.
-- Licencia sin especificar: la model card indica `licence: license` sin concrecion, lo que impide determinar si el uso comercial esta permitido. Ademas, la licencia final depende de la del modelo base Qwen2.5-7B.
-- Idiomas no declarados: no se puede garantizar el comportamiento multilingue del adaptador.
-- Riesgo de alucinacion: inherente a los modelos de 7B y no mitigado de forma documentada en este ajuste.
-- Sesgos: no se documenta ninguna evaluacion de sesgos ni de seguridad.
-- Naturaleza experimental: el nombre `exp7` y la ausencia de descargas sugieren un artefacto de investigacion no validado externamente.
-- Requiere el modelo base: al ser un adaptador LoRA, necesita cargar Qwen2.5-7B junto con PEFT, lo que anade complejidad frente a un modelo fusionado.
-- Sin garantias de produccion: no se recomienda su uso en entornos productivos sin una evaluacion propia y sin aclarar la licencia.
+- Ausencia total de documentación: sin licencia, idiomas, dataset, recompensa ni hiperparámetros, lo que impide auditar el ajuste.
+- Riesgo de alucinación heredado del base y potencialmente agravado por RL sin verificación factual.
+- Posible olvido catastrófico de capacidades del base (código, tool calling, multilingüismo) tras el ajuste de preferencias.
+- Licencia incierta: aunque el base es Apache 2.0, el autor no declara términos para el adaptador, lo que bloquea su uso comercial sin aclaración.
+- Sin benchmarks ni evaluaciones publicadas; no hay evidencia de mejora sobre Qwen2.5-7B-Instruct.
+- Modelo experimental con 33 descargas y sin mantenimiento aparente; no apto para producción.
+- No se confirma el soporte de plantillas de chat ni de etiquetas especiales tras el ajuste; conviene validar el tokenizador del base antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/markstanl/coherencerl-exp7-7b-lora
-- Modelo base Qwen2.5-7B: https://huggingface.co/Qwen/Qwen2.5-7B
-- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
-- Repositorio TRL: https://github.com/huggingface/trl
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B
 - Run de entrenamiento en Weights & Biases: https://wandb.ai/markgstanley1-nostomania-/RLCR/runs/tukarpc0
+- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
+- Repositorio de TRL: https://github.com/huggingface/trl

@@ -2,86 +2,87 @@
 
 ## Resumen
 
-El Thai snake image classifier es un modelo de clasificación de imágenes especializado en la identificación de 139 especies de serpientes tailandesas. Lo desarrolla el usuario kritaphatson y se distribuye a través de Hugging Face bajo licencia MIT en su versión raíz, aunque los checkpoints de referencia del benchmark derivan parcialmente de pesos con licencia CC-BY-NC-4.0. El modelo resuelve un problema de biodiversidad aplicada: la identificación automática de especies de serpientes, una tarea crítica en un país con alta incidencia de mordeduras de serpiente y donde distinguir especies venenosas de inofensivas puede ser determinante para el tratamiento médico.
+Thai snake image classifier es un modelo de clasificación de imágenes desarrollado por el usuario kritaphatson (repositorio asociado: kritsong) orientado a la identificación de especies de serpientes tailandesas. El modelo se distribuye a través de Hugging Face con la librería timm y un total de 86.805.973 parámetros en formato safetensors, lo que lo sitúa en la categoría de modelos de visión de tamano medio (del orden de 80-90 millones de parámetros). La model card indica que el repositorio contiene los checkpoints de un benchmark de identificación de serpientes: once modelos finales que cubren 139 especies tailandesas, con nueve arquitecturas a 224 px y ConvNeXt-V2-Base a 384 px, entrenados con cross-entropy y con Seesaw loss.
 
-Técnicamente se trata de un modelo de visión por computador basado en la librería `timm` (PyTorch Image Models), con arquitectura Swin Transformer según las etiquetas del repositorio, y un total de 86.805.973 parámetros. El repositorio contiene además un benchmark con once modelos finales que cubren nueve arquitecturas a 224 píxeles y ConvNeXt-V2-Base a 384 píxeles, entrenados con cross-entropy y con Seesaw loss, lo que lo convierte en un recurso de referencia para evaluación comparativa de clasificadores de especies.
+El problema que resuelve es la clasificación fine-grained de especies de serpientes, una tarea de biodiversidad con clases muy numerosas (139) y alta similitud visual entre categorías. Es relevante para aplicaciones de conservación, identificación de fauna y herramientas de apoyo a la ciudadanía en regiones con alta diversidad de ofidios. El modelo se apoya en la librería timm (PyTorch Image Models) y en arquitecturas tipo Swin y ConvNeXt-V2, según los tags y la model card.
 
-Su relevancia actual radica en su carácter de benchmark reproducible: incluye configuraciones, puntuaciones sobre test bloqueado, código y predicciones en un repositorio de GitHub asociado, además de una demo interactiva en Hugging Face Spaces. No es un modelo de propósito general, sino una herramienta vertical para un dominio concreto con implicaciones sanitarias y de conservación.
+Cabe senalar que los ficheros en la raíz del repositorio corresponden a un modelo anterior conservado como referencia, mientras que los checkpoints del benchmark actual se encuentran en el directorio `benchmark_v4/`. El modelo tiene 23 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Swin Transformer (librería `timm`); el benchmark incluye nueve arquitecturas a 224 px y ConvNeXt-V2-Base a 384 px |
-| Parámetros totales | 86.805.973 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de clasificación de imágenes) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | MIT en la raíz del repositorio; los checkpoints ConvNeXt-V2 derivan de pesos CC-BY-NC-4.0 y son de uso no comercial |
+| Arquitectura | Vision transformer / CNN híbrida (tags: swin; model card menciona ConvNeXt-V2-Base y nueve arquitecturas adicionales) |
+| Parametros totales | 86.805.973 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de clasificación de imágenes, sin contexto textual) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | MIT (con excepción: los checkpoints ConvNeXt-V2 derivan de pesos CC-BY-NC-4.0 y son solo para uso no comercial) |
 | Formato de pesos | safetensors |
+| Resolución de entrada | 224 px (nueve arquitecturas) y 384 px (ConvNeXt-V2-Base) |
+| Número de clases | 139 especies de serpientes tailandesas |
+| Librería | timm |
+| Tamano del repo | 4.5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo raíz emplea una arquitectura Swin Transformer, un transformer jerárquico con atención por ventanas desplazadas diseñado para visión por computador. El repositorio incluye además un benchmark (`benchmark_v4/`) con once modelos finales para 139 especies de serpientes tailandesas: nueve arquitecturas a resolución de 224 píxeles y ConvNeXt-V2-Base a 384 píxeles, cada una entrenada con dos funciones de pérdida distintas, cross-entropy y Seesaw loss. Esta última está diseñada para manejar desequilibrios de clase, algo esperable en un dataset de biodiversidad donde algunas especies tendrán muchas menos imágenes que otras.
+La información disponible indica que el benchmark emplea nueve arquitecturas a 224 px y ConvNeXt-V2-Base a 384 px, lo que sugiere una familia de modelos de visión (transformers tipo Swin y CNN modernas tipo ConvNeXt-V2) adaptadas a clasificación fine-grained. Los tags del repositorio incluyen `swin`, lo que apunta a que al menos parte de los checkpoints usan arquitecturas Swin Transformer. El modelo raíz tiene 86.805.973 parámetros, coherente con un backbone de tamano base.
 
-No se dispone en la información proporcionada del número de tokens o imágenes de entrenamiento, de la composición exacta del dataset ni de si se aplicaron técnicas de aumento de datos, destilación o ajuste fino adicional. Tampoco se detalla si hubo validación cruzada o cómo se definió el test bloqueado sobre el que se reportan las puntuaciones. La información disponible indica que los registros, predicciones y código están en el repositorio de GitHub asociado, en la carpeta `benchmark/`, que sería la fuente para obtener esos detalles.
+En cuanto al entrenamiento, la model card menciona dos funciones de pérdida: cross-entropy y Seesaw loss, esta última habitual en escenarios de clasificación desbalanceada y fine-grained. No se especifica el número de tokens ni la composición exacta del dataset de imágenes, aunque se indica que existen embeddings congelados de todas las imágenes del benchmark para entrenar y puntuar clasificadores sobre el split exacto. No se dispone de información sobre uso de RLHF/DPO (no aplicable a clasificación de imágenes) ni sobre innovaciones como decodificación especulativa.
 
 ## Capacidades
 
 - Clasificación de imágenes de serpientes en 139 especies tailandesas.
-- Identificación de especies a partir de fotografías, con resolución de entrada de 224 píxeles (arquitecturas del benchmark) o 384 píxeles (ConvNeXt-V2-Base).
-- Soporte de inferencia mediante la librería `timm` y pesos en formato safetensors.
-- Integración con TensorBoard para seguimiento de entrenamiento (según etiquetas del repositorio).
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües: es un clasificador de imágenes puro.
-- Demo interactiva disponible en Hugging Face Spaces para prueba directa.
+- Clasificación fine-grained con arquitecturas de visión de tamano base (Swin, ConvNeXt-V2 y otras).
+- Entrenamiento con cross-entropy y Seesaw loss para mitigar el desbalance entre clases.
+- Soporte de dos resoluciones de entrada: 224 px y 384 px.
+- Disponibilidad de embeddings congelados para reutilización en entrenamiento y evaluación sobre el split exacto.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de capacidades multilingües ni de generación de texto.
+- No se documentan capacidades de visión general más allá de la clasificación de especies.
 
 ## Casos de uso
 
-- Identificación de especies en campo: un herpetólogo o guarda forestal fotografía una serpiente y el modelo devuelve la especie probable entre las 139 clases, útil para inventarios de biodiversidad y para distinguir especies venenosas de inofensivas en contextos de riesgo sanitario.
-- Apoyo a servicios de toxicología y urgencias: ante una mordedura, la identificación rápida de la especie a partir de una foto puede orientar la elección del antiveneno, aunque el modelo no sustituye la evaluación clínica.
-- Educación y divulgación: la demo en Hugging Face Spaces permite a estudiantes y público general comprobar la clasificación de fotos y aprender a distinguir especies, con la ventaja de estar entrenada específicamente para la fauna tailandesa.
-- Investigación en biodiversidad: el benchmark con once modelos y dos funciones de pérdida sirve como referencia reproducible para comparar arquitecturas (Swin, ConvNeXt-V2 y otras) en tareas de clasificación de especies con clases desequilibradas.
-- Monitorización con cámaras trampa: integrado en un pipeline de procesamiento por lotes, el modelo puede etiquetar automáticamente imágenes capturadas en campo y filtrar las que contienen serpientes para revisión posterior por expertos.
-- Aplicaciones móviles de citizen science: al ser un modelo de 86,8 M de parámetros y pesos safetensors, puede desplegarse en servidores modestos o convertirse a formatos ligeros para apps que ayuden a ciudadanos a reportar avistamientos con identificación asistida.
-- Control de tráfico de fauna y aduanas: clasificación rápida de imágenes de especímenes o decomisos para verificar especies declaradas, apoyando la labor de inspectores.
+- Identificación de especies en campo: una aplicación móvil puede enviar una fotografía de una serpiente y el modelo devuelve la especie probable entre 139 clases, útil para excursionistas y personal sanitario en Tailandia.
+- Apoyo a la respuesta ante mordeduras: la identificación rápida de la especie puede orientar la selección de antiveneno en entornos donde la información visual es limitada.
+- Conservación y monitorización de biodiversidad: procesamiento por lotes de imágenes de cámaras trampa para inventariar especies y estimar su presencia en un área.
+- Herramientas educativas: aplicación interactiva (el autor publica un Space en Hugging Face) para que estudiantes aprendan a distinguir serpientes tailandesas.
+- Investigación en clasificación fine-grained: reutilización de los embeddings congelados y del split bloqueado para comparar nuevas arquitecturas o funciones de pérdida de forma reproducible.
+- Filtrado de contenido en plataformas: detección automática de imágenes de serpientes para etiquetado, moderación o advertencias de seguridad.
+- Curaduría de colecciones biológicas: clasificación asistida de imágenes de herbarios o bases de datos de historia natural para etiquetar registros de especies.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que los checkpoints del benchmark incluyen "locked-test scores" y que las predicciones y configuraciones están en la carpeta `benchmark/` del repositorio de GitHub, pero los valores numéricos no se han proporcionado en la información consultada.
+La model card menciona que los checkpoints incluyen "locked-test scores", pero no se proporcionan los valores numéricos en la información disponible. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 86,8 M de parámetros en precisión FP32, los pesos ocupan aproximadamente 347 MB; en FP16, unos 174 MB; en INT8, unos 87 MB. A esto hay que sumar la memoria de activaciones, que para una imagen de 224×224 es moderada (típicamente menos de 1 GB en total en FP16).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060, RTX 4060, RTX 4090 o incluso una GPU integrada con soporte CUDA puede ejecutar el modelo. Para despliegues en servidor, A100 o H100 no son necesarias pero funcionarían sin problema.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: `timm` con PyTorch es la vía natural; también es posible exportar a ONNX o TorchScript para servir con ONNX Runtime o Triton. No se indica soporte nativo para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Dado el tamaño del modelo, se espera latencia de milisegundos por imagen en GPU y de decenas de milisegundos en CPU, pero son estimaciones no verificadas.
+- VRAM estimada para inferencia: con 86,8 millones de parámetros en precisión FP32, el modelo ocupa aproximadamente 0,35 GB; en FP16 alrededor de 0,17 GB, más el overhead de activaciones, que depende del tamano del lote y de la resolución (224 px o 384 px).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para inferencia por lotes pequenos; se recomiendan GPUs consumer como RTX 3060, RTX 4060 o superiores para mayor throughput.
+- Cabe en GPU consumer: sí, en practicamente cualquier GPU consumer moderna (GTX 1650 en adelante), incluso en CPU para inferencia puntual.
+- Opciones de despliegue: timm/PyTorch para inferencia directa; exportación a ONNX o TorchScript para producción; integración en el Space de Hugging Face publicado por el autor.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Thai snake image classifier | 86,8 M | Imagen 224 px (384 px en ConvNeXt-V2-Base) | Clasificación de 139 especies de serpientes tailandesas | MIT (raíz); CC-BY-NC-4.0 en checkpoints ConvNeXt-V2 | Hugging Face, GitHub, demo en Spaces |
-| Otros clasificadores `timm` genéricos (p. ej. Swin-Base) | ~88 M | Imagen 224 px | Clasificación ImageNet (1000 clases) | Apache 2.0 o MIT según variante | Hugging Face, `timm` |
-| Modelos de clasificación de especies de iNaturalist | no disponible | Imagen variable | Clasificación de especies a gran escala | variable | no disponible |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, tarea y licencia; para una comparación de precisión habría que consultar las puntuaciones del test bloqueado en el repositorio de GitHub del autor.
+No se dispone de datos de rendimiento comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa con otros clasificadores de especies. Como referencia cualitativa, el propio repositorio incluye once checkpoints de nueve arquitecturas distintas (Swin, ConvNeXt-V2 y otras) entrenados sobre el mismo benchmark, que constituyen la comparación interna natural. No se dispone de información sobre alternativas externas específicas para serpientes tailandesas.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para 139 especies de serpientes tailandesas; no reconoce serpientes de otras regiones ni otras clases de animales, y probablemente asignará cualquier imagen de serpiente a una de sus 139 clases aunque no corresponda.
-- Riesgo de alucinación de clase: al ser un clasificador cerrado, siempre devolverá una etiqueta con cierta confianza, incluso ante imágenes ambiguas, borrosas o de especies no vistas. No debe usarse como única fuente para decisiones médicas o de seguridad.
-- Desequilibrio de clases: la presencia de Seesaw loss en el benchmark sugiere que el dataset tiene clases con pocas muestras, lo que puede afectar a la precisión en especies raras.
-- Licencia mixta: aunque la raíz del repositorio es MIT, los checkpoints ConvNeXt-V2 derivan de pesos CC-BY-NC-4.0 y son de uso no comercial. Cualquier uso comercial debe verificar qué checkpoint concreto se emplea y su licencia.
-- Sesgos geográficos y de distribución: el modelo se ha entrenado con imágenes de Tailandia; el rendimiento puede degradarse con fotos de otras regiones, condiciones de iluminación distintas o especímenes juveniles.
-- Sin información sobre el dataset de entrenamiento: no se detalla el número de imágenes, la procedencia ni el proceso de anotación, lo que dificulta evaluar la robustez y los posibles sesgos.
-- No apto para diagnóstico médico: la identificación de especies con fines clínicos debe ser confirmada por un experto; el modelo es una ayuda, no un sustituto.
-- Idiomas: al ser un modelo de visión, no procesa texto; las etiquetas de clase están presumiblemente en inglés o tailandés, pero no se especifica.
+- El modelo está entrenado exclusivamente para 139 especies tailandesas; su uso fuera de ese ámbito geográfico o taxonómico producirá predicciones poco fiables.
+- La model card advierte que los checkpoints ConvNeXt-V2 derivan de pesos CC-BY-NC-4.0 y son solo para uso no comercial, a pesar de que la licencia global del repositorio sea MIT. Es necesario verificar la licencia de cada checkpoint concreto antes de un uso comercial.
+- Los ficheros en la raíz del repositorio corresponden a un modelo anterior conservado como referencia y no al benchmark actual; usar el directorio `benchmark_v4/` para los checkpoints vigentes.
+- Riesgo de confusión entre especies visualmente similares; no se documentan métricas de calibración ni umbrales de confianza.
+- No se documentan sesgos del dataset (posibles desequilibrios por especie, condiciones de iluminación o calidad de imagen).
+- El modelo no genera texto ni proporciona explicaciones; solo devuelve etiquetas de clase, lo que limita su uso en aplicaciones que requieran justificación.
+- Adopción muy baja (23 descargas, 0 likes) y sin validación externa documentada; conviene evaluar sobre datos propios antes de producción.
+- No se especifican requisitos de versiones de timm ni de PyTorch, lo que puede causar problemas de compatibilidad al cargar los pesos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kritaphatson/thai_snake_image_classifier
-- Demo interactiva: https://huggingface.co/spaces/kritaphatson/thai-snake-image-classifier-app
-- Repositorio de GitHub con registros, predicciones y código: https://github.com/kritsong/thai_snake_classification
-- Perfil del autor en Hugging Face: https://huggingface.co/kritaphatson/models
+- Demo interactiva (Space): https://huggingface.co/spaces/kritaphatson/thai-snake-image-classifier-app
+- Repositorio de código y benchmark: https://github.com/kritsong/thai_snake_classification
+- Checkpoints del benchmark: directorio `benchmark_v4/` dentro del repositorio de Hugging Face
+- Embeddings congelados: directorio `benchmark_v4/embeddings/` dentro del repositorio de Hugging Face

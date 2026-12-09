@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Qwen2.5-7B-Instruct-MPOA-heretic-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo richardyoung/Qwen2.5-7B-Instruct-MPOA-heretic, que a su vez es una versión de Qwen/Qwen2.5-7B-Instruct a la que se le ha eliminado el comportamiento de rechazo (refusal) mediante la técnica MPOA con la herramienta Heretic 2.0. El autor, richardyoung, publica esta variante para ejecución en Apple Silicon a través de la librería mlx-lm. La cuantización se realizó con mlx_lm.convert con 4 bits y tamaño de grupo 64 (aritmética afín).
+Este modelo es una cuantización a 4 bits en formato MLX de `richardyoung/Qwen2.5-7B-Instruct-MPOA-heretic`, una variante "abliterated" (también etiquetada como *uncensored* o *decensored*) del conocido Qwen2.5-7B-Instruct de Alibaba. El autor, richardyoung, publica una versión optimizada para ejecutarse en hardware Apple Silicon mediante el framework MLX, manteniendo la licencia Apache 2.0 del modelo original. El interés principal reside en que combina la eficiencia del ecosistema MLX con una variante del modelo que ha eliminado (o atenuado) los mecanismos de rechazo de contenido.
 
-El modelo resuelve un problema muy concreto: permitir experimentar con un transformer de 7.600 millones de parámetros cuyo mecanismo de rechazo ha sido suprimido, sobre hardware Apple (Mac con chip M-series) y con un peso de repositorio de 4,3 GB. Es relevante para investigación en seguridad de modelos, análisis de robustez de mecanismos de alineación y estudios de "abliteration", no para despliegues de producción convencionales. La model card indica explícitamente que las evaluaciones del estudio original se hicieron sobre los pesos en bf16, no sobre esta versión de 4 bits.
+Con 7.615.616.512 parámetros totales (aproximadamente 7,6 mil millones) y un repositorio de 4,3 GB, esta cuantización 4-bit está pensada para inferencia local en Macs con memoria unificada. El modelo hereda la arquitectura transformer decoder-only de Qwen2.5, con una ventana de contexto nativa de 32.768 tokens (extensible a 131.072 en la familia Qwen2.5, aunque no se confirma en esta ficha). Es relevante para investigadores que necesitan evaluar comportamiento sin restricciones de alineación en entornos locales, y para desarrolladores que quieren probar modelos de 7B en portátiles Apple sin GPU dedicada.
 
-La arquitectura subyacente es la de Qwen2.5-7B-Instruct (transformer decoder-only denso, licencia Apache 2.0), pero la información disponible no detalla la longitud de contexto efectiva tras la cuantización ni los idiomas soportados en esta variante concreta. El repositorio no registra descargas ni likes en el momento de la consulta.
+La ficha se basa únicamente en los metadatos disponibles en Hugging Face; no se ha publicado información detallada sobre el proceso de abliteration ni sobre el dataset de entrenamiento específico de esta variante. El acceso es restringido (gated), por lo que es necesario aceptar condiciones en la plataforma antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2.5), cuantizado en MLX |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits afín, group size 64 (MLX); solo esta variante 4-bit publicada |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5) |
+| Parametros totales | 7.615.616.512 (~7,6 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en esta ficha (la familia Qwen2.5 soporta 32.768 tokens nativos, extensible a 131.072) |
+| Tipos de cuantizacion | 4-bit (MLX); el modelo base admite otras cuantizaciones no especificadas |
+| Idiomas soportados | No disponibles (Qwen2.5 base es multilingüe: inglés, chino y otros) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (librería mlx) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen2.5-7B-Instruct, un transformer decoder-only denso de aproximadamente 7.600 millones de parámetros. Sobre él se aplicó el método MPOA (refusal removal) con Heretic 2.0, descrito en el estudio *Is Abliteration Getting Harder? Directional vs. Optimization-Based Refusal Removal Across Generations of Open-Weight LLMs* (Young, 2026, en preparación). La información disponible no especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO adicionales tras la eliminación del rechazo.
+La arquitectura subyacente es la de Qwen2.5-7B-Instruct: un transformer decoder-only con atención por ventanas deslizantes (sliding window attention) en algunas capas, RMSNorm, activación SwiGLU, embeddings rotatorios (RoPE) y sesgos QKV. El modelo base Qwen2.5-7B-Instruct fue entrenado por Alibaba con un corpus de aproximadamente 18 billones de tokens, seguido de fases de ajuste supervisado y optimización por preferencias humanas (RLHF/DPO). Sobre esa base, el autor aplicó una técnica de *abliteration* (eliminación de direcciones de rechazo en el espacio de activaciones) para producir la variante "heretic", que reduce la tendencia a rechazar peticiones.
 
-La innovación técnica de esta ficha es la cuantización: mlx_lm.convert con `--q-bits 4 --q-group-size 64` sobre mlx-lm 0.32.2, que produce pesos de 4 bits afines para inferencia en Apple Silicon. Según la model card, solo la cuantización difiere de los pesos originales; las evaluaciones del estudio se ejecutaron sobre el modelo fuente en bf16, por lo que el comportamiento de esta versión 4-bit puede diferir del reportado en el paper.
+La versión aquí descrita es una cuantización 4-bit realizada con MLX, el framework de Apple para aprendizaje automático en silicio unificado. Esta cuantización reduce el peso del modelo de ~15 GB (FP16) a 4,3 GB, permitiendo su ejecución en equipos con 8-16 GB de memoria unificada. No se dispone de información sobre el proceso exacto de cuantización (grupo de tamaño, calibración) ni sobre si se aplicaron técnicas adicionales como decodificación especulativa. Tampoco se detalla la composición del dataset usado para el ajuste de la variante heretic.
 
 ## Capacidades
 
-- Generación de texto conversacional y de instrucciones, heredadas de Qwen2.5-7B-Instruct.
-- Razonamiento y matemáticas de nivel medio, condicionado por el tamaño de 7B.
-- Generación de código, aunque sin datos específicos de rendimiento en esta variante.
-- Comportamiento de rechazo suprimido: el modelo puede cumplir solicitudes que el modelo original rechazaría.
-- Capacidades multilingües heredadas del modelo base, aunque no se documentan idiomas concretos en esta ficha.
-- Soporte de tool calling y function calling: no confirmado en la información disponible para esta variante.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- No se documentan capacidades de visión, audio ni modo thinking.
+- Generación de texto conversacional multi-turno, heredada de Qwen2.5-7B-Instruct.
+- Razonamiento, matemáticas y generación de código (el modelo base muestra buen rendimiento en HumanEval y GSM8K, aunque no se aportan cifras para esta variante).
+- Soporte de *tool calling* y *function calling* (característica del Qwen2.5-Instruct original, presumiblemente preservada).
+- Capacidad de seguir instrucciones complejas y mantener coherencia en contextos largos (hasta 32K tokens en el modelo base).
+- Multilingüismo: el modelo base soporta inglés, chino y otros idiomas; no se confirma en esta ficha qué idiomas se mantienen tras la abliteration.
+- Comportamiento menos restrictivo: la variante "heretic" reduce los rechazos ante peticiones que el modelo original declinaría, lo que puede ser útil para investigación sobre alineación y seguridad.
+- No se mencionan capacidades de visión, audio ni *thinking mode* explícito.
 
 ## Casos de uso
 
-- Investigación en seguridad de modelos: analizar cómo varía la tasa de cumplimiento de solicitudes dañinas tras eliminar el rechazo, comparando el modelo fuente en bf16 con esta versión 4-bit.
-- Estudio de robustez de alineación: reproducir experimentos de "abliteration" en hardware Apple sin necesidad de GPU dedicada, gracias al formato MLX y a los 4,3 GB del repositorio.
-- Evaluación de degradación por cuantización: medir la diferencia de comportamiento entre los pesos bf16 y los 4 bits en tareas de razonamiento, código y seguimiento de instrucciones.
-- Prototipado local en Mac: ejecutar un modelo de 7B conversacional en un portátil con chip M-series para pruebas de prompts y flujos de generación de texto.
-- Docencia y divulgación: demostrar en un entorno controlado cómo funcionan las técnicas de eliminación de rechazo y sus implicaciones éticas.
-- Generación de contenido sin restricciones en entornos de investigación creativa, siempre que el uso sea lícito y esté sujeto a revisión humana.
+- **Investigación sobre alineación y seguridad**: evaluar cómo la abliteration afecta la tasa de rechazos y la calidad de las respuestas en comparación con el Qwen2.5-7B-Instruct original. Adecuado porque elimina parcialmente los sesgos de rechazo, permitiendo estudiar el comportamiento del modelo en dominios sensibles.
+- **Generación de contenido creativo sin filtros**: escritura de ficción, guiones o diálogos que requieran explorar temas controvertidos sin que el modelo se niegue a responder. La ventana de contexto de 32K permite mantener coherencia en textos largos.
+- **Prototipado rápido en Mac**: desarrollo de aplicaciones de chat o asistentes locales usando MLX en Apple Silicon, gracias al tamaño reducido (4,3 GB) y a la integración con el ecosistema MLX.
+- **Análisis de textos técnicos y científicos**: resumen y extracción de información de documentos extensos (hasta 32K tokens) en un portátil, sin necesidad de GPU dedicada.
+- **Generación de código en entornos locales**: asistente de programación que aprovecha las capacidades de Qwen2.5 en código, ejecutándose en un Mac con 16 GB de RAM unificada.
+- **Educación e investigación lingüística**: experimentación con modelos multilingües en entornos controlados, comparando respuestas con y sin abliteration para estudiar sesgos.
+- **Pruebas de robustez y *red teaming***: generar respuestas a *prompts* adversarios para evaluar sistemas de moderación o filtros de seguridad en pipelines de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las evaluaciones del estudio se realizaron sobre el modelo fuente en bf16 y no sobre esta conversión a 4 bits.
+No se han publicado resultados de benchmarks en la información disponible. No se aportan cifras de MMLU, HumanEval, GSM8K ni de evaluaciones de seguridad para esta variante cuantizada. El modelo base Qwen2.5-7B-Instruct reporta aproximadamente 74,2 en MMLU, 84,8 en HumanEval y 91,6 en GSM8K (datos públicos del modelo original), pero no se confirma que la abliteration y la cuantización 4-bit preserven estos valores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica directamente; MLX usa memoria unificada en Apple Silicon. El repositorio ocupa 4,3 GB, por lo que se recomienda al menos 8 GB de memoria unificada para cargar los pesos y el contexto.
-- GPU recomendadas: chips Apple M1, M2, M3 o M4 con 8 GB o más de memoria unificada; se desconoce el rendimiento en GPU NVIDIA o AMD porque el formato MLX no es compatible con CUDA.
-- Cabe en GPU de consumo: sí, en Mac con memoria unificada suficiente; no en GPU NVIDIA de consumo sin reconversión previa a GGUF u otro formato.
-- Opciones de despliegue: mlx-lm (comando `mlx_lm.generate`), con posible integración en aplicaciones Python mediante la API de mlx-lm. No se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM/memoria unificada estimada**: ~4,3 GB para los pesos en 4-bit, más overhead de contexto y activaciones; se recomiendan al menos 8 GB de memoria unificada para contexto corto y 16 GB para contexto largo.
+- **GPU recomendadas**: Apple Silicon (M1, M2, M3, M4) con MLX; no está pensado para GPUs NVIDIA/AMD en su formato actual, aunque podría convertirse a GGUF para su uso con llama.cpp.
+- **¿Cabe en consumer GPU?**: sí, en cualquier Mac con 8 GB o más de memoria unificada; en GPUs dedicadas requeriría conversión de formato.
+- **Opciones de despliegue**: MLX (mlx-lm), potencialmente convertible a GGUF para llama.cpp/Ollama, pero no se proporcionan conversiones oficiales.
+- **Latencia y throughput**: no disponibles; dependerán del chip Apple concreto (M1 vs M4 Max) y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-7B-Instruct-MPOA-heretic-MLX-4bit | 7.615.616.512 | no disponible | 4-bit MLX | Apache 2.0 | Hugging Face, 0 descargas |
-| richardyoung/Qwen2.5-7B-Instruct-MPOA-heretic (fuente) | ~7.6B | no disponible | bf16 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct (original) | ~7.6B | no disponible | bf16 y otras | Apache 2.0 | Hugging Face, ampliamente usado |
+| richardyoung/Qwen2.5-7B-Instruct-MPOA-heretic-MLX-4bit | ~7,6 B | No disponible (base: 32K) | Apache 2.0 | MLX 4-bit | Variante abliterated, acceso restringido |
+| Qwen/Qwen2.5-7B-Instruct | ~7,6 B | 32K (ext. 131K) | Apache 2.0 | safetensors, GGUF | Modelo original alineado, benchmarks públicos |
+| mlx-community/Qwen2.5-7B-Instruct-4bit | ~7,6 B | 32K | Apache 2.0 | MLX 4-bit | Cuantización oficial en MLX, sin abliteration |
+| NousResearch/Hermes-2-Pro-Mistral-7B | ~7,2 B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa con menos rechazos, pero no abliterated |
 
-La comparación se limita a la cadena de derivación del propio modelo, ya que la información disponible no incluye datos de rendimiento ni de contexto que permitan contrastarlo con alternativas de otros autores.
+No se dispone de datos de rendimiento comparativo para la variante heretic; la comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- El comportamiento de rechazo ha sido eliminado: el modelo puede cumplir solicitudes dañinas o ilegales. La model card lo declara explícitamente para investigación en seguridad.
-- Riesgo de alucinación inherente a los modelos de 7B, sin datos específicos de esta variante.
-- La cuantización a 4 bits puede degradar la calidad respecto al modelo fuente en bf16; no se han publicado evaluaciones comparativas.
-- Sesgos conocidos: no documentados en la información disponible; se heredan los del modelo base Qwen2.5.
-- Idiomas soportados: no documentados en esta ficha.
-- Longitud de contexto efectiva: no documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso de un modelo sin rechazo en producción conlleva riesgos legales y éticos que el usuario debe evaluar.
-- Formato MLX: no es portable a CUDA sin reconversión; limita el despliegue a hardware Apple.
-- Repositorio sin descargas ni likes: no hay evidencia de validación comunitaria.
+- **Sesgos y contenido dañino**: la abliteration elimina parte de los mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido ofensivo, ilegal o peligroso. No se recomienda su uso en aplicaciones de cara al público sin filtros adicionales.
+- **Riesgo de alucinación**: inherente a los modelos de 7B; la cuantización 4-bit puede incrementar ligeramente la degradación en tareas de razonamiento complejo.
+- **Limitaciones de contexto e idioma**: no se confirma la longitud de contexto efectiva tras la cuantización; el multilingüismo puede verse afectado por la abliteration.
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero el acceso es restringido (gated) y el usuario debe aceptar las condiciones de Hugging Face. El uso de una variante abliterated puede contravenir políticas de plataformas o normativas locales.
+- **Caveat para producción**: la falta de benchmarks y de documentación sobre el proceso de abliteration hace arriesgado su despliegue en entornos críticos sin una evaluación exhaustiva previa.
+- **Compatibilidad**: al estar en formato MLX, no es directamente utilizable en ecosistemas NVIDIA o en servidores Linux sin GPU Apple; requiere conversión para otros frameworks.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/richardyoung/Qwen2.5-7B-Instruct-MPOA-heretic-MLX-4bit
-- Modelo fuente: https://huggingface.co/richardyoung/Qwen2.5-7B-Instruct-MPOA-heretic
-- Modelo original: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Librería MLX: https://github.com/ml-explore/mlx
-- mlx-lm: https://github.com/ml-explore/mlx-lm
+- [Hugging Face: richardyoung/Qwen2.5-7B-Instruct-MPOA-heretic-MLX-4bit](https://huggingface.co/richardyoung/Qwen2.5-7B-Instruct-MPOA-heretic-MLX-4bit)
+- [Modelo base: richardyoung/Qwen2.5-7B-Instruct-MPOA-heretic](https://huggingface.co/richardyoung/Qwen2.5-7B-Instruct-MPOA-heretic)
+- [Qwen2.5-7B-Instruct original](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct)
+- [Paper de referencia citado en los tags (arXiv:2611.17846)](https://arxiv.org/abs/2611.17846) — no verificado en la información disponible
+- [MLX framework](https://github.com/ml-explore/mlx)
+- [mlx-lm](https://github.com/ml-explore/mlx-examples/tree/main/llms)

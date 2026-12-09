@@ -2,79 +2,93 @@
 
 ## Resumen
 
-El modelo `NIRVLab/mt5-base-tr-en` es un checkpoint de traducción automática neuronal (NMT) de turco a inglés, desarrollado por NIRVLab como línea base oficial para la conferencia COLING 2027. Se trata de un ajuste fino (fine-tuning) del modelo multilingüe `google/mt5-base` sobre el subconjunto tr-en del dataset OPUS-100, que contiene 100.000 pares de frases. El modelo está diseñado específicamente para la tarea de traducción secuencial (sequence-to-sequence) entre estos dos idiomas.
+mT5-base-tr-en es un checkpoint de traduccion automatica neuronal especializado en el par turco-ingles (tr -> en), obtenido mediante ajuste fino del modelo `google/mt5-base` sobre el corpus OPUS-100. Lo desarrolla NIRVLab y se publica como baseline oficial para un trabajo aceptado en COLING 2027, lo que lo convierte en una referencia reproducible para comparaciones academicas en traduccion de baja/media disponibilidad de recursos.
 
-La relevancia de este modelo radica en su papel como punto de referencia (baseline) reproducible para la investigación en traducción automática, especialmente en el par de idiomas turco-inglés, que cuenta con menos recursos que otros pares más comunes. Al estar basado en mT5, hereda la arquitectura transformer encoder-decoder de T5 pero con un vocabulario multilingüe compartido que cubre 101 idiomas, lo que permite un entrenamiento eficiente con datos multilingües. El modelo tiene aproximadamente 580 millones de parámetros y fue seleccionado según la mejor puntuación BLEU en el conjunto de validación.
+El modelo parte de la arquitectura mT5, un transformer encoder-decoder de tipo sequence-to-sequence con 580 millones de parametros, preentrenado de forma multilingue sobre un corpus masivo y posteriormente ajustado de forma supervisada en aproximadamente 100.000 pares de frases turco-ingles. La seleccion del checkpoint final se realizo por mejor BLEU en validacion, un criterio habitual en pipelines de traduccion neuronal.
+
+Su relevancia actual es acotada pero clara: sirve como punto de partida honesto y bien documentado para experimentos de traduccion tr-en, especialmente en entornos academicos donde se necesita una linea base solida frente a la cual medir mejoras (modelos mas grandes, decodificacion restringida, tecnicas de aumento de datos o adaptacion de dominio). No es un modelo de proposito general ni un asistente conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (mT5-Base) |
-| Parametros totales | 580 millones (aprox.) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (mT5 base usa 512 tokens por defecto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | turco (tr), ingles (en) |
+| Arquitectura | Transformer encoder-decoder (mT5, sequence-to-sequence) |
+| Parametros totales | 580M (mT5-base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (mT5-base soporta secuencias de hasta 512 tokens de entrada/salida en su configuracion estandar) |
+| Tipos de cuantizacion | no disponible (pesos publicados en formato PyTorch; compatible con cuantizacion int8/4-bit via herramientas externas) |
+| Idiomas soportados | turco (tr) e ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 1.2 GB, probablemente safetensors o bin) |
+| Formato de pesos | PyTorch (pytorch_model.bin / safetensors segun repo); tamano del repo 5,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura mT5 (multilingual T5), que es una variante multilingüe del modelo T5 original. mT5 emplea un enfoque de texto a texto (text-to-text), donde todas las tareas se formulan como problemas de generación de secuencias. La arquitectura es un transformer encoder-decoder con aproximadamente 580 millones de parámetros en su variante base, entrenado originalmente sobre un corpus multilingüe masivo que cubre 101 idiomas, utilizando un vocabulario compartido basado en SentencePiece.
+El modelo emplea la arquitectura mT5, una variante multilingue de T5 basada en un transformer encoder-decoder con atencion completa, normalizacion de capas y embeddings de posicion relativos. La version base cuenta con 580 millones de parametros, 12 capas en encoder y 12 en decoder, con un vocabulario SentencePiece compartido de aproximadamente 250.000 tokens disenado para cubrir mas de 100 idiomas.
 
-Para este checkpoint específico, NIRVLab realizó un ajuste fino supervisado sobre el dataset OPUS-100, concretamente en el subconjunto de pares turco-inglés con 100.000 pares de frases. El proceso de entrenamiento utilizó la pérdida de entropía cruzada estándar para traducción y la selección del mejor checkpoint se realizó en función de la puntuación BLEU en el conjunto de validación. No se menciona el uso de técnicas adicionales como RLHF o DPO en la información disponible.
+El ajuste fino se realizo sobre OPUS-100, un corpus paralelo multilingue derivado de OPUS, en el par tr-en con aproximadamente 100.000 pares de frases. El entrenamiento es supervisado con el objetivo estandar de seq2seq (cross-entropy sobre tokens desplazados) y la seleccion del checkpoint final se hizo maximizando BLEU en el conjunto de validacion. No se documenta en la informacion disponible el uso de RLHF, DPO, decodificacion especulativa ni otras innovaciones tecnicas adicionales; se trata de un fine-tuning convencional orientado a producir una linea base reproducible.
 
 ## Capacidades
 
-- Traducción automática de turco a inglés (tr → en) con calidad de línea base.
-- Generación de texto condicionada: dado un texto en turco, produce su traducción al inglés.
-- Manejo de vocabulario multilingüe compartido gracias a la base mT5, aunque el ajuste fino se centra exclusivamente en el par tr-en.
-- Capacidad de procesamiento de secuencias de hasta 512 tokens (longitud de contexto heredada de mT5-Base).
-- No se han documentado capacidades adicionales como tool calling, agentes, razonamiento multi-paso o visión en la información proporcionada.
+- Traduccion automatica turco -> ingles de frases y parrafos cortos.
+- Generacion de texto condicionada a una secuencia de entrada (seq2seq generico).
+- Manejo de terminologia y estructuras morfologicas del turco (lengua aglutinante) gracias al preentrenamiento multilingue de mT5.
+- Soporte de tokenizacion SentencePiece multilingue, lo que facilita la transferencia desde otros idiomas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada en la practica al par tr-en tras el ajuste fino.
 
 ## Casos de uso
 
-- Traducción de documentos técnicos: el modelo puede traducir manuales, guías o documentación técnica del turco al inglés, aprovechando su entrenamiento en datos generales de OPUS-100.
-- Localización de software: integración en pipelines de localización para traducir cadenas de interfaz de usuario o mensajes de aplicación del turco al inglés.
-- Traducción de contenido web: uso como motor de traducción para sitios web que necesitan ofrecer versiones en inglés de contenido originalmente en turco.
-- Preprocesamiento de datos: traducción de datasets o corpus en turco al inglés para facilitar su uso en modelos monolingües o en pipelines de análisis multilingüe.
-- Evaluación comparativa: uso como baseline en investigaciones de traducción automática para comparar el rendimiento de modelos más complejos o con técnicas avanzadas.
-- Aplicaciones educativas: herramienta de apoyo para estudiantes de inglés que hablan turco, permitiendo traducir textos de práctica o ejercicios.
+- Linea base academica para investigacion en traduccion tr-en: util para comparar nuevas tecnicas (aumento de datos, adaptacion de dominio, decodificacion restringida) contra un punto de referencia publicado y reproducible.
+- Traduccion de documentacion tecnica turca a ingles en entornos internos: el modelo puede procesar parrafos cortos y servir como primer paso en un pipeline con revision humana, dado su ajuste especifico al par.
+- Preprocesamiento de corpus para NLP: traduccion de reseñas, articulos o notas turcas a ingles para alimentar modelos downstream que solo operan en ingles.
+- Prototipado rapido de sistemas de traduccion: al ser un modelo de 580M, se puede desplegar en una sola GPU consumer para validar arquitecturas de servicio antes de escalar a modelos mayores.
+- Localizacion de contenido web de bajo volumen: traduccion de paginas de producto, correos o formularios del turco al ingles con post-edicion ligera.
+- Evaluacion de metricas de traduccion: uso como sistema de referencia en experimentos que miden BLEU/chrF, ya que el checkpoint fue seleccionado precisamente por BLEU de validacion.
+- Generacion de pares paralelos sinteticos: traduccion masiva de texto turco monolingue para crear datos de entrenamiento adicionales en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el uso de métricas BLEU y chrF para la selección del modelo, pero no se proporcionan valores numéricos concretos. El modelo fue seleccionado por su mejor puntuación BLEU en el conjunto de validación de OPUS-100, pero no se especifican los resultados obtenidos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona BLEU y chrF como metricas de evaluacion y que el checkpoint se selecciono por mejor BLEU de validacion, pero no se proporcionan valores numericos concretos ni comparaciones con otros sistemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 580M parámetros, se estima un consumo de aproximadamente 2-3 GB en precisión FP16, y alrededor de 1-1.5 GB en cuantización INT8.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo en FP16. Tarjetas como NVIDIA GTX 1660, RTX 2060 o superiores son suficientes. Para mayor velocidad, se recomienda RTX 3090 o A100.
-- Compatibilidad con GPU de consumo: sí, el modelo cabe en GPUs de consumo medio como la RTX 3060 (12 GB) o RTX 4070.
-- Opciones de despliegue: al ser un modelo de Hugging Face, se puede desplegar con transformers, vLLM, TGI, o convertirse a GGUF para su uso con llama.cpp u Ollama.
-- Latencia y throughput: no disponible en la información proporcionada, pero para un modelo de 580M parámetros en una GPU moderna se espera una latencia de decenas de milisegundos por secuencia.
+- VRAM estimada para inferencia en fp32: aproximadamente 2,3 GB solo para pesos (580M parametros), mas memoria para activaciones y cache de atencion; en la practica se recomienda al menos 4-6 GB.
+- VRAM estimada en fp16/bf16: alrededor de 1,2 GB para pesos; 3-4 GB totales recomendados.
+- VRAM estimada en cuantizacion 8-bit: aproximadamente 0,6 GB para pesos; 2-3 GB totales.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060 12 GB, RTX 4060, RTX 4090); para lotes grandes o servicio concurrente se recomienda A10, L4, A100 o H100.
+- Cabe holgadamente en GPU consumer, incluidas GTX 1660 6 GB o superiores.
+- Opciones de despliegue: PyTorch nativo con `transformers`, vLLM (soporte seq2seq limitado, verificar version), TGI, y conversion a GGUF para llama.cpp/Ollama aunque con soporte variable para mT5.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; para un modelo de 580M en una GPU moderna se espera un throughput alto en modo batch, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NIRVLab/mt5-base-tr-en | 580M | 512 | tr, en | no disponible | Baseline específico para tr-en |
-| Helsinki-NLP/opus-mt-tr-en | ~300M | 512 | tr, en | CC-BY-4.0 | Modelo transformer clásico para tr-en |
-| facebook/nllb-200-distilled-600M | 600M | 512 | 200+ | CC-BY-NC-4.0 | Modelo multilingüe de Meta, incluye tr-en |
+| mT5-base-tr-en (NIRVLab) | 580M | no disponible | tr, en | no disponible | Hugging Face |
+| google/mt5-base (base sin ajustar) | 580M | 512 tokens | >100 idiomas | Apache 2.0 | Hugging Face |
+| Helsinki-NLP/opus-mt-tc-big-tr-en | no disponible | no disponible | tr, en | CC-BY 4.0 (segun modelo) | Hugging Face |
+| facebook/nllb-200-distilled-600M | 600M | 1024 tokens | 200 idiomas | CC-BY-NC 4.0 | Hugging Face |
 
-El modelo de NIRVLab se diferencia por estar basado en mT5, lo que le permite aprovechar el vocabulario multilingüe compartido, mientras que los modelos de Helsinki-NLP son transformers más simples entrenados específicamente para el par tr-en. NLLB-200 ofrece cobertura multilingüe más amplia pero con licencia no comercial.
+La comparativa se limita a datos publicos generales de cada modelo; no se dispone de resultados de benchmarks del checkpoint de NIRVLab para establecer comparaciones de calidad cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser un modelo entrenado en datos generales de OPUS-100, puede heredar sesgos presentes en el corpus, como desequilibrios de dominio o registro.
-- Riesgo de alucinación: como cualquier modelo de traducción neuronal, puede generar traducciones inventadas o incorrectas, especialmente en frases ambiguas o con terminología especializada.
-- Limitaciones de contexto: la longitud máxima de secuencia está limitada a 512 tokens, lo que impide traducir documentos largos de una sola vez.
-- Restricciones de licencia: la licencia no está disponible, por lo que se recomienda contactar con los autores antes de usar el modelo en producción comercial.
-- Rendimiento limitado: al ser un baseline, su calidad de traducción puede ser inferior a modelos más grandes o específicamente optimizados.
+- No se especifica licencia en la informacion disponible, lo que impide confirmar si el uso comercial esta permitido; debe consultarse con el autor antes de usarlo en produccion.
+- El modelo esta ajustado exclusivamente para tr -> en; no se ha validado su rendimiento en la direccion inversa ni en otros pares.
+- Riesgo de alucinacion y de traducciones fluidas pero semanticamente incorrectas, especialmente en frases largas, terminologia especializada o dominios alejados de OPUS-100.
+- El corpus de ajuste (100.000 pares) es relativamente pequeno, lo que puede limitar la cobertura de dominios tecnicos, legales o cientificos.
+- No se documentan evaluaciones de sesgo; al heredar el preentrenamiento de mT5, puede reproducir sesgos presentes en los datos web multilingues.
+- La longitud de contexto efectiva no esta documentada en la model card; mT5-base maneja secuencias de hasta 512 tokens, lo que restringe la traduccion de documentos largos sin segmentacion.
+- Modelo de investigacion con 27 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion independiente.
+- No soporta tool calling ni flujos de agente; no debe emplearse como asistente conversacional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NIRVLab/mt5-base-tr-en
-- Modelo base mT5: https://huggingface.co/google/mt5-base
-- Documentación de mT5 en Transformers: https://huggingface.co/docs/transformers/model_doc/mt5
+- Modelo en Hugging Face: https://huggingface.co/NIRVLab/mt5-base-tr-en
+- Modelo base: https://huggingface.co/google/mt5-base
 - Dataset OPUS-100: https://huggingface.co/datasets/Helsinki-NLP/opus-100
+- Paper de mT5: https://arxiv.org/abs/2010.11934
+- Paper de OPUS-100: https://arxiv.org/abs/2004.11867
+- Repositorio OPUS: https://opus.nlpl.eu/

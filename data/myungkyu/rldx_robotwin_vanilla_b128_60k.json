@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Myungkyu/rldx2_rldx_robotwin_vanilla_b128_60k · Hugging Face",
-      "url": "https://huggingface.co/Myungkyu/rldx2_rldx_robotwin_vanilla_b128_60k",
-      "snippet": "Vanilla baseline for the RLDX-2 project: RoboTwin 2.0 leaderboard co-train setting (50 tasks x 50 demo_clean episodes, Aloha-AgileX, official LeRobot export ..."
-    },
-    {
-      "title": "Myungkyu/rldx2_rldximg_robotwin_b128_60k · Hugging Face",
-      "url": "https://huggingface.co/Myungkyu/rldx2_rldximg_robotwin_b128_60k",
-      "snippet": "Vanilla baseline for the RLDX-2 project: RoboTwin 2.0 leaderboard co-train setting (50 tasks x 50 demo_clean episodes, Aloha-AgileX, official LeRobot export ..."
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "gerlanss",
   "url": "https://huggingface.co/gerlanss/Qwen4-35B-A3B-ExpertsFirst-IQ2-Mixed-GGUF",
   "created_at": "2026-12-05T16:46:54.000Z",
-  "updated_at": "2026-12-08T02:17:49.000Z",
+  "updated_at": "2026-12-09T05:19:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1227,
+  "downloads_30d": 1255,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",

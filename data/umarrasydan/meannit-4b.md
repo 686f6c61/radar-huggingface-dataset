@@ -2,115 +2,122 @@
 
 ## Resumen
 
-Meannit 4B es un modelo de lenguaje de 4.205.751.296 parámetros (~4,2 B) desarrollado por umarrasydan, un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3.5-4B de Alibaba Cloud. Su propósito es muy concreto: pulir transcripciones de reuniones, generar resúmenes estructurados en JSON y producir guiones de briefing hablados, todo ello de forma offline y en el propio dispositivo (on-device) dentro de la aplicación Meannit, un grabador de reuniones para macOS.
+Meannit 4B es un modelo de lenguaje de 4.205.751.296 parámetros (aproximadamente 4,2 mil millones) obtenido por ajuste fino supervisado del modelo base Qwen/Qwen3.5-4B de Alibaba Cloud. Lo desarrolla umarrasydan para Meannit, una aplicación de grabación y resumen de reuniones para macOS. El modelo está especializado en tres tareas concretas: pulido de transcripciones de reuniones, generación de resúmenes estructurados en JSON y redacción de guiones de briefing hablado, además del pulido de texto dictado, todo ello en modo offline sobre la GPU del Mac mediante llama.cpp.
 
-El modelo se distribuye exclusivamente en formato GGUF (cuantización Q8_0) y está pensado para ejecutarse a través de llama.cpp sobre la GPU del Mac, con un contexto de 65.536 tokens y cuantización Q8_0 de la caché KV. No es un modelo de propósito general: es una especialización vertical para el dominio de actas y transcripciones, entrenada en modo no-thinking (sin etiquetas think activas) para priorizar la salida estructurada y la fidelidad al texto original.
+La relevancia del modelo reside en su enfoque de despliegue en el dispositivo: se distribuye únicamente como GGUF en cuantización Q8_0 (4.482.403.200 bytes, 426 tensores, 32 bloques, solo texto) y está diseñado para ejecutarse con una ventana de contexto de 65.536 tokens, Flash Attention y caché KV cuantizada en Q8_0, con un consumo medido de 6,34 GB de RAM residente activa sobre una transcripción real de 33.790 tokens en Apple Silicon. Es, por tanto, una alternativa local y de baja memoria a los modelos frontera en la nube para tareas de actas y notas de voz.
 
-Su relevancia actual radica en que demuestra que un ajuste fino pequeño y bien dirigido (658 ejemplos verificados, LoRA de rango 32) puede eliminar errores estructurales que el modelo base comete sistemáticamente en tareas de resumen de reuniones, manteniendo el rendimiento de inferencia prácticamente idéntico al base y un consumo de memoria de 6,21 GB en Apple Silicon.
+El ajuste se realizó con LoRA sobre 1.856 ejemplos verificados de pesos abiertos, con mezcla multilingüe (inglés, malayo y manglish, indonesio y chino) y sin solapamiento con los conjuntos de evaluación reservados. La licencia es propia (Meannit Model License 1.0), con uso personal y comercial gratuito pero con obligación de atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B), ajuste fino con LoRA y posterior fusión de pesos |
-| Parametros totales | 4.205.751.296 (~4,2 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 65.536 tokens (configuración de ejecución en Meannit) |
-| Tipos de cuantizacion | Q8_0 (único archivo publicado: `meannit-4b-v1-q8_0.gguf`); caché KV en Q8_0 |
-| Idiomas soportados | No declarados oficialmente; el conjunto de entrenamiento incluye 544 ejemplos en inglés, 74 en malayo, 22 en indonesio y 18 en chino |
-| Licencia | Meannit Model License, Version 1.0 (licencia `other`, con atribución obligatoria) |
-| Formato de pesos | GGUF (32 bloques, 426 tensores, solo texto) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3.5-4B); detalles internos de la arquitectura base no disponibles en la informacion proporcionada |
+| Parametros totales | 4.205.751.296 (aproximadamente 4,2 mil millones) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 65.536 tokens (configuracion de ejecucion en Meannit) |
+| Tipos de cuantizacion | Q8_0 (unica cuantizacion publicada en el repositorio) |
+| Idiomas soportados | Entrenado con datos en ingles (1.352 ejemplos), malayo y manglish (234), indonesio (172) y chino (98); lista oficial de idiomas no disponible |
+| Licencia | Meannit Model License, Version 1.0 (license_name: meannit-model-license-1.0) |
+| Formato de pesos | GGUF (meannit-4b-v2-q8_0.gguf y meannit-4b-v1-q8_0.gguf); el adaptador LoRA se fusiono en safetensors bfloat16 antes de la conversion |
+| Modelo base | Qwen/Qwen3.5-4B (Alibaba Cloud, Apache License 2.0) |
+| Tamano del repositorio | 9,0 GB |
+| Libreria | gguf |
+| Descargas | 587 |
+| Fecha de creacion | 2026-11-22 |
+| Ultima actualizacion | 2026-12-09 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer de ~4,2 B de parámetros, y se ajusta mediante LoRA con rango 32, alpha 32 y 3 épocas en precisión bfloat16. El conjunto de entrenamiento consta de 658 ejemplos verificados de resumen y pulido de transcripciones, generados con modelos maestros de pesos abiertos (open-weight teachers), y se entrena en modo no-thinking (`enable_thinking=False`). Posteriormente, los pesos LoRA se fusionan en el modelo base de texto y el checkpoint resultante se convierte a GGUF Q8_0 con `convert_hf_to_gguf.py` de llama.cpp en el commit `d81235049384534c167caea52b85a694f6103d14`, usando las opciones `--no-nextn --outtype q8_0 --model-name "Meannit 4B"`, lo que produce 426 tensores en 32 bloques y descarta las cabezas no textuales.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer decoder-only de aproximadamente 4,2 mil millones de parámetros. Sobre esa base se aplicó un ajuste fino supervisado con LoRA de rango 64 y alpha 128, tasa de aprendizaje 1,2e-4, 0,86 épocas (paso 200) y un peso de pérdida de diferencias de pulido de 2,2, todo en bfloat16 puro. El conjunto de entrenamiento consta de 1.856 ejemplos verificados de pesos abiertos: 1.352 en inglés, 234 en malayo y manglish, 172 en indonesio y 98 en chino; por tarea, 858 ejemplos de resúmenes con razonamiento, 79 de resúmenes directos y 919 de pulido de transcripciones. No hay solapamiento con las suites de evaluación reservadas.
 
-La innovación técnica no reside en la arquitectura, sino en el pipeline de inferencia con el que se explota el modelo: prompts con el marcado de chat de Qwen3.5 y las etiquetas think cerradas, pulido de transcripciones en fragmentos de 1.200 tokens con 2 líneas previas de contexto de solo lectura, una gramática GBNF dispersa que fija los turnos medidos de 40 o más caracteres y permite omitir turnos de relleno cortos, y reintentos con semilla de muestreo variable cuando un fragmento no supera la validación. La decodificación es greedy con un tope de salida de 8.192 tokens y Flash Attention activado.
+Tras el entrenamiento, el adaptador LoRA se fusionó en safetensors bfloat16 y se convirtió directamente a GGUF Q8_0 con llama.cpp (commit d81235049384534c167caea52b85a694f6103d14). La innovación técnica principal no está en la arquitectura sino en el pipeline de inferencia: Meannit emplea una gramática GBNF dispersa que bloquea los turnos de 40 o más caracteres y permite descartar turnos de relleno cortos, junto con dos modos de resumen (Medium, con un presupuesto de razonamiento de 1.024 tokens mediante etiquetas think, y Off, con salida JSON directa). El pulido de transcripciones se ejecuta sin razonamiento en fragmentos de 1.200 tokens con dos líneas previas de contexto de solo lectura.
 
 ## Capacidades
 
-- Pulido de transcripciones de reuniones: corrección de disfluencias, muletillas y errores de reconocimiento de voz preservando el contenido sustantivo.
-- Generación de resúmenes estructurados en JSON con secciones, referencias a diapositivas y marcas de tiempo.
-- Generación de guiones de briefing hablados a partir de las actas.
-- Salida estructurada controlada mediante gramáticas GBNF (formato garantizado en el pipeline de Meannit).
-- Procesamiento de conversaciones multi-turno y transcripciones largas (hasta 41.409 tokens en las evaluaciones de reuniones completas).
-- Capacidad multilingüe limitada: inglés como idioma principal, con soporte observado en malayo, indonesio y chino.
-- Funcionamiento offline y on-device, sin dependencia de servicios en la nube.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generación de resúmenes de reuniones en JSON estructurado, tanto en modo directo como con razonamiento previo (etiquetas think con presupuesto configurable).
+- Pulido de transcripciones de voz: corrección de puntuación, muletillas y formato, con control de gramática GBNF para preservar turnos largos.
+- Generación de guiones de briefing hablado a partir de transcripciones.
+- Pulido de texto dictado en local.
+- Soporte multilingüe limitado a los idiomas del entrenamiento: inglés, malayo, manglish, indonesio y chino.
+- Ejecución offline en el dispositivo mediante llama.cpp, sin dependencia de servicios en la nube.
+- Manejo de transcripciones largas: ventana de 65.536 tokens y procesamiento por fragmentos en el caso del pulido.
+- Salida estructurada fiable gracias a la gramática GBNF y al parser propio de Meannit.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Resumen automático de actas de reuniones: el modelo transforma transcripciones completas en resúmenes estructurados en JSON, con un contexto de 65.536 tokens que permite procesar reuniones de más de 40.000 tokens en una sola pasada, como demuestran las evaluaciones sobre 28 reuniones completas.
-- Pulido de transcripciones en producción: integrado en un pipeline por fragmentos de 1.200 tokens con gramática GBNF, corrige disfluencias y errores de ASR manteniendo intactos los turnos medidos de 40 o más caracteres, lo que lo hace apto para generar actas legibles de forma automática.
-- Grabador de reuniones para Mac: es el caso de uso nativo de Meannit, que lo ejecuta sobre la GPU del Mac vía llama.cpp con 6,21 GB de RAM residente, sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Generación de briefings hablados: a partir del resumen estructurado, produce guiones de briefing que la aplicación puede leer en voz alta, útil para preparar el seguimiento de reuniones.
-- Reuniones multilingües: con ejemplos de entrenamiento en malayo, indonesio y chino, puede emplearse en equipos con presencia de esos idiomas, aunque el inglés domina el conjunto de entrenamiento.
-- Despliegue en dispositivos con recursos limitados: al ser un GGUF Q8_0 de 4,5 GB, cabe en portátiles Apple Silicon y permite inferencia local a 130 tok/s de decodificación y 4.935 tok/s de prefill en un Apple M5 Ultra.
-- Procesamiento por lotes de archivos de audio transcritos: el pipeline de pulido multi-fragmento con reintentos y validación permite procesar lotes de transcripciones de forma desatendida.
+- Actas automáticas de reuniones en macOS: la aplicación graba, transcribe y pasa la transcripción al modelo, que genera un resumen JSON estructurado con 65.536 tokens de contexto, suficiente para reuniones de hasta 41.409 tokens verificadas en las pruebas de calidad.
+- Pulido de transcripciones en tiempo real o diferido: el modelo corrige puntuación y elimina muletillas en fragmentos de 1.200 tokens con dos líneas de contexto previo, lo que permite procesar reuniones largas de forma incremental con una tasa de error de palabra media de 0,0589 en el conjunto de evaluación de pulido.
+- Notas de voz y dictado: pulido de texto dictado offline en el propio Mac, sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad.
+- Briefings hablados: generación de guiones de resumen para lectura o síntesis de voz a partir de la transcripción de una reunión, útil para preparar el día o resumir una sesión anterior.
+- Despliegue en portátiles de 8 GB o más de memoria unificada: con 6,34 GB de RAM residente activa sobre una transcripción real de 33.790 tokens, el modelo cabe en equipos Apple Silicon de gama de entrada, lo que permite integrarlo en aplicaciones de escritorio sin GPU dedicada.
+- Procesamiento por lotes de reuniones archivadas: al ser offline y con velocidad de 4.131 tok/s de prefill y 115,9 tok/s de decodificación en un Apple M5 Ultra, puede reprocesar lotes de transcripciones históricas para generar resúmenes o pulir textos de forma masiva.
+- Integración en productos de terceros: la licencia permite uso comercial en aplicaciones y servicios siempre que se atribuya a Meannit, por lo que sirve como motor local de resumen para herramientas de productividad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparando Meannit 4B (Q8_0) con el base Qwen3.5-4B (Q8_0 o Q6_K según la métrica) a través del pipeline real de Meannit en Rust, con thinking desactivado:
+Resultados publicados por el autor para la versión v2 en Q8_0, evaluados con el pipeline real de Rust, gramática GBNF y parser de Meannit:
 
-| Métrica | Base Qwen3.5-4B | Meannit 4B (Q8_0) |
-|---|---:|---:|
-| Errores estructurales de resumen en 75 reuniones | 126 | 0 |
-| Etiquetas de hablante desnudas en 75 reuniones estructurales | 121 | 0 |
-| Fugas de idioma o malayo vs indonesio en 75 reuniones | 5 | 0 |
-| Errores estructurales de resumen de calidad en 28 reuniones completas | 101 (Q6_K) | 3 |
-| Referencias inválidas a diapositivas o marcas en 28 reuniones | 35 (Q6_K) | 0 |
-| Rechazos de pulido multi-fragmento en 40 fragmentos (pre-GBNF) | 20,0 % (8 de 40) | 7,5 % (3 de 40) |
-| Transcripciones de pulido sin rechazos en 12 archivos (pre-GBNF) | 6 de 12 | 9 de 12 |
-| Tasa de edición en transcripción limpia | 0,0 % | 0,0 % |
-| Profundidad de limpieza de habla ruidosa, WER Rev16 | 2,27 % | 4,54 % |
-| RAM residente con contexto de 65.536 en Apple M5 Ultra (KV Q8_0) | 6,21 GB | 6,21 GB |
-| Velocidad de prefill en Apple M5 Ultra | 4.935 tok/s | 4.934 tok/s |
-| Velocidad de decodificación en Apple M5 Ultra | 129,8 tok/s | 130,5 tok/s |
+| Metrica | Resultado |
+|---|---|
+| Suite estructural (225 comprobaciones) | 225/225 (100 %), 223 al primer intento |
+| Resúmenes rápidos estructurales (75 reuniones) | 75/75 analizados, 0 defectos |
+| Resúmenes con razonamiento (b=1024, 75 reuniones) | 75/75 al primer intento, 4 avisos de formato de marca temporal, 0 otros defectos |
+| Pulido GBNF estructural (75 casos) | 0/75 rechazos, 0 segmentos retenidos, WER medio 0,0173 |
+| Resumen de calidad (b=1024, 28 reuniones completas) | 28/28 al primer intento, 5 avisos de marca temporal, 0 etiquetas desnudas, 0 idioma incorrecto |
+| Pulido GBNF de calidad (12 transcripciones, 40 fragmentos) | 0/40 rechazos (12/12 sin rechazos), 0 segmentos retenidos, WER medio 0,0589 |
+| Tasa de edición en transcripción limpia (qp_12) | 0,0 % |
+| RAM activa a 65.536 de contexto (KV Q8_0, transcripción real de 33.790 tokens) | 6,34 GB (5,9 GiB) |
+| Velocidad en Apple M5 Ultra (transcripción real de 33.790 tokens) | 4.131 tok/s de prefill, 115,9 tok/s de decodificación |
 
-El mayor WER en habla ruidosa se explica, según el autor, por la eliminación real de disfluencias: el base Q8_0 recurrió al texto en bruto en el 20,0 % de los fragmentos y realizó un 1,13 % de ediciones sustantivas frente al 3,29 % de Meannit 4B. Como referencia externa, Opus 5.5 low midió 5,06 % de WER Rev16 en el mismo conjunto.
+Comparación ciega por pares frente a modelos frontera en la nube, con dos jueces independientes y atribución eliminada:
 
-Juicio ciego por pares con un juez Opus 5.5 sobre salidas Markdown sin atribución, en orden A/B y B/A:
+| Enfrentamiento | Tarea | Juez | Victorias | Empates | Derrotas | Victoria o empate |
+|---|---|---|---:|---:|---:|---:|
+| Meannit 4B v2 (b=1024) vs Claude Opus 5.5 medium | Resumen, 28 reuniones | GPT-6.2 Sol high | 3 | 2 | 23 | 17,9 % |
+| Meannit 4B v2 (b=1024) vs Claude Opus 5.5 medium | Resumen, 28 reuniones | Gemini 4 Neon high | 0 | 2 | 26 | 7,1 % |
+| Meannit 4B v2 (GBNF dispersa) vs Claude Opus 5.5 low | Pulido, 12 transcripciones | GPT-6.2 Sol high | 3 | 1 | 8 | 33,3 % |
+| Meannit 4B v2 (GBNF dispersa) vs Claude Opus 5.5 low | Pulido, 12 transcripciones | Gemini 4 Neon high | 1 | 2 | 9 | 25,0 % |
 
-| Enfrentamiento | Tarea | Victorias | Empates | Derrotas | Victoria o empate |
-|---|---|---:|---:|---:|---:|
-| Meannit 4B (Q8_0) vs base Qwen3.5-4B (Q6_K) | Resumen, 28 reuniones | 19 | 2 | 7 | 75,0 % |
-| Meannit 4B (Q8_0) vs Gemma 4 E4B-SFT (Q4_0) | Resumen, 28 reuniones | 18 | 0 | 10 | 64,3 % |
-| Meannit 4B (Q8_0) vs Gemma 4 E4B-SFT (Q4_0) | Pulido, 12 transcripciones | 7 | 3 | 2 | 83,3 % |
-
-Frente al base Qwen3.5-4B, ganó 7 de 8 audiencias de MeetingBank, 6 de 7 reuniones multipartitas AMI y ganó o empató 8 de 12 reuniones cortas personalizadas y multilingües. Frente a Gemma 4 E4B-SFT, ganó las 15 reuniones de MeetingBank y AMI. En el host M5 Ultra, los resúmenes de calidad promediaron 26,3 s y el pulido multi-fragmento 23,2 s.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: 6,21 GB residentes en Apple Silicon con contexto de 65.536 y caché KV en Q8_0; el archivo GGUF ocupa 4.482.403.168 bytes (4,5 GB).
-- GPU recomendadas: Apple Silicon (medido en Apple M5 Ultra); ejecución vía llama.cpp sobre la GPU del Mac. Para GPU discretas no hay datos publicados.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 8 GB de memoria unificada; la verificación en un Mac de 16 GB durante una videollamada en vivo queda pendiente según el autor.
-- Opciones de despliegue: llama.cpp (API C, vía la que lo ejecuta Meannit); el formato GGUF permite también su uso en herramientas compatibles con llama.cpp, aunque no se documentan integraciones con vLLM, TGI u Ollama.
-- Latencia y throughput: en Apple M5 Ultra, 4.934 tok/s de prefill y 130,5 tok/s de decodificación; resúmenes de calidad de 26,3 s de media y pulido multi-fragmento de 23,2 s de media.
+- VRAM/RAM estimada: 6,34 GB de RAM residente activa con contexto de 65.536 tokens y caché KV en Q8_0, medida sobre una transcripción real de 33.790 tokens en Apple Silicon. El archivo GGUF Q8_0 ocupa 4.482.403.200 bytes, por lo que el peso de los parámetros ronda los 4,5 GB.
+- Memoria mínima recomendada: Macs con 8 GB o más de memoria unificada, según el autor.
+- GPU recomendadas: Apple Silicon (medido en Apple M5 Ultra); no se documentan requisitos para GPU NVIDIA o AMD en la información disponible.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon de gama de entrada; no hay datos sobre GPUs de consumo discretas (RTX 4090, etc.).
+- Opciones de despliegue: llama.cpp (API C) con Flash Attention y caché KV Q8_0; el repositorio está etiquetado como compatible con endpoints. No se documentan otras opciones como vLLM, Ollama o TGI.
+- Latencia y throughput: 4.131 tok/s de prefill y 115,9 tok/s de decodificación en Apple M5 Ultra con una transcripción real de 33.790 tokens. Límite de salida configurado en 8.192 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato y cuantizacion | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Meannit 4B | ~4,2 B | 65.536 | 19 victorias, 2 empates, 7 derrotas en resumen frente al base; 18-0-10 frente a Gemma 4 E4B-SFT | Meannit Model License 1.0 (atribución obligatoria) | GGUF Q8_0 en Hugging Face |
-| Qwen/Qwen3.5-4B (base) | ~4,2 B | No disponible | Referencia base: 126 errores estructurales en 75 reuniones frente a 0 de Meannit | No disponible en la información | Hugging Face |
-| Gemma 4 E4B-SFT | No disponible | No disponible | Pierde 18-0-10 en resumen y 7-3-2 en pulido frente a Meannit 4B | No disponible en la información | No disponible en la información |
-| Opus 5.5 (nube) | No disponible | No disponible | Meannit ganó 1 de 28 resúmenes completos (3,6 %) y empató 2 de 12 transcripciones frente a Neon low | No disponible en la información | Servicio en la nube |
+| Meannit 4B v2 | 4,2 mil millones | 65.536 tokens | GGUF Q8_0 | Meannit Model License 1.0 (atribucion) | Resumen de reuniones y pulido de transcripciones en local |
+| Qwen/Qwen3.5-4B (modelo base) | 4,2 mil millones | No disponible en la informacion proporcionada | Pesos originales del autor | Apache 2.0 | Modelo generalista multilingue |
+| Claude Opus 5.5 medium/low | No disponible | No disponible | API en la nube | Propietaria | Modelo frontera en la nube, usado como referencia de calidad |
+
+En la comparación ciega por pares, Meannit 4B v2 obtiene entre un 7,1 % y un 17,9 % de victorias o empates frente a Claude Opus 5.5 medium en resumen de 28 reuniones, y entre un 25,0 % y un 33,3 % frente a Claude Opus 5.5 low en pulido de 12 transcripciones, según el juez. No se dispone de comparaciones con otros modelos locales del mismo tamaño en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un sustituto de modelos frontera en la nube para audiencias largas y multipartitas: en juicio ciego dual frente a Opus 5.5 medium y Neon medium, ganó 1 de 28 resúmenes completos (3,6 %) y empató 2 de 12 transcripciones de pulido frente a Neon low (16,7 %).
-- Aritmética relativa de días de la semana en calendario con el modo thinking desactivado: es una de las lagunas reconocidas por el autor.
-- Separación de roles de hablante en transcripciones densas multipartitas: otra de las limitaciones declaradas.
-- Riesgo de alucinación no cuantificado de forma independiente; el autor solo reporta métricas de estructura y fidelidad en su propio pipeline.
-- Idiomas: el conjunto de entrenamiento es mayoritariamente inglés (544 de 658 ejemplos), por lo que el rendimiento fuera de inglés, malayo, indonesio y chino no está garantizado.
-- Licencia: el uso personal y comercial es gratuito, pero usar el modelo en una aplicación, producto o servicio, o distribuir un modelo derivado, exige atribución clara a Meannit con enlaces a meannit.com y al repositorio; conviene revisar `LICENSE` y `NOTICE` antes de producción.
-- Memoria medida en Apple M5 Ultra; la verificación en un Mac de 16 GB durante una videollamada en vivo está pendiente según el autor.
-- Solo se publica una cuantización Q8_0; no hay variantes Q4, Q6 u otras que permitan reducir el consumo de memoria en equipos más ajustados.
+- En transcripciones largas con múltiples hablantes, la atribución de roles y el formato de las marcas temporales son más débiles que en modelos locales o en la nube de mayor tamaño; se documentan avisos de formato de marca temporal en las suites de evaluación.
+- El modelo está diseñado como una capa rápida y de baja memoria para Macs de 8 GB o más, no como sustituto de modelos frontera en la nube para audiencias densas con muchos hablantes.
+- Las métricas de memoria se midieron en un Apple M5 Ultra; la verificación en un MacBook físico de 16 GB durante una videollamada activa es un proceso separado no incluido en esas cifras.
+- Riesgo de alucinación: no cuantificado en la información disponible; el uso de salida JSON estructurada y gramática GBNF reduce el riesgo de formato, no el de contenido.
+- Idiomas: el entrenamiento cubre inglés, malayo, manglish, indonesio y chino; no se garantiza un comportamiento correcto fuera de esos idiomas.
+- Licencia: el uso personal y comercial es gratuito, pero integrar el modelo en una aplicación, producto o servicio, o distribuir un modelo derivado, exige atribución clara a Meannit con enlaces a meannit.com y al repositorio.
+- Solo se publica la cuantización Q8_0; no hay versiones Q4 o Q5 para equipos con menos memoria.
+- No se documentan capacidades de tool calling, agentes ni visión, por lo que no debe asumirse su disponibilidad en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/umarrasydan/meannit-4b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio en Hugging Face: https://huggingface.co/umarrasydan/meannit-4b
+- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
 - Sitio de Meannit: https://meannit.com
-- Licencia del modelo: https://huggingface.co/umarrasydan/meannit-4b/blob/main/LICENSE
-- Aviso de atribución: https://huggingface.co/umarrasydan/meannit-4b/blob/main/NOTICE
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Licencia del modelo: LICENSE (incluida en el repositorio)
+- Aviso de atribución: NOTICE (incluido en el repositorio)
+- Licencia del modelo base: LICENSE-qwen3.5.txt (incluida en el repositorio)

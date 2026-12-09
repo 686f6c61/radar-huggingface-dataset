@@ -2,104 +2,94 @@
 
 ## Resumen
 
-ner-wikiann-es es un modelo de reconocimiento de entidades nombradas (NER) para castellano, obtenido mediante fine-tuning del checkpoint dccuchile/bert-base-spanish-wwm-cased sobre un conjunto de datos que el autor no especifica en la model card (el nombre sugiere WikiANN, pero no se confirma). Lo publica el usuario paulaliyong en Hugging Face y esta pensado para la tarea de token-classification dentro del ecosistema Transformers.
+ner-wikiann-es es un modelo de reconocimiento de entidades nombradas (NER) para castellano, publicado por el usuario paulaliyong en Hugging Face. Se trata de un fine-tuning del modelo BERT base en castellano de la Universidad de Chile (dccuchile/bert-base-spanish-wwm-cased), entrenado con la librería Transformers y generado automáticamente mediante el Trainer. El modelo resuelve la tarea de token classification, es decir, la asignación de etiquetas BIO a cada token de un texto para identificar entidades como personas, organizaciones o localizaciones.
 
-Tecnicamente es un encoder BERT base en variante whole-word-masking con casing, adaptado al castellano por el equipo de dccuchile, con 109.265.671 parametros y un repositorio de 0,4 GB en formato safetensors. El fine-tuning se realizo durante 3 epocas con AdamW fused, learning rate 5e-05, batch de 32 y scheduler lineal, alcanzando una perdida de validacion de 0,1985.
+El nombre del modelo sugiere que el entrenamiento se realizó sobre el corpus WikiANN en castellano, un conjunto de datos multilingüe de entidades nombradas derivado de Wikipedia. Sin embargo, la model card no confirma explícitamente el dataset utilizado ni las etiquetas del esquema, y declara que la información sobre datos de entrenamiento y usos previstos "necesita más información".
 
-Su relevancia es limitada: no declara licencia, idiomas, dataset de entrenamiento ni resultados de benchmarks, y no tiene descargas ni likes en el momento de la consulta. Es util como punto de partida para pipelines de extraccion de entidades en castellano, pero requiere validacion propia antes de llevarlo a produccion.
+Se trata de un modelo de 109.265.671 parámetros (aproximadamente 109 millones), con arquitectura BERT base y pesos en formato safetensors. Su relevancia es limitada: cuenta con 29 descargas, 0 likes, no declara licencia y no publica resultados de benchmarks. Es un artefacto de fine-tuning de bajo perfil, útil únicamente como referencia o experimento, no como modelo de producción sin una evaluación previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (base, whole-word-masking, cased) |
+| Arquitectura | BERT base (transformer encoder bidireccional) |
 | Parametros totales | 109.265.671 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (el modelo base BERT admite hasta 512 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en el repo; no se documentan variantes GGUF u ONNX) |
-| Idiomas soportados | no disponible (el modelo base es de castellano) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base BERT admite hasta 512 tokens, dato no declarado en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el modelo base es de castellano; la model card no lo declara) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tarea | token-classification (NER) |
-| Modelo base | dccuchile/bert-base-spanish-wwm-cased |
-| Tamano del repositorio | 0,4 GB |
-| Libreria | transformers |
-| Version de transformers usada en entrenamiento | 5.26.0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning completo de dccuchile/bert-base-spanish-wwm-cased, un BERT base entrenado con whole word masking y casing sobre corpus en castellano. La cabeza de clasificacion es la estandar de token-classification de Transformers, que proyecta la representacion contextual de cada token a las etiquetas de entidad del dataset de entrenamiento.
+El modelo es un fine-tuning de dccuchile/bert-base-spanish-wwm-cased, un BERT base entrenado con whole word masking sobre corpus en castellano. La arquitectura es un transformer encoder bidireccional con aproximadamente 109 millones de parámetros, adaptado para token classification mediante una cabeza de clasificación sobre la salida del encoder. No se trata de un modelo generativo ni de un modelo MoE; es un encoder discriminativo.
 
-El entrenamiento consta de 3 epocas con learning rate 5e-05, batch de 32 tanto en entrenamiento como en evaluacion, semilla 42, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-08, y scheduler lineal. La evolucion de la perdida muestra sobreajuste a partir de la segunda epoca: la perdida de entrenamiento baja de 0,2906 a 0,0937 mientras la de validacion se estanca en torno a 0,198 (0,1980 en la epoca 1, 0,1984 en la 2 y 0,1985 en la 3). No se documenta el dataset, el numero de tokens, la composicion del corpus ni si hubo etapas de RLHF o DPO, algo esperable en un modelo de este tipo.
+El entrenamiento se realizó durante 3 épocas con un learning rate de 5e-05, batch size de 32 (tanto en entrenamiento como en evaluación), semilla 42, optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-08, y scheduler lineal. La pérdida de validación evolución de 0.2016 en la época 1 a 0.1839 en la época 2 y 0.1999 en la época 3, lo que sugiere un ligero sobreajuste en la última época. El dataset de entrenamiento no se especifica ("unknown dataset" según la model card), aunque el nombre del modelo apunta a WikiANN en castellano. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo técnicas de RLHF o DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas sobre texto en castellano, con etiquetas dependientes del dataset de entrenamiento (no declaradas).
-- Clasificacion a nivel de token, adecuada para extraer personas, organizaciones, localizaciones y categorias similares si el esquema de etiquetas del dataset coincide.
-- Integracion directa con el pipeline `token-classification` de Transformers.
-- Compatibilidad con endpoints de Hugging Face (tag `endpoints_compatible`).
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documentan capacidades multilingues mas alla del castellano del modelo base.
-- No dispone de modo thinking, vision ni audio.
+- Reconocimiento de entidades nombradas (NER) sobre texto en castellano, presumiblemente con etiquetas tipo PER, ORG, LOC y MISC según el esquema WikiANN, aunque el esquema exacto no se declara.
+- Clasificación a nivel de token (token classification), adecuada para tareas de etiquetado secuencial.
+- No es un modelo generativo: no produce texto libre.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-step.
+- Capacidades multilingües no declaradas; el modelo base es específico de castellano.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Extraccion de entidades en articulos de prensa: el modelo puede procesar parrafos y devolver entidades para indexacion o analisis de medios, aunque conviene validar el esquema de etiquetas contra el corpus objetivo.
-- Enriquecimiento de bases de datos CRM: deteccion de nombres de personas y organizaciones en correos o notas para poblar campos estructurados.
-- Anonimizacion de documentos: localizar menciones a personas y lugares antes de aplicar sustitucion o redaccion en pipelines de proteccion de datos.
-- Analisis de reseñas y redes sociales: extraccion de marcas y localizaciones para estudios de opinion, con la cautela de que el dominio de entrenamiento no esta documentado.
-- Preprocesado para sistemas de busqueda: etiquetado de entidades para construir indices o filtros facetados sobre corpus en castellano.
-- Base para fine-tuning adicional: al ser un checkpoint pequeno y ligero (0,4 GB), sirve como inicializacion para tareas NER especificas de dominio con presupuesto de computo reducido.
-- Prototipado rapido en notebooks: inferencia en CPU o GPU de gama media con el pipeline de Transformers para validar esquemas de etiquetas antes de invertir en un modelo mayor.
+- Extracción de entidades en documentos en castellano: el modelo puede etiquetar personas, organizaciones y localizaciones en textos administrativos o periodísticos, siempre que se valide previamente el esquema de etiquetas y la calidad sobre el dominio objetivo.
+- Enriquecimiento de metadatos en bases documentales: aplicar el modelo sobre corpus de noticias o informes para poblar índices de búsqueda con entidades nombradas.
+- Preprocesamiento para pipelines de RAG: identificar entidades en fragmentos de texto para mejorar la recuperación o la desambiguación de consultas.
+- Anonimización parcial de textos: detectar nombres de personas u organizaciones antes de aplicar reglas de redacción, con revisión humana obligatoria.
+- Etiquetado asistido en proyectos de anotación: usar las predicciones como preanotación para acelerar el trabajo de anotadores humanos, dado el bajo coste computacional del modelo.
+- Experimentación académica y comparación de fine-tunings: servir como referencia de un fine-tuning BERT sobre WikiANN en castellano para reproducir o comparar resultados.
+- Clasificación de entidades en formularios o correos: detectar organizaciones o localizaciones en campos de texto libre, con validación previa del rendimiento real.
 
 ## Benchmarks y rendimiento
 
-La model card declara un `model-index` con la lista de resultados vacia. El unico dato numerico publicado es la perdida de validacion.
+La model card declara un model-index sin resultados (results: []). El único dato numérico publicado es la pérdida de validación de 0.1999 en la evaluación, junto con la evolución de pérdidas de entrenamiento y validación por época:
 
-| Metrica | Valor |
-|---|---|
-| Perdida de validacion (epoca 1) | 0,1980 |
-| Perdida de validacion (epoca 2) | 0,1984 |
-| Perdida de validacion (epoca 3) | 0,1985 |
-| Perdida de entrenamiento (epoca 3) | 0,0937 |
+| Epoca | Training loss | Validation loss |
+|---|---|---|
+| 1.0 | 0.2976 | 0.2016 |
+| 2.0 | 0.1530 | 0.1839 |
+| 3.0 | 0.0965 | 0.1999 |
 
-No se han publicado resultados de benchmarks (F1, precision, recall, MMLU, HumanEval, GSM8K ni equivalentes) en la informacion disponible.
+No se han publicado resultados de benchmarks (F1, precisión, recall, MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 0,45 GB solo para pesos, mas activaciones y overhead del runtime; en la practica menos de 2 GB para secuencias de longitud moderada.
-- VRAM estimada en fp16: aproximadamente 0,22 GB para pesos, con overhead adicional del runtime.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; A100, H100, RTX 4090, RTX 3090, RTX 3060 o T4 funcionan sin problema.
-- Cabe holgadamente en GPU de consumo e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: pipeline de Transformers, Text Generation Inference no aplica (es encoder), vLLM no es la via natural para token-classification, y llama.cpp u Ollama requeririan conversion a GGUF no documentada. La opcion mas directa es Transformers con `AutoModelForTokenClassification` y `pipeline("token-classification")`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0.4-0.5 GB en fp32 para los 109 millones de parámetros, y en torno a 0.2-0.3 GB en fp16 o int8. Cifras estimadas a partir del número de parámetros, no declaradas por el autor.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está sobredimensionado para GPUs de gama alta.
+- Cabe en cualquier GPU consumer actual e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: transformers (pipeline de token-classification), Text Embeddings Inference no aplica, ONNX Runtime, o exportación a llama.cpp no aplica (no es un modelo generativo). vLLM y TGI no están pensados para este tipo de encoder, aunque TGI podría no soportarlo directamente.
+- Latencia y throughput: no disponibles; al ser un BERT base, el throughput en GPU moderna es alto (miles de tokens por segundo), pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| paulaliyong/ner-wikiann-es | 109.265.671 | no disponible | NER castellano | no disponible | Hugging Face |
-| dccuchile/bert-base-spanish-wwm-cased | ~110 M | 512 tokens (BERT base) | MLM / base para fine-tuning | no disponible en esta ficha | Hugging Face |
-| PlanTL-GOB-ES/roberta-base-bne | ~125 M | 512 tokens (RoBERTa base) | MLM / base para fine-tuning | no disponible en esta ficha | Hugging Face |
-| mrm8488/bert-spanish-cased-finetuned-ner | ~110 M | 512 tokens | NER castellano | no disponible en esta ficha | Hugging Face |
+| paulaliyong/ner-wikiann-es | 109M | no disponible | NER castellano | no disponible | Hugging Face, 29 descargas |
+| dccuchile/bert-base-spanish-wwm-cased | 110M aprox. | 512 tokens | Modelo base (MLM) | no disponible en esta ficha | Hugging Face, muy popular |
+| Modelos NER castellano de referencia (p. ej. fine-tunings sobre WikiANN) | variable | 512 tokens | NER castellano | variable | Hugging Face |
 
-La comparativa se limita a modelos de la misma familia y tamano; no se dispone de resultados de F1 de este checkpoint para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo (F1) para este modelo, por lo que la comparativa se limita a parámetros, contexto y disponibilidad. No se han identificado en la información proporcionada alternativas concretas con resultados publicados que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card no declara el dataset de entrenamiento, el esquema de etiquetas ni el numero de ejemplos, lo que impide reproducir el entrenamiento o conocer su cobertura.
-- No se publica licencia, por lo que el uso comercial queda sin amparo explicito hasta que el autor la defina.
-- No se declaran idiomas soportados; el modelo base es de castellano, pero no hay confirmacion de que el fine-tuning se haya hecho solo con datos en castellano.
-- El sobreajuste es visible: la perdida de validacion deja de mejorar tras la primera epoca mientras la de entrenamiento sigue bajando.
-- Riesgo de alucinacion y de falsos positivos en entidades no vistas durante el entrenamiento, especialmente en dominios alejados del corpus original.
-- Sin resultados de F1, precision ni recall, no es posible estimar su calidad real frente a alternativas.
-- El modelo tiene cero descargas y cero likes, sin evidencia de uso o validacion por parte de la comunidad.
-- La longitud de contexto no esta confirmada en la model card; asumir 512 tokens sin verificacion puede provocar truncamientos silenciosos.
-- Para produccion se recomienda evaluar sobre un conjunto etiquetado propio y, si la licencia no se aclara, contactar con el autor antes de desplegarlo.
+- La model card está generada automáticamente y declara explícitamente que faltan datos sobre descripción, usos previstos, datos de entrenamiento y limitaciones.
+- No se declara licencia, lo que impide determinar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier uso en producción.
+- No se declara el esquema de etiquetas ni el dataset exacto, por lo que no se puede garantizar qué tipos de entidades detecta ni con qué granularidad.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos en la etiquetación; sin métricas F1 publicadas no se puede estimar su fiabilidad.
+- El modelo base es de castellano; no hay evidencia de soporte para otras lenguas ni para variantes dialectales.
+- La pérdida de validación aumenta en la época 3, lo que sugiere sobreajuste; el checkpoint final puede no ser el mejor.
+- El modelo tiene muy poca tracción (29 descargas, 0 likes) y no ha sido validado por la comunidad.
+- No debe usarse en producción sin una evaluación propia sobre el dominio objetivo y sin revisión humana en tareas sensibles (anonimización, cumplimiento normativo).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/paulaliyong/ner-wikiann-es
+- Hugging Face: https://huggingface.co/paulaliyong/ner-wikiann-es
 - Modelo base: https://huggingface.co/dccuchile/bert-base-spanish-wwm-cased
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

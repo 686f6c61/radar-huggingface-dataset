@@ -2,119 +2,121 @@
 
 ## Resumen
 
-sharky-0.5B es un modelo de decisión de tipo Jev/Kev (denominado "System One") desarrollado por Luis Poveda (`luispoveda93`) para el triaje de vulnerabilidades a partir de capturas de red. Dado un flujo de Wireshark renderizado como bytes hexadecimales, responde una batería fija de preguntas tipadas con probabilidades calibradas en una única pasada de prefill, sin generar texto. Se publica como adaptador PEFT sobre el backbone congelado `openbmb/MiniCPM4-0.5B` (433,9 M de parámetros, licencia Apache-2.0).
+sharky-0.5B es un adaptador LoRA sobre el modelo base openbmb/MiniCPM4-0.5B (433,9 M de parametros, licencia Apache-2.0) publicado por el usuario luispoveda93 en Hugging Face. No es un modelo generativo al uso: se trata de un clasificador de triaje de seguridad de red que, dada una captura de flujo de Wireshark renderizada como bytes hexadecimales, responde a una bateria fija de preguntas tipadas con probabilidades calibradas en una sola pasada de prefill, sin generar texto.
 
-No es un generador conversacional ni un asistente de seguridad general: es un clasificador de cuatro salidas (`verdict`, `exploit_evidence`, `recon_only` y `severity`) concebido como puerta de enrutado dentro de pipelines de triaje, que delega en análisis más profundos cuando la confianza es baja. Su interés técnico reside en el enfoque: adaptación LoRA r=16 más una cabeza pointer que lee directamente sobre los tokens de opción, calibración de temperatura ajustada (T=1,7411) y un coste computacional propio de un modelo de 0,5B, lo que permite despliegue autoalojado.
+El modelo sigue el estilo de los denominados "decision models" kev/jev: la salida no es lenguaje natural sino un conjunto cerrado de campos (veredicto benign/suspicious/malicious, evidencia de explotacion, reconocimiento y severidad ordinal de 0 a 3). La decision operativa de enrutado (cierre automatico, revision o alerta) se calcula en codigo de aplicacion a partir de esas probabilidades, nunca dentro de un prompt.
 
-Se trata de un checkpoint de investigación (renombrado desde `minicpm4-pcap-kev-v2`) entrenado sobre 78.463 estados de flujo, con una exactitud declarada de 0,9865 en el split bloqueado. El propio autor advierte de que no es una herramienta de seguridad lista para producción.
+Su relevancia actual radica en que ofrece un componente de triaje de red autoalojado, de muy bajo coste computacional (0,5 B de parametros) y con calibracion explicita (temperatura T=1,7411 ajustada sobre 8.420 registros de calibracion), lo que lo hace apto para integrarse en pipelines SOC sin depender de APIs externas ni de generacion de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (backbone MiniCPM4-0.5B congelado) + adaptador LoRA r=16 sobre proyecciones de atención y MLP + cabeza pointer (proyecciones query/key, producto escalar escalado y softmax sobre los tokens de opción) |
-| Parametros totales | 433,9 M en el backbone; el repositorio publica únicamente el adaptador PEFT (número exacto de parámetros entrenables no disponible) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (el autor no especifica la ventana empleada para los estados de flujo) |
-| Tipos de cuantizacion | no disponible; no se publican variantes GGUF, GPTQ ni AWQ |
-| Idiomas soportados | no disponible; la entrada es hexadecimal, no texto en lenguaje natural |
+| Arquitectura | Backbone transformer MiniCPM4-0.5B congelado + adaptador LoRA y cabecera pointer (text-classification) |
+| Parametros totales | 433,9 M en el backbone; el adaptador LoRA es un subconjunto adicional (r=16, alpha=32) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | no disponible (la tarea es clasificacion sobre bytes de red, no texto natural) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-La entrada del modelo son estados por flujo en bytes hexadecimales (no prosa parseada). Sobre el backbone MiniCPM4-0.5B, congelado, se aplica un adaptador LoRA de rango 16 en las proyecciones de atención y MLP, más una cabeza pointer que proyecta query/key y aplica producto escalar escalado con softmax directamente sobre los tokens de opción. La lectura es solo de prefill: el aislamiento de preguntas mediante máscara block-causal permite responder la batería completa en un único forward pass, sin decodificación autoregresiva. La temperatura de calibración T=1,7411 se ajustó sobre 8.420 registros de calibración reservados y se aplica en la carga del modelo.
+El modelo parte del backbone openbmb/MiniCPM4-0.5B congelado y le anade un adaptador LoRA kev-style con rango 16, alpha 32 y dropout 0,05 aplicado sobre todas las proyecciones de atencion y MLP (q/k/v/o/gate/up/down_proj). La pieza diferencial es la cabecera de lectura tipo pointer: proyecciones de query y key que calculan un producto escalar con escala y una softmax directamente sobre los tokens de opcion, de modo que las probabilidades de cada opcion son la salida misma del modelo. La inferencia es solo de prefill, con aislamiento de preguntas mediante mascara causal por bloques: cada pregunta ve el estado del flujo pero nunca la respuesta de una pregunta hermana, de forma que toda la bateria se resuelve en una unica pasada forward.
 
-El entrenamiento se realizó como continuación con warm-start del checkpoint v1 (learning rate 4e-5, 2 épocas, 9.386 pasos, 0 registros rechazados o truncados) sobre el dataset `luispoveda93/sharky-triage-states`, compuesto por 78.463 estados por flujo: 49.745 procedentes de los Packet-Bytes de `rdpahalavan/UNSW-NB15`, 23.814 de archivos UNSW adicionales reservados y 8.324 flujos reales de tráfico empresarial DAPT-2020 (etiquetas por flujo emparejadas desde CSV de CICFlowMeter). No se menciona uso de RLHF ni DPO.
+El entrenamiento usa el dataset luispoveda93/sharky-triage-states, con estados por flujo renderizados como bytes hexadecimales (no prosa parseada): 49.745 registros de UNSW-NB15 Packet-Bytes, 23.814 archivos UNSW adicionales retenidos y 8.324 flujos reales de trafico empresarial DAPT-2020 con etiquetas por flujo cruzadas desde CSV de CICFlowMeter. El pool v2 combinado suma 75.017 registros con particiones por hash md5 por clase, excluyendo el split bloqueado de 2.446 estados. Las IPs se anonimizan a tokens estables por flujo (IP_A, IP_B) para evitar atajos especificos del dataset.
+
+Este checkpoint es una continuacion warm-start del checkpoint v1 (luispoveda93/minicpm4-pcap-kev-v1, sha256 del adaptador a19aa880...c66c939), con la cabecera pointer congelada (head_lr=0). Hiperparametros: lr 4e-5, weight decay 0,01, 2 epocas (150.160 registros vistos = 75.017 x 2), 9.386 pasos, batch efectivo 16 (4 x acumulacion 4), objetivo ordinal de ranked probability score sin label smoothing, focal ni Brier, computo en bf16 con pesos fp32 y aproximadamente 3,6 horas de reloj en una sola GPU CUDA. No se rechazo ni trunco ningun registro.
 
 ## Capacidades
 
-- Clasificación de triaje de red en tres clases: `benign`, `suspicious` y `malicious`.
-- Detección de evidencia directa de intento de exploit (`exploit_evidence`, salida booleana).
-- Distinción entre reconocimiento/escaneo sin explotación (`recon_only`).
-- Puntuación de severidad en escala 0-3 (benigno, bajo, elevado, crítico).
-- Salidas probabilísticas calibradas: ECE ≤ 0,006 tras aplicar la temperatura de calibración.
-- Inferencia en una sola pasada de prefill, sin generación de texto.
-- Respuesta de la batería completa de preguntas en un único forward pass mediante aislamiento block-causal.
-- Estabilidad frente al orden de las opciones: 0 inversiones en 300 pruebas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso autónomo.
-- No dispone de visión, audio ni generación de lenguaje natural.
-- Multilingüismo: no aplica; la entrada es una representación hexadecimal de flujos.
+- Clasificacion de triaje de flujos de red a partir de bytes hexadecimales de captura (pcap) en una sola pasada de prefill.
+- Emision de un veredicto categorico de tres clases: benign, suspicious, malicious.
+- Estimacion de probabilidad de evidencia directa de explotacion (exploit_evidence, p(yes)).
+- Estimacion de probabilidad de que el flujo sea solo reconocimiento o escaneo sin intento de explotacion (recon_only, p(yes)).
+- Puntuacion de severidad ordinal en cuatro niveles (0-3: benign, low, elevated, critical).
+- Calibracion de probabilidades mediante temperatura ajustada (T=1,7411) aplicada en carga.
+- Aislamiento de preguntas por mascara causal por bloques, que permite evaluar toda la bateria en un solo forward sin contaminacion entre preguntas.
+- No realiza generacion de texto ni tool calling ni razonamiento multi-paso: la decision de enrutado se calcula en codigo de aplicacion.
+- No se documentan capacidades multilingues, de vision ni de audio.
 
 ## Casos de uso
 
-- Triaje automatizado de alertas de IDS/SIEM: el modelo clasifica cada flujo sospechoso en benigno, sospechoso o malicioso con probabilidad calibrada, lo que permite priorizar la cola de alertas antes de la intervención humana.
-- Puerta de enrutado en un SOC: siguiendo el patrón de despliegue descrito por el autor, un veredicto `benign` con p≥0,8 permite autocierre y cualquier otro caso se deriva a revisión humana; los umbrales viven en el código de aplicación, nunca en un prompt.
-- Prefiltro de coste antes de análisis profundos: dado su tamaño de 0,5B y su inferencia en un solo prefill, puede descartar flujos triviales y reservar sandboxes o modelos mayores para los casos dudosos.
-- Análisis en entornos air-gapped o con requisitos de soberanía de datos: al ser autoalojado y no requerir servicios externos, la captura nunca sale de la infraestructura del operador.
-- Etiquetado asistido a gran escala: generación de etiquetas provisionales sobre volúmenes grandes de flujos para construir datasets de entrenamiento de modelos de mayor capacidad.
-- Integración como API de triaje: el contrato compatible con TypeSafe `POST /v1/systemone` permite conectar clientes `typesafe-sdk` apuntando `base_url` a un Space o servicio propio.
-- Monitorización en el borde: al caber en hardware modesto, puede desplegarse cerca del punto de captura para clasificar tráfico en tiempo casi real sin backhaul.
-- Investigación y docencia sobre calibración: sirve como caso de estudio reproducible de cabezas pointer, LoRA y ajuste de temperatura sobre clasificación de seguridad.
+- Triaje automatizado en un SOC: el modelo clasifica cada flujo capturado y devuelve probabilidades calibradas que el codigo de aplicacion convierte en cierre automatico de benignos (40% de cobertura a 99,9% de precision segun la model card) o escalado de maliciosos (aproximadamente 32% de cobertura a 99,1% de precision), reduciendo la cola de revision manual.
+- Filtrado previo a analisis profundo: dado su tamano de 0,5 B y su inferencia solo de prefill, puede colocarse delante de herramientas mas costosas (IDS, sandbox, analisis de payload) para descartar trafico benigno y reservar recursos para los flujos suspicious o malicious.
+- Deteccion de reconocimiento y escaneos: la salida recon_only permite separar actividad de descubrimiento de red de intentos reales de explotacion, util para priorizar alertas de escaneo masivo sin generar ruido de severidad alta.
+- Priorizacion por severidad en colas de alertas: la puntuacion ordinal 0-3 permite ordenar la cola de revision por criticidad estimada, alineando el esfuerzo analista con el riesgo del flujo.
+- Enriquecimiento de registros pcap en pipelines de datos: el modelo puede procesar lotes de capturas y anadir campos estructurados (veredicto, probabilidades, severidad) a un data lake de seguridad para analitica posterior y entrenamiento de modelos propios.
+- Validacion y control de calidad de reglas: al disponer de un split bloqueado y de evaluacion out-of-distribution sobre DAPT-2020, el modelo sirve como referencia para comparar heuristicas o firmas propias contra una linea base calibrada.
+- Despliegue autoalojado en entornos con requisitos de soberania del dato: al ser Apache-2.0 y ejecutarse localmente sobre una unica GPU, permite procesar capturas sensibles sin enviar trafico a servicios externos.
 
 ## Benchmarks y rendimiento
 
-Datos de evaluación declarados por el autor sobre conjuntos nunca entrenados:
+Resultados calibrados (T=1,7411) sobre conjuntos nunca entrenados, segun la model card:
 
-| Conjunto | Exactitud | Macro-F1 |
-|---|---|---|
-| Split bloqueado (2.446 estados) | 0,9865 | 0,9846 |
-| Archivos UNSW reservados (F6+F16) | 0,9905 | 0,990 |
-| DAPT-2020 real (retención OOD) | 0,9848 | 0,983 |
+| Conjunto | n | Accuracy | Macro-F1 | ECE | Error con confianza (p>=0,9 y erroneo) |
+|---|---|---|---|---|---|
+| Split bloqueado | 2.446 | 0,9865 | 0,9846 | 0,0064 | 0,45% |
+| Archivos UNSW retenidos (F6+F16, OOD) | 2.100 | 0,9905 | 0,9898 | 0,0053 | 0,29% |
+| DAPT-2020 real (OOD hold) | 3.674 | 0,9848 | 0,9830 | 0,0041 | 0,30% |
 
-Métricas adicionales reportadas: ECE ≤ 0,006 tras calibración, tasa de errores confiados (p≥0,9 y respuesta incorrecta) del 0,3-0,45 % y 0/300 inversiones por orden de opciones. El informe comparativo completo frente al checkpoint v1 está en `phase6/eval_v1v2.json` dentro de `luispoveda93/sharky-workbench`.
+F1 por clase en el split bloqueado: benign 0,9995; suspicious 0,9732; malicious 0,9810. Inversiones de orden de opciones: 0/300.
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Comparativa head-to-head de la familia kev (fase 7), misma bateria y mismas cadenas de estado, probabilidades calibradas a la temperatura ajustada de cada brazo:
+
+| Brazo | locked acc | locked mF1 | locked ECE | DAPT-OOD acc | DAPT mF1 | DAPT ECE |
+|---|---|---|---|---|---|---|
+| sharky-0.5B (este modelo) | 0,9865 | 0,9846 | 0,0064 | 0,9848 | 0,9830 | 0,0041 |
+| Control con cabecera sin entrenar (mismo checkpoint, LoRA a cero) | 0,4350 | 0,2848 | 0,5361 | 0,4543 | 0,2110 | 0,5415 |
+| kev-0.5b zero-shot | 0,4007 | 0,1907 | 0,2182 | 0,4584 | 0,2095 | 0,1879 |
+| kev-0.6b zero-shot | 0,4007 | 0,1907 | 0,4366 | 0,4584 | 0,2095 | 0,3780 |
+| kev-4b zero-shot | pendiente | pendiente | pendiente | pendiente | pendiente | pendiente |
+
+El bootstrap pareado (delta = sharky - brazo, IC 95%, 5.000 remuestreos) situa a todas las lineas base entre 0,53 y 0,59 por debajo de sharky en ambos conjuntos (control: +0,5515 [+0,5315, +0,...], dato truncado en la informacion disponible).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,9 GB solo de pesos del backbone, más adaptador, cabeza pointer, activaciones y caché, en torno a 1,2-1,5 GB en total (estimación a partir de 433,9 M de parámetros).
-- Cuantización a 8 bits: del orden de 0,5 GB; a 4 bits: del orden de 0,3 GB (estimaciones; el autor no publica variantes cuantizadas).
-- Cabe en GPU de consumo: cualquier tarjeta con 4 GB o más (por ejemplo RTX 3050, RTX 3060, RTX 4060, RTX 4090) e incluso en CPU para lotes pequeños.
-- GPU de centro de datos: A100 o H100 son innecesarias para este tamaño y solo tendrían sentido para lotes masivos en paralelo.
-- Opciones de despliegue: `transformers` + `peft` con la cabeza pointer personalizada; servicio HTTP compatible con el contrato TypeSafe `POST /v1/systemone`; interfaz Gradio y API en el Space `luispoveda93/pcap-kev-triage`; clientes `typesafe-sdk`.
-- No hay soporte documentado para vLLM, llama.cpp, Ollama, TGI ni formatos GGUF, previsiblemente por la cabeza pointer no estándar y la ausencia de decodificación autoregresiva.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con un backbone de 433,9 M de parametros, la inferencia en bf16 requiere aproximadamente 1 GB de pesos mas memoria de activaciones y del adaptador, por lo que en la practica cabe en cualquier GPU consumer con 4 GB o mas.
+- GPU recomendadas: cualquier GPU CUDA con al menos 4-8 GB de VRAM; el entrenamiento se realizo en una unica GPU CUDA en aproximadamente 3,6 horas.
+- Cabe en GPU consumer: si, por el tamano del backbone (0,5 B).
+- Opciones de despliegue: al ser un adaptador PEFT con safetensors, se carga con la libreria peft sobre el backbone MiniCPM4-0.5B; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y su naturaleza de clasificacion con cabecera pointer no encaja directamente en servidores de generacion de texto.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la inferencia es solo de prefill y resuelve toda la bateria en un unico forward, lo que reduce el coste frente a esquemas de generacion autoregresiva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Rendimiento (locked acc) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sharky-0.5B | 433,9 M (backbone congelado) | no disponible | Clasificación de triaje de red (4 salidas tipadas) | apache-2.0 | Exactitud 0,9865-0,9905 y macro-F1 0,983-0,990 en sus conjuntos de evaluación |
-| openbmb/MiniCPM4-0.5B | 433,9 M | no disponible en la información proporcionada | Modelo generativo de propósito general | apache-2.0 | No disponible en la información proporcionada |
-| minicpm4-pcap-kev-v1 | 433,9 M (backbone congelado) | no disponible | Igual que sharky-0.5B (checkpoint previo) | apache-2.0 | Comparativa completa en `phase6/eval_v1v2.json`; cifras concretas no disponibles en esta ficha |
-| Modelos de razonamiento de 0,5B (estudio comparativo arXiv 2506.13404) | ~0,5 B | no disponible | Razonamiento general | no disponible | No disponible en la información proporcionada |
+| sharky-0.5B | 433,9 M (backbone) + LoRA | no disponible | 0,9865 | apache-2.0 | Hugging Face |
+| kev-0.5b | no disponible | no disponible | 0,4007 (zero-shot) | no disponible | Hugging Face (jaredpalmer/kev-0.5b) |
+| kev-0.6b | no disponible | no disponible | 0,4007 (zero-shot) | no disponible | Hugging Face (jaredpalmer/kev-0.6b) |
+| kev-4b | no disponible | no disponible | pendiente | no disponible | Hugging Face (jaredpalmer/kev-4b) |
 
-No se dispone de datos de benchmark comparables con alternativas de código abierto orientadas a triaje de tráfico de red.
+La comparacion con kev-0.5b y kev-0.6b se realiza en regimen zero-shot sobre la misma bateria y cadenas de estado, por lo que no equivale a un ajuste especifico; sharky parte de un adaptador entrenado sobre el dataset de triaje y supera a ambos en accuracy, macro-F1 y ECE en los dos conjuntos evaluados.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación, no herramienta de seguridad lista para producción, según declara el propio autor.
-- Las etiquetas derivan de UNSW-NB15 (tráfico de laboratorio de 2015, con etiquetas imperfectas y en torno a un 97 % de fondo benigno) y de DAPT-2020; cabe esperar degradación en distribuciones que ninguno de los dos cubre.
-- Los pcaps sintéticos construidos a mano quedan fuera de distribución y pueden producir veredictos invertidos (medido sobre el checkpoint v1).
-- La frontera SUSPICIOUS↔MALICIOUS es el modo de error dominante: aproximadamente 30 de los 35 errores del split bloqueado.
-- Persiste una tasa de errores confiados del 0,3-0,45 % (p≥0,9 con respuesta incorrecta), relevante en pipelines con autocierre automático.
-- La calibración de las probabilidades depende de aplicar la temperatura T=1,7411 en la carga; omitirla invalida las garantías de ECE.
-- Los umbrales de decisión deben residir en el código de la aplicación y no en prompts, tal como recomienda el autor.
-- Sesgos específicos no documentados; hereda las características de las distribuciones de entrenamiento (tráfico empresarial de 2015-2020).
-- Sin soporte de tool calling, agentes, visión, audio ni generación de texto libre.
-- La licencia apache-2.0 permite uso comercial, pero el modelo se distribuye sin garantías y con las advertencias de robustez anteriores.
-- El repositorio declara 0 descargas y 0 likes, y un tamaño de 0,0 GB, lo que indica ausencia de validación externa independiente.
-- El idioma de entrada es hexadecimal; no se aplican consideraciones multilingües.
-- No hay datos publicados de latencia, throughput ni de rendimiento en benchmarks generales.
+- La bateria de salida es fija: el modelo solo responde a los cuatro campos entrenados (verdict, exploit_evidence, recon_only, severity); no admite preguntas nuevas ni generacion libre.
+- El modelo no genera texto ni soporta tool calling; cualquier decision operativa debe implementarse en codigo de aplicacion a partir de las probabilidades.
+- Riesgo de alucinacion acotado por el diseno (salida restringida a opciones), pero las probabilidades pueden ser erroneas en trafico muy alejado de la distribucion de entrenamiento (UNSW-NB15 y DAPT-2020); la evaluacion OOD disponible es limitada a esos corpus.
+- Sesgos potenciales derivados del dataset: sobre-representacion de UNSW-NB15 y de trafico empresarial DAPT-2020, con posibles sesgos hacia patrones de esos entornos; la anonimizacion de IPs mitiga atajos, pero no elimina el sesgo de dominio.
+- Limitaciones de idioma no aplicables a la tarea (entrada en bytes), pero no hay soporte documentado para otros formatos de captura distintos del renderizado hexadecimal por flujo.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base MiniCPM4-0.5B tiene su propia licencia Apache-2.0; conviene verificar los terminos del dataset sharky-triage-states para uso comercial.
+- El checkpoint kev-4b aparece como pendiente en la comparativa, por lo que la superioridad frente a modelos mayores de la familia no esta verificada.
+- Las cifras de cobertura de las puertas de decision (40% a 99,9% de precision para benignos, ~32% a 99,1% para maliciosos) proceden de la evaluacion de la demo Space y deben revalidarse en el entorno de produccion propio.
+- El repositorio tiene 23 descargas y 0 likes, y un tamano de 0,0 GB, lo que sugiere un artefacto pequeno (solo adaptador); la reproducibilidad depende de disponer del backbone MiniCPM4-0.5B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/luispoveda93/sharky-0.5B
-- Perfil del autor: https://huggingface.co/luispoveda93
 - Modelo base: https://huggingface.co/openbmb/MiniCPM4-0.5B
 - Dataset de entrenamiento: https://huggingface.co/datasets/luispoveda93/sharky-triage-states
-- Dataset de trabajo y evaluación: https://huggingface.co/datasets/luispoveda93/sharky-workbench
-- Informe comparativo v1 vs v2: https://huggingface.co/datasets/luispoveda93/sharky-workbench/blob/main/phase6/eval_v1v2.json
-- Demo Space (Gradio y API): https://huggingface.co/spaces/luispoveda93/pcap-kev-triage
-- Dataset UNSW-NB15 (referencia de entrenamiento): https://huggingface.co/datasets/rdpahalavan/UNSW-NB15
-- Estudio técnico sobre modelos de razonamiento de 0,5B: https://arxiv.org/html/2506.13404v2
-- Modelo relacionado del mismo autor: https://huggingface.co/luispoveda93/MiniCPM5-2B
-- Repositorio DeepSeek-R1 (referencia general sobre razonamiento por RL): https://github.com/deepseek-ai/DeepSeek-R1
-- Buscador de modelos abiertos Hugging Bay: https://huggingbay.xyz/
+- Checkpoint v1: https://huggingface.co/luispoveda93/minicpm4-pcap-kev-v1
+- Workbench y artefactos de evaluacion: https://huggingface.co/datasets/luispoveda93/sharky-workbench
+- Evaluacion fase 6: https://huggingface.co/datasets/luispoveda93/sharky-workbench/blob/main/phase6/eval_v1v2.json
+- Plan de benchmark fase 7: https://huggingface.co/datasets/luispoveda93/sharky-workbench/blob/main/phase7/benchmark_plan.md
+- Bootstrap fase 7: https://huggingface.co/datasets/luispoveda93/sharky-workbench/blob/main/phase7/eval_bootstrap_p0.json
+- Artefactos fase 7: https://huggingface.co/datasets/luispoveda93/sharky-workbench/tree/main/phase7
+- kev-0.5b: https://huggingface.co/jaredpalmer/kev-0.5b
+- kev-0.6b: https://huggingface.co/jaredpalmer/kev-0.6b
+- kev-4b: https://huggingface.co/jaredpalmer/kev-4b

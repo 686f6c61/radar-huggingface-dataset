@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/kera-songwriter-e4b-GGUF",
   "created_at": "2026-11-14T06:00:05.000Z",
-  "updated_at": "2026-11-26T13:02:31.000Z",
+  "updated_at": "2026-12-08T15:38:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,6 @@
     "songwriting",
     "text-to-music",
     "gemma4",
-    "kera",
     "en",
     "base_model:Vortexal2/songwriter-e4b",
     "base_model:adapter:Vortexal2/songwriter-e4b",
@@ -39,7 +38,7 @@
   "storage_bytes": 76858022656,
   "storage_human": "76.9 GB",
   "context_length": 131072,
-  "base_model": "Vortexal2/kera-songwriter-e4b",
+  "base_model": "Vortexal2/songwriter-e4b",
   "formats": [
     "gguf"
   ],

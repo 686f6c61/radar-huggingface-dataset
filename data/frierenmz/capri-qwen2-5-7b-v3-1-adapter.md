@@ -2,80 +2,88 @@
 
 ## Resumen
 
-`frierenmz/capri-qwen2.5-7b-v3.1-adapter` es un adaptador (presumiblemente LoRA o similar, aunque no se especifica) publicado en Hugging Face por el usuario frierenmz, construido sobre el modelo base Qwen2.5-7B. El nombre indica que se trata de un adaptador de ajuste fino sobre la familia Qwen2.5, que emplea una arquitectura transformer densa con 7.000 millones de parametros. El repositorio no incluye pipeline declarado ni idiomas soportados, y la model card se limita a la linea de licencia MIT.
+Capri-Qwen2.5-7B-v3.1-adapter es un adaptador LoRA publicado por el usuario frierenmz sobre el modelo base Qwen2.5-7B-Instruct, en su variante cuantizada a 4 bits de Unsloth. No se trata de un modelo completo, sino de un conjunto de pesos PEFT que debe cargarse junto al modelo base para su uso. El repositorio ocupa 0,2 GB, lo que confirma que solo contiene los pesos del adaptador y no los del modelo completo.
 
-La relevancia del artefacto es limitada desde el punto de vista de la documentacion: no se publican datos de entrenamiento, hiperparametros, dataset, benchmarks ni instrucciones de uso. Se trata, por tanto, de un adaptador de proposito no documentado, probablemente experimental o de uso personal, que requiere el modelo base Qwen2.5-7B para funcionar. Cualquier evaluacion en produccion exigiria auditoria propia por parte del equipo que lo adopte.
+La relevancia de esta ficha es limitada: la model card es una plantilla sin rellenar en la que el autor no ha documentado ni el propósito del ajuste, ni los datos de entrenamiento, ni los resultados obtenidos. Los metadatos indican que se ha realizado un ajuste supervisado (SFT) con las librerías TRL y Unsloth, pero no hay información sobre el dataset, los hiperparámetros ni la tarea objetivo.
 
-La ficha se ha elaborado a partir exclusivamente de los metadatos publicos del repositorio. Todo aquello que no figura en esa informacion se marca como "no disponible" para no inventar datos.
+El modelo base Qwen2.5-7B-Instruct es un transformer denso de 7.600 millones de parámetros con 32.768 tokens de contexto y licencia Apache 2.0, desarrollado por Alibaba Qwen. Este adaptador hereda esas capacidades estructurales, pero cualquier desviación respecto al comportamiento del modelo base es desconocida y no está documentada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre Qwen2.5-7B (transformer denso, segun el modelo base) |
-| Parametros totales | no disponible (adaptador; el modelo base Qwen2.5-7B tiene 7.000 millones) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no declarada en el repositorio) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (repositorio etiquetado como "adapter") |
+| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen2.5-7B-Instruct |
+| Parametros totales | 7.600 millones (modelo base); tamano del adaptador no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | El modelo base referenciado esta en bnb-4bit; el adaptador puede combinarse con otras cuantizaciones del base, no documentado |
+| Idiomas soportados | no disponible en la model card; el base Qwen2.5 soporta 29 idiomas |
+| Licencia | MIT (adaptador); el modelo base Qwen2.5-7B-Instruct usa Apache 2.0 |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del adaptador: el repositorio no indica si se trata de LoRA, QLoRA, DoRA u otra tecnica de ajuste parametrizado eficiente. Tampoco se especifica el rango, el alpha, los modulos objetivo ni el numero de parametros entrenables. El modelo base inferido es Qwen2.5-7B, un transformer denso decoder-only desarrollado por Alibaba Qwen, pero el autor no confirma explicitamente esa dependencia en la model card.
+El adaptador emplea la tecnica LoRA (Low-Rank Adaptation) sobre el modelo Qwen2.5-7B-Instruct. Segun las etiquetas del repositorio, el entrenamiento se ha realizado con SFT (supervised fine-tuning) usando las librerias TRL, Unsloth y Transformers, con PEFT 0.21.2 como framework de carga. El modelo base sobre el que se ha ajustado es la variante de Unsloth cuantizada a 4 bits (unsloth/Qwen2.5-7B-Instruct-unsloth-bnb-4bit).
 
-No hay datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset, la presencia de RLHF, DPO o SFT, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card no incluye seccion de entrenamiento ni hiperparametros. Cualquier afirmacion adicional sobre el proceso de ajuste seria especulativa.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el rango y alpha del LoRA, la tasa de aprendizaje ni si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO. La model card no documenta ninguna innovacion tecnica ni detalla la configuracion del ajuste.
 
 ## Capacidades
 
-- No se declaran capacidades especificas en la model card.
-- Al estar construido sobre Qwen2.5-7B, cabe esperar las capacidades del modelo base (generacion de texto, razonamiento, codigo y matematicas), pero el autor no las documenta ni garantiza que el adaptador las preserve.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el repositorio no declara idiomas).
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generacion de texto conversacional, heredada del modelo base Qwen2.5-7B-Instruct.
+- Razonamiento, codigo y matematicas a nivel del modelo base, sin mejoras documentadas por el ajuste.
+- Soporte de tool calling y function calling (capacidad del base Qwen2.5-Instruct).
+- Capacidad multilingue heredada del base (29 idiomas segun la documentacion de Qwen2.5).
+- Capacidades especificas del ajuste: no documentadas.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion interna de adaptadores: el equipo puede cargar el adaptador sobre Qwen2.5-7B en un entorno aislado para medir si el ajuste aporta mejoras en una tarea concreta, comparando contra el modelo base sin adaptador.
-- Prototipado rapido en investigación: util como punto de partida para experimentar con tecnicas de ajuste fino sobre Qwen2.5-7B, siempre que se documente el comportamiento observado.
-- Pruebas de regresion de pipelines de inferencia: sirve para validar que un stack (por ejemplo, vLLM o PEFT) carga correctamente adaptadores de terceros antes de integrar artefactos propios.
-- Reproduccion de experimentos de la comunidad: investigadores que quieran replicar o auditar el ajuste publicado pueden descargarlo y contrastar resultados con sus propias evaluaciones.
-- Base para un ajuste posterior: si el adaptador resulta util en una tarea concreta, puede servir como inicializacion para un segundo ajuste supervisado con datos propios.
-- Docencia y formacion: ejemplo practico de publicacion de adaptadores en Hugging Face y de las carencias de documentacion que conviene evitar en un artefacto destinado a terceros.
-
-En todos los casos, el uso en produccion exigiria una evaluacion propia de calidad, seguridad y sesgos, dado que el autor no aporta ninguna.
+- Experimentacion con fine-tuning: el adaptador sirve como ejemplo de pipeline LoRA + SFT + Unsloth para desarrolladores que quieran replicar el flujo sobre Qwen2.5-7B.
+- Evaluacion comparativa de adaptadores: util para medir el impacto de un ajuste concreto frente al modelo base en tareas controladas.
+- Prototipado rapido: al ocupar solo 0,2 GB, permite probar variantes de ajuste sin duplicar el almacenamiento del modelo completo.
+- Investigacion sobre PEFT: sirve como artefacto para estudiar el comportamiento de LoRA sobre modelos cuantizados a 4 bits.
+- Despliegue de bajo coste: combinado con el base cuantizado, puede ejecutarse en GPUs de consumo para pruebas de concepto.
+- Base para ajustes posteriores: puede servir como punto de partida para merges o nuevos entrenamientos, siempre que se valide su comportamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion ni comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; para el modelo base Qwen2.5-7B, en cuantizacion de 4 bits se requiere aproximadamente 5-6 GB, en 8 bits unos 8-9 GB y en FP16 alrededor de 15-16 GB (estimaciones estandar para un modelo denso de 7.000 millones de parametros; no confirmadas por el autor).
-- GPU recomendadas: no disponible segun el autor. Para el modelo base, una RTX 4090 (24 GB) permite FP16; una RTX 3090 o 4080 (16-24 GB) permite 8 bits; GPUs de 8 GB pueden ejecutar cuantizaciones de 4 bits.
-- Cabe en GPU de consumo: probablemente si, en cuantizaciones de 4 u 8 bits, segun el modelo base, pero no verificado para este adaptador.
-- Opciones de despliegue: no declaradas. Para el modelo base serian aplicables llama.cpp, Ollama, vLLM, TGI o transformers con PEFT para cargar el adaptador.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el adaptador en si ocupa 0,2 GB; el modelo base en 4 bits requiere aproximadamente 5-6 GB de VRAM, en fp16 unos 15-16 GB.
+- GPUs recomendadas: RTX 3090/4090 (24 GB) para fp16; RTX 3060/4060 (8-12 GB) para la variante 4 bits.
+- Cabe en GPU de consumo: si, con el base cuantizado a 4 bits en GPUs de 8 GB o superiores.
+- Opciones de despliegue: vLLM, llama.cpp (requiere conversion del base), Ollama (con el base), TGI. El adaptador PEFT se carga con Transformers + PEFT.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: el repositorio no aporta informacion suficiente para comparar con alternativas de la misma categoria (otros adaptadores sobre Qwen2.5-7B o modelos ajustados de 7.000 millones). Cualquier comparacion requeriria benchmarks que el autor no publica.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Capri-Qwen2.5-7B-v3.1-adapter | 7,6B (base) + LoRA | 32.768 | MIT (adaptador) / Apache 2.0 (base) | Hugging Face, 29 descargas |
+| Qwen2.5-7B-Instruct (base) | 7,6B | 32.768 | Apache 2.0 | Hugging Face, ampliamente usado |
+| Llama 3.1 8B Instruct | 8B | 131.072 | Llama 3.1 Community License | Hugging Face, ampliamente usado |
+| Mistral 7B Instruct | 7,2B | 32.768 | Apache 2.0 | Hugging Face, ampliamente usado |
+
+No hay datos de rendimiento del adaptador que permitan una comparacion cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo contiene la linea de licencia, sin descripcion, uso previsto ni limitaciones.
-- Procedencia y calidad del ajuste no verificables: no se indica dataset, tecnica ni evaluacion, por lo que no puede asumirse que el adaptador mejore al modelo base.
-- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluacion especifica del adaptador.
-- Sesgos conocidos: no documentados; los sesgos del modelo base Qwen2.5-7B no han sido auditados para este adaptador.
-- Limitaciones de contexto e idioma: no declaradas; dependen del modelo base y de como se haya entrenado el adaptador.
-- Restricciones de licencia: el repositorio declara MIT, lo que en principio permite uso comercial, pero el modelo base Qwen2.5-7B tiene su propia licencia (Qwen License) que debe respetarse al combinar ambos artefactos.
-- Ausencia de senales de uso: cero descargas y cero likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- Para produccion: no recomendable sin una evaluacion propia de calidad, seguridad y comportamiento en el dominio objetivo.
+- La model card es una plantilla sin rellenar: no hay informacion sobre el proposito, los datos ni los resultados del ajuste.
+- Riesgo de alucinacion y sesgos: heredados del modelo base Qwen2.5-7B-Instruct, sin evaluacion especifica del adaptador.
+- No se ha documentado el comportamiento del adaptador frente al base; puede degradar capacidades si el ajuste fue muy especifico o de baja calidad.
+- El adaptador depende del modelo base en version 4 bits de Unsloth; su uso con otras cuantizaciones no esta validado.
+- La licencia MIT del adaptador no exime de cumplir la licencia Apache 2.0 del modelo base.
+- Con 29 descargas y 0 likes, no hay evidencia de uso en produccion ni validacion por la comunidad.
+- No se especifican idiomas soportados por el ajuste; asumir solo los del base es lo prudente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/frierenmz/capri-qwen2.5-7b-v3.1-adapter
-- Modelo base referenciado (Qwen2.5-7B): https://huggingface.co/Qwen/Qwen2.5-7B
-- Organizacion Qwen en Hugging Face: https://huggingface.co/Qwen
+- Hugging Face: https://huggingface.co/frierenmz/capri-qwen2.5-7b-v3.1-adapter
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-7B-Instruct-unsloth-bnb-4bit
+- Documentacion de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
+- Repositorio PEFT: https://github.com/huggingface/peft
+- Repositorio TRL: https://github.com/huggingface/trl
+- Repositorio Unsloth: https://github.com/unslothai/unsloth
+- Paper de referencia sobre impacto ambiental (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700

@@ -77,31 +77,5 @@
       "value": 76.22
     }
   ],
-  "sources": [
-    {
-      "title": "@dronefreak on Hugging Face: \" Open-sourcing the BDD100K Object ...",
-      "url": "https://huggingface.co/posts/dronefreak/988753800362571",
-      "snippet": "The \"test\" split here is BDD100K&#x27;s official validation set.🤖 Collection: dronefreak/bdd100k-object-detection-model-zoo-6aafc46f2f6c5e4d8676d894Feedback and contributions welcome."
-    },
-    {
-      "title": "GitHub - jiaowoguanren0615/MobileNetV4: This is a warehouse for ...",
-      "url": "https://github.com/jiaowoguanren0615/MobileNetV4",
-      "snippet": "This is a warehouse for MobileNetV4-Pytorch-model, can be used to train your image-datasets for vision tasks. - jiaowoguanren0615/MobileNetV4"
-    },
-    {
-      "title": "GitHub - SysCV/bdd100k-models: Model Zoo of BDD100K Dataset",
-      "url": "https://github.com/SysCV/bdd100k-models",
-      "snippet": "Model Zoo of BDD100K Dataset. Contribute to SysCV/bdd100k-models development by creating an account on GitHub."
-    },
-    {
-      "title": "Berkeley DeepDrive",
-      "url": "http://bdd-data.berkeley.edu/",
-      "snippet": "Please go to our discussion board with any questions on the BDD100K dataset usage and contact Fisher Yu for other inquiries."
-    },
-    {
-      "title": "dronefreak/bdd100k-yolo26s · Hugging Face",
-      "url": "https://huggingface.co/dronefreak/bdd100k-yolo26s",
-      "snippet": "Instructions to use dronefreak/bdd100k-yolo26s with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries ultralytics How to use dronefreak/bdd100k-yolo26s with ultralytics: ... Notebooks Google Colab Kaggle YOLO26s Finetuned on BDD100K Performance Evaluation Protocol BDD100K Model Zoo Per-Class ..."
-    }
-  ]
+  "sources": []
 }

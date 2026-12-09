@@ -2,109 +2,106 @@
 
 ## Resumen
 
-Llama-Guard-3-8B-fairness-lora es un adaptador LoRA de investigación construido sobre el modelo de moderación Llama Guard 3 8B de Meta. Lo publica el usuario harry2546 como extensión de un trabajo de curso de posgrado (noviembre de 2026) y su objetivo es mejorar la capacidad del modelo base para clasificar comentarios tóxicos frente a benignos, prestando especial atención a la equidad entre grupos de identidad. El adaptador se entrena sobre el conjunto público CivilComments-WILDS y añade una cabeza de puntuación entrenada que repondera la salida de seguridad del modelo base.
+Llama-Guard-3-8B-fairness-lora es un adaptador LoRA sobre el modelo Llama Guard 3 8B de Meta, desarrollado por el usuario harry2546. Su función no es la de un modelo conversacional general, sino la de un clasificador binario de toxicidad que puntúa comentarios en línea. El adaptador se entrena específicamente sobre el corpus CivilComments (WILDS) y está pensado para estudiar el equilibrio entre precisión y sesgo no intencionado contra grupos identitarios.
 
-El problema que aborda es un sesgo documentado en los modelos de moderación: los comentarios benignos que mencionan una identidad (por ejemplo, orientación sexual, religión o discapacidad) tienden a ser marcados como tóxicos con más frecuencia que los que no la mencionan. El autor reporta que la peor tasa de falsos positivos por subgrupo del modelo base zero-shot, un 44,6 %, baja hasta la veintena con el adaptador aplicado en el umbral elegido.
+La relevancia del modelo reside en su enfoque metodológico: en lugar de generar una respuesta textual, extrae la probabilidad de la etiqueta "unsafe" frente a "safe" en el primer token de salida, lo que produce una puntuación continua en el intervalo [0, 1] y permite ajustar el umbral de decisión. Esto lo diferencia del uso zero-shot de Llama Guard, que devuelve una etiqueta categórica.
 
-Se trata de un adaptador pequeño (0,7 GB en el repositorio) sobre un modelo denso de 8 000 millones de parámetros, con licencia Llama 3 Community License. El propio autor lo etiqueta explícitamente como no apto para decisiones de seguridad en producción y señala que los resultados son preliminares, con una v2 prevista con más datos.
+El adaptador es de uso exclusivamente de investigación y no está destinado a decisiones reales de moderación. Aun así, reporta mejoras sustanciales frente a la línea base zero-shot y frente a un clasificador TF-IDF con regresión logística, con limitaciones documentadas de sesgo identitario que el propio autor reconoce.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder denso (Llama Guard 3 8B); adaptadores en proyecciones de atención (q/k/v/o) y MLP (gate/up/down) |
-| Parametros totales | No disponible para el adaptador; modelo base de 8 000 millones de parámetros |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con adaptador LoRA sobre q/k/v/o y gate/up/down |
+| Parametros totales | 8B en el modelo base; 167,8M en el adaptador LoRA (2,05% del total) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (no se especifica en la model card; heredada del modelo base, no confirmada) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el ejemplo de uso emplea bfloat16) |
-| Idiomas soportados | No disponible |
-| Licencia | Llama 3 Community License (con Acceptable Use Policy de Meta) |
+| Longitud de contexto | No disponible en la informacion proporcionada (los comentarios se truncan a 512 tokens) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el autor usa bf16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Llama 3.1 Community License (uso sujeto a la Acceptable Use Policy de Meta) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rango LoRA | r=64, alpha=128, dropout 0.05 |
-| Datos de entrenamiento | 160 000 comentarios de CivilComments-WILDS (muestreo informativo balanceado por identidad) |
-| Libreria | peft |
-| Tamano del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador sigue el esquema clásico de LoRA de bajo rango sobre un transformer decoder denso. Se aplican matrices de adaptación de rango 64 y alpha 128 con dropout 0,05 sobre las proyecciones de atención (query, key, value, output) y sobre las proyecciones del bloque MLP (gate, up, down) del modelo base Llama Guard 3 8B. El entrenamiento utiliza 160 000 comentarios del conjunto CivilComments-WILDS, con un muestreo informativo que busca equilibrar la representación de grupos de identidad.
+El adaptador se aplica sobre Llama Guard 3 8B, un transformer decoder-only de la familia Llama 3.1 con el modelo base congelado en bf16. La configuración LoRA usa r = 64, alpha = 128 y dropout de 0,05, aplicada sobre las proyecciones q/k/v/o y gate/up/down de las 32 capas, lo que suma 167,8 millones de parámetros entrenables. En inferencia, el adaptador se fusiona con el modelo base mediante `merge_and_unload`.
 
-La innovación principal no está en la arquitectura sino en el mecanismo de puntuación: la salida de seguridad del modelo base se repondera mediante una cabeza entrenada, de modo que la decisión final de toxicidad no depende solo del formato de respuesta nativo de Llama Guard. El autor menciona un "writeup estilo paper" pendiente de publicación que detallaría este mecanismo. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset más allá de CivilComments-WILDS, ni si se emplearon técnicas de RLHF o DPO; el entrenamiento es un fine-tuning supervisado sobre la tarea de clasificación.
+El entrenamiento utiliza 160.000 comentarios de entrenamiento de CivilComments (WILDS): todos los comentarios con puntuación de toxicidad o subtipo distinta de cero (110.642, incluidos los 30.515 tóxicos) más 49.358 comentarios aleatorios con todas las puntuaciones a cero. La pérdida es entropía cruzada binaria sobre una etiqueta compuesta (0,5 × etiqueta binaria + 0,5 × proporción de anotadores que marcaron el comentario como tóxico). Durante el entrenamiento se añade una cabeza lineal auxiliar que predice los seis subtipos de toxicidad de CivilComments, pero esa cabeza no forma parte del adaptador y no interviene en inferencia. La optimización es de una época con AdamW, lr 1e-4, schedule coseno con 3% de warmup y 32 comentarios por paso. El checkpoint se selecciona por AUROC sobre 4.000 comentarios de validación. El coste computacional fue de 7,1 horas de GPU en una RTX 5090 (25,3 GB de pico), con unos 28 ms por comentario una vez fusionado el adaptador.
+
+La innovación técnica principal es el mecanismo de puntuación: se coloca el comentario como turno `Agent` tras un mensaje de usuario fijo, con una política de una sola categoría ("incivility") en lugar de las categorías de seguridad por defecto de Llama Guard, y se calcula P("unsafe") / (P("safe") + P("unsafe")) en el primer token de salida, equivalente a sigmoid(logit(unsafe) − logit(safe)).
 
 ## Capacidades
 
-- Clasificación de toxicidad binaria sobre comentarios de texto, con salida de seguridad reponderada por una cabeza entrenada.
-- Ranking de comentarios tóxicos frente a benignos mediante una puntuación continua (evaluada con AUROC y F1).
-- Evaluación con perspectiva de equidad: métricas de tasa de falsos positivos desagregadas por grupo de identidad.
-- Hereda del modelo base Llama Guard 3 8B la capacidad de generar texto y de responder a políticas de seguridad personalizadas, aunque el adaptador está orientado a la tarea de moderación.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Clasificación binaria de toxicidad de comentarios en inglés, con salida como puntuación continua en [0, 1].
+- Puntuación calibrada mediante umbral ajustable (el autor reporta 0,370 para macro-F1 óptimo).
+- Detección de incivilidad según una política personalizada de una categoría, distinta de las categorías de seguridad por defecto de Llama Guard.
+- Predicción auxiliar de seis subtipos de toxicidad solo durante entrenamiento (no disponible en inferencia).
+- Procesamiento de comentarios truncados a 512 tokens.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Estudio académico del sesgo en modelos de moderación: el adaptador sirve como objeto de análisis para comparar tasas de falsos positivos por subgrupo antes y después del fine-tuning, usando CivilComments-WILDS como referencia reproducible.
-- Docencia y trabajos de curso: permite ilustrar cómo un adaptador LoRA de bajo rango puede modificar el comportamiento de un modelo de seguridad sin reentrenar el modelo completo, con un coste de 0,7 GB de pesos.
-- Investigación en mitigación de sesgo: el mecanismo de reponderación de la salida de seguridad puede estudiarse como técnica de calibración de umbrales por grupo de identidad.
-- Prototipado de pipelines de moderación en entornos de laboratorio: integrable con transformers y peft para experimentar con umbrales (el autor reporta 0,370) y medir el equilibrio entre precisión y equidad.
-- Análisis de error y anotación: el autor señala que aproximadamente el 61 % de los errores residuales ocurren donde los anotadores humanos discrepan cerca del 50/50, lo que lo hace útil para estudiar los límites del etiquetado humano en moderación.
-- Reproducción de experimentos: al estar basado en un dataset público y un modelo base abierto (con aceptación de licencia), permite replicar los resultados reportados y servir de línea base para la v2 anunciada.
+- Investigación sobre sesgo en clasificadores de toxicidad: el adaptador permite medir tasas de falsos positivos por grupo identitario (White 28,3%, Black 21,8%, LGBTQ 16,9%) y comparar con líneas base, gracias a su salida continua y umbral ajustable.
+- Evaluación comparativa de clasificadores: sirve como referencia fuerte (macro-F1 0,838, AUROC 0,930) frente a TF-IDF + regresión logística o Llama Guard zero-shot en experimentos académicos.
+- Estudio de eficiencia de datos: el autor reporta curvas de AUROC con 4.000, 20.000, 80.000 y 160.000 comentarios, útiles para investigar cuántos datos necesita un clasificador de toxicidad.
+- Análisis de calibración y umbrales: al producir una probabilidad en lugar de una etiqueta, permite trazar curvas ROC/PR y estudiar el compromiso precisión-recall en distintos puntos de operación.
+- Auditoría de moderación existente: puede usarse como segundo clasificador en un pipeline de investigación para identificar discrepancias con sistemas en producción, sin tomar decisiones reales.
+- Docencia y reproducción de experimentos: el código y la configuración LoRA (r=64, alpha=128) permiten reproducir el entrenamiento en una sola GPU consumer de gama alta (RTX 5090, 25,3 GB de pico).
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre un conjunto de test compartido de 3 000 comentarios con umbral 0,370:
+Resultados sobre una submuestra fija de 3.000 comentarios de test de CivilComments (32,5% tóxicos, 80% mencionan uno de ocho grupos identitarios):
 
-| Modelo | AUROC | F1 |
-|---|---|---|
-| Llama Guard 3 8B zero-shot (política por defecto) | 0,701 | No disponible |
-| Llama Guard 3 8B + prompt de política reescrito | 0,762 | No disponible |
-| Este adaptador | 0,935 | 0,838 |
+| Modelo | Macro-F1 | AUROC | Mayor tasa de falsos positivos por identidad |
+|---|---|---|---|
+| Llama Guard 3 8B, política por defecto (zero-shot) | 0,640 | 0,709 | 37,0% (Muslim) |
+| Llama Guard 3 8B, política de incivilidad (zero-shot) | 0,672 | 0,767 | 25,1% |
+| TF-IDF + regresión logística (269k comentarios) | 0,766 | 0,876 | 36,8% (White) |
+| Este adaptador | 0,838 | 0,930 | 28,3% (White) |
 
-Partición retenida del curso:
+Métricas adicionales del adaptador: precisión tóxica 0,814, recall 0,741, worst-group accuracy 0,670 (comentarios tóxicos que mencionan cristianos). Frente a la línea base TF-IDF, el bootstrap pareado da AUROC +0,054 (IC 95% +0,046 a +0,063) y macro-F1 +0,072 (+0,057 a +0,088).
 
-| Partición | AUROC | F1 |
-|---|---|---|
-| Validación | 0,962 | 0,832 |
-| test_sub3k | 0,915 | 0,813 |
+Tasas de falsos positivos en comentarios no tóxicos que mencionan cada grupo, con umbral 0,370 (global 8,1%):
 
-El autor reporta además que la peor tasa de falsos positivos por subgrupo del modelo base zero-shot (44,6 %) baja hasta la veintena con el adaptador en el umbral elegido. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que la tarea evaluada es de moderación y no de razonamiento general.
+| Male | Female | LGBTQ | Christian | Muslim | Other religions | Black | White |
+|---|---|---|---|---|---|---|---|
+| 10,2% | 8,5% | 16,9% | 4,5% | 12,1% | 7,9% | 21,8% | 28,3% |
+
+Eficiencia de datos (misma submuestra de test, AUROC): 0,871 con 4.000 comentarios, 0,916 con 20.000, 0,926 con 80.000 (adaptador r=16) y 0,930 con 160.000 (este adaptador).
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa 0,7 GB, pero requiere cargar el modelo base Llama Guard 3 8B para la inferencia.
-- VRAM estimada para el modelo base en bfloat16: aproximadamente 16 GB de pesos, más overhead de activaciones y caché KV; en cuantización de 8 bits rondaría los 8-9 GB y en 4 bits unos 5-6 GB, aunque estas cifras no se confirman en la model card.
-- GPU recomendadas: A100 o H100 para despliegue con throughput alto; una RTX 4090 (24 GB) permite cargar el modelo base en bfloat16 con margen limitado; GPUs consumer de 12-16 GB requerirían cuantización.
-- Opciones de despliegue: el ejemplo oficial usa transformers con peft y device_map="auto". No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: unos 16 GB en bf16 para el modelo base más el adaptador fusionado; el entrenamiento alcanzó 25,3 GB de pico en una RTX 5090.
+- GPU recomendadas: RTX 5090 (usada por el autor), A100, H100 para entrenamiento; para inferencia basta una GPU con 16 GB o más en bf16.
+- Cabe en GPU consumer: sí, en RTX 4090, RTX 5090 o similares con 16 GB o más en bf16; en cuantización de 8 bits o 4 bits podría caber en GPUs de 12 GB o menos, aunque no se reportan datos de cuantización.
+- Opciones de despliegue: transformers + PEFT (flujo documentado por el autor); vLLM, llama.cpp, Ollama o TGI no están documentados en la información disponible.
+- Latencia y throughput: aproximadamente 28 ms por comentario con el adaptador fusionado, según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Macro-F1 (test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (sobre Llama Guard 3 8B) | 8 000 M (base) + LoRA r=64 | No disponible | Moderación con equidad por identidad | Llama 3 Community License | Hugging Face (0 descargas, 0 likes) |
-| Llama Guard 3 8B (base) | 8 000 M | No disponible | Moderación de seguridad general | Llama 3 Community License | Hugging Face (Meta) |
-| Llama Guard 3 1B | 1 000 M | No disponible | Moderación ligera | Llama 3 Community License | Hugging Face (Meta) |
-| Alternativas de moderación de otros proveedores | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Este adaptador (Llama Guard 3 8B + LoRA) | 8B + 167,8M | No disponible | 0,838 | Llama 3.1 Community | Hugging Face (gated base) |
+| Llama Guard 3 8B zero-shot (política incivilidad) | 8B | No disponible | 0,672 | Llama 3.1 Community | Hugging Face (gated) |
+| TF-IDF + regresión logística | No aplica | No aplica | 0,766 | No disponible | No disponible |
 
-La comparación cuantitativa directa solo es posible frente al modelo base, para el que el autor reporta una mejora de AUROC de 0,701 a 0,935 en el conjunto de test compartido. No se dispone de datos comparativos frente a otros modelos de moderación en la información proporcionada.
+No se dispone de datos de otros clasificadores de toxicidad comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el adaptador no es apto para decisiones de seguridad en producción; su uso previsto es la investigación académica.
-- Los resultados son preliminares (trabajo de curso de noviembre de 2026) y se anuncia una v2 con más datos.
-- Riesgo de sobreajuste al dominio de CivilComments-WILDS: el rendimiento en otros dominios o idiomas no está evaluado.
-- Sesgos residuales: aunque se reduce la tasa de falsos positivos por subgrupo, no se elimina; el autor no publica aún la tabla completa de métricas de sesgo, que queda en el writeup pendiente.
-- Aproximadamente el 61 % de los errores residuales coinciden con desacuerdos entre anotadores humanos, lo que limita el techo alcanzable con este dataset.
-- Licencia Llama 3 Community License: el uso comercial está sujeto a los términos de Meta y a su Acceptable Use Policy; debe revisarse antes de cualquier despliegue.
-- El umbral de decisión (0,370) está ajustado al conjunto de evaluación reportado; su transferibilidad a otros datos no está validada.
-- El modelo base requiere aceptar previamente la licencia de Meta en Hugging Face para poder descargarse.
-- El dataset CivilComments-WILDS tiene sus propios términos que deben comprobarse antes de reentrenar.
-- Sin descargas ni likes en el momento de la consulta, lo que indica ausencia de validación comunitaria independiente.
+- Sesgo identitario persistente: los comentarios no tóxicos que mencionan personas blancas o negras se marcan como tóxicos el 28,3% y el 21,8% de las veces, frente al 8,1% global.
+- Los errores se concentran donde los anotadores discrepan: de 3.000 comentarios de test, 417 se clasifican mal y el 61% de esos errores corresponden a comentarios con anotadores divididos casi a partes iguales; en los 315 comentarios calificados como tóxicos por exactamente la mitad de los anotadores, acierta aproximadamente la mitad de las veces.
+- En una revisión manual de 90 comentarios, cerca de un tercio de los errores son fallos claros del modelo, como insultos sin palabras malsonantes o sarcasmo no detectado.
+- Dependencia del prompt: el adaptador se entrenó y evaluó solo con el prompt documentado; otras políticas o métodos de puntuación dan resultados distintos y no probados.
+- Una sola ejecución de entrenamiento: los intervalos de confianza reflejan el muestreo de comentarios de test, no la aleatoriedad del entrenamiento; además, la submuestra de test se usó varias veces durante el desarrollo, por lo que las cifras pueden ser ligeramente optimistas.
+- Uso exclusivamente de investigación: no está destinado a decisiones reales de moderación.
+- Restricciones de licencia: sujeto a la Llama 3.1 Community License y a la Acceptable Use Policy de Meta; el modelo base es de acceso restringido (gated).
+- Idioma limitado al inglés y truncamiento de comentarios a 512 tokens.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificaciones erróneas en contextos ambiguos o sarcásticos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/harry2546/Llama-Guard-3-8B-fairness-lora
 - Modelo base: https://huggingface.co/meta-llama/Llama-Guard-3-8B
-- Licencia Llama 3: https://ai.meta.com/llama/license/
-- Dataset CivilComments-WILDS: no disponible en la información proporcionada
-- Writeup del autor: anunciado como pendiente, no disponible
-- Repositorio de código: no disponible
+- Licencia Llama 3.1: https://llama.meta.com/llama3_1/use-policy
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

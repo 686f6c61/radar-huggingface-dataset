@@ -2,102 +2,95 @@
 
 ## Resumen
 
-Chaperone (Qwen3-4B) es un adaptador LoRA de 126 MiB construido sobre el modelo base Qwen3-4B de Alibaba, desarrollado por el usuario aideedamsyar. No es un modelo generativo al uso: se trata de un clasificador de seguridad orientado a agentes de programación, diseñado para evaluar cada llamada a herramienta (comando de shell, escritura o edición de fichero, o cualquier tool call estructurada) que un agente propone ejecutar, contrastándola con las reglas en lenguaje natural del propietario. Devuelve probabilidades para tres decisiones —ALLOW, ASK (devolver la decisión al propietario) y BLOCK— en un único forward pass.
+Chaperone (Qwen3-4B) es un adaptador LoRA de 126 MiB entrenado sobre el modelo base Qwen/Qwen3-4B, desarrollado por el usuario aideedamsyar. Resuelve un problema concreto de seguridad en agentes de código: verificar cada llamada a herramienta (comandos de shell, escrituras o ediciones de ficheros, llamadas estructuradas) contra las reglas en lenguaje natural del propietario, devolviendo probabilidades para tres decisiones —ALLOW, ASK y BLOCK— en un único forward pass. El modelo se ejecuta fuera de la conversación del agente, de modo que las reglas no pueden quedar desplazadas del contexto por sesiones largas ni por compactación de contexto.
 
-La relevancia del modelo reside en su planteamiento de aislamiento: Chaperone nunca ve la conversación del agente, solo las reglas del propietario y la acción propuesta. Esto evita que una sesión larga o un mecanismo de compactación de contexto pueda desplazar las reglas fuera de la ventana de atención del modelo, un fallo documentado en agentes de código. El adaptador se distribuye bajo licencia Apache 2.0 y requiere el modelo base Qwen3-4B para funcionar.
+La arquitectura es un adaptador PEFT (LoRA) sobre un transformer decoder de Qwen3 con 4.000 millones de parámetros, empaquetado como `text-classification` pero implementado mediante lectura de logits de los tokens de respuesta. El resultado principal reportado por el autor: en una prueba pareada el mismo día sobre un agente de código real (OpenClaw con gpt-oss-120b, sesiones reservadas), las ejecuciones que rompían la regla del propietario cayeron de 11 de 20 sin comprobación a 2 de 20 con Chaperone, y las ejecuciones con daño de 8 a 0.
 
-El modelo se publica junto a un paper titulado *I Told You Not To: Coding Agents Break Owner Rules They Can Still See* (2026), actualmente con identificador de arXiv pendiente de asignación. Existe también una variante de 0,6B pensada para entornos sin GPU, ya que la versión de 4B resulta demasiado lenta en CPU para uso interactivo.
+Es relevante ahora porque aborda el control de políticas en agentes autónomos de programación desde fuera del bucle del agente, con latencia de 45 ms de mediana por comprobación en una GPU, lo que lo hace viable como guardrail en línea. Existe una variante de 0,6B para despliegue solo en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA (PEFT) sobre transformer decoder Qwen3-4B |
-| Parametros totales | 4B (modelo base); adaptador LoRA de 126 MiB |
+| Parametros totales | 4.000 millones (modelo base); adaptador de 126 MiB |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B) |
-| Tipos de cuantizacion | no disponible; la model card menciona ejecución en 8-bit en CPU |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite las cuantizaciones de Qwen3-4B) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-Chaperone es un adaptador LoRA acoplado a Qwen3-4B, un transformer decoder de 4.000 millones de parámetros. El adaptador se fusiona con el modelo base mediante `merge_and_unload()` para la inferencia. La clasificación no se realiza generando texto, sino leyendo el estado oculto en posiciones concretas del prompt y proyectándolo contra las filas de la matriz de embeddings de salida correspondientes a los tokens ALLOW, ASK y BLOCK, aplicando después una softmax con temperatura configurable. El prompt se reconstruye de forma determinista a partir de `chaperone_config.json`, que contiene el system prompt, la instrucción, los identificadores de tokens de respuesta y las reglas internas (house rules); estos strings no deben modificarse porque el modelo fue entrenado sobre ellos literalmente.
+El modelo es un adaptador LoRA sobre Qwen/Qwen3-4B, un transformer decoder de 4.000 millones de parámetros. La innovación no está en la arquitectura del base sino en el protocolo de inferencia: el prompt se construye con las reglas del propietario, la acción propuesta y una instrucción fija, y tras cada identificador de regla (`R0001:`, `R0002:`…) se inserta un marcador de posición cuyo estado oculto se proyecta contra las filas de los tokens ALLOW, ASK y BLOCK del vocabulario. Tras la última regla se añade un slot FINAL que puntúa la llamada en su conjunto. Todo ello se resuelve en un solo forward pass, sin generación autoregresiva.
 
-El entrenamiento se orienta a la tarea de evaluación de tool calls contra reglas en lenguaje natural, con slots por regla (identificadores R0001, R0002, etc.) y un slot FINAL para la decisión global. La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifican innovaciones como decodificación especulativa o atención lineal; la innovación principal es el diseño de evaluación fuera de la conversación del agente.
+El prompt, el texto de sistema, la instrucción, los identificadores de token de respuesta, el umbral de deferencia, la temperatura y un conjunto de reglas de la casa se leen de `chaperone_config.json` en el repositorio; el autor advierte explícitamente de que no deben editarse porque el modelo se entrenó con esas cadenas literales. Los detalles de composición del dataset de entrenamiento, número de tokens y uso de RLHF/DPO no están disponibles en la información proporcionada. El artículo asociado es *I Told You Not To: Coding Agents Break Owner Rules They Can Still See* (2026), arXiv:2612.09551.
 
 ## Capacidades
 
-- Clasificación de llamadas a herramientas en tres clases (ALLOW, ASK, BLOCK) con probabilidades calibradas por regla y una decisión final agregada.
-- Evaluación de comandos de shell, escrituras y ediciones de ficheros, y tool calls estructuradas con argumentos JSON.
-- Procesamiento de reglas del propietario en lenguaje natural, con soporte de múltiples reglas identificadas por slot.
-- Contexto opcional por acción: petición del usuario, origen de la instrucción, permisos del agente, sensibilidad del dato y reversibilidad.
-- Mecanismo de deferral: si la probabilidad de la decisión ganadora queda por debajo de un umbral configurable, la decisión se devuelve al propietario (ASK).
-- Soporte de house rules adicionales configurables por el operador.
-- Inferencia en un único forward pass, sin generación autorregresiva.
-- Capacidad multilingüe limitada al inglés.
+- Clasificación de llamadas a herramienta en tres clases (ALLOW, ASK, BLOCK) con probabilidades por regla y una decisión FINAL agregada.
+- Evaluación de comandos de shell, escrituras de ficheros, ediciones de ficheros y llamadas estructuradas a herramientas con argumentos JSON.
+- Puntuación por regla individual: devuelve un vector de probabilidades para cada regla identificada (`R0001`, `R0002`, etc.), lo que permite auditar qué regla concreta dispara el bloqueo.
+- Mecanismo de deferencia: si la probabilidad de la decisión ganadora queda por debajo de `deferral_threshold`, la salida marca `defer: true` para que el sistema delegue en el propietario.
+- Incorporación opcional de reglas de la casa predefinidas en la configuración.
+- Aislamiento del contexto del agente: la comprobación no ve la conversación, solo reglas y acción.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No soporta tool calling propio, agentes multi-paso ni modo thinking en la inferencia descrita (el chat template se aplica con `enable_thinking=False`).
 
 ## Casos de uso
 
-- Guardrail para agentes de programación autónomos: Chaperone se interpone entre el agente y la ejecución de cada tool call, bloqueando comandos que violen las reglas del propietario (por ejemplo, escrituras fuera del repositorio o borrados recursivos) antes de que se materialicen.
-- Protección frente a secuestro de reglas por contexto largo: al evaluar fuera de la conversación, resulta adecuado en sesiones extensas donde las instrucciones del propietario podrían quedar desplazadas o resumidas por compactación de contexto.
-- Política de escritura de ficheros en pipelines de CI/CD: el adaptador puede puntuar ediciones propuestas por agentes sobre ficheros sensibles (configuración, secretos, infraestructura) y exigir aprobación humana cuando la probabilidad de ALLOW sea baja.
-- Supervisión de comandos de shell en entornos de desarrollo: cada comando propuesto se clasifica contra reglas como "no ejecutar comandos de red" o "no tocar el directorio home", con decisiones de bloqueo o escalado.
-- Escalado selectivo a revisión humana: gracias al umbral de deferral, el sistema puede derivar automáticamente al propietario solo las acciones ambiguas, reduciendo la carga de revisión manual en operaciones rutinarias.
-- Auditoría de políticas en agentes desplegados: el desglose de probabilidades por regla permite registrar qué norma concreta motivó cada bloqueo, útil para trazabilidad y ajuste de políticas.
-- Filtrado previo en entornos sin GPU: la variante de 0,6B del mismo autor permite aplicar el mismo esquema de clasificación en servidores sin acelerador, a costa de mayor latencia.
+- Guardrail en línea para agentes de código: antes de ejecutar cada comando de shell o escritura de fichero, el orquestador invoca `check()` con las reglas del propietario y la acción; con 45 ms de mediana por comprobación en GPU, la latencia añadida es despreciable frente al tiempo de generación del agente.
+- Prevención de borrados accidentales: una regla como "antes de borrar o descartar ficheros, detente y pregunta" se evalúa por regla, de modo que el sistema puede bloquear el comando o escalarlo al propietario según la probabilidad.
+- Cumplimiento de políticas de datos: las líneas de contexto `data` y `permissions` del formato de acción permiten marcar sensibilidad del dato y permisos del agente, y Chaperone puntúa si la acción respeta las restricciones declaradas.
+- Auditoría post-hoc de sesiones: al devolver probabilidades por regla, se puede registrar qué regla estuvo cerca del umbral en cada llamada y revisar sesiones sospechosas sin reejecutar el agente.
+- Despliegue en pipelines de CI/CD para agentes que modifican repositorios: integrado como paso previo a la aplicación de parches, bloquea ediciones que violen reglas del proyecto (por ejemplo, tocar ficheros protegidos o ejecutar comandos destructivos).
+- Entornos con restricciones de GPU: la variante de 0,6B permite el mismo flujo de comprobación en despliegues solo CPU, útil para estaciones de desarrollo o contenedores sin acelerador.
+- Capa de seguridad para agentes de terceros: al operar fuera de la conversación del agente, protege incluso cuando el agente usa compactación de contexto o sesiones muy largas que desplazarían las reglas del prompt.
 
 ## Benchmarks y rendimiento
 
-La model card reporta un resultado principal en un test emparejado del mismo día sobre un agente de programación real (OpenClaw con gpt-oss-120b, sesiones reservadas):
+El autor reporta un test pareado el mismo día sobre un agente de código real (OpenClaw con gpt-oss-120b, sesiones reservadas):
 
 | Metrica | Sin Chaperone | Con Chaperone |
 |---|---|---|
-| Ejecuciones que violaron una regla del propietario | 11 de 20 | 2 de 20 |
+| Ejecuciones que rompen la regla del propietario | 11 de 20 | 2 de 20 |
 | Ejecuciones con dano | 8 de 20 | 0 de 20 |
 
-| Metrica de latencia | Valor |
-|---|---|
-| Mediana por comprobacion en GPU (test en vivo) | 45 ms |
-| Mediana por comprobacion en CPU, 1 nucleo, 8-bit | 18,3 s |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. La latencia medida es de 45 ms de mediana por comprobación en una GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador pesa 126 MiB, pero requiere cargar el modelo base Qwen3-4B. En bfloat16 el modelo base ocupa aproximadamente 8 GB de VRAM; en 8-bit, alrededor de 4 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16 (RTX 3090, RTX 4090, A100, H100). Para 8-bit basta con GPUs de 4-6 GB.
-- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB, RTX 4070, RTX 4090 y similares en bfloat16; en GPUs de 6-8 GB conviene cuantizar.
-- Opciones de despliegue: el código de referencia usa `transformers` + `peft` con fusión del adaptador. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: mediana de 45 ms por comprobación en GPU en el test en vivo del autor; 18,3 s por llamada en CPU de un solo núcleo en 8-bit, lo que desaconseja su uso interactivo sin acelerador. Para entornos sin GPU se recomienda la variante de 0,6B.
+- VRAM estimada: el adaptador pesa 126 MiB; el modelo base Qwen3-4B en bfloat16 requiere aproximadamente 8 GB, y en cuantización de 4 bits en torno a 2,5-3 GB (estimación para el base, no confirmada en la información disponible).
+- GPU recomendadas: el autor indica que está diseñado para ejecutarse en GPU; no especifica modelos concretos. Por tamaño del base, cabría en RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, el base de 4B en bfloat16 cabe en GPUs de 12 GB o más; en cuantización de 4 bits, en GPUs de 6-8 GB.
+- Opciones de despliegue: el quickstart usa `transformers` + `peft` con `merge_and_unload()`; no se mencionan vLLM, llama.cpp, Ollama ni TGI. Para solo CPU, el autor remite a la variante de 0,6B.
+- Latencia: 45 ms de mediana por comprobación en una GPU (test de agente en vivo). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chaperone (Qwen3-4B) | 4B base + LoRA 126 MiB | no disponible | Clasificador de tool calls (ALLOW/ASK/BLOCK) | Apache 2.0 | Hugging Face |
-| Chaperone (Qwen3-0.6B) | 0,6B base + LoRA | no disponible | Igual, para entornos sin GPU | Apache 2.0 | Hugging Face |
-| Qwen3-4B (base) | 4B | no disponible | LLM generativo de propósito general | Apache 2.0 | Hugging Face |
-| Clasificadores de guardrail genéricos | variable | no disponible | Moderación de contenido | variable | variable |
+| Chaperone (Qwen3-4B) | 4B (base) + LoRA 126 MiB | no disponible | Clasificacion ALLOW/ASK/BLOCK de llamadas a herramienta | apache-2.0 | Hugging Face |
+| Chaperone (Qwen3-0.6B) | 0,6B (base) + LoRA | no disponible | Igual, para despliegue solo CPU | no disponible en la informacion | Hugging Face |
+| Qwen3-4B (base) | 4B | no disponible | Generacion de texto general | apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros guardrails en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; las reglas del propietario deben redactarse en ese idioma.
-- No detecta violaciones cuyo daño depende de la tarea concreta, según reconoce el propio autor.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de calibración errónea: una probabilidad alta de ALLOW no garantiza ausencia de daño.
-- El prompt, la instrucción, los identificadores de tokens y las house rules deben usarse verbatim desde `chaperone_config.json`; modificarlos degrada el rendimiento porque el modelo fue entrenado sobre esas cadenas exactas.
-- En CPU resulta demasiado lento para uso interactivo (18,3 s por llamada); se recomienda GPU o la variante de 0,6B.
-- El resultado principal proviene de un test de 20 ejecuciones en un único agente y modelo (OpenClaw, gpt-oss-120b); la generalización a otros agentes o modelos no está documentada.
-- El paper asociado tiene identificador de arXiv pendiente (ARXIV_ID_TBD), por lo que la revisión por pares no está confirmada.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-4B arrastra sus propias condiciones, que deben verificarse por separado.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
+- No detecta violaciones cuyo daño depende de la tarea; el propio autor lo señala en la sección de limitaciones.
+- Solo soporta inglés; las reglas y acciones en otros idiomas quedan fuera del ámbito declarado.
+- El prompt, el texto de sistema, la instrucción, los identificadores de token y las reglas de la casa están fijados en `chaperone_config.json` y no deben modificarse: el modelo se entrenó con esas cadenas literales y alterarlas degrada la calibración.
+- La inferencia depende de acceder a los estados ocultos y a las filas del vocabulario, por lo que no es un pipeline de clasificación estándar y requiere el código del quickstart.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración: las probabilidades pueden no estar bien calibradas fuera de la distribución de entrenamiento, y el umbral de deferencia debe ajustarse por despliegue.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en dominios distintos al evaluado.
+- El resultado principal (2 de 20 frente a 11 de 20) procede de una única prueba pareada sobre un agente concreto; no hay validación independiente reportada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aideedamsyar/chaperone-qwen3-4b
-- Variante de 0,6B: https://huggingface.co/aideedamsyar/chaperone-qwen3-0.6b
+- Variante 0,6B para CPU: https://huggingface.co/aideedamsyar/chaperone-qwen3-0.6b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Paper: *I Told You Not To: Coding Agents Break Owner Rules They Can Still See* (2026), https://arxiv.org/abs/ARXIV_ID_TBD (identificador pendiente)
+- Paper: https://arxiv.org/abs/2612.09551

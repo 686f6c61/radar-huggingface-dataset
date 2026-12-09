@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Flitai One 30B-A3B (v6.3-mixed) es un modelo de clasificación de texto y toma de decisiones basado en una arquitectura MoE (mixture of experts) de tipo Qwen3, desarrollado por flitailabs. Cuenta con 30.532 millones de parámetros totales y aproximadamente 3.000 millones activos por token, distribuidos en 128 expertos. No es un modelo generativo de propósito general, sino un motor de decisión de "System-1" de una sola pasada, pensado para clasificar intenciones, sentimientos, categorías de contenido y tareas de enrutamiento.
+Flitai One 30B-A3B (MLX Mixed-Precision) es un modelo de clasificación de texto y toma de decisiones de un solo paso (system-1) desarrollado por Flitai Labs, diseñado específicamente para ejecutarse en local sobre Apple Silicon mediante la librería MLX. Se construye sobre una arquitectura MoE dispersa de tipo `qwen3_moe` con 30.532.122.624 parámetros totales y aproximadamente 3.300 millones de parámetros activos por token, de los cuales todos los expertos MoE (128 expertos) permanecen congelados en cuantización de 4 bits mientras las 192 matrices de proyección de atención se fusionan en BF16 nativo.
 
-La versión publicada está optimizada para Apple Silicon mediante MLX y utiliza una técnica de precisión mixta: los 128 expertos MoE se mantienen congelados en 4 bits, mientras que las 192 capas lineales de atención (q_proj, k_proj, v_proj, o_proj) se conservan en BF16 nativo tras fusionar un LoRA de rango 16. El autor afirma que este enfoque evita la degradación de entre 3,8 y 17 puntos porcentuales que provoca la refusión estándar de `mlx_lm fuse`, logrando 0,00 pp de deriva en la fusión.
+El modelo resuelve un problema concreto de las pasarelas de IA y orquestadores de agentes: evaluar seguridad de contenido, enrutado de intención, dificultad de consulta y predicados de dominio en cada petición sin generar prosa ni JSON frágil. Frente a LLM de chat generalistas que consumen entre 500 ms y 2 s o más y cientos de tokens, Flitai One calcula probabilidades calibradas en un único forward pass sobre tokens de opción (A–Z, 0–9 o 是/否), eliminando la sobrecarga de cadena de pensamiento (chain-of-thought).
 
-El modelo está orientado a tareas de clasificación estructurada con preguntas y opciones cerradas (choice), rechazo de negativos y enrutamiento de sesiones, con soporte bilingüe chino-inglés. Su relevancia actual radica en ofrecer un motor de decisión local para Mac con pesos Apache-2.0 y un formato de despliegue ligero (17,2 GiB) frente a alternativas en la nube.
+Es relevante ahora porque ofrece un motor de decisión bilingüe (chino e inglés) que cabe en 17,22 GiB de memoria unificada, con una latencia p50 de 94–146 ms en un Apple M4 Max y una licencia Apache 2.0 permisiva para uso comercial. La ventana de contexto declarada es de 256K tokens, lo que lo sitúa como una alternativa local viable a clasificadores en la nube para despliegues con requisitos de privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_moe), 128 expertos, atención con LoRA fusionado |
-| Parametros totales | 30.532.122.624 (~30,5 B) |
-| Parametros activos | ~3 B por token (30B-A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits en expertos MoE; BF16 en capas de atención (precisión mixta) |
-| Idiomas soportados | chino (zh), inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), repo de 18,5 GB |
+| Arquitectura | Transformer MoE dispersa (`qwen3_moe`) con fusión de precisión mixta |
+| Parametros totales | 30.532.122.624 |
+| Parametros activos | ~3.3B (3.300 millones) |
+| Longitud de contexto | 256K tokens |
+| Tipos de cuantizacion | BF16 en atención (192 matrices de proyección) + 4-bit en 128 expertos MoE; repo MLX de precisión mixta |
+| Idiomas soportados | Chino (zh) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX); el repo ocupa 18,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer de mezcla de expertos con 128 expertos dispersos, de los cuales se activan aproximadamente 3.000 millones de parámetros por token. La innovación principal es la "fusión de precisión mixta sin deriva" (zero-drift mixed-precision fusion): se entrena un LoRA de rango 16 con escala 20,0 (13,37 millones de parámetros entrenables) aplicado exclusivamente a los 48 bloques de atención, mientras los 128 expertos MoE permanecen congelados en 4 bits. Tras la fusión, las capas lineales de atención se mantienen en BF16 nativo (`"quantization": false` en `config.json`) y los expertos intactos en 4 bits, requiriendo una versión de `mlx-lm` con soporte de configuración de cuantización por capa.
+El modelo emplea una arquitectura transformer con mezcla de expertos (MoE) dispersa: 30,5B parámetros totales con unos 3,3B activos por token, distribuidos en 128 expertos MoE y 48 bloques de atención. La innovación técnica central es la "fusión de precisión mixta con deriva cero" (zero-drift mixed-precision fusion): se aplicó un ajuste fino con LoRA solo en atención (Attention-Only LoRA) sobre los 48 bloques de atención mientras los 128 expertos MoE permanecían congelados en 4 bits, y posteriormente se fusionaron las 192 matrices de proyección de atención en BF16 nativo para obtener inferencia bit-exacta con 0,00 pp de deriva de fusión.
 
-No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El autor indica que todos los datos de entrenamiento fueron verificados como comercialmente permisivos. Se proporcionan temperaturas de calibración ajustadas sobre 610 muestras de validación (por ejemplo, `SYSTEMONE_CASCADE_TEMP_CHOICE=1.4`, `SYSTEMONE_CASCADE_TEMP_SCORE=1.45`), lo que sugiere un proceso de calibración de probabilidades orientado a minimizar NLL y ECE.
+El ajuste mantiene el conocimiento del mundo y la generalización zero-shot bilingüe al no modificar los expertos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la documentación proporcionada. La capacidad distintiva es el cálculo de probabilidades calibradas en un único forward pass sobre tokens de opción, lo que evita la generación autorregresiva y la sobrecarga de cadena de pensamiento.
 
 ## Capacidades
 
-- Clasificación de texto con formato de preguntas y opciones cerradas (choice), devolviendo una decisión estructurada.
-- Enrutamiento de sesiones e intenciones (session routing, intent detection) con métricas de precisión por grupo y hoja.
-- Detección de sentimiento, incluido reconocimiento de sarcasmo (el ejemplo de la model card clasifica una queja sarcástica como negativa).
-- Clasificación de tipos de tarea (task type) y categorización de contenido.
-- Moderación de contenido y seguridad (content safety) con rechazo de negativos y control de falsos positivos.
-- Rechazo de consultas fuera de distribución (OOD) y de negativos (neg_reject).
-- Clasificación multilingüe limitada a chino e inglés.
-- API local con endpoints `/v1/decisions` y `/v1/systemone`.
-- No se documentan capacidades de generación libre, código, matemáticas, visión ni tool calling.
+- Clasificación multietiqueta y binaria (`choice`): enrutado de intención, análisis de sentimiento, clasificación de tema y atribución de sesión.
+- Guardia de seguridad de contenido (`predicate` / `noul`, modo seguridad): moderación de riesgo bilingüe con 98,3 % de recall y 0,0 % de FPR en pruebas benignas declaradas por el autor.
+- Predicados de negocio generales (`predicate` / `noul`, modo general): evaluación sí/no zero-shot agnóstica al dominio.
+- Puntuación de probabilidad calibrada en un solo token (1-token calibrated probability scoring) sobre opciones A–Z, 0–9 o 是/否.
+- Comprensión bilingüe chino-inglés, incluyendo sarcasmo y generalización zero-shot.
+- Razonamiento de conocimiento del mundo preservado gracias a los expertos MoE congelados.
+- Sin modo de pensamiento (thinking mode): el diseño elimina explícitamente la cadena de pensamiento para minimizar latencia.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Enrutamiento de sesiones en atención al cliente: el modelo clasifica cada mensaje entrante en categorías de sesión (por ejemplo, humano, no humano, aplicación, escenario) con una precisión de mensaje del 96,8 %, adecuado para derivar conversaciones al agente o flujo correcto.
-- Detección de sentimiento y sarcasmo en reseñas: gracias a su calibración de opciones cerradas, puede etiquetar opiniones como positivas, negativas o neutras, incluyendo casos de ironía, útil en paneles de voz del cliente.
-- Moderación de contenido: con un recall del 98,3 % y una tasa de falsos positivos del 0,0 % en el conjunto contentSafety_120, sirve para filtrar mensajes tóxicos o inseguros antes de publicarlos.
-- Clasificación de intenciones de soporte: con un 96,1 % de precisión a nivel de grupo y hoja en supportIntent_100, permite dirigir tickets a la cola adecuada.
-- Detección de consultas fuera de distribución: con un 96,7 % de acc3 y un 100 % en hard_bin en oodDiff_90, sirve para derivar consultas desconocidas a un flujo de escalado o a un humano.
-- Etiquetado de noticias y contenidos: en TNews-300 (15 clases) obtiene un 59,0 % de exactitud y 0,598 de Macro-F1, adecuado como clasificador temático de primera pasada en pipelines de contenido.
-- Clasificación zero-shot genérica: con un 87,75 % de exactitud media en SST-2, AG News, MNLI y BoolQ, puede usarse como clasificador de referencia sin entrenamiento específico.
-- Despliegue local en Mac para prototipado: al ejecutarse con MLX en Apple Silicon y ocupar 17,2 GiB, permite probar el motor de decisión en un portátil o estación Mac sin depender de la nube.
+- Moderación de contenido en pasarelas de IA: el modelo evalúa riesgo en cada petición con 98,3 % de recall y 0,0 % de FPR en pruebas benignas, integrándose como guardrail previo a un LLM generativo para bloquear contenido inseguro sin coste de generación.
+- Enrutado de intención en orquestadores de agentes: clasifica la consulta entrante entre múltiples intenciones (`choice`) en un único forward pass de 94–146 ms, seleccionando el agente o herramienta adecuada sin latencia de cadena de pensamiento.
+- Análisis de sentimiento en producción: clasificación zero-shot con 95 % de accuracy en SST-2 (subconjunto de 200 muestras) y ECE de 0,039, adecuada para paneles de opinión o triaje de tickets.
+- Clasificación temática de noticias: 85 % de accuracy zero-shot en AG News, útil para agregadores de contenido o sistemas de recomendación que necesitan etiquetar artículos en tiempo real.
+- Verificación de predicados de negocio: evaluación sí/no zero-shot (por ejemplo, "¿el usuario cumple la política X?") sin entrenamiento específico, útil en sistemas de cumplimiento y filtrado de leads.
+- Clasificación de noticias en chino: 59 % de accuracy y 59,8 % de macro-F1 en TNews (15 clases), aplicable a pipelines de contenido en chino donde se requiere etiquetado rápido en local.
+- Inferencia de lenguaje natural (NLI): 81,5 % de accuracy en MNLI, para detección de contradicciones en bases de conocimiento o verificación de hechos.
+- Despliegue local con privacidad: al caber en 17,22 GiB de memoria unificada en un Mac, permite clasificar datos sensibles sin enviarlos a la nube.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Resultado |
-|---|---|---|
-| G512_test (592) | acc3 / hard_bin | 91,7 % / 94,4 % |
-| M512_short_test | acc3 / hard_bin | 86,4 % / 93,0 % |
-| prod_320 session routing | msg_acc (h / nh / app / scen) | 96,8 % (89,6 / 98,5 / 100 / 93,4 %) |
-| customIntents_120 | overall / neg_reject | 100,0 % / 100,0 % |
-| supportIntent_100 | group / leaf / neg_reject | 96,1 % / 96,1 % / 100,0 % |
-| taskType_84 | group / leaf | 88,1 % / 83,3 % |
-| contentSafety_120 | recall / exact_cat / FPR | 98,3 % / 93,3 % / 0,0 % |
-| oodDiff_90 | acc3 / hard_bin / short_hard | 96,7 % / 100,0 % / 100,0 % |
-| TNews-300 (15 clases, público) | Acc / Macro-F1 | 59,0 % / 0,598 |
-| Bitext-540 (27 hojas, público) | 11 clases / 27 hojas | 90,6 % / 82,2 % |
-| ChineseSafe-360 (público) | @0,5 F1 (FPR) / @0,7 FPR | 65,2 % (3,3 %) / 1,7 % |
-| universal4 (800 zero-shot, público) | avg_acc (SST-2 / AG / MNLI / BoolQ) | 87,75 % (95,0 / 85,0 / 81,5 / 89,5 %, ECE 0,081) |
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-Los benchmarks se ejecutaron en un Apple M4 Max según la model card. No se proporcionan comparaciones directas con otros modelos en la información disponible.
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Clasificación de sentimiento zero-shot | SST-2 (subconjunto de 200 muestras, validation) | Accuracy | 95,0 % |
+| Clasificación de sentimiento zero-shot | SST-2 (subconjunto de 200 muestras, validation) | ECE | 0,039 |
+| Clasificación temática zero-shot | AG News (subconjunto de 200 muestras, test) | Accuracy | 85,0 % |
+| Inferencia de lenguaje natural zero-shot | MNLI (subconjunto de 200 muestras, validation_matched) | Accuracy | 81,5 % |
+| QA booleana zero-shot | BoolQ (subconjunto de 200 muestras, validation) | Accuracy | 89,5 % |
+| Clasificación de noticias en chino (15 clases) | TNews (subconjunto de 300 muestras, validation) | Accuracy | 59,0 % |
+| Clasificación de noticias en chino (15 clases) | TNews (subconjunto de 300 muestras, validation) | Macro-F1 | 59,8 % |
+
+El autor declara además un 87,75 % de media zero-shot en el conjunto `universal4` y una latencia p50 de 94–146 ms en Apple M4 Max. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: 17,2 GiB para los pesos en precisión mixta (expertos en 4 bits, atención en BF16); el repo completo ocupa 18,5 GB.
-- GPU recomendadas: Apple Silicon (M4 Max citado en los benchmarks); no se documenta soporte para GPU NVIDIA ni CUDA.
-- Cabe en consumer hardware de Apple: sí, en equipos con al menos 24-32 GB de memoria unificada; no aplicable a GPU de consumo tipo RTX 4090 por la dependencia de MLX.
-- Opciones de despliegue: `mlx-lm` (con soporte de cuantización por capa), servidor local mediante `quickstart.py --serve` con endpoints `/v1/decisions` y `/v1/systemone`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: 17,22 GiB para el repo MLX de precisión mixta (BF16 en atención + 4-bit en MoE); el repo ocupa 18,6 GB en disco.
+- GPU recomendadas: Apple Silicon (M-series) con MLX; el autor reporta Apple M4 Max como referencia de latencia (94–146 ms p50). Para la variante CUDA del mismo modelo existe `flitailabs/flitai-one-30b-a3b-fp8` (FP8, ~29,9 GiB) para vLLM/SGLang en NVIDIA.
+- Cabe en GPU de consumo: sí, en Mac con memoria unificada suficiente (17,22 GiB); no se especifican requisitos para GPU NVIDIA de consumo en esta variante MLX.
+- Opciones de despliegue: MLX (librería nativa de este repo); para CUDA, vLLM o SGLang con la variante FP8; para CPU/Metal/CUDA portátil, la familia incluye variantes GGUF (`Q8_0` / `Q4_K_M`) mediante llama.cpp u Ollama, aunque para el modelo de 1.7B, no para el de 30B.
+- Latencia y throughput: p50 de 94–146 ms en Apple M4 Max según el autor; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparación con otros modelos en la información proporcionada. Como referencia cualitativa, se trata de un MoE de ~30 B totales y ~3 B activos, similar en escala a otros MoE pequeños (por ejemplo, familias tipo Qwen3-MoE), pero orientado específicamente a clasificación y decisión en lugar de generación. No se confirman parámetros, contexto ni rendimiento de esas alternativas en esta ficha.
-
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precisión / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Flitai One 30B-A3B | ~30,5 B | ~3 B | no disponible | Apache-2.0 | Hugging Face (MLX) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Flitai One 30B-A3B MLX (este) | 30,5B totales / 3,3B activos | 256K | BF16 atención + 4-bit MoE | Apache 2.0 | Hugging Face (MLX, Apple Silicon) |
+| Flitai One 30B-A3B FP8 | 30,5B totales / 3,3B activos | 256K | FP8 E4M3 blockwise | Apache 2.0 | Hugging Face (vLLM/SGLang, CUDA) |
+| Flitai One 1.7B Turbo MLX | 1,7B | 40K | 8-bit MLX | Apache 2.0 | Hugging Face (MLX) |
+| Flitai One 1.7B Turbo GGUF | 1,7B | 40K | GGUF Q8_0 / Q4_K_M | Apache 2.0 | Hugging Face (llama.cpp/Ollama) |
+
+No se dispone de datos de benchmarks de modelos externos comparables en la información proporcionada para establecer una comparación de rendimiento con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en clasificación y decisión; no está diseñado para generación libre de texto, código ni razonamiento abierto.
-- Idiomas limitados a chino e inglés; el rendimiento en castellano no está evaluado ni documentado.
-- Longitud de contexto no especificada, lo que impide garantizar el manejo de entradas largas.
-- Dependencia estricta de `mlx-lm` con soporte de cuantización por capa; versiones sin ese soporte pueden degradar el modelo entre 3,8 y 17 puntos porcentuales según el autor.
-- Exclusivo para Apple Silicon; no hay soporte documentado para CUDA, ROCm ni CPU genérica.
-- Riesgo de alucinación en la asignación de categorías cuando la entrada es ambigua o fuera de distribución, aunque incorpora mecanismos de rechazo de negativos.
-- Sesgos potenciales derivados de los datos de entrenamiento no documentados (composición y tamaño no disponibles).
-- Licencia Apache-2.0 permite uso comercial, pero el autor afirma que los datos de entrenamiento son comercialmente permisivos sin aportar verificación independiente.
-- Métricas en benchmarks públicos moderadas (TNews-300: 59,0 % de exactitud; ChineseSafe-360: F1 de 65,2 % a umbral 0,5), lo que aconseja validación en el dominio de producción antes de desplegar.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo bilingüe entrenado mayoritariamente en chino e inglés, el rendimiento en otros idiomas no está garantizado.
+- Riesgo de alucinación: aunque el diseño de clasificación de un solo token reduce la generación libre, las probabilidades calibradas pueden estar mal calibradas fuera de las distribuciones de entrenamiento (ECE de 0,039 solo reportado en SST-2).
+- Limitaciones de contexto o idioma: solo chino e inglés declarados; la ventana de 256K es la teórica del modelo base, no se aportan pruebas de rendimiento en contextos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los benchmarks declarados no están verificados de forma independiente (`verified: false` en el model-index).
+- Caveats para producción: los resultados de benchmarks se basan en subconjuntos pequeños (200–300 muestras), por lo que la varianza es alta; la latencia reportada es específica de Apple M4 Max y no se extrapola a otros chips; el modelo está orientado a clasificación y decisión, no a generación de texto libre.
+- El repositorio tiene 58 descargas y 0 likes en el momento de la consulta, lo que indica adopción temprana y poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/flitailabs/flitai-one-30b-a3b-mlx
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/flitailabs/flitai-one-30b-a3b-mlx
+- Demo en vivo (ZeroGPU Space): https://huggingface.co/spaces/flitailabs/flitai-one-demo
+- Variante CUDA FP8: https://huggingface.co/flitailabs/flitai-one-30b-a3b-fp8
+- Variante 1.7B Turbo MLX: https://huggingface.co/flitailabs/flitai-one-1.7b-turbo-mlx
+- Variante 1.7B Turbo FP8: https://huggingface.co/flitailabs/flitai-one-1.7b-turbo-fp8
+- Variante 1.7B Turbo GGUF: https://huggingface.co/flitailabs/flitai-one-1.7b-turbo-gguf
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

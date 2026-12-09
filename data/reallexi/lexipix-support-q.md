@@ -2,80 +2,86 @@
 
 ## Resumen
 
-El modelo `reallexi/lexipix-support-q` es un modelo de lenguaje de aproximadamente 1.540 millones de parametros publicado por Reallexi LLC en Hugging Face. Se distribuye en formato safetensors y GGUF y se etiqueta como `conversational` y `endpoints_compatible`. El nombre sugiere una orientacion a tareas de soporte, aunque la documentacion publicada no incluye una descripcion funcional detallada.
+Lexi 1.544B es un modelo de lenguaje conversacional de aproximadamente 1.540 millones de parámetros publicado por Reallexi LLC bajo el identificador `reallexi/lexipix-support-q`. Según la model card, se ha producido con la plataforma Reallexi AI Model Builder, descrita por el autor como una herramienta de entrenamiento *local-first*, lo que sugiere un proceso de ajuste ejecutado en infraestructura propia del desarrollador y no en un clúster de gran escala. El nombre del repositorio ("support") apunta a un uso previsto de asistencia conversacional o atención al cliente, aunque la model card no lo explicita.
 
-El entrenamiento se llevo a cabo en la plataforma "Reallexi AI Model Builder", descrita por sus creadores como una herramienta local-first para construir modelos de IA. El repositorio incluye una etiqueta `qwen2`, que apunta a una arquitectura derivada de la familia Qwen2, pero no se proporcionan datos del proceso de entrenamiento, dataset ni tecnica de optimizacion. El modelo se publico el 6 de septiembre de 2026 y apenas tiene actividad: 0 descargas y 0 likes en el momento de la consulta.
+La información pública es muy escasa: no se detallan la arquitectura interna, la composición del dataset, el número de tokens de entrenamiento ni el proceso de alineación (RLHF/DPO). Lo que sí se puede inferir con fiabilidad es la familia técnica: las etiquetas del repositorio incluyen `qwen2`, lo que indica que el modelo parte de la arquitectura Qwen2 de Alibaba, probablemente con pesos ajustados sobre una base de ese linaje. El recuento real de parámetros en safetensors (1.543.714.304) es coherente con un Qwen2 de tamaño intermedio.
 
-## Especificaciones tecnicas
+Su relevancia práctica es limitada pero concreta: es un modelo pequeño, con pesos en safetensors y GGUF, compatible con endpoints y con pipeline conversacional, lo que permite desplegarlo en hardware de consumo. La contrapartida es la ausencia total de benchmarks, licencia declarada e idiomas soportados, factores que obligan a evaluarlo empíricamente antes de cualquier uso en producción.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.543.714.304 (~1,54 mil millones) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only, familia Qwen2 (según tag `qwen2`) |
+| Parámetros totales | 1.543.714.304 (1,54 B) |
+| Parámetros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no especificados; se ofrecen pesos en safetensors y GGUF |
+| Tipos de cuantización | GGUF disponible; niveles concretos no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | no especificada; el repositorio indica "Copyright (c) 2026 Reallexi LLC. All rights reserved." |
-| Formato de pesos | safetensors, GGUF |
+| Licencia | no disponible (la model card indica "All rights reserved", copyright Reallexi LLC) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no contiene una descripcion tecnica de la arquitectura. El repositorio incluye la etiqueta `qwen2`, lo que sugiere que el modelo podria estar basado en la arquitectura Qwen2, pero no se confirma el uso de capas atencionales, mecanismos de atencion multi-consulta ni el numero de capas. No se especifica si se trata de un modelo denso o de mezcla de expertos.
+El modelo se apoya en la arquitectura Qwen2, un transformer decoder-only con atención causal, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE), tal como se deduce del tag `qwen2` del repositorio. El recuento de parámetros (1,54 B) encaja con una variante pequeña de esa familia, aunque el autor no publica la configuración exacta de capas, dimensiones ocultas ni cabezas de atención. Tampoco se especifica si se trata de un ajuste completo (full fine-tuning) o de un adaptador fusionado.
 
-Tampoco hay datos sobre el proceso de entrenamiento: se desconoce el numero de tokens, la composicion del dataset, si se aplico RLHF, DPO u otras tecnicas de alineacion. El README del modelo se limita a indicar que fue producido por Reallexi LLC mediante su plataforma "Reallexi AI Model Builder", sin aportar detalles sobre los datos de entrenamiento ni las metodologias empleadas. Por tanto, cualquier afirmacion sobre la arquitectura o el entrenamiento mas alla de lo expuesto seria una especulacion sin base documental.
+El entrenamiento se realizó, según la model card, en la plataforma Reallexi AI Model Builder, presentada como *local-first*. No hay información sobre el volumen de tokens, la composición del corpus, el uso de datos sintéticos, ni sobre si se aplicaron técnicas de alineación como SFT, RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). Todo lo relativo a receta de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- La model card no incluye una descripcion de capacidades funcionales.
-- El repositorio se etiqueta como `conversational`, lo que indica que esta pensado para dialogos.
-- La etiqueta `endpoints_compatible` senala que es compatible con los Inference Endpoints de Hugging Face.
-- No hay informacion sobre soporte de tool calling, generacion de codigo, vision, audio o razonamiento multietapa.
-
-En resumen, no se han publicado descripciones de capacidades en la informacion disponible.
+- Generación de texto conversacional multi-turno, según el tag `conversational` y el nombre del repositorio orientado a soporte.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su integración en APIs tipo OpenAI.
+- Despliegue en formatos safetensors y GGUF, con lo que se cubren tanto inferencia en GPU con frameworks estándar como en CPU con llama.cpp.
+- Tool calling / function calling: no disponible (no se documenta).
+- Razonamiento multi-paso o modo agente: no disponible (no se documenta).
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Visión, audio o modo *thinking*: no disponible (no se documenta).
 
 ## Casos de uso
 
-No se han publicado descripciones de capacidades ni casos de uso en la informacion disponible. A partir del nombre `lexipix-support-q` podria inferirse una orientacion a soporte, pero no existe evidencia tecnica que lo respalde. Por ello, no se enumeran casos de uso concretos en esta ficha.
+- Asistente de soporte de primer nivel: un modelo de 1,54 B puede gestionar respuestas frecuentes y clasificación de tickets en un chatbot, con la ventaja de que cabe en una GPU de consumo y el coste por token es bajo. Requiere validación previa porque no hay benchmarks publicados.
+- Clasificación y enrutado de consultas: útil para etiquetar mensajes entrantes (facturación, incidencias técnicas, reclamaciones) antes de escalar a un modelo mayor, reduciendo coste en pipelines de atención al cliente.
+- Generación de borradores de respuesta para agentes humanos: el modelo redacta una primera versión que el operador revisa, aprovechando su formato GGUF para ejecutarse en estaciones de trabajo sin GPU dedicada.
+- Prototipado rápido de aplicaciones conversacionales: al ser compatible con endpoints, se puede conectar a frameworks tipo LangChain o LlamaIndex para validar flujos antes de invertir en modelos mayores.
+- Inferencia en el borde o en local: con cuantización GGUF puede ejecutarse en portátiles y equipos sin GPU, útil para demos offline o entornos con requisitos de privacidad de datos.
+- Extracción de información estructurada de conversaciones: resumen de hilos de soporte y generación de campos JSON a partir de texto libre, siempre con validación de esquema y tests de regresión propios, dado que no hay datos de fiabilidad publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (basada en el tamaño de parametros y en estimaciones generales):
-  - Safetensors en FP16: ~3,1 GB para los pesos, mas memoria para la cache KV y el estado del modelo; se recomiendan entre 4 y 6 GB de VRAM.
-  - GGUF cuantizado a 4 bits (Q4_K_M): ~1,1 GB para los pesos; en practica, ~2 GB de VRAM.
-- GPU recomendadas: una tarjeta con 6 GB de VRAM es suficiente para ejecutar el modelo en FP16. Opciones validas: RTX 2060, RTX 3060, RTX 4060, o cualquier GPU de datacenter reciente.
-- Si cabe en GPU de consumo: si, en FP16 y en cuantizacion GGUF.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, Hugging Face TGI y los Inference Endpoints de Hugging Face (segun la etiqueta `endpoints_compatible`).
-- Latencia y throughput: no disponible; no se han publicado mediciones.
+- VRAM estimada: en FP16, unos 3,1 GB solo para pesos (1,54 B × 2 bytes), más overhead de KV cache; en cuantización de 8 bits, en torno a 1,6 GB; en 4 bits, alrededor de 0,9-1 GB.
+- GPU recomendadas: cualquier GPU con 8 GB o más (RTX 3060/4060, RTX 4070, RTX 4090) para FP16; A100/H100 no son necesarias por tamaño, pero permiten mayor throughput en batching.
+- GPU de consumo: sí, cabe holgadamente en tarjetas de 8 GB e incluso en configuraciones de 6 GB con cuantización de 4 bits.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM, TGI o transformers para safetensors; el tag `endpoints_compatible` sugiere integración con APIs tipo OpenAI.
+- Latencia y throughput: no disponibles (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-No hay suficiente informacion publica para realizar una comparativa rigurosa. Unicamente se puede senalar que el numero de parametros coincide con el del modelo Qwen2-1.5B (1,54 mil millones), aunque no se confirma que `lexipix-support-q` sea exactamente un fine-tuning de ese modelo. Tampoco se disponen de datos de contexto, idiomas o rendimiento para contrastar.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| reallexi/lexipix-support-q | 1.543.714.304 | no disponible | no especificada | safetensors y GGUF en Hugging Face |
-| Qwen2-1.5B (referencia) | 1.540.000.000 | 32.768 tokens | Apache 2.0 | safetensors y GGUF en Hugging Face |
+| Lexi 1.544B | 1,54 B | no disponible | no disponible (all rights reserved) | Hugging Face, safetensors + GGUF |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32 768 tokens (versión base Qwen2.5) | Apache 2.0 | Hugging Face, safetensors + GGUF |
+| SmolLM2-1.7B-Instruct | 1,7 B | 8 192 tokens | Apache 2.0 | Hugging Face, safetensors + GGUF |
+| Llama 3.2-1B-Instruct | 1,24 B | 128 000 tokens | Llama 3.2 Community License | Hugging Face, safetensors + GGUF |
 
-Esta tabla se ofrece solo como referencia de tamaño; no implica que ambos modelos compartan arquitectura, entrenamiento o rendimiento.
+La comparación con Qwen2.5-1.5B-Instruct es la más directa por linaje arquitectónico, pero conviene señalar que los datos de contexto y licencia de esas alternativas provienen de sus respectivas model cards públicas y no de la información proporcionada para Lexi, cuyos valores equivalentes no están disponibles.
 
 ## Limitaciones y advertencias
 
-- El modelo carece de documentacion tecnica: no hay lectura basica, ni instrucciones de uso, ni descripcion del dataset.
-- La licencia no esta especificada. El repositorio declara "Copyright (c) 2026 Reallexi LLC. All rights reserved.", lo que indica que no se concede libertad de uso, reproduccion o distribucion sin autorizacion expresa.
-- No se han publicado benchmarks, por lo que el comportamiento en tareas de razonamiento, generacion, matematicas o codigo es desconocido.
-- El riesgo de alucinacion y los sesgos no han sido evaluados publicamente.
-- No hay informacion sobre los idiomas soportados, aunque por su tamano y etiqueta `qwen2` podria esperarse un comportamiento multilingue; esto no se ha verificado.
-- No se aconseja su uso en entornos de produccion sin una evaluacion previa de calidad, seguridad y alineacion.
-- El repositorio muestra 0 descargas y 0 likes, lo que indica una adopcion nula y, posiblemente, una falta de validacion externa.
-- Las fechas de creacion y actualizacion (6 de septiembre de 2026) son recientes y no aparecen historiales de versiones ni registros de cambios.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad en MMLU, HumanEval, GSM8K ni tareas conversacionales, por lo que cualquier afirmación de rendimiento debe obtenerse con una evaluación propia.
+- Licencia no disponible: la model card indica "All rights reserved" y copyright de Reallexi LLC, lo que impide asumir permisos de uso comercial, modificación o redistribución sin autorización expresa del titular.
+- Idiomas no declarados: no se puede garantizar un comportamiento correcto en castellano ni en otros idiomas; el modelo podría estar entrenado principalmente en inglés.
+- Riesgo de alucinación: inherente a modelos de 1,5 B sin documentación de alineación; en tareas de soporte puede inventar políticas, plazos o datos de producto.
+- Contexto desconocido: al no publicarse la longitud de ventana, no se debe asumir soporte para conversaciones largas ni para documentos extensos.
+- Sesgos: no documentados; un modelo pequeño ajustado con datos no descritos puede reproducir sesgos del corpus de ajuste.
+- Trazabilidad limitada: sin paper, blog técnico ni dataset publicado, la reproducibilidad del entrenamiento es nula.
+- Para producción: exigir evaluación interna con un conjunto de validación propio, filtros de seguridad y revisión humana en dominios sensibles (salud, legal, financiero).
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/reallexi/lexipix-support-q
-- Plataforma de entrenamiento Reallexi AI Model Builder: https://llm.reallexi.io
-- Reallexi AI Model Builder Premium Tools: https://llm-shop.reallexi.io
+- Modelo en Hugging Face: https://huggingface.co/reallexi/lexipix-support-q
+- Plataforma de entrenamiento citada por el autor: https://llm.reallexi.io
+- Paper, blog técnico, repositorio de código o demo: no disponibles en la información proporcionada.

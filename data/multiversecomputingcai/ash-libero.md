@@ -2,90 +2,90 @@
 
 ## Resumen
 
-Ash-LIBERO es un modelo vision-language-action (VLA) desarrollado por Multiverse Computing CAI, orientado al control de robots manipuladores a partir de instrucciones en lenguaje natural e imagenes. El modelo parte de una arquitectura VLA preentrenada y ha sido comprimido mediante la tecnica CompactifAI, propietaria de Multiverse Computing, que aplica descomposicion tensorial para reducir el coste computacional manteniendo el rendimiento en tareas de manipulacion. Cuenta con aproximadamente 1.458 millones de parametros y se distribuye en formato safetensors con un tamano de repositorio de 2,9 GB.
+Ash-LIBERO es un modelo de visión-lenguaje-acción (VLA) desarrollado por Multiverse Computing (organización MultiverseComputingCAI) orientado a robótica manipulativa. El modelo parte de una arquitectura VLA existente y se distribuye en una versión comprimida mediante la técnica propietaria CompactifAI, que combina cuantización y compresión tensorial para reducir el coste de inferencia manteniendo el rendimiento en tareas de control robótico. Está ajustado específicamente sobre el benchmark LIBERO y su variante LIBERO-Plus, entornos estándar para evaluar manipulación de objetos a partir de instrucciones en lenguaje natural e imágenes.
 
-El modelo esta especializado en el benchmark LIBERO, un conjunto de tareas de manipulacion robotica con instrucciones en lenguaje natural, y tambien se ha ajustado sobre LIBERO-Plus (una variante ampliada). Su pipeline declarado es "robotics", lo que indica que su uso previsto es la generacion de acciones motoras condicionadas por observaciones visuales y comandos textuales, no la generacion de texto convencional.
+Con aproximadamente 1.458 millones de parámetros y un repositorio de 2,9 GB, el modelo se publica en formato safetensors y con acceso restringido (gated), lo que obliga a aceptar los términos de licencia `ash-libero-license-terms` antes de descargarlo. Su pipeline declarado es `robotics` y los idiomas soportados se limitan al inglés. La relevancia actual reside en la tendencia a comprimir modelos VLA para llevarlos a hardware de borde y GPUs de consumo, donde el coste por inferencia y la latencia determinan la viabilidad de un bucle de control robótico en tiempo real.
 
-La relevancia de Ash-LIBERO radica en su enfoque de compresion: demuestra que un VLA puede reducir su huella computacional sin perder capacidades en tareas de control, lo que facilita el despliegue en hardware con recursos limitados, como GPUs de consumo o plataformas embebidas en robots. El acceso esta restringido (gated) y la licencia es personalizada (ash-libero-license-terms), por lo que su uso comercial requiere revision legal previa.
+La ficha se basa únicamente en la información pública disponible en la model card y los metadatos de Hugging Face; los detalles de entrenamiento, composición del dataset y resultados numéricos de benchmarks no se han publicado en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA); arquitectura base no especificada en la informacion disponible |
-| Parametros totales | 1.458.350.864 (~1,46 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | visión-lenguaje-acción (VLA), variante comprimida con CompactifAI |
+| Parámetros totales | 1.458.350.864 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el modelo se distribuye ya comprimido mediante CompactifAI) |
-| Idiomas soportados | en (ingles) |
-| Licencia | ash-libero-license-terms (licencia personalizada, acceso restringido) |
+| Tipos de cuantización | compresión CompactifAI (cuantización + compresión tensorial); niveles concretos no disponibles |
+| Idiomas soportados | inglés (en) |
+| Licencia | ash-libero-license-terms (acceso restringido, requiere aceptación) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Ash-LIBERO es un modelo vision-language-action, una familia de arquitecturas que combina un codificador visual, un modelo de lenguaje y un cabezal de accion para producir comandos motores a partir de instrucciones textuales e imagenes del entorno. La informacion disponible no detalla la arquitectura base concreta (por ejemplo, si emplea un transformer multimodal estandar o un diseno especifico para control), ni el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El modelo es un VLA, es decir, un sistema que combina un codificador visual, un codificador de lenguaje y una cabeza de acción que produce comandos motores (típicamente acciones de efector final en el espacio de la tarea). La model card lo etiqueta como `vision-language-action` y `compressed`, e indica que la compresión se realizó con CompactifAI, la técnica de Multiverse Computing que aplica compresión tensorial sobre los pesos junto con cuantización de baja precisión para reducir el tamaño y acelerar la inferencia. No se especifican en la información disponible el backbone exacto, el número de capas, la dimensión oculta ni el esquema de atención.
 
-El aspecto tecnico diferencial es la compresion mediante CompactifAI, una tecnica de descomposicion tensorial desarrollada por Multiverse Computing que reduce el tamano y el coste de inferencia del modelo. El ajuste se ha realizado sobre el benchmark LIBERO y sobre LIBERO-Plus, segun los datasets referenciados (physical-intelligence/libero y Sylvest/libero_plus_lerobot). No se especifica en la informacion disponible si hubo RLHF, DPO u otras etapas de alineacion, ni detalles sobre decodificacion especulativa u optimizaciones de atencion.
+El ajuste se realizó sobre el benchmark LIBERO y sobre LIBERO-Plus en formato LeRobot (`physical-intelligence/libero` y `Sylvest/libero_plus_lerobot`). No se han publicado en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF, DPO u otras técnicas de alineación. Tampoco se detalla la innovación técnica más allá de la propia compresión CompactifAI.
 
 ## Capacidades
 
-- Control de robots manipuladores mediante instrucciones en lenguaje natural e imagenes del entorno.
-- Generacion de acciones motoras (vision-language-action) para tareas de manipulacion tipo LIBERO.
-- Comprension visual de escenas roboticas para condicionar la accion.
-- Ejecucion de tareas de manipulacion especificadas en ingles.
-- Modelo comprimido: menor huella computacional que la version base, orientado a despliegue eficiente.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes multi-paso, vision general, audio ni modo de razonamiento explicito.
-- Capacidad multilingue limitada al ingles.
+- Control robótico manipulativo a partir de instrucciones en lenguaje natural e imágenes de la escena.
+- Ejecución de políticas de acción en entornos tipo LIBERO (manipulación de objetos, apilado, apertura de cajones, etc.).
+- Comprensión de instrucciones en inglés.
+- Integración con el ecosistema LeRobot para evaluación y despliegue.
+- Modelo comprimido, pensado para reducir requisitos de memoria y latencia frente al modelo base sin comprimir.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Manipulacion robotica en laboratorio: el modelo recibe una instruccion en ingles y una imagen del entorno y genera la accion correspondiente, lo que permite prototipar tareas de pick-and-place y apilamiento sobre el benchmark LIBERO.
-- Investigacion en VLA comprimidos: sirve como referencia para estudiar el impacto de CompactifAI en el rendimiento de control, comparando la version comprimida con la base en las mismas tareas.
-- Despliegue en hardware con recursos limitados: al ser un modelo comprimido de ~1,46 mil millones de parametros, es candidato para GPUs de consumo o plataformas embebidas en robots, donde un VLA completo no cabria.
-- Evaluacion comparativa de tecnicas de compresion: util para medir la relacion entre reduccion de parametros y tasa de exito en tareas de manipulacion.
-- Docencia y formacion en robotica: permite reproducir experimentos de manipulacion guiada por lenguaje con un modelo de tamano manejable.
-- Integracion en pipelines de simulacion: puede conectarse a entornos simulados compatibles con LIBERO para generar trayectorias de accion en bucle cerrado.
+- Evaluación de políticas VLA en el benchmark LIBERO: el modelo se puede cargar en el pipeline de evaluación de LIBERO para medir tasas de éxito en tareas de manipulación estandarizadas y comparar contra el modelo base sin comprimir.
+- Despliegue en robots de laboratorio con GPUs de gama media: la compresión CompactifAI reduce el coste de memoria, lo que permite ejecutar el bucle de control en hardware más asequible que el requerido por un VLA completo.
+- Investigación en compresión de modelos: sirve como referencia para estudiar la pérdida de rendimiento que introduce la compresión tensorial en tareas de control motor, comparando métricas de éxito en LIBERO-Plus.
+- Prototipado de asistentes robóticos de manipulación: permite validar pipelines de percepción-acción en inglés antes de invertir en un modelo mayor.
+- Reproducción de experimentos académicos: al estar ajustado sobre LIBERO y LIBERO-Plus, facilita la comparación directa con resultados publicados en la literatura de VLA.
+- Integración en entornos LeRobot: el formato de dataset y el pipeline `robotics` permiten conectar el modelo con las utilidades de entrenamiento y evaluación de LeRobot para fine-tuning posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con ~1,46 mil millones de parametros en precision de 16 bits se situaria en torno a 3 GB de pesos, mas el coste del codificador visual y el cabezal de accion.
-- GPU recomendadas: no especificadas en la informacion disponible; por tamano, es compatible con GPUs de consumo tipo RTX 4090 o RTX 3090, y con GPUs de datacenter (A100, H100) para lotes mayores.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del modelo, aunque no se confirma oficialmente.
-- Opciones de despliegue: no disponible; al ser un modelo de robotica, requiere el stack de inferencia asociado al pipeline VLA, no estandar en vLLM, llama.cpp u Ollama.
+- VRAM estimada: no disponible con precisión; con 1.458 millones de parámetros, una carga en fp16 rondaría los 2,9 GB de pesos, y la versión comprimida debería reducir esa cifra, pero no se especifica el nivel de compresión ni el ahorro real.
+- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs de consumo con suficiente VRAM (por ejemplo, RTX 3090 o RTX 4090), pero no se confirma en la información proporcionada.
+- Cabe en GPU de consumo: probable por el número de parámetros, aunque no confirmado.
+- Opciones de despliegue: ecosistema LeRobot y pipeline `robotics` de Hugging Face; no se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| Ash-LIBERO | ~1,46 mil millones | no disponible | VLA (LIBERO) | ash-libero-license-terms | Gated en Hugging Face |
-| OpenVLA | ~7 mil millones | no disponible | VLA general | no disponible en esta ficha | Publico |
-| Modelos VLA base de LIBERO | no disponible | no disponible | VLA (LIBERO) | no disponible | no disponible |
+| Ash-LIBERO | 1.458 M | no disponible | ash-libero-license-terms | restringido | VLA comprimido con CompactifAI, ajustado en LIBERO |
+| Modelo VLA base (sin comprimir) | no disponible | no disponible | no disponible | no disponible | Referencia de la que parte Ash-LIBERO; no identificado en la información |
+| OpenVLA | no disponible en esta ficha | no disponible | no disponible | no disponible | Alternativa VLA de referencia, sin datos verificados aquí |
 
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; los datos de OpenVLA se incluyen solo como referencia de categoria y deben verificarse en su ficha oficial.
+No se dispone de datos verificados de modelos comparables en la información proporcionada; la comparativa queda limitada a la referencia cualitativa.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado principalmente en tareas LIBERO y LIBERO-Plus; la generalizacion a otros entornos roboticos no esta documentada.
-- Solo soporta ingles.
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Licencia personalizada (ash-libero-license-terms): el uso comercial requiere revision legal explicita; no se asume permiso por defecto.
-- Al ser un modelo de accion, los errores se traducen en movimientos fisicos incorrectos; se recomienda validacion en simulacion y limites de seguridad en el robot real.
-- No se documentan sesgos, tasas de alucinacion ni limites de contexto en la informacion disponible.
-- La compresion CompactifAI puede introducir perdida de precision en tareas no representadas en el conjunto de ajuste; no se aportan metricas de degradacion.
+- Acceso restringido: es necesario aceptar los términos de la licencia `ash-libero-license-terms` en Hugging Face antes de descargar los pesos.
+- Licencia no estándar: las condiciones de uso comercial no se detallan en la información proporcionada; conviene revisar el texto completo de la licencia antes de un despliegue productivo.
+- Solo inglés: no se documenta soporte multilingüe.
+- Especialización estrecha: está ajustado sobre LIBERO y LIBERO-Plus, por lo que su generalización a escenas, robots o tareas fuera de esa distribución es incierta.
+- Riesgo de alucinación y de acciones erróneas: como todo VLA, puede generar comandos motores incoherentes ante entradas fuera de distribución; requiere supervisión y mecanismos de parada de seguridad en entornos reales.
+- Compresión con posible pérdida: CompactifAI puede degradar el rendimiento respecto al modelo base; no se publican métricas que cuantifiquen esa pérdida.
+- Sesgos: no documentados en la información disponible.
+- Fecha de creación del repositorio (2026-12-04) posterior a la fecha actual de referencia; verificar la vigencia de los metadatos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MultiverseComputingCAI/Ash-LIBERO
-- Paper de referencia LIBERO (arxiv:2306.03310): https://arxiv.org/abs/2306.03310
-- Paper de referencia adicional citado en los tags (arxiv:2403.12945): https://arxiv.org/abs/2403.12945
-- Paper de referencia adicional citado en los tags (arxiv:2504.16054): https://arxiv.org/abs/2504.16054
-- Paper de referencia adicional citado en los tags (arxiv:2510.03827): https://arxiv.org/abs/2510.03827
-- Paper de referencia adicional citado en los tags (arxiv:2602.11337): https://arxiv.org/abs/2602.11337
-- Paper de referencia adicional citado en los tags (arxiv:2604.09860): https://arxiv.org/abs/2604.09860
-- Dataset LIBERO: https://huggingface.co/datasets/physical-intelligence/libero
-- Dataset LIBERO-Plus (LeRobot): https://huggingface.co/datasets/Sylvest/libero_plus_lerobot
+- Paper CompactifAI (arXiv:2403.12945): https://arxiv.org/abs/2403.12945
+- Paper arXiv:2504.16054: https://arxiv.org/abs/2504.16054
+- Paper arXiv:2602.11337: https://arxiv.org/abs/2602.11337
+- Paper arXiv:2604.09860: https://arxiv.org/abs/2604.09860
+- Paper arXiv:2510.03827: https://arxiv.org/abs/2510.03827
+- Paper arXiv:2306.03310: https://arxiv.org/abs/2306.03310
+- Dataset LIBERO (physical-intelligence/libero): https://huggingface.co/datasets/physical-intelligence/libero
+- Dataset LIBERO-Plus LeRobot (Sylvest/libero_plus_lerobot): https://huggingface.co/datasets/Sylvest/libero_plus_lerobot

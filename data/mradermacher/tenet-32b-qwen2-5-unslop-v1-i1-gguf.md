@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Tenet-32B-Qwen2.5-Unslop-v1-i1-GGUF es la versión cuantizada con imatrix del modelo Tenet-32B-Qwen2.5-Unslop-v1, desarrollado por mr-andrey-isachenko y cuantizado por mradermacher. Se trata de un modelo de lenguaje de 32.763.876.352 parámetros (aproximadamente 32,8 mil millones) derivado de la familia Qwen2.5, afinado con técnicas de RL (GRPO) y orientado a casos de uso agénticos, tool-use y generación de código. El sufijo "Unslop" y las etiquetas "abliterated" y "uncensored" indican que el autor ha aplicado procesos de eliminación de rechazos y modificación de comportamientos de alineación.
+Tenet-32B-Qwen2.5-Unslop-v1-i1-GGUF es la versión cuantizada en formato GGUF, generada con método imatrix, del modelo Tenet-32B-Qwen2.5-Unslop-v1 publicado por mr-andrey-isachenko. La cuantización la firma mradermacher, un autor habitual de conversiones GGUF para llama.cpp. El modelo base parte de Qwen2.5-32B y se ha afinado con técnicas de RL (GRPO) orientadas a uso agéntico, tool calling y generación de código, además de un proceso denominado "unslop" que busca reducir respuestas vacías o de relleno.
 
-El modelo base se distribuye en formato safetensors y esta versión concreta ofrece cuantizaciones GGUF en una amplia gama de tipos (desde IQ1_S hasta Q6_K, además de Q4_0 y Q4_1), lo que permite desplegarlo en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta servidores con aceleradores profesionales. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales significativas.
+El resultado es un modelo denso de 32.763.876.352 parámetros (aproximadamente 32,8 mil millones), licencia Apache 2.0 y pesos en safetensors en su versión original. Esta ficha se centra en el repositorio GGUF, que ofrece 24 cuantizaciones distintas (desde i1-IQ1_S de 7,4 GB hasta i1-Q6_K de 27,0 GB), pensadas para inferencia local con llama.cpp y compatibles con Ollama, LM Studio y otros runners basados en GGUF.
 
-La relevancia actual del modelo radica en su orientación explícita a flujos agénticos y de tool calling, junto con su naturaleza "uncensored", que lo hace atractivo para desarrolladores que necesitan un modelo sin filtros de rechazo para tareas de automatización, generación de código y razonamiento multi-paso. El repositorio acumula más de 10.000 descargas, lo que refleja un interés considerable de la comunidad.
+La relevancia actual del modelo radica en su orientación explícita a flujos agénticos (tags agentic, tool-use, coding) y en la disponibilidad de cuantizaciones agresivas que permiten ejecutarlo en GPUs de consumo, aunque con pérdida de calidad en los niveles más bajos. La información publicada es limitada: no hay benchmarks oficiales ni detalles completos de entrenamiento en la documentación disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5, según el nombre del modelo) |
-| Parametros totales | 32.763.876.352 (~32,8 B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-32B); detalles específicos no disponibles |
+| Parámetros totales | 32.763.876.352 (~32,8 B) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF: i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; también existe una versión estática en el repo mradermacher/Tenet-32B-Qwen2.5-Unslop-v1-GGUF |
-| Idiomas soportados | en, zh, ru (según la model card) |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (método imatrix) |
+| Idiomas soportados | Inglés (en), chino (zh), ruso (ru) según la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
+| Formato de pesos | GGUF (repositorio cuantizado); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura transformer decoder-only de Qwen2.5, con aproximadamente 32,8 mil millones de parámetros. El nombre "Tenet-32B-Qwen2.5-Unslop-v1" indica que se trata de un fine-tuning del modelo Qwen2.5-32B, aunque no se especifica en la información disponible si se trata de una destilación, un fine-tuning completo o una modificación de pesos. Las etiquetas incluyen "grpo" (Group Relative Policy Optimization), lo que sugiere que se aplicó aprendizaje por refuerzo para mejorar comportamientos específicos, probablemente relacionados con tool-use, razonamiento agéntico y generación de código.
+El modelo base es un transformer denso derivado de Qwen2.5-32B, aunque la model card no detalla la arquitectura interna (número de capas, dimensión oculta, mecanismos de atención). El autor indica el uso de GRPO (Group Relative Policy Optimization) para el ajuste, junto con datasets propios orientados a tres ejes: contraste de anclajes (Tenet-Contrast-TriAnchor), evaluación de estilo "unslop" (Tenet-Unslop-Arena-Bench) e instrucciones SQL para respuesta a incidentes (Tenet-Incident-SQL-RLVR). Los tags incluyen fp8, vllm y openrouter, lo que sugiere despliegue previsto en infraestructura de inferencia de alto rendimiento.
 
-El autor menciona tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, que probablemente se utilizaron para el entrenamiento y la evaluación del modelo. La etiqueta "abliterated" indica que se aplicaron técnicas para eliminar la dirección de rechazo en el espacio de activaciones, y "unslop" sugiere un proceso de limpieza de respuestas excesivamente verbosas o genéricas. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni la innovación técnica concreta más allá de lo indicado.
+El proceso "unslop" parece orientado a eliminar respuestas redundantes o evasivas típicas de modelos alineados de forma conservadora, aunque no se especifica la metodología exacta. No se documenta el número de tokens de entrenamiento, la composición completa del dataset ni si hubo fases de SFT, DPO o RLHF adicionales más allá de GRPO. La cuantización de este repositorio usa el método imatrix de llama.cpp, que calcula una matriz de importancia por tensor para mejorar la calidad de las cuantizaciones de baja precisión.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés, chino y ruso.
-- Razonamiento multi-paso y capacidades agénticas (etiqueta "agentic").
-- Tool calling y function calling, orientado a integración con APIs y pipelines.
-- Generación de código y tareas de programación (etiqueta "coding").
-- Comportamiento "uncensored" y "abliterated": menor probabilidad de rechazar peticiones por motivos de alineación.
-- Soporte de cuantizaciones GGUF para despliegue en llama.cpp, Ollama y otras herramientas compatibles.
-- Compatibilidad con vLLM y OpenRouter (según etiquetas), lo que facilita el despliegue en producción.
-- Capacidad de ejecutar tareas de razonamiento SQL (dataset Tenet-Incident-SQL-RLVR).
+- Razonamiento multi-paso y resolución de tareas agénticas (tag agentic).
+- Tool calling y function calling (tag tool-use).
+- Generación y edición de código, incluyendo SQL (dataset Incident-SQL-RLVR).
+- Ajuste orientado a reducir respuestas de relleno ("unslop").
+- Compatibilidad con vLLM y OpenRouter según los tags del repositorio.
+- Soporte de despliegue en llama.cpp mediante GGUF, con cuantizaciones desde 1 bit hasta 6 bits.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- **Atención al cliente automatizada**: el modelo puede gestionar conversaciones multi-turno en inglés, chino y ruso, con capacidad de tool calling para consultar bases de datos o APIs de ticketing, lo que permite resolver incidencias sin intervención humana en flujos bien definidos.
-- **Generación de código en producción**: gracias a su orientación a coding y tool-use, puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o revisar pull requests, con la ventaja de que su naturaleza "uncensored" evita rechazos en tareas de refactorización agresiva.
-- **Agentes autónomos de automatización**: el modelo puede actuar como planificador en sistemas multi-agente, descomponiendo tareas en pasos y llamando a herramientas externas, gracias a sus capacidades agénticas y de razonamiento multi-paso.
-- **Análisis de incidentes y consultas SQL**: el dataset Tenet-Incident-SQL-RLVR sugiere que el modelo está entrenado para generar y depurar consultas SQL en contextos de incidentes, lo que lo hace útil en herramientas de observabilidad y SRE.
-- **Despliegue en entornos con hardware limitado**: las cuantizaciones IQ2 e IQ3 permiten ejecutar el modelo en GPUs de consumo con 8-12 GB de VRAM, lo que facilita prototipado y pruebas locales sin necesidad de infraestructura cloud.
-- **Investigación en alineación y seguridad**: al ser un modelo "abliterated" y "uncensored", puede utilizarse como objeto de estudio para analizar comportamientos sin filtros, sesgos y riesgos en modelos de gran tamaño.
-- **Generación de contenido multilingüe**: con soporte para inglés, chino y ruso, puede emplearse en la localización de documentación técnica o en la generación de respuestas en centros de soporte multilingües.
+- Agentes de automatización de tareas: el modelo está afinado con GRPO para flujos agénticos y tool calling, por lo que puede encadenar llamadas a herramientas en pipelines de automatización (por ejemplo, consulta de APIs y ejecución de acciones).
+- Asistente de código en IDE: con cuantización i1-Q4_K_M (20 GB) puede desplegarse en una estación de trabajo con GPU de 24 GB y ofrecer autocompletado y generación de funciones con contexto de repositorio.
+- Generación y depuración de SQL: el dataset Incident-SQL-RLVR sugiere especialización en consultas SQL y respuesta a incidentes de bases de datos; útil en herramientas de observabilidad o asistentes de DBA.
+- Chatbot de atención al cliente multilingüe: cubre inglés, chino y ruso, lo que permite atender a usuarios de esas comunidades con un único modelo desplegado en vLLM.
+- Evaluación de calidad de respuestas: el dataset Unslop-Arena-Bench permite usar el modelo como generador o evaluador en pipelines de comparación de respuestas, aunque no hay métricas publicadas.
+- Inferencia local en hardware de consumo: las cuantizaciones i1-IQ2_M (11,4 GB) o i1-IQ3_S (14,5 GB) permiten ejecución en GPUs de 12-16 GB con pérdida de calidad aceptable para prototipos.
+- Procesamiento por lotes en servidores con vLLM: la versión fp8 del modelo base (según tags) encaja en despliegues de alta concurrencia con GPUs A100/H100.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparativas, y el repositorio GGUF solo documenta tamaños de archivo y notas cualitativas sobre calidad relativa entre cuantizaciones.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia** (según tamaño de cuantización):
-  - i1-IQ1_S: ~7,4 GB
-  - i1-IQ2_XXS: ~9,1 GB
-  - i1-IQ2_M: ~11,4 GB
-  - i1-IQ3_XXS: ~12,9 GB
-  - i1-IQ3_M: ~14,9 GB
-  - i1-IQ4_XS: ~17,8 GB
-  - i1-Q4_K_M: ~20,0 GB
-  - i1-Q5_K_M: ~23,4 GB
-  - i1-Q6_K: ~27,0 GB
-- **GPU recomendadas**:
-  - Cuantizaciones IQ1/IQ2: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070.
-  - Cuantizaciones IQ3/IQ4: RTX 4080, RTX 4090, A5000.
-  - Cuantizaciones Q5/Q6: A100 40 GB, H100, RTX 4090 (con posible offload parcial).
-- **¿Cabe en consumer GPU?**: sí, las cuantizaciones IQ1_S e IQ2_XXS caben en GPUs de 8-12 GB; las IQ3 y IQ4 requieren 16-24 GB; las Q5 y Q6 requieren 24 GB o más.
-- **Opciones de despliegue**: llama.cpp, Ollama, vLLM (para el modelo base en safetensors o FP8), OpenRouter (según etiquetas), TGI no confirmado.
-- **Latencia y throughput estimados**: no disponibles.
+- VRAM estimada para inferencia (GGUF, según cuantización):
+  - i1-IQ1_S / i1-IQ1_M: 7,4-8,0 GB (calidad muy degradada).
+  - i1-IQ2_M / i1-Q2_K: 11,4-12,4 GB.
+  - i1-IQ3_S / i1-Q3_K_M: 14,5-16,0 GB.
+  - i1-IQ4_XS / i1-Q4_K_M: 17,8-20,0 GB.
+  - i1-Q5_K_M / i1-Q6_K: 23,4-27,0 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para i1-Q4_K_M o i1-Q5_K_S; RTX 3090/4080 (16-24 GB) para i1-IQ3_M o i1-Q4_K_S; A100 40/80 GB o H100 para el modelo base en fp8 o bf16.
+- Cabe en GPU de consumo: sí, desde una RTX 3060 12 GB con i1-IQ2_M (calidad reducida) hasta RTX 4090 con i1-Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y vLLM para el modelo base en safetensors/fp8.
+- Latencia y throughput: no disponibles. Dependen de la cuantización y del hardware; a modo orientativo, un modelo denso de 32B en Q4_K_M suele requerir 20 GB de VRAM y ofrece decenas de tokens por segundo en una RTX 4090, pero no hay cifras oficiales para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Tenet-32B-Qwen2.5-Unslop-v1-i1-GGUF | ~32,8 B | No disponible | Apache 2.0 | GGUF | Uncensored, agéntico, tool-use |
-| Qwen2.5-32B-Instruct | ~32,8 B | 128K (según Qwen2.5) | Apache 2.0 | Safetensors, GGUF | Modelo base oficial, alineado |
-| Llama-3.3-70B-Instruct | ~70 B | 128K | Llama 3.3 Community License | Safetensors, GGUF | Mayor tamaño, requiere más VRAM |
-| Mistral-Large-Instruct | ~123 B | 128K | Mistral Research License | Safetensors | No apto para uso comercial sin licencia |
+| Tenet-32B-Qwen2.5-Unslop-v1 (este) | ~32,8 B | No disponible | Apache 2.0 | HF (GGUF + safetensors) | Afinado con GRPO para agentes y tool use |
+| Qwen2.5-32B-Instruct | ~32,8 B | 128K (según documentación de Qwen) | Apache 2.0 | HF, vLLM, GGUF | Base del modelo; benchmarks públicos amplios |
+| Qwen2.5-Coder-32B-Instruct | ~32,8 B | 128K | Apache 2.0 | HF, vLLM, GGUF | Especializado en código, benchmarks HumanEval públicos |
+| Gemma-2-27B-it | ~27 B | 8K | Gemma license | HF, GGUF | Alternativa de tamaño similar, licencia más restrictiva |
 
-La comparativa se basa en características generales de modelos de la misma categoría; no se dispone de datos de rendimiento comparativo para Tenet-32B.
+La comparación con Qwen2.5-32B-Instruct es la más directa porque Tenet deriva de ella; sin embargo, no hay datos públicos que permitan afirmar mejoras medibles en benchmarks. La ventaja diferencial declarada es el ajuste agéntico y "unslop", no verificable con la información disponible.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: al ser un modelo "abliterated" y "uncensored", puede generar contenido sesgado, ofensivo o inapropiado con mayor facilidad que modelos alineados; no se han documentado evaluaciones de sesgo en la información disponible.
-- **Riesgo de alucinación**: como todo modelo de lenguaje, puede inventar hechos, especialmente en tareas de razonamiento complejo o con contextos largos; no se han publicado métricas de fidelidad.
-- **Limitaciones de contexto o idioma**: la longitud de contexto no está especificada; los idiomas soportados son inglés, chino y ruso, por lo que el rendimiento en castellano u otros idiomas puede ser inferior.
-- **Restricciones de licencia**: la licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5 puede tener sus propias condiciones; se recomienda revisar la licencia del modelo original.
-- **Caveats para producción**: el modelo es una cuantización GGUF, lo que puede degradar la calidad respecto al modelo en safetensors; las cuantizaciones IQ1 e IQ2 tienen calidad muy baja según las notas del autor. Además, el comportamiento "uncensored" puede violar políticas de contenido en entornos corporativos o regulados.
+- No hay benchmarks publicados: el rendimiento real en MMLU, HumanEval o tareas agénticas es desconocido y debe validarse antes de producción.
+- Las cuantizaciones de 1-2 bits (i1-IQ1_S, i1-IQ2_XXS) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- Idiomas limitados a inglés, chino y ruso según la model card; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación inherente a modelos de 32B sin datos de evaluación pública; el ajuste "unslop" no garantiza veracidad.
+- Sesgos desconocidos: no se documenta la composición del dataset de entrenamiento ni procesos de mitigación de sesgos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5 tiene sus propios términos que conviene revisar.
+- El repositorio pesa 351,5 GB por incluir todas las cuantizaciones; la descarga debe hacerse archivo por archivo.
+- No se especifica la longitud de contexto soportada; asumir la de Qwen2.5-32B (128K) sin confirmación puede provocar errores en despliegues con prompts largos.
+- El modelo tiene 0 likes y fecha de creación futura (2026-11-20) en los metadatos, lo que sugiere un repositorio reciente o con datos inconsistentes; verificar la integridad antes de confiar en él.
 
 ## Enlaces
 
-- [Hugging Face: mradermacher/Tenet-32B-Qwen2.5-Unslop-v1-i1-GGUF](https://huggingface.co/mradermacher/Tenet-32B-Qwen2.5-Unslop-v1-i1-GGUF)
-- [Modelo base: mr-andrey-isachenko/Tenet-32B-Qwen2.5-Unslop-v1](https://huggingface.co/mr-andrey-isachenko/Tenet-32B-Qwen2.5-Unslop-v1)
-- [Cuantizaciones estáticas: mradermacher/Tenet-32B-Qwen2.5-Unslop-v1-GGUF](https://huggingface.co/mradermacher/Tenet-32B-Qwen2.5-Unslop-v1-GGUF)
-- [Página de descargas del cuantizador](https://hf.tst.eu/model#Tenet-32B-Qwen2.5-Unslop-v1-i1-GGUF)
-- [DOI: 10.5281/zenodo.24705758](https://doi.org/10.5281/zenodo.24705758)
-- [Dataset: mr-andrey-isachenko/Tenet-Contrast-TriAnchor](https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor)
-- [Dataset: mr-andrey-isachenko/Tenet-Unslop-Arena-Bench](https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench)
-- [Dataset: mr-andrey-isachenko/Tenet-Incident-SQL-RLVR](https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR)
-- [README de referencia para uso de GGUF (TheBloke)](https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF)
+- Repositorio GGUF: https://huggingface.co/mradermacher/Tenet-32B-Qwen2.5-Unslop-v1-i1-GGUF
+- Modelo base: https://huggingface.co/mr-andrey-isachenko/Tenet-32B-Qwen2.5-Unslop-v1
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Tenet-32B-Qwen2.5-Unslop-v1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Tenet-32B-Qwen2.5-Unslop-v1-i1-GGUF
+- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
+- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
+- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
+- DOI del modelo: https://doi.org/10.5281/zenodo.24705758
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

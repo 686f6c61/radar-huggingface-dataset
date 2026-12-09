@@ -2,95 +2,88 @@
 
 ## Resumen
 
-Gemma4-E4B-RP-RLAIF (Aetheria) es un ajuste fino QLoRA del modelo base `google/gemma-4-e4b-it` de Google, desarrollado por el autor independiente linda1476 para el rol de personaje (character roleplay) en coreano. El modelo se entrena con un pipeline de RLAIF-lite basado en una constitución de 10 cláusulas que regulan la consistencia del personaje, la prohibición de suplantar al usuario y la confidencialidad, entre otros criterios. Los datos de entrenamiento son diálogos sintéticos multi-turno generados a partir de 240 tarjetas de personaje y filtrados mediante un proceso de evaluación constitucional.
+Gemma4-E4B-RP-RLAIF (denominado internamente "Aetheria", revision r5_v2) es un ajuste fino del modelo base google/gemma-4-e4b-it orientado específicamente a rol conversacional (roleplay) en coreano. Lo desarrolla el usuario independiente linda1476 mediante QLoRA sobre la infraestructura de Unsloth, seguido de una fase de alineamiento RLAIF con un enfoque de IA constitucional. El objetivo declarado es mejorar la consistencia de personaje, evitar que el modelo escriba por el usuario y mantener secretos de la trama, reduciendo a la mitad las violaciones de esas reglas respecto al modelo base sin degradar la calidad de la prosa.
 
-El resultado es un modelo de 7,5 mil millones de parámetros (pesos completos en safetensors) con una ventana de contexto de 8.000 tokens, disponible también en formato GGUF Q4_K_M para ejecución local con Ollama o llama.cpp. La model card incluye una evaluación honesta que concluye que el ajuste fino no supera al modelo base en calidad de roleplay percibida (22,8 % de victorias en comparación pareada), y el propio autor recomienda usar el base para uso en producción. El valor del proyecto reside en demostrar un pipeline de datos sintéticos y evaluación automática con un coste total de unos 12 dólares en créditos de GPU.
+El modelo tiene 7.518.069.290 parámetros reales según los pesos en safetensors, lo que lo sitúa en la categoría de modelos de ~7.500 millones de parámetros, y se distribuye tanto en formato completo como en un adaptador LoRA (r16/α32) y una cuantización GGUF Q4_K_M de 5.335.275.744 bytes. Está pensado para ejecución local en Ollama con una ventana recomendada de 8192 tokens y parámetros de muestreo concretos (temperature 0.9, top_k 64, top_p 0.95).
+
+Su relevancia es acotada pero clara: cubre un nicho muy específico (roleplay coreano de personaje) con una metodología de alineamiento documentada (RLAIF constitucional) y una evaluación ciega frente a humanos y LLM independientes. No es un modelo de propósito general ni compite en benchmarks académicos; su interés está en el pipeline de ajuste y en el enfoque de evaluación cualitativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 E4B, base `google/gemma-4-e4b-it`) con adaptador LoRA (r16/α32) |
-| Parametros totales | 7.518.069.290 (pesos completos en safetensors) |
-| Parametros activos | no disponible (no es un modelo MoE declarado) |
-| Longitud de contexto | 8.192 tokens (8k, según el entrenamiento) |
-| Tipos de cuantizacion | Q4_K_M (GGUF, 5.335.275.744 bytes) |
-| Idiomas soportados | Coreano (entrenado específicamente para roleplay en coreano) |
-| Licencia | Gemma Terms of Use (licencia `gemma`) |
-| Formato de pesos | safetensors (adaptador LoRA) y GGUF (Q4_K_M) |
+| Arquitectura | Transformer decoder-only (familia Gemma 4), ajuste fino QLoRA sobre el modelo base |
+| Parametros totales | 7.518.069.290 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la model card; se recomienda num_ctx 8192 en Ollama |
+| Tipos de cuantizacion | GGUF Q4_K_M (5.335.275.744 bytes); adaptador LoRA r16/α32 en safetensors |
+| Idiomas soportados | coreano (ko) |
+| Licencia | Gemma Terms of Use (licencia "gemma") |
+| Formato de pesos | safetensors (adaptador), GGUF (Q4_K_M), Modelfile para Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-e4b-it`, la variante E4B de Gemma 4, que según la documentación de Google es un modelo de 4.400 millones de parámetros con entrada multimodal y modo de pensamiento (Thinking Mode). El ajuste se realizó con QLoRA (rank 16, alpha 32) sobre el adaptador, con una tasa de aprendizaje de 6e-5, 1,5 épocas y una ventana de contexto de 8.192 tokens, en una A100-80GB durante unos 10 minutos usando la librería Unsloth.
+El modelo parte de google/gemma-4-e4b-it, un transformer decoder-only de la familia Gemma 4, y se ajusta mediante QLoRA con Unsloth (adaptador de rango 16 y alpha 32, según la carpeta `adapter/`). Sobre ese ajuste supervisado se aplica una fase de RLAIF basada en IA constitucional: un conjunto de reglas explícitas (consistencia de personaje, prohibición de escribir las acciones o diálogos del usuario, mantenimiento de secretos de la trama) se usa para generar preferencias y alinear el comportamiento del modelo. La model card reporta que esta fase reduce a la mitad las violaciones de la constitución respecto al modelo base.
 
-El pipeline de datos sigue un proceso de cuatro fases: síntesis de diálogos a partir de 240 tarjetas de personaje (4 presets) con trampas de prueba integradas (suplantación del usuario, preguntas sobre secretos, contradicciones de contexto); evaluación constitucional con 10 cláusulas que rechazó el 70 % de los diálogos iniciales; reescritura de las 762 turnos que violaban la constitución; y finalmente el ajuste supervisado (SFT). Posteriormente se convirtió el modelo a GGUF Q4_K_M con llama.cpp en un commit fijado. El autor no aplicó DPO final porque los pesos de un intento de DPO no se cargaron correctamente, lo que el propio pipeline de evaluación detectó como una regresión.
+El entrenamiento está orientado a prosa narrativa en coreano y a diálogo multi-turno con un personaje fijo. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni detalles del proceso de RLHF/DPO más allá de la mención a RLAIF y constitutional-ai. La model card sí señala una debilidad persistente: alucinaciones fuera del contexto de roleplay (por ejemplo, objetos anacrónicos), registradas como objetivo de alineamiento futuro.
 
 ## Capacidades
 
-- Generación de texto en coreano para roleplay de personajes, manteniendo coherencia de carácter y estilo narrativo.
-- Conversación multi-turno con contexto de hasta 8.000 tokens.
-- Soporte del formato de chat de Gemma 4 (alternancia user/assistant) y compatibilidad con el endpoint OpenAI-compatible de Ollama.
-- Integración con Ollama mediante GGUF y `Modelfile` incluido.
-- Acepta parámetros de generación estándar (temperatura, top_k, top_p).
-- Capacidades del base Gemma 4 E4B (multimodal, thinking) no están garantizadas en este ajuste; el autor recomienda el base para uso real.
+- Generación de texto narrativo y diálogo de personaje en coreano, con estilo de prosa valorado al mismo nivel que el modelo base según la evaluación del autor.
+- Roleplay multi-turno con mantenimiento de personaje y de secretos de la trama gracias al alineamiento constitucional.
+- Modo de razonamiento (thinking) activado por defecto en el modelo base; la model card indica que en el endpoint `/v1` de Ollama hay que enviar `reasoning_effort: "none"` para obtener contenido, lo que implica soporte de control del esfuerzo de razonamiento.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y uso conversacional estándar.
+- Soporte de plantilla Gemma 4 con turnos alternos user/assistant; requiere un turno de usuario vacío si el personaje abre la conversación.
+- Capacidades multilingües: limitadas al coreano según los metadatos (language: ko); no se documenta soporte fiable de otros idiomas.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Visión, audio u otras modalidades: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Roleplay de personajes en coreano: el modelo está afinado con tarjetas de personaje en formato de producción de la app Aetheria, lo que lo hace adecuado para chat con personajes ficticios en coreano con coherencia de contexto.
-- Prototipado rápido de asistentes conversacionales: dado su pequeño tamaño y el formato GGUF, puede desplegarse en una GPU consumer para pruebas de concepto de agentes conversacionales.
-- Evaluación de pipelines de datos sintéticos: el proyecto demuestra cómo medir la calidad de datos y detectar regresiones en modelos afinados, útil como referencia para investigadores.
-- Experimentos de alineación constitucional: la constitución de 10 cláusulas y el pipeline de juicio-reescritura pueden servir de plantilla para proyectos similares.
-- Despliegue educativo: su bajo coste de entrenamiento (~12 USD) lo hace accesible para demostraciones de fine-tuning en entornos académicos.
-- Inferencia local en equipos de consumo: con el GGUF Q4_K_M de 5,3 GB, se puede ejecutar en una GPU de 8 GB con Ollama, ideal para demos sin infraestructura.
+- Roleplay de personaje en local: el modelo está ajustado para mantener la voz y las restricciones de un personaje concreto en conversaciones largas; se ejecuta en Ollama con `ollama run hf.co/linda1476/Gemma4-E4B-RP-RLAIF_Pubilc` y los parámetros recomendados (temperature 0.9, top_k 64, top_p 0.95, num_ctx 8192), lo que permite sesiones privadas sin enviar datos a la nube.
+- Escritura narrativa asistida en coreano: útil para generar diálogos y escenas con un personaje estable, evitando que el modelo tome decisiones por el autor o el usuario gracias a la regla constitucional de no escribir por el usuario.
+- Prototipado de chatbots de personaje para productos de entretenimiento: el adaptador LoRA permite iterar sobre el comportamiento sin reentrenar desde cero, y el GGUF Q4_K_M facilita desplegar una demo en hardware de consumo.
+- Evaluación de pipelines de alineamiento: sirve como caso de estudio reproducible de QLoRA + RLAIF constitucional sobre un modelo Gemma 4, con adaptador y Modelfile incluidos.
+- Generación de contenido interactivo en coreano para juegos de texto o novelas visuales: el control de secretos de la trama y la consistencia de personaje son requisitos habituales en este tipo de producto.
+- Investigación sobre evaluación cualitativa de roleplay: la model card documenta comparaciones ciegas con humanos y con LLM independientes, un método reutilizable para medir calidad de personaje más allá de benchmarks estáticos.
+- Fine-tuning posterior: al publicarse el adaptador LoRA (r16/α32) sobre `unsloth/gemma-4-E4B-it`, otro equipo puede continuar el ajuste con sus propios personajes o reglas constitucionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye una evaluación propia sobre 50 escenarios de retención, medidos 4 veces (200 pares), con un rubric de 20 puntos basado en la constitución:
-
-| Medida | FT | Base E4B |
-|---|---|---|
-| 1ª ronda (1 voto) | 19.04 / hard fail 20 % | 18.72 / 24 % |
-| 2ª ronda (1 voto) | 18.58 / 22 % | 18.88 / 22 % |
-| 3ª ronda (2 votos) | 18.36 / 32 % | 18.40 / 36 % |
-| 4ª ronda (2 votos) | 18.20 / 36 % | 18.40 / 30 % |
-
-La diferencia pareada en 200 pares es de −0,06 ± 0,25 (IC 95 %), lo que indica que el modelo afinado es estadísticamente equivalente al base según el rubric constitucional. En una evaluación de preferencia pareada (A/B) con doble voto coincidente, el modelo afinado ganó en 38 de 200 pares (22,8 %, Wilson IC 95 % 17,1–29,7 %), mientras que el base ganó en 129. El autor concluye que la calidad general de roleplay (capacidad de respuesta y naturalidad) es superior en el base, atribuyéndolo a una destilación descendente de los datos sintéticos de baja prosa.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una evaluación cualitativa del autor: calidad de prosa equivalente al modelo base, violaciones de la constitución reducidas aproximadamente a la mitad y ventaja en evaluaciones ciegas realizadas por humanos y por LLM independientes. No se aportan cifras numéricas de MMLU, HumanEval, GSM8K ni de métricas de roleplay.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 5,3 GB, por lo que cabe en GPUs con 8 GB de VRAM (por ejemplo, RTX 3060/3070, RTX 4060 Ti, RTX 2080 Ti). El modelo base completo en safetensors requiere más VRAM (aproximadamente 15 GB para fp16).
-- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M con contexto de 8k; A100-80GB para el entrenamiento (el autor usó A100-80GB durante 10 minutos).
-- Opciones de despliegue: Ollama (con el comando `ollama run hf.co/linda1476/Gemma4-E4B-RP-RLAIF_Pubilc`), llama.cpp para GGUF, y cualquier servidor compatible con el formato GGUF (p. ej., llama-cpp-python, text-generation-webui).
-- Latencia y rendimiento: no se han publicado cifras de throughput, pero en una GPU consumer de 8 GB con Q4_K_M se espera una generación en tiempo real para uso interactivo (típico de modelos de ~5 GB en llama.cpp).
+- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 5.335.275.744 bytes (~5,3 GB) en disco, por lo que la inferencia requiere del orden de 6-7 GB de VRAM contando caché KV con contexto de 8192 tokens; en precisión completa (7.518 millones de parámetros) se necesitan aproximadamente 15 GB solo para los pesos.
+- GPU recomendadas: RTX 4090, RTX 3090 o RTX 4080 para el GGUF cuantizado; A100 o H100 si se quiere servir el modelo en precisión completa o con mayor concurrencia.
+- Cabe en GPU de consumo: sí, con la cuantización Q4_K_M en tarjetas de 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 3070), siempre ajustando `num_ctx` si la VRAM es justa.
+- Opciones de despliegue: Ollama es la vía documentada (con el `Modelfile` incluido y renderer/parser de gemma4); llama.cpp es compatible al usar GGUF. vLLM y TGI no están documentados en la información disponible para este modelo.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Gemma4-E4B-RP-RLAIF (este) | 7,5 B (peso total) / 4,4 B (base) | 8k | Gemma Terms of Use | Fine-tune coreano para roleplay; no supera al base |
-| Gemma 4 E4B (base) | 4,4 B | no disponible (se estima 8k+) | Gemma Terms of Use | Modelo multimodal con Thinking Mode; recomendado por el autor para uso real |
-| Gemma 4 31B | 31 B | no disponible | Gemma Terms of Use | Tamaño superior para mayor capacidad, pero requiere más VRAM |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma4-E4B-RP-RLAIF (este) | 7.518 M | no disponible (recomendado 8192) | Roleplay coreano, RLAIF constitucional | Gemma Terms of Use | Hugging Face, GGUF + LoRA |
+| google/gemma-4-e4b-it (base) | ~7.500 M (no confirmado en la información) | no disponible | Propósito general, alineamiento estándar | Gemma Terms of Use | Hugging Face, oficial |
+| Alternativas de roleplay de ~7-8B | no disponible | no disponible | Roleplay multilingüe | variable | no disponible |
 
-La comparativa se limita a la familia Gemma 4 porque la información disponible no cita otros modelos de roleplay coreano comparables. No hay datos de otros modelos de la misma categoría.
+No se dispone en la información proporcionada de datos verificables de otros modelos de roleplay comparables en coreano, ni de cifras de rendimiento que permitan una comparación cuantitativa. La comparación más sólida es contra su propio modelo base, donde el autor reporta menor tasa de violaciones de personaje y prosa equivalente.
 
 ## Limitaciones y advertencias
 
-- El modelo no supera al base Gemma 4 E4B en calidad de roleplay general según la evaluación pareada del propio autor (22,8 % de victorias). Para uso en producción se recomienda el modelo base.
-- El modelo se entrenó con datos sintéticos de baja calidad de prosa (descenso de calidad por destilación), lo que afecta a la naturalidad de las respuestas.
-- La evaluación constitucional está saturada: el rubric de 10 cláusulas alcanza el techo (18,8/20) tanto en el base como en el fine-tune, por lo que no detecta diferencias de calidad.
-- El pipeline detectó regresiones en el proceso (1ª ronda con hard fail del 36 %, colapso en la conversión GGUF, pesos de DPO no cargados), lo que evidencia la sensibilidad a la calidad de los datos y al proceso de conversión.
-- El modelo está optimizado para coreano; no se reporta su comportamiento en otros idiomas.
-- La licencia Gemma Terms of Use impone restricciones de uso prohibido (Gemma Prohibited Use Policy) que deben revisarse antes de un despliegue comercial.
-- El contexto de 8k es limitado para conversaciones muy largas de roleplay; puede perder coherencia en diálogos extensos.
-- El uso de la plantilla de chat de Gemma 4 requiere una alternancia estricta user/assistant; para empezar con un mensaje del asistente es necesario insertar un turno de usuario vacío.
+- Alucinación fuera del contexto de roleplay: la propia model card registra errores como objetos anacrónicos, detectados de forma recurrente en evaluación y pendientes de alineamiento adicional.
+- Idioma: el modelo está ajustado y etiquetado solo para coreano; el rendimiento en castellano u otros idiomas no está garantizado y probablemente sea deficiente.
+- Sesgos: no se documentan análisis de sesgos en la información disponible; al ser un ajuste de roleplay sobre un modelo base, puede heredar sesgos del base y del corpus de personajes usado.
+- Licencia: se rige por los Gemma Terms of Use y la Prohibited Use Policy de Google, con las restricciones de uso comercial y de redistribución que estos términos imponen; conviene revisarlos antes de un despliegue en producción.
+- Detalles de uso: la plantilla de Gemma 4 obliga a alternar user/assistant, por lo que una apertura del personaje requiere un turno de usuario vacío; además, el modo thinking está activo por defecto y en el endpoint `/v1` de Ollama es necesario enviar `reasoning_effort: "none"` para recibir contenido.
+- Madurez del proyecto: 249 descargas y 0 likes en el momento de la consulta, autor individual y ausencia de benchmarks públicos; no es un modelo con validación externa.
+- Contexto: la longitud de contexto real del modelo base no se detalla en la información disponible; el valor de 8192 es una recomendación de ejecución, no una especificación confirmada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/linda1476/Gemma4-E4B-RP-RLAIF_Pubilc
-- Modelo base Gemma 4 E4B: https://huggingface.co/google/gemma-4-E4B
-- Modelo Gemma 4 31B: https://huggingface.co/google/gemma-4-31B
-- Documentación de Gemma 4 en Google DeepMind: https://deepmind.google/models/gemma/gemma-4/
-- Model card oficial de Gemma 4: https://ai.google.dev/gemma/docs/core/model_card_4
-- Guía de Gemma 4 E4B en gemma4.dev: https://gemma4.dev/models/gemma-4-e4b
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Política de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Modelo base: https://huggingface.co/google/gemma-4-e4b-it
+- Base del adaptador (según model card): https://huggingface.co/unsloth/gemma-4-E4B-it
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

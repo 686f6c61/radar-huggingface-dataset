@@ -2,96 +2,90 @@
 
 ## Resumen
 
-`palli23/wav2vec2-base-samromur2105-5h` es un modelo de reconocimiento automático del habla (ASR) en islandés, desarrollado por el usuario palli23 y publicado en Hugging Face. Está construido sobre la arquitectura wav2vec2-base de Meta, con 94.403.241 parámetros (~94 M) y pesos en formato safetensors, lo que lo sitúa en la gama de modelos acústicos ligeros, muy por debajo de los sistemas ASR multilingües actuales en número de parámetros.
+wav2vec2-base-samromur2105-5h es un modelo de reconocimiento automatico del habla (ASR) para islandes, desarrollado por Páll Rúnarsson en el HUMI Laboratory (Language and Voice Laboratory) de la Universidad de Reikiavik. Se trata de un ajuste fino de la arquitectura wav2vec2-base sobre un subconjunto de 5 horas del corpus Samrómur 21.05, y forma parte del conjunto de checkpoints de escalado "samromur-21.05" empleado en el articulo "Scaling Smaller ASR Models Against Multilingual ASR Giants" (en revision para ICASSP 2027).
 
-El modelo forma parte del conjunto de checkpoints de escalado `samromur-21.05`, asociado al trabajo "Scaling Smaller ASR Models Against Multilingual ASR Giants" (ICASSP 2026). El nombre del repositorio y del checkpoint indica un entrenamiento sobre un subconjunto reducido de datos (5 horas, según la nomenclatura `5h`), orientado a estudiar hasta qué punto modelos pequeños y especializados pueden competir con modelos multilingües mucho mayores en un único idioma.
+El modelo aborda el problema clasico de las lenguas de bajos recursos: el islandes dispone de mucho menos material transcrito que lenguas como el ingles, por lo que los sistemas multilingues gigantes no siempre rinden de forma optima. Este checkpoint concreto explora el extremo inferior de la curva de escalado, con solo 5 horas de audio de entrenamiento, lo que permite estudiar como se degrada (o no) un modelo acustico de ~94 millones de parametros cuando los datos son muy escasos.
 
-Su relevancia práctica es acotada pero concreta: ofrece una base de partida para experimentos de ASR en islandés con requisitos de cómputo mínimos, al poder ejecutarse en CPU o en GPU de gama de entrada. La model card pública es mínima (solo indica licencia, idioma y la pertenencia al conjunto de checkpoints), no se han publicado métricas de error y el repositorio registra 0 descargas y 0 "likes" en el momento de redactar esta ficha.
+Es relevante para investigadores que trabajan en ASR de bajos recursos y en estrategias de ajuste fino eficiente, asi como para quien necesite un punto de referencia ligero (0,4 GB de repo) para experimentos de comparacion. La arquitectura es wav2vec2-base, con 94.403.241 parametros y pesos en formato safetensors. No se dispone de informacion publica sobre la longitud de contexto ni sobre resultados de benchmarks en la informacion proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2-base (encoder convolucional de extracción de características + transformer) |
-| Parámetros totales | 94.403.241 (~94 M) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo acústico; no tiene ventana de contexto textual) |
-| Tipos de cuantización | no disponible (el repositorio solo publica safetensors en precisión nativa; no hay GGUF, ONNX cuantizado ni versiones int8/int4 publicadas) |
-| Idiomas soportados | islandés (`is`) |
-| Licencia | cc-by-sa-4.0 |
+| Arquitectura | wav2vec2-base (transformer encoder sobre representaciones convolucionales de audio) |
+| Parametros totales | 94.403.241 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | islandes (is) |
+| Licencia | CC BY-SA 4.0 |
 | Formato de pesos | safetensors |
-| Pipeline declarado en Hugging Face | no disponible |
-| Tamaño del repositorio | 0,4 GB |
-| Fecha de creación | 2026-09-15 |
-| Fecha de última actualización | 2026-09-15 |
+| Tarea | reconocimiento automatico del habla (ASR) |
+| Datos de entrenamiento | 5 horas del corpus Samrómur 21.05 |
+| Tamano del repositorio | 0,4 GB |
+| Pipeline declarado | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a wav2vec2-base: un extractor de características convolucional que procesa la forma de onda de audio en bruto y genera representaciones latentes, seguido de un transformer con atención multi-cabeza que modela dependencias temporales sobre esas representaciones. Es un modelo de clasificación por fotogramas (CTC) para transcripción de voz, no un modelo de lenguaje: no genera texto libre ni mantiene contexto conversacional.
+El modelo sigue la arquitectura wav2vec2-base: un extractor de caracteristicas convolucional que convierte la forma de onda de audio en representaciones latentes, seguido de un encoder transformer que produce representaciones contextualizadas, sobre las que se aplica una cabeza de clasificacion CTC para la transcripcion. Con 94,4 millones de parametros, es un modelo acustico compacto, pensado para ajuste fino y despliegue con requisitos de computo moderados.
 
-Según la model card, el checkpoint pertenece al conjunto `samromur-21.05`, vinculado al artículo "Scaling Smaller ASR Models Against Multilingual ASR Giants" (ICASSP 2026). El sufijo `5h` del nombre apunta a un entrenamiento con 5 horas de audio, coherente con un estudio de escalado sobre datos reducidos; el corpus de referencia es Samrómur, el corpus abierto de habla islandesa. No se dispone de información sobre el número exacto de tokens de audio, la composición detallada del dataset, el uso de decodificación con modelo de lenguaje, ni sobre fases de ajuste fino con RLHF o DPO (procedimientos que, por otra parte, no son habituales en ASR acústico).
+El entrenamiento se realizo sobre un subconjunto de 5 horas del corpus islandes Samrómur 21.05, dentro de un conjunto de checkpoints de escalado que varia la cantidad de datos para estudiar el efecto del tamano del corpus en la calidad del ASR. La model card no detalla el numero de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de regularizacion como SpecAugment o mezcla de habla; tampoco se documenta el uso de RLHF ni de DPO, algo por otra parte poco habitual en modelos ASR. No se han publicado en la informacion disponible innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal u otras).
 
 ## Capacidades
 
-- Transcripción de voz a texto (ASR) en islandés, a partir de audio en bruto.
-- Extracción de representaciones acústicas reutilizables para tareas posteriores (clasificación de habla, reconocimiento de palabras clave, ajuste fino de ASR).
-- Funcionamiento como checkpoint base para experimentos de escalado en idiomas con pocos recursos.
-- Ejecución eficiente en hardware modesto gracias a sus ~94 M de parámetros.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; el modelo está entrenado únicamente para islandés.
-- Capacidades especiales (modo "thinking", visión, audio generativo): no disponibles.
+- Reconocimiento automatico del habla en islandes: transcripcion de audio a texto con salida CTC.
+- Ajuste fino sobre corpus pequenos: el checkpoint esta disenado precisamente para escenarios de bajos recursos (5 horas de audio).
+- Modelo acustico base: puede servir como punto de partida para ajustes posteriores con mas datos o para decodificacion con modelos de lenguaje externos.
+- No soporta tool calling ni function calling: es un modelo ASR, no un modelo generativo de instrucciones.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingue limitada al islandes; no se documentan otros idiomas.
+- No dispone de modo thinking, vision ni audio generativo.
 
 ## Casos de uso
 
-- Transcripción de audio islandés en local: al tener ~94 M de parámetros, el modelo puede ejecutarse en una CPU moderna o en una GPU de gama de entrada, lo que permite transcribir grabaciones sin depender de servicios en la nube ni enviar audio fuera del equipo.
-- Punto de partida para ajuste fino en dominios concretos: puede servir como inicialización para adaptar ASR islandés a un vocabulario específico (por ejemplo, terminología médica o legal) con pocas horas de datos etiquetados.
-- Experimentos académicos de escalado: resulta adecuado para reproducir o contrastar el estudio ICASSP 2026 sobre cuánto rinde un modelo pequeño con 5 horas de datos frente a modelos multilingües grandes.
-- Preetiquetado de corpus de voz: uso del modelo para generar transcripciones automáticas iniciales sobre un corpus islandés, que luego se corrigen manualmente para crear datos de entrenamiento.
-- Búsqueda y indexación de archivos de audio: transcripción de archivos de audio de una organización para permitir búsquedas por texto sobre su contenido.
-- Extracción de representaciones para tareas no generativas: uso del encoder como extractor de embeddings para clasificación de idioma, detección de hablante o segmentación de audio.
-- Subtitulado automático de contenido en islandés con revisión humana posterior: aplicable a vídeos o pódcast, teniendo en cuenta que el modelo no genera puntuación ni mayúsculas por sí mismo salvo que se acople a un decodificador externo.
-- Evaluación comparativa de infraestructura de inferencia: su tamaño reducido lo hace útil como caso de prueba para medir latencia y throughput de frameworks ASR en distintos entornos.
+- Investigacion en escalado de datos para ASR: comparar este checkpoint de 5 horas con los demas del conjunto samromur-21.05 permite trazar curvas de rendimiento frente a horas de entrenamiento en islandes, un caso de estudio de bajos recursos.
+- Transcripcion de audio islandes en prototipos: util para validar pipelines de ASR con un modelo ligero de 0,4 GB antes de invertir en modelos mayores.
+- Generacion de transcripciones para anotacion asistida: el modelo puede pre-transcribir grabaciones y reducir el esfuerzo manual de revision en proyectos de corpus islandeses.
+- Punto de partida para ajuste fino con datos propios: al ser un checkpoint base pequeno, se puede reentrenar con dominio especifico (por ejemplo, entrevistas o lectura de noticias) usando recursos de GPU modestos.
+- Evaluacion comparativa de modelos multilingues frente a especializados: sirve como referencia "pequena y especializada" en estudios que contrastan con modelos multilingues gigantes.
+- Docencia y experimentacion en ASR: su tamano y licencia abierta permiten usarlo en practicas de laboratorio sobre decodificacion CTC y extraccion de caracteristicas wav2vec2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tasas de error de palabras (WER) ni de caracteres (CER), ni comparaciones numéricas con otros sistemas, y los resultados de la búsqueda web realizada no contienen datos del modelo (los enlaces recuperados tratan sobre la ecuación de Nernst y no guardan relación con el repositorio).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo en revision para ICASSP 2027, pero no incluye cifras de WER ni de otros indicadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,4 GB en FP32 (94 M de parámetros) y en torno a 0,2 GB en FP16, sin contar activaciones ni buffers de audio, que son pequeños para entradas de pocos segundos.
-- GPU compatibles: cualquier GPU con al menos 2 GB de memoria, incluidas GTX 1050 Ti, GTX 1650, RTX 3050, RTX 3060, RTX 4090, A100 y H100; el modelo es demasiado pequeño para aprovechar la capacidad de las GPU de centro de datos.
-- GPU de consumo: sí, cabe holgadamente en cualquier GPU de consumo actual e incluso en iGPU con memoria compartida suficiente.
-- CPU: la inferencia en CPU es viable para uso no interactivo; para procesamiento por lotes de audio largo conviene una GPU aunque sea modesta.
-- Opciones de despliegue: Hugging Face Transformers (`Wav2Vec2ForCTC` y `Wav2Vec2Processor`), exportación a ONNX mediante Optimum, y alternativas como sherpa-onnx para inferencia sin Python. No se ha confirmado soporte específico en vLLM ni en TGI, orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles. No se han publicado mediciones en la información proporcionada, y cualquier cifra dependería del hardware, la longitud del audio y el decodificador empleado.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB de pesos, con overhead adicional del orden de 1-2 GB segun el tamano del lote y la longitud del audio.
+- Cabe holgadamente en cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en CPU para audios cortos.
+- GPU recomendadas para ajuste fino: RTX 3090/4090 (24 GB) o A100/H100 si se entrena con lotes grandes o audios largos.
+- Opciones de despliegue: transformers (PyTorch) con safetensors; exportacion a ONNX; integracion en pipelines de Hugging Face. No se documenta soporte especifico para vLLM, llama.cpp ni Ollama, que no estan orientados a modelos ASR de este tipo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| palli23/wav2vec2-base-samromur2105-5h | ~94 M | Audio, islandés | cc-by-sa-4.0 | Hugging Face |
-| facebook/wav2vec2-base | ~95 M | Audio, multilingüe en preentrenamiento | Apache-2.0 | Hugging Face |
-| facebook/wav2vec2-large-xlsr-53 | ~317 M | Audio, 53 idiomas | Apache-2.0 | Hugging Face |
-| openai/whisper-small | 244 M | Audio (ventanas de 30 s), multilingüe | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| wav2vec2-base-samromur2105-5h | 94,4 M | no disponible | islandes | CC BY-SA 4.0 | 5 h de entrenamiento |
+| wav2vec2-base (original, Facebook) | ~95 M | no disponible | multilingue (preentrenado) | MIT/Apache (segun version) | Base preentrenada, requiere ajuste fino |
+| Whisper small | ~244 M | 30 s de audio | multilingue (incluye islandes) | MIT | Modelo generativo seq2seq, mas pesado |
+| Whisper large-v3 | ~1.550 M | 30 s de audio | multilingue | MIT | Referencia de alta calidad, mucho mayor coste |
 
-La comparación cuantitativa de calidad (WER/CER) no está disponible para el modelo objeto de esta ficha, ya que no se han publicado métricas. Como referencia estructural, los tres modelos alternativos citados son de acceso abierto y ampliamente utilizados en tareas de ASR, pero ninguno está especializado en islandés, por lo que su rendimiento en ese idioma dependería del ajuste fino posterior.
+La comparacion con otros checkpoints del mismo conjunto samromur-21.05 (distintas horas de entrenamiento) seria la mas directa, pero no se dispone de sus especificaciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura de un único idioma: el modelo declara únicamente islandés (`is`); su uso con otros idiomas no está soportado y produciría resultados no fiables.
-- Datos de entrenamiento reducidos: el sufijo `5h` sugiere un ajuste con solo 5 horas de audio, lo que limita la robustez ante acentos, ruido de fondo, solapamiento de hablantes y dominios alejados de Samrómur.
-- Ausencia de métricas: no se publican WER ni CER, por lo que no es posible estimar la calidad real de las transcripciones antes de evaluarla en un conjunto propio.
-- Riesgo de errores de transcripción y alucinación: como todo modelo CTC, puede omitir segmentos, repetir fonemas o producir salidas incoherentes en audio ruidoso o silencioso; en ASR el equivalente a la alucinación son inserciones de texto no presentes en el audio.
-- Falta de puntuación y mayúsculas: la salida CTC en minúsculas sin puntuación es lo habitual salvo que se acople un modelo de lenguaje o un sistema de restauración de formato.
-- Licencia cc-by-sa-4.0: permite uso comercial, pero impone atribución y obligación de compartir las obras derivadas bajo la misma licencia, lo que puede ser un obstáculo para productos propietarios que no quieran liberar su modelo ajustado.
-- Model card mínima: no se documentan la composición exacta del dataset, los hiperparámetros, los procedimientos de evaluación ni las limitaciones conocidas por el autor.
-- Adopción nula y posible inestabilidad del repositorio: 0 descargas y 0 "likes" en el momento de redactar la ficha, sin garantía de mantenimiento ni de soporte por parte del autor.
-- Fecha de creación atípica (2026-09-15): conviene verificar la vigencia del repositorio y la existencia de versiones posteriores dentro del conjunto `samromur-21.05`.
-- Sin garantías para producción: al carecer de evaluación reproducible y de pruebas de robustez, no debería desplegarse en flujos críticos sin una validación previa sobre datos representativos del dominio objetivo.
+- Entrenado con solo 5 horas de audio: la cobertura acustica y de vocabulario es limitada, con riesgo de mayor tasa de error en dominios no vistos.
+- Especifico de islandes: no debe esperarse un rendimiento aceptable en otras lenguas.
+- Riesgo de alucinacion y de transcripciones incorrectas, especialmente con ruido de fondo, acentos no representados o audio de baja calidad.
+- Sesgos potenciales derivados de la composicion del corpus Samrómur (posible sobrerrepresentacion de determinados hablantes, edades o registros).
+- Licencia CC BY-SA 4.0: permite uso comercial con atribucion, pero obliga a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo en productos propietarios.
+- No hay informacion publica sobre cuantizacion, contexto maximo de audio ni latencia, por lo que la planificacion de produccion requiere validacion empirica propia.
+- Articulo asociado en revision: los resultados definitivos pueden cambiar respecto a lo que se publique finalmente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/palli23/wav2vec2-base-samromur2105-5h
-- Referencia citada en la model card: "Scaling Smaller ASR Models Against Multilingual ASR Giants" (ICASSP 2026) — no se ha encontrado enlace directo al artículo en la información disponible.
-- No se han encontrado otros enlaces relevantes: los resultados de la búsqueda web realizada corresponden a páginas sobre la ecuación de Nernst y no guardan relación con este modelo.
+- Glóð (financiador): https://glod.ai
+- Corpus Samrómur: no disponible en la informacion proporcionada
+- Articulo "Scaling Smaller ASR Models Against Multilingual ASR Giants" (ICASSP 2027, en revision): no disponible enlace en la informacion proporcionada

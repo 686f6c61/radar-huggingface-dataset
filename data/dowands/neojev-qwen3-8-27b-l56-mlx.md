@@ -2,112 +2,95 @@
 
 ## Resumen
 
-NeoJev-Qwen3.8-27B-L56-MLX es un build en MLX (4 bits) del proyecto NeoJev, desarrollado por el usuario dowands sobre el modelo base Qwen/Qwen3.8-27B. No es un modelo generativo: convierte cualquier texto de entrada (el *estado*) más un conjunto de preguntas definidas por el usuario en decisiones tipadas —una opción elegida, una probabilidad por opción y una confianza— en una única pasada hacia delante, sin generar ni parsear texto. Al restringir la salida al esquema proporcionado, una respuesta fuera de rango es imposible por construcción, lo que elimina la clase de errores típica de pedir JSON a un LLM generativo. Es una implementación local y abierta de la idea de "modelo de Sistema 1" (decisiones tipadas en lugar de texto) popularizada por Jev, de TypeSafe AI, con la que el proyecto no tiene afiliación.
+NeoJev-Qwen3.8-27B-L56-MLX es una adaptacion del modelo Qwen3.8-27B de Alibaba Qwen, publicada por el usuario dowands, que convierte el modelo generativo en un clasificador de decisiones tipadas. En lugar de generar texto libre que luego hay que parsear, NeoJev recibe un estado (texto y opcionalmente una imagen) junto con un conjunto de preguntas y devuelve directamente una opcion elegida, una distribucion de probabilidad sobre las opciones y una puntuacion de confianza, todo en un unico forward pass. El proyecto se presenta como una implementacion local y abierta de la idea de "modelo de Sistema 1" popularizada por Jev de TypeSafe AI, sin vinculacion con dicha empresa.
 
-El build conserva solo las primeras 56 de las 64 capas del transformer denso de Qwen3.8-27B (13,4 GB de pesos en lugar de unos 16 GB), lo que reduce el cómputo un 12,5 % mediante *early exit*. Sobre el estado de la capa 56 se aplica una cabeza de lectura sin etiquetas, entrenada por autodestilización contra la distribución de opciones del modelo completo de 64 capas. El resultado medido es una precisión media de 0,727 en 11 tareas retenidas, con latencias de 310 ms de mediana y 571 ms de p99 en un M5 Pro. El modelo acumula 0 descargas y 0 *likes* en el momento de redactar esta ficha, por lo que no cuenta todavía con validación de la comunidad.
+Tecnicamente se construye sobre el modelo base Qwen3.8-27B, del que conserva unicamente las primeras 56 de las 64 capas del decodificador (early exit), anadiendo una cabeza de lectura de bajo rango entrenada por autodestilacion que mapea el estado de la capa 56 a la distribucion sobre las opciones. Los pesos se distribuyen en formato MLX cuantizado a 4 bits y el repositorio ocupa 27,9 GB, con 24.312.578.992 parametros segun los safetensors publicados.
 
-## Especificaciones técnicas
+Su relevancia actual radica en que elimina por construccion la posibilidad de respuestas fuera del esquema definido: al no haber generacion ni parseo, la salida siempre es una de las opciones suministradas. Esto lo hace atractivo para enrutamiento, triaje y clasificacion calibrada en produccion, especialmente en Apple Silicon, donde se ejecuta con MLX y latencias de centenas de milisegundos.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención híbrida heredada de Qwen3.8-27B (16 de 64 capas con atención completa, 48 con atención lineal de estado recurrente constante); este build conserva únicamente las primeras 56 capas |
-| Parámetros totales | 23.851.848.896 (unos 23,85 mil millones) según los pesos safetensors del repositorio; el modelo base declarado es de 27B |
-| Parámetros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | no disponible; el autor limita cada llamada a un presupuesto de 160 tokens de estado |
-| Tipos de cuantización | 4 bits en este build MLX; el build hermano para CUDA usa FP8 |
-| Idiomas soportados | no disponible; los corpus de destilación listados son mayoritariamente en inglés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (4 bits, MLX); cabeza de lectura en decider_head.npz |
-| Tamaño del repositorio | 13,5 GB |
-| Pipeline declarado | text-classification |
-| Librería | mlx |
-| Versiones requeridas | mlx==0.32.2, mlx-lm==0.31.3, numpy, huggingface_hub |
+| Arquitectura | Transformer decoder (derivado de Qwen3.8-27B) con early exit a 56 de 64 capas y cabeza de lectura de bajo rango |
+| Parametros totales | 24.312.578.992 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits (build MLX); el build CUDA del mismo proyecto usa FP8 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX, 4 bits); cabeza de lectura en `decider_head.npz` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un LLM denso de la familia Qwen3.8 con una columna vertebral de atención híbrida: solo 16 de sus 64 capas ejecutan atención completa (con `full_attention_interval: 4`), mientras que las otras 48 usan atención lineal con un estado recurrente constante. NeoJev no reentrena ese cuerpo: aplica una salida temprana en la capa 56 y añade una cabeza de lectura cuyo cálculo es `h + (h U) V + b + c[position]`, con rango 1024 y seguida de la normalización final y la cabeza LM propias del modelo base.
+El modelo parte de Qwen3.8-27B y aplica una salida temprana: conserva solo las primeras 56 de las 64 capas del decodificador, lo que reduce los pesos a 13,4 GB (frente a unos 16 GB del modelo completo) y recorta el computo en un 12,5 %. Sobre el estado oculto de la capa 56 se aplica una cabeza de lectura de rango 1024 con la forma `h + (h U) V + b + c[position]`, seguida de la normalizacion final y la LM head del propio modelo, que transforma ese estado en una distribucion sobre las opciones de cada pregunta.
 
-La innovación clave es que esa cabeza se entrena sin etiquetas, por autodestilización: el objetivo es la distribución de opciones que produce el modelo completo de 64 capas en el *layout* original de prompt, sobre 4.000 textos y 10.035 preguntas generadas aleatoriamente. Al no depender de anotaciones humanas, la cabeza es agnóstica de tarea y transferible: pasó del build MLX de 4 bits al build CUDA FP8 sin reentrenamiento. La lectura se completa con tres piezas más: un *layout* en el que las preguntas se precalculan una vez por esquema y se cachean (cada llamada solo procesa el estado y un disparador corto por pregunta, `Q1:`, `Q2:`..., todo en una pasada); una calibración con una única temperatura global (T = 1,373) ajustada sobre etiquetas públicas de las fuentes de destilación; y un presupuesto de 160 tokens por llamada, que en estados largos conserva el primer 40 % y el último 60 % de los tokens. Las fuentes de destilación incluyen bbc-news, 20_newsgroups, enron_spam, subj, sst5, toxic_conversations, amazon_counterfactual_en, student-question-categories, CR, rte, mrpc, qnli, cais/mmlu, allenai/qasc, ehovy/race y openlifescienceai/medmcqa.
+La cabeza se entrena por autodestilacion, segun indica la model card. El autor senala que leer directamente los logits de opcion desde la capa 56 mediante "logit lens" simple solo alcanza 0,663 de precision media en su conjunto de evaluacion, lo que justifica la cabeza dedicada. La misma cabeza (`decider_head.npz`) se transfiere del build MLX 4 bits al build CUDA FP8 sin reentrenamiento. El layout de inferencia prellena las preguntas una vez por esquema y las cachea; cada llamada ejecuta solo el estado mas un disparador corto por pregunta (`Q1:`, `Q2:`...), todo en un unico forward pass, leyendo la respuesta en la posicion del disparador.
 
 ## Capacidades
 
-- Decisiones tipadas en una sola pasada hacia delante, con tres tipos de pregunta: `choice` (entre 2 y 16 opciones, devuelve la opción elegida y la probabilidad de cada una), `score` (niveles ordenados, devuelve nivel elegido, probabilidades e `expected_index` como valor continuo esperado) y `noul` (probabilidad de que un enunciado sea cierto).
-- Salida restringida por construcción al esquema proporcionado: no puede devolver una opción que no se le haya ofrecido, lo que elimina el parseo y la validación de formato.
-- Cabeza de lectura agnóstica de tarea: al no haberse entrenado con etiquetas, admite esquemas y preguntas nuevas sin datos adicionales.
-- Caché de esquema: con `cache_schema=True` (por defecto) las preguntas se colocan primero y se reutilizan entre llamadas con el mismo conjunto; el servidor implementa una caché LRU de 64 esquemas. Con `cache_schema=False` se usa para preguntas puntuales cuyas opciones cambian en cada llamada, como QA de opción múltiple.
-- Servidor HTTP con el endpoint `POST /v1/systemone` en el formato de petición/respuesta de TypeSafe, compatible con clientes escritos para esa API y con el `TypeSafeAdapter` de JevBench.
-- Confianza calibrada y probabilidades por opción, aptas para umbralizar y derivar a revisión humana.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso: no genera texto intermedio ni cadenas de pensamiento.
-- No hay uso documentado de visión o audio, pese a que el modelo base Qwen3.8-27B es multimodal nativo; el pipeline declarado es text-classification.
-- Capacidades multilingües: no documentadas ni evaluadas.
+- Clasificacion de texto en un solo paso con salida tipada: preguntas de tipo `choice` (entre 2 y 16 opciones), `score` (niveles ordenados con `expected_index`) y `noul` (probabilidad de que un enunciado sea cierto).
+- Salida probabilistica calibrada: devuelve probabilidad por opcion y una confianza agregada, sin generacion de texto ni parseo posterior.
+- Entrada multimodal: acepta una captura de pantalla o fotografia por llamada, escalada al lado largo a `image_max_side` (576 por defecto), para preguntas sobre el contenido visual.
+- Modo de cache de esquema (`cache_schema=True`), que reutiliza el prefijo de preguntas entre llamadas con el mismo conjunto de preguntas.
+- Servicio HTTP compatible con la API de TypeSafe (`POST /v1/systemone`), lo que permite reutilizar clientes existentes y el `TypeSafeAdapter` de JevBench.
+- Sin soporte documentado de tool calling, razonamiento multi-paso ni agentes: el modelo esta disenado para decisiones de un unico paso.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: una única llamada puede resolver simultáneamente el equipo destinatario (`choice`), la urgencia (`score` con `expected_index`) y el riesgo de fuga (`noul`), como ilustra el propio ejemplo del autor con un cliente que amenaza con disputar un cargo. La probabilidad por opción y la confianza permiten enrutar automáticamente solo por encima de un umbral.
-- Enrutado de documentos y correo en backoffice: clasificación de correos entrantes (enron_spam figura entre las fuentes de destilación) hacia colas concretas sin entrenar un clasificador específico ni etiquetar datos.
-- Moderación de contenido a escala: evaluar con `noul` enunciados del tipo "este texto contiene una amenaza" sobre grandes volúmenes, usando la probabilidad calibrada como puntuación continua en lugar de una etiqueta binaria frágil.
-- Generación de etiquetas para construir datasets (*weak supervision*): el modelo actúa como anotador previo sobre corpus sin etiquetar, y su salida probabilística permite seleccionar por confianza los ejemplos que pasarán a revisión humana.
-- Scoring de riesgo con salida calibrada: al devolver una probabilidad y no una clase, encaja en modelos de decisión donde el coste de un falso negativo y un falso positivo difieren, ya que el umbral se fija aguas abajo según la temperatura calibrada (T = 1,373).
-- Control de calidad y auditoría de respuestas de otros LLM: formular como `noul` afirmaciones del tipo "la respuesta contiene una cifra inventada" o "el tono es adecuado" y usar la probabilidad como filtro automático en un pipeline.
-- QA de opción múltiple: con `cache_schema=False`, las opciones cambian en cada llamada y el modelo devuelve directamente la opción elegida, sin necesidad de extraer letras de una generación libre.
-- Decisión pura en local sobre hardware Apple: al ejecutarse en MLX con 13,4 GB de pesos y sin generación autorregresiva, es viable para inferencia en un portátil Apple Silicon en escenarios donde enviar el texto a un servicio externo no es aceptable.
+- Triaje de tickets de soporte: enviar el texto del correo como estado y preguntas de tipo `choice` para asignar cola (facturacion, soporte tecnico, ventas) y de tipo `score` para estimar urgencia; el ejemplo de la model card devuelve cola, niveles de urgencia con `expected_index` y probabilidad de abandono del cliente.
+- Prediccion de churn: usar preguntas de tipo `noul` con enunciados como "el cliente es probable que se marche" para obtener una probabilidad calibrada que alimente un umbral de retencion.
+- Enrutamiento de peticiones en pipelines internos: clasificar la intencion de una consulta entre un conjunto fijo de rutas antes de derivarla a un modelo generativo mayor, aprovechando la latencia de un unico forward pass.
+- Moderacion y etiquetado de contenido: definir preguntas de tipo `noul` o `choice` sobre politicas concretas y obtener etiquetas consistentes sin riesgo de respuestas fuera de esquema.
+- Analisis de capturas de pantalla en control de calidad: enviar una imagen de la interfaz y preguntar que pantalla se muestra (menu principal, ajustes, en juego), como ilustra la model card, para verificaciones automatizadas de UI.
+- Clasificacion de documentos y formularios: extraer decisiones tipadas (categoria, nivel de riesgo, presencia de campos) sobre textos largos o imagenes de documentos, con probabilidades por opcion para priorizar revision humana.
+- Evaluacion comparativa de modelos de decision: servir el endpoint compatible con TypeSafe para ejecutar JevBench u otras baterias de preguntas tipadas sobre el modelo en local.
 
 ## Benchmarks y rendimiento
 
-El autor evalúa sobre 11 tareas retenidas por completo del entrenamiento, con 500 ítems de test por tarea y 5.500 llamadas en total. El desglose por tarea aparece truncado en la información disponible, por lo que solo se reproducen los agregados.
+Los datos publicados por el autor corresponden a JevBench, con 231 items publicos evaluados a traves de su propio `TypeSafeAdapter`; no es la puntuacion oficial. Las latencias de los pares provienen de ejecuciones de JevBench en otro hardware, mayoritariamente por internet, por lo que solo son comparables en orden de magnitud.
 
-| Métrica | NeoJev MLX 4 bits (56 capas) | NeoJev CUDA FP8 (56 capas) | Baseline: Qwen3.8-27B de 64 capas, zero-shot | *Logit lens* puro sobre la capa 56 |
-|---|---|---|---|---|
-| Precisión media | 0,727 | 0,724 | no disponible | 0,663 |
-| Latencia mediana | 310 ms | 107 ms | no disponible | no disponible |
-| Latencia p99 | 571 ms | 133 ms | no disponible | no disponible |
-| Hardware de medida | M5 Pro, 64 GB | L20, 48 GB | no disponible | no disponible |
+| Backend | Codigo | Pesos | Hardware | Precision media | Latencia mediana / p99 |
+|---|---|---|---|---|---|
+| Apple Silicon (MLX) | `decider.py` | neojev-mlx (4 bits, 56 capas) | M5 Pro 64 GB | 0,727 | 310 / 571 ms |
+| NVIDIA GPU (PyTorch) | `decider_cuda.py` | neojev (FP8, 56 capas) | L20 48 GB | 0,724 | 107 / 133 ms |
 
-El baseline es el mismo modelo base con las 64 capas, leyendo los logits de opción en modo zero-shot con el *layout* natural (estado primero, una pregunta cada vez). La comparación con el *logit lens* puro sobre la capa 56 demuestra que la cabeza entrenada por destilización aporta 0,064 puntos de precisión media frente a leer directamente los logits de esa capa. Los resultados por tarea individual, así como los de JevBench, no están disponibles en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otras baterias estandar.
 
 ## Requisitos de hardware
 
-- Pesos: 13,4 GB en 4 bits para las 56 capas; el repositorio completo ocupa 13,5 GB.
-- Apple Silicon: el autor lo mide en un Mac con M5 Pro y 64 GB de memoria unificada. No se publica el mínimo de memoria unificada, pero al ocupar los pesos 13,4 GB se necesita un equipo con memoria unificada holgadamente por encima de esa cifra, más el *overhead* del runtime de MLX.
-- NVIDIA: el build hermano en FP8 se mide en una L20 de 48 GB. No se publica el tamaño de sus pesos ni el mínimo de VRAM.
-- GPU de consumo: no hay datos del autor sobre RTX 4090 u otras GPU de consumo. La variante MLX está pensada para Apple Silicon, no para GPU discreta.
-- Opciones de despliegue: `decider.py` para MLX, `decider_cuda.py` para PyTorch/CUDA, y `server.py` como servidor HTTP con el endpoint compatible con TypeSafe. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 310 ms de mediana y 571 ms de p99 en M5 Pro con 4 bits; 107 ms de mediana y 133 ms de p99 en L20 con FP8.
-- Throughput: no publicado. El autor indica que `server.py` atiende una petición a la vez, por lo que no hay batching documentado.
-- Optimización de caché: con `--layout schema_first` el servidor cachea el prefijo de preguntas por esquema (LRU de 64), lo que reduce la latencia cuando se repiten las mismas preguntas sobre textos distintos; `--layout state_first` (por defecto, el usado para los números de JevBench) no cachea nada.
+- VRAM estimada para inferencia: el build MLX 4 bits ocupa 14,3 GB (13,4 GB de pesos mas la torre de vision); el repositorio completo son 27,9 GB.
+- GPU recomendadas: el build MLX esta pensado para Apple Silicon (medido en un M5 Pro con 64 GB de memoria unificada); el build CUDA del mismo proyecto se midio en una NVIDIA L20 de 48 GB con pesos FP8.
+- Cabe en GPU de consumo: en Apple Silicon con al menos 16-18 GB de memoria unificada el build de 4 bits es viable; en NVIDIA consumer no hay build documentado en esta ficha.
+- Opciones de despliegue: MLX con `mlx-lm` (version 0.31.3) y `mlx` 0.32.2; servidor propio `server.py` con `--backend mlx` que expone `POST /v1/systemone`; para NVIDIA existe el repositorio hermano `dowands/neojev` con PyTorch.
+- Latencia y throughput: 310 ms de mediana y 571 ms de p99 en M5 Pro 64 GB; 107 ms de mediana y 133 ms de p99 en L20 48 GB. El servidor atiende una peticion a la vez.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Capas usadas | Cuantización | Precisión media | Latencia mediana | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| NeoJev-Qwen3.8-27B-L56-MLX | 23,85 B (safetensors) | 56 de 64 | 4 bits (MLX) | 0,727 | 310 ms (M5 Pro) | Apache 2.0 | Hugging Face |
-| NeoJev-Qwen3.8-27B-L56 (CUDA) | no disponible | 56 de 64 | FP8 | 0,724 | 107 ms (L20) | no disponible | Hugging Face |
-| Qwen3.8-27B (base, lectura zero-shot) | 27 B | 64 de 64 | no aplica | no disponible | no disponible | no disponible | Hugging Face y GitHub |
-| *Logit lens* sobre la capa 56 | no aplica | 56 de 64 | no aplica | 0,663 | no disponible | no aplica | no aplica |
+| Modelo | Parametros | Contexto | Precision en JevBench (231 items) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NeoJev-Qwen3.8-27B-L56-MLX | 24.312.578.992 | no disponible | 0,727 (MLX, M5 Pro) | apache-2.0 | Hugging Face, MLX |
+| NeoJev (build CUDA, dowands/neojev) | no disponible (FP8, 56 capas) | no disponible | 0,724 (CUDA, L20) | apache-2.0 | Hugging Face, PyTorch |
+| Otros modelos abiertos estilo Jev | no disponible | no disponible | comparados en JevBench por orden de magnitud | no disponible | no disponible |
 
-No se dispone de datos de rendimiento de clasificadores alternativos (encoders tipo BERT, cabezas de clasificación entrenadas con etiquetas o APIs de decisión tipada comerciales) en la información proporcionada, por lo que la comparativa se limita a las variantes del propio proyecto y a su baseline.
+No se dispone de datos detallados de los modelos pares de JevBench en la informacion proporcionada; la model card solo indica que se comparan por orden de magnitud de latencia.
 
 ## Limitaciones y advertencias
 
-- Solo produce decisiones tipadas: no genera texto, no mantiene conversaciones y no puede responder preguntas abiertas. Cualquier caso de uso que requiera explicaciones en lenguaje natural necesita otro modelo.
-- La salida está confinada al esquema suministrado. Si las opciones ofrecidas son malas o incompletas, el modelo elegirá igualmente entre ellas: la calidad del resultado depende del diseño de las preguntas.
-- La precisión media medida es 0,727, es decir, aproximadamente un 27 % de error en el conjunto de evaluación agregado. Las probabilidades están calibradas con una única temperatura global (T = 1,373) y pueden desviarse fuera de la distribución de las fuentes de destilación.
-- Los corpus de destilación listados son mayoritariamente en inglés (noticias BBC, 20_newsgroups, SST-5, MRPC, RTE, QNLI, MMLU y otros). No hay evaluación publicada en castellano ni en otros idiomas, por lo que el rendimiento multilingüe es desconocido.
-- El presupuesto de 160 tokens por llamada y la conservación del primer 40 % y el último 60 % en estados largos implican pérdida de información en entradas extensas; los documentos largos deben trocearse o resumirse antes.
-- La salida temprana en la capa 56 descarta 8 de las 64 capas del modelo base, lo que reduce el cómputo un 12,5 % pero también la capacidad del extractor de representaciones.
-- `server.py` atiende una petición a la vez y no se documenta batching, lo que limita el despliegue en producción con concurrencia alta.
-- No hay soporte documentado de tool calling, agentes, visión ni audio, pese a que el modelo base es multimodal nativo.
-- Licencia Apache 2.0 en este repositorio, lo que en principio permite uso comercial. Conviene verificar por separado los términos del modelo base Qwen/Qwen3.8-27B, ya que la información disponible no los detalla.
-- El proyecto no está afiliado ni respaldado por TypeSafe AI. La compatibilidad con su API es una decisión de diseño del autor.
-- Sin tracción ni validación comunitaria: 0 descargas y 0 *likes*, con la cabeza de lectura entrenada por autodestilización sin etiquetas, lo que implica que no existe una evaluación humana independiente de su comportamiento fuera de las 11 tareas retenidas.
+- El modelo no genera texto: solo responde a las preguntas tipadas suministradas; no sirve para tareas generativas abiertas.
+- La precision media de 0,727 corresponde a 231 items publicos de JevBench evaluados con el adaptador propio, no a la puntuacion oficial del benchmark.
+- El servidor sirve una peticion a la vez, lo que limita el throughput en produccion concurrente.
+- El layout `state_first` por defecto no cachea nada; el cache de esquema (`schema_first`, LRU de 64 esquemas) solo acelera cuando se repiten las mismas preguntas.
+- Las preguntas de tipo `choice` admiten entre 2 y 16 opciones; esquemas mayores no estan soportados.
+- Se admite una sola imagen por llamada y se reescala al lado largo a 576 por defecto, lo que puede perder detalle en capturas de alta resolucion.
+- La model card no documenta sesgos conocidos, idiomas soportados ni comportamiento ante entradas fuera de distribucion; el riesgo de calibracion deficiente en dominios alejados del entrenamiento debe validarse antes de produccion.
+- Licencia apache-2.0, que permite uso comercial, pero el proyecto no esta afiliado ni respaldado por TypeSafe AI pese a inspirarse en su idea de Jev.
+- El modelo base Qwen3.8-27B y sus propias limitaciones (sesgos, alucinacion en el modelo completo) no se detallan en la informacion disponible; al ser un clasificador, el riesgo de alucinacion de texto desaparece, pero persiste el de clasificaciones erroneas con confianza alta.
 
 ## Enlaces
 
-- Modelo en Hugging Face (build MLX 4 bits): https://huggingface.co/dowands/NeoJev-Qwen3.8-27B-L56-MLX
-- Build hermano para CUDA en FP8: https://huggingface.co/dowands/NeoJev-Qwen3.8-27B-L56
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio oficial de Qwen3.8-27B en GitHub: https://github.com/AlibabaCloud-Official/Qwen3.8-27B
-- Repositorio de la serie Qwen3.8 en GitHub: https://github.com/QwenLM/Qwen3.8
-- Recetas de despliegue de Qwen3.8-27B en vLLM: https://recipes.vllm.ai/Qwen/Qwen3.8-27B
-- Ficha de Qwen3.8-27B en QwenCloud: https://www.qwencloud.com/models/qwen3.8-27b
+- Repositorio Hugging Face: https://huggingface.co/dowands/NeoJev-Qwen3.8-27B-L56-MLX
+- Build MLX de referencia: https://huggingface.co/dowands/neojev-mlx
+- Build CUDA (PyTorch, FP8): https://huggingface.co/dowands/neojev
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

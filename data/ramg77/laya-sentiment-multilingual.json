@@ -57,6 +57,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Binary Sentiment Classification",
+      "dataset": "Multilingual Sentiments — full non-neutral test set (580 per language)",
+      "metric": "Accuracy (n=1740)",
+      "value": 0.86
+    },
+    {
+      "task": "Binary Sentiment Classification",
+      "dataset": "Multilingual Sentiments — full non-neutral test set (580 per language)",
+      "metric": "Expected Calibration Error, cross-fitted (n=1740)",
+      "value": 0.0415
+    },
+    {
+      "task": "Binary Sentiment Classification — published 300-example holdout",
+      "dataset": "Multilingual Sentiments (holdout, neutral removed)",
+      "metric": "Accuracy (n=300)",
+      "value": 0.88
+    },
+    {
+      "task": "Binary Sentiment Classification (English)",
+      "dataset": "Multilingual Sentiments — EN test (non-neutral)",
+      "metric": "Accuracy (n=580)",
+      "value": 0.902
+    },
+    {
+      "task": "Binary Sentiment Classification (Spanish)",
+      "dataset": "Multilingual Sentiments — ES test (non-neutral)",
+      "metric": "Accuracy (n=580)",
+      "value": 0.834
+    },
+    {
+      "task": "Binary Sentiment Classification (German)",
+      "dataset": "Multilingual Sentiments — DE test (non-neutral)",
+      "metric": "Accuracy (n=580)",
+      "value": 0.843
+    }
+  ],
   "sources": []
 }

@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 9,
-  "downloads_30d": 31,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,11 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "eBay Kleinanzeigen",
-      "url": "https://www.ebay-kleinanzeigen.de/s-autos/c216+autos.ez_i:1900",
-      "snippet": "Hier sollte eine Beschreibung angezeigt werden, diese Seite lässt dies jedoch nicht zu."
-    }
-  ]
+  "sources": []
 }

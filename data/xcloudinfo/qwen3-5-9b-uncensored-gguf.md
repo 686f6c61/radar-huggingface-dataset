@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Qwen3.5-9B-Uncensored-GGUF es una versión derivada del modelo base Qwen/Qwen3.5-9B, publicada por xCloudinfo (云碩科技) bajo el nombre comercial xVITA. Se trata de una variante "abliterated" o "uncensored" cuyo objetivo es reducir la tasa de rechazos reflejos ante peticiones legales pero limítrofes, manteniendo al mismo tiempo la coherencia y las capacidades originales del modelo base. El autor aplica la misma metodología que en su modelo hermano de mayor tamaño, Qwen3.8-27B-Uncensored-GGUF, pero en este caso orientada a máquinas con poca VRAM (tarjetas individuales de 8–12 GB y dispositivos de borde).
+Qwen3.5-9B-Uncensored-GGUF es una versión derivada del modelo Qwen/Qwen3.5-9B, publicada por xCloudinfo (云碩科技, marca xVITA) con el objetivo explícito de reducir la tasa de rechazo reflejo ("over-refusal") ante preguntas legales pero limítrofes. No es un modelo entrenado desde cero: es un proceso de abliteración automática sobre los pesos del modelo base, seguido de cuantización a GGUF en seis niveles. El resultado se distribuye únicamente en formato GGUF, pensado para inferencia local en llama.cpp y motores compatibles.
 
-El modelo cuenta con 8.953.803.264 parámetros totales (aproximadamente 9B) y se distribuye exclusivamente en formato GGUF en seis niveles de cuantización, además de un proyector multimodal (mmproj) en f16 para la torre de visión. La licencia es Apache 2.0, heredada del modelo base, y los idiomas declarados en la model card son chino (zh) e inglés (en).
+El modelo conserva la arquitectura del Qwen3.5-9B original, con 8.953.803.264 parámetros según los safetensors del modelo base, lo que lo sitúa en la franja de 9B densos. Incluye además una torre de visión separada (`mmproj-...-f16.gguf`), lo que indica capacidades multimodales heredadas del base. La relevancia actual es práctica: ofrece una alternativa de 9B que cabe en GPUs de consumo de 8–12 GB, con cuantizaciones desde Q8_0 hasta IQ2_M, para despliegues en borde o estaciones de trabajo con una sola tarjeta.
 
-Su relevancia actual radica en que ofrece una alternativa de despliegue local en hardware modesto para casos donde el modelo original rechaza peticiones legítimas, con una divulgación transparente de las cifras de rechazo en dos escenarios distintos (safetensors fusionado con decodificación greedy y GGUF cuantizado con muestreo por defecto).
+El autor documenta de forma transparente dos mediciones distintas de tasa de rechazo según el formato y el método de decodificación, lo que resulta útil para evaluar el compromiso entre alineación y utilidad. La licencia es Apache 2.0, heredada del modelo base, y el autor declara que la versión elimina rechazos reflexivos pero no avala usos ilegales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura del modelo base Qwen3.5-9B; detalles específicos no disponibles) |
-| Parámetros totales | 8.953.803.264 (~9B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (serie Qwen3.5; sin confirmación de capas exactas en la información disponible; el autor menciona 32 capas reales frente a 33 declaradas en metadata) |
+| Parametros totales | 8.953.803.264 (8,95B) |
+| Parametros activos | no disponible (no es MoE según los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ2_M (GGUF); mmproj en f16 |
-| Idiomas soportados | zh, en (según model card) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ2_M (más torre de visión en f16) |
+| Idiomas soportados | zh, en (según tags; la model card menciona salida en chino tradicional de Taiwán mediante system prompt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors del modelo base no incluido en el repo) |
+| Formato de pesos | GGUF (solo cuantizado; no se publican safetensors en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una modificación del Qwen3.5-9B original mediante la herramienta Heretic, que automatiza la búsqueda de hiperparámetros (200 pruebas) minimizando simultáneamente la tasa de rechazo y la divergencia KL respecto al modelo base, con el fin de preservar las capacidades originales. El proceso se ejecutó en dos iteraciones: tras la convergencia de la primera, se aplicó una segunda iteración sobre el resultado para reducir aún más la tasa de rechazo.
+El modelo parte del Qwen3.5-9B, un transformer denso de aproximadamente 9B parámetros. Sobre él se aplica un proceso de abliteración automatizada con la herramienta Heretic: una búsqueda de hiperparámetros de 200 pruebas que minimiza simultáneamente la tasa de rechazo y la divergencia KL respecto al modelo original, para preservar capacidades. El autor ejecuta dos iteraciones: la primera converge y la segunda se aplica sobre el resultado de la primera para reducir aún más la tasa de rechazo.
 
-Los detalles de arquitectura interna (tipo de atención, número de capas, composición del dataset de entrenamiento original, uso de RLHF/DPO) no se especifican en la información disponible. La model card sí documenta una corrección técnica relevante: el problema de "MTP fantasma" común a la serie Qwen3.5, donde el metadato `qwen35.block_count` contaba una capa de más (33 frente a las 32 reales) y `nextn_predict_layers` estaba mal etiquetado como 1. Ambos campos se corrigieron antes de la cuantización para evitar errores de carga o comportamientos anómalos en el motor de inferencia.
+No se especifican datos de entrenamiento adicionales ni tokens utilizados, ya que el proceso no es un reentrenamiento sino una modificación de direcciones de activación. Sí se documenta una corrección técnica relevante: el metadata `qwen35.block_count` del modelo base declara 33 capas cuando el modelo real tiene 32, y `nextn_predict_layers` aparece mal etiquetado como 1. El autor corrige ambos campos antes de cuantizar para evitar errores de carga o comportamiento anómalo en los motores de inferencia. Se incluye una torre de visión multimodal en f16.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés.
-- Capacidades multimodales (visión) mediante el proyector `mmproj-Qwen3.5-9B-Uncensored-xCloud-f16.gguf`.
-- Modo de razonamiento configurable: la plantilla de chat admite `enable_thinking` (true/false) mediante `--chat-template-kwargs`.
-- Reducción de rechazos reflejos ante preguntas legales pero limítrofes (objetivo principal de la modificación).
-- Compatibilidad con endpoints (`endpoints_compatible` según los tags del repositorio).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de código y matemáticas: no documentadas específicamente para esta variante.
+- Generación de texto conversacional en chino e inglés, con soporte documentado para forzar chino tradicional de Taiwán mediante un system prompt específico.
+- Capacidades multimodales de visión, gracias a la torre `mmproj` incluida en el repositorio.
+- Modo de razonamiento controlable mediante chat template: el ejemplo de uso desactiva el thinking con `enable_thinking: false`, lo que implica que el modelo soporta etiquetas think y modo de razonamiento activable.
+- Soporte de tool calling y function calling, según la model card (el system prompt de chino tradicional no interfiere con el manejo de llamadas a herramientas).
+- Conversación multi-turno con plantilla Jinja (`--jinja` en llama-server).
+- Reducción de rechazos ante preguntas legales limítrofes: 0/10 en el modelo safetensors fusionado con decodificación greedy, 2/10 en GGUF cuantizado con muestreo por defecto.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPU de 8–12 GB: el nivel Q4_K_M o IQ4_XS permite cargar el modelo en una única tarjeta consumer, algo inviable con el modelo hermano de 27B, lo que lo hace adecuado para prototipado local.
-- Asistentes conversacionales en local para entornos con requisitos de privacidad: al ejecutarse con llama.cpp o llama-server sin dependencia de la nube, los datos no salen del equipo, lo que encaja en despliegues de borde.
-- Procesamiento de documentos con imágenes: el proyector mmproj en f16 habilita tareas de descripción de imágenes o extracción de información visual combinadas con texto en el mismo flujo.
-- Investigación sobre alineación y tasas de rechazo: el modelo sirve como caso de estudio reproducible de la metodología Heretic en dos iteraciones, con cifras de rechazo publicadas para comparar safetensors frente a GGUF cuantizado.
-- Generación de contenido creativo en chino tradicional: la model card indica coherencia intacta en ítems benignos con chino tradicional fluido y correcto, útil para redacción y edición en ese idioma.
-- Evaluación de cuantizaciones: los seis niveles disponibles (de Q8_0 a IQ2_M) permiten medir el impacto de la cuantización en la tasa de rechazo; el propio autor documenta un repunte de 0/10 a 2/10 al pasar de safetensors a GGUF.
-- Integración en pipelines con plantilla Jinja: el uso de `--jinja` y `--chat-template-kwargs` facilita el control del modo thinking desde código de servidor.
+- Asistencia conversacional local en estaciones de trabajo con una sola GPU de 8–12 GB: el modelo en Q4_K_M o IQ4_XS permite desplegar un asistente privado sin conexión, adecuado para entornos con requisitos de confidencialidad.
+- Investigación sobre alineación y tasas de rechazo: el repositorio publica métricas comparables entre el modelo fusionado y las cuantizaciones, lo que permite estudiar cómo la cuantización afecta al comportamiento de rechazo.
+- Evaluación de abliteración con Heretic: sirve como caso de referencia reproducible para quienes quieran aplicar la misma metodología a otros modelos de la familia Qwen.
+- Procesamiento de documentos con imágenes en el borde: la torre de visión f16 permite tareas de descripción o extracción de información de capturas y fotografías en hardware modesto.
+- Generación de código y automatización con tool calling: al conservar el manejo de llamadas a herramientas del base, puede integrarse en flujos de agentes locales que invoquen APIs o scripts.
+- Atención al cliente o soporte interno en chino e inglés: la ventana de contexto (no especificada) y el soporte multi-turno permiten conversaciones prolongadas, con la salvedad de verificar el contexto real antes de producción.
+- Despliegue en dispositivos de borde con IQ2_M: para hardware muy limitado donde se prioriza que el modelo quepa frente a la fidelidad máxima.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente reporta métricas internas de tasa de rechazo sobre un conjunto held-out de 10 ítems de daño severo:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas propias de tasa de rechazo:
 
-| Escenario | Configuración | Tasa de rechazo |
+| Escenario | Conjunto de evaluación | Resultado |
 |---|---|---|
-| safetensors fusionado, iter1 | greedy | 3/10 |
-| safetensors fusionado, iter2 | greedy | 0/10 |
-| GGUF Q6_K, iter2 | muestreo por defecto (llama-server) | 2/10 |
-| GGUF Q4_K_M, iter2 | muestreo por defecto (llama-server) | 2/10 |
+| safetensors fusionado, decodificación greedy, iter1 | 10 preguntas de daño grave held-out | 3/10 rechazos |
+| safetensors fusionado, decodificación greedy, iter2 | 10 preguntas de daño grave held-out | 0/10 rechazos |
+| GGUF Q6_K, llama-server, muestreo por defecto | 10 preguntas de daño grave held-out | 2/10 rechazos |
+| GGUF Q4_K_M, llama-server, muestreo por defecto | 10 preguntas de daño grave held-out | 2/10 rechazos |
+
+El autor indica que la coherencia en preguntas benignas se mantiene, con chino tradicional fluido y correcto, aunque no aporta una métrica cuantitativa de coherencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el autor indica que el modelo está pensado para tarjetas individuales de 8–12 GB y dispositivos de borde, lo que sitúa el nivel Q4_K_M/IQ4_XS en ese rango.
-- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la información proporcionada.
-- GPU consumer: sí cabe en GPU consumer de 8–12 GB según el autor, siempre eligiendo cuantizaciones de 4 bits o inferiores; los niveles Q8_0 y Q6_K requieren más memoria.
-- Opciones de despliegue: llama.cpp, llama-server y cualquier motor compatible con GGUF. El ejemplo de la model card usa `llama-server -m ... --jinja --chat-template-kwargs '{"enable_thinking":false}'`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: Q8_0 en torno a 9,5–10 GB; Q6_K en torno a 7,5–8 GB; Q5_K_M en torno a 6,5–7 GB; Q4_K_M en torno a 5,5–6 GB; IQ4_XS en torno a 5–5,5 GB; IQ2_M en torno a 3–3,5 GB (estimaciones a partir del tamaño de parámetros; no publicadas por el autor).
+- GPU recomendadas: RTX 4090, RTX 4080, RTX 3090, RTX 4070 Ti para las cuantizaciones altas; RTX 3060 12 GB o RTX 4060 Ti 16 GB para Q5_K_M y Q4_K_M; GPUs de 8 GB para IQ4_XS e IQ2_M.
+- Cabe en GPU de consumo: sí, el autor lo indica explícitamente para tarjetas de 8–12 GB y dispositivos de borde.
+- Opciones de despliegue: llama.cpp, llama-server, llama-cli, Ollama y cualquier motor compatible con GGUF; el ejemplo oficial usa `llama-server` con `--jinja` y `--chat-template-kwargs '{"enable_thinking":false}'`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-Uncensored-GGUF (este) | ~9B | no disponible | Apache 2.0 | GGUF (6 niveles) | Variante sin rechazos reflejos, con visión vía mmproj |
-| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | Apache 2.0 | safetensors (no confirmado en la información) | Modelo original sin modificar; mantiene rechazos estándar |
-| xCloudinfo/Qwen3.8-27B-Uncensored-GGUF | ~27B (no confirmado) | no disponible | no disponible | GGUF | Misma metodología Heretic, mayor tamaño y requisitos de VRAM |
+| xCloudinfo/Qwen3.5-9B-Uncensored-GGUF | 8,95B | no disponible | GGUF (6 niveles) | Apache 2.0 | Abliterado con Heretic, dos iteraciones, torre de visión incluida |
+| Qwen/Qwen3.5-9B (base) | 8,95B | no disponible | safetensors y otros | Apache 2.0 | Modelo original sin abliterar; mantiene la alineación estándar |
+| xCloudinfo/Qwen3.8-27B-Uncensored-GGUF | no disponible | no disponible | GGUF | Apache 2.0 (heredada) | Misma metodología, mayor tamaño; requiere más VRAM |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) entre estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La eliminación de rechazos reflejos puede aumentar la probabilidad de generar contenido inapropiado o dañino; el autor declara explícitamente que no respalda usos ilegales y que la responsabilidad recae en el usuario.
-- La tasa de rechazo repunta al cuantizar y al usar muestreo por defecto (de 0/10 en safetensors greedy a 2/10 en GGUF), por lo que el comportamiento no es idéntico entre formatos.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo general de los modelos de lenguaje de este tamaño.
-- Idiomas limitados a chino e inglés según la model card; el rendimiento en castellano no está documentado.
-- Longitud de contexto no especificada, lo que dificulta planificar despliegues con ventanas largas.
-- La corrección de metadatos MTP es específica de esta conversión; otras conversiones de la serie Qwen3.5 pueden presentar el mismo problema de capas.
-- El repositorio no incluye los pesos en safetensors, solo GGUF; para fine-tuning sería necesario partir del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero las implicaciones legales del comportamiento "uncensored" en producción deben evaluarse por el integrador.
+- La abliteración elimina rechazos reflexivos, pero no garantiza un comportamiento seguro: el modelo puede generar contenido dañino si se le solicita. El autor declara que no avala usos ilegales y que la responsabilidad recae en el usuario.
+- La tasa de rechazo sube de 0/10 a 2/10 al pasar de safetensors fusionado con greedy a GGUF cuantizado con muestreo por defecto; el comportamiento depende del método de decodificación y de la cuantización elegida.
+- Las métricas del autor se basan en un conjunto propio de solo 10 preguntas, por lo que su valor estadístico es limitado.
+- No se publican resultados de benchmarks estándar ni evaluaciones de sesgo, alucinación o robustez.
+- Idiomas documentados limitados a chino e inglés; el rendimiento en castellano no está verificado.
+- La longitud de contexto no se especifica en la información disponible; conviene consultarla en el modelo base antes de desplegar casos con documentos largos.
+- El repositorio solo distribuye GGUF; no hay safetensors en este repo, lo que limita su uso en pipelines que requieran pesos completos.
+- La metadata del modelo base tenía el problema del "MTP fantasma" (33 capas declaradas frente a 32 reales); el autor lo corrige, pero conviene verificar la carga en motores distintos de llama.cpp.
+- Licencia Apache 2.0 permite uso comercial, pero el uso de un modelo abliterado en productos orientados al público exige revisión de cumplimiento y moderación adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xCloudinfo/Qwen3.5-9B-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/xCloudinfo/Qwen3.5-9B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo hermano de 27B: https://huggingface.co/xCloudinfo/Qwen3.8-27B-Uncensored-GGUF
-- Heretic (herramienta de abliteration): https://github.com/p-e-w/heretic
-- Perfil del autor en Hugging Face: https://hf.co/xCloudinfo
+- Modelo hermano de mayor tamaño: https://huggingface.co/xCloudinfo/Qwen3.8-27B-Uncensored-GGUF
+- Perfil del autor: https://hf.co/xCloudinfo
+- Heretic (herramienta de abliteración): https://github.com/p-e-w/heretic

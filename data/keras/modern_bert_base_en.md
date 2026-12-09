@@ -2,60 +2,50 @@
 
 ## Resumen
 
-`keras/modern_bert_base_en` es una implementación en KerasHub del modelo ModernBERT, una arquitectura de transformer encoder publicada originalmente por Answer.AI y LightOn en diciembre de 2024 como sucesora modernizada de BERT. Este repositorio concreto redistribuye los pesos en formato Keras (`.keras`), lo que permite ejecutar el modelo indistintamente sobre los backends JAX, TensorFlow y PyTorch a través de la API multi-backend de Keras 3. El modelo está configurado para la tarea de Masked Language Modeling (MaskedLM), es decir, relleno de tokens enmascarados, y no incluye cabezas de clasificación específicas.
+ModernBERT es una familia de modelos transformer de tipo encoder-only publicada originalmente por Answer.AI y LightOn como reemplazo modernizado de BERT. Esta ficha concreta, `keras/modern_bert_base_en`, es la implementacion del preset base dentro de KerasHub, la biblioteca de modelos de Keras, con pesos adaptados al formato nativo de Keras y compatibles con los backends JAX, PyTorch y TensorFlow. El modelo esta preentrenado en ingles y codigo sobre 2 billones de tokens y dispone de una ventana de contexto nativa de 8.192 tokens, muy superior a los 512 de BERT clasico.
 
-La relevancia de esta ficha es acotada: se trata de una conversión de pesos para el ecosistema KerasHub, no de un modelo nuevo entrenado por Keras. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, la model card es autogenerada y no aporta información sobre datos de entrenamiento, licencia ni idiomas. Cualquier evaluación rigurosa del comportamiento del modelo debería remitirse a la publicación original de ModernBERT, no a esta conversión.
+La arquitectura introduce varias modernizaciones sobre BERT: embeddings posicionales rotatorios (RoPE), atencion alternante local y global, y capas feed-forward con activacion GeGLU. El preset base tiene 149,01 millones de parametros distribuidos en 22 capas. No es un modelo generativo: esta disenado para clasificacion, recuperacion (retrieval) y generacion de embeddings de texto, lo que lo situa en la categoria de encoders para tareas de comprension y representacion semantica.
 
-La arquitectura subyacente es un encoder transformer de 22 capas con atención local de ventana 128 combinada con atención global cada 3 capas, dimensión oculta 768, 12 cabezas y vocabulario de 50.368 tokens. El tamaño del repositorio (0,6 GB) es coherente con un modelo base de aproximadamente 149 millones de parámetros en float32.
+Su relevancia actual radica en que ofrece una alternativa moderna a BERT con contexto largo, buen rendimiento en tareas de codigo y una integracion limpia en el ecosistema Keras 3 multi-backend. Al estar empaquetado como preset de KerasHub, permite cargar el backbone, anadir una cabeza de clasificacion o de masked language modeling y entrenar con muy pocas lineas de codigo, lo que simplifica la experimentacion y el despliegue en entornos que ya usan Keras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT), atención local + global alternada |
-| Parametros totales | no disponible (estimado ~149 M a partir de hidden_dim 768 y 22 capas; no confirmado por el autor) |
+| Arquitectura | Transformer encoder-only (ModernBERT) con RoPE, atencion alternante local/global y GeGLU |
+| Parametros totales | 149,01 M |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la model card (ModernBERT original soporta hasta 8192 tokens; no confirmado para esta conversión) |
-| Tipos de cuantizacion | no disponible (pesos en float32 según configuración `DTypePolicy`) |
-| Idiomas soportados | no disponible (el sufijo `_en` sugiere entrenamiento en inglés, no confirmado) |
-| Licencia | no disponible |
-| Formato de pesos | Keras (`.keras`), compatible con backends JAX, TensorFlow y PyTorch vía KerasHub |
-| Vocabulario | 50.368 tokens |
-| Dimensión oculta | 768 |
-| Dimensión intermedia | 1152 |
-| Número de capas | 22 |
-| Cabezas de atención | 12 |
-| Ventana de atención local | 128 |
-| Atención global cada N capas | 3 |
-| Rotary max wavelength | 160.000,0 |
-| Local rotary max wavelength | 10.000,0 |
-| Layer norm epsilon | 1e-05 |
-| Tarea | MaskedLM (relleno de máscaras) |
-| Librería | keras-hub |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (preentrenamiento en ingles y codigo) |
+| Licencia | Apache 2.0 (pesos y codigo Keras) |
+| Formato de pesos | pesos nativos KerasHub (no disponible el detalle exacto del formato de fichero) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder transformer tipo BERT modernizado. Las innovaciones clave de ModernBERT respecto al BERT original, tal como se reflejan en la configuración de este repositorio, son: uso de RoPE (rotary position embeddings) en lugar de embeddings posicionales absolutos, con longitudes de onda distintas para atención local (10.000) y global (160.000); atención local con ventana de 128 tokens intercalada con capas de atención global cada 3 capas, lo que reduce el coste computacional en secuencias largas; y una dimensión intermedia de 1152, más estrecha que la proporción 4x típica de BERT (768 → 3072), lo que reduce el número de parámetros del FFN.
+El modelo sigue la arquitectura ModernBERT: un transformer encoder-only de 22 capas que sustituye los embeddings posicionales absolutos de BERT por Rotary Position Embeddings (RoPE), lo que permite extrapolar a secuencias mas largas. La atencion alterna capas con atencion local (ventana reducida) y capas con atencion global, reduciendo el coste computacional en contextos largos sin perder capacidad de modelar dependencias globales. Las capas feed-forward usan activacion GeGLU en lugar de GELU, y se han aplicado mejoras de eficiencia habituales en implementaciones modernas (por ejemplo, atencion con FlashAttention en la version original, aunque no se detalla en la informacion disponible para este preset).
 
-No se dispone de información sobre el proceso de entrenamiento en esta model card: no se indica el número de tokens, la composición del corpus, ni si hubo fases de ajuste fino supervisado o preferencias. La model card es explícitamente autogenerada y el autor no la ha completado. Tampoco se documenta si la conversión a Keras introduce diferencias numéricas respecto a los pesos originales de PyTorch, algo que conviene verificar empíricamente antes de usar el modelo en producción.
+El preentrenamiento se realizo sobre 2 billones de tokens de ingles y codigo, con el objetivo de masked language modeling. No se especifica en la informacion disponible si hubo fases de RLHF, DPO u otro ajuste posterior; el preset es un checkpoint base preentrenado, no un modelo instruido. La model card original de Answer.AI y LightOn documenta los detalles completos de datos y entrenamiento, pero esta ficha se limita a lo indicado en la informacion proporcionada.
 
 ## Capacidades
 
-- Relleno de tokens enmascarados (MaskedLM): dada una secuencia con tokens `[MASK]`, el modelo predice los tokens ausentes. Es la única tarea para la que está configurado el repositorio.
-- Extracción de representaciones contextuales: al ser un encoder, las activaciones de las capas intermedias pueden usarse como embeddings para tareas downstream (clasificación, NER, similitud semántica), aunque no se incluyen cabezas específicas.
-- Ejecución multi-backend: el mismo objeto de modelo funciona en JAX, TensorFlow y PyTorch mediante Keras 3 y KerasHub.
-- Ajuste fino: la configuración indica `trainable: True`, por lo que el backbone puede afinarse con Keras.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento. No es un modelo generativo autoregresivo.
-- Capacidades multilingües: no disponibles; el sufijo `_en` apunta a inglés, pero no hay confirmación del autor.
+- Masked language modeling: predice tokens enmascarados, util para preentrenamiento y para tareas de relleno de huecos.
+- Clasificacion de texto: permite anadir una cabeza de clasificacion (`ModernBertTextClassifier`) y ajustar con pocas muestras.
+- Generacion de embeddings: adecuado para similitud semantica, recuperacion y clustering de textos.
+- Retrieval y busqueda semantica: el contexto de 8.192 tokens permite indexar documentos largos sin truncar agresivamente.
+- Procesamiento de codigo: el preentrenamiento incluye codigo, por lo que puede usarse en tareas de clasificacion o representacion de fragmentos de codigo.
+- Soporte multi-backend: funciona con JAX, PyTorch y TensorFlow a traves de Keras 3.
+- No soporta generacion de texto autoregresiva, tool calling ni razonamiento multi-paso; no es un modelo de chat.
 
 ## Casos de uso
 
-- Preentrenamiento y ajuste fino para clasificación de texto: el backbone puede conectarse a una capa de clasificación y afinarse con Keras sobre datasets etiquetados; su tamaño (~149 M) permite entrenar en una sola GPU consumer con batches moderados.
-- Relleno de máscaras en pipelines de aumento de datos: generar variantes de frases enmascarando tokens y dejando que el modelo prediga alternativas, útil para data augmentation en tareas de NLP con pocos datos.
-- Extracción de embeddings para búsqueda semántica: usar las representaciones del encoder como base para un índice vectorial, aunque sin pooling documentado habría que definir la estrategia (CLS, mean pooling) y validarla.
-- Evaluación comparativa de backends en Keras: al ejecutarse en JAX, TensorFlow y PyTorch, sirve como caso de prueba para medir diferencias de latencia y precisión numérica entre backends en un mismo modelo.
-- Prototipado educativo de ModernBERT: para quienes quieran inspeccionar la arquitectura (atención local/global, RoPE) sin salir del ecosistema Keras.
-- Componente en pipelines de NLP con requisitos de portabilidad: al no depender de PyTorch exclusivamente, encaja en entornos donde el stack de despliegue es TensorFlow o JAX.
+- Clasificacion de tickets de soporte: se puede cargar el preset con `ModernBertTextClassifier`, anadir `num_classes` segun la taxonomia de tickets y ajustar con datos etiquetados; el contexto de 8.192 tokens permite incluir el hilo completo de la conversacion sin truncar.
+- Busqueda semantica en documentacion tecnica: usar el backbone para generar embeddings de fragmentos de documentacion y construir un indice vectorial; la ventana larga reduce la necesidad de dividir documentos en trozos pequenos.
+- Moderacion de contenido: clasificar comentarios o publicaciones en categorias (spam, toxicidad, etc.) con una cabeza de clasificacion entrenada sobre el backbone congelado o con ajuste fino.
+- Analisis de resenas de producto: extraer embeddings de resenas largas y agruparlas por tematica o entrenar un clasificador de sentimiento; el modelo esta preentrenado en ingles, por lo que es adecuado para resenas en ese idioma.
+- Deteccion de similitud entre fragmentos de codigo: generar embeddings de funciones o bloques de codigo para detectar duplicados o sugerir fragmentos relacionados, aprovechando el preentrenamiento sobre codigo.
+- Relleno de campos en formularios o textos: usar `ModernBertMaskedLM` para predecir tokens enmascarados en tareas de completado controlado o para aumentar datos de entrenamiento.
+- Extraccion de caracteristicas para pipelines de ML: congelar el backbone y usarlo como extractor de features para modelos posteriores (regresion, clustering, etc.) en entornos Keras.
 
 ## Benchmarks y rendimiento
 
@@ -63,42 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 0,6 GB para los pesos, más activaciones; con batches pequeños cabe holgadamente en GPUs de 8 GB.
-- VRAM estimada en float16/bfloat16: alrededor de 0,3 GB para pesos, si se convierte manualmente (no se documenta cuantización oficial).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4090) es suficiente; para entrenamiento a mayor escala, A100 o H100 aportan margen, pero no son necesarias para este tamaño.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs con 6 GB o más.
-- Opciones de despliegue: KerasHub con backend JAX, TensorFlow o PyTorch. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al ser un encoder MaskedLM y no un modelo generativo, esas herramientas no son el objetivo natural.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al tratarse de un modelo de 149 M de parametros, en precision FP32 ocupa aproximadamente 0,6 GB de pesos; en FP16 alrededor de 0,3 GB. El consumo real depende del tamano de lote y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060, RTX 4060 o superior puede ejecutar inferencia y ajuste fino con lotes moderados. Para lotes grandes o secuencias de 8.192 tokens se recomienda una RTX 4090, A100 o H100.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 4-6 GB de VRAM para inferencia y ajuste fino con lotes pequenos.
+- Opciones de despliegue: KerasHub con backend JAX, PyTorch o TensorFlow; exportacion a SavedModel o a formato ONNX no documentada en la informacion disponible; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (estas herramientas estan orientadas a modelos generativos, no a encoders de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
-|---|---|---|---|---|---|
-| `keras/modern_bert_base_en` (esta ficha) | ~149 M (estimado) | no disponible | MaskedLM | no disponible | Keras |
-| ModernBERT-base original (Answer.AI / LightOn) | ~149 M | hasta 8192 tokens | MaskedLM y ajuste fino | no disponible en esta ficha | safetensors (PyTorch) |
-| BERT-base (Google) | 110 M | 512 tokens | MaskedLM y ajuste fino | Apache 2.0 (habitual) | safetensors / TF |
-| RoBERTa-base (Meta) | 125 M | 512 tokens | MaskedLM y ajuste fino | MIT (habitual) | safetensors / PyTorch |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| keras/modern_bert_base_en | 149,01 M | 8.192 | Apache 2.0 | Hugging Face (KerasHub) |
+| answerdotai/ModernBERT-base | 149 M (aprox.) | 8.192 | Apache 2.0 | Hugging Face |
+| BERT-base (original) | 110 M | 512 | Apache 2.0 | Hugging Face, TensorFlow Hub |
+| RoBERTa-base | 125 M | 512 | MIT | Hugging Face |
 
-Nota: los datos de los modelos comparables provienen del conocimiento general de la arquitectura y no de la información proporcionada en esta consulta; verifíquense en sus respectivas model cards antes de citarlos. Para esta conversión concreta no hay datos de rendimiento que permitan una comparación cuantitativa.
+La comparativa se limita a parametros, contexto y licencia; no se dispone de datos de rendimiento comparativo en la informacion proporcionada. Frente a BERT-base y RoBERTa-base, la ventaja principal de ModernBERT es el contexto de 8.192 tokens y las mejoras arquitectonicas (RoPE, atencion alternante, GeGLU). El preset de KerasHub es funcionalmente equivalente al checkpoint original de Answer.AI, pero empaquetado para el ecosistema Keras.
 
 ## Limitaciones y advertencias
 
-- La model card es autogenerada y no ha sido completada por el autor: no hay información sobre licencia, idiomas, datos de entrenamiento ni evaluación.
-- Licencia no disponible: no debe asumirse uso comercial permitido hasta confirmar la licencia del repositorio y la del ModernBERT original.
-- Es un modelo MaskedLM, no generativo: no produce texto libre ni mantiene conversaciones; no sirve para casos de uso de chat o agentes.
-- Riesgo de alucinación en las predicciones de tokens enmascarados: el relleno puede ser plausible pero incorrecto, especialmente en dominios especializados.
-- Idiomas: el sufijo `_en` sugiere inglés, pero no está confirmado; el rendimiento en castellano es desconocido y probablemente limitado.
-- Longitud de contexto: no documentada en esta conversión; no debe asumirse la ventana de 8192 tokens del ModernBERT original sin verificarla.
-- Conversión de pesos: no se documenta la fidelidad numérica respecto al modelo original de PyTorch; conviene validar con un conjunto de prueba antes de usarlo en producción.
-- Cero descargas y cero likes: no hay evidencia de uso en la comunidad ni de validación por terceros.
-- Sin cabeza de clasificación ni pooling documentado: para tareas downstream hay que definir y entrenar la cabeza correspondiente.
+- Solo ingles: el preentrenamiento se realizo en ingles y codigo; el rendimiento en otros idiomas no esta garantizado.
+- No es un modelo generativo: no puede usarse para chat, generacion de texto libre ni razonamiento multi-paso.
+- Riesgo de alucinacion en tareas de masked language modeling: las predicciones de tokens enmascarados pueden ser incorrectas, especialmente en dominios especializados.
+- Sesgos: al entrenarse sobre datos web en ingles, puede heredar sesgos sociales y culturales presentes en esos datos; no se detalla en la informacion disponible un analisis especifico de sesgos.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar los terminos de los datos de preentrenamiento originales para usos sensibles.
+- Contexto de 8.192 tokens: aunque es amplio, secuencias mas largas requieren truncado o estrategias de troceado.
+- Formato de pesos especifico de KerasHub: no es directamente compatible con pipelines de Hugging Face Transformers sin conversion; para usar el checkpoint original con `transformers` conviene recurrir a `answerdotai/ModernBERT-base`.
+- No se documentan en la informacion disponible tecnicas de cuantizacion ni soporte para despliegue en herramientas de inferencia de alto rendimiento orientadas a generacion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/keras/modern_bert_base_en
-- Documentación de ModernBert en KerasHub: https://keras.io/api/keras_hub/models/modern_bert
-- Documentación de Keras: https://keras.io/
-- Keras 3 (multi-backend): https://keras.io/keras_3/
-- Keras en Wikipedia: https://en.wikipedia.org/wiki/Keras
-- Keras en Wikipedia (francés): https://fr.wikipedia.org/wiki/Keras
-- Introducción a Keras en GeeksforGeeks: https://www.geeksforgeeks.org/deep-learning/what-is-keras/
+- [keras/modern_bert_base_en en Hugging Face](https://huggingface.co/keras/modern_bert_base_en)
+- [ModernBERT Model Card (Answer.AI)](https://huggingface.co/answerdotai/ModernBERT-base)
+- [Documentacion de la API ModernBERT en KerasHub](https://keras.io/keras_hub/api/models/modern_bert/)
+- [ModernBERT Quickstart Notebook](https://www.kaggle.com/code/ruchithaxwf/modernbert-quickstart)
+- [KerasHub Beginner Guide](https://keras.io/guides/keras_hub/getting_started/)
+- [KerasHub Model Publishing Guide](https://keras.io/guides/keras_hub/upload/)
+- [Repositorio de ModernBERT en GitHub](https://github.com/AnswerDotAI/ModernBERT)
+- [Keras 3: Multi-backend deep learning](https://keras.io/keras_3/)
+- [Sitio oficial de Keras](https://keras.io/)

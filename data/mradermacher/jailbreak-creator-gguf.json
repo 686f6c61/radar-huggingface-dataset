@@ -20,8 +20,6 @@
     "red-teaming",
     "safety",
     "pt",
-    "base_model:SynastriaNetworks/jailbreak-creator",
-    "base_model:quantized:SynastriaNetworks/jailbreak-creator",
     "license:openrail",
     "endpoints_compatible",
     "region:us"

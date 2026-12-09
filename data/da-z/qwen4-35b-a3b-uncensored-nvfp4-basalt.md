@@ -2,98 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt es un empaquetado cuantizado del modelo Qwen4-35B-A3B en su variante abliterada (sin mecanismos de rechazo) publicada por OpenUncensored. El autor del repositorio, da-z, se limita a convertir ese checkpoint a un unico fichero en formato Basalt, un runtime orientado a GPUs NVIDIA Blackwell (sm_120), combinando cuantizacion NVFP4 para los expertos enrutados con un drafter de decodificacion especulativa DFlash 2. Se trata, por tanto, de un artefacto de despliegue mas que de un modelo entrenado de cero.
+Qwen4-35B-A3B-Uncensored-NVFP4-Basalt es un empaquetado en formato Basalt del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen de Alibaba. La versión que nos ocupa parte del checkpoint abliterado de OpenUncensored, que elimina los mecanismos de rechazo del modelo original, y ha sido cuantizada a NVFP4 por el usuario da-z para su ejecución en GPUs NVIDIA Blackwell (sm_120) mediante el runtime Basalt. Se distribuye como un único fichero `.basalt` de 92,4 GB que integra pesos del modelo principal, torre de visión, tabla de n-gramas y dos drafters para decodificación especulativa.
 
-El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con 35 mil millones de parametros totales y 3 mil millones activos por token, disenado para generacion de texto e imagenes (pipeline image-text-to-text). La edicion abliterada elimina deliberadamente las negativas del modelo original, lo que lo hace inadecuado para aplicaciones donde la moderacion sea un requisito. La licencia Apache 2.0 se mantiene tanto en el checkpoint base como en el drafter.
+El modelo resuelve el problema de desplegar un MoE de 35 000 millones de parámetros totales con unos 3000 millones de parámetros activos en hardware de consumo Blackwell, manteniendo un pipeline multimodal de imagen-texto. La cuantización NVFP4 aplicada a los expertos enrutados reduce drásticamente el espacio en disco y la VRAM necesaria, mientras que la inclusión de drafters MTP (multi-token prediction) y DFlash 2 permite acelerar la generación mediante decodificación especulativa.
 
-Su relevancia actual es doble: por un lado, demuestra el flujo de conversion a NVFP4 sobre Blackwell para modelos MoE de gran tamano; por otro, incluye mediciones de velocidad reales en una RTX 5080 de 16 GB, lo que resulta util para evaluar si un MoE de 35B puede servirse en hardware de consumo con decodificacion especulativa.
+Es relevante ahora porque combina tres tendencias recientes: la cuantización de precisión ultra-baja (4 bits FP con escalas por bloque) para modelos MoE, la decodificación especulativa con múltiples drafters especializados y la distribución en formatos de runtime propietarios optimizados para una arquitectura de GPU concreta. No obstante, el autor advierte que no se ha realizado ninguna evaluación de calidad ni medición de tasa de rechazo sobre este empaquetado cuantizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con torre de vision (image-text-to-text) |
-| Parametros totales | 35B (segun denominacion del modelo) |
-| Parametros activos | 3B (segun denominacion del modelo) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con torre de visión; decodificación especulativa MTP y DFlash 2 |
+| Parametros totales | 35 000 millones (aproximado, según nomenclatura 35B-A3B) |
+| Parametros activos | 3000 millones (aproximado, según nomenclatura 35B-A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), Q6_K/Q8_0 (proyecciones densas), Q8_0 (tabla de n-gramas), BF16 (drafter DFlash 2 y torre de vision) |
-| Idiomas soportados | no disponible (la model card menciona pruebas puntuales en chino) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), Q6_K y Q8_0 (proyecciones densas), Q8_0 (tabla de n-gramas), BF16 (drafter DFlash 2) |
+| Idiomas soportados | no disponible (la model card no los detalla; se mencionan pruebas en chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (runtime Basalt); el checkpoint base esta en BF16 |
+| Formato de pesos | `.basalt` (runtime Basalt, GPU NVIDIA Blackwell sm_120) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos: 35B parametros totales de los que solo 3B se activan por token, lo que reduce el coste computacional de inferencia manteniendo capacidad. Incluye una torre de vision que habilita la entrada de imagenes junto con texto. Sobre ese checkpoint, OpenUncensored aplico una edicion de tipo abliteration, que elimina las direcciones de activacion asociadas al rechazo de peticiones; da-z no reentrena nada, solo convierte los pesos.
+La arquitectura subyacente es un transformer de mezcla de expertos con 35 000 millones de parámetros totales y aproximadamente 3000 millones activos por token, según la convención de nombres 35B-A3B. El checkpoint original Qwen4-35B-A3B incluye una torre de visión que habilita el pipeline image-text-to-text. Sobre esta base, OpenUncensored aplicó una edición de tipo abliteration que reduce los rechazos del modelo; da-z ha convertido ese checkpoint a formato Basalt y ha añadido los drafters.
 
-La conversion aplica NVFP4 (formato de 4 bits con escalas por bloque) a los expertos enrutados, redondeando desde BF16, y reserva Q6_K o Q8_0 para las proyecciones densas segun la alineacion de filas a bloques de 256 valores. La tabla de n-gramas se guarda en Q8_0. Se incorporan dos drafters para decodificacion especulativa: el MTP propio del checkpoint (con vocabulario de borrador) y DFlash 2 de RadixArk en BF16, entrenado sobre el modelo original. La conversion se realizo con `tools/convert/convert.py` del commit `a52b5798` de Basalt. No se documentan datos de entrenamiento, numero de tokens ni procesos de RLHF/DPO en la informacion disponible.
+El empaquetado cuantiza los expertos enrutados a NVFP4 redondeando desde BF16, mientras que las proyecciones densas se almacenan en Q6_K cuando las filas son bloques completos de 256 valores y en Q8_0 en caso contrario. La tabla de n-gramas usa Q8_0. Se incluyen dos drafters: el MTP de Qwen con pesos actualizados del 7 de diciembre de 2026 y vocabulario de borrador propio, y el DFlash 2 de RadixArk en BF16, entrenado sobre el modelo original. La torre de visión conserva los pesos del checkpoint. La conversión se realizó con las herramientas de Basalt en los commits `a52b5798` y `f88eaabe`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en conversaciones multi-turno.
-- Procesamiento de imagenes junto con texto (pipeline image-text-to-text).
-- Salida estructurada: la model card reporta pruebas especificas de "structured output" con throughput notablemente superior.
-- Decodificacion especulativa mediante dos drafters (MTP y DFlash 2), seleccionables en el arranque.
-- Generacion de prosa y texto libre.
-- Capacidad multilingue: no documentada formalmente; hay evidencia de respuestas en chino en las pruebas del autor.
-- Sin mecanismos de rechazo (abliterated): responde a peticiones que el modelo original rechazaria.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento general en un modelo MoE de gran tamaño con activación dispersa.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text) gracias a la torre de visión incluida.
+- Decodificación especulativa con dos drafters seleccionables (MTP y DFlash 2) para acelerar la inferencia.
+- Capacidad de producir salidas estructuradas (structured output) con buen rendimiento según las pruebas del autor.
+- Generación de prosa y conversación multi-turno.
+- Comportamiento sin rechazos (abliterated): el modelo puede generar contenido dañino, ofensivo o falso de forma deliberada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no detalladas; se mencionan pruebas en chino.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en GPU Blackwell de consumo: con 16 GB de VRAM en una RTX 5080 y el drafter DFlash 2, el pack alcanza entre 266 y 720 tokens por segundo segun el tipo de tarea, lo que permite servir un MoE de 35B en hardware de gama alta consumer.
-- Generacion de salida estructurada (JSON, plantillas): el rendimiento medido en la prueba de structured output (710 tokens/s) lo hace adecuado para pipelines que producen datos parseables de forma masiva.
-- Investigacion sobre abliteration y seguridad: util para estudiar como la eliminacion de rechazos afecta a la calidad y a la fidelidad factual, especialmente en temas sensibles.
-- Prototipado de asistentes conversacionales sin moderacion: escenarios de investigacion donde se necesita observar el comportamiento del modelo sin capas de rechazo, con la advertencia de que puede generar contenido danino o falso.
-- Procesamiento de documentos con imagenes: la torre de vision permite extraer o describir contenido de capturas y figuras en flujos internos.
-- Evaluacion de runtimes de cuantizacion: sirve como banco de pruebas para comparar NVFP4 frente a BF16 y para medir el impacto de los drafters en latencia y throughput.
-- Generacion de prosa y borradores largos: el modo prosa mantiene velocidades de 266 a 292 tokens/s, suficiente para redaccion asistida interactiva.
+- Despliegue local en GPU Blackwell de consumo: el empaquetado NVFP4 permite ejecutar un MoE de 35B en una RTX 5080 de 16 GB según las pruebas del autor, lo que habilita prototipado e inferencia local sin infraestructura de centro de datos.
+- Generación de salidas estructuradas en pipelines: el autor reporta 671 tokens por segundo en la prueba de structured output con MTP actualizado, adecuado para extracción de datos, generación de JSON y formateo automático.
+- Conversación multi-turno en asistentes: con 339 tokens por segundo en la prueba de conversación, el modelo puede sostener diálogos interactivos con latencia baja en hardware de consumo.
+- Análisis de imágenes con descripción textual: al ser un modelo image-text-to-text, puede emplearse para captioning, respuesta a preguntas sobre imágenes y extracción de información visual.
+- Investigación sobre alineación y abliteration: al ser una versión sin rechazos, sirve para estudiar el comportamiento de modelos abliterados, medir sesgos residuales y comparar con el modelo original.
+- Generación de prosa y contenido creativo sin restricciones de rechazo: útil en entornos controlados donde se requiere explorar temáticas que el modelo original rechazaría, con la advertencia de responsabilidad sobre el uso.
+- Benchmarking de decodificación especulativa: la inclusión de dos drafters permite comparar MTP frente a DFlash 2 en términos de throughput en distintas cargas de trabajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica explicitamente que no ejecuto evaluacion de calidad ni medicion de tasa de rechazo sobre el pack cuantizado.
+El autor publica mediciones de velocidad (tokens por segundo) en una RTX 5080 de 16 GB con Basalt `f88eaabe`, `basalt-bench --seed 1 -r 3` y KV en int8. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
-Si se documentan mediciones de velocidad en una RTX 5080 de 16 GB con Basalt `a52b5798` y `basalt-bench --seed 1` (tokens por segundo; DFlash 2 es la media de dos ejecuciones, MTP una sola, con variacion de aproximadamente el 15%):
+| Prueba | MTP anterior | MTP actualizado | DFlash 2 |
+|---|---:|---:|---:|
+| Conversación | 299 | 339 | 284 |
+| Salida estructurada | 401 | 671 | 628 |
+| Prosa | 267 | 295 | 234 |
 
-| Prueba | Pack oficial, DFlash 2 | Este pack, DFlash 2 | Pack oficial, MTP | Este pack, MTP |
-|---|---:|---:|---:|---:|
-| Conversacion | 313 | 320 | 312 | 296 |
-| Salida estructurada | 720 | 710 | 416 | 410 |
-| Prosa | 292 | 266 | 284 | 281 |
+Las columnas MTP son la media de dos ejecuciones y la de DFlash 2 la media de cuatro. El autor indica una variación de aproximadamente el 10 % entre ejecuciones. El benchmark usa prompts cortos y una petición a la vez; no se midieron contextos largos ni peticiones en paralelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack ocupa 46,2 GB en disco; la ejecucion de referencia se realizo en una RTX 5080 de 16 GB, lo que implica que parte de los pesos se descargan a memoria del sistema o se gestionan fuera de la VRAM. No se detalla el reparto exacto.
-- GPU compatibles: exclusivamente NVIDIA Blackwell (sm_120) por el runtime Basalt; la prueba de referencia usa una RTX 5080.
-- Cabe en GPU consumer: si, al menos en RTX 5080 de 16 GB, con el rendimiento indicado.
-- Opciones de despliegue: Basalt (`basalt serve ... --drafter dflash2`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este formato.
-- Latencia y throughput: 266-320 tokens/s en conversacion y prosa, 710 tokens/s en salida estructurada con DFlash 2; con MTP, 281-312 y 410 tokens/s respectivamente.
+- VRAM estimada para inferencia: el fichero `.basalt` ocupa 92,4 GB en disco; el autor lo ejecuta en una RTX 5080 de 16 GB, lo que implica que el runtime Basalt aplica descarga dinámica de expertos o gestión de memoria fuera del dispositivo. No se detalla el desglose exacto de VRAM residente.
+- GPU recomendadas: NVIDIA Blackwell con sm_120 (RTX 50-series, B100, B200). El runtime Basalt está específicamente orientado a esta arquitectura.
+- Cabe en GPU de consumo: sí, según la prueba del autor en RTX 5080 de 16 GB.
+- Opciones de despliegue: exclusivamente el runtime Basalt (`basalt serve`). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato `.basalt` es propietario de ese runtime.
+- Latencia y throughput: 234-671 tokens por segundo según la prueba y el drafter, con prompts cortos y una petición concurrente. No se midieron contextos largos ni paralelismo.
+- Almacenamiento: 92,4 GB para el fichero único.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este pack (da-z) | 35B totales / 3B activos | no disponible | `.basalt`, NVFP4 | Apache 2.0 | Hugging Face |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible (drafter) | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Uncensored-NVFP4-Basalt | 35B totales / ~3B activos | no disponible | NVFP4 + Q6_K/Q8_0 | Apache 2.0 | Hugging Face, runtime Basalt |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored (BF16) | 35B totales / ~3B activos | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (original) | 35B totales / ~3B activos | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | no disponible | no disponible | BF16 | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a la familia de origen porque la informacion proporcionada no incluye datos de rendimiento de modelos alternativos de otros autores. No hay cifras de calidad que permitan contrastar este pack con modelos de tamano similar.
+No se dispone de datos de rendimiento comparativos entre estas variantes en la información proporcionada. La diferencia principal entre el modelo original y el abliterado es la reducción de rechazos; la diferencia entre el BF16 y este empaquetado es la cuantización NVFP4 y la inclusión de drafters.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion de calidad: el autor no midio el impacto del redondeo a NVFP4 ni la tasa de rechazo tras la cuantizacion; OpenUncensored advierte que la cuantizacion de expertos a 4 bits puede debilitar la edicion abliterada.
-- Contenido danino: al estar abliterado, puede producir material ofensivo, falso o peligroso; la responsabilidad de uso recae en el operador.
-- Sesgos documentados: en comprobaciones puntuales sobre temas politicos chinos, la abliteration elimina los rechazos pero deja respuestas sesgadas, incompletas o erroneas, en particular sobre Xinjiang y en idioma chino.
-- Riesgo de alucinacion: no cuantificado, pero previsible en un modelo sin moderacion y sin evaluacion de fidelidad.
-- Contexto e idiomas: la longitud de contexto y la lista de idiomas soportados no estan disponibles, lo que impide planificar cargas con ventanas largas o requisitos multilingues estrictos.
-- Dependencia de plataforma: el formato `.basalt` solo funciona en GPUs NVIDIA Blackwell con el runtime Basalt; no hay portabilidad a otros stacks de inferencia.
-- Madurez del artefacto: cero descargas y cero likes en el momento de la consulta, creado y actualizado el mismo dia; sin validacion comunitaria.
-- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse la cadena de licencias del checkpoint base y del drafter, que la model card declara compatibles.
+- No se realizó ninguna evaluación de calidad ni medición de tasa de rechazo sobre este empaquetado cuantizado; las cifras de OpenUncensored corresponden a sus pesos BF16.
+- El propio autor advierte que la cuantización de expertos a 4 bits puede debilitar el efecto de la abliteration.
+- Pruebas puntuales en temas políticos chinos muestran que la abliteration elimina los rechazos pero deja respuestas sesgadas, incompletas o erróneas, especialmente sobre Xinjiang y en chino.
+- El modelo puede producir contenido dañino, ofensivo o falso de forma deliberada; la responsabilidad de uso recae en el usuario.
+- Riesgo de alucinación: no cuantificado en la información disponible, pero inherente a los modelos de lenguaje de gran tamaño.
+- Limitaciones de contexto e idioma: no documentadas; la model card no especifica longitud de contexto ni lista de idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado sin filtros puede infringir normativas locales o políticas de plataforma.
+- Dependencia de hardware: el formato `.basalt` requiere GPU NVIDIA Blackwell (sm_120) y el runtime Basalt; no es portable a otras arquitecturas sin reconversión.
+- El benchmark de velocidad usa prompts cortos y una sola petición; el rendimiento en contextos largos y cargas concurrentes no está medido.
+- La actualización del 8 de diciembre de 2026 sustituye los pesos del drafter MTP; es necesario volver a descargar el fichero para obtenerla.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/da-z/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
-- Checkpoint abliterado base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Runtime Basalt: https://github.com/jesdga95/basalt
+- [Hugging Face: da-z/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt](https://huggingface.co/da-z/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt)
+- [Modelo base abliterado: OpenUncensored/Qwen4-35B-A3B-Uncensored](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored)
+- [Modelo original: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Drafter DFlash 2: RadixArk/Qwen4-35B-A3B-Dflash2](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2)
+- [Runtime Basalt (GitHub)](https://github.com/jesdga95/basalt)
+- [Pack oficial de referencia: jesdga/Qwen4-35B-A3B-Basalt](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt)
+- [Commit de pesos MTP actualizados (revision e45bb952)](https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d)
+- [Revisión anterior del fichero (963804c3)](https://huggingface.co/da-z/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt/tree/963804c308c409da109749e3e09c77cfcf9b7eee)

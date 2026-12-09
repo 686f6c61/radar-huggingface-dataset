@@ -2,99 +2,99 @@
 
 ## Resumen
 
-PLaMo 3 Translate 2B W4AFP8 es la variante cuantizada del modelo de traducción especializado PLaMo 3 Translate 2B, desarrollado por Preferred Networks (PFN) en colaboración con el National Institute of Information and Communications Technology (NICT) de Japón. El modelo base se construye sobre PLaMo 3 NICT, un modelo preentrenado fruto de esa investigación conjunta, que después se entrena adicionalmente con decenas de miles de millones de tokens de datos orientados a traducción. Esta versión concreta aplica cuantización de pesos a INT4 y de activaciones a FP8 mediante la librería compressed-tensors, reduciendo el repositorio a 2,3 GB.
+PLaMo 3 Translate 2B W4AFP8 es la variante cuantizada del modelo de traducción especializado PLaMo 3 Translate 2B, desarrollado por Preferred Networks (PFN). Se trata de un LLM de 2,88 mil millones de parámetros construido sobre PLaMo 3 NICT (modelo preentrenado fruto de la investigación conjunta entre PFN y el National Institute of Information and Communications Technology de Japón), que posteriormente fue afinado con decenas de miles de millones de tokens de datos centrados en traducción.
 
-El modelo resuelve el problema de la traducción automática multilingüe de alta calidad en un tamaño compacto: con 2.878.595.584 parámetros totales (aproximadamente 2,9 mil millones), cubre 53 idiomas y permite incorporar contexto circundante y glosarios en la petición, además de elegir entre estilo llano y estilo cortés para la salida en japonés. La longitud máxima durante el entrenamiento fue de 32.768 tokens sumando entrada y salida, lo que habilita traducir pasajes largos en una sola pasada.
+La particularidad de esta versión es su esquema de cuantización W4AFP8: pesos en INT4 y activaciones en FP8, gestionado mediante la librería compressed-tensors y con soporte nativo para vLLM. El resultado es un modelo que reduce de forma notable el peso en memoria respecto a la versión BF16 (repo de 2,3 GB) manteniendo, según el autor, un comportamiento equivalente en el comando de despliegue.
 
-Su relevancia actual radica en que la familia PLaMo 3 Translate se publica en cuatro tamaños (0,8B, 2B, 8B y 31B) con múltiples formatos de distribución (BF16, FP8, W4A16, W4AFP8, NVFP4, GGUF y MLX-4bit), lo que facilita el despliegue tanto en servidores con vLLM como en hardware de consumo. El modelo está disponible bajo la licencia PLaMo Community License, con uso personal, académico y no comercial gratuito sin registro previo.
+El modelo cubre 53 idiomas y admite contexto y glosarios en la entrada, además de permitir elegir entre estilo llano y estilo cortés en la salida en japonés. Su relevancia actual radica en que ofrece calidad de traducción de gama alta en un tamaño compacto y cuantizado, apto para despliegue en infraestructura modesta. Es importante subrayar que es un modelo dedicado exclusivamente a traducción, no afinado para diálogo ni para seguir instrucciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo de traducción especializado derivado de PLaMo 3 NICT); detalles internos de capas y atención no disponibles |
-| Parámetros totales | 2.878.595.584 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (máximo durante entrenamiento, entrada y salida combinadas) |
-| Tipos de cuantización | Pesos INT4 (W4) y activaciones FP8 (AFP8); el modelo base dispone además de FP8, W4A16, NVFP4, GGUF y MLX-4bit |
+| Arquitectura | Transformer decoder-only (familia PLaMo 3, código personalizado `plamo3`) |
+| Parametros totales | 2.878.595.584 |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 32.768 tokens (entrada + salida combinadas durante el entrenamiento) |
+| Tipos de cuantizacion | W4AFP8 (pesos INT4, activaciones FP8); existen variantes BF16, FP8, W4A16, NVFP4, GGUF y MLX-4bit en repositorios separados |
 | Idiomas soportados | 53 idiomas: ar, az, be, bg, bn, ca, ceb, de, en, es, et, eu, fa, fr, gu, he, hi, hr, hu, hy, id, it, ja, jv, ka, kk, km, ko, lt, lv, ml, mr, ms, my, ne, nl, pa, pl, ru, si, sk, sl, sr, sw, ta, te, th, tl, ur, uz, vi, zh |
-| Licencia | PLaMo Community License (uso personal, académico y no comercial gratuito; condiciones comerciales aparte) |
-| Formato de pesos | safetensors con custom_code y compressed-tensors; compatible con transformers y vLLM |
+| Licencia | PLaMo Community License (uso personal, académico y no comercial gratuito; uso comercial sujeto a condiciones) |
+| Formato de pesos | safetensors con compressed-tensors (INT4/FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer especializado en traducción construido sobre PLaMo 3 NICT, el modelo preentrenado desarrollado conjuntamente por PFN y NICT. Sobre esa base, PFN realizó un entrenamiento adicional con decenas de miles de millones de tokens de datos centrados en traducción, lo que da lugar a la familia PLaMo 3 Translate. La longitud máxima manejada durante el entrenamiento fue de 32.768 tokens considerando entrada y salida de forma conjunta. No se han publicado en la información disponible detalles sobre el número de capas, la configuración de atención ni la composición exacta del dataset de entrenamiento, ni si se aplicaron técnicas de RLHF o DPO.
+La información disponible confirma que el modelo se basa en PLaMo 3 NICT, un modelo preentrenado desarrollado conjuntamente por PFN y NICT, y que posteriormente se entrenó con decenas de miles de millones de tokens de datos orientados a traducción. No se detalla en la model card la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; esos datos no están disponibles en la información proporcionada.
 
-La innovación principal de esta variante es la cuantización W4AFP8: pesos en INT4 y activaciones en FP8, implementada mediante compressed-tensors, que reduce el tamaño del repositorio a 2,3 GB frente a la versión BF16. Según el autor, el comando de lanzamiento en vLLM es el mismo que el de la versión BF16, lo que simplifica la sustitución en despliegues existentes. La model card incluye tablas comparativas de precisión de traducción entre BF16 y cada formato de distribución por tamaño de modelo, aunque los valores numéricos concretos no están disponibles en la información proporcionada.
+La innovación técnica destacable de esta variante concreta es la cuantización W4AFP8: pesos en INT4 y activaciones en FP8, implementada con compressed-tensors y compatible con vLLM usando el mismo comando de lanzamiento que la versión BF16. El modelo maneja entrada y salida combinadas hasta 32.768 tokens, lo que permite traducir pasajes largos en una sola pasada siempre que la suma de entrada y salida no exceda ese límite. La arquitectura interna detallada (número de capas, dimensiones, tipo de atención) no está disponible en la información proporcionada.
 
 ## Capacidades
 
-- Traducción entre 53 idiomas, incluyendo combinaciones con japonés, inglés, español, chino (simplificado y tradicional), coreano, árabe, hindi, tailandés, vietnamita y ruso, entre otros.
-- Traducción con contexto circundante: el modelo puede tener en cuenta el texto que rodea al segmento a traducir para mejorar la coherencia.
-- Soporte de glosarios: permite incorporar terminología específica en la petición para forzar traducciones consistentes de términos técnicos o de marca.
+- Traducción multilingüe entre 53 idiomas, incluidos pares que no implican inglés o japonés.
+- Traducción con contexto circundante: el modelo puede tener en cuenta texto previo o posterior para desambiguar.
+- Traducción asistida por glosario: admite términos de referencia para forzar terminología concreta.
 - Control de estilo en japonés: elección entre estilo llano y estilo cortés en la salida.
-- Traducción de pasajes largos en una sola pasada, hasta el límite combinado de 32.768 tokens de entrada y salida.
-- Generación de texto orientada a traducción (pipeline `translation`); no se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Traducción de pasajes largos en una sola pasada dentro del límite de 32.768 tokens combinados.
+- No soporta tool calling ni function calling (modelo dedicado a traducción).
+- No soporta agentes ni razonamiento multi-paso.
+- No es un modelo de chat: no está afinado para seguir instrucciones ni para diálogo.
 
 ## Casos de uso
 
-- Localización de documentación técnica: el modelo puede traducir manuales y guías largas en una sola pasada gracias al límite de 32.768 tokens combinados, con glosarios que garanticen la consistencia de términos técnicos entre secciones.
-- Traducción de sitios web y aplicaciones: integrado en pipelines de CI/CD, permite generar versiones multilingües de contenidos con contexto circundante para resolver ambigüedades de frases cortas.
-- Atención al cliente multilingüe: traducción en tiempo real de conversaciones de soporte entre el japonés y los otros 52 idiomas soportados, con estilo cortés configurable en japonés para mantener el registro adecuado.
-- Subtitulado y doblaje: traducción de guiones y subtítulos con contexto de diálogo, útil para preservar la coherencia entre intervenciones consecutivas.
-- Traducción jurídica y administrativa: el soporte de glosarios permite fijar terminología legal o institucional y mantenerla estable a lo largo de documentos extensos.
-- Investigación en traducción automática: el tamaño compacto (2,9 mil millones de parámetros) y las variantes cuantizadas permiten experimentar y evaluar en hardware modesto, comparando formatos BF16, FP8, W4A16, W4AFP8, NVFP4, GGUF y MLX-4bit.
-- Procesamiento por lotes de corpus multilingües: el formato W4AFP8 reduce el consumo de memoria, lo que permite ejecutar más instancias en paralelo en vLLM para traducir grandes volúmenes de texto.
+- Traducción de documentación técnica: el modelo puede procesar secciones completas de manuales dentro de su ventana de 32.768 tokens combinados, manteniendo coherencia terminológica gracias al soporte de glosarios.
+- Localización de productos con terminología controlada: el glosario permite fijar nombres de marca y términos técnicos para que la traducción sea consistente entre distintos lotes de contenido.
+- Traducción de atención al cliente multilingüe: con 53 idiomas cubiertos, se puede desplegar como servicio de traducción de tickets y correos, usando el contexto para resolver referencias anafóricas entre mensajes.
+- Traducción jurada o administrativa asistida: el control de estilo llano/cortés en japonés y el uso de glosarios lo hacen adecuado para borradores que luego revisa un traductor humano.
+- Subtitulado y transcripción multilingüe: al manejar pasajes largos en una pasada, puede traducir bloques de subtítulos completos sin fragmentar el contexto.
+- Servicio de traducción de bajo coste en producción: la cuantización W4AFP8 reduce el peso en memoria y permite desplegar en vLLM con GPUs modestas, manteniendo el mismo comando de lanzamiento que la versión BF16.
+- Traducción de contenido web a gran escala: el tamaño compacto (2,3 GB de repo) y el soporte de vLLM permiten procesar volúmenes altos con latencia contenida.
 
 ## Benchmarks y rendimiento
 
-La model card indica que PLaMo 3 Translate ofrece calidad de nivel mundial tanto en japonés-inglés como en traducción multilingüe, y que incluso el modelo de 2B supera a los LLM especializados en traducción con los que se compara en todas las métricas de la figura publicada. Las métricas empleadas son:
+La model card incluye una figura comparativa (no una tabla de cifras) que sitúa a PLaMo 3 Translate frente a TranslateGemma y HY-MT2. Según el autor, incluso el modelo de 2B supera a los LLM especializados en traducción comparados en todas las métricas de la figura. Las métricas empleadas son:
 
-- Calidad japonés-inglés: media de PFTB, SaaS y WMT24++ COMET-22.
-- Traducción entre japonés y otros 14 idiomas: media de FLORES+ chrF++ en ambas direcciones.
-- Traducción entre inglés y otros 14 idiomas: media de FLORES+ chrF++ en ambas direcciones.
+| Evaluación | Métrica | Idiomas |
+|---|---|---|
+| Japonés–inglés | Media de PFTB, SaaS y WMT24++ COMET-22 | ja, en |
+| Japonés ↔ 14 idiomas | Media de FLORES+ chrF++ en ambas direcciones | ja + ar, id, it, nl, ko, es, th, zh (simplificado y tradicional), de, fr, vi, ru, en |
+| Inglés ↔ 14 idiomas | Media de FLORES+ chrF++ en ambas direcciones | en + los mismos 14 idiomas |
 
-Los 15 idiomas evaluados en FLORES+ son japonés, inglés, árabe, indonesio, italiano, neerlandés, coreano, español, tailandés, chino (simplificado y tradicional), alemán, francés, vietnamita y ruso. Los modelos de comparación citados son TranslateGemma y HY-MT2. Los valores numéricos de los benchmarks se presentan únicamente en forma de figura en la model card y no están disponibles como cifras en la información proporcionada.
+No se han publicado cifras numéricas concretas de benchmarks en la información disponible; solo se indica la tendencia cualitativa de superioridad frente a los modelos comparados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio W4AFP8 ocupa 2,3 GB, por lo que la inferencia cabe holgadamente en GPUs con 8 GB o más, dejando margen para la caché KV asociada a contextos largos.
-- GPU recomendadas: para producción con vLLM, GPUs con soporte de FP8 como las de las familias Hopper (H100) o Ada Lovelace (L40S, RTX 4090); en GPUs sin soporte nativo de FP8, conviene valorar las variantes W4A16 o GGUF del modelo base.
-- GPU de consumo: sí cabe; el tamaño reducido permite ejecutarlo en tarjetas consumer con 8-16 GB de VRAM.
-- Opciones de despliegue: vLLM (el comando de lanzamiento es idéntico al de la versión BF16), transformers con custom_code y compressed-tensors; para otras variantes del modelo base existen GGUF (llama.cpp, Ollama) y MLX-4bit (Apple Silicon).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repo pesa 2,3 GB en W4AFP8, por lo que la inferencia cabe holgadamente en GPUs con 6-8 GB de VRAM, dejando margen para el contexto.
+- GPU recomendadas: cualquier GPU con soporte para FP8 e INT4 en vLLM; para producción, A100, H100 o L40S son adecuadas. En consumer, RTX 4090 y RTX 3090 funcionan sin problema por capacidad.
+- Cabe en GPU consumer: sí, en RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080, RTX 4090, entre otras.
+- Opciones de despliegue: vLLM (soporte nativo, mismo comando que la versión BF16), transformers con `trust_remote_code` (código personalizado `plamo3`), y variantes GGUF/MLX en repositorios separados para llama.cpp/Ollama y Apple Silicon respectivamente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formatos |
+| Modelo | Parámetros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| PLaMo 3 Translate 2B W4AFP8 | 2,9 mil millones | 32.768 tokens (entrada + salida) | 53 | PLaMo Community License | safetensors (INT4/FP8), vLLM |
-| PLaMo 3 Translate 0.8B | no disponible | no disponible | 53 (familia) | PLaMo Community License | BF16, FP8, W4A16, W4AFP8, NVFP4, GGUF, MLX-4bit |
-| PLaMo 3 Translate 8B | no disponible | no disponible | 53 (familia) | PLaMo Community License | BF16, FP8, W4A16, W4AFP8, NVFP4, GGUF, MLX-4bit |
-| TranslateGemma | no disponible | no disponible | no disponible | no disponible | no disponible |
-| HY-MT2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| PLaMo 3 Translate 2B W4AFP8 | 2,88 B | 32.768 tokens (entrada+salida) | PLaMo Community License | safetensors INT4/FP8 | Traducción especializada, 53 idiomas |
+| TranslateGemma | no disponible | no disponible | no disponible | no disponible | Comparado en la figura de benchmarks del autor |
+| HY-MT2 | no disponible | no disponible | no disponible | no disponible | Comparado en la figura de benchmarks del autor |
+| PLaMo 3 Translate 2B BF16 | 2,88 B | 32.768 tokens | PLaMo Community License | safetensors BF16 | Versión sin cuantizar del mismo modelo |
 
-La model card cita TranslateGemma y HY-MT2 como modelos especializados en traducción frente a los que PLaMo 3 Translate 2B obtiene mejores métricas, pero no se proporcionan en la información disponible sus parámetros, contexto, licencia ni formatos. Dentro de la propia familia, las variantes 0.8B, 8B y 31B comparten licencia y formatos de distribución, lo que permite escalar en calidad sin cambiar de ecosistema.
+No se dispone de datos de parámetros, contexto ni licencia de TranslateGemma ni HY-MT2 en la información proporcionada; solo se sabe que aparecen como referencia en la comparativa del autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; como modelo entrenado con datos web y de traducción, es previsible que herede sesgos de esas fuentes.
-- Riesgo de alucinación: no cuantificado en la información disponible; en traducción, el riesgo se manifiesta como omisiones, adiciones o invenciones de contenido, especialmente en segmentos ambiguos o con terminología desconocida.
-- Límite de longitud: la ventana de 32.768 tokens es la suma de entrada y salida; los documentos más largos deben dividirse, lo que puede afectar a la coherencia entre fragmentos.
-- Cobertura idiomática desigual: aunque se declaran 53 idiomas, la evaluación FLORES+ solo cubre 15; la calidad en el resto de idiomas no está cuantificada en la información disponible.
-- Licencia: la PLaMo Community License permite uso personal, académico y no comercial gratuito sin registro, pero el uso comercial está sujeto a condiciones adicionales que deben consultarse antes de desplegar en producción.
-- Cuantización: esta variante INT4/FP8 puede presentar pequeñas pérdidas de precisión frente a BF16; la model card incluye tablas comparativas por tamaño, pero los valores no están disponibles en la información proporcionada. En hardware sin soporte FP8, el rendimiento puede degradarse.
-- Dependencia de código personalizado: requiere `custom_code` y compressed-tensors, por lo que la compatibilidad con versiones antiguas de transformers o de vLLM no está garantizada.
+- Modelo dedicado exclusivamente a traducción: no está afinado para chat, seguimiento de instrucciones ni otras tareas. El texto de entrada se trata siempre como texto a traducir, incluso si contiene instrucciones.
+- Riesgo de alucinación en traducción: como todo LLM, puede introducir contenido no presente en el original, especialmente en idiomas de bajos recursos o con textos muy técnicos.
+- Límite de contexto: entrada y salida combinadas no deben superar los 32.768 tokens; los textos más largos deben dividirse.
+- Sesgos: no se detallan sesgos conocidos en la información disponible; cabe esperar los habituales de los datos de entrenamiento multilingües.
+- Licencia: la PLaMo Community License permite uso personal, académico y no comercial sin registro previo, pero el uso comercial está sujeto a condiciones que deben revisarse antes de desplegar en producción.
+- Cuantización: la variante W4AFP8 puede presentar pequeñas diferencias de calidad frente a BF16; el autor no publica métricas de degradación por cuantización en la información disponible.
+- Requiere `trust_remote_code` en transformers por el código personalizado `plamo3`; conviene auditar el código antes de usarlo en entornos sensibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pfnet/plamo-3-translate-2b-W4AFP8
-- Modelo base BF16: https://huggingface.co/pfnet/plamo-3-translate-2b
-- Colección PLaMo 3 Translate: https://huggingface.co/collections/pfnet/plamo-3-translate
+- Modelo base (BF16): https://huggingface.co/pfnet/plamo-3-translate-2b
 - Blog técnico de PFN: https://www.preferred.jp/en/blog/tech/plamo-3-translate-weight-release
-- Licencia PLaMo Community: https://plamo.preferredai.jp/info/plamo-community-license-en
-- Variante 0.8B: https://huggingface.co/pfnet/plamo-3-translate-0.8b
-- Variante 8B: https://huggingface.co/pfnet/plamo-3-translate-8b
-- Variante 31B: https://huggingface.co/pfnet/plamo-3-translate-31b
-- Variante GGUF del 2B: https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF
-- Variante MLX-4bit del 2B: https://huggingface.co/pfnet/plamo-3-translate-2b-MLX-4bit
+- Licencia PLaMo Community (inglés): https://plamo.preferredai.jp/info/plamo-community-license-en
+- README en japonés: README_ja.md (en el repositorio del modelo)
+- Variantes del mismo tamaño: [FP8](https://huggingface.co/pfnet/plamo-3-translate-2b-FP8), [W4A16](https://huggingface.co/pfnet/plamo-3-translate-2b-W4A16), [NVFP4](https://huggingface.co/pfnet/plamo-3-translate-2b-NVFP4), [GGUF](https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF), [MLX-4bit](https://huggingface.co/pfnet/plamo-3-translate-2b-MLX-4bit)
+- Otros tamaños de la familia: [0.8B](https://huggingface.co/pfnet/plamo-3-translate-0.8b), [8B](https://huggingface.co/pfnet/plamo-3-translate-8b), [31B](https://huggingface.co/pfnet/plamo-3-translate-31b)

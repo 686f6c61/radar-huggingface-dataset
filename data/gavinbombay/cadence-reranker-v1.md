@@ -2,114 +2,111 @@
 
 ## Resumen
 
-Cadence v1.0 (`cadence-reranker-v1`) es un cross-encoder de reranking de 33,36 millones de parametros desarrollado por Gavinbombay, destilado desde `BAAI/bge-reranker-v2-m3` (568M) sobre la arquitectura de `cross-encoder/ms-marco-MiniLM-L-12-v2`. Su proposito es servir como componente de reranking en pipelines de RAG local y en sistemas de memoria conversacional multi-sesion de agentes, operando sin GPU dedicada. El modelo esta disenado explicitamente para ejecutarse en aceleradores integrados (NPU Intel Core Ultra, iGPU AMD Radeon) y CPU, con artefactos precompilados en OpenVINO y ONNX.
+Cadence v1.0 (publicado en Hugging Face como `Gavinbombay/cadence-reranker-v1`) es un cross-encoder reranker de 33,36 millones de parámetros diseñado especificamente para memoria conversacional en sistemas RAG y agentes multi-sesion. Lo desarrolla Gavinbombay y se obtiene por destilacion de `BAAI/bge-reranker-v2-m3` (568M) sobre la arquitectura MiniLM-L12 de `cross-encoder/ms-marco-MiniLM-L-12-v2`. Su propuesta central es ofrecer un reranker ligero que pueda ejecutarse integramente en la NPU de un Intel Core Ultra sin consumir VRAM de GPU discreta, manteniendo una calidad competitiva en tareas de ranking de documentos.
 
-El modelo resuelve el cuello de botella de memoria y latencia del reranking en entornos de borde: con 33,4M de parametros y pesos FP16 de 64 MB, cabe en cualquier equipo moderno. Frente al reranker stock de 568M del que se destila, el autor reporta una mejora de +4,93 pp en la media de dos benchmarks de memoria conversacional (Thaladex v0.3.3, LoCoMo 93 QA + LongMemEval 60 QA) ejecutando integramente en NPU con 0 MiB de VRAM de GPU.
+El modelo se distribuye en cuatro formatos listos para produccion: PyTorch FP16, ONNX FP32, OpenVINO FP16 dinamico y OpenVINO FP16 estatico `[20, 384]` optimizado para la NPU de Intel. Segun la model card, en el benchmark de memoria conversacional Thaladex v0.3.3 supera al modelo base de 568M en ambas configuraciones de hardware evaluadas (Intel Arc iGPU y Intel NPU). Es relevante ahora por la tendencia a desplegar pipelines RAG en equipos de borde y portatiles con NPU integrada, donde el coste energetico y la ausencia de GPU dedicada son restricciones reales.
 
-Es relevante ahora porque los frameworks de agentes con memoria persistente necesitan rerankers que quepan en el mismo dispositivo que el modelo generador o que se ejecuten en paralelo sin competir por VRAM. El modelo se publica bajo licencia Apache-2.0 y solo soporta ingles.
+La version v1.0 ha sido marcada como sustituida por Cadence v2.0 (512 tokens, ejecucion en 4 buckets sobre NPU), pero este repositorio se mantiene publico por compatibilidad con Thaladex v0.3.3 y Cadence v1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT-style), cross-encoder de 12 capas, hidden 384, clasificacion de secuencia |
+| Arquitectura | Transformer cross-encoder (MiniLM-L12, BERT-like) |
 | Parametros totales | 33.360.385 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 posiciones maximas (`max_position_embeddings = 512`); calibrado para `max_length = 384` |
-| Tipos de cuantizacion | FP16 (PyTorch, OpenVINO), FP32 (ONNX); no se listan GGUF ni INT8/INT4 |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP16), ONNX opset 17 (FP32), OpenVINO IR (FP16, dinamico y estatico `[20, 384]`) |
-| Modelo base | `cross-encoder/ms-marco-MiniLM-L-12-v2` |
-| Modelo profesor | `BAAI/bge-reranker-v2-m3` (568M) |
-| Tamano del repo | 0,3 GB |
-| Pipeline | text-ranking |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (`max_position_embeddings`), calibrado a 384 |
+| Tipos de cuantizacion | FP16 (PyTorch, OpenVINO), FP32 (ONNX) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX (opset 17), OpenVINO IR |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un cross-encoder clasico basado en MiniLM-L12: 12 capas de transformer con dimension oculta 384 y 33,36M de parametros, que recibe el par (query, documento) concatenado y emite un logit de relevancia por par. La tokenizacion es WordPiece con vocabulario de Hugging Face y truncamiento a 384 tokens en el uso recomendado. El modelo se distribuye como `AutoModelForSequenceClassification` con una unica salida escalar.
+Se trata de un cross-encoder basado en MiniLM-L12, es decir, un transformer encoder de 12 capas con atencion bidireccional que recibe el par (query, documento) de forma conjunta y emite una puntuacion de relevancia mediante una cabeza de clasificacion de secuencias. El modelo se ha obtenido por destilacion desde `BAAI/bge-reranker-v2-m3` (568M parametros) hacia la arquitectura MiniLM-L12, lo que reduce el tamano en un factor de aproximadamente 17x. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esa informacion no esta disponible. Los pesos se describen como "calibrados" para `AutoModelForSequenceClassification`.
 
-El entrenamiento consiste en destilacion desde `BAAI/bge-reranker-v2-m3` (568M) hacia la arquitectura MiniLM, usando un dataset de destilacion de memoria conversacional y recuperacion multi-dominio descrito como "zero-leakage" con `max_length = 384`. El autor menciona ademas una calibracion afin de logits aplicada tras el entrenamiento e integrada directamente en la capa de clasificacion final, pensada para mezcla hibrida con sigmoid en recuperacion (`Thaladex` / RAG local). No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon RLHF o DPO.
-
-Como innovacion practica destaca la publicacion de artefactos precompilados para hardware especifico: ONNX con paridad verificada frente a PyTorch (`max_abs_diff < 1e-5`), OpenVINO IR dinamico para CPU/iGPU y OpenVINO IR estatico con forma fija `[20, 384]` para la NPU de Intel Core Ultra, con correlacion de Spearman de 0,9982 frente a ONNX Runtime FP32.
+La innovacion tecnica destacable no esta en la arquitectura sino en el empaquetado de despliegue: el modelo se exporta a OpenVINO con una forma estatica `[20, 384]` especificamente pensada para la NPU de Intel Core Ultra, con una correlacion de Spearman de 0,998217 frente a la referencia FP32 de ONNX Runtime. Tambien se incluye una version ONNX dinamica (batch y secuencia) verificada con `max_abs_diff < 1e-5` respecto a PyTorch. El modelo se integra con el motor companero Cadence y con Thaladex v0.3.3, y es compatible con text-embeddings-inference.
 
 ## Capacidades
 
-- Reranking de pares (query, documento) mediante cross-encoder, con salida de un logit de relevancia por par.
-- Puntuacion calibrada para mezcla hibrida con recuperacion densa o dispersa (sigmoid blending).
-- Recuperacion aumentada (RAG) local en dispositivos sin GPU dedicada.
-- Memoria conversacional multi-sesion: seleccion de episodios relevantes en historiales largos de agente.
-- Inferencia en NPU Intel Core Ultra, iGPU AMD (DirectML) y CPU x86 via ONNX Runtime y OpenVINO.
-- Ejecucion en lotes estaticos de 20 documentos en la variante NPU (`[20, 384]`).
-- Compatible con text-embeddings-inference y endpoints de Hugging Face (`endpoints_compatible`).
-- No soporta generacion de texto, tool calling, vision ni audio: es exclusivamente un modelo de ranking.
+- Ranking de relevancia query-documento mediante cross-encoding (puntuacion escalar por par).
+- Reranking de candidatos en pipelines RAG de dos etapas (retrieval + rerank).
+- Memoria conversacional multi-sesion: seleccion de fragmentos relevantes de historiales largos.
+- Ejecucion en Intel NPU sin VRAM de GPU dedicada (formato `ov_fp16_npu_static`).
+- Ejecucion en iGPU y CPU via OpenVINO dinamico; en GPU discreta o CPU via ONNX Runtime (DirectML / CPU).
+- Compatibilidad con `text-embeddings-inference` y con el servidor `cadence_rerank_server.py`.
+- Soporte de lotes dinamicos en ONNX y OpenVINO dinamico; lotes estaticos de 20 en la variante NPU.
+- No soporta tool calling, generacion de texto, vision ni audio: es exclusivamente un modelo de ranking.
 
 ## Casos de uso
 
-- RAG local en portatiles sin GPU: el modelo rerankea los 20 documentos recuperados por el retriever en unos 530 ms en NPU Intel Core Ultra o 1,2 s en CPU AMD Ryzen 9 8945H, sin consumir VRAM.
-- Memoria de agentes conversacionales: selecciona los episodios relevantes de un historial multi-sesion antes de inyectarlos en el contexto del LLM generador, aprovechando su entrenamiento especifico en memoria conversacional.
-- Asistentes de escritorio con NPU: integracion en aplicaciones que ya usan la NPU Intel para otras tareas, con artefacto estatico `[20, 384]` listo para compilar.
-- Pipelines de busqueda hibrida: combinacion del score calibrado con similitud coseno de embeddings para reordenar resultados en un motor de busqueda documental en ingles.
-- Filtrado de contexto en sistemas de preguntas y respuestas sobre documentacion tecnica: descarta pasajes irrelevantes antes de enviarlos al modelo generador, reduciendo tokens de entrada.
-- Despliegue en entornos AMD con DirectML: reranking en iGPU Radeon 780M (1,21 s para 20 documentos) o en GPU NVIDIA RTX 4060 Laptop (133,8 ms, 176 MiB de VRAM) cuando se dispone de ella.
-- Servicio de reranking en CPU para backend de bajo coste: 1,23 s por lote de 20 documentos en Ryzen 9 8945H con paridad numerica exacta (Spearman 1,0000) frente a FP32 de referencia.
+- Reranking en RAG local sobre portatiles con Intel Core Ultra: el modelo se compila en la NPU (`ov_fp16_npu_static`) y rerankea los top-k candidatos de un retriever sin ocupar VRAM, lo que permite mantener un LLM generativo cargado en la iGPU o en memoria del sistema.
+- Memoria de agentes conversacionales: dado un historial multi-sesion, el modelo puntua que fragmentos son relevantes para la consulta actual; encaja en arquitecturas tipo Thaladex o Cadence para seleccionar recuerdos antes de construir el prompt.
+- Servicio de reranking en CPU para entornos sin acelerador: con ONNX Runtime CPU FP32 se obtienen latencias de aproximadamente 1,2 segundos para 20 documentos de hasta 384 tokens, suficiente para asistentes interactivos.
+- Filtrado de contexto en pipelines de soporte tecnico: se rerankean articulos de base de conocimiento frente a la pregunta del usuario para inyectar solo los mas relevantes en el prompt del LLM.
+- Busqueda semantica de segunda etapa en documentacion interna: combinado con un bi-encoder ligero, el cross-encoder refina el orden de resultados con coste de computo acotado por su tamano de 33M.
+- Despliegue en edge o dispositivos con restricciones energeticas: al no requerir GPU discreta, encaja en mini-PCs, portatiles y equipos industriales donde el consumo y la disipacion son limitados.
+- Evaluacion y experimentacion con motores de memoria conversacional: sirve como reranker de referencia para reproducir los benchmarks Thaladex v0.3.3 y comparar configuraciones de hardware.
 
 ## Benchmarks y rendimiento
 
-Memoria conversacional de extremo a extremo (Thaladex v0.3.3, `Qwen3-30B-A3B-Instruct`, `reader_profile=auto`, `episode_decay=0.88`, `pack_format=compact`):
+Resultados publicados en la model card sobre el benchmark Thaladex v0.3.3 (Qwen3-30B-A3B-Instruct como lector, `reader_profile=auto`, LoCoMo 93 QA + LongMemEval 60 QA):
 
-| Reranker | Parametros | Dispositivo | VRAM GPU | LoCoMo (93 QA) | LongMemEval (60 QA) | Media 2 benchmarks | Delta vs stock 568M |
+| Reranker | Parametros | Dispositivo | VRAM GPU | LoCoMo | LongMemEval | Media 2-bench | Delta vs stock 568M |
 |---|---|---|---|---|---|---|---|
-| Cadence v1.0 (MiniLM-L12) | 33,4M | NPU Intel Core Ultra (FP16) | 0 MiB | 63,44% | 58,33% | 60,88% | +4,93 pp |
-| Cadence v11 (bge-base MarginMSE) | 278,0M | NPU Intel Core Ultra (FP16) | 0 MiB | 64,52% | 51,67% | 58,09% | +2,14 pp |
-| Cadence v13 (bge-m3 568M FT) | 567,8M | NPU Intel Core Ultra (FP16) | 0 MiB | 62,37% | 53,33% | 57,85% | +1,90 pp |
-| Stock `bge-reranker-v2-m3` | 567,8M | iGPU Intel Arc 140T (FP16) | compartida | 60,22% | 51,67% | 55,95% | baseline |
-| Stock `bge-reranker-v2-m3` | 567,8M | NPU Intel Core Ultra (FP16) | 0 MiB | 59,14% | 50,00% | 54,57% | -1,38 pp |
+| Cadence v1.0 (MiniLM-L12) | 33,4M | Intel Core Ultra NPU FP16 | 0 MiB | 63,44% | 58,33% | 60,88% | +4,93 pp |
+| Cadence v11 (bge-base MarginMSE) | 278,0M | Intel Core Ultra NPU FP16 | 0 MiB | 64,52% | 51,67% | 58,09% | +2,14 pp |
+| Cadence v13 (bge-m3 568M FT) | 567,8M | Intel Core Ultra NPU FP16 | 0 MiB | 62,37% | 53,33% | 57,85% | +1,90 pp |
+| Stock bge-reranker-v2-m3 | 567,8M | Intel Arc 140T iGPU FP16 | Compartida | 60,22% | 51,67% | 55,95% | Baseline |
+| Stock bge-reranker-v2-m3 | 567,8M | Intel Core Ultra NPU FP16 | 0 MiB | 59,14% | 50,00% | 54,57% | -1,38 pp |
 
-Latencia y paridad numerica (lote de 20 documentos, `seq_len = 384`):
+Latencia y paridad numerica (batch = 20, `seq_len = 384`):
 
-| Hardware | Runtime / precision | Latencia p50 (20 docs) | Spearman vs ORT FP32 | VRAM GPU discreta |
+| Hardware | Runtime / precision | p50 latencia (20 docs) | Spearman vs ORT FP32 | VRAM GPU discreta |
 |---|---|---|---|---|
-| NPU Intel Core Ultra | OpenVINO estatico FP16 | 529,7 ms | 0,9982 | 0 MiB |
-| iGPU AMD Radeon 780M | ONNX Runtime DirectML FP32 | 1.210,1 ms | 1,0000 | 0 MiB |
-| CPU AMD Ryzen 9 8945H | ONNX Runtime CPU FP32 | 1.230,2 ms | 1,0000 | 0 MiB |
-| GPU NVIDIA RTX 4060 Laptop | ONNX Runtime DirectML FP32 | 133,8 ms | 1,0000 | 176 MiB |
-
-No se han publicado resultados en benchmarks estandar de reranking (MS MARCO, BEIR) en la informacion disponible.
+| Intel Core Ultra NPU | OpenVINO estatico FP16 | 529,7 ms | 0,9982 | 0 MiB |
+| AMD Radeon 780M iGPU | ONNX Runtime DirectML FP32 | 1.210,1 ms | 1,0000 | 0 MiB |
+| AMD Ryzen 9 8945H CPU | ONNX Runtime CPU FP32 | 1.230,2 ms | 1,0000 | 0 MiB |
+| NVIDIA RTX 4060 Laptop | ONNX Runtime DirectML FP32 | 133,8 ms | 1,0000 | 176 MiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 MiB en NPU Intel Core Ultra, iGPU AMD y CPU; 176 MiB en GPU NVIDIA RTX 4060 Laptop con ONNX Runtime DirectML.
-- Pesos: 64 MB en FP16 (safetensors), 128 MB en ONNX FP32, 65 MB por carpeta OpenVINO IR.
-- GPU recomendadas: no requiere GPU dedicada; funciona en iGPU Intel Arc 140T y AMD Radeon 780M. En GPU discreta, una RTX 4060 Laptop ya ofrece 133,8 ms por lote de 20 documentos.
-- Cabe en cualquier GPU de consumo: el modelo completo ocupa menos de 200 MB en cualquiera de sus formatos.
-- Opciones de despliegue: PyTorch/Transformers, ONNX Runtime (CPU y DirectML), OpenVINO (CPU, iGPU y NPU con `ov_fp16_npu_static`), text-embeddings-inference y endpoints de Hugging Face.
-- Latencia: 529,7 ms (NPU, 20 docs), 1.210,1 ms (iGPU AMD, 20 docs), 1.230,2 ms (CPU Ryzen 9 8945H, 20 docs), 133,8 ms (RTX 4060, 20 docs). No se publica throughput en documentos por segundo.
+- VRAM: 0 MiB en NPU Intel Core Ultra (OpenVINO estatico FP16) y en iGPU AMD Radeon 780M (DirectML FP32). Aproximadamente 176 MiB en una RTX 4060 Laptop con ONNX Runtime DirectML.
+- GPU recomendadas: cualquier GPU con soporte DirectML u ONNX Runtime; la RTX 4060 Laptop obtiene la latencia mas baja registrada (133,8 ms para 20 documentos).
+- Cabe en GPU de consumo: si, con un consumo de VRAM inferior a 200 MiB en la configuracion medida; tambien funciona en CPU sin acelerador.
+- Opciones de despliegue: PyTorch/Transformers, ONNX Runtime (CPU y DirectML), OpenVINO (CPU, iGPU y NPU), `text-embeddings-inference`, servidor propio `cadence_rerank_server.py`.
+- Latencia y throughput: 529,7 ms p50 para 20 documentos en NPU Intel Core Ultra; 1,2 s en CPU AMD Ryzen 9 8945H; 133,8 ms en RTX 4060 Laptop. El throughput no se especifica en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad (2-bench Thaladex) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cadence v1.0 | 33,4M | 512 (calibrado a 384) | Destilado de bge-reranker-v2-m3, artefactos NPU/ONNX/OpenVINO | Apache-2.0 | Hugging Face |
-| `BAAI/bge-reranker-v2-m3` | 567,8M | no disponible en la informacion | Cross-encoder multilingue de referencia | no disponible en la informacion | Hugging Face |
-| `cross-encoder/ms-marco-MiniLM-L-12-v2` | 33,4M | 512 | Cross-encoder base entrenado en MS MARCO | no disponible en la informacion | Hugging Face |
+| Cadence v1.0 | 33,4M | 512 tokens (calibrado 384) | 60,88% | Apache 2.0 | Hugging Face, ONNX, OpenVINO |
+| bge-reranker-v2-m3 (stock) | 567,8M | 8.192 tokens (segun modelo base) | 54,57%-55,95% | MIT (modelo base) | Hugging Face, ONNX |
+| Cadence v11 (bge-base MarginMSE) | 278,0M | no disponible | 58,09% | no disponible | Hugging Face (mismo autor) |
+| Cadence v13 (bge-m3 568M FT) | 567,8M | no disponible | 57,85% | no disponible | Hugging Face (mismo autor) |
 
-Frente a `bge-reranker-v2-m3`, Cadence v1.0 es 17 veces menor, obtiene +4,93 pp en la media de Thaladex v0.3.3 segun el autor y no requiere VRAM de GPU. Frente a su modelo base MiniLM-L12, anade destilacion desde un profesor mayor, calibracion de logits y artefactos precompilados para aceleradores integrados.
+La comparacion de contexto de los modelos del mismo autor no figura en la model card; el modelo base MiniLM-L12 tiene un limite de 512 posiciones. La calidad se mide exclusivamente sobre el benchmark propietario Thaladex v0.3.3, por lo que la comparacion con rerankers genericos en MTEB u otros benchmarks no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- Es un modelo de ranking, no generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
-- Los benchmarks reportados son internos del autor (Thaladex v0.3.3) y no incluyen resultados en MS MARCO, BEIR ni otros estandares de reranking, por lo que la comparacion con el estado del arte es limitada.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de terceros.
-- La ventana efectiva esta calibrada a 384 tokens; documentos mas largos se truncan y pueden perder informacion relevante.
-- La variante NPU tiene forma estatica `[20, 384]`: requiere rellenar el lote a exactamente 20 documentos, lo que puede desperdiciar computo en lotes pequenos.
-- Riesgo de alusiones y sesgos de dominio: el dataset de destilacion es de memoria conversacional y recuperacion, por lo que su comportamiento en dominios muy especializados (legal, medico, codigo) no esta documentado.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar el modelo en el dominio concreto antes de produccion.
+- Solo soporta ingles; el rendimiento en castellano u otros idiomas no esta evaluado y probablemente sea deficiente.
+- Ventana de contexto limitada a 512 tokens, con calibracion a 384; documentos mas largos se truncan y pueden perder informacion relevante.
+- Es un modelo de ranking, no generativo: no puede usarse para responder preguntas ni para tool calling.
+- Los benchmarks presentados son propios (Thaladex v0.3.3) y estan ligados a un lector concreto (Qwen3-30B-A3B-Instruct); no hay resultados publicados en MTEB, BEIR u otros benchmarks estandar, por lo que la comparacion con alternativas establecidas es limitada.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos/negativos en el ranking: el modelo puede puntuar alto documentos irrelevantes o descartar fragmentos utiles, especialmente con queries ambiguas.
+- La version v1.0 esta marcada como sustituida por Cadence v2.0; se recomienda evaluar la migracion para nuevos despliegues.
+- Las latencias reportadas dependen de hardware concreto (Intel Core Ultra, Ryzen 9 8945H, RTX 4060 Laptop) y no se garantizan en otras configuraciones.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base `cross-encoder/ms-marco-MiniLM-L-12-v2` y el modelo de destilacion `BAAI/bge-reranker-v2-m3` tienen sus propias condiciones que conviene revisar antes de produccion.
+- El repo tiene muy poca traccion (30 descargas, 0 likes) y un unico autor; no hay evidencia de validacion independiente de los resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Gavinbombay/cadence-reranker-v1
+- Version sucesora (v2.0): https://huggingface.co/Gavinbombay/cadence-reranker-v2
+- Repositorio Cadence: https://github.com/Gavinbombay/Cadence
+- Releases de Cadence: https://github.com/Gavinbombay/Cadence/releases
+- Release Cadence v2.0.0: https://github.com/Gavinbombay/Cadence/releases/tag/v2.0.0
+- Repositorio Thaladex: https://github.com/Gavinbombay/Thaladex
 - Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-12-v2
-- Modelo profesor: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios o demos adicionales.
+- Modelo de destilacion: https://huggingface.co/BAAI/bge-reranker-v2-m3

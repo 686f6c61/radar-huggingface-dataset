@@ -2,91 +2,97 @@
 
 ## Resumen
 
-El repositorio `AJCThree/mistral-nemo-12b-openvino-4bit` aloja una supuesta variante del modelo Mistral-NeMo-12B, cuantizada a 4 bits mediante OpenVINO. La información pública disponible en la ficha de Hugging Face es mínima: no se especifican licencia, idiomas, arquitectura confirmada ni datos de entrenamiento. La model card es una plantilla genérica sin contenido sustancial, y el tamaño del repositorio aparece como 0.0 GB, lo que sugiere que puede tratarse de un repositorio vacío o con archivos no indexados.
+`AJCThree/mistral-nemo-12b-openvino-4bit` es una conversión comunitaria a OpenVINO con cuantización de 4 bits del modelo `mistralai/Mistral-Nemo-Instruct-2407`. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue: el autor (AJCThree) ha tomado los pesos originales de Mistral AI y los ha optimizado mediante NNCF (Neural Network Compression Framework) para su ejecución eficiente en hardware Intel (CPU, iGPU y NPU) a través del runtime de OpenVINO. El repositorio ocupa 7,0 GB, lo que refleja la reducción de tamaño respecto a los aproximadamente 24 GB que ocuparían los pesos en BF16.
 
-Mistral-NeMo-12B, el modelo base del que deriva este nombre, es una colaboración entre Mistral AI y NVIDIA, con 12 000 millones de parámetros, una ventana de contexto de 128 000 tokens y el tokenizador Tekken. Fue diseñado como una mejora directa del Mistral 7B, con capacidades multilingües y soporte de function calling. No obstante, no se ha podido verificar que la variante OpenVINO aquí presentada herede estas características, ya que el autor no ha proporcionado documentación adicional.
+El modelo subyacente, Mistral-Nemo-Instruct-2407, es un transformer decoder-only de 12 mil millones de parámetros desarrollado conjuntamente por Mistral AI y NVIDIA, con una ventana de contexto nativa de 128 000 tokens y licencia Apache 2.0. Está afinado para instrucciones y conversación, y destaca por su buen rendimiento en tareas de razonamiento, código y multilingüismo para su tamaño. La versión aquí descrita conserva esas capacidades pero las empaqueta en un formato que permite inferencia en equipos sin GPU dedicada de gran VRAM.
+
+La relevancia de esta ficha radica en que cubre un nicho muy concreto: desarrolladores que quieren desplegar un modelo de 12B en entornos Intel sin depender de CUDA. La model card del autor es prácticamente la plantilla automática de Hugging Face sin rellenar, por lo que la mayor parte de los datos técnicos proceden del modelo base y de las convenciones de OpenVINO/NNCF, no de documentación específica del autor. Esto se indica explícitamente en cada apartado donde corresponde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer decoder, pero no confirmado) |
-| Parametros totales | no disponible (el nombre sugiere 12B, sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (OpenVINO, según el nombre del repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (posiblemente OpenVINO IR, sin confirmar) |
+| Arquitectura | Transformer decoder-only (denso, no MoE); pesos convertidos a OpenVINO IR con cuantizacion NNCF de 4 bits |
+| Parametros totales | 12 000 millones (12B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 128 000 tokens (heredada de Mistral-Nemo-Instruct-2407) |
+| Tipos de cuantizacion | 4 bits (NNCF, weight-only); el repositorio no documenta otros niveles |
+| Idiomas soportados | No disponible en la model card; el modelo base declara soporte multilingue (ingles, frances, aleman, espanol, italiano, portugues, chino, japones, coreano, arabe, hindi, entre otros) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | OpenVINO IR (no safetensors ni GGUF); tamano del repo 7,0 GB |
+| Libreria declarada | transformers |
+| Pipeline | text-generation |
+| Modelo base | mistralai/Mistral-Nemo-Instruct-2407 |
+| Descargas / likes | 35 / 0 (a fecha de la informacion) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información específica sobre la arquitectura, el proceso de entrenamiento o los datos utilizados para esta variante concreta. El nombre del repositorio indica que se trataría de una conversión del modelo Mistral-NeMo-12B al formato OpenVINO con cuantización de 4 bits, pero no hay evidencia publicada que lo confirme.
+La arquitectura subyacente es la de Mistral-Nemo-Instruct-2407: un transformer decoder-only denso de 12B parámetros con atención por grupos (GQA), activación SwiGLU y normalización RMSNorm. Emplea un tokenizador con vocabulario de 131 072 tokens (Tekken), lo que mejora la eficiencia en la tokenización de código y de idiomas no ingleses. El contexto nativo es de 128 000 tokens, alcanzado mediante ajuste posicional sobre una base inicial menor. No se trata de un modelo MoE: todos los parámetros se activan en cada forward pass.
 
-El modelo base Mistral-NeMo-12B, desarrollado por Mistral AI y NVIDIA, emplea una arquitectura transformer decoder con atención de múltiples cabezas, entrenado con la pila de software Megatron de NVIDIA. Incorpora el tokenizador Tekken, que amplía el vocabulario a 131 000 tokens y mejora la eficiencia en la compresión de texto multilingüe. El entrenamiento incluyó cuantización consciente (quantization-aware training), lo que permite inferencia en FP8 sin pérdida de rendimiento. Estos detalles corresponden al modelo original, no a la variante OpenVINO que nos ocupa.
+El entrenamiento original fue realizado por Mistral AI y NVIDIA; la información pública indica que se entrenó sobre un corpus de varios billones de tokens con datos web, código y material multilingüe, seguido de un ajuste supervisado y optimización por preferencias para el comportamiento instruct. La model card del repositorio aquí descrito no aporta detalles adicionales sobre el dataset, el número exacto de tokens ni el proceso de alineación, por lo que esos datos se consideran no disponibles a nivel de esta conversión.
+
+La innovación técnica de esta versión concreta es la conversión a OpenVINO con cuantización de pesos a 4 bits mediante NNCF. Esto reduce el peso en disco y en memoria de ~24 GB (BF16) a 7,0 GB, permitiendo ejecutar el modelo en CPU Intel modernas y en iGPU/NPU con memoria compartida. La cuantización es weight-only, de modo que las activaciones se mantienen en mayor precisión, lo que suele preservar mejor la calidad que una cuantización completa a 4 bits de pesos y activaciones. No se documentan técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-Dado que no se ha confirmado que esta variante herede las capacidades del modelo base, las siguientes viñetas se basan en el Mistral-NeMo-12B original y deben tomarse como orientativas:
-
-- Generacion de texto y razonamiento complejo en múltiples dominios.
-- Soporte de function calling, útil para integraciones con APIs y herramientas externas.
-- Capacidades multilingües gracias al tokenizador Tekken, con buen rendimiento en lenguas europeas y asiáticas.
-- Generacion de codigo y asistencia en tareas de programacion.
-- Razonamiento matematico y resolución de problemas aritméticos.
-- Ventana de contexto larga (128k tokens en el modelo original), que permite manejar documentos extensos y conversaciones multiturno.
-
-No se ha verificado que la cuantización OpenVINO de 4 bits conserve todas estas capacidades sin degradación.
+- Generación de texto conversacional multi-turno, con soporte de plantilla de chat instruct (rol system/user/assistant).
+- Razonamiento y resolución de problemas de complejidad media, incluyendo matemáticas y lógica.
+- Generación y comprensión de código en múltiples lenguajes, favorecida por el tokenizador Tekken de 131 072 tokens.
+- Capacidades multilingües heredadas del modelo base (el repositorio no las enumera explícitamente).
+- Soporte de tool calling / function calling en el modelo base; no verificado en esta conversión OpenVINO.
+- Capacidad de manejar contextos largos (hasta 128 000 tokens) para resumen de documentos y conversaciones extensas.
+- No incluye visión, audio ni modo de razonamiento extendido (thinking mode).
+- No se documentan capacidades de agente autónomo multi-paso específicas más allá de las del modelo base.
 
 ## Casos de uso
 
-Los siguientes casos de uso se plantean para el modelo base Mistral-NeMo-12B y requieren validación en esta variante específica:
-
-- Atencion al cliente automatizada: con su contexto de 128k tokens, puede gestionar conversaciones prolongadas y recuperar información de historiales extensos.
-- Generacion de codigo en producción: su soporte de function calling permite integrarlo en pipelines de CI/CD para autocompletar, revisar o documentar código.
-- Traduccion y procesamiento multilingüe: el tokenizador Tekken mejora la eficiencia en lenguas con alfabetos no latinos.
-- Asistentes de documentacion tecnica: puede resumir y extraer información de manuales y especificaciones de gran tamaño.
-- Analisis de contratos y documentos legales: su ventana de contexto permite procesar documentos completos sin truncamiento.
-- Agentes conversacionales con herramientas: combinado con function calling, puede interactuar con bases de datos o servicios web para responder consultas complejas.
-
-Para esta variante OpenVINO, se recomienda probar su rendimiento real antes de adoptarla en entornos productivos.
+- Asistente conversacional en CPU Intel: al estar cuantizado a 4 bits y en formato OpenVINO, puede desplegarse en servidores sin GPU dedicada, gestionando diálogos multi-turno con contexto de hasta 128 000 tokens en aplicaciones de atención al cliente.
+- Resumen de documentos largos en entornos de escritorio: informes, contratos o expedientes que superan los 50 000 tokens pueden procesarse en una sola pasada gracias a la ventana de contexto, sin necesidad de fragmentación agresiva.
+- Generación de código en estaciones de trabajo sin CUDA: integrable en editores o pipelines locales mediante la API de transformers con backend OpenVINO, aprovechando el vocabulario Tekken para código.
+- Procesamiento por lotes en servidores de bajo coste: la reducción a 7 GB permite ejecutar el modelo en instancias cloud con CPU Intel y memoria RAM moderada, útil para tareas de clasificación, extracción y reescritura de texto a gran escala.
+- Prototipado y pruebas en portátiles Intel con iGPU/NPU: permite validar prompts, plantillas y flujos de agente en local antes de escalar a infraestructura mayor.
+- Traducción y adaptación de contenido multilingüe: el modelo base cubre varios idiomas europeos y asiáticos, adecuado para localización de documentación técnica o correos.
+- Enriquecimiento de datos y anotación semiautomática: generación de resúmenes, etiquetas y respuestas sintéticas en pipelines de preparación de datasets.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de datos sobre MMLU, HumanEval, GSM8K ni otras métricas estándar para esta variante específica. Tampoco se han encontrado evaluaciones independientes que comparen su rendimiento con el modelo original o con otras cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio es la plantilla automática de Hugging Face y no incluye evaluaciones. Tampoco se documentan métricas de latencia o throughput para la versión OpenVINO 4-bit. Cualquier cifra de benchmarks del modelo base (Mistral-Nemo-Instruct-2407) debe consultarse en la documentación oficial de Mistral AI, no en este repositorio.
 
 ## Requisitos de hardware
 
-No se dispone de información específica sobre requisitos de hardware para esta variante. Como referencia orientativa, un modelo de 12B parámetros cuantizado a 4 bits suele ocupar entre 6 y 8 GB de memoria, lo que podría permitir su ejecución en GPUs de consumo como la RTX 3090 o RTX 4090, aunque no se ha confirmado para este repositorio.
-
-Las opciones de despliegue más probables, dado el formato OpenVINO, serían el runtime de OpenVINO o herramientas compatibles como el backend de Hugging Face Optimum. Sin embargo, no se ha verificado la compatibilidad con vLLM, llama.cpp u Ollama.
+- VRAM/RAM estimada para inferencia: ~7 GB de pesos en 4 bits; con overhead de runtime y KV cache para contextos largos, se recomienda al menos 12-16 GB de memoria disponible.
+- GPU recomendadas: no requiere GPU; está pensado para CPU Intel (con AVX2/AVX-512), iGPU Intel y NPU. En GPU NVIDIA/AMD no es el formato óptimo (OpenVINO soporta GPU Intel; para otras GPU conviene usar los pesos originales en safetensors o GGUF).
+- ¿Cabe en consumer GPU? El formato no está orientado a GPU de consumo; en términos de memoria, 7 GB caben en una RTX 3060 de 12 GB o superior, pero requeriría conversión a otro runtime.
+- Opciones de despliegue: OpenVINO Runtime, Optimum-Intel con transformers, OpenVINO GenAI. No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI sin reconversión.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-La siguiente comparativa se basa en las características del modelo base Mistral-NeMo-12B y de otras alternativas de tamaño similar, no en esta variante específica.
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| AJCThree/mistral-nemo-12b-openvino-4bit | 12B | 128 000 | OpenVINO IR 4-bit | Apache 2.0 | Despliegue en hardware Intel |
+| mistralai/Mistral-Nemo-Instruct-2407 | 12B | 128 000 | safetensors BF16 | Apache 2.0 | Modelo base original, referencia de calidad |
+| Mistral 7B Instruct v0.3 | 7B | 32 000 | safetensors, GGUF | Apache 2.0 | Alternativa mas ligera, menor contexto |
+| Qwen2.5-14B-Instruct | 14B | 128 000 | safetensors, GGUF | Apache 2.0 | Competidor directo en tamano y contexto |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Mistral-NeMo-12B (original) | 12B | 128k | Apache 2.0 | Multilingüe, function calling, tokenizador Tekken |
-| Qwen2.5-14B-Instruct | 14B | 128k | Apache 2.0 | Fuerte en código y matemáticas |
-| Llama-3.1-8B-Instruct | 8B | 128k | Llama 3.1 license | Menor tamaño, buena eficiencia |
-
-No se dispone de datos de rendimiento para la variante OpenVINO que permita compararla directamente con estos modelos.
+La comparativa se limita a características estructurales; no se dispone de datos de rendimiento de esta conversión concreta para comparar empíricamente.
 
 ## Limitaciones y advertencias
 
-- La información pública del repositorio es extremadamente limitada: no hay licencia declarada, ni documentación técnica, ni datos de entrenamiento. Esto impide evaluar su idoneidad para uso comercial o académico.
-- El tamaño del repositorio (0.0 GB) sugiere que podría estar vacío o incompleto, por lo que la descarga o el uso real pueden fallar.
-- Si se trata de una cuantización de 4 bits, es probable que exista una pérdida de precisión respecto al modelo original, aunque no se han aportado métricas que lo cuantifiquen.
-- No se ha confirmado que las capacidades del Mistral-NeMo-12B (function calling, multilingüismo, contexto largo) se mantengan en esta conversión OpenVINO.
-- Al carecer de licencia especificada, no se puede determinar si su uso está permitido en aplicaciones comerciales.
-- El autor no ha proporcionado instrucciones de uso ni ejemplos de implementación, lo que dificulta su adopción.
+- La model card del autor no documenta sesgos, riesgos ni evaluaciones de seguridad; se heredan los del modelo base, que pueden incluir sesgos de género, culturales y geográficos presentes en datos web.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no hay evaluación específica de fidelidad en esta conversión.
+- La cuantización a 4 bits puede degradar ligeramente la calidad respecto al modelo en BF16, especialmente en tareas de razonamiento matemático y generación de código; no se han publicado métricas que cuantifiquen esta pérdida.
+- El repositorio no especifica los idiomas soportados; la cobertura multilingüe debe validarse empíricamente para cada caso.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe cumplir las condiciones del modelo base y verificar que la conversión no introduce restricciones adicionales.
+- Compatibilidad limitada al ecosistema OpenVINO/Intel; no es un artefacto portable a otros runtimes sin reconversión.
+- El repositorio tiene muy poca tracción (35 descargas, 0 likes) y la documentación es mínima; para producción conviene validar la calidad de la conversión frente al modelo original.
+- No se documentan requisitos de memoria para contextos de 128 000 tokens; el KV cache puede consumir varios GB adicionales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AJCThree/mistral-nemo-12b-openvino-4bit
-- Modelo original Mistral-NeMo-12B-Instruct (NVIDIA): https://huggingface.co/nvidia/Mistral-NeMo-12B-Instruct
-- Variante Mistral-NeMo-12B (EasierAI): https://huggingface.co/EasierAI/Mistral-NeMo-12B
-- Página de Mistral AI sobre Mistral NeMo: https://mistral.ai/news/mistral-nemo/
-- Resumen en Open Source AI Models: https://opensourceaimodels.net/models/mistral-nemo-12b
-- Análisis en Open Laboratory: https://openlaboratory.com/models/mistral-nemo-12b/
+- Repositorio Hugging Face: https://huggingface.co/AJCThree/mistral-nemo-12b-openvino-4bit
+- Modelo base: https://huggingface.co/mistralai/Mistral-Nemo-Instruct-2407
+- Documentación de OpenVINO: https://docs.openvino.ai
+- NNCF (Neural Network Compression Framework): https://github.com/openvinotoolkit/nncf
+- Optimum-Intel: https://github.com/huggingface/optimum-intel
+- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700

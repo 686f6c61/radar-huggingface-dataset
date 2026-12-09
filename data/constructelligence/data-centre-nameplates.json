@@ -78,6 +78,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Equipment-nameplate field extraction & schedule verification",
+      "dataset": "Data Centre Construction labelled plate corpus (n = 1000)",
+      "metric": "Exact-plate accuracy (clean)",
+      "value": 0.941
+    },
+    {
+      "task": "Equipment-nameplate field extraction & schedule verification",
+      "dataset": "Data Centre Construction labelled plate corpus (n = 1000)",
+      "metric": "Micro-F1 (clean)",
+      "value": 0.997
+    },
+    {
+      "task": "Equipment-nameplate field extraction & schedule verification",
+      "dataset": "Data Centre Construction labelled plate corpus (n = 1000)",
+      "metric": "Micro-F1 (character-error stress)",
+      "value": 0.897
+    }
+  ],
   "sources": []
 }

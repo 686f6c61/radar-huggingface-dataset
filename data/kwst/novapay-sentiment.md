@@ -2,103 +2,101 @@
 
 ## Resumen
 
-KWST/novapay-sentiment es un modelo de clasificacion de texto (analisis de sentimiento) obtenido mediante fine-tuning de distilbert-base-uncased. Lo publica el usuario KWST en Hugging Face y esta pensado, por el nombre y por los repositorios relacionados encontrados, para clasificar mensajes de soporte al cliente de NovaPay, una entidad de servicios de pago. Se distribuye con licencia Apache 2.0 y un unico fichero de pesos en safetensors de aproximadamente 0,3 GB.
+novapay-sentiment es un modelo de clasificación de texto obtenido mediante fine-tuning supervisado de distilbert-base-uncased, publicado por el usuario KWST en Hugging Face. Se presenta como una prueba de concepto orientada a la clasificación de sentimiento de mensajes de atención al cliente de la empresa ficticia NovaPay, aunque el entrenamiento se realizó sobre un subconjunto de 5.000 ejemplos del dataset IMDB de reseñas de películas, no sobre mensajes financieros reales. El autor lo declara explícitamente como no apto para producción.
 
-Tecnicamente es un transformer encoder-only con 66.955.010 parametros, seis capas, 768 dimensiones ocultas y una ventana maxima de 512 tokens heredada del modelo base. Es, por tanto, un modelo pequeno y barato de ejecutar: cabe en cualquier GPU de consumo, en CPU y en entornos de inferencia de embeddings de texto (text-embeddings-inference).
+Arquitectura DistilBERT (transformer encoder destilado de BERT-base), con 66.955.010 parámetros totales y un tamaño de repositorio de 0,3 GB. El modelo tiene licencia Apache 2.0 y se distribuye en formato safetensors, listo para su uso con la librería transformers y compatible con text-embeddings-inference y endpoints de Hugging Face.
 
-Su relevancia es practica y limitada: no aporta innovaciones de arquitectura ni un entrenamiento a gran escala, pero sirve como ejemplo de clasificador de sentimiento de dominio especifico (pagos y soporte) con metricas declaradas de accuracy 0,888 y F1 0,8869 en un conjunto de evaluacion no especificado. La model card esta generada automaticamente por el Trainer y no documenta ni el dataset ni los usos previstos, lo que limita su reproducibilidad.
+Su relevancia es limitada: se trata de un artefacto de bajo uso (29 descargas, 0 likes) que ilustra el flujo típico de fine-tuning con Trainer, pero cuyos resultados (accuracy 0,888 y F1 0,8869 en validación) se obtienen sobre un dominio distinto al declarado en su caso de uso previsto. Cualquier evaluación seria debe tratar sus métricas como referencia de juguete, no como indicador de rendimiento en el dominio financiero.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (DistilBERT), 6 capas, 12 cabezas de atencion, hidden size 768 |
-| Parametros totales | 66.955.010 (incluye la cabeza de clasificacion) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens (max position embeddings de distilbert-base-uncased) |
-| Tipos de cuantizacion | No disponible en el repositorio; al ser un encoder pequeno es compatible con cuantizacion dinamica int8 en PyTorch y con exportacion a ONNX |
-| Idiomas soportados | No disponible (no declarados por el autor; el modelo base es en ingles, uncased) |
+| Arquitectura | DistilBERT (transformer encoder, destilado de BERT-base) |
+| Parámetros totales | 66.955.010 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de la familia BERT; no confirmado en la model card) |
+| Tipos de cuantización | no disponible (pesos safetensors en fp32; cuantización dinámica posible vía PyTorch/ONNX, no documentada por el autor) |
+| Idiomas soportados | no disponible (modelo base entrenado principalmente en inglés; el autor no declara idiomas) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repositorio de 0,3 GB), compatible con transformers |
-
-Otros datos tecnicos: pipeline text-classification; etiquetas de libreria transformers, safetensors, generated_from_trainer, text-embeddings-inference y endpoints_compatible; identificador del modelo base distilbert/distilbert-base-uncased; creado el 2026-10-08 y actualizado el mismo dia; 0 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning completo de DistilBERT, la variante destilada de BERT-base. DistilBERT conserva la mitad de las capas del profesor (6 frente a 12), mantiene el hidden size de 768 y el vocabulario WordPiece uncased de 30.522 tokens, y se entrena con una combinacion de perdida de destilacion, masked language modeling y similitud coseno de estados ocultos. La consecuencia practica es un encoder de unos 67 millones de parametros, aproximadamente un 40 por ciento mas pequeno que BERT-base y sensiblemente mas rapido en inferencia, con una degradacion acotada en tareas de comprension. Aqui se le anade una cabeza de clasificacion para sentimiento.
+El modelo es un fine-tuning de distilbert-base-uncased, un transformer encoder de 6 capas con 66 millones de parámetros, destilado de BERT-base mediante knowledge distillation. La cabeza de clasificación se ha reentrenado para clasificación binaria de sentimiento (text-classification). No se emplean mecanismos de atención lineal, decodificación especulativa ni arquitecturas híbridas; es un encoder clásico con pooling y capa densa de salida.
 
-Los hiperparametros documentados en la model card son: learning rate 2e-05, train_batch_size 16, eval_batch_size 16, semilla 42, optimizador AdamW (variante fused, betas 0,9/0,999, epsilon 1e-08), scheduler lineal y 2 epocas. El entrenamiento registro 313 pasos por epoca y 626 en total, lo que sugiere del orden de 5.000 ejemplos por epoca si no se aplico acumulacion de gradiente; el dataset en si no se especifica ("unknown dataset") y no hay informacion sobre composicion, idioma, etiquetas ni posible balanceo de clases. No se documenta uso de RLHF, DPO ni ninguna tecnica de alineacion, algo esperable en un clasificador.
+El entrenamiento se realizó sobre un subconjunto de 5.000 ejemplos del dataset IMDB, con 2 épocas, learning rate 2e-5, batch size 16, semilla 42, optimizador AdamW (fused) con betas (0,9; 0,999), scheduler lineal y precisión no especificada. No se documenta RLHF, DPO ni ningún proceso de alineación; el ajuste es puramente supervisado sobre etiquetas de sentimiento. El autor no detalla la composición exacta del split de validación ni el balance de clases.
 
 ## Capacidades
 
-- Clasificacion de sentimiento de texto corto: devuelve una etiqueta de clase para una entrada dada; la model card no detalla el conjunto de etiquetas ni su orden.
-- Clasificacion de mensajes de soporte al cliente en el dominio de pagos (presunto, por el nombre del modelo y por los repositorios homonimos encontrados en la busqueda web).
-- Procesamiento por lotes de alta concurrencia: al ser un encoder de 67 millones de parametros, admite batching agresivo en GPU o CPU.
-- Integracion como backend de endpoints de inferencia: soporta text-embeddings-inference y endpoints compatibles dentro del ecosistema Hugging Face.
-- Extraccion de representaciones ocultas (768 dimensiones) para tareas auxiliares como clustering o deteccion de temas, si se usa el cuerpo del modelo sin la cabeza de clasificacion.
-- Limitaciones de capacidad: no genera texto, no razona de forma multi-paso, no soporta tool calling ni function calling, no es multimodal y no se ha documentado capacidad multilingue.
+- Clasificación binaria de sentimiento (positivo/negativo) sobre texto en inglés, heredada del dominio IMDB.
+- Generación de etiquetas de sentimiento a partir de texto corto o medio, con contexto máximo típico de 512 tokens.
+- Integración directa con el pipeline `text-classification` de transformers.
+- Compatibilidad con text-embeddings-inference y endpoints de Hugging Face.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agente.
+- No dispone de modo thinking ni de etiquetas think.
+- No tiene capacidades de visión, audio ni multimodalidad.
+- Capacidades multilingües no declaradas; el modelo base es principalmente inglés.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: clasificar cada mensaje entrante como positivo o negativo permite enrutar automaticamente las quejas hacia agentes humanos y dejar las consultas neutras en colas de menor prioridad, reduciendo el tiempo de primera respuesta.
-- Monitorizacion de la voz del cliente: procesar en lote resenas de la app, comentarios en tiendas de aplicaciones o encuestas post-transaccion para construir series temporales de sentimiento por version de producto o por pasarela de pago.
-- Alertas de incidentes en tiempo real: si la proporcion de mensajes negativos supera un umbral movil, disparar una alerta al equipo de operaciones; la latencia por lote es baja porque el modelo es un encoder de 67 millones de parametros.
-- Filtrado previo en pipelines de moderacion: descartar o priorizar contenido segun su polaridad antes de pasarlo a un modelo mayor y mas caro, usando este clasificador como primera etapa barata.
-- Analisis de conversaciones multi-turno a posteriori: al tener una ventana de 512 tokens, cada turno o cada conversacion corta puede evaluarse de forma independiente y agregarse despues por cliente o por caso.
-- Etiquetado asistido para anotacion humana: usar las predicciones como preanotacion en una herramienta de etiquetado, con revision posterior, para acelerar la creacion de un corpus interno de mayor calidad.
-- Investigacion sobre destilacion y classificacion en dominios financieros: sirve como punto de partida reproducible para comparar estrategias de fine-tuning sobre DistilBERT en texto de pagos.
+- Clasificación de sentimiento en reseñas de cine o productos en inglés: el modelo puede etiquetar polaridad positiva o negativa en textos de opinión, aprovechando su entrenamiento sobre IMDB y su ventana de 512 tokens.
+- Prototipado rápido de pipelines de análisis de opiniones: sirve como baseline para validar una arquitectura de clasificación antes de invertir en un modelo específico de dominio.
+- Filtrado previo de comentarios en foros o plataformas de contenido: puede descartar automáticamente reseñas negativas para su revisión manual, con la cautela de que su rendimiento fuera de IMDB no está validado.
+- Docencia y demostración de fine-tuning con Trainer: su model card documenta hiperparámetros y curva de entrenamiento, lo que lo hace útil como ejemplo reproducible en cursos de NLP.
+- Evaluación comparativa de modelos pequeños de clasificación: puede emplearse como referencia de 66M de parámetros frente a alternativas como RoBERTa o DeBERTa en tareas de sentimiento.
+- Análisis de sentimiento en encuestas abiertas en inglés: con textos cortos y lenguaje coloquial similar a reseñas, el modelo puede ofrecer una señal aproximada, siempre con validación previa en el dominio concreto.
+- No es adecuado para atención al cliente financiera real pese a su nombre: el autor advierte que no se entrenó con mensajes de NovaPay ni con lenguaje financiero.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card, sobre un conjunto de evaluacion no especificado. El model-index oficial no contiene ningun resultado adicional, por lo que no se pueden presentar comparaciones con MMLU, HumanEval, GSM8K ni similares (no aplicables a un clasificador encoder-only).
+Resultados declarados por el autor en el conjunto de evaluación (subconjunto de IMDB):
 
-| Metrica | Epoca 1 (paso 313) | Epoca 2 (paso 626) |
+| Métrica | Época 1 (step 313) | Época 2 (step 626) |
 |---|---|---|
 | Training loss | 0,1445 | 0,1269 |
 | Validation loss | 0,4299 | 0,4476 |
 | Accuracy | 0,869 | 0,888 |
 | F1 | 0,8761 | 0,8869 |
 
-La mejor configuracion reportada es la de la segunda epoca (accuracy 0,888, F1 0,8869), con un ligero aumento de la perdida de validacion respecto a la primera, lo que apunta a un inicio de sobreajuste entre las epocas 1 y 2.
+El model-index del autor no contiene resultados formales (`results: []`). No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float32 ronda los 0,27 GB solo de pesos; en float16 aproximadamente 0,13 GB; en int8 dinamico unos 0,07 GB. Con activaciones y batching realista, una instancia de 1-2 GB de VRAM es suficiente.
-- GPU recomendadas: cualquier GPU moderna vale; no necesita A100 ni H100. Una RTX 3060, RTX 4090, T4, L4 o incluso una iGPU con soporte de PyTorch son suficientes. En un A100 o H100 el cuello de botella sera el preprocesado de texto, no el modelo.
-- GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo con 4 GB o mas, y tambien se puede ejecutar en CPU con latencias aceptables en lote.
-- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference, Hugging Face Inference Endpoints (etiqueta endpoints_compatible), exportacion a ONNX Runtime para CPU, y FastAPI/TorchServe envolviendo el pipeline. No hay pesos GGUF publicados, por lo que llama.cpp u Ollama requeririan una conversion manual previa.
-- Latencia y throughput: no disponible. No se han publicado mediciones de latencia ni de tokens o documentos por segundo. Como referencia cualitativa, un encoder de 67 millones de parametros clasifica lotes de cientos de textos cortos por segundo en GPU moderna, pero no se aporta ninguna cifra verificada.
+- VRAM estimada para inferencia en fp32: aproximadamente 270 MB de pesos más overhead de activaciones; en la práctica cabe en cualquier GPU con 1 GB o más.
+- Cuantización a int8 reduciría el peso a unos 67 MB, aunque el autor no documenta esta opción.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia de milisegundos por secuencia corta. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es sobrada.
+- Cabe holgadamente en GPU consumer e incluso en entornos sin GPU.
+- Opciones de despliegue: transformers (pipeline), text-embeddings-inference, endpoints de Hugging Face, ONNX Runtime y TorchScript tras conversión manual.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en CPU y muy alto en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Metricas declaradas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento declarado |
 |---|---|---|---|---|---|
-| KWST/novapay-sentiment | 66.955.010 | 512 tokens | Clasificacion de sentimiento (dominio NovaPay) | apache-2.0 | Accuracy 0,888; F1 0,8869 (dataset no especificado) |
-| distilbert/distilbert-base-uncased | No disponible en la informacion proporcionada | 512 tokens | Modelo base preentrenado, sin cabeza de clasificacion | apache-2.0 | No aplica (modelo base) |
-| abhishes/novapay-sentiment | No disponible | No disponible | Clasificacion de sentimiento de mensajes de soporte NovaPay, entrenado sobre IMDB como prueba de concepto | No disponible | No disponible |
-| dumbbutt0/novapay-sentiment-imdb-distilbert | No disponible | No disponible | Clasificacion de sentimiento sobre IMDB con DistilBERT | No disponible | No disponible |
+| KWST/novapay-sentiment | 66,9M | 512 (estimado) | Apache 2.0 | Hugging Face | Accuracy 0,888 / F1 0,8869 en validación IMDB |
+| distilbert-base-uncased-finetuned-sst-2-english | 66,9M | 512 | Apache 2.0 | Hugging Face | No disponible en esta ficha |
+| roberta-base (fine-tuned en SST-2/IMDB) | 125M | 512 | MIT | Hugging Face | No disponible en esta ficha |
+| DeBERTa-v3-base (fine-tuned en sentimiento) | 184M | 512 | MIT | Hugging Face | No disponible en esta ficha |
 
-No se ha encontrado en la busqueda web ningun benchmark comparable que permita situar este modelo frente a alternativas consolidadas de analisis de sentimiento; los datos de los repositorios homonimos son incompletos y no comparables.
+La comparación se limita a parámetros, contexto y licencia porque no se dispone de resultados homogéneos de benchmarks para las alternativas en la información proporcionada. En igualdad de tamaño, distilbert-base-uncased-finetuned-sst-2-english es la referencia natural, pero este modelo no aporta una ventaja demostrada frente a ella.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: esta generada automaticamente por el Trainer y no documenta dataset, etiquetas, idioma ni usos previstos. El autor no ha publicado informacion adicional.
-- Dataset de entrenamiento desconocido: la model card indica explicitamente "unknown dataset", por lo que no se puede evaluar la cobertura de dominios, el balance de clases ni el riesgo de fuga de datos.
-- Riesgo de sobreajuste: la perdida de validacion sube de 0,4299 a 0,4476 entre la primera y la segunda epoca mientras la de entrenamiento baja, senal tipica de sobreajuste con solo dos epocas.
-- Sesgos: no evaluados ni documentados. Al derivar de distilbert-base-uncased, hereda los sesgos de su corpus de preentrenamiento (mayoritariamente ingles y de fuentes web).
-- Idioma: el modelo base es uncased y de vocabulario ingles; no hay ninguna declaracion de soporte para castellano ni para otros idiomas, por lo que su uso en espanol no esta validado.
-- Alucinacion: al ser un clasificador no genera texto libre, de modo que el riesgo de alucinacion no aplica; el riesgo equivalente es la clasificacion erronea con alta confianza, especialmente en mensajes ironicos, mixtos o con negaciones complejas.
-- Ambito de contexto: 512 tokens. Los mensajes o hilos mas largos deben truncarse o dividirse, lo que puede perder informacion relevante.
-- Licencia: apache-2.0 permite uso comercial y modificacion, pero el usuario debe cumplir las obligaciones de atribucion y no puede reclamar endoso del autor.
-- Adopcion y soporte: 0 descargas y 0 likes en el momento de la consulta, sin historial de mantenimiento; no es un modelo apto para produccion critica sin una evaluacion propia sobre datos reales del dominio.
-- Sin cuantizaciones publicadas ni pesos alternativos (GGUF, ONNX) en el repositorio, lo que obliga a convertir si se quiere desplegar fuera del ecosistema transformers.
+- El modelo se entrenó con reseñas de IMDB, no con mensajes reales de atención al cliente de NovaPay; el nombre induce a error sobre su dominio.
+- El autor lo declara explícitamente como prueba de concepto y no listo para producción.
+- Riesgo alto de alucinación de etiquetas y de generalización deficiente ante lenguaje financiero, jerga bancaria o mensajes multilingües.
+- No se documenta el balance de clases ni la composición del split de evaluación, por lo que las métricas pueden estar sesgadas.
+- El validation loss empeora en la segunda época (0,4299 a 0,4476) pese a mejorar accuracy y F1, lo que sugiere posible sobreajuste o un conjunto de validación pequeño.
+- Idiomas soportados no declarados; el modelo base es principalmente inglés, por lo que su uso en castellano no está validado.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de validación en dominio desaconseja su despliegue en producción sin un reentrenamiento y una evaluación propios.
+- Sin soporte de tool calling, agentes ni multimodalidad; su alcance es exclusivamente clasificación de texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KWST/novapay-sentiment
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
-- Repositorio homonimo con enfoque IMDB: https://huggingface.co/dumbbutt0/novapay-sentiment-imdb-distilbert
-- Repositorio homonimo de clasificacion de soporte NovaPay: https://huggingface.co/abhishes/novapay-sentiment
-- NovaPay, resultados de su transformacion con IA: https://novapay.ua/en/ai-transformatsiya/
-- NovaPay, actualizacion tecnologica de 2025: https://novapay.ua/en/tekhnologichnii-apgreid-2025/
-- Documentacion de analisis de sentimiento de Google Cloud Natural Language (referencia de tarea): https://docs.cloud.google.com/natural-language/docs/analyzing-sentiment
+- Dataset IMDB: no se proporciona enlace directo en la información disponible
+- Paper de DistilBERT: no se proporciona enlace en la información disponible
+- Repositorio o demo: no disponibles en la información proporcionada

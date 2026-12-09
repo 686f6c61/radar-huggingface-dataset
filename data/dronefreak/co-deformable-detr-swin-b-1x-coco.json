@@ -60,31 +60,5 @@
       "value": 55.5
     }
   ],
-  "sources": [
-    {
-      "title": "Melbourne Storm Live Scores, Fixtures, Results",
-      "url": "https://www.flashscore.com.au/team/melbourne-storm/A5vFzpKg/",
-      "snippet": "Melbourne Storm scores and fixtures - follow Melbourne Storm results, fixtures and match details on Flashscore.com.au."
-    },
-    {
-      "title": "GitHub - Sense-X/Co-DETR: [ICCV 2023] DETRs with Collaborative Hybrid ...",
-      "url": "https://github.com/Sense-X/Co-DETR",
-      "snippet": "[07/03/2023]Co-DETR with ViT-L(304M parameters)sets a new record of 65.666.0 APon COCO test-dev, surpassing the previous best model InternImage-G(~3000M parameters). It is the first model to exceed 66.0 AP on COCO test-dev. [07/03/2023]Code for Co-Deformable-DETR is released."
-    },
-    {
-      "title": "Melbourne Storm results - League, Australia - Flashscore.com.au",
-      "url": "https://www.flashscore.com.au/team/melbourne-storm/A5vFzpKg/results/",
-      "snippet": "Explore the Melbourne Storm latest results, today's scores and all of the current season's Melbourne Storm results on …"
-    },
-    {
-      "title": "Co-DETR/ at main · Sense-X/Co-DETR · GitHub",
-      "url": "https://github.com/Sense-X/Co-DETR/tree/main?search=1",
-      "snippet": "[07/03/2023] Co-DETR with ViT-L (304M parameters) sets a new record of 65.6 66.0 AP on COCO test-dev, surpassing the previous best model InternImage-G (~3000M parameters). It is the first model to exceed 66.0 AP on COCO test-dev. [07/03/2023] Code for Co-Deformable-DETR is released."
-    },
-    {
-      "title": "Melbourne Storm results, fixtures | Rugby League, Australia",
-      "url": "https://www.flashscore.com/team/melbourne-storm/A5vFzpKg/",
-      "snippet": "Melbourne Storm page on Flashscore.com offers Melbourne Storm results, fixtures, standings and match details."
-    }
-  ]
+  "sources": []
 }

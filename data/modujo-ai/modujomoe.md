@@ -1,85 +1,93 @@
 # Modujo-AI/ModujoMoE
 
 ## Resumen
-Modujo-AI/ModujoMoE es un repositorio de Hugging Face desarrollado por Modujo-AI que agrupa varias variantes de un modelo de lenguaje de tipo mixture-of-experts (MoE) bajo la arquitectura Qwen4ExpForCausalLM. La variante principal de preentrenamiento es Modujo-1B-A0.75B, con 1.000 millones de parámetros totales y aproximadamente 750 millones activos por token, 36 capas, 8 expertos enrutados por capa con enrutamiento top-2 y un experto compartido. El repositorio también incluye un checkpoint de continued pretraining de 4B (Modujo-4B-A0.66B PT) y un checkpoint SFT experimental de 4B (Modujo-4B-A0.66B SFT), además de metadatos históricos de una arquitectura 9B-A1B cuyos pesos fueron eliminados.
 
-La atención combina capas Gated DeltaNet y atención densa en un patrón repetitivo de 3 capas Gated DeltaNet + 1 capa de atención densa. La configuración de contexto máxima es de 32K posiciones, aunque las secuencias de entrenamiento no superaron los 2.048 tokens. El modelo se distribuye en formato BF16 safetensors y no está instruction-tuned, por lo que no debe usarse como modelo de chat sin un ajuste posterior. La relevancia actual radica en ser una implementación abierta de MoE con atención híbrida y un tamaño reducido, orientada a investigación y experimentación con técnicas de eficiencia.
+ModujoMoE es un repositorio de pesos de la organizacion Modujo-AI que agrupa varias variantes de un modelo de lenguaje con arquitectura de mezcla de expertos (MoE) basada en `Qwen4ExpForCausalLM`. El artefacto principal disponible es `pretrain/Modujo-1B-A0.75B`, un modelo base de preentrenamiento continuado con 1B de parametros totales y aproximadamente 0,75B activos por token. El repositorio conserva el nombre historico de una arquitectura 9B-A1B cuyos shards originales fueron eliminados, por lo que la raiz no contiene pesos cargables y debe indicarse siempre el subdirectorio.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+El modelo resuelve el caso de uso de experimentacion con arquitecturas MoE eficientes en computo: combina capas de atencion lineal (Gated DeltaNet) con capas de atencion densa en un patron 3:1, lo que reduce el coste de inferencia en contextos largos manteniendo capacidad de recuperacion exacta. La configuracion declara 32K posiciones maximas, aunque el entrenamiento se realizo con secuencias de hasta 2.048 tokens, una discrepancia relevante para produccion.
+
+Es relevante ahora porque el autor ha publicado una hoja de ruta explicita de tres vias (SFT, indexadores de atencion dispersa QSA y transformer con bucles de capas reutilizadas) y porque existen snapshots intermedios de 4B-A0.66B en fase PT y SFT experimental. No obstante, el modelo no esta alineado para conversacion y su licencia no esta declarada, lo que limita su adopcion comercial sin aclaracion previa.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4ExpForCausalLM (MoE con Gated DeltaNet y atención densa) |
-| Parámetros totales | 1B (pretrain/Modujo-1B-A0.75B); 4B (sft/pt/Modujo-4B-A0.66B); 9B (histórico, sin pesos) |
-| Parámetros activos | A0.75B (1B); A0.66B (4B); A1B (histórico 9B) |
-| Longitud de contexto | 32K posiciones máximas; secuencias de entrenamiento hasta 2.048 tokens |
-| Tipos de cuantización | no disponible (solo BF16 safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | BF16 safetensors |
+| Arquitectura | Qwen4ExpForCausalLM; MoE con 36 capas, 8 expertos enrutados por capa, top-2 routing y un experto compartido; atencion hibrida 3 capas Gated DeltaNet + 1 capa de atencion densa |
+| Parametros totales | 1B (variante `pretrain/Modujo-1B-A0.75B`); 4B en las variantes `pt/` y `sft/` de Modujo-4B-A0.66B |
+| Parametros activos | Aproximadamente 0,75B por token en la variante 1B; A0.66B en la variante 4B |
+| Longitud de contexto | 32K posiciones maximas declaradas; entrenamiento con secuencias de hasta 2.048 tokens |
+| Tipos de cuantizacion | No disponible (solo se publican pesos BF16 safetensors) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors en BF16 |
 
 ## Arquitectura y entrenamiento
-La arquitectura Qwen4ExpForCausalLM es un transformer de tipo mixture-of-experts. Cada una de las 36 capas contiene 8 expertos enrutados, un experto compartido y un enrutador que selecciona los 2 expertos más relevantes por token (top-2 routing). La disposición de atención alterna 3 capas de Gated DeltaNet (una variante de atención lineal recurrente) seguidas de 1 capa de atención densa. Esta combinación busca reducir el coste computacional en secuencias largas manteniendo la calidad de la atención completa.
 
-El entrenamiento de la variante 1B-A0.75B corresponde a una fase de continued pretraining sobre un modelo base, sin RLHF ni DPO documentados. Las secuencias de entrenamiento tuvieron una longitud máxima de 2.048 tokens, aunque la configuración de posiciones máximas es de 32K. El repositorio incluye un SFT experimental para el modelo de 4B, pero su etapa de destilación del profesor no ha comenzado. Están planificados experimentos con QSA (indexadores de atención dispersa) y Looped Transformer, pero no están implementados en esta release.
+La arquitectura es un transformer decoder-only con mezcla de expertos dispersa. Cada una de las 36 capas contiene 8 expertos enrutados con seleccion top-2 mas un experto compartido siempre activo, lo que explica la relacion entre 1B de parametros totales y 0,75B activos. El layout de atencion alterna tres capas de Gated DeltaNet (atencion lineal con estado recurrente) por cada capa de atencion densa, un patron habitual para reducir el coste cuadratico en secuencias largas sin perder capacidad de atencion exacta en puntos clave. Esta release no incluye el indexador disperso QSA.
+
+El entrenamiento corresponde a un preentrenamiento continuado sobre un checkpoint previo; la model card no especifica el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. Las variantes de 4B-A0.66B incluyen un snapshot PT (continuacion de preentrenamiento, sin instruction tuning) y un snapshot SFT experimental que, segun el autor, aun no ha completado su etapa de destilacion de profesor. La hoja de ruta menciona tres lineas de experimentacion independientes: SFT para seguimiento de instrucciones y estabilidad multi-turno, QSA para atencion dispersa en contexto largo, y un transformer con bucles que reutiliza capas seleccionadas para aumentar profundidad efectiva sin aumentar parametros.
 
 ## Capacidades
-- Generación de texto autocompletivo para secuencias cortas.
-- Modelado de lenguaje causal (predicción del siguiente token).
-- Base para fine-tuning supervisado (SFT) y continued pretraining.
-- No soporta tool calling ni function calling de forma nativa.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües no especificadas.
-- No dispone de modo thinking, visión ni audio.
-- El checkpoint SFT incluido es experimental y no ha completado la fase de destilación del profesor.
+
+- Generacion de texto autoregresiva y completado de texto corto.
+- Razonamiento basico derivado del preentrenamiento, sin garantias de calidad por falta de alineacion.
+- Capacidad multilingue: no documentada; no se declaran idiomas soportados.
+- Tool calling y function calling: no soportado de forma nativa ni documentado.
+- Uso como agente o razonamiento multi-paso: no soportado; el modelo base no esta instruction-tuned.
+- Modo thinking: no disponible.
+- Vision o audio: no disponible.
+- Contexto largo: configuracion de 32K posiciones, pero sin validacion publicada mas alla de 2.048 tokens de entrenamiento.
 
 ## Casos de uso
-- Investigación en arquitecturas MoE: analizar el enrutamiento top-2 y la contribución del experto compartido en el modelo 1B-A0.75B para estudiar la distribución de carga entre expertos.
-- Experimentos de continued pretraining: partir del checkpoint base para adaptarlo a dominios específicos (legal, médico, código) con datos propios, aprovechando la ventana de 32K posiciones.
-- Fine-tuning supervisado (SFT): utilizar el base para entrenar un modelo instructivo, dado que el SFT del repositorio es experimental y no está finalizado.
-- Evaluación de atención híbrida: probar la combinación de 3 capas Gated DeltaNet + 1 capa de atención densa en tareas de contexto largo, midiendo calidad y eficiencia frente a atención densa pura.
-- Generación de texto en entornos controlados: autocompletado de documentación técnica o código donde se pueda tolerar repetición y se requiera un modelo de bajo coste computacional.
-- Benchmarking de eficiencia en hardware consumer: medir latencia y throughput del MoE con A0.75B activos en GPUs como RTX 3060 o RTX 4090.
-- Estudio de rutas de expertos: analizar qué expertos se activan para diferentes entradas y cómo afecta al rendimiento final en tareas de generación.
+
+- Investigacion en arquitecturas MoE hibridas: el modelo permite estudiar el equilibrio entre capas Gated DeltaNet y atencion densa en un patron 3:1, comparando calidad y coste frente a transformers densos de tamano similar.
+- Experimentos de eficiencia en inferencia: con 0,75B activos por token, sirve para medir throughput y consumo de memoria de routing top-2 con experto compartido en GPUs de gama media.
+- Completado de texto en dominios acotados: util para tareas de autocompletado sobre corpus especificos tras un ajuste fino, dado que el checkpoint base no sigue instrucciones de forma fiable.
+- Base para SFT propio: al ser un checkpoint de preentrenamiento, es un punto de partida razonable para equipos que quieran aplicar su propio dataset de instrucciones y evaluar la estabilidad multi-turno.
+- Reproduccion de la hoja de ruta QSA: los investigadores pueden anadir indexadores de atencion dispersa sobre esta base y comparar calidad en contexto largo, velocidad y memoria frente a la atencion densa, tal como propone el autor.
+- Pruebas de transformer con bucles: la base permite implementar la reutilizacion de capas seleccionadas y medir si la profundidad efectiva con parametros compartidos aporta ganancia practica.
+- Evaluacion de la discrepancia contexto entrenamiento/configuracion: util para estudiar el comportamiento de modelos con 32K posiciones declaradas pero entrenados a 2.048 tokens, un escenario frecuente en produccion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: 1B en BF16 requiere ~2 GB de pesos; 4B en BF16 ~8 GB; 9B (sin pesos) ~18 GB. Añadir overhead de KV cache y activaciones, no cuantificado.
-- GPU recomendadas: 1B: cualquier GPU con más de 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4090). 4B: GPUs con más de 10 GB (RTX 3060 12GB, RTX 3080, RTX 4090, A100). 9B: GPUs con más de 20 GB (A100 40GB, H100).
-- Cabe en consumer GPU: 1B sí, en GPUs con 8 GB o más; 4B sí, en RTX 3060 12GB o superior; 9B no en GPUs consumer típicas.
-- Opciones de despliegue: transformers con subfolder y device_map="auto". Posiblemente vLLM o TGI si soportan la arquitectura Qwen4ExpForCausalLM, pero no confirmado. No hay archivos GGUF para llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para la variante 1B-A0.75B en BF16: en torno a 2 GB solo para pesos, mas overhead de activaciones, cache KV y buffers de routing; con contexto de 2.048 tokens es viable en GPUs consumer de 8 GB.
+- VRAM estimada para las variantes 4B-A0.66B en BF16: aproximadamente 8 GB para pesos, por lo que se recomienda un minimo de 12-16 GB para inferencia comoda.
+- GPU recomendadas: RTX 4090 o RTX 3090 para la variante 1B y para las 4B con cuantizacion; A100 40/80 GB o H100 para evaluacion a contexto maximo y para las variantes 4B sin cuantizar.
+- Cabe en GPU consumer: si, la variante 1B en GPUs de 8 GB o superior; las variantes 4B requieren al menos 12 GB o cuantizacion.
+- Opciones de despliegue: transformers con `subfolder` explicito es la via documentada; vLLM, llama.cpp, Ollama y TGI no estan confirmados para esta arquitectura hibrida con Gated DeltaNet y no se documenta soporte.
+- Latencia y throughput: no disponibles. La relacion 1:0,75 entre parametros totales y activos sugiere un coste por token inferior al de un denso de 1B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Etapa de entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Modujo-1B-A0.75B | 1B | A0.75B | 32K (entrenado a 2K) | Continued pretraining base | no disponible | Disponible en pretrain/ |
-| Modujo-4B-A0.66B PT | 4B | A0.66B | 32K (entrenado a 2K) | Continued pretraining | no disponible | Disponible en pt/ |
-| Modujo-4B-A0.66B SFT | 4B | A0.66B | 32K (entrenado a 2K) | SFT experimental | no disponible | Experimental en sft/ |
-| Modujo 9B-A1B (histórico) | 9B | A1B | no disponible | no disponible | no disponible | Sin pesos |
 
-Nota: no se dispone de datos de rendimiento comparativo con modelos externos en la información proporcionada.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Modujo-1B-A0.75B | 1B / ~0,75B | 32K declarados, 2.048 entrenados | No disponible | Pesos BF16 en HF |
+| Modujo-4B-A0.66B (PT/SFT) | 4B / ~0,66B | No disponible en la informacion | No disponible | Pesos en subdirectorios, SFT experimental |
+| Alternativas MoE de ~1B activos | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de rendimiento ni de especificaciones verificables de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
-- Es un modelo base, no instruction-tuned. No debe usarse como chat o asistente sin un ajuste posterior.
-- Las generaciones largas pueden presentar repeticiones.
-- La capacidad de seguir instrucciones no es estable.
-- El checkpoint SFT es experimental y no ha completado la destilación del profesor.
-- No incluye QSA (indexador de atención dispersa) en esta release.
-- Aunque la configuración máxima es de 32K, el entrenamiento se realizó con secuencias de hasta 2.048 tokens, por lo que el rendimiento en contextos largos puede degradarse.
-- La licencia no está disponible, lo que impide conocer las restricciones de uso comercial.
-- Los idiomas soportados no están especificados.
-- No se han publicado benchmarks que permitan evaluar su calidad objetivamente.
-- Los pesos en la raíz del repositorio han sido eliminados; es obligatorio cargar subdirectorios específicos.
-- El modelo histórico 9B-A1B no tiene pesos disponibles.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: inherente a los modelos de lenguaje, no evaluado en este checkpoint.
-- Para producción, se recomienda esperar a una release SFT o alineada.
+
+- Modelo base sin instruction tuning: el seguimiento de instrucciones no es estable y las generaciones largas pueden entrar en bucles de repeticion.
+- Discrepancia de contexto: se declaran 32K posiciones pero el entrenamiento uso secuencias de hasta 2.048 tokens; el rendimiento mas alla de ese limite no esta validado.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas.
+- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de desplegar en produccion.
+- Idiomas no documentados: el soporte multilingue es incierto y no debe asumirse.
+- Riesgo de alucinacion: inherente a un modelo base sin alineacion; no apto para respuestas factuales sin verificacion.
+- Snapshots 4B en estado intermedio: el SFT experimental no ha completado su etapa de destilacion y el PT no esta ajustado a instrucciones.
+- Carga incorrecta frecuente: intentar cargar la raiz del repositorio falla por diseno; es obligatorio indicar el subdirectorio.
+- Sesgos: no documentados por el autor; se heredan los del corpus de preentrenamiento, no especificado.
+- Ecosistema de inferencia limitado: la arquitectura hibrida con Gated DeltaNet puede no estar soportada por vLLM, llama.cpp o TGI en sus versiones actuales.
 
 ## Enlaces
-- https://huggingface.co/Modujo-AI/ModujoMoE
-- https://huggingface.co/Modujo-AI/ModujoMoE/tree/main/pretrain/Modujo-1B-A0.75B
-- https://huggingface.co/Modujo-AI/ModujoMoE/tree/main/sft/Modujo-4B-A0.66B
-- https://huggingface.co/Modujo-AI/ModujoMoE/tree/main/pt/Modujo-4B-A0.66B
-- https://huggingface.co/Modujo-AI/ModujoMoE/blob/main/pretrain/Modujo-1B-A0.75B/parameter_summary.json
+
+- Repositorio Hugging Face: https://huggingface.co/Modujo-AI/ModujoMoE
+- Metadatos de parametros de la variante 1B: https://huggingface.co/Modujo-AI/ModujoMoE/blob/main/pretrain/Modujo-1B-A0.75B/parameter_summary.json
+- Subdirectorio del modelo base: https://huggingface.co/Modujo-AI/ModujoMoE/tree/main/pretrain/Modujo-1B-A0.75B
+- Subdirectorio PT 4B: https://huggingface.co/Modujo-AI/ModujoMoE/tree/main/pt/Modujo-4B-A0.66B
+- Subdirectorio SFT 4B experimental: https://huggingface.co/Modujo-AI/ModujoMoE/tree/main/sft/Modujo-4B-A0.66B

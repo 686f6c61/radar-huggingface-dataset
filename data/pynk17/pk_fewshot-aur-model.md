@@ -2,93 +2,91 @@
 
 ## Resumen
 
-`pynk17/pk_fewshot-aur-model` es un checkpoint publicado en Hugging Face por el usuario pynk17 (Priyanka Kamila) bajo la librería `diffusers`. El repositorio contiene pesos en formato `safetensors` con un total de 178.237.955 parámetros (unos 178 M) y un tamaño de repositorio de 0,7 GB, lo que es coherente con pesos almacenados en precisión fp32. La model card es la plantilla automática de Hugging Face sin rellenar: todos los campos relevantes (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación) figuran como "[More Information Needed]".
+pk_fewshot-aur-model es un modelo experimental de generación de imágenes incondicional basado en un DDPM (Denoising Diffusion Probabilistic Model) entrenado desde cero con la librería Diffusers de Hugging Face. Lo desarrolla el usuario pynk17 y su propósito es explorar cómo se comporta una UNet2DModel de capacidad relativamente alta en un régimen de pocos datos (few-shot) a resolución 256 × 256, usando acumulación de gradientes y precisión mixta BF16 sobre una única GPU.
 
-La relevancia de este repositorio es limitada a efectos prácticos: no hay pipeline declarado, no hay licencia especificada, no hay descripción de la tarea y no se han publicado resultados de evaluación. El nombre del repositorio sugiere un modelo orientado a *few-shot* y el sufijo "aur" podría apuntar a un dominio concreto (audio, por ejemplo), pero se trata de una inferencia a partir del identificador y no de un dato confirmado por el autor.
+El modelo es incondicional: no incorpora codificador de texto ni condicionamiento por prompt en el código de entrenamiento de esta ejecución. Genera muestras a partir de la distribución visual aprendida de las imágenes de entrenamiento, que en este caso son solo 272 ejemplos materializados desde un único shard Parquet de 28 MB.
 
-A efectos de evaluación técnica, el único dato duro disponible es el recuento de parámetros y el formato de pesos. Cualquier decisión de adopción en producción debería posponerse hasta que el autor publique licencia, tarea objetivo y datos de entrenamiento. El checkpoint sí es utilizable como artefacto de experimentación local por su tamaño reducido (cabe holgadamente en cualquier GPU de consumo), pero no como componente de un sistema en producción sin información adicional.
+Con 178.237.955 parámetros y un repositorio de 0,7 GB, se trata de una pieza de investigación y demostración técnica, no de un modelo listo para producción. Su relevancia es acotada: sirve como referencia de configuración de UNet2DModel y DDPMScheduler en Diffusers, y como ejemplo de entrenamiento de difusión a pequeña escala con BF16 y gradient accumulation.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio declara la libreria `diffusers`, lo que implica un modelo de difusion, pero no se especifica el tipo de red: UNet, DiT u otra) |
-| Parametros totales | 178.237.955 (aproximadamente 178 M) |
-| Parametros activos | no disponible (no hay indicios de que sea un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica de forma estandar a modelos de difusion; no se especifica resolucion, numero de frames ni ventana de condicionamiento) |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos `safetensors`; no hay variantes GGUF, int8 ni fp8 publicadas) |
-| Idiomas soportados | no disponible |
+| Arquitectura | UNet2DModel de Diffusers (DDPM), 6 etapas de encoder y 6 de decoder, atención espacial en una etapa de downsampling y una de upsampling |
+| Parametros totales | 178.237.955 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible; pesos publicados en BF16 |
+| Idiomas soportados | no disponible (sin condicionamiento de texto) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,7 GB |
-| Libreria declarada | diffusers |
-| Fecha de creacion | 2026-09-27T01:11:20.000Z |
-| Fecha de actualizacion | 2026-09-27T01:11:22.000Z |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (repositorio Diffusers) |
+
+Otros datos técnicos: resolución 256 × 256, canales de entrada y salida 3/3 RGB, 1.000 timesteps de difusión, schedule de betas `squaredcos_cap_v2`, canales de bloque (256, 256, 256, 256, 512, 512) y 3 capas por bloque.
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura interna. La unica pista es la etiqueta `library_name: diffusers`, que indica compatibilidad con la libreria Diffusers de Hugging Face y, por tanto, un modelo generativo basado en difusion (probablemente un UNet o un transformer de difusion, dado el perfil de interes del autor en "Video Diffusion" y "UNet3D" segun su perfil publico). El recuento de 178 M de parametros es un orden de magnitud habitual en autoencoders variacionales, UNets de resolucion media y adaptadores de difusion de tamano pequeno, pero no es posible determinar a cual de estos casos corresponde sin inspeccionar el `config.json` o los nombres de las claves del `safetensors`.
+La red de denoising se instanció directamente como `UNet2DModel` en código, sin cargar ningún checkpoint preentrenado. La configuración usa `sample_size=256`, `in_channels=3`, `out_channels=3`, `layers_per_block=3` y `block_out_channels=(256, 256, 256, 256, 512, 512)`, con bloques `DownBlock2D` salvo una etapa `AttnDownBlock2D`, y bloques `UpBlock2D` salvo una etapa `AttnUpBlock2D`. El scheduler es un `DDPMScheduler` con `num_train_timesteps=1000` y `beta_schedule="squaredcos_cap_v2"`.
 
-Tampoco hay informacion sobre el procedimiento de entrenamiento: se desconoce el numero de tokens o muestras, la composicion del dataset, si hubo ajuste por RLHF/DPO (poco habitual en modelos de difusion) o si se trata de un fine-tuning sobre otro checkpoint. La model card no incluye hiperparametros, regimen de precision (fp32, fp16, bf16) ni detalles de infraestructura de computo. El unico enlace tecnico presente en las etiquetas, `arxiv:1910.09700`, corresponde al articulo de Lacoste et al. (2019) sobre estimacion de impacto de carbono, que aparece en la plantilla automatica de Hugging Face y no es una referencia al modelo ni a su metodo de entrenamiento.
+El entrenamiento se realizó sobre 272 ejemplos durante 100 épocas, con batch size 8, acumulación de gradientes de 4 (batch efectivo de 32 imágenes por actualización del optimizador), learning rate máximo de 3e-4, 500 pasos de warmup y precisión mixta BF16 en una sola GPU. Con 272 ejemplos y batch 8, cada época contiene 34 microbatches; el total ronda los 3.400 microbatches y unas 850 actualizaciones del optimizador. La pérdida por batch bajó de 0,0606 en la época 0 a 0,00728 en la época 99, con un mínimo registrado de 0,00176 en la época 98, y una trayectoria no monotónica (por ejemplo, 0,0209 en la época 6, 0,133 en la 7 y 0,0225 en la 8), algo esperable por la variabilidad del timestep y del ruido muestreados. No se documenta uso de RLHF, DPO ni ninguna técnica de alineación, ni innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- No hay informacion publicada sobre las capacidades del modelo. Se desconoce la modalidad de entrada y salida (texto a imagen, texto a video, audio, segmentacion, etc.).
-- No se puede confirmar soporte de *tool calling*, *function calling* ni uso como agente: son capacidades propias de modelos de lenguaje y no se ha verificado que este checkpoint lo sea.
-- No se puede confirmar razonamiento multi-paso, generacion de codigo, matematicas ni modo *thinking*.
-- No se puede confirmar soporte multilingue ni cobertura de idiomas.
-- Dado que la libreria declarada es `diffusers`, lo razonable es asumir generacion por difusion condicionada, pero el tipo de condicionamiento (texto, imagen, audio, pose) es no disponible.
+- Generación de imágenes incondicional a 256 × 256 píxeles en formato RGB.
+- Muestreo desde la distribución visual aprendida de un conjunto de 272 imágenes.
+- No soporta condicionamiento por texto ni por prompt: no hay codificador de texto.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- Sin capacidades multilingües (no procesa lenguaje).
+- No dispone de modo thinking, visión de entrada, audio ni otras modalidades.
+- Entrenado con BF16, por lo que la inferencia en esa precisión es el escenario natural.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y verificables sin conocer la tarea objetivo del modelo. Los siguientes escenarios son condicionales y solo aplicarian si el autor confirma la modalidad correspondiente:
-
-- Generacion de imagen o video local en equipos sin GPU de gama alta: con 178 M de parametros, el checkpoint puede cargarse en memoria de una GPU de consumo y ejecutarse en inferencia por lotes pequenos, siempre que se confirme que es un modelo de difusion completo y no solo un componente (por ejemplo, un VAE o un adaptador).
-- Prototipado de *pipelines* con Diffusers: sirve para validar integraciones de codigo (carga, scheduler, bucle de denoising) antes de sustituir el checkpoint por un modelo mayor y documentado.
-- Investigacion academica sobre difusion de bajo coste: util como linea base pequena en experimentos de ablacion donde el presupuesto de computo es restrictivo.
-- Fine-tuning de dominio especifico: si la licencia lo permite (dato no disponible), un modelo de 178 M es asequible de reentrenar o adaptar con LoRA en una unica GPU.
-- Experimentos de *few-shot* condicionado: el nombre del repositorio sugiere este enfoque, pero no hay documentacion que describa el mecanismo.
-- Despliegue en el borde (*edge*): 0,7 GB de pesos en fp32 y unos 356 MB en fp16 son manejables en dispositivos con 4-8 GB de memoria unificada o dedicada.
-- Cualquier uso en produccion orientado a cliente final queda descartado mientras no exista licencia explicita y una evaluacion de calidad publicada.
+- Estudio de dinámica de difusión a pequeña escala: reproducir el pipeline de entrenamiento con `UNet2DModel` y `DDPMScheduler` para analizar curvas de pérdida y estabilidad en regímenes few-shot, usando los logs publicados como referencia.
+- Generación de texturas sintéticas de dominio acotado: si el dataset de entrenamiento contiene un tipo concreto de imagen, el modelo puede producir variaciones de esa misma distribución para aumentar datos de un prototipo.
+- Docencia y formación técnica: sirve como ejemplo mínimo y completo de un DDPM entrenado desde cero con Diffusers, útil para explicar noising, schedule de betas y acumulación de gradientes.
+- Pruebas de integración de Diffusers: validar pipelines de carga de `UNet2DModel`, scheduler y pesos safetensors en entornos de CI antes de pasar a modelos mayores.
+- Benchmarking de infraestructura: con 178 M de parámetros y 256 × 256, es un candidato ligero para medir latencia y throughput de GPUs de consumo en tareas de difusión.
+- Exploración artística de bajo coste: generar muestras abstractas o de estilo derivado del dataset original para prototipos visuales, asumiendo la baja fidelidad esperable con 272 ejemplos.
+- Comparación de estrategias de muestreo: evaluar distintos números de pasos de inferencia sobre un modelo incondicional pequeño para estudiar el compromiso entre calidad y coste computacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada y no se han encontrado referencias externas al modelo en la busqueda web realizada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la pérdida de entrenamiento por batch (de 0,0606 a 0,00728, mínimo de 0,00176) y la evolución del learning rate; no hay métricas de calidad de imagen como FID, IS o CLIP score.
 
 ## Requisitos de hardware
 
-Las cifras de memoria de pesos son calculos directos a partir del recuento de parametros publicado (178.237.955) y del numero de bytes por parametro; el resto de estimaciones son rangos orientativos.
-
-- Memoria de pesos en fp32: aproximadamente 0,71 GB (coincide con el tamano de repositorio de 0,7 GB, lo que sugiere que los pesos se almacenan en fp32).
-- Memoria de pesos en fp16/bf16: aproximadamente 0,36 GB.
-- Memoria de pesos en int8: aproximadamente 0,18 GB.
-- VRAM total estimada para inferencia: del orden de 1 a 3 GB en fp16 con lotes pequenos, asumiendo resoluciones y pasos de denoising moderados. Si el modelo operase sobre video o resoluciones altas, los mapas de activaciones pueden elevar el consumo muy por encima de esa cifra; no disponible.
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM es suficiente para los pesos en fp32; en la practica, RTX 3060, RTX 4060, RTX 3090, RTX 4090, A10G, L4 y superiores. Las GPU de datacenter (A100, H100) no aportan ventaja para un modelo de este tamano salvo en despliegues con alta concurrencia.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM en fp16, siempre que la tarea no requiera resoluciones o videos grandes.
-- Opciones de despliegue: la libreria declarada es Diffusers, por lo que el despliegue natural es Python con `diffusers` sobre PyTorch. No hay variantes GGUF, por lo que llama.cpp u Ollama no son aplicables con los artefactos publicados. TGI y vLLM estan orientados a modelos de lenguaje y no aplican a un checkpoint de difusion sin confirmar la arquitectura.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: en BF16, los 178 M de parámetros ocupan unos 0,36 GB; con activaciones y buffers de la UNet a 256 × 256, el consumo realista se sitúa en el rango de 1 a 3 GB, aunque no se ha publicado una medición oficial.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. Para entrenamiento, la model card indica que se usó una única GPU sin especificar el modelo.
+- Cabe en GPU de consumo: sí, con holgura en tarjetas de 6-8 GB o más.
+- Opciones de despliegue: pipeline `unconditional-image-generation` de Diffusers con PyTorch; no se documenta soporte GGUF, llama.cpp, Ollama, vLLM ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles; dependerán del número de pasos de muestreo del scheduler y del hardware.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer la tarea objetivo (imagen, video, audio u otra) ni la arquitectura concreta, no es posible seleccionar alternativas comparables de forma rigurosa. Un modelo de 178 M de parametros en el ecosistema Diffusers podria corresponder a un VAE, a un UNet de baja capacidad o a un adaptador, categorias que no son intercambiables entre si y que se comparan con referencias distintas. Se recomienda inspeccionar el `config.json` y los nombres de tensores del repositorio antes de establecer cualquier comparacion.
+| Modelo | Parametros | Resolucion | Condicionamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pk_fewshot-aur-model | 178 M | 256 × 256 | Incondicional | no disponible | Hugging Face (28 descargas) |
+| DDPM original (Ho et al., 2020) | ~36 M (UNet CIFAR-10) | 32 × 32 | Incondicional | Codigo de referencia publico | Repositorio de investigacion |
+| Modelos de difusion condicionados por texto (p. ej. Stable Diffusion) | del orden de 10^8-10^9 | 512 × 512 | Texto | licencias especificas | Hugging Face |
+
+La comparación es limitada porque no se dispone de benchmarks publicados para este modelo ni de métricas comparables de los alternativos en la información proporcionada. En términos de escala, es un modelo pequeño orientado a investigación, no comparable en calidad con generadores condicionados por texto de mayor tamaño.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No hay informacion sobre los datos de entrenamiento, por lo que no se puede evaluar la presencia de sesgos demograficos, culturales o de representacion.
-- Riesgo de alucinacion: no evaluable. En modelos generativos de difusion el equivalente seria la generacion de contenido incoherente o artefactos, pero no hay evaluaciones publicadas.
-- Limitaciones de contexto o idioma: no disponible. Se desconoce si el modelo acepta condicionamiento textual y en que idiomas.
-- Licencia: no disponible. La ausencia de licencia explicita impide asumir permisos de uso comercial, redistribucion o modificacion. Cualquier uso en produccion deberia aclararse previamente con el autor.
-- Model card vacia: todos los campos descriptivos estan sin cumplimentar, lo que impide verificar procedencia de los datos, cumplimiento normativo y condiciones de uso.
-- Recuento de descargas y likes nulo (0/0), lo que indica ausencia de validacion por parte de la comunidad.
-- El identificador del repositorio sugiere un enfoque *few-shot* y un posible dominio "aur", pero es una inferencia no confirmada; no debe tomarse como especificacion.
-- La etiqueta `arxiv:1910.09700` es un artefacto de la plantilla automatica (referencia al calculador de impacto de carbono de Lacoste et al., 2019) y no debe interpretarse como la publicacion asociada al modelo.
-- Las fechas de creacion y actualizacion (2026-09-27) y la ausencia de pipeline declarado son incoherencias o ambiguedades del repositorio que conviene verificar directamente en la web de Hugging Face antes de cualquier uso.
+- Modelo incondicional: no acepta prompts de texto, por lo que no puede dirigirse la generación hacia contenidos concretos.
+- Entrenado con solo 272 imágenes: la diversidad y fidelidad de las muestras serán muy limitadas y probablemente reflejen sesgos del dataset original.
+- El dataset de entrenamiento no está documentado: se desconoce su procedencia, licencia, esquema de captions y distribución de clases, lo que impide evaluar sesgos y legalidad del uso.
+- Licencia no disponible: no se puede asumir permiso para uso comercial; conviene contactar con el autor antes de cualquier despliegue.
+- Naturaleza experimental: el autor lo etiqueta explícitamente como experimental; no hay garantías de calidad ni de estabilidad.
+- Riesgo de sobreajuste y memorización: con un dataset tan reducido, las muestras pueden reproducir imágenes de entrenamiento.
+- Sin métricas de calidad publicadas (FID, IS): no es posible cuantificar su rendimiento frente a alternativas.
+- No apto para tareas de lenguaje, agentes, tool calling ni razonamiento, al carecer de componentes de texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pynk17/pk_fewshot-aur-model
-- Perfil del autor en Hugging Face: https://huggingface.co/pynk17
-- Articulo citado en las etiquetas (estimacion de impacto de carbono, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de ML referenciada en la plantilla: https://mlco2.github.io/impact
-- Documentacion de Diffusers: no disponible en la informacion proporcionada (enlace no incluido por el autor)
+- Perfil del autor: https://huggingface.co/pynk17
+- Documentación de Diffusers `UNet2DModel`: https://huggingface.co/docs/diffusers/api/models/unet2d
+- Documentación de Diffusers `DDPMScheduler`: https://huggingface.co/docs/diffusers/api/schedulers/ddpm
+- Paper original de DDPM (Ho et al., 2020): https://arxiv.org/abs/2006.11239

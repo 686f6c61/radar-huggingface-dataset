@@ -2,90 +2,103 @@
 
 ## Resumen
 
-Qwen3.5-9B es un modelo fundacional multimodal desarrollado por el equipo de Qwen (Alibaba) que integra visión y lenguaje en una arquitectura unificada de 9 000 millones de parámetros. Este repositorio, publicado por el usuario Atomic-Germ bajo licencia Apache 2.0, contiene los pesos del modelo post-entrenado en formato Hugging Face Transformers, listos para usar con vLLM, SGLang o KTransformers. El modelo destaca por su arquitectura híbrida con Gated Delta Networks y Mixture-of-Experts dispersa, que logra un alto rendimiento de inferencia con bajo coste de latencia.
+Qwen3.5-9B-NPU2 es una publicacion derivada del modelo Qwen3.5-9B de Alibaba Qwen, subida por el usuario Atomic-Germ bajo licencia Apache 2.0. Se trata de un modelo causal multimodal (texto e imagen) de 9.000 millones de parametros, construido sobre una arquitectura hibrida que combina capas de atencion lineal Gated DeltaNet con capas de atencion completa con compuertas, organizadas en un patron de 8 bloques de repeticion. El repositorio ocupa 8,7 GB en formato Transformers y declara compatibilidad con vLLM, SGLang y KTransformers.
 
-La relevancia de este modelo radica en su capacidad multimodal (imagen y texto), su ventana de contexto nativa de 262 144 tokens ampliable hasta 1 010 000, y su cobertura de 201 idiomas y dialectos. Según los datos de la model card, Qwen3.5-9B alcanza resultados competitivos en benchmarks de conocimiento y STEM frente a modelos mucho mayores como GPT-OSS-120B, lo que lo convierte en una opción atractiva para despliegues eficientes en producción.
+El modelo base resuelve el problema de unificar comprension visual y lenguaje en una sola pila de parametros mediante entrenamiento de fusion temprana sobre tokens multimodales, de modo que iguala o supera a los modelos Qwen3-VL en razonamiento, codigo, agentes y comprension visual. Su contexto nativo es de 262.144 tokens, extensible hasta 1.010.000, y declara soporte para 201 idiomas y dialectos. La relevancia actual reside en que ofrece capacidades multimodales y de contexto largo en un tamano de 9B, ejecutable en hardware de gama alta de consumo con cuantizacion.
 
-## Especificaciones técnicas
+La variante NPU2 no incluye documentacion propia mas alla de la model card heredada del modelo base; no se detalla que modificacion concreta introduce el autor ni si los pesos fueron reempaquetados, destilados o adaptados para aceleradores NPU. Con 27 descargas y ningun "like" en el momento de la consulta, es una publicacion de baja traccion y sin validacion comunitaria.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con vision encoder y Gated Delta Networks (híbrido lineal + atención) |
-| Parámetros totales | 9 000 millones |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 262 144 tokens nativos; extensible hasta 1 010 000 tokens |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | 201 idiomas y dialectos (según model card); la metadata de HF indica "English" |
+| Arquitectura | Transformer causal hibrido con vision encoder: Gated DeltaNet (atencion lineal) + Gated Attention, con MTP (multi-token prediction) |
+| Parametros totales | 9B |
+| Parametros activos | no disponible (la model card no declara configuracion MoE para esta variante de 9B) |
+| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | 201 idiomas y dialectos (segun model card del modelo base) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Transformers (safetensors, compatible con vLLM, SGLang, KTransformers) |
+| Formato de pesos | safetensors en formato Hugging Face Transformers (repo de 8,7 GB) |
+
+Detalles arquitectonicos declarados: dimension oculta 4096, 32 capas, embedding de tokens de 248.320 (con padding), FFN de dimension intermedia 12.288. Gated DeltaNet con 32 cabezas lineales para V y 16 para QK, dimension de cabeza 128. Gated Attention con 16 cabezas para Q y 4 para KV, dimension de cabeza 256, RoPE de dimension 64. Salida LM de 248.320 (con padding).
 
 ## Arquitectura y entrenamiento
 
-Qwen3.5-9B emplea una arquitectura híbrida que combina bloques de atención lineal Gated Delta Network con bloques de atención con RoPE y un módulo de visión encoder integrado. El layout de las 32 capas se organiza como 8 grupos de (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)), donde el Gated DeltaNet usa 32 cabezas de atención lineal para V y 16 para QK, mientras que el Gated Attention usa 16 cabezas para Q y 4 para KV con dimensión 256. El entrenamiento incluye una fase de pre-entrenamiento y post-entrenamiento, con énfasis en el aprendizaje por refuerzo escalado en entornos multi-agente con distribuciones de tareas progresivamente complejas. El modelo incorpora un módulo MTP (Multi-Token Prediction) entrenado con multi-step. Según la model card, la eficiencia de entrenamiento multimodal es cercana al 100 % comparada con el entrenamiento solo de texto.
+La arquitectura es un transformer causal hibrido con encoder de vision. El layout declarado es 8 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), es decir, tres capas de atencion lineal por cada capa de atencion completa en cada uno de los ocho bloques. Este diseno busca reducir el coste del contexto largo: las capas Gated DeltaNet escalan de forma lineal con la longitud de secuencia, mientras que las capas de atencion completa, en proporcion 1:3, preservan la capacidad de recuperacion exacta. El modelo incorpora ademas multi-token prediction (MTP) entrenado con varios pasos, lo que habilita decodificacion especulativa nativa y mejora el throughput.
+
+El entrenamiento consta de preentrenamiento y postentrenamiento. La model card menciona fusion temprana sobre tokens multimodales, escalado de reinforcement learning sobre entornos con millones de agentes y distribuciones de tareas progresivamente complejas, y una infraestructura de entrenamiento asincrona para RL con orquestacion de entornos a gran escala. No se especifican el numero exacto de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF, DPO u otro metodo de alineamiento concreto. Tampoco se detalla el proceso de creacion de la variante NPU2 por parte de Atomic-Germ.
 
 ## Capacidades
 
-- Generación de texto multimodal: procesa y genera texto a partir de entradas de imagen y texto, con razonamiento visual y de lenguaje unificado.
-- Razonamiento y codificación: supera a Qwen3-VL en benchmarks de razonamiento, código y agentes según la model card.
-- Soporte de tool calling / function calling: no se especifica explícitamente en la documentación, pero es compatible con vLLM y SGLang, que suelen soportar esta funcionalidad.
-- Soporte de agentes y razonamiento multi-paso: el entrenamiento con RL en entornos de agentes masivos indica capacidad para tareas de razonamiento complejo.
-- Multilingüismo ampliado: 201 idiomas y dialectos, con comprensión cultural y regional.
-- Contexto largo: ventana de 262 144 tokens nativa, ampliable hasta más de un millón, ideal para documentos extensos y conversaciones de múltiples turnos.
+- Generacion de texto y razonamiento multimodal: procesa entradas de imagen y texto de forma conjunta (pipeline image-text-to-text).
+- Razonamiento, codigo y matematicas: la model card declara paridad cross-generacional con Qwen3 y mejora sobre Qwen3-VL en benchmarks de razonamiento, codigo y agentes.
+- Comprension visual: descripcion de imagenes, respuesta a preguntas sobre documentos visuales y extraccion de informacion.
+- Contexto largo: ventana nativa de 262.144 tokens, con extension declarada hasta 1.010.000, adecuada para repositorios de codigo, audiolibros o expedientes completos.
+- Soporte multilingue amplio: 201 idiomas y dialectos declarados.
+- Capacidades de agente: la model card menciona entrenamiento RL sobre entornos multiagente y tareas de varios pasos.
+- Tool calling / function calling: no confirmado explicitamente en la informacion disponible, aunque la orientacion a agentes del modelo base lo hace probable.
+- Modo thinking: la model card no detalla el uso de etiquetas think para esta variante; no confirmado.
+- Inferencia de alto throughput: arquitectura hibrida y MTP orientados a baja latencia.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 262 144 tokens de ventana, manteniendo el hilo de la conversación durante horas de interacción.
-- Generación de código en producción: con capacidades de razonamiento y codificación superiores a modelos previos, puede integrarse en pipelines de CI/CD para autocompletado de código o revisión de PR.
-- Análisis de documentos extensos: la ventana de contexto de más de un millón de tokens permite procesar informes financieros, contratos legales o papers académicos completos sin truncamiento.
-- Asistentes de visión por computadora: el encoder de visión integrado permite crear aplicaciones que describan imágenes, extraigan información visual o respondan preguntas sobre contenido visual.
-- Traducción y localización: su soporte para 201 idiomas permite su uso en sistemas de traducción automática con comprensión cultural, útil para plataformas de contenido global.
-- Agentes autónomos de razonamiento multi-paso: gracias al entrenamiento con RL en entornos de agentes, puede descomponer tareas complejas y ejecutar secuencias de acciones en aplicaciones de automatización.
-- Investigación académica en NLP: su licencia Apache 2.0 y su arquitectura híbrida lo hacen adecuado para experimentos de investigación sobre eficiencia de modelos, adaptación o fine-tuning.
+- Analisis de documentacion tecnica escaneada: el modelo puede recibir imagenes de planos, diagramas o PDFs renderizados junto con preguntas en texto y devolver respuestas estructuradas, aprovechando el encoder de vision y el contexto de 262.144 tokens para procesar varios documentos en una sola pasada.
+- Revision de codigo en repositorios grandes: con contexto extensible hasta 1.010.000 tokens, es viable cargar modulos completos o varios ficheros y solicitar auditorias de seguridad, refactorizaciones o explicaciones de flujo de control sin truncar.
+- Atencion al cliente multimodal: gestion de conversaciones multi-turno donde el usuario adjunta capturas de pantalla o fotos de producto; la ventana larga permite mantener el historial completo de la sesion y el contexto de la cuenta.
+- Extraccion de datos de facturas y formularios: pipeline image-text-to-text para transcribir campos a JSON, adecuado por el soporte nativo de imagenes y por el coste de inferencia contenido de un modelo de 9B.
+- Asistente de investigacion multilingue: resumen y comparacion de articulos en distintos idiomas gracias a los 201 idiomas declarados, con capacidad de mantener el hilo entre documentos largos.
+- Agente automatizado con herramientas: integracion en orquestadores de agentes para tareas de varios pasos (consulta de APIs, lectura de ficheros, generacion de informes), apoyandose en el entrenamiento RL sobre entornos multiagente declarado por el autor.
+- Despliegue en aceleradores NPU: la denominacion NPU2 sugiere un empaquetado orientado a hardware con unidad de procesamiento neuronal; encajaria en entornos de borde o servidores con NPUs dedicadas, aunque el autor no documenta el procedimiento.
 
 ## Benchmarks y rendimiento
 
-Los datos de benchmark disponibles en la model card (fragmento) muestran los siguientes resultados en comparación con modelos de referencia:
+Resultados declarados en la model card del modelo base para Qwen3.5-9B frente a alternativas:
 
-| Benchmark | GPT-OSS-120B | GPT-OSS-20B | Qwen3-Next-80B-A3B-Thinking | Qwen3-30B-A3B-Thinking-2507 | Qwen3.5-9B | Qwen3.5-4B |
+| Benchmark | GPT-OSS-120B | GPT-OSS-20B | Qwen3-Next-80B-A3B-Thinking | Qwen3-30BA3B-Thinking-2507 | Qwen3.5-9B | Qwen3.5-4B |
 |---|---|---|---|---|---|---|
-| MMLU-Pro | 80.8 | 74.8 | 82.7 | 80.9 | 82.5 | 79.1 |
-| MMLU-Redux | 91.0 | 87.8 | 92.5 | 91.4 | 91.4 | no disponible |
+| MMLU-Pro | 80,8 | 74,8 | 82,7 | 80,9 | 82,5 | 79,1 |
+| MMLU-Redux | 91,0 | 87,8 | 92,5 | 91,4 | no disponible en el extracto | no disponible en el extracto |
 
-No se han publicado resultados completos de benchmarks en la información disponible más allá de estos dos indicadores. El modelo muestra un rendimiento competitivo en conocimiento y STEM, incluso superando a GPT-OSS-120B en MMLU-Pro.
+El extracto disponible de la model card se interrumpe durante la fila de MMLU-Redux, por lo que no se pueden reproducir el resto de resultados (HumanEval, GSM8K, benchmarks visuales) sin inventar cifras. No se han publicado resultados de benchmarks especificos de la variante NPU2 en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 9 000 millones de parámetros, una cuantización FP16 requiere aproximadamente 18 GB de VRAM; con cuantización de 8 bits (INT8) se reduce a unos 9-10 GB, y con 4 bits (Q4) a unos 5-6 GB.
-- GPU recomendadas: para FP16, una NVIDIA A100 (40/80 GB) o RTX 4090 (24 GB) es suficiente; para cuantización de 4 bits, puede caber en GPUs de consumo como RTX 3060 (12 GB) o RTX 3080.
-- Cabe en GPUs de consumo: sí, con cuantización de 4 bits en GPUs de 8-12 GB.
-- Opciones de despliegue: compatible con Hugging Face Transformers, vLLM, SGLang y KTransformers. También puede desplegarse con llama.cpp u Ollama si se convierte a formato GGUF.
-- Latencia y throughput: no se han publicado cifras concretas, pero la arquitectura híbrida de Delta Networks y MoE dispersa está diseñada para reducir la latencia y el coste por token en comparación con modelos densos del mismo tamaño.
+- VRAM estimada en BF16/FP16: aproximadamente 18 GB solo para pesos (9B x 2 bytes), mas overhead de activaciones y cache KV; en la practica 20-24 GB para contexto moderado.
+- Cuantizacion a 8 bits: alrededor de 9-10 GB de pesos; a 4 bits, alrededor de 5-6 GB, aunque el autor no publica ficheros GGUF ni cuantizaciones verificadas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para contexto largo sin cuantizar; RTX 4090 (24 GB) para BF16 con contexto moderado o cuantizacion.
+- GPU de consumo: cabe en RTX 4090 y, con cuantizacion agresiva, en GPUs de 8-12 GB; el contexto de 262.144 tokens exige mucha mas memoria por la cache KV y probablemente no sea viable en consumer sin tecnicas de offload.
+- Opciones de despliegue: Hugging Face Transformers, vLLM, SGLang y KTransformers segun la model card; llama.cpp y Ollama no estan confirmados para esta arquitectura hibrida.
+- Latencia y throughput: no disponibles. La arquitectura Gated DeltaNet y el MTP estan disenados para reducir latencia en contexto largo, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | MMLU-Pro | Notas |
+| Modelo | Parametros | Contexto | MMLU-Pro | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B | 9B | 262 144 (hasta 1M) | Apache 2.0 | 82.5 | Multimodal, 201 idiomas, arquitectura híbrida |
-| Qwen3.5-4B | 4B | no disponible | Apache 2.0 | 79.1 | Versión más pequeña de la misma familia |
-| Qwen3-30B-A3B-Thinking-2507 | 30B (3B activos) | no disponible | Apache 2.0 | 80.9 | Modelo MoE con modo de razonamiento |
-| GPT-OSS-20B | 20B | no disponible | no disponible | 74.8 | Modelo de OpenAI, no multimodal |
+| Qwen3.5-9B (base) | 9B | 262.144 (ext. 1.010.000) | 82,5 | Apache 2.0 | Hugging Face, vLLM, SGLang |
+| Qwen3.5-9B-NPU2 | 9B | no documentado de forma independiente | no disponible | Apache 2.0 | Hugging Face (27 descargas) |
+| Qwen3.5-4B | 4B | no disponible en el extracto | 79,1 | Apache 2.0 | Hugging Face |
+| Qwen3-30BA3B-Thinking-2507 | 30B totales (3B activos) | no disponible en el extracto | 80,9 | Apache 2.0 | Hugging Face |
+| GPT-OSS-20B | 20B | no disponible en el extracto | 74,8 | no disponible en el extracto | no disponible en el extracto |
 
-Qwen3.5-9B ofrece un rendimiento superior en MMLU-Pro frente a modelos más grandes como GPT-OSS-20B, con la ventaja de ser multimodal y de tener una licencia Apache 2.0 completamente abierta.
+La comparacion se limita a los datos del extracto; no se dispone de resultados de la variante NPU2 ni de especificaciones propias que la diferencien del modelo base.
 
 ## Limitaciones y advertencias
 
-- La información de la model card es del modelo original Qwen3.5-9B; el repositorio de Atomic-Germ parece ser una copia o variante, y no se especifican modificaciones adicionales.
-- No se han publicado detalles sobre sesgos de datos o alucinaciones específicos en la documentación disponible.
-- La ventana de contexto de 1 010 000 tokens es "extensible", lo que puede requerir técnicas como sliding window o procesamiento por fragmentos en hardware limitado.
-- Aunque el modelo soporta 201 idiomas, la metadata de HF indica "English" como idioma principal, lo que sugiere que la calidad puede variar entre idiomas.
-- El modelo no ha sido evaluado en benchmarks de seguridad o de sesgos en la información proporcionada.
-- No hay datos sobre el rendimiento en producción (latencia, throughput) ni sobre el proceso de fine-tuning del autor AtomicGerm.
+- La variante NPU2 no documenta que cambios introduce respecto a Qwen3.5-9B; no hay garantia de que el comportamiento coincida con el modelo base.
+- Sin validacion comunitaria: 27 descargas y 0 "like" en la fecha de consulta; no hay evaluaciones independientes.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en tareas de extraccion de datos de imagenes y en contextos muy largos donde la recuperacion puede degradarse.
+- Sesgos no evaluados: la model card no publica analisis de sesgo ni de seguridad para esta variante.
+- Idiomas: se declaran 201 idiomas, pero no se aportan metricas por idioma; el rendimiento en lenguas minoritarias puede ser desigual.
+- Contexto extendido: la extension hasta 1.010.000 tokens no equivale a recuperacion fiable en toda la ventana; el coste de memoria de la cache KV crece con la longitud.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y cualquier restriccion adicional del autor de la variante.
+- Compatibilidad de despliegue: la arquitectura hibrida con Gated DeltaNet puede no estar soportada en todas las versiones de llama.cpp, Ollama o TGI; verificar antes de integrar en produccion.
+- Formato de pesos: solo se declara safetensors en Transformers; no hay GGUF ni cuantizaciones oficiales publicadas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Atomic-Germ/Qwen3.5-9B-NPU2
-- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3.5-9B
-- Blog oficial de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
-- Repositorio relacionado de Atomic-Germ (variante Claude-Code): https://huggingface.co/Atomic-Germ/Qwen3.5-9B-Claude-Code-NPU2
-- Repositorio relacionado (Cold-Fusion): https://huggingface.co/Atomic-Germ/Qwen3.5-Cold-Fusion-9B-NPU2
+- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
+- Qwen Chat: https://chat.qwen.ai

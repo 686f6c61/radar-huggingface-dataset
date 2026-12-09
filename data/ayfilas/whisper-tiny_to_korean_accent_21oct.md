@@ -2,107 +2,102 @@
 
 ## Resumen
 
-`ayfilaS/whisper-tiny_to_korean_accent_21oct` es un ajuste fino (fine-tuning) del modelo `openai/whisper-tiny` de OpenAI para reconocimiento automatico del habla (ASR) sobre un corpus denominado `Korean_english`. Lo publica el usuario `ayfilaS` en Hugging Face y se distribuye bajo licencia Apache 2.0. El objetivo declarado, a partir del nombre del repositorio, es adaptar el reconocimiento de ingles al acento coreano, es decir, mejorar la transcripcion de hablantes nativos de coreano que hablan en ingles.
+Whisper tiny Korean es un ajuste fino (fine-tuning) del modelo openai/whisper-tiny, un sistema de reconocimiento automatico del habla (ASR) basado en la arquitectura encoder-decoder de tipo transformer que OpenAI publico originalmente en 2022. El autor del ajuste es el usuario de Hugging Face ayfilaS, y el modelo se ha entrenado sobre el dataset denominado Korean English, presumiblemente con el objetivo de mejorar la transcripcion de audio en ingles hablado con acento coreano. El modelo conserva la licencia Apache 2.0 del modelo base y se distribuye en formato safetensors dentro de la libreria transformers.
 
-Tecnicamente es un transformer encoder-decoder de tipo Whisper, con 37.760.640 parametros totales (unos 37,8 millones), lo que lo situa en la gama mas ligera de la familia Whisper. Procesa audio en ventanas de 30 segundos y trabaja con vocabulario y tokenizador de Whisper. El repositorio ocupa 0,3 GB e incluye pesos en formato safetensors, ademas de estar preparado para `transformers`.
+Se trata de un modelo muy pequeno: 37.760.640 parametros totales (unos 38 millones), lo que lo situa en la gama ultraligera de los sistemas ASR. Esta pensado para escenarios donde el coste computacional y la latencia importan mas que la precision absoluta, como transcripcion en dispositivos de borde, prototipado rapido o pipelines de bajo volumen. El contexto de audio de Whisper tiny es de 30 segundos por segmento, con una ventana de procesamiento fija heredada del modelo original.
 
-Su relevancia practica es limitada pero concreta: sirve como ejemplo de adaptacion de dominio y de acento sobre un modelo muy pequeno, con un coste de inferencia minimo (cabe en CPU y en cualquier GPU consumer). Conviene tener en cuenta que la model card esta generada automaticamente por el `Trainer` de Hugging Face y no documenta ni la composicion del dataset, ni los usos previstos, ni las limitaciones; el unico dato de rendimiento es un WER de 9,2547 marcado como no verificado.
+La relevancia de esta ficha es acotada: se trata de un ajuste experimental con muy poca traccion en la comunidad (21 descargas y 0 likes en el momento de la consulta), una model card generada automaticamente y sin documentacion sustantiva sobre el dataset, el proceso de entrenamiento o las limitaciones. Aun asi, resulta un ejemplo representativo de los fine-tunes de Whisper orientados a acentos especificos y sirve para ilustrar las decisiones tecnicas y los riesgos asociados a este tipo de adaptaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), 4 capas de encoder y 4 de decoder, d_model 384, 6 cabezas de atencion (heredada de `openai/whisper-tiny`) |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
 | Parametros totales | 37.760.640 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | Ventanas de audio de 30 s (limite de Whisper); 448 posiciones de tokens en el decoder |
-| Tipos de cuantizacion | no disponible en la model card; al ser un modelo `transformers` con safetensors admite cuantizacion a fp16/int8 via herramientas externas, pero no se publican artefactos GGUF ni cuantizados |
-| Idiomas soportados | `en` (declarado en la model card); el ajuste esta orientado a ingles con acento coreano |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 30 segundos de audio por segmento (heredado de Whisper tiny) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en fp32/fp16; no se documentan variantes GGUF u otras) |
+| Idiomas soportados | en (ingles), segun la model card; el ajuste esta orientado a acento coreano |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper en su variante tiny: un encoder que consume espectrogramas log-Mel de 80 canales sobre ventanas de 30 segundos y un decoder autoregresivo que genera tokens de transcripcion, con mecanismos de atencion multi-cabeza estandar y embeddings posicionales sinusoidales. No hay innovaciones arquitectonicas propias respecto al modelo base: el repositorio es un fine-tuning, no una variante estructural. El checkpoint parte de `openai/whisper-tiny` y conserva su tokenizador y su vocabulario multilingue.
+La arquitectura es la de Whisper tiny: un transformer encoder-decoder con mecanismo de atencion estandar, disenado para mapear espectrogramas de mel (80 canales, ventanas de 30 segundos) a secuencias de tokens de texto. El modelo base fue entrenado por OpenAI con 680.000 horas de audio multilingue y multitarea (transcripcion, traduccion, deteccion de idioma, alineacion temporal), pero el ajuste aqui documentado parte exclusivamente de la variante tiny, la mas pequena de la familia.
 
-El entrenamiento se realizo con el `Trainer` de Hugging Face sobre el dataset `Korean_english`, cuya composicion, tamano y procedencia no se documentan en la model card. Los hiperparametros publicados son: learning rate 1e-5, batch de entrenamiento 2, batch de evaluacion 1, semilla 42, optimizador AdamW (variante `torch_fused`, betas 0,9 y 0,999, epsilon 1e-8), scheduler lineal con 500 pasos de warmup y 2000 pasos totales, lo que equivale a aproximadamente 2,03 epochs. No se menciona el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La perdida de validacion final fue 0,1876 (0,2020 en el paso 1000) y la de entrenamiento 0,0690 en el ultimo checkpoint. Las versiones de framework declaradas son Transformers 5.21.0.dev0, PyTorch 2.11.0+cu130, Datasets 5.1.0 y Tokenizers 0.23.3, lo que implica que la reproducibilidad exacta requiere un entorno bastante especifico.
+El entrenamiento del fine-tune se realizo con los siguientes hiperparametros declarados en la model card: learning rate de 1e-05, batch size de entrenamiento de 2, batch size de evaluacion de 1, semilla 42, optimizador AdamW (variante torch fused) con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal con 500 pasos de calentamiento y un total de 2000 pasos de entrenamiento. El dataset empleado se denomina Korean English y aparece referenciado como `dataset:Korean_english`, pero no se detalla su composicion, numero de horas, procedencia ni criterios de particion. La model card indica explicitamente "More information needed" en las secciones de descripcion del modelo, usos previstos, limitaciones y datos de entrenamiento y evaluacion. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales; se trata de un ajuste supervisado convencional.
 
 ## Capacidades
 
-- Transcripcion de audio a texto en ingles, con ventanas de hasta 30 segundos por segmento.
-- Reconocimiento de habla con acento coreano en ingles (objetivo declarado del fine-tuning, aunque sin evaluacion desglosada por acento).
-- Generacion de transcripciones con puntuacion y capitalizacion propias del formato de salida de Whisper.
-- Soporte de decoding por lotes y `pipeline("automatic-speech-recognition")` de transformers.
-- Capacidad multilingue teorica heredada del vocabulario de Whisper, pero el modelo solo declara ingles y el ajuste puede haber degradado otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio mas alla del ASR.
+- Reconocimiento automatico del habla (ASR) en ingles, con especializacion en audio con acento coreano segun la intencion declarada del ajuste.
+- Transcripcion de segmentos de audio de hasta 30 segundos, limite impuesto por la arquitectura Whisper tiny.
+- Generacion de texto a partir de audio; no se documentan capacidades de traduccion, deteccion de idioma ni alineacion temporal en este fine-tune concreto.
+- No se documenta soporte de tool calling ni function calling (no aplica a un modelo ASR).
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas: la model card declara unicamente el idioma `en`, aunque el ajuste se orienta a un acento no nativo.
+- No se documentan modos especiales como thinking mode, vision ni audio de salida.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y clases en ingles impartidas por hablantes nativos de coreano: el ajuste busca reducir el WER en ese perfil concreto de habla, y el tamano de 37,8 M permite ejecutarlo en local sin GPU dedicada.
-- Subtitulado de contenido audiovisual (videos de formacion, webinars, entrevistas) donde el ponente es coreano y habla en ingles: el modelo cabe en un contenedor ligero y se puede ejecutar en CPU con latencia aceptable para procesamiento por lotes.
-- Prototipado rapido de pipelines ASR: al pesar 0,3 GB, es util para validar arquitectura, formato de salida y post-procesado antes de pasar a modelos mayores como `whisper-small` o `whisper-large-v3`.
-- Pre-anotacion de corpus de habla con acento para entrenamiento posterior: se puede usar como generador inicial de transcripciones que luego un humano corrige, reduciendo el coste de etiquetado.
-- Transcripcion en dispositivos con recursos muy limitados (Raspberry Pi, portatiles sin GPU, entornos edge): los 37,8 M de parametros permiten inferencia en fp32 en menos de 200 MB de RAM.
-- Filtrado y busqueda de audio en archivos historicos: transcribir grandes volumenes de grabaciones en ingles con acento coreano y despues indexar el texto resultante.
-- Evaluacion comparativa de tecnicas de fine-tuning: sirve como caso de estudio reproducible de ajuste de un modelo Whisper tiny con un dataset pequeno y 2000 pasos de entrenamiento.
+- Transcripcion de reuniones y entrevistas con hablantes coreanos de ingles: el ajuste busca reducir el error en audio con acento coreano, por lo que encaja en entornos corporativos con equipos mixtos donde el ingles no es la lengua nativa de los participantes.
+- Subtitulado de contenido audiovisual de baja latencia: al tener solo 38 millones de parametros, el modelo puede ejecutarse en tiempo real o casi real en hardware modesto, lo que lo hace adecuado para generar subtitulos preliminares en videos cortos.
+- Prototipado de pipelines ASR: sirve como modelo de referencia rapido para validar una arquitectura de transcripcion (preprocesado de audio, chunking de 30 segundos, postprocesado) antes de invertir en modelos mayores.
+- Despliegue en dispositivos de borde: su tamano reducido permite integracion en moviles, Raspberry Pi o navegadores mediante ONNX o transformers.js, aunque no se documentan conversiones oficiales.
+- Evaluacion comparativa de acentos: util como linea base en estudios sobre robustez de ASR frente a acentos no nativos, comparando su WER con el de whisper-tiny original sobre el mismo corpus.
+- Filtrado y busqueda de audio en archivos pequenos: transcripcion masiva de grabaciones de bajo valor critico donde el coste por hora de GPU es el factor dominante y se tolera un WER cercano al 9 %.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (`model-index`), no verificados (`verified: false`):
+Los unicos datos disponibles son los declarados por el autor en el model-index y en la tabla de resultados de entrenamiento. No estan verificados (`verified: false`) y no se aportan comparaciones con el modelo base ni con alternativas.
 
-| Metrica | Dataset | Split | Valor |
-|---|---|---|---|
-| WER | Korean English (`Korean_english`) | test | 9,2547 |
-| WER basic | Korean English | test | 9,2439 |
-| WER raw | Korean English | test | 9,7317 |
-| Loss (validacion) | Korean English | test | 0,1876 |
+| Metrica | Dataset / split | Valor |
+|---|---|---|
+| WER | Korean English, split test | 9,2547 |
+| WER basic | Korean English (evaluacion) | 9,2439 |
+| WER raw | Korean English (evaluacion) | 9,7317 |
+| Validation loss (paso 2000, epoca 2,03) | Korean English | 0,1876 |
+| Training loss (paso 2000, epoca 2,03) | Korean English | 0,0690 |
 
-Evolucion durante el entrenamiento:
-
-| Paso | Epoch | Training loss | Validation loss | WER | WER basic | WER raw |
-|---|---|---|---|---|---|---|
-| 1000 | 1,0173 | 0,1602 | 0,2020 | 9,1807 | 9,1707 | 9,6829 |
-| 2000 | 2,0346 | 0,0690 | 0,1876 | 9,2547 | 9,2439 | 9,7317 |
-
-Nota: el WER empeora ligeramente entre el paso 1000 y el 2000 pese a mejorar la loss de entrenamiento, lo que sugiere un inicio de sobreajuste. No se han publicado comparaciones con otros modelos en la informacion disponible.
+En el punto de control intermedio (paso 1000, epoca 1,02) el WER fue de 9,1807, ligeramente inferior al final, lo que sugiere un posible sobreajuste leve en la segunda epoca. No se han publicado resultados de benchmarks estandar (LibriSpeech, Common Voice, FLEURS) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 (unos 151 MB de pesos) y unos 75 MB en fp16; en la practica, cualquier GPU con 2 GB o mas es suficiente.
-- GPU recomendadas: no requiere GPU dedicada. Funciona correctamente en CPU. En GPU, cualquier tarjeta consumer (GTX 1050, RTX 2060, RTX 3060, RTX 4090) es mas que suficiente; en A100/H100 el cuello de botella sera el preprocesado de audio, no el modelo.
-- Cabe en cualquier GPU consumer, y tambien en placas integradas y dispositivos edge.
-- Opciones de despliegue: `transformers` con `pipeline("automatic-speech-recognition")`, servidores tipo TGI o vLLM no estan orientados a ASR secuencial de este tipo; `whisper.cpp` o `faster-whisper` requeririan conversion de pesos, que no se publica en el repositorio. Ollama no soporta arquitectura Whisper de forma nativa.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera inferencia en tiempo real o superior en CPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (38 M de parametros ocupan unos 150 MB de pesos) y en torno a 300-500 MB con buffers de activacion para segmentos de 30 segundos.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o incluso una GTX 1650 pueden ejecutar el modelo con holgura. En A100 o H100 el modelo esta infrautilizado.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, y tambien en CPU para transcripcion por lotes con latencia aceptable.
+- Opciones de despliegue: transformers (pipeline `automatic-speech-recognition`), vLLM no aplica de forma nativa a Whisper, llama.cpp no soporta Whisper, Ollama no soporta Whisper. Alternativas realistas: transformers, faster-whisper (si se convierte a CTranslate2), WhisperX y ONNX Runtime.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput alto en GPU y una latencia de decodificacion de decenas de milisegundos por segmento de 30 segundos, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto de audio | WER declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ayfilaS/whisper-tiny_to_korean_accent_21oct` | 37,8 M | 30 s | `en` (ajustado a acento coreano) | Apache 2.0 | WER 9,2547 en `Korean_english` (no verificado) |
-| `openai/whisper-tiny` | 37,8 M | 30 s | Multilingue (99 idiomas) | Apache 2.0 | Modelo base; sin ajuste de acento; WER no comparable en el mismo dataset |
-| `openai/whisper-base` | 74,4 M | 30 s | Multilingue | Apache 2.0 | Aproximadamente el doble de parametros, mayor precision general esperada |
-| `openai/whisper-small` | 244 M | 30 s | Multilingue | Apache 2.0 | Mayor coste de inferencia, mejor rendimiento en acentos y ruido |
+| ayfilaS/whisper-tiny_to_korean_accent_21oct | 37,8 M | 30 s | 9,25 (Korean English, no verificado) | Apache 2.0 | Hugging Face |
+| openai/whisper-tiny | 37,8 M | 30 s | no disponible en esta ficha (referencia del modelo base) | Apache 2.0 | Hugging Face, OpenAI |
+| openai/whisper-base | 74,4 M | 30 s | no disponible en esta ficha | Apache 2.0 | Hugging Face, OpenAI |
+| openai/whisper-small | 244 M | 30 s | no disponible en esta ficha | Apache 2.0 | Hugging Face, OpenAI |
 
-La comparacion cuantitativa de WER no es posible con los datos disponibles: el autor solo reporta resultados sobre `Korean_english`, un dataset privado o no documentado, por lo que no hay una linea base publica de `whisper-tiny` sobre el mismo conjunto.
+La comparacion cuantitativa con el modelo base no es posible con los datos aportados: el autor no reporta el WER de openai/whisper-tiny sobre el mismo split de Korean English, por lo que no se puede afirmar que el ajuste mejore al original. La unica ventaja estructural frente a whisper-base y whisper-small es el menor coste computacional, a cambio de una precision previsiblemente inferior en condiciones generales.
 
 ## Limitaciones y advertencias
 
-- La model card esta generada automaticamente y no documenta el dataset `Korean_english`: se desconoce su tamano, procedencia, composicion por acentos, calidad de las transcripciones y posibles sesgos de grabacion.
-- El unico resultado de WER (9,2547) esta marcado como no verificado y se calcula sobre un dataset no publico, por lo que no es reproducible ni comparable con la literatura.
-- El modelo solo declara ingles; aunque hereda el vocabulario multilingue de Whisper, el ajuste puede haber degradado el rendimiento en otros idiomas y no hay evaluacion al respecto.
-- Riesgo de alucinacion textual: los modelos Whisper pueden generar texto plausible en segmentos con silencio, ruido o habla no inteligible, especialmente en variantes pequenas.
-- El WER empeoro entre el paso 1000 y el 2000 mientras la loss de entrenamiento bajaba, lo que apunta a sobreajuste sobre un corpus probablemente pequeno (2000 pasos con batch 2).
-- Entrenamiento con solo ~2 epochs y batch de 2: la varianza del ajuste es alta y no se reportan multiples semillas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni documenta la procedencia del audio de entrenamiento, lo que traslada al usuario el riesgo legal sobre los datos.
-- La fecha de creacion declarada en el repositorio (2026-10-21) y las versiones de framework (Transformers 5.21.0.dev0, PyTorch 2.11.0) son inconsistentes con el estado publico actual del ecosistema, lo que sugiere metadatos poco fiables o un entorno de entrenamiento no estandar.
-- Sin `model description`, `intended uses` ni `training and evaluation data` completados: no hay guia del autor sobre el uso previsto.
-- No se publican pesos cuantizados ni conversiones a GGUF/whisper.cpp, lo que limita el despliegue en entornos sin PyTorch.
+- Model card generada automaticamente y sin completar: las secciones de descripcion, usos previstos, limitaciones y datos de entrenamiento dicen literalmente "More information needed".
+- El WER de 9,25 no esta verificado (`verified: false`) y procede de un dataset privado o no estandarizado (Korean English) cuya composicion se desconoce, lo que impide reproducir la evaluacion.
+- No se reporta el WER del modelo base sobre el mismo split, por lo que no hay evidencia de que el fine-tune mejore a openai/whisper-tiny.
+- El ligero empeoramiento del WER entre el paso 1000 (9,18) y el paso 2000 (9,25) sugiere sobreajuste; conviene evaluar puntos de control intermedios.
+- La model card declara unicamente el idioma `en`; no hay garantia de comportamiento correcto en coreano escrito ni en otros idiomas, a pesar del nombre del modelo.
+- Riesgo de alucinacion textual: como todos los modelos Whisper, puede generar transcripciones plausibles pero inexactas en audio ruidoso o silencioso.
+- Sesgos desconocidos: al no documentarse la procedencia del dataset Korean English, no se puede evaluar el sesgo de genero, edad, dialecto o dominio.
+- Licencia Apache 2.0 permisiva para uso comercial, heredada del modelo base, pero sin garantias del autor del fine-tune.
+- Traccion minima en la comunidad (21 descargas, 0 likes): no hay evidencia de uso en produccion ni de validacion independiente.
+- Sin conversiones oficiales a GGUF, ONNX o CTranslate2: el despliegue eficiente requiere trabajo adicional por parte del integrador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ayfilaS/whisper-tiny_to_korean_accent_21oct
+- Modelo en Hugging Face: https://huggingface.co/ayfilaS/whisper-tiny_to_korean_accent_21oct
 - Modelo base: https://huggingface.co/openai/whisper-tiny
-- Repositorio oficial de Whisper (OpenAI): https://github.com/openai/whisper
 - Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Repositorio oficial de OpenAI Whisper: https://github.com/openai/whisper
 - Documentacion de transformers para ASR: https://huggingface.co/docs/transformers/tasks/asr
-- No se han encontrado en la busqueda web enlaces relevantes al modelo, al dataset `Korean_english` ni al autor; los resultados devueltos corresponden a partes meteorologicos y no guardan relacion.
+- faster-whisper (CTranslate2): https://github.com/SYSTRAN/faster-whisper
+- WhisperX: https://github.com/m-bain/whisperX

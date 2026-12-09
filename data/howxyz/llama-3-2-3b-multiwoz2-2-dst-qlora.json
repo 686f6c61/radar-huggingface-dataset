@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "howxyz/Llama-3.2-3B-MultiWOZ2.2-DST-QLoRA",
+  "slug": "howxyz-llama-3-2-3b-multiwoz2-2-dst-qlora",
+  "author": "howxyz",
+  "url": "https://huggingface.co/howxyz/Llama-3.2-3B-MultiWOZ2.2-DST-QLoRA",
+  "created_at": "2026-12-09T12:39:50.000Z",
+  "updated_at": "2026-12-09T12:39:56.000Z",
+  "license": "llama3.2",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "dialogue-state-tracking",
+    "multiwoz",
+    "qlora",
+    "lora",
+    "en",
+    "dataset:pfb30/multi_woz_v22",
+    "base_model:meta-llama/Llama-3.2-3B-Instruct",
+    "base_model:adapter:meta-llama/Llama-3.2-3B-Instruct",
+    "license:llama3.2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 97307544,
+  "storage_human": "97 MB",
+  "context_length": null,
+  "base_model": "meta-llama/Llama-3.2-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

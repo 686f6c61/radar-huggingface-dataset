@@ -2,81 +2,90 @@
 
 ## Resumen
 
-El modelo `Lanni-ni/dynamic_alibi_2_4_256_inverse_babylm_100m_seed44_epoch2` es un modelo de generación de texto de pequeña escala, con 27.447.040 parámetros, publicado en Hugging Face por el usuario Lanni-ni. Forma parte de una serie de experimentos con la familia BabyLM, en los que se explora el mecanismo de atención con sesgo posicional ALiBi dinámico. El nombre del repositorio indica que se trata de una variante con configuración `2_4_256` (probablemente relacionada con el número de cabezas, capas o dimensiones), con una función de inversión en el sesgo, semilla 44 y entrenada durante 2 épocas.
+El modelo `dynamic_alibi_2_4_256_inverse_babylm_100m_seed44_epoch2`, publicado por el usuario Lanni-ni en Hugging Face, es un modelo de generacion de texto de pequeno tamano (27.447.040 parametros reales segun los pesos en safetensors) construido sobre la libreria `transformers` y con codigo personalizado (`custom_code`). El nombre del identificador revela su proposito experimental: emplea una variante de atencion denominada `dynamic_alibi`, con una configuracion de cabeceras y dimensiones expresada como `2_4_256`, y ha sido entrenado sobre el corpus BabyLM en su variante "inverse" (probablemente un remuestreo o curriculum invertido del dataset), con 100M de parametros nominales, semilla 44 y 2 epocas de entrenamiento.
 
-El modelo se distribuye en formato safetensors y está integrado con la librería Transformers, aunque la model card es genérica y no incluye información sobre el proceso de entrenamiento, los datos utilizados ni el rendimiento. Su relevancia actual radica en el interés investigador por mecanismos de atención posicionales alternativos en modelos pequeños, pero no existe documentación pública suficiente para considerarlo listo para producción.
+Se trata, por tanto, de un artefacto de investigacion orientado a estudiar variantes de sesgo posicional (ALiBi dinamico) en regimenes de datos limitados, en la linea de los desafios BabyLM sobre aprendizaje del lenguaje con presupuestos computacionales reducidos. No es un modelo de proposito general: la model card es la plantilla autogenerada de Hugging Face, sin informacion sobre datos, licencia, idiomas ni evaluacion, y el repositorio apenas supera los 26 descargas.
+
+Su relevancia actual es acotada y de caracter metodologico: sirve como punto de comparacion reproducible (semilla fija, epocas fijas) para quien investigue alternativas a la atencion estandar en modelos pequenos, o como base para experimentos de destilacion y ablacion. No debe confundirse con un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente transformer con ALiBi dinámico) |
-| Parametros totales | 27.447.040 |
+| Arquitectura | Transformer con atencion `dynamic_alibi` (codigo personalizado, `custom_code`) |
+| Parametros totales | 27.447.040 (dato real de safetensors); 100M nominales segun el identificador |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (el identificador sugiere 256, sin confirmar) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Libreria | transformers (requiere `trust_remote_code`) |
+| Tamano del repositorio | 0,1 GB |
+| Fecha de creacion / actualizacion | 2026-09-05 / 2026-09-24 |
+| Descargas / likes | 26 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no está documentada en la model card. El nombre del repositorio sugiere un modelo basado en el mecanismo ALiBi (Attention with Linear Biases) dinámico, en lugar del ALiBi estático original. La referencia a "inverse" podría indicar una variante que invierte la dirección del sesgo posicional. El tamaño de 27 millones de parámetros es típico de un modelo BabyLM de 100M, aunque el conteo real es menor. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si se aplicaron técnicas como RLHF o DPO. Tampoco hay datos sobre hiperparámetros, régimen de precisión ni infraestructura de cómputo.
+La arquitectura es un transformer decoder-only de pequena escala con una modificacion en el mecanismo de sesgo posicional: en lugar de ALiBi estatico, el modelo emplea `dynamic_alibi`, presumiblemente una variante en la que las pendientes o el sesgo se calculan dinamicamente en funcion de la longitud de secuencia o de la cabeza de atencion. El identificador `2_4_256` sugiere 2 capas o 2 cabezas, 4 grupos o capas intermedias y una dimension de modelo o contexto de 256, pero esta interpretacion no esta confirmada por documentacion alguna. El tag `custom_code` implica que la implementacion de la atencion no es la estandar de `transformers` y que debe cargarse con `trust_remote_code=True`.
+
+En cuanto al entrenamiento, el nombre indica el corpus BabyLM (dataset de ~100M palabras disenado para entrenamiento lingueisticamente plausible) en una variante "inverse", 100M de parametros nominales, semilla 44 y 2 epocas. No se especifican tokens totales, composicion del dataset, uso de RLHF/DPO ni hiperparametros de optimizacion; la model card no aporta ningun detalle. No hay evidencia de innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto: el modelo es un modelo de lenguaje autoregresivo, por lo que puede generar texto condicionado a un prompt, aunque su calidad no está evaluada.
-- Razonamiento: no hay evidencia publicada de capacidades de razonamiento específicas.
-- Código: no hay información sobre soporte de generación de código.
-- Matemáticas: no hay información.
-- Tool calling / function calling: no hay información.
-- Agentes y multi-step reasoning: no hay información.
-- Multilingüe: no hay información sobre idiomas soportados.
-- Capacidades especiales: no hay información sobre visión, audio o modo de pensamiento.
+- Generacion de texto autoregresiva basica, condicionada a la implementacion de `dynamic_alibi`.
+- Modelado de lenguaje a nivel de caracteres o subpalabras de corto alcance, segun el tokenizador no documentado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles; el entrenamiento sobre BabyLM sugiere predominio del ingles.
+- No se documenta modo de razonamiento extendido, vision ni audio.
+- Requiere carga con codigo remoto (`trust_remote_code=True`), lo que anade una dependencia de confianza sobre el autor.
 
 ## Casos de uso
 
-- Experimentación académica: el modelo puede utilizarse en entornos de investigación para estudiar el comportamiento de mecanismos de atención con sesgo posicional dinámico, comparando variantes como la "inverse" frente a la estándar dentro de la serie BabyLM.
-- Prototipado rápido de pipelines de NLP: gracias a su tamaño reducido, permite probar flujos de preprocesado y generación con Transformers en máquinas locales sin requisitos de hardware elevados.
-- Educación y docencia: sirve como ejemplo práctico de un modelo de lenguaje pequeño con una arquitectura de atención alternativa, útil para explicar conceptos como ALiBi en cursos de aprendizaje profundo.
-- Benchmarking de eficiencia: puede usarse para medir el coste computacional de modelos con atención basada en sesgos posicionales frente a modelos con posiciones aprendidas, siempre que se definan métricas propias.
-- Reproducción de experimentos: al estar disponible la semilla (seed44) y la época (epoch2), facilita la replicación de resultados dentro de un estudio de investigación.
-- Integración en pipelines de pruebas unitarias: dado su pequeño tamaño, puede incorporarse en tests automatizados que verifiquen la carga de safetensors y la generación básica de texto en un entorno de CI/CD.
+- Investigacion sobre sesgos posicionales: comparar `dynamic_alibi` frente a ALiBi estatico y atencion absoluta en tareas de modelado de lenguaje con presupuesto de datos fijo, usando la semilla 44 como referencia reproducible.
+- Ablacion controlada en laboratorio: servir como checkpoint base para estudiar el efecto de 2 epocas frente a 1 o 4 en corpus BabyLM "inverse".
+- Reproducibilidad de experimentos: al fijar semilla y epocas en el identificador, permite replicar resultados de un pipeline de entrenamiento concreto y verificar la estabilidad del entrenamiento.
+- Docencia y formacion: ejemplo minimo (27M parametros, 0,1 GB) para ilustrar como se implementa y carga una atencion personalizada en `transformers`.
+- Pruebas de infraestructura: modelo de juguete para validar pipelines de evaluacion, servidores de inferencia o integracion continua antes de escalar a modelos mayores.
+- Analisis de eficiencia: medir el coste computacional y la memoria de `dynamic_alibi` frente a alternativas en secuencias cortas, dado su tamano reducido.
+- Base para fine-tuning experimental: punto de partida para tareas de clasificacion o generacion acotadas tras un ajuste supervisado, siempre que se valide la calidad previamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación como MMLU, HumanEval, GSM8K ni ningún otro benchmark. Tampoco se han encontrado resultados externos en la búsqueda web.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 27,4 millones de parámetros, el modelo ocupa aproximadamente 55 MB en fp16 y 110 MB en fp32, por lo que cabe en cualquier GPU con al menos 1 GB de VRAM.
-- GPU recomendadas: cualquier GPU moderna, desde una NVIDIA GTX 1650 hasta una RTX 4090 o A100. No se requiere hardware de gama alta.
-- Compatibilidad con GPU de consumo: sí, el modelo puede ejecutarse en GPUs de consumo como RTX 3060, RTX 4060 o incluso en CPU.
-- Opciones de despliegue: al ser un modelo de Transformers estándar, puede cargarse con `AutoModelForCausalLM` y servirse con vLLM, TGI o llama.cpp si se convierte a GGUF. También es compatible con Ollama mediante conversión previa.
-- Latencia y throughput: no disponible, aunque por su tamaño la latencia será muy baja en cualquier hardware moderno.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (27,4M parametros ocupan ~110 MB); en fp16 o bf16, ~55 MB, mas el overhead del runtime.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; no requiere A100 ni H100.
+- Cabe holgadamente en GPU consumer e integradas; tambien en CPU con latencia aceptable para secuencias cortas.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; vLLM, llama.cpp, Ollama y TGI no estan garantizados porque el modelo usa codigo personalizado y no publica pesos GGUF.
+- Latencia y throughput: no disponibles; por tamano, se espera inferencia en milisegundos por token en GPU y decenas de milisegundos en CPU, sin datos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Lanni-ni/dynamic_alibi_2_4_256_inverse_babylm_100m_seed44_epoch2 | 27,4M | no disponible | no disponible | Hugging Face |
-| Lanni-ni/dynamic_alibi_2_4_256_babylm_100m_epoch4 | no disponible | no disponible | no disponible | Hugging Face |
-| Lanni-ni/dynamic_alibi_2_4_256_babylm_100m_inverse_epoch1 | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| dynamic_alibi_2_4_256_inverse_babylm_100m_seed44_epoch2 | 27,4M reales (100M nominales) | no disponible | no disponible | Hugging Face, 26 descargas | Codigo personalizado, experimental |
+| Modelos BabyLM tipicos (p. ej. variantes GPT-2 pequenas) | 10M-100M | 128-512 | habitualmente abierta | Hugging Face | Requieren validacion caso a caso |
+| GPT-2 small | 124M | 1024 | MIT | Amplia | Referencia estandar, sin codigo remoto |
 
-Los tres modelos pertenecen a la misma serie del autor y comparten la configuración `dynamic_alibi_2_4_256`, diferenciándose en la variante (inverse o estándar) y en la época de entrenamiento. No se dispone de datos de rendimiento comparables.
+La comparacion cuantitativa de rendimiento no esta disponible porque el modelo no publica evaluacion. Los modelos BabyLM comparables varian en licencia y arquitectura; debe consultarse cada model card antes de usarlos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado, pero al ser un modelo entrenado sin información sobre el dataset, es posible que herede sesgos de los datos utilizados.
-- Riesgo de alucinación: al ser un modelo pequeño y sin evaluación publicada, la probabilidad de generar contenido factualmente incorrecto es alta.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están especificados, lo que impide conocer su ámbito de uso fiable.
-- Restricciones de licencia: la licencia no está indicada, por lo que no se puede garantizar el uso comercial ni la redistribución.
-- Falta de documentación: la model card es un placeholder generado automáticamente, sin información sobre arquitectura, entrenamiento ni evaluación, lo que dificulta su uso en entornos de producción.
-- Incompatibilidad potencial: al tratarse de un modelo con `custom_code` en los tags, la carga mediante Transformers puede requerir código personalizado que no está documentado en la model card.
+- Model card autogenerada sin informacion sobre sesgos, datos ni evaluacion; no hay garantia de calidad.
+- Riesgo elevado de alucinacion y de texto incoherente por el reducido tamano (27M parametros) y el entrenamiento limitado a 2 epocas.
+- Contexto e idiomas no documentados; el uso en castellano no esta respaldado por evidencia.
+- Licencia no disponible: no puede asumirse uso comercial; contactar con el autor antes de cualquier despliegue.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; auditar la implementacion antes de usarla.
+- Sin soporte documentado de tool calling, agentes ni cuantizacion GGUF; no apto para produccion.
+- El identificador sugiere configuracion (2_4_256) no confirmada; verificar `config.json` antes de asumir dimensiones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lanni-ni/dynamic_alibi_2_4_256_inverse_babylm_100m_seed44_epoch2
-- Modelo relacionado (epoch4): https://huggingface.co/Lanni-ni/dynamic_alibi_2_4_256_babylm_100m_epoch4
-- Modelo relacionado (inverse epoch1): https://huggingface.co/Lanni-ni/dynamic_alibi_2_4_256_babylm_100m_inverse_epoch1
-- Referencia a ALiBi (paper arxiv:1910.09700): https://arxiv.org/abs/1910.09700
+- Paper de ALiBi (referenciado en los tags): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML (referenciada en la model card): https://mlco2.github.io/impact
+- Paper de Lacoste et al. (2019) citado en la model card: https://arxiv.org/abs/1910.09700

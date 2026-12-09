@@ -2,96 +2,91 @@
 
 ## Resumen
 
-J3PA-Large es un codificador de nubes de puntos LiDAR desarrollado por Zenseact, la empresa sueca de software para conduccion autonoma. Forma parte de la familia J3PA (J3PA-Tiny, J3PA-Small, J3PA-Large y J3PA-1B), un conjunto de modelos entrenados con aprendizaje autosupervisado para extraer caracteristicas generales punto a punto de escaneos LiDAR, orientadas a tareas posteriores como segmentacion semantica, segmentacion panoptica y deteccion de objetos 3D.
+J3PA-Large es un codificador auto-supervisado de nubes de puntos LiDAR desarrollado por Zenseact, la empresa sueca de software para conducción autónoma. Forma parte de la familia J3PA, que incluye modelos de 9,8 M, 42,4 M, 134,6 M y 1,01 B de parámetros. J3PA-Large, con 134.623.453 parámetros, se obtiene por destilación del modelo J3PA-1B y genera características genéricas por punto para tareas posteriores como segmentación semántica, segmentación panóptica y detección de objetos 3D.
 
-Con 134,6 millones de parametros, J3PA-Large se obtiene por destilacion del modelo mayor J3PA-1B (1,01B parametros) y hereda una caracteristica poco habitual: acepta el tamano de voxel como entrada, de modo que un unico conjunto de pesos sirve para voxeles entre 4 y 20 cm. Esta flexibilidad permite ajustar el compromiso entre rendimiento y velocidad de inferencia sin reentrenar ni cambiar de modelo.
+El modelo resuelve el problema de obtener representaciones 3D de propósito general a partir de escaneos LiDAR sin necesidad de anotaciones, de modo que un mismo codificador puede congelarse o ajustarse finamente para múltiples tareas downstream. Su aportación diferencial es que acepta el tamaño de vóxel como entrada, por lo que un único modelo cubre vóxeles de 4 a 20 cm; los vóxeles mayores aumentan el rendimiento con una pérdida menor en las tareas posteriores.
 
-El modelo se distribuye bajo licencia Apache 2.0 a traves de Hugging Face con la libreria transformers, emplea codigo personalizado (kernels de GPU propios) y esta pensado para usarse congelado o afinado. Su relevancia radica en ofrecer representaciones 3D de proposito general para el sector de la conduccion autonoma, un ambito donde los datos etiquetados son escasos y costosos.
+Es relevante ahora porque propone un enfoque predictivo para el aprendizaje auto-supervisado en nubes de puntos, con código y kernels GPU personalizados incluidos en el repositorio, y porque ofrece una alternativa de tamaño medio (134 M) que se ejecuta tanto en GPU como en CPU, lo que facilita su evaluación e integración en pipelines de percepción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de nubes de puntos LiDAR por voxelizacion jerarquica en cinco etapas (familia J3PA, aprendizaje autosupervisado) |
-| Parametros totales | 134.623.453 (134,6M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa nubes de puntos de tamano variable, sin ventana de tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (modelo de vision 3D, sin capacidades linguisticas) |
+| Arquitectura | Codificador de nubes de puntos LiDAR con voxelizacion en cinco etapas y atencion sobre grupos definidos por curvas de llenado de espacio |
+| Parametros totales | 134.623.453 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa una nube de puntos completa por muestra, sin ventana de tokens) |
+| Tipos de cuantizacion | no disponible (la model card solo menciona bfloat16 en GPU y float32 en CPU) |
+| Idiomas soportados | no aplica (modelo de vision 3D, no linguistico) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 0,5 GB |
-| Modelo base | Zenseact/j3pa-1b (destilacion) |
-| Entrada | Tensor float32 CUDA de forma (N, 5): age, x, y, z, intensity |
-| Salida | Caracteristicas por punto (2112 canales por defecto) o por voxel |
-| Tamano de voxel | Configurable entre 4 y 20 cm (0,05 m por defecto) |
 
 ## Arquitectura y entrenamiento
 
-J3PA es un codificador que voxeliza la nube de puntos y la procesa en cinco etapas jerarquicas; los voxeles de la etapa s son 2^s veces el tamano de voxel base. La atencion se organiza mediante curvas de relleno del espacio (space-filling curves), un mecanismo descrito en el articulo asociado. La salida por defecto concatena las caracteristicas de las cinco etapas, de la mas profunda a la mas superficial, con 1024 + 512 + 256 + 192 + 128 = 2112 canales por punto, que es la configuracion empleada en la evaluacion con linear probing del paper.
+J3PA-Large es un codificador que voxeliza la nube de puntos y la procesa en cinco etapas, donde los vóxeles de la etapa s tienen 2^s veces el tamaño de vóxel base. La salida por punto concatena las características de las cinco etapas, de la más profunda a la más fina: 1024 + 512 + 256 + 192 + 128 = 2112 canales, que es la configuración empleada en la evaluación de linear probing. El modelo usa atención sobre grupos construidos mediante curvas de llenado de espacio (space-filling curves); en modo entrenamiento se aleatoriza el orden de dichas curvas, tal como se hizo en el preentrenamiento.
 
-El entrenamiento es autosupervisado, con un enfoque predictivo sobre nubes de puntos 3D segun el titulo del articulo (arXiv:2611.35165). J3PA-Large no se entrena desde cero: se destila a partir de J3PA-1B. La innovacion clave es la incorporacion del tamano de voxel como entrada, lo que permite que un mismo modelo sirva para resoluciones de 4 a 20 cm; los voxeles mas grandes aumentan el throughput con solo una perdida menor de rendimiento en tareas posteriores. En modo de entrenamiento, el modelo aleatoriza el orden de las curvas de relleno del espacio para formar los grupos de atencion, tal como en el preentrenamiento.
+El entrenamiento es auto-supervisado con un enfoque predictivo, según el título del artículo asociado. J3PA-Large se destila a partir de J3PA-1B (1,01 B de parámetros), y los modelos destilados incorporan el tamaño de vóxel como entrada, lo que permite cubrir vóxeles de 4 a 20 cm con un solo modelo. El repositorio incluye código personalizado, con kernels Triton para GPU, por lo que la carga requiere `trust_remote_code=True`. La entrada es un tensor float32 de forma (N, 5) con columnas age, x, y, z e intensity, y el modelo puede procesar lotes de nubes de puntos con tamaños de vóxel distintos por nube.
 
 ## Capacidades
 
-- Extraccion de caracteristicas por punto de nubes de puntos LiDAR, en el orden de entrada original.
-- Extraccion de caracteristicas por voxel, mas economica para tareas densas.
-- Seleccion de etapas de salida mediante indices (por ejemplo, `point_features(0)` para la etapa mas fina de 128 canales).
-- Procesamiento por lotes: acepta listas de nubes y permite separar las caracteristicas por nube.
-- Tamano de voxel configurable por nube individual (escalar o tensor con un valor por nube).
-- Uso congelado (linear probing) o con afinado completo como cualquier modulo de PyTorch.
-- Soporte de multiples barridos temporales mediante el canal `age` (segundos desde el barrido mas reciente).
-- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues: es un modelo puramente de representacion 3D.
+- Extraccion de caracteristicas por punto para nubes de puntos LiDAR, con 2112 canales por defecto y seleccion configurable de etapas.
+- Extraccion de caracteristicas por voxel de la primera etapa, mas economica para tareas densas.
+- Soporte de multiples etapas con salidas auxiliares: `features[s]`, `positions[s]`, `batch_indices[s]` y `up_indices[s]`.
+- Procesamiento por lotes de varias nubes de puntos, con separacion posterior de caracteristicas por nube.
+- Parametro de tamano de vóxel configurable, como flotante unico o como tensor con un valor por nube, en el rango de 4 a 20 cm.
+- Uso en modo congelado (linear probing) o con ajuste fino como cualquier modulo de PyTorch.
+- Ejecucion en GPU en bfloat16 con kernels Triton y en CPU en float32 sin Triton.
+- No dispone de generacion de texto, tool calling, agentes ni capacidades linguisticas: es un modelo de representacion 3D.
 
 ## Casos de uso
 
-- Segmentacion semantica de escenas LiDAR: congelar el codificador y entrenar una cabeza ligera sobre las caracteristicas por punto (2112 canales) para clasificar cada punto (vehiculo, peaton, via, vegetacion), aprovechando que el modelo ya aporta representaciones generales.
-- Deteccion de objetos 3D en conduccion autonoma: usar `voxel_features` como entrada a un detector 3D, ya que las caracteristicas por voxel resultan mas economicas para tareas densas y conservan la geometria de la escena.
-- Segmentacion panoptica: combinar las caracteristicas de varias etapas (`point_features([0, -1])`) para tareas que requieren tanto detalle fino como contexto global.
-- Preetiquetado y anotacion asistida: generar caracteristicas o predicciones preliminares para acelerar el etiquetado manual de nuevos conjuntos de datos LiDAR, un cuello de botella habitual en el sector.
-- Despliegue con restricciones de latencia: ajustar el tamano de voxel a 10 o 20 cm para aumentar el throughput en vehiculo o en servidores con GPU limitada, aceptando una perdida menor de precision.
-- Fusion multi-barrido: apilar varios barridos con su `age` para mejorar la densidad de la nube y alimentar tareas de percepcion en condiciones de baja visibilidad.
-- Investigacion en representaciones 3D: servir de baseline reproducible (licencia Apache 2.0) para comparar metodos autosupervisados sobre nuScenes y otros conjuntos LiDAR.
+- Segmentacion semantica de escenas LiDAR: se congelan las caracteristicas por punto del modelo y se entrena una cabeza ligera de clasificacion por punto, aprovechando los 2112 canales concatenados de las cinco etapas.
+- Deteccion de objetos 3D en vehiculos autonomos: las caracteristicas por vóxel de la primera etapa sirven como entrada a detectores 3D existentes, reduciendo el coste de entrenar un backbone desde cero.
+- Segmentacion panóptica de nubes de puntos: el uso de caracteristicas por vóxel resulta mas barato para tareas densas y permite separar instancias y clases en un mismo pipeline.
+- Preprocesado en produccion con requisitos de latencia: al aceptar vóxeles de hasta 20 cm, se puede aumentar el throughput con una perdida menor de rendimiento en la tarea posterior, ajustando el vóxel según la carga del sistema.
+- Fusión multi-sweep: la columna age permite concatenar varios barridos en una sola nube, de modo que el modelo aprovecha informacion temporal sin cambiar de arquitectura.
+- Prototipado y validacion en CPU: con unos 3,7 s por escaneo de nuScenes en 8 núcleos de un Intel Xeon Platinum 8268, permite evaluar caracteristicas en entornos sin GPU antes de desplegar en hardware acelerado.
+- Ajuste fino para dominios especificos de sensor: al entrenarse como modulo PyTorch estandar, se puede adaptar a LiDARs con distinta calibracion o intensidad (multiplicando las intensidades 0-1 por 255).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo (arXiv:2611.35165) para los detalles de evaluacion, pero no incluye cifras numericas de MMLU, HumanEval, GSM8K ni de tareas de segmentacion o deteccion en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta datos de latencia: aproximadamente 60 ms por escaneo de nuScenes en una A100 y unos 3,7 s en CPU con 8 núcleos de un Intel Xeon Platinum 8268, con caracteristicas que coinciden con las de la GPU hasta precision bfloat16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 0,5 GB en safetensors; con 134,6M parametros en fp32 la inferencia requiere aproximadamente 0,6 GB solo para pesos, mas memoria para activaciones que depende del numero de puntos por nube.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; el modelo ejecuta kernels personalizados de GPU incluidos en el repositorio y requiere `trust_remote_code=True`.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y superiores, dado el reducido tamano del modelo.
-- Opciones de despliegue: al ser un modelo de vision 3D con codigo personalizado, no es compatible con llama.cpp, Ollama, vLLM ni TGI; el despliegue se realiza mediante transformers con PyTorch y CUDA.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la model card indica cualitativamente que los voxeles mayores (hasta 20 cm) aumentan el throughput con una perdida menor de rendimiento.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 134,6 M de parametros, los pesos en bfloat16 ocupan aproximadamente 0,27 GB, a lo que hay que sumar activaciones y buffers de voxelizacion.
+- GPU recomendadas: A100 (60 ms por escaneo de nuScenes segun la model card); se espera funcionamiento en GPUs NVIDIA compatibles con Triton, aunque no se detallan otros modelos.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano de los pesos, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; el codigo y los kernels Triton se incluyen en el repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia: 60 ms por escaneo en A100 y 3,7 s en CPU (8 núcleos de Intel Xeon Platinum 8268). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| J3PA-Large | 134,6M | Nubes LiDAR, voxel 4-20 cm | Apache 2.0 | Hugging Face |
-| J3PA-1B | 1,01B | Nubes LiDAR, voxel configurable | Apache 2.0 | Hugging Face |
-| J3PA-Small | 42,4M | Nubes LiDAR, voxel configurable | Apache 2.0 | Hugging Face |
-| J3PA-Tiny | 9,8M | Nubes LiDAR, voxel configurable | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| J3PA-Large | 134,6 M | no aplica | no disponible | Apache 2.0 | Hugging Face |
+| J3PA-Tiny | 9,8 M | no aplica | no disponible | no disponible | Hugging Face |
+| J3PA-Small | 42,4 M | no aplica | no disponible | no disponible | Hugging Face |
+| J3PA-1B | 1,01 B | no aplica | no disponible | no disponible | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de rendimiento comparativo con codificadores LiDAR de otros autores (por ejemplo, arquitecturas tipo PointNet, PointPillars o VoxelNet), por lo que la comparativa se limita a la propia familia J3PA.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de J3PA-Large con alternativas de otros autores; la comparativa se limita a los modelos de la propia familia.
 
 ## Limitaciones y advertencias
 
-- Modelo especifico de vision 3D: no genera texto ni mantiene conversaciones; no debe evaluarse con metricas de lenguaje.
-- Requiere `trust_remote_code=True` y ejecucion en CUDA: los kernels personalizados del repositorio limitan el despliegue a entornos PyTorch con GPU NVIDIA.
-- Dependencia del formato de entrada: espera columnas exactas (age, x, y, z, intensity) con intensidad en rango 0-255; un preprocesado incorrecto degrada las caracteristicas.
-- Rendimiento dependiente del tamano de voxel: los voxeles mas grandes reducen la precision en tareas posteriores, por lo que conviene validar el compromiso en el dominio concreto.
-- Riesgo de sesgo en los datos de entrenamiento: al ser un modelo entrenado para conduccion autonoma, las representaciones pueden estar sesgadas hacia las condiciones, sensores y geografias de los conjuntos empleados (por ejemplo, nuScenes).
-- Sin datos publicados de benchmarks en esta ficha: la evaluacion cuantitativa debe consultarse en el articulo antes de adoptarlo en produccion.
-- Licencia Apache 2.0 permisiva para uso comercial, pero conviene revisar las condiciones de los conjuntos de datos de preentrenamiento si se redistribuye el modelo.
-- Sin soporte declarado de cuantizacion: no hay informacion sobre pesos en GGUF u otros formatos de baja precision.
+- Modelo especializado en nubes de puntos LiDAR: no procesa texto, imagenes ni audio, y no ofrece generacion ni razonamiento linguistico.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene revisarlo antes de usarlo en produccion.
+- La entrada debe respetar el formato exacto: tensor float32 de forma (N, 5) con age, x, y, z e intensity, con intensidades en rango 0-255.
+- El rendimiento depende del tamano de vóxel elegido: vóxeles mayores aumentan el throughput con una perdida menor, pero no cuantificada en la informacion disponible, en las tareas posteriores.
+- No se detallan sesgos conocidos ni tasas de alucinacion, conceptos que no aplican directamente a un codificador de representaciones.
+- No se especifican limitaciones por idioma ni por region geografica; el modelo se entrena sobre datos de conduccion y su generalizacion a otros dominios no esta documentada.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento.
+- Los datos de benchmarks downstream no estan publicados en la informacion disponible, por lo que no se puede verificar su rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Zenseact/j3pa-large
-- Articulo (arXiv): https://arxiv.org/abs/2611.35165
-- Codigo: https://github.com/PaulineNasslander/J3PA
-- J3PA-Tiny: https://huggingface.co/Zenseact/j3pa-tiny
-- J3PA-Small: https://huggingface.co/Zenseact/j3pa-small
-- J3PA-1B: https://huggingface.co/Zenseact/j3pa-1b
+- [Hugging Face: Zenseact/j3pa-large](https://huggingface.co/Zenseact/j3pa-large)
+- [Paper (arXiv:2611.35165)](https://arxiv.org/abs/2611.35165)
+- [Codigo en GitHub](https://github.com/PaulineNasslander/J3PA)
+- [J3PA-Tiny](https://huggingface.co/Zenseact/j3pa-tiny)
+- [J3PA-Small](https://huggingface.co/Zenseact/j3pa-small)
+- [J3PA-1B](https://huggingface.co/Zenseact/j3pa-1b)

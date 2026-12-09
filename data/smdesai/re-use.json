@@ -5,7 +5,7 @@
   "author": "smdesai",
   "url": "https://huggingface.co/smdesai/re-use",
   "created_at": "2026-12-08T20:32:32.000Z",
-  "updated_at": "2026-12-08T20:32:39.000Z",
+  "updated_at": "2026-12-08T20:35:13.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 107,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

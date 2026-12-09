@@ -2,103 +2,107 @@
 
 ## Resumen
 
-PLaMo 3 Translate 31B MLX-4bit es la variante cuantizada a 4 bits para MLX del modelo de traducción especializado PLaMo 3 Translate 31B, desarrollado por Preferred Networks (PFN). El modelo base se construye sobre PLaMo 3 NICT, un modelo preentrenado fruto de la investigación conjunta entre PFN y el National Institute of Information and Communications Technology (NICT), y se entrena posteriormente con decenas de miles de millones de tokens de datos orientados a traducción. Esta versión MLX-4bit está pensada para ejecución eficiente en hardware Apple Silicon mediante la librería MLX y mlx-lm.
+PLaMo 3 Translate 31B MLX-4bit es la variante cuantizada a 4 bits para MLX del modelo de traducción especializado PLaMo 3 Translate 31B, desarrollado por Preferred Networks (PFN). El modelo base se construye sobre PLaMo 3 NICT, un modelo preentrenado fruto de la investigación conjunta entre PFN y el National Institute of Information and Communications Technology (NICT) de Japón, y se ha entrenado adicionalmente con decenas de miles de millones de tokens de datos orientados a traducción.
 
-El modelo cubre traducción entre 53 idiomas, con especial énfasis en la calidad japonés-inglés y en la traducción multilingüe. Además de la traducción directa, admite contexto circundante y glosarios, y permite seleccionar entre estilo llano y estilo cortés para la salida en japonés. La longitud máxima durante el entrenamiento fue de 32.768 tokens combinando entrada y salida.
+El modelo cubre traducción entre 53 idiomas, admite contexto circundante y glosarios, y permite elegir entre estilo llano y estilo cortés para la salida en japonés. La longitud máxima durante el entrenamiento fue de 32.768 tokens sumando entrada y salida, lo que permite traducir pasajes largos en una sola pasada siempre que el conjunto quede dentro de ese límite.
 
-La relevancia de esta ficha radica en que ofrece una alternativa de despliegue local en equipos Apple para un modelo de traducción de gama alta, con un tamaño de repositorio de 18,7 GB y alrededor de 5.427 millones de parámetros almacenados en safetensors. La licencia PLaMo Community permite uso personal, académico y no comercial sin registro previo, mientras que el uso comercial queda sujeto a condiciones adicionales.
+Esta variante MLX-4bit está pensada para ejecución en hardware Apple Silicon mediante la librería MLX y mlx-lm. Es importante subrayar que el modelo está dedicado exclusivamente a traducción: no ha recibido ajuste de instrucciones para diálogo ni para otras tareas, y cualquier texto de entrada se trata como material a traducir, incluso si contiene instrucciones. La licencia es la PLaMo Community License, con uso personal, académico y no comercial gratuito sin registro previo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer especializado en traducción, derivado de PLaMo 3 NICT (detalles de capas no disponibles) |
-| Parametros totales | 5.427.713.024 (según safetensors del repositorio MLX-4bit); el modelo base se denomina 31B |
+| Arquitectura | Transformer (detalles no disponibles en la informacion proporcionada) |
+| Parametros totales | 5.427.713.024 (dato real de safetensors); la nomenclatura comercial indica 31B, discrepancia no aclarada en la model card |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens combinando entrada y salida (máximo durante entrenamiento) |
-| Tipos de cuantizacion | 4 bits para MLX; el modelo base dispone de BF16, FP8, W4A16, W4AFP8, NVFP4 y GGUF en repositorios separados |
-| Idiomas soportados | 53 idiomas: ar, az, be, bg, bn, ca, ceb, de, en, es, et, eu, fa, fr, gu, he, hi, hr, hu, hy, id, it, ja, jv, ka, kk, km, ko, lt, lv, ml, mr, ms, my, ne, nl, pa, pl, ru, si, sk, sl, sr, sw, ta, te, th, tl, ur, uz, vi, zh |
-| Licencia | plamo-community-license (other) |
-| Formato de pesos | safetensors con código personalizado (custom_code), librería mlx |
+| Longitud de contexto | 32.768 tokens (maximo de entrenamiento, entrada y salida combinadas) |
+| Tipos de cuantizacion | 4 bits (MLX); el modelo base ofrece BF16, FP8, W4A16, W4AFP8, NVFP4, GGUF y MLX-4bit |
+| Idiomas soportados | 53 idiomas (ar, az, be, bg, bn, ca, ceb, de, en, es, et, eu, fa, fr, gu, he, hi, hr, hu, hy, id, it, ja, jv, ka, kk, km, ko, lt, lv, ml, mr, ms, my, ne, nl, pa, pl, ru, si, sk, sl, sr, sw, ta, te, th, tl, ur, uz, vi, zh) |
+| Licencia | plamo-community-license |
+| Formato de pesos | safetensors (MLX), libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base PLaMo 3 Translate 31B es un LLM especializado en traducción construido sobre PLaMo 3 NICT, un modelo preentrenado desarrollado mediante investigación conjunta entre PFN y NICT. Sobre esa base, PFN realizó un entrenamiento adicional con decenas de miles de millones de tokens de datos centrados en traducción. La model card no detalla el número exacto de capas, dimensión oculta ni configuración de atención del transformer; tampoco especifica si se emplearon técnicas de RLHF o DPO. La información disponible tampoco confirma innovaciones como decodificación especulativa o atención lineal.
+La model card no detalla la arquitectura interna del transformer (numero de capas, dimensiones, mecanismo de atencion ni innovaciones como decodificacion especulativa o atencion lineal). Lo que si se documenta es el proceso de entrenamiento: el modelo parte de PLaMo 3 NICT, un preentrenado desarrollado conjuntamente por PFN y NICT, y se entrena posteriormente con decenas de miles de millones de tokens de datos centrados en traducción. No se especifica en la informacion disponible si hubo RLHF, DPO u otras etapas de alineacion.
 
-La variante MLX-4bit aplica cuantización a 4 bits de los pesos para su uso con MLX y mlx-lm en hardware Apple. El repositorio incluye la etiqueta custom_code, lo que implica que la carga del modelo requiere código específico del autor más allá de la arquitectura estándar de mlx-lm. La model card menciona una sección de comparación de precisión entre BF16 y cada formato de distribución, pero el contenido detallado de esas tablas no está disponible en la información proporcionada.
+El modelo incorpora dos capacidades de control destacables en el prompt: la posibilidad de aportar contexto circundante y un glosario terminologico para condicionar la traduccion, y la seleccion entre estilo llano y estilo cortes para la salida en japones. El limite de 32.768 tokens durante el entrenamiento obliga a fragmentar documentos cuya entrada y salida combinadas superen esa cifra.
 
 ## Capacidades
 
-- Traducción entre 53 idiomas, con calidad destacada en japonés-inglés y en pares multilingües.
-- Traducción con contexto circundante: el modelo puede tener en cuenta texto previo o posterior para desambiguar.
-- Soporte de glosarios: permite imponer terminología concreta durante la traducción.
-- Control de estilo en japonés: elección entre estilo llano y estilo cortés.
-- Traducción de pasajes largos en una sola pasada, hasta el límite combinado de 32.768 tokens de entrada y salida.
-- Capacidad multilingüe amplia que cubre lenguas europeas, asiáticas, de Oriente Medio, África subsahariana y Asia Central.
-- No se dispone de información sobre tool calling, function calling, capacidades de agente, visión, audio o modo de razonamiento explícito en la documentación proporcionada.
+- Traduccion entre 53 idiomas, incluyendo combinaciones con japones, espanol, ingles, chino (simplificado y tradicional), arabe, coreano, tailandes, vietnamita, ruso, aleman, frances, italiano, neerlandes e indonesio, entre otros.
+- Traduccion condicionada por contexto circundante, util para desambiguar terminos dentro de un documento.
+- Traduccion con glosario terminologico, para mantener consistencia en terminologia tecnica o de marca.
+- Control de estilo de salida en japones: llano o cortes.
+- Procesamiento de pasajes largos en una sola pasada hasta el limite combinado de 32.768 tokens.
+- No soporta tool calling ni function calling segun la informacion disponible.
+- No esta disenado para agentes ni razonamiento multi-paso; es un modelo dedicado a traduccion.
+- No ha recibido ajuste de instrucciones: no sigue ordenes contenidas en el texto de entrada, que trata siempre como material a traducir.
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Localización de documentación técnica: el modelo puede traducir manuales y guías manteniendo coherencia terminológica mediante glosarios, con pasajes de hasta 32.768 tokens combinados de entrada y salida.
-- Traducción jurídica y administrativa asistida: el soporte de glosarios y contexto permite respetar terminología fija en contratos o formularios, aunque requiere revisión humana por el riesgo de alucinación.
-- Atención al cliente multilingüe: integrado en un pipeline de soporte, puede traducir conversaciones entre agentes y clientes en 53 idiomas, incluyendo pares menos frecuentes como sw, ta o uz.
-- Subtitulado y traducción audiovisual: la capacidad de procesar contexto circundante ayuda a resolver referencias entre segmentos consecutivos de diálogo.
-- Traducción de contenido editorial y marketing: el control de estilo llano o cortés en japonés permite adaptar el registro al público objetivo.
-- Investigación lingüística y evaluación de traducción: útil para experimentos con FLORES+ y otros corpus multilingües, así como para estudiar el efecto de la cuantización 4-bit en calidad de traducción.
-- Despliegue local en estaciones de trabajo Apple: al estar en formato MLX-4bit, permite ejecutar traducción de calidad en Mac con Apple Silicon sin depender de GPU NVIDIA ni de servicios en la nube.
+- Traduccion de documentacion tecnica con glosario: el modelo acepta un glosario terminologico que fuerza la traduccion consistente de terminos de producto, APIs o componentes, lo que resulta adecuado para manuales y referencias de software.
+- Localizacion de articulos y blogs multilingues: con contexto circundante se pueden traducir secciones completas manteniendo coherencia de referencias y pronombres a lo largo del texto.
+- Traduccion de correspondencia comercial hacia japones: la opcion de estilo cortes permite generar salidas adecuadas para comunicaciones formales con clientes o socios japoneses.
+- Procesamiento por lotes de corpus paralelos: al cubrir 53 idiomas y ejecutarse en MLX sobre Apple Silicon, es viable montar pipelines locales de traduccion masiva sin depender de servicios en la nube.
+- Traduccion de subtitulos y contenido audiovisual: la ventana de 32.768 tokens combinada permite traducir guiones o transcripciones largas por bloques, manteniendo el contexto entre segmentos.
+- Herramientas de traduccion asisitida en el escritorio: integrable en aplicaciones macOS nativas mediante mlx-lm para traduccion bajo demanda sin conexion, aprovechando la cuantizacion a 4 bits para reducir requisitos de memoria.
+- Traduccion de documentacion legal o regulatoria entre espanol e ingles con contexto: el soporte de contexto circundante ayuda a resolver ambiguedades en textos densos, aunque requiere revision humana por el riesgo de alucinacion.
 
 ## Benchmarks y rendimiento
 
-La model card indica que PLaMo 3 Translate ofrece calidad de nivel mundial en japonés-inglés y en traducción multilingüe, y que incluso el modelo de 2B supera a los LLM especializados en traducción comparados en todas las métricas de la figura incluida. Las métricas citadas son:
+La model card presenta resultados en forma de figura (benchmark_en.png) sin tablas numericas en el texto. Se indica que el modelo entrega calidad de nivel mundial tanto en japones-ingles como en traduccion multilingue, y que incluso el modelo de 2B supera a los LLM especializados en traduccion comparados en todas las metricas de la figura. Las metricas empleadas son:
 
-- Japonés-inglés: media de PFTB, SaaS y WMT24++ COMET-22.
-- Japonés frente a otros 14 idiomas: media de FLORES+ chrF++ en ambas direcciones.
-- Inglés frente a otros 14 idiomas: media de FLORES+ chrF++ en ambas direcciones.
+- Japones-ingles: media de PFTB, SaaS y WMT24++ COMET-22.
+- Japones frente a 14 idiomas adicionales: media de FLORES+ chrF++ en ambas direcciones.
+- Ingles frente a 14 idiomas adicionales: media de FLORES+ chrF++ en ambas direcciones.
 
-Los idiomas evaluados en FLORES+ son japonés, inglés, árabe, indonesio, italiano, neerlandés, coreano, español, tailandés, chino simplificado y tradicional, alemán, francés, vietnamita y ruso. Los valores numéricos concretos de los benchmarks no están disponibles en la información proporcionada; la model card remite a una figura y al blog técnico para los detalles.
-
-| Benchmark | Métrica | Resultado |
-|---|---|---|
-| Japonés-inglés (PFTB, SaaS, WMT24++) | COMET-22 (media) | no disponible (solo figura) |
-| Japonés frente a 14 idiomas (FLORES+) | chrF++ (media bidireccional) | no disponible (solo figura) |
-| Inglés frente a 14 idiomas (FLORES+) | chrF++ (media bidireccional) | no disponible (solo figura) |
+Los 15 idiomas seleccionados para FLORES+ son japones, ingles, arabe, indonesio, italiano, neerlandes, coreano, espanol, tailandes, chino simplificado y tradicional, aleman, frances, vietnamita y ruso. Los valores numericos concretos no estan disponibles en el texto proporcionado; deben consultarse en la figura del repositorio o en el blog tecnico.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: el repositorio ocupa 18,7 GB en formato MLX-4bit, por lo que se necesita al menos esa cantidad de memoria unificada disponible, más margen para el contexto y el runtime.
-- Hardware recomendado: equipos Apple Silicon con memoria unificada suficiente, como Mac Studio o MacBook Pro con 32 GB o más; el modelo no está pensado para GPU NVIDIA en este formato.
-- Cabe en GPU consumer: no aplica directamente, ya que MLX está orientado a Apple Silicon; para GPU NVIDIA habría que usar las variantes BF16, FP8, W4A16, W4AFP8, NVFP4 o GGUF del modelo base.
-- Opciones de despliegue: MLX y mlx-lm en macOS; para otros entornos, las variantes GGUF permiten llama.cpp u Ollama, y las variantes FP8 o NVFP4 están orientadas a servidores con vLLM o TGI, aunque la model card no detalla configuraciones de despliegue.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: el repositorio ocupa 18,7 GB en cuantizacion de 4 bits, por lo que se recomienda al menos 20-24 GB de memoria unificada disponible para inferencia comoda.
+- Hardware objetivo: Apple Silicon con MLX; no esta pensado para GPU NVIDIA ni CUDA en este formato.
+- Cabe en equipos Apple con 24 GB o mas de memoria unificada (por ejemplo, MacBook Pro con M2 Pro/M3 Pro/M4 Pro en adelante); en configuraciones de 16 GB el margen es muy ajustado.
+- Despliegue: libreria mlx y mlx-lm; para otros entornos existen variantes GGUF (llama.cpp/Ollama), W4A16, W4AFP8 y NVFP4 del mismo modelo base.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-La model card menciona comparaciones con TranslateGemma y HY-MT2 en las figuras de calidad de traducción, pero no proporciona sus especificaciones ni los valores numéricos. La siguiente tabla recoge únicamente los datos disponibles.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formatos |
+|---|---|---|---|---|---|
+| PLaMo 3 Translate 31B MLX-4bit | 5.427.713.024 (segun safetensors) | 32.768 tokens (entrada + salida) | 53 | plamo-community-license | MLX safetensors |
+| PLaMo 3 Translate 31B (BF16) | no disponible | 32.768 tokens | 53 | plamo-community-license | safetensors |
+| PLaMo 3 Translate 8B MLX-4bit | no disponible | 32.768 tokens | 53 | plamo-community-license | MLX safetensors |
+| TranslateGemma | no disponible | no disponible | no disponible | no disponible | no disponible |
+| HY-MT2 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Formatos disponibles |
-|---|---|---|---|---|
-| PLaMo 3 Translate 31B MLX-4bit | 5.427.713.024 en safetensors (base denominado 31B) | 32.768 tokens entrada+salida | plamo-community-license | MLX-4bit; el base en BF16, FP8, W4A16, W4AFP8, NVFP4, GGUF |
-| PLaMo 3 Translate 0.8B / 2B / 8B | no disponible | 32.768 tokens entrada+salida (según modelo base) | plamo-community-license | BF16, FP8, W4A16, W4AFP8, NVFP4, GGUF, MLX-4bit |
-| TranslateGemma | no disponible | no disponible | no disponible | no disponible |
-| HY-MT2 | no disponible | no disponible | no disponible | no disponible |
+La model card menciona TranslateGemma y HY-MT2 como modelos especializados en traduccion frente a los que se compara en la figura de benchmarks, pero no aporta sus especificaciones en el texto. Los datos de parametros, contexto y licencia de esas alternativas no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits puede degradar la calidad de traducción respecto a BF16; la model card anuncia tablas comparativas, pero sus valores no están disponibles en la información proporcionada.
-- El límite de 32.768 tokens es combinado de entrada y salida; los textos más largos deben dividirse, lo que puede romper la coherencia entre fragmentos.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en pares de idiomas con pocos datos o en terminología muy especializada.
-- Sesgos no documentados en la información disponible; al ser un modelo entrenado con datos web y de traducción, puede reflejar sesgos de esos corpus.
-- La licencia PLaMo Community permite uso personal, educativo y académico sin registro, pero el uso comercial está sujeto a condiciones adicionales que deben revisarse en el enlace de licencia.
-- El formato MLX-4bit está atado al ecosistema Apple; para otros entornos es necesario recurrir a las variantes del modelo base.
-- No se dispone de información sobre tool calling, agentes o modo de razonamiento, por lo que no debe asumirse su disponibilidad en producción.
-- La etiqueta custom_code implica que la integración requiere código específico del autor, lo que puede complicar el despliegue en pipelines estándar.
+- Modelo dedicado exclusivamente a traduccion: no sigue instrucciones ni mantiene dialogos; el texto de entrada se traduce siempre, aunque contenga ordenes.
+- Riesgo de alucinacion en traduccion de contenido ambiguo o muy especializado; se recomienda revision humana en dominios criticos.
+- Limite de 32.768 tokens combinando entrada y salida: documentos mas largos deben fragmentarse, con posible perdida de contexto entre bloques.
+- Discrepancia entre el nombre comercial (31B) y el recuento real de parametros en safetensors (5.427.713.024); conviene verificar el consumo real de memoria antes de desplegar.
+- La licencia PLaMo Community License permite uso personal, academico y no comercial gratuito sin registro, pero el uso comercial esta sujeto a condiciones adicionales que deben consultarse en el enlace de licencia.
+- Esta variante esta atada al ecosistema MLX y Apple Silicon; para otros entornos hay que usar las variantes GGUF, FP8, W4A16, W4AFP8 o NVFP4 del modelo base.
+- No se documentan sesgos especificos; al ser un modelo entrenado con datos web multilingues, es previsible que herede sesgos de esos corpus, aunque no se cuantifican en la informacion disponible.
+- No soporta tool calling ni modo de razonamiento; no debe emplearse como sustituto de un LLM de proposito general en pipelines de agentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pfnet/plamo-3-translate-31b-MLX-4bit
-- Modelo base: https://huggingface.co/pfnet/plamo-3-translate-31b
-- Blog técnico: https://www.preferred.jp/en/blog/tech/plamo-3-translate-weight-release
+- Modelo base BF16: https://huggingface.co/pfnet/plamo-3-translate-31b
+- Variante FP8: https://huggingface.co/pfnet/plamo-3-translate-31b-FP8
+- Variante W4A16: https://huggingface.co/pfnet/plamo-3-translate-31b-W4A16
+- Variante W4AFP8: https://huggingface.co/pfnet/plamo-3-translate-31b-W4AFP8
+- Variante NVFP4: https://huggingface.co/pfnet/plamo-3-translate-31b-NVFP4
+- Variante GGUF: https://huggingface.co/pfnet/plamo-3-translate-31b-GGUF
+- Modelo 8B MLX-4bit: https://huggingface.co/pfnet/plamo-3-translate-8b-MLX-4bit
+- Modelo 2B MLX-4bit: https://huggingface.co/pfnet/plamo-3-translate-2b-MLX-4bit
+- Modelo 0.8B MLX-4bit: https://huggingface.co/pfnet/plamo-3-translate-0.8b-MLX-4bit
+- Blog tecnico de PFN: https://www.preferred.jp/en/blog/tech/plamo-3-translate-weight-release
 - Licencia PLaMo Community: https://plamo.preferredai.jp/info/plamo-community-license-en
-- README en japonés: README_ja.md (en el repositorio)
-- MLX: https://github.com/ml-explore/mlx
-- Variantes del modelo base: plamo-3-translate-31b-FP8, plamo-3-translate-31b-W4A16, plamo-3-translate-31b-W4AFP8, plamo-3-translate-31b-NVFP4, plamo-3-translate-31b-GGUF (en Hugging Face bajo pfnet)
+- README en japones: https://huggingface.co/pfnet/plamo-3-translate-31b-MLX-4bit/blob/main/README_ja.md
+- Repositorio MLX: https://github.com/ml-explore/mlx

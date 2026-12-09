@@ -2,50 +2,48 @@
 
 ## Resumen
 
-qwen3-coder-micake-c144-planner es un ajuste fino (fine-tune) del modelo Qwen/Qwen3-Coder-30B-A3B-Instruct, publicado por el usuario Zhangdanyang en Hugging Face. Se trata de un adaptador LoRA fusionado sobre la arquitectura Qwen3-MoE, orientado a tareas de planificación (planner) en el contexto de generación de código y flujos agénticos. El modelo conserva los 30.532.122.624 parámetros totales del modelo base y su naturaleza de mezcla de expertos (MoE), con 3.000 millones de parámetros activos por token según la nomenclatura A3B del modelo original.
+qwen3-coder-micake-c144-planner es un adaptador LoRA publicado por el usuario Zhangdanyang sobre el modelo base Qwen/Qwen3-Coder-30B-A3B-Instruct, un transformer de mezcla de expertos (MoE) desarrollado por Alibaba Qwen. El adaptador forma parte de una familia de variantes ("micake") orientadas a tareas de planificación y razonamiento estructurado en el contexto de generación de código. El nombre sugiere un ajuste fino orientado a planner, es decir, a la descomposición de tareas y la generación de planes antes de la ejecución de código.
 
-El interés de esta ficha radica en que documenta un derivado comunitario de uno de los modelos de código abiertos más relevantes de la familia Qwen3, especializado mediante LoRA en un rol concreto de planificación dentro de pipelines agénticos. Al estar etiquetado con `moe`, `lora`, `gemm` y `kernel`, el repositorio sugiere que el ajuste incorpora además optimizaciones de kernels para la inferencia del MoE. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El modelo base Qwen3-Coder-30B-A3B-Instruct es una variante especializada en código de la familia Qwen3, con 30.532 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token gracias a su arquitectura MoE. El adaptador se distribuye en formato safetensors con licencia Apache 2.0, aunque el acceso al repositorio está restringido y requiere aceptar condiciones en Hugging Face.
 
-No se dispone de información publicada sobre el dataset de ajuste, los idiomas soportados, el contexto efectivo tras el fine-tune ni resultados de benchmarks específicos de esta variante. Todo lo que se detalla a continuación se apoya en los metadatos del repositorio y en las características conocidas del modelo base Qwen3-Coder-30B-A3B-Instruct, indicando explícitamente cuando un dato no está disponible.
+La relevancia de esta ficha es limitada: se trata de un adaptador de nicho con 33 descargas y sin documentación pública sustancial, por lo que muchos datos técnicos no están disponibles. Se documenta aquí lo que puede verificarse a partir de los metadatos del repositorio y de las características conocidas del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_moe), fine-tune LoRA fusionado sobre Qwen3-Coder-30B-A3B-Instruct |
+| Arquitectura | Mixture of Experts (MoE) sobre transformer, familia Qwen3 (qwen3_moe) |
 | Parametros totales | 30.532.122.624 |
-| Parametros activos | 3.000 millones (aprox., según nomenclatura A3B del modelo base) |
-| Longitud de contexto | no disponible (el modelo base soporta contexto nativo largo; no confirmado para este fine-tune) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers) |
+| Parametros activos | aproximadamente 3.000 millones (heredado del modelo base Qwen3-Coder-30B-A3B) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base soporta contexto largo, pero no se confirma aqui) |
+| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; las cuantizaciones dependeran del modelo base) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA sobre modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3-MoE del modelo base Qwen3-Coder-30B-A3B-Instruct: un transformer con capas de mezcla de expertos en las que se activan aproximadamente 3.000 millones de parámetros por token sobre un total de 30.532 millones. Esta relación de activación permite un coste de inferencia muy inferior al de un modelo denso del mismo tamaño, manteniendo la capacidad de representación de un modelo grande. El repositorio incluye las etiquetas `lora`, `gemm` y `kernel`, lo que indica que el ajuste se realizó mediante LoRA y que probablemente se han fusionado los pesos del adaptador con los del modelo base, además de incorporar kernels optimizados para las operaciones GEMM del MoE.
+El adaptador se construye sobre Qwen3-Coder-30B-A3B-Instruct, un transformer con arquitectura de mezcla de expertos (MoE) que activa aproximadamente 3.000 millones de parámetros por token de un total de 30.532 millones. El modelo base emplea atención estándar con RoPE y está especializado en generación de código mediante ajuste supervisado e instrucciones. Los tags del repositorio incluyen "lora", "gemm" y "kernel", lo que sugiere que el adaptador se entrenó con técnicas de bajo rango y posiblemente con kernels optimizados para eficiencia.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste, ni si se emplearon técnicas de RLHF, DPO o SFT específicas para la tarea de planificación. El nombre del repositorio (`micake-c144-planner`) sugiere un ajuste orientado a planificación, pero no hay documentación pública que detalle el proceso. Tampoco se confirma si el fine-tune preserva la ventana de contexto original del modelo base ni si se aplicaron técnicas de decodificación especulativa o atención lineal.
+No se dispone de información sobre el dataset de entrenamiento del adaptador, el número de tokens utilizados, la composición de los datos ni si se aplicaron técnicas de RLHF o DPO. El nombre "micake-c144-planner" apunta a un ajuste orientado a planificación (planner), probablemente para tareas de descomposición de problemas de código en pasos ejecutables. Tampoco se documentan innovaciones técnicas específicas del adaptador más allá de su naturaleza LoRA.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: al derivar de Qwen3-Coder-30B-A3B-Instruct, conserva la capacidad de razonamiento general y de generación de texto del modelo base.
-- Generación de código: el modelo base está especializado en código; este fine-tune mantiene esa base y la orienta a planificación de tareas.
-- Planificación de tareas (planner): el nombre y el propósito del ajuste apuntan a la descomposición de objetivos en pasos, típica de flujos agénticos.
-- Tool calling / function calling: el modelo base Qwen3-Coder soporta tool calling; no se confirma si el fine-tune lo preserva íntegramente.
-- Razonamiento multi-paso y agentes: orientado por diseño a la planificación dentro de pipelines agénticos.
-- Capacidades multilingües: no disponibles (no se documentan idiomas soportados).
-- Capacidades especiales (thinking mode, visión, audio): no disponibles para este fine-tune; el modelo base es solo texto.
+- Generación de texto y código: hereda las capacidades del modelo base Qwen3-Coder-30B-A3B-Instruct para generación de código en múltiples lenguajes de programación.
+- Planificación de tareas: el adaptador está orientado a la generación de planes y descomposición de problemas, según indica su nombre.
+- Razonamiento multi-paso: el modelo base soporta razonamiento en cadena y el adaptador parece reforzar la faceta de planificación.
+- Tool calling / function calling: el modelo base Qwen3-Coder soporta llamadas a herramientas; se asume que el adaptador conserva esta capacidad, aunque no se documenta explícitamente.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking: el modelo base Qwen3 incorpora etiquetas think para razonamiento explícito; no se confirma si el adaptador las preserva.
 
 ## Casos de uso
 
-- Planificación de tareas en agentes de código: el modelo puede recibir un objetivo de alto nivel y descomponerlo en pasos ejecutables que un agente orquestador traduce en llamadas a herramientas o ediciones de ficheros. Su orientación a planner lo hace adecuado como componente de planificación dentro de un sistema multi-agente.
-- Orquestación de pipelines CI/CD asistida: integrado en un flujo de integración continua, puede generar planes de corrección o de refactorización a partir de errores de build, aprovechando su base de código y su capacidad de razonamiento.
-- Asistentes de desarrollo en IDE: como planificador previo a la generación de parches, ayuda a estructurar cambios multi-fichero antes de que un modelo generador de código los materialice.
-- Automatización de tareas de análisis de repositorios: puede planificar la exploración de un repositorio (qué ficheros leer, en qué orden, qué comprobaciones ejecutar) para responder preguntas sobre el código.
-- Generación de planes de prueba: a partir de una descripción de funcionalidad, puede proponer una secuencia de casos de prueba y pasos de validación, apoyándose en su conocimiento de código.
-- Despliegue en entornos con restricciones de VRAM: al ser un MoE con 3.000 millones de parámetros activos, puede servirse en GPUs de gama alta de consumo con cuantización, lo que facilita prototipos locales de agentes planificadores.
-- Investigación sobre fine-tuning de MoE: sirve como referencia para estudiar cómo un ajuste LoRA sobre un MoE de código afecta a tareas de planificación, dado que el repositorio expone pesos fusionados y etiquetas de kernel.
+- Planificación de tareas de desarrollo: el adaptador puede generar planes de implementación descompuestos en pasos antes de escribir código, adecuado para pipelines de agentes que requieren una fase de planificación explícita.
+- Asistentes de código en IDE: integrado sobre el modelo base, puede sugerir estructuras de proyectos y secuencias de refactorización, aprovechando la especialización en planner.
+- Automatización de pipelines CI/CD: el modelo puede generar scripts de planificación de despliegues y validaciones, aunque requeriría validación humana por la falta de benchmarks publicados.
+- Generación de documentación técnica: a partir de un repositorio o especificación, el adaptador puede producir planes de documentación y esquemas de secciones.
+- Agentes multi-paso: en arquitecturas de agentes que separan planificador y ejecutor, este adaptador puede actuar como el componente planificador mientras el modelo base ejecuta el código.
+- Prototipado de flujos de trabajo: útil para experimentar con variantes de planificación sobre Qwen3-Coder en entornos de investigación con recursos limitados, dado que el adaptador es ligero frente al modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en safetensors de precisión completa (bf16/fp16), el modelo requiere aproximadamente 61 GB de VRAM, coherente con el tamaño del repositorio (61,1 GB). Con cuantización a 8 bits se reduciría a unos 30-31 GB, y a 4 bits a unos 15-16 GB, aunque estas cifras son estimaciones basadas en el número de parámetros y no en mediciones publicadas.
-- GPU recomendadas: para precisión completa, A100 80 GB, H100 80 GB o H200. Para cuantización 8 bits, A100 40 GB o RTX 6000 Ada. Para cuantización 4 bits, RTX 4090 (24 GB) o RTX 3090 (24 GB) podrían alojar los pesos, aunque el contexto largo y el estado de activación del MoE pueden requerir margen adicional.
-- ¿Cabe en GPU de consumo? Sí, en cuantización 4 bits en GPUs de 24 GB, con limitaciones de contexto y throughput no verificadas.
-- Opciones de despliegue: al ser un modelo `transformers` con arquitectura `qwen3_moe`, es compatible con vLLM, TGI y transformers. La disponibilidad de soporte en llama.cpp/Ollama para esta arquitectura MoE concreta no está confirmada en la información disponible.
-- Latencia y throughput estimados: no disponibles. La activación de 3.000 millones de parámetros por token sugiere un throughput superior al de un modelo denso de 30B, pero no hay mediciones publicadas para este fine-tune.
+- VRAM estimada para inferencia: el modelo base de 30.532 millones de parámetros requiere aproximadamente 61 GB en FP16, unos 30-32 GB en cuantización de 8 bits y unos 16-18 GB en cuantización de 4 bits. El adaptador LoRA añade una sobrecarga mínima.
+- GPU recomendadas: A100 80 GB o H100 para FP16 sin cuantizar; A100 40 GB o RTX 4090 (24 GB) para cuantizaciones de 4-8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 o RTX 3090 con cuantización de 4 bits, aunque con posible degradación de calidad y latencia mayor.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador; vLLM, TGI o llama.cpp para el modelo base fusionado, siempre que se realice la fusión del adaptador previamente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qwen3-coder-micake-c144-planner | 30.532 M | ~3.000 M | no disponible | apache-2.0 | gated en Hugging Face |
-| Qwen/Qwen3-Coder-30B-A3B-Instruct (base) | 30.532 M | ~3.000 M | contexto largo nativo (no confirmado aquí) | apache-2.0 | público |
-| Qwen3-Coder-480B-A35B-Instruct | 480.000 M (aprox.) | 35.000 M (aprox.) | contexto largo nativo | apache-2.0 | público |
-| Modelos densos de ~30B (p. ej. familia Qwen2.5-Coder-32B) | ~32.000 M | 32.000 M (denso) | variable | apache-2.0 en varias variantes | público |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| qwen3-coder-micake-c144-planner (adaptador) | 30.532 M totales, ~3.000 M activos | no disponible | Apache 2.0 | Acceso restringido (gated) |
+| Qwen3-Coder-30B-A3B-Instruct (base) | 30.532 M totales, ~3.000 M activos | contexto largo (no confirmado aqui) | Apache 2.0 | Público |
+| Qwen2.5-Coder-32B-Instruct | 32.000 M densos | 128K tokens | Apache 2.0 | Público |
+| DeepSeek-Coder-V2-Lite-Instruct | 16.000 M totales, ~2.400 M activos | 128K tokens | DeepSeek License | Público con condiciones |
 
-La comparativa se limita a la familia Qwen porque no se dispone de datos de rendimiento del fine-tune que permitan contrastarlo con alternativas de otros proveedores. El principal diferenciador frente al modelo base es la especialización en planificación; frente a modelos densos de tamaño similar, la ventaja es el menor coste de inferencia por token activo.
+La comparativa se limita a arquitectura y licencia, ya que no hay benchmarks publicados para el adaptador. El modelo base Qwen3-Coder-30B-A3B-Instruct es la referencia directa y la alternativa más fiable para producción.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Falta de documentación: no se publican datos de entrenamiento, idiomas, contexto efectivo ni evaluación, lo que dificulta validar su comportamiento en producción.
-- Riesgo de alucinación: como todo modelo generativo, puede producir planes plausibles pero incorrectos; en flujos agénticos esto puede propagarse a acciones erróneas.
-- Sesgos: no documentados; se heredan los del modelo base y los del dataset de ajuste, desconocido.
-- Licencia: apache-2.0 permite uso comercial, pero el acceso gated y la ausencia de garantías del autor deben tenerse en cuenta; conviene revisar los términos del modelo base.
-- Contexto e idioma: no confirmados para este fine-tune; el rendimiento en castellano no está verificado.
-- Producción: al ser un derivado comunitario con 0 descargas y 0 likes en el momento de la ficha, no hay evidencia de uso en producción ni de estabilidad del ajuste.
-- Compatibilidad de despliegue: la arquitectura MoE con kernels personalizados puede requerir versiones específicas de las librerías; verificar compatibilidad con vLLM/TGI antes de desplegar.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa del rendimiento del adaptador frente al modelo base.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en entornos automatizados.
+- Documentación mínima: no se detallan datos de entrenamiento, composición del dataset ni metodología, lo que dificulta evaluar sesgos y robustez.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; sin evaluación específica del adaptador, el riesgo es desconocido.
+- Sesgos conocidos: no documentados para el adaptador; el modelo base puede heredar sesgos de sus datos de entrenamiento.
+- Limitaciones de contexto e idioma: no disponibles; dependen del modelo base y de cómo se aplique el adaptador.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un adaptador sobre un modelo base, deben respetarse también las condiciones del modelo base.
+- Caveat para producción: al ser un adaptador de nicho con 33 descargas y sin validación externa, no se recomienda su uso en producción sin una evaluación propia exhaustiva.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Zhangdanyang/qwen3-coder-micake-c144-planner
+- Hugging Face: https://huggingface.co/Zhangdanyang/qwen3-coder-micake-c144-planner
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
-- Repositorio de Qwen3-Coder (GitHub): no disponible en la información proporcionada
-- Paper de Qwen3: no disponible en la información proporcionada
-- Blog o demo del autor: no disponible en la información proporcionada
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.

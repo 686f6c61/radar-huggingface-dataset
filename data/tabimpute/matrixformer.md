@@ -1,88 +1,94 @@
 # Tabimpute/MatrixFormer
 
 ## Resumen
-MatrixFormer es una red neuronal preentrenada de 77.998.496 parametros disenada especificamente para la completacion de matrices numericas (matrix completion) y la imputacion de datos faltantes en datos tabulares. Lo desarrolla Tabimpute y se distribuye con licencia Apache 2.0. A diferencia de los modelos de lenguaje, su entrada es un array bidimensional de NumPy con valores `np.nan` en las celdas ausentes, y su salida es la misma matriz con las celdas completadas, preservando exactamente los valores observados. No requiere entrenamiento especifico por tarea ni ajuste fino.
 
-La relevancia del modelo reside en que sustituye los pipelines clasicos de imputacion (media/mediana, KNN, MICE, modelos matriciales de factorizacion) por un unico checkpoint preentrenado que generaliza a multiples dominios: paneles cientificos, sistemas de recomendacion con ratings dispersos y paneles de puntuaciones. Su arquitectura combina atencion por filas y por columnas en ocho bloques, con anchura 768 y 16 cabezas de atencion, y produce predicciones puntuales mediante la media de una distribucion discreta de 5.000 bins de salida.
+MatrixFormer es una red neuronal preentrenada de 77.998.688 parámetros diseñada específicamente para la compleción de matrices numéricas (matrix completion) y la imputación de datos faltantes en datos tabulares. Desarrollada por Tabimpute, la propuesta central es que un único checkpoint preentrenado puede rellenar entradas ausentes en cualquier matriz 2D numérica sin necesidad de entrenamiento específico por tarea ni ajuste fino, preservando exactamente los valores observados. Se publica bajo licencia Apache 2.0 con pesos en safetensors y un runtime independiente en PyTorch.
 
-El modelo se publico en noviembre de 2026 y esta pensado para ejecutarse en CPU o GPU CUDA, con un checkpoint de aproximadamente 312 MB. La ventana de contexto por defecto cubre hasta 2.000 filas por 1.000 columnas, con ventanas solapadas para matrices mayores. Es una herramienta de infraestructura de datos mas que un modelo generativo de proposito general.
+La arquitectura emplea bloques de atención por filas y columnas (ocho bloques), anchura de 768, 16 cabezas de atención, 12 tokens de contexto por eje y 5.000 bins de salida. Las predicciones se obtienen a partir de la media distribucional, no de muestreo aleatorio. El modelo está pensado para flujos de trabajo científicos y de análisis de datos donde faltan valores en paneles numéricos, y su relevancia actual radica en ofrecer una alternativa de un solo modelo (no un ensemble) frente a métodos clásicos de imputación como MICE o KNN.
 
-## Especificaciones tecnicas
+El modelo se distribuye como un checkpoint de aproximadamente 312 MB, con soporte de inferencia en CPU y GPU CUDA (no MPS), y una interfaz de línea de comandos para uso offline. Su contexto de trabajo por defecto es de hasta 2.000 filas por 1.000 columnas, con ventanas solapadas para matrices mayores.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion alternada por filas y columnas (8 bloques) |
-| Parametros totales | 77.998.496 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 2.000 filas x 1.000 columnas por ventana (configurable via `max_rows` y `max_cols`) |
-| Tipos de cuantizacion | float32 y bfloat16 (BF16 en GPU CUDA con soporte); no se documentan GGUF ni INT8/INT4 |
-| Idiomas soportados | no disponible (modelo numerico, no linguistico) |
+| Arquitectura | Transformer con bloques de atención por filas y columnas (8 bloques) |
+| Parámetros totales | 77.998.688 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 12 tokens por eje; ventana de hasta 2.000 filas x 1.000 columnas |
+| Tipos de cuantización | No disponible (inferencia en float32 y BF16) |
+| Idiomas soportados | No disponible (modelo numérico, no lingüístico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en el Hub; checkpoint `.pth` (`best_validation_checkpoint.pth`) para uso offline |
+| Formato de pesos | safetensors (checkpoint `.pth` para uso offline) |
 
 ## Arquitectura y entrenamiento
-MatrixFormer es un transformer especializado en matrices, no en secuencias. La entrada se organiza como una rejilla bidimensional y el modelo aplica ocho bloques de atencion que alternan el eje de filas y el de columnas, con anchura 768, 16 cabezas de atencion y 12 tokens de contexto por eje. La salida se discretiza en 5.000 bins y la prediccion puntual se obtiene como la media de la distribucion resultante, no mediante muestreo aleatorio. La atencion, las operaciones feed-forward y la decodificacion se ejecutan en microbatches con streaming, sin acortar la atencion dentro de una ventana de contexto, lo que permite procesar matrices grandes a costa de memoria del dispositivo.
 
-El entrenamiento es puramente sintetico y no emplea profesor ni ensemble: un unico modelo se entrena desde inicializacion aleatoria. El prior de entrenamiento combina cuatro dominios con pesos de perdida de 0,35 (paneles cientificos), 0,35 (tareas de imputacion espectral y de factores latentes con missingness estructurado), 0,20 (ratings dispersos) y 0,10 (paneles de puntuaciones). La funcion objetivo suma perdidas Huber, NLL de densidad de soporte completo y CDF. La receta por defecto ejecuta 250.000 actualizaciones del optimizador generando 1.000.000 de matrices, con validacion sintetica independiente, checkpoints atomicos reanudables y recomputacion de activaciones. La normalizacion es por columna usando solo valores observados, y la salida se devuelve en las unidades originales como array float64.
+MatrixFormer es un transformer con atención bidimensional: ocho bloques que alternan atención sobre filas y sobre columnas, con anchura de 768, 16 cabezas y 12 tokens de contexto por eje. La salida se discretiza en 5.000 bins y la predicción puntual corresponde a la media de la distribución resultante. La normalización de entrada se realiza por columna usando únicamente valores observados, y la salida se revierte a las unidades originales. La atención, las operaciones feed-forward y la decodificación se ejecutan en microbatches con streaming, sin acortar la atención dentro de una ventana de contexto.
+
+El entrenamiento publicado se basa en datos sintéticos y no requiere profesor ni ensemble. El prior empaquetado combina paneles científicos, tareas de imputación espectral y de factores latentes con patrones de ausencia estructurada, ratings dispersos y paneles de puntuaciones; los pesos de pérdida por dominio son 0,35, 0,35, 0,20 y 0,10 respectivamente (pesos de pérdida, no probabilidades de muestreo). El objetivo combina pérdidas Huber, NLL de densidad de soporte completo y CDF. La receta por defecto ejecuta 250.000 actualizaciones del optimizador generando 1.000.000 de matrices de entrenamiento, con validación sintética independiente, checkpoints atómicos reanudables y recomputación de activaciones. El repositorio incluye además un entrenador independiente para inicializar y entrenar un MatrixFormer desde cero.
 
 ## Capacidades
-- Completacion de matrices numericas 2D con valores faltantes marcados como `np.nan`, preservando intactos los valores observados.
-- Imputacion sin entrenamiento por tarea ni ajuste fino: un unico checkpoint sirve para dominios distintos.
-- Prediccion puntual mediante media distribucional sobre 5.000 bins.
-- Procesamiento de matrices grandes mediante ventanas solapadas configurables (`max_rows`, `max_cols`).
-- Ejecucion en CPU y en GPU CUDA (BF16 en GPUs compatibles, float32 en GPUs CUDA antiguas); MPS no esta soportado.
-- Interfaz de linea de comandos (`python -m matrixformer`) para completar archivos `.npy` y para descarga offline con `--download-only` y `--local-dir`.
-- Verificacion de integridad SHA-256 de pesos y configuracion al cargar desde el Hub.
-- No soporta tool calling, agentes, vision, audio ni capacidades linguisticas; no es un modelo de lenguaje.
+
+- Compleción de matrices numéricas 2D con valores faltantes marcados como `np.nan`, preservando exactamente las entradas observadas.
+- Imputación de datos tabulares sin entrenamiento específico por tarea ni ajuste fino.
+- Predicción puntual mediante la media distribucional, con salida en float64 y mismas unidades y forma que la entrada.
+- Procesamiento de matrices de hasta 2.000 filas por 1.000 columnas por defecto, con ventanas solapadas para tamaños mayores.
+- Inferencia en CPU y GPU CUDA (no soporta MPS).
+- Ejecución en línea de comandos y modo offline con checkpoint local.
+- Entrenamiento sintético opcional desde cero con el trainer incluido.
+- No soporta tool calling, agentes, visión, audio ni capacidades multilingües: es un modelo puramente numérico.
 
 ## Casos de uso
-- Limpieza de datasets tabulares en produccion: se pasa la matriz numerica con `np.nan` en las celdas ausentes y el modelo devuelve la matriz completa en las unidades originales, sustituyendo pipelines de MICE o KNN con un unico paso.
-- Paneles cientificos con missingness estructurado: series de medidas experimentales donde faltan bloques enteros por fallo de instrumentacion; el prior de paneles cientificos del entrenamiento esta disenado para este patron.
-- Sistemas de recomendacion con ratings dispersos: matrices usuario-item mayoritariamente vacias se completan para generar recomendaciones iniciales o rellenar la matriz de utilidad antes de un modelo de ranking.
-- Imputacion previa a modelos supervisados: completar features numericas antes de entrenar un clasificador o regresor, evitando descartar filas con valores ausentes.
-- Analisis de encuestas y paneles de puntuaciones: completar respuestas faltantes en cuestionarios o evaluaciones con escala numerica, donde el modelo tiene un dominio de entrenamiento especifico con peso 0,10.
-- Procesamiento por lotes en pipelines de datos: uso via CLI (`--input matrix.npy --output completed.npy`) dentro de un job programado, con checkpoint local offline para entornos sin red.
-- Investigacion metodologica en imputacion: el repositorio incluye un entrenador sintetico reproducible para comparar recetas y estudiar el efecto de ventanas y pesos de perdida.
+
+- Imputación de paneles científicos con valores ausentes: el modelo rellena huecos en matrices de mediciones experimentales sin alterar los valores observados, adecuado por su entrenamiento sobre paneles científicos sintéticos.
+- Limpieza de datasets tabulares antes de análisis estadístico: sustituye valores faltantes en matrices numéricas normalizando por columna con valores observados, útil en pipelines de preprocesamiento.
+- Compleción de matrices de ratings dispersos: gracias al prior de ratings dispersos del entrenamiento, puede rellenar matrices de puntuaciones con alta proporción de ausencias.
+- Imputación en sistemas de recomendación basados en matrices usuario-ítem: completa entradas faltantes de una matriz de interacciones numéricas para alimentar modelos posteriores.
+- Procesamiento de matrices grandes por ventanas: con ventanas solapadas de hasta 2.000x1.000, permite imputar datasets que exceden la memoria de una sola pasada.
+- Ejecución offline en entornos sin red: mediante `--download-only` y `--local-dir`, se puede desplegar en máquinas aisladas con el runtime instalado, sin peticiones de red en inferencia.
+- Entrenamiento de variantes propias: el trainer sintético incluido permite reproducir el flujo de entrenamiento con datos sintéticos y checkpoints reanudables para adaptar el modelo a dominios concretos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia el paper (arXiv:2610.06751) pero no incluye cifras de error de imputacion (RMSE, MAE) ni comparaciones numericas con metodos alternativos.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- Checkpoint de aproximadamente 312 MB; el repo completo ocupa 0,6 GB.
-- VRAM estimada para inferencia: no disponible de forma exacta; depende del tamano de la rejilla oculta, que ocupa memoria del dispositivo. Contextos mayores (hasta 2.000 x 1.000 por defecto) pueden requerir "memoria GPU sustancial" segun el autor.
-- GPU recomendadas: cualquier NVIDIA con soporte BF16 para `precision` por defecto en CUDA; GPUs CUDA mas antiguas deben usar `precision="float32"`.
-- Cabe en GPU consumer: si, para matrices de tamano moderado; el modelo es pequeno (78 M de parametros) y el cuello de botella es la rejilla de activaciones, no los pesos.
-- Despliegue: runtime propio instalado desde GitHub (`pip install git+https://github.com/jacobf18/MatrixFormer.git`), CLI `python -m matrixformer`, uso offline con `--local-dir`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Dependencias: Python 3.10+, PyTorch 2.4+, NumPy y `huggingface-hub`.
+
+- Checkpoint de aproximadamente 312 MB, además de PyTorch y sus dependencias.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo cabe holgadamente en GPUs de consumo, pero la cuadrícula oculta ocupa memoria del dispositivo y contextos mayores pueden requerir VRAM sustancial.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte BF16 para `device="cuda"`; GPUs CUDA más antiguas deben usar `precision="float32"`. No se soporta MPS.
+- Cabe en GPU de consumo: sí, por el tamaño del checkpoint (unos 312 MB), aunque el consumo real depende del tamaño de la matriz y de la ventana de contexto configurada.
+- Opciones de despliegue: runtime propio `matrixformer` (PyTorch 2.4+), línea de comandos `python -m matrixformer`, modo offline con `local_dir`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MatrixFormer | 78 M | 2.000 x 1.000 por ventana | Transformer fila/columna preentrenado | Apache 2.0 | Hugging Face + GitHub |
-| MICE (statsmodels/sklearn) | no aplica | no aplica | Imputacion iterativa por modelo | BSD | Bibliotecas estandar |
-| KNN Imputer (scikit-learn) | no aplica | no aplica | Vecinos mas cercanos | BSD | scikit-learn |
-| Factorizacion matricial (p. ej. SoftImpute) | no aplica | no aplica | Baja ranura con regularizacion | variable | Implementaciones academicas |
+| MatrixFormer | 77.998.688 | 2.000 x 1.000 (ventana) | Compleción de matrices numéricas | Apache 2.0 | Hugging Face + GitHub |
+| Métodos clásicos de imputación (MICE, KNN) | No aplica | No aplica | Imputación tabular | Variable | Bibliotecas estándar |
+| Modelos tabulares de propósito general | No disponible | No disponible | Predicción tabular | Variable | No disponible |
 
-No se dispone de comparaciones numericas de rendimiento entre MatrixFormer y estas alternativas en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos en la información proporcionada, por lo que la comparación se limita a características estructurales.
 
 ## Limitaciones y advertencias
-- Solo acepta matrices numericas 2D; no admite cadenas, texto libre, infinitos ni matrices completamente vacias. Las variables categoricas deben preprocesarse por separado y los IDs eliminarse.
-- Ceros y valores centinela se tratan como observaciones reales, no como ausentes; una codificacion incorrecta de los faltantes degrada la imputacion.
-- La orientacion fila/columna debe mantenerse; invertirla cambia el resultado.
-- Las ventanas mas pequenas que el tamano por defecto pueden alterar las predicciones; el autor advierte explicitamente de este efecto.
-- No soporta MPS (Apple Silicon); solo CPU y CUDA.
-- Riesgo de imputaciones poco fiables en dominios alejados del prior sintetico de entrenamiento (paneles cientificos, factores latentes, ratings, puntuaciones); no hay validacion publicada fuera de esos dominios.
-- El entrenamiento es sintetico: no se documenta el uso de datos reales, lo que limita las garantias de calibracion en produccion.
-- La receta de entrenamiento publicada no garantiza reproducir las puntuaciones del benchmark del paper.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las dependencias (PyTorch, NumPy) y citar el paper.
-- No es un modelo de lenguaje: no genera texto, no razona de forma general y no debe evaluarse con benchmarks tipo MMLU o HumanEval.
+
+- Solo acepta matrices numéricas 2D no vacías con al menos un valor observado; no soporta cadenas, infinitos ni matrices completamente ausentes.
+- Los IDs y el texto libre deben eliminarse y las variables categóricas preprocesarse por separado.
+- Los ceros y los números centinela cuentan como observaciones, lo que puede sesgar la imputación si se usan como marcadores de ausencia.
+- Las ventanas más pequeñas que el contexto por defecto pueden cambiar las predicciones; el ajuste de `max_rows` y `max_cols` afecta a la memoria y al resultado.
+- La cuadrícula oculta ocupa memoria del dispositivo; contextos grandes pueden requerir VRAM considerable.
+- No soporta MPS (Apple Silicon).
+- No es un modelo lingüístico: no tiene capacidades multilingües, de tool calling, agentes, visión ni audio.
+- Riesgo de alucinación en el sentido de imputaciones plausibles pero incorrectas; no se han publicado métricas de error en la información disponible.
+- La receta de entrenamiento por defecto no garantiza reproducir las puntuaciones de benchmark publicadas.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del repositorio y del paper para condiciones adicionales.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Tabimpute/MatrixFormer
-- Codigo y guia de instalacion: https://github.com/jacobf18/MatrixFormer
-- Pagina del proyecto: https://jacobf18.github.io/MatrixFormer/
+- Código y guía de instalación: https://github.com/jacobf18/MatrixFormer
+- Página del proyecto: https://jacobf18.github.io/MatrixFormer/
 - Paper: https://arxiv.org/abs/2610.06751
-- Guia de entrenamiento sintetico: https://github.com/jacobf18/MatrixFormer/blob/main/TRAINING.md
-- Selector de instalacion de PyTorch: https://pytorch.org/get-started/locally/
+- Guía de entrenamiento sintético: https://github.com/jacobf18/MatrixFormer/blob/main/TRAINING.md
+- Selector de instalación de PyTorch: https://pytorch.org/get-started/locally/

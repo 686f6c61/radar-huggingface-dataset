@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "local-factories/audio-tagger",
+  "slug": "local-factories-audio-tagger",
+  "author": "local-factories",
+  "url": "https://huggingface.co/local-factories/audio-tagger",
+  "created_at": "2026-12-09T05:59:54.000Z",
+  "updated_at": "2026-12-09T06:04:41.000Z",
+  "license": "bsd-3-clause",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:bsd-3-clause",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 346404948,
+  "storage_human": "346 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

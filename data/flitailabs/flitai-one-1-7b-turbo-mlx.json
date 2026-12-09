@@ -5,7 +5,7 @@
   "author": "flitailabs",
   "url": "https://huggingface.co/flitailabs/flitai-one-1.7b-turbo-mlx",
   "created_at": "2026-12-04T09:36:44.000Z",
-  "updated_at": "2026-12-07T10:14:06.000Z",
+  "updated_at": "2026-12-09T05:22:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",
@@ -54,6 +54,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Zero-Shot Sentiment Classification",
+      "dataset": "SST-2 (200-sample subset)",
+      "metric": "Accuracy (%)",
+      "value": 92
+    },
+    {
+      "task": "Zero-Shot Sentiment Classification",
+      "dataset": "SST-2 (200-sample subset)",
+      "metric": "ECE",
+      "value": 0.0582
+    },
+    {
+      "task": "Zero-Shot Topic Classification",
+      "dataset": "AG News (200-sample subset)",
+      "metric": "Accuracy (%)",
+      "value": 79.5
+    },
+    {
+      "task": "Zero-Shot Natural Language Inference",
+      "dataset": "MNLI (200-sample subset)",
+      "metric": "Accuracy (%)",
+      "value": 67
+    },
+    {
+      "task": "Zero-Shot Boolean QA",
+      "dataset": "BoolQ (200-sample subset)",
+      "metric": "Accuracy (%)",
+      "value": 79.5
+    },
+    {
+      "task": "Chinese News Classification (15-class)",
+      "dataset": "TNews (300-sample subset)",
+      "metric": "Accuracy (%)",
+      "value": 53.7
+    },
+    {
+      "task": "Chinese News Classification (15-class)",
+      "dataset": "TNews (300-sample subset)",
+      "metric": "Macro-F1 (%)",
+      "value": 53.9
+    }
+  ],
   "sources": []
 }

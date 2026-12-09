@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FlagRelease/Qwen3.8-2.4T-A95B-FP8-enflame-FlagOS · Hugging Face",
-      "url": "https://huggingface.co/FlagRelease/Qwen3.8-2.4T-A95B-FP8-enflame-FlagOS",
-      "snippet": "Qwen3.8-2.4T-A95B has completed multi-chip adaptation, precision alignment, and deployment verification based on the FlagOS unified open-source technology stack on 10 AI chips including Alibaba T-Head, NVIDIA, Moore Threads, Huawei Ascend, Metax, Kunlunxin, Hygon, Tianshu Zhixin, Tsingmicro, and Enflame."
-    },
-    {
-      "title": "Qwen3.8 | OpenLM.ai",
-      "url": "https://openlm.ai/qwen3.8/",
-      "snippet": "We are officially releasing Qwen 3.8-Max, the most capable model in the Qwen family to date. This also marks the first time we will open-source the weights of a Qwen-Max-class model. Built upon the architectural foundation of Qwen 3.5, Qwen 3.8-Max scales to 2.4 trillion parameters, delivering comprehensive improvements across coding, work, research, and long-horizon tasks."
-    },
-    {
-      "title": "Qwen3.8-27B - SGLang Documentation",
-      "url": "https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen3.8-27B",
-      "snippet": "Deploy Qwen3.8-27B with SGLang — dense hybrid GDN vision-language model with BF16/FP8/NVFP4 W4A4 checkpoints and in-checkpoint MTP, single-GPU on H200, RTX PRO 6000, RTX 5090 and DGX Spark."
-    },
-    {
-      "title": "FlagRelease/Qwen3.8-2.4T-A95B-FP8-mthreads-FlagOS · Hugging Face",
-      "url": "https://huggingface.co/FlagRelease/Qwen3.8-2.4T-A95B-FP8-mthreads-FlagOS",
-      "snippet": "Introduction Alibaba open-sources the ultra-large-scale MoE model Qwen3.8-2.4T-A95B, with the FlagOS Community simultaneously completing Day0 multi-chip adaptation. Qwen3.8-2.4T-A95B has completed multi-chip adaptation, precision alignment, and deployment verification based on the FlagOS unified open-source technology stack on 10 AI chips including Alibaba T-Head, NVIDIA, Moore Threads, Huawei ..."
-    },
-    {
-      "title": "GitHub - flagos-ai/FlagRelease",
-      "url": "https://github.com/flagos-ai/FlagRelease",
-      "snippet": "FlagRelease — FlagOS 自动化发布框架 FlagOS 模型迁移与发布的全自动化工作流框架，基于 Claude Code 驱动，支持 NVIDIA 、华为昇腾、沐曦、摩尔线程、海光等多款AI芯片平台。"
-    }
-  ]
+  "sources": []
 }

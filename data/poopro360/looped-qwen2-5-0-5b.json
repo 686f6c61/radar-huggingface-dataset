@@ -5,7 +5,7 @@
   "author": "poopro360",
   "url": "https://huggingface.co/poopro360/looped-qwen2.5-0.5b",
   "created_at": "2026-12-08T07:00:47.000Z",
-  "updated_at": "2026-12-08T07:06:04.000Z",
+  "updated_at": "2026-12-08T16:46:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,6 +15,7 @@
     "en"
   ],
   "tags": [
+    "safetensors",
     "looped-transformer",
     "recursive-transformer",
     "parameter-sharing",
@@ -31,11 +32,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 4974107208,
+  "storage_human": "5.0 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen2.5-0.5B",
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

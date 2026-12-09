@@ -47,31 +47,5 @@
   "renamed_to": "nhuyhoan2004/Qwen2.5-3B-dpo",
   "renamed_at": "2026-12-07T11:21:36.866Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "2A202600398_NguyenLeMinhLuan_Lab22/rubric.md at main - GitHub",
-      "url": "https://github.com/luannnguyenai/2A202600398_NguyenLeMinhLuan_Lab22/blob/main/rubric.md",
-      "snippet": "Contribute to luannnguyenai/2A202600398_NguyenLeMinhLuan_Lab22 development by creating an account on GitHub."
-    },
-    {
-      "title": "datnguyentien204/lab22-dpo-vn · Hugging Face",
-      "url": "https://huggingface.co/datnguyentien204/lab22-dpo-vn",
-      "snippet": "datnguyentien204 / lab22-dpo-vn like 0 Text Generation PEFT Safetensors Transformers dpo lora trl unsloth arxiv:1910.09700 Model card FilesFiles and versions xet Community Copy to bucket new Use this model"
-    },
-    {
-      "title": "GitHub - VinUni-AI20k/K4-Track3-Day22-DPO-ORPO-Alignment",
-      "url": "https://github.com/VinUni-AI20k/K4-Track3-Day22-DPO-ORPO-Alignment",
-      "snippet": "Lab cho AICB-P2T3 · Ngày 22 · DPO/ORPO Alignment — From SFT to Preference Learning. Build SFT-mini checkpoint → train DPO adapter → compare SFT-only vs SFT+DPO → merge + GGUF + serve. Lab 22 là lab alignment đầu tiên trong khoá — bạn đi từ SFT (Lab 21) sang preference learning, đo helpfulness/safety bằng judge, và export model deployable. Output có thể là 1 DPO ..."
-    },
-    {
-      "title": "StevenMup2004/lab22-dpo-vn · Hugging Face",
-      "url": "https://huggingface.co/StevenMup/lab22-dpo-vn",
-      "snippet": "StevenMup2004 / lab22-dpo-vn like 0 PEFT Safetensors 5CD-AI/Vietnamese-alpaca-gpt4-gg-translated argilla/ultrafeedback-binarized-preferences-cleaned dpo lora qwen2.5 vietnamese alignment kaggle-t4 License:mit Model card FilesFiles and versions xet Community Copy to bucket new Use this model"
-    },
-    {
-      "title": "lab22-dpo-vn API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/solar11781/lab22-dpo-vn",
-      "snippet": "Deploy lab22-dpo-vn with low-latency inference on FriendliAI. Get scalable API serving, high throughput, and production-grade reliability for AI agents."
-    }
-  ]
+  "sources": []
 }

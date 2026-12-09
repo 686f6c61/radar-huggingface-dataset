@@ -2,96 +2,103 @@
 
 ## Resumen
 
-lumi-vl-8b-cua-4mp-orig es un adaptador LoRA experimental publicado por BH-Language-AI sobre el modelo base Qwen/Qwen3.5-9B, orientado a computer-use agents (CUA) y GUI grounding, es decir, la localizacion de elementos de interfaz (botones, iconos, campos de texto) a partir de capturas de pantalla en resolucion de 4 megapixeles. El modelo base es multimodal (vision y texto), con 9,41 mil millones de parametros, 32 capas, dimension oculta de 4096 y una ventana de contexto de 262 144 tokens en precision bf16 (aproximadamente 18,8 GB de pesos).
+Lumi VL 8B CUA 4MP Orig es un adaptador LoRA experimental publicado por BH-Language-AI sobre el modelo base Qwen/Qwen3.5-9B, orientado a computer-use agents (CUA) y, en concreto, a la tarea de gui-grounding: localizar elementos de interfaz (texto e iconos) en capturas de pantalla de alta resolucion y devolver coordenadas utiles para automatizacion de escritorio. No es un modelo completo, sino pesos PEFT (0,5 GB en el repositorio) que requieren cargar el base de 9,41 B parametros para funcionar.
 
-Este repositorio concreto corresponde al Stage-5 de una cadena de entrenamiento incremental sobre el modelo original de 102 000 muestras, con 600 pasos adicionales a una tasa de aprendizaje de 3e-5. El autor documenta explicitamente que esta continuacion degrada el comportamiento previo (olvido catastrofico del modo 4 MP), obteniendo un 60,0 % (240/400) en ScreenSpot-Pro a 4 MP frente al 64,5 % del Stage-2. Se conserva unicamente por reproducibilidad de resultados anteriores.
+El modelo se enmarca en una cadena de entrenamiento por etapas documentada por el autor: base 2,5 % en ScreenSpot-Pro, Stage-1 39 %, Stage-2 a 2 MP 51,25 % y Stage-2 a 4 MP 64,5 %. Esta variante concreta ("orig") corresponde a una continuacion de Stage-5 sobre el dataset original de 102k con 600 pasos y learning rate 3e-5, y su resultado medido es de 60,0 % (240/400 a 4 MP), es decir, un retroceso respecto a Stage-2 por olvido catastrófico del comportamiento a 4 MP.
 
-El modelo es relevante como evidencia negativa documentada: demuestra que continuar el ajuste fino con lr 3e-5 durante 600 pasos sobre un adaptador ya entrenado deteriora el rendimiento en grounding de alta resolucion. No esta recomendado para produccion; el autor remite a BH-Language-AI/lumi-vl-8b-cua (Stage-2) y a la cascada gama-cascade-sspro para uso real.
+Es relevante ahora porque el autor mantiene publicada una comparacion honesta entre etapas y porque la linea de produccion recomendada es otro checkpoint (lumi-vl-8b-cua) y, mas recientemente, un sistema en cascada de tres modelos (gama-cascade-sspro) que reporta 85,71 % sobre las 1.581 anotaciones completas de ScreenSpot-Pro. Este repositorio se conserva exclusivamente por reproducibilidad de resultados antiguos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision + texto) sobre Qwen3.5-9B; adaptador LoRA (PEFT) |
-| Parametros totales | 9,41 B (modelo base); tamano del adaptador no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Qwen3.5-9B (vision + texto) |
+| Parametros totales | 9,41 B en el modelo base; el adaptador LoRA no declara numero de parametros propios (no disponible) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262 144 tokens (262k) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | no disponibles (el modelo base Qwen3.5-9B es multilingue, pero no se detalla en la informacion) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA via libreria peft) |
+| Longitud de contexto | 262.144 tokens (262k) segun el modelo base |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion estandar, no documentada en la card) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 (adaptador y base) |
+| Formato de pesos | safetensors (adaptador PEFT); requiere pesos del base Qwen/Qwen3.5-9B |
+
+Datos adicionales del base: 32 capas, hidden size 4096, precision bf16 con un peso aproximado de 18,8 GB.
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un adaptador LoRA que se aplica sobre Qwen/Qwen3.5-9B, un transformer multimodal con 32 capas, hidden size de 4096 y contexto de 262k tokens, capaz de procesar imagenes y texto. El adaptador se entrena para la tarea de GUI grounding: dada una captura de pantalla y una instruccion en lenguaje natural, el modelo debe localizar el elemento de interfaz correspondiente (coordenadas o bounding box).
+El modelo base Qwen3.5-9B es un transformer multimodal que procesa imagen y texto, con 32 capas, dimension oculta de 4096 y una ventana de contexto de 262k tokens. Sobre el se aplica un adaptador LoRA entrenado especificamente para gui-grounding: dada una instruccion en lenguaje natural y una captura de pantalla, el modelo debe emitir un punto que caiga dentro del bounding box del elemento objetivo, sin tolerancia (regla estricta declarada por el autor).
 
-El entrenamiento documentado sigue una cadena de etapas: el modelo base parte de un 2,5 % en ScreenSpot-Pro, el Stage-1 alcanza un 39 %, el Stage-2 a 2 MP llega al 51,25 % y el Stage-2 a 4 MP alcanza el 64,5 % (400 muestras). Este repositorio es el Stage-5, una continuacion sobre las 102 000 muestras originales con 600 pasos a lr 3e-5, que produce un 60,0 % (240/400 a 4 MP). El autor concluye que esta configuracion degrada el modelo por olvido del comportamiento a 4 MP. No se detalla la composicion del dataset, el uso de RLHF/DPO ni innovaciones de decodificacion.
+El entrenamiento se organiza en etapas encadenadas. La Stage-2 se entreno sobre imagenes a 2 MP y luego se adapto a 4 MP, alcanzando 64,5 % en 400 muestras de ScreenSpot-Pro. Esta variante "orig" es una Stage-5 que continua desde Stage-2 sobre el dataset original de 102k durante 600 pasos con learning rate 3e-5; el autor documenta que esa configuracion degrada el modelo por olvido del comportamiento a 4 MP (60,0 % frente a 64,5 %). No se detalla en la informacion disponible la composicion exacta del dataset de 102k, ni si hubo RLHF, DPO u otras tecnicas de alineacion.
 
 ## Capacidades
 
-- GUI grounding a alta resolucion (4 MP): localizacion de elementos de interfaz a partir de capturas de pantalla.
-- Comprension multimodal de imagenes y texto heredada del modelo base Qwen3.5-9B.
-- Generacion de texto y conversacion multi-turno con contexto largo (hasta 262k tokens).
-- Soporte de plantilla de chat mediante apply_chat_template del tokenizer.
-- Capacidad de computer-use agents: el modelo forma parte de una linea orientada a la automatizacion de interacciones con interfaces graficas.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Capacidades de agente multi-paso: no documentadas de forma explicita para este adaptador concreto.
-- Capacidades multilingues: no detalladas en la informacion disponible.
+- Gui-grounding: localizacion de elementos de interfaz (texto e iconos) en capturas de pantalla, devolviendo coordenadas dentro del bounding box objetivo.
+- Computer-use agents: soporte para tareas de automatizacion de escritorio guiadas por instrucciones en lenguaje natural.
+- Procesamiento multimodal: entrada conjunta de imagen y texto gracias al base Qwen3.5-9B.
+- Razonamiento y generacion de texto heredados del modelo base (no evaluados de forma especifica en esta variante).
+- Resolucion de trabajo a 4 MP, relevante para pantallas de alta densidad donde los elementos son pequenos.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible para esta variante.
+- Capacidades multilingues: no documentadas.
+- Modo thinking, audio u otras capacidades especiales: no documentadas.
 
 ## Casos de uso
 
-- Reproduccion de resultados de investigacion: el repositorio existe para reproducir el resultado del Stage-5 (60,0 % en ScreenSpot-Pro a 4 MP) y compararlo con etapas anteriores de la cadena de entrenamiento.
-- Estudio de olvido catastrofico en ajuste fino incremental: sirve como caso documentado de como una tasa de aprendizaje alta (3e-5) durante 600 pasos degrada un adaptador ya entrenado en grounding de alta resolucion.
-- Automatizacion de pruebas de interfaz grafica en entornos de investigacion: el adaptador puede localizar elementos en capturas de 4 MP, util para prototipos de agentes que interactuan con aplicaciones de escritorio.
-- Analisis de alta resolucion en pantallas densas: el entrenamiento a 4 MP permite trabajar con capturas de monitores de alta densidad donde los elementos son pequenos, aunque con menor precision que el Stage-2.
-- Base para experimentos de destilacion o regularizacion: al conocerse su degradacion, puede usarse como punto de partida para estudiar tecnicas que mitiguen el olvido (replay, LoRA de bajo rango, congelacion selectiva).
-- Evaluacion comparativa de harnesses de grounding: junto con el scorer publicado en github.com/gamai-io/cua, permite validar pipelines de evaluacion sobre ScreenSpot-Pro con predicciones por item.
+- Automatizacion de pruebas de interfaz de usuario: el adaptador puede localizar botones, campos y enlaces en capturas de alta resolucion para generar acciones de clic en pipelines de QA, aunque su uso en produccion esta desaconsejado por el propio autor.
+- Reproducibilidad de investigacion: sirve para replicar la curva de entrenamiento por etapas (base 2,5 % → Stage-1 39 % → Stage-2 51,25 % → Stage-2 @4MP 64,5 %) y estudiar el olvido catastrófico al subir el learning rate.
+- Agentes de escritorio experimentales: prototipos de asistentes que interpretan una pantalla y deciden donde pulsar, aprovechando la ventana de 262k tokens del base para incluir historial de acciones.
+- Extraccion de datos de capturas: identificar campos de formulario o etiquetas de precio en imagenes de aplicaciones para volcarlas a un sistema estructurado.
+- Benchmarking interno de gui-grounding: comparar contra el checkpoint de produccion (lumi-vl-8b-cua) y contra la cascada gama-cascade-sspro usando el mismo harness oficial de ScreenSpot-Pro.
+- Educacion y divulgacion: ejemplo didactico de como un adaptador LoRA pequeno modifica el comportamiento de un modelo multimodal grande en una tarea concreta.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Muestras | Notas |
-|---|---|---|---|
-| ScreenSpot-Pro (4 MP) | 60,0 % (240/400) | 400 | Resultado de este adaptador (Stage-5) |
-| ScreenSpot-Pro (4 MP), Stage-2 | 64,5 % | 400 | Modelo recomendado para produccion |
-| ScreenSpot-Pro (2 MP), Stage-2 | 51,25 % | no disponible | Etapa intermedia de la cadena |
-| ScreenSpot-Pro, Stage-1 | 39 % | no disponible | Etapa inicial |
-| ScreenSpot-Pro, base Qwen3.5-9B | 2,5 % | no disponible | Modelo base sin adaptador |
-| ScreenSpot-Pro, cascada gama-cascade-sspro | 85,71 % (1.355/1.581) | 1.581 | Sistema de tres modelos; texto 92,9 %, icono 74,0 %, err=0 |
+| Benchmark | Configuracion | Resultado |
+|---|---|---|
+| ScreenSpot-Pro (400 muestras, 4 MP) | Stage-5 orig, lr 3e-5, 600 pasos | 60,0 % (240/400) |
+| ScreenSpot-Pro (400 muestras, 4 MP) | Stage-2 de referencia | 64,5 % (258/400), card-reported |
+| ScreenSpot-Pro (400 muestras, 4 MP) | Re-medicion independiente del Stage-2 | 64,25 % (257/400) |
+| ScreenSpot-Pro (1.581 items, resolucion nativa) | Stage-2, run independiente | 64,71 % (1.023/1.581); texto 76,05 % (743/977); iconos 46,36 % (280/604) |
+| ScreenSpot-Pro (1.581 items) | Cascada gama-cascade-sspro (sistema de tres modelos) | 85,71 % (1.355/1.581); texto 92,9 %; iconos 74,0 % |
+
+El autor aclara que las cifras de esta card se refieren solo a este modelo individual y que la comparacion entre 64,5 % y 64,25 % difiere en un unico item. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base en bf16 ocupa aproximadamente 18,8 GB, por lo que la inferencia en precision completa requiere al menos 20-24 GB de VRAM, mas el coste de procesar imagenes de 4 MP.
-- GPU recomendadas: A100 (40/80 GB), H100 (80 GB) para inferencia comoda y lotes grandes; en consumer, RTX 4090 (24 GB) puede alojar los pesos en bf16 pero con margen ajustado para vision de alta resolucion.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en bf16 con cuidado en el procesamiento de imagenes; en GPUs de 16 GB requeriria cuantizacion, no documentada por el autor.
-- Opciones de despliegue: transformers con peft (el ejemplo de la model card usa AutoModelForCausalLM y AutoTokenizer); vLLM, llama.cpp, Ollama y TGI no estan documentados para este adaptador.
+- VRAM estimada para inferencia: el base en bf16 ocupa aproximadamente 18,8 GB, por lo que se necesitan al menos 20-24 GB de VRAM para cargarlo sin cuantizar, mas el overhead del adaptador y de las imagenes de entrada a 4 MP.
+- GPU recomendadas: A100 (40/80 GB) o H100 para inferencia comoda y lotes mayores; RTX 4090 (24 GB) puede funcionar en bf16 con margen ajustado.
+- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en bf16; en GPUs de 16 GB seria necesario cuantizar el base, opcion no documentada en la card.
+- Opciones de despliegue: transformers con PEFT (unico flujo documentado en la card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScreenSpot-Pro (4 MP) | Licencia | Estado |
+| Modelo | Parametros | Contexto | ScreenSpot-Pro | Licencia | Estado |
 |---|---|---|---|---|---|
-| lumi-vl-8b-cua-4mp-orig (este) | 9,41 B (base) | 262k | 60,0 % (400) | Apache-2.0 | Experimental, no produccion |
-| lumi-vl-8b-cua (Stage-2) | 9,41 B (base) | 262k | 64,5 % (400) | Apache-2.0 | Recomendado para produccion por el autor |
-| gama-cascade-sspro (cascada de 3 modelos) | no disponible | no disponible | 85,71 % (1.581) | no disponible | Sistema medido en harness oficial |
-| Qwen/Qwen3.5-9B (base) | 9,41 B | 262k | 2,5 % | Apache-2.0 | Modelo base sin ajuste |
+| lumi-vl-8b-cua-4mp-orig (este) | 9,41 B (base) + LoRA | 262k | 60,0 % (400 @4MP) | Apache-2.0 | Experimental, no produccion |
+| lumi-vl-8b-cua (Stage-2) | 9,41 B (base) + LoRA | 262k | 64,5 % (400 @4MP) / 64,71 % (1.581 nativo) | Apache-2.0 | Recomendado por el autor para produccion |
+| gama-cascade-sspro | Cascada de tres modelos publicos | no disponible | 85,71 % (1.581) | Apache-2.0 (componentes) | Sistema medido, con scorer publico |
+
+No se dispone de datos de otros modelos de gui-grounding comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor indica que no esta recomendado para produccion.
-- Degradacion documentada: el Stage-5 rinde peor (60,0 %) que el Stage-2 (64,5 %) por olvido del comportamiento a 4 MP tras 600 pasos a lr 3e-5.
-- Dependencia del modelo base: requiere cargar Qwen3.5-9B (aproximadamente 18,8 GB en bf16) ademas del adaptador, lo que eleva los requisitos de memoria.
-- Contexto e idiomas: aunque el contexto es de 262k tokens, no se documentan los idiomas soportados ni el rendimiento fuera del ingles en la tarea de grounding.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; en tareas de grounding, una localizacion incorrecta puede interpretarse como alucinacion de coordenadas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el estado experimental y la degradacion medida desaconsejan su uso en produccion.
-- Tokenizer actualizado el 2026-12-05: los mirrors (GitCode, AtomGit, CSDN) pueden no reflejar correcciones; usar unicamente el repositorio oficial en Hugging Face.
-- Evaluacion limitada a ScreenSpot-Pro: no hay datos de otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+- Estado experimental: el propio autor indica explicitamente que no se recomienda para produccion.
+- Regresion respecto a Stage-2: el entrenamiento Stage-5 con lr 3e-5 y 600 pasos provoca olvido del comportamiento a 4 MP (60,0 % frente a 64,5 %).
+- Rendimiento desequilibrado: el grounding de iconos (46,36 %) es mucho peor que el de texto (76,05 %) en la evaluacion a resolucion nativa.
+- Dependencia del modelo base: no es un modelo autonomo; requiere cargar Qwen3.5-9B y aplicar el adaptador, lo que complica el despliegue.
+- Riesgo de alucinacion de coordenadas: al ser un modelo generativo, puede emitir puntos fuera del bounding box; la metrica del autor exige caida estricta dentro del bbox, sin tolerancia.
+- Idiomas y sesgos: no documentados; se desconoce el comportamiento fuera del ingles y los sesgos del base.
+- Espejos desactualizados: el autor advierte que los mirrors (GitCode, CSDN) no se actualizan y pueden contener versiones antiguas, incluida una correccion de tokenizer del 5 de diciembre de 2026.
+- Uso comercial: la licencia Apache-2.0 lo permite, pero la falta de validacion en produccion y las cifras limitadas a una tarea concreta desaconsejan su uso directo en sistemas criticos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-4mp-orig
+- Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-4mp-orig
 - Modelo de produccion (Stage-2): https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua
-- Cascada de sistema: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
+- Sistema en cascada: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
+- Predicciones nativas (1.581 items): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_native_1581.clean.jsonl
+- Predicciones a 4 MP (400 items): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_4mp_400.jsonl
+- Repositorio y scorer: https://github.com/gamai-io/cua
+- DOI benchmark CUA: https://doi.org/10.5281/zenodo.24732632
+- DOI gama-mandate 1.0.58: https://doi.org/10.5281/zenodo.24732646
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio de evaluacion y scorer: https://github.com/gamai-io/cua
-- DOI del benchmark ScreenSpot-Pro: https://doi.org/10.5281/zenodo.24732632
-- DOI de gama-mandate 1.0.58: https://doi.org/10.5281/zenodo.24732646
+- Dataset ScreenSpot-Pro: https://huggingface.co/datasets/likaixin/ScreenSpot-Pro

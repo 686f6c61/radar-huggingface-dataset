@@ -48,21 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AnkiIRExtension/hwd.json at master - GitHub",
-      "url": "https://github.com/mmjang/AnkiIRExtension/blob/master/hwd.json",
-      "snippet": "... AI\", \"AID\", \"AIDS\", \"AIDS Coalition to Unleash Power\", \"AIM\", \"AK\", \"AL ... Model T Ford\", \"Modern English\", \"Modigliani, Amedeo\", \"Mogadishu\", \"Mogul ..."
-    },
-    {
-      "title": "Full text of \"Independent , 1998, Ireland, English\" - Internet Archive",
-      "url": "https://archive.org/stream/Independent1998IrelandEnglish/Jul%2025%201998%2C%20Independent%2C%20%233672%2C%20Ireland%20%28en%29_djvu.txt",
-      "snippet": "... lm consignment of heroin. He was jailed for 13 years. A senior officer in ... Model MX6A. Was £499.99. E MONTHS OfTCHEST FREE OPTION STOVES 55cm SloWn ..."
-    },
-    {
-      "title": "Published Password Lists: 1 - Ineapple",
-      "url": "https://ineapple.com/known_pass1",
-      "snippet": "... model mike123 marta marmalade maribel mariano malaga lourdes llamas linda1 ... adapter accelerator abortion abagail ab Summer Scotland Freedom1 Dakota ..."
-    }
-  ]
+  "sources": []
 }

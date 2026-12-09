@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NLLB · Hugging Face",
-      "url": "https://huggingface.co/docs/transformers/model_doc/nllb",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Finetuning and Curating NLLB-200 with OpenNMT-py",
-      "url": "https://forum.opennmt.net/t/finetuning-and-curating-nllb-200-with-opennmt-py/5238",
-      "snippet": "Let&#x27;s curate this ! Step 1: We need to adapt the dictionary and the SentencePiece model. When training or finetuning we need a vocab file, in the case of NLLB-200 we adapted the dictionary.txt file available on our S3 server. We added the first 4 tokens which are in different order compared to OpenNMT-py default. The beginning of the file ..."
-    },
-    {
-      "title": "DigitalUmuganda (Digital Umuganda) - Hugging Face",
-      "url": "https://huggingface.co/DigitalUmuganda",
-      "snippet": "African NLP, STT, TTS, Data collection"
-    },
-    {
-      "title": "Open-NLLB/examples/nllb/modeling/README.md at nllb_replication ... - GitHub",
-      "url": "https://github.com/gordicaleksa/Open-NLLB/blob/nllb_replication/examples/nllb/modeling/README.md",
-      "snippet": "Effort to open-source NLLB checkpoints. Contribute to gordicaleksa/Open-NLLB development by creating an account on GitHub."
-    },
-    {
-      "title": "GitHub - JHmins/NLLB-200-Model: Facebook AI Research Sequence-to ...",
-      "url": "https://github.com/JHmins/NLLB-200-Model",
-      "snippet": "Facebook AI Research Sequence-to-Sequence Toolkit written in Python. - JHmins/NLLB-200-Model"
-    }
-  ]
+  "sources": []
 }

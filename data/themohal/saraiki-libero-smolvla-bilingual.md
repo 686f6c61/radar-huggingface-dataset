@@ -2,90 +2,103 @@
 
 ## Resumen
 
-Saraiki Libero SmolVLA Bilingual es una política visión-lenguaje-acción (VLA) obtenida por ajuste fino del modelo base `lerobot/smolvla_base` sobre el conjunto de datos `themohal/saraiki-libero`. Lo desarrolla el usuario de Hugging Face `themohal` y su propósito es controlar un brazo robótico Franka Panda (tipo `panda`) a partir de dos cámaras RGB de 256x256 píxeles y un vector de estado de 8 dimensiones, emitiendo acciones de 7 dimensiones. Se enmarca en el ecosistema LeRobot de Hugging Face, que estandariza el entrenamiento y despliegue de políticas robóticas.
+Saraiki-libero-smolvla-bilingual es una política robótica de tipo vision-language-action (VLA) obtenida por ajuste fino del modelo base lerobot/smolvla_base. Lo desarrolla el usuario themohal y se distribuye a través de Hugging Face con licencia Apache 2.0. El modelo resuelve el problema de control robótico guiado por lenguaje natural: recibe dos imágenes de cámara y el estado de las articulaciones, y emite un vector de acción de siete dimensiones para un brazo robótico Panda. Su relevancia radica en que aplica SmolVLA, un VLA compacto diseñado para ejecutarse en hardware de consumo, a un conjunto de tareas domésticas descritas en saraiki, una lengua indoaria hablada principalmente en la provincia de Punyab (Pakistán).
 
-El modelo pertenece a la familia SmolVLA, presentada en el artículo arXiv 2506.01844 como una VLA compacta y eficiente capaz de ejecutarse en hardware de consumo. Con 604.934.176 parámetros (aproximadamente 0,6 mil millones), se sitúa muy por debajo de las VLA convencionales de varios miles de millones de parámetros, lo que reduce los requisitos de cómputo en inferencia.
+El modelo tiene 604.934.176 parámetros (aproximadamente 605 millones) y se entrenó sobre el dataset themohal/saraiki-libero, compuesto por 1693 episodios y 273.465 fotogramas a 10 FPS. Las instrucciones de las tareas están redactadas en saraiki, lo que lo convierte en un caso poco habitual de VLA bilingüe (o monolingüe en una lengua de bajos recursos) para manipulación de objetos.
 
-Su rasgo diferencial es el multilingüismo: las instrucciones de las tareas están redactadas en saraiki (una lengua indoaria hablada principalmente en la provincia de Punyab, Pakistán), con variantes ortográficas y léxicas repartidas entre las distintas descripciones. Esto lo convierte en un caso de estudio interesante sobre la capacidad de las VLA compactas para seguir instrucciones en lenguas de bajos recursos, aunque el modelo no está pensado para generación de texto general.
+Al estar construido sobre SmolVLA, hereda la arquitectura y el enfoque de eficiencia del paper arXiv:2506.01844: un modelo pequeño que busca rendimiento competitivo con un coste computacional reducido y despliegue viable en GPUs de gama consumer. El repositorio ocupa 61,6 GB, un tamaño desproporcionado respecto al número de parámetros, lo que sugiere que incluye múltiples checkpoints o artefactos de entrenamiento además de los pesos finales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Visión-lenguaje-acción (VLA) compacta de la familia SmolVLA, sobre LeRobot |
-| Parámetros totales | 604.934.176 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-language-action (VLA) basada en SmolVLA; no se detalla la composición interna en la informacion disponible |
+| Parametros totales | 604.934.176 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible como campo formal; las instrucciones del dataset están en saraiki |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Instrucciones en saraiki (según las tareas del dataset); no se declaran otros idiomas |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería `lerobot`) |
+| Formato de pesos | safetensors |
+| Libreria | lerobot |
+| Pipeline | robotics |
+| Modelo base | lerobot/smolvla_base |
+| Tipo de robot | panda |
+| Camaras | image, image2 |
+| Entradas | observation.images.image (3, 256, 256), observation.images.image2 (3, 256, 256), observation.state (8,) |
+| Salidas | action (7,) |
+| Dataset de entrenamiento | themohal/saraiki-libero (1693 episodios, 273.465 fotogramas, 10 FPS) |
+| Tamano del repositorio | 61,6 GB |
+| Descargas | 83 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de `lerobot/smolvla_base`, una política VLA que combina un codificador visual, un codificador de lenguaje y un decodificador de acciones entrenado por imitación (behavior cloning) sobre demostraciones teleoperadas. La model card no detalla la composición interna de los bloques ni la estrategia exacta de fusión multimodal; solo confirma la arquitectura SmolVLA referenciada en el artículo 2506.01844. Las entradas son dos imágenes de 256x256 (features `observation.images.image` y `observation.images.image2`), un vector de estado de 8 dimensiones (`observation.state`) y una instrucción en lenguaje natural; la salida es un vector de acción de 7 dimensiones.
+El modelo es un ajuste fino de lerobot/smolvla_base, la implementación de referencia de SmolVLA en la librería LeRobot de Hugging Face. SmolVLA es un modelo de visión-lenguaje-acción compacto descrito en el paper arXiv:2506.01844, pensado para lograr un rendimiento competitivo con un coste computacional reducido y poder desplegarse en hardware de consumo. La política consume dos flujos visuales de 256x256 píxeles y un vector de estado de ocho dimensiones, y produce un vector de acción de siete dimensiones, el formato típico de control de un brazo Panda.
 
-El entrenamiento se realizó sobre el dataset `themohal/saraiki-libero`, con 1.693 episodios y 273.465 fotogramas a 10 FPS (unas 7,6 horas de datos efectivos). Las tareas cubren manipulaciones domésticas de tipo LIBERO: colocar tazas en platos, introducir objetos en el microondas, encender el fogón, abrir cajones, guardar libros en una estantería o depositar una botella de vino en una rejilla. Las instrucciones aparecen en saraiki con múltiples paráfrasis por tarea (entre cinco y seis variantes por objetivo), lo que aporta robustez frente a la variabilidad lingüística. No se documenta el uso de RLHF, DPO ni decodificación especulativa.
+El entrenamiento se realizó sobre el dataset themohal/saraiki-libero, con 1693 episodios y 273.465 fotogramas capturados a 10 FPS. Las tareas cubren manipulación doméstica: colocar tazas en platos o bandejas, introducir objetos en el microondas y cerrarlo, encender el fogón y colocar la cafetera moka, guardar latas en una cesta, abrir y cerrar cajones, colocar una botella de vino en una estantería o empujar un plato. Las instrucciones están redactadas en saraiki, con variantes léxicas y ortográficas para una misma tarea (por ejemplo, distintos términos para plato, bandeja o taza), lo que aporta diversidad lingüística al condicionamiento por lenguaje. No se especifican en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni si se aplicaron técnicas de RLHF o DPO; en el contexto de un VLA de imitación, lo habitual es el aprendizaje por imitación supervisada, pero este dato no se confirma en la model card.
 
 ## Capacidades
 
-- Control robótico de un Franka Panda a partir de instrucciones en lenguaje natural en saraiki.
-- Percepción visual dual: procesa simultáneamente dos cámaras RGB de 256x256.
-- Fusión de estado propioceptivo de 8 dimensiones y observaciones visuales para generar acciones de 7 dimensiones.
-- Ejecución de tareas de manipulación doméstica: apilar, colocar, abrir cajones, accionar el microondas o el fogón, guardar objetos.
-- Seguimiento de instrucciones con paráfrasis: el dataset incluye entre cinco y seis formulaciones distintas por tarea.
-- No dispone de tool calling, function calling, agentes multi-paso ni modo de razonamiento explícito.
-- No se documentan capacidades de generación de texto, código, matemáticas, visión general, audio ni diálogo multilingüe más allá de la comprensión de instrucciones de control.
+- Control robótico guiado por lenguaje: genera acciones de siete dimensiones para un brazo Panda a partir de instrucciones en saraiki.
+- Percepción visual multimodal: procesa simultáneamente dos cámaras RGB de 256x256 píxeles.
+- Fusión de estado propioceptivo: integra un vector de estado de ocho dimensiones junto con las observaciones visuales.
+- Ejecución de tareas de manipulación doméstica: colocar objetos, abrir y cerrar recipientes, accionar electrodomésticos, empujar objetos.
+- Condicionamiento por instrucciones con variabilidad lingüística: maneja múltiples formulaciones en saraiki para una misma tarea.
+- Despliegue en hardware de consumo: hereda de SmolVLA la orientación a eficiencia computacional.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, generación de texto libre, visión general, audio ni modo de pensamiento; es una política de acción, no un modelo conversacional.
 
 ## Casos de uso
 
-- Automatización de laboratorio de robótica: servir como política de referencia para reproducir las tareas LIBERO en un Franka Panda real o simulado, con dos cámaras y estado articular de 8 dimensiones.
-- Investigación en VLA de bajos recursos: evaluar hasta qué punto un modelo de 0,6 mil millones de parámetros puede seguir instrucciones en saraiki, una lengua con escasa representación en corpus de entrenamiento.
-- Prototipado de asistentes domésticos: el modelo puede ejecutar tareas como colocar un objeto en una estantería, abrir un cajón o introducir recipientes en el microondas, útiles para demostrar flujos de manipulación en entornos de cocina.
-- Estudio de robustez lingüística: comparar el rendimiento con instrucciones en saraiki frente a traducciones al urdu o al inglés para medir la transferencia entre lenguas.
-- Base para ajuste fino adicional: al estar bajo licencia Apache 2.0 y en formato LeRobot, puede reentrenarse con nuevos datasets de manipulación sin restricciones de uso comercial.
-- Docencia y divulgación: su tamaño reducido y su integración con LeRobot lo hacen adecuado para cursos de robótica de imitación y para demostraciones en hardware de consumo.
-- Evaluación de sesgos de instrucción: analizar cómo responde el modelo a variantes ortográficas y dialectales del saraiki presentes en el dataset.
+- Automatización de tareas domésticas de recogida: el modelo puede colocar tazas y platos en posiciones designadas a partir de una instrucción en saraiki, adecuado para entornos de laboratorio que replican una cocina.
+- Manipulación de electrodomésticos: introducir objetos en el microondas y cerrar la puerta, o encender el fogón y colocar la cafetera moka, usando las dos cámaras para localizar el electrodoméstico y el objeto.
+- Organización de despensa: guardar latas y envases en una cesta o colocar una botella de vino en una estantería, tarea en la que el estado de ocho dimensiones ayuda a controlar la pinza.
+- Apertura y cierre de cajones: abrir el cajón superior y depositar un cuenco en su interior, o guardar un cuenco negro en el cajón inferior de un armario y cerrarlo.
+- Investigación en VLA para lenguas de bajos recursos: sirve como caso de estudio de ajuste fino de SmolVLA con instrucciones en saraiki, útil para grupos que investigan equidad lingüística en robótica.
+- Base para ajuste fino en nuevas tareas: al estar bajo Apache 2.0 y en formato LeRobot, puede reentrenarse con datasets propios de manipulación para otros robots o tareas.
+- Evaluación comparativa de políticas compactas: útil como referencia de un VLA de 605 millones de parámetros en experimentos que midan la relación entre tamaño y éxito en tareas de manipulación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 604,9 millones de parámetros, los pesos en fp32 ocupan aproximadamente 2,4 GB, en fp16 unos 1,2 GB y en int8 unos 0,6 GB, sin contar activaciones ni buffers de las cámaras.
-- GPU recomendadas: no disponibles en la documentación; por tamaño, una GPU consumer con 8 GB o más debería ser suficiente para inferencia en fp16, aunque no se confirma oficialmente.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo y la orientación de SmolVLA a hardware de consumo, pero no se aportan cifras oficiales.
-- Opciones de despliegue: LeRobot (librería nativa), con soporte de `lerobot` para carga y ejecución de políticas; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible en la model card. Con 604,9 millones de parámetros, los pesos en precisión completa (fp32) ocuparían aproximadamente 2,4 GB, y en fp16/bf16 unos 1,2 GB; son estimaciones derivadas del recuento de parámetros, no datos publicados.
+- GPU recomendadas: no se especifican. SmolVLA está diseñado para hardware de consumo según el paper, pero la model card no detalla modelos concretos.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del modelo y la orientación de SmolVLA, aunque no se confirma con datos oficiales.
+- Opciones de despliegue: LeRobot (librería indicada en la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a una política de acción.
 - Latencia y throughput: no disponibles.
+- Nota sobre el repositorio: el tamaño de 61,6 GB es muy superior al de los pesos del modelo, por lo que conviene revisar qué artefactos adicionales contiene antes de descargarlo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Saraiki Libero SmolVLA Bilingual | 604.934.176 | no disponible | VLA para Franka Panda | apache-2.0 | Hugging Face |
-| lerobot/smolvla_base | no disponible en la información | no disponible | VLA base SmolVLA | no disponible en la información | Hugging Face |
-| Otros ajustes LIBERO de SmolVLA | no disponible | no disponible | VLA para manipulación | variable | Hugging Face |
+| themohal/saraiki-libero-smolvla-bilingual | 604.934.176 | no disponible | VLA para robot Panda, instrucciones en saraiki | apache-2.0 | Hugging Face (83 descargas) |
+| lerobot/smolvla_base | no disponible en la informacion proporcionada | no disponible | VLA base de SmolVLA | no disponible en la informacion proporcionada | Hugging Face (modelo base) |
+| Otros VLA de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+La información proporcionada solo permite comparar con el modelo base del que deriva. No se dispone de datos de otros VLA comparables (por ejemplo, de la familia OpenVLA u otros) en el material consultado, por lo que la comparativa cuantitativa queda limitada.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en un único robot (Franka Panda) y en un conjunto cerrado de tareas domésticas; no generaliza a otros brazos ni a otros dominios sin reentrenamiento.
-- Las instrucciones de entrenamiento están en saraiki; no se documenta el comportamiento con instrucciones en otros idiomas, por lo que el soporte multilingüe efectivo es desconocido.
-- Riesgo de sobreajuste a las paráfrasis del dataset: las cinco o seis variantes por tarea pueden no cubrir la diversidad real de formulaciones de un usuario.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado con demostraciones teleoperadas hereda las limitaciones de la distribución de datos (posiciones, iluminación, objetos concretos).
-- Riesgo de alucinación en el sentido de ejecutar acciones no solicitadas o fallar ante instrucciones fuera de distribución; no hay evaluación publicada de robustez.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo depende del ecosistema LeRobot y de sus dependencias, cuyas licencias deben verificarse por separado.
-- El repositorio ocupa 61,6 GB, lo que puede dificultar su descarga y almacenamiento en entornos con recursos limitados.
-- No se han publicado métricas de éxito en tareas (success rate), latencia ni pruebas en hardware real, lo que limita su uso directo en producción sin validación previa.
+- Especialización estrecha: el modelo está entrenado para un robot Panda con dos cámaras y un conjunto concreto de tareas domésticas; no es un modelo generalista.
+- Dependencia del idioma: las instrucciones están en saraiki y no se declaran otros idiomas soportados; su uso con instrucciones en castellano u otras lenguas no está validado.
+- Riesgo de sobreajuste al entorno: el dataset proviene de un entorno de laboratorio concreto (Libero), por lo que el rendimiento puede degradarse en cocinas o configuraciones de cámara distintas.
+- Alucinación en el sentido de acciones erróneas: como política de imitación, puede generar trayectorias plausibles pero incorrectas ante objetos o disposiciones no vistas; no hay métricas publicadas de tasa de éxito.
+- Sesgos: no se documentan análisis de sesgo; al ser un modelo de control, los sesgos se manifestarían como fallos sistemáticos ante ciertas posiciones, iluminaciones u objetos.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene conservar los avisos de atribución y verificar las licencias del modelo base y del dataset.
+- Madurez: 83 descargas y 0 likes indican un modelo reciente y poco validado por la comunidad; no se han publicado benchmarks.
+- Tamaño del repositorio: 61,6 GB frente a unos 2,4 GB de pesos en fp32; es necesario comprobar el contenido antes del despliegue.
+- Fecha de creación: la model card indica 2026-10-10, dato que conviene verificar en el repositorio original.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/themohal/saraiki-libero-smolvla-bilingual
-- Dataset de entrenamiento: https://huggingface.co/datasets/themohal/saraiki-libero
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Artículo SmolVLA: https://huggingface.co/papers/2506.01844
-- Guía LeRobot SmolVLA: https://huggingface.co/docs/lerobot/main/en/smolvla
-- Documentación LeRobot: https://huggingface.co/docs/lerobot/index
+- Dataset de entrenamiento: https://huggingface.co/datasets/themohal/saraiki-libero
+- Paper de SmolVLA: https://huggingface.co/papers/2506.01844 (arXiv:2506.01844)
+- Guía de SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/main/en/smolvla
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
 - Repositorio LeRobot: https://github.com/huggingface/lerobot

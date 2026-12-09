@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Chimera v1.1 es un ajuste fino (fine-tuning) orientado a las emociones y al roleplay sobre un modelo base de la familia Qwen, con 27.320.698.256 parametros totales segun los pesos en safetensors del repositorio. Lo publica el usuario aichatdiy (autor identificado como Shrike en la model card) bajo licencia Apache 2.0 y lo distribuye principalmente en formato GGUF para su carga directa en llama.cpp y LM Studio. La model card lo describe como una iteracion de la version v1.0 que pule la coherencia emocional y la estabilidad en conversaciones largas, pensada para charla cotidiana, inspiracion para escritura y escenarios de interpretacion de personajes.
+Chimera-v1.1 es un ajuste fino (fine-tune) orientado a roleplay y consistencia emocional, construido sobre un modelo base de la familia Qwen con 27.320.697.856 parametros totales (aproximadamente 27B). Lo publica el usuario aichatdiy en Hugging Face bajo licencia Apache 2.0, y se distribuye exclusivamente en formato GGUF, lo que lo hace directamente cargable en motores de inferencia como llama.cpp u Ollama sin necesidad de conversion.
 
-El modelo se etiqueta como "chinese" y "roleplay", lo que situa su enfoque principal en el mercado de habla china y en el uso conversacional inmersivo mas que en tareas de razonamiento tecnico o codigo. No se documentan en la informacion disponible ni la longitud de contexto, ni el numero de tokens de entrenamiento, ni la composicion del dataset de ajuste. El pipeline no esta declarado en Hugging Face y los idiomas soportados figuran como no disponibles.
+La version 1.1, segun la model card, itera sobre la anterior mejorando la consistencia emocional y la estabilidad en conversaciones largas, dos problemas habituales en modelos afinados para roleplay: la deriva de personaje y la perdida de coherencia afectiva a medida que crece el historial. El autor recomienda una temperatura de 0.9-1.0, coherente con un uso creativo y conversacional.
 
-Por su tamano (27B) y su empaquetado en GGUF, Chimera v1.1 se posiciona en la franja de modelos densos de gran formato que requieren cuantizacion agresiva para caber en hardware de consumo, y que en produccion se sirven mejor en GPU con suficiente VRAM o mediante llama.cpp en CPU/GPU mixto. Su relevancia actual radica en la demanda de modelos especializados en conversacion afectiva y roleplay con licencia permisiva, aunque la escasez de datos tecnicos publicados limita su evaluacion rigurosa.
+El repositorio ocupa 95,4 GB e incluye varias cuantizaciones (bf16, NVFP4 y Q5_K_M) ademas de un proyector de vision en f16, lo que sugiere capacidades multimodales heredadas del modelo base. Es relevante para quienes buscan un modelo conversacional grande, con licencia permisiva y pesos listos para desplegar en local, aunque la informacion publica sobre entrenamiento, contexto y benchmarks es muy escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen; detalles no disponibles) |
-| Parametros totales | 27.320.698.256 |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
+| Arquitectura | Transformer (derivado de Qwen; detalles no disponibles) |
+| Parametros totales | 27.320.697.856 (~27B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF en varias cuantizaciones (bf16 "full" y versiones cuantizadas; lista exacta no disponible) |
-| Idiomas soportados | no disponible (etiquetado como "chinese") |
+| Tipos de cuantizacion | bf16, NVFP4, Q5_K_M (GGUF); proyector de vision f16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 39,8 GB; incluye `Chimera-v1.1-bf16.gguf`) |
+| Formato de pesos | GGUF (bf16, NVFP4, Q5_K_M, mmproj-f16) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de un ajuste fino sobre un modelo Qwen de aproximadamente 27B parametros, empaquetado en GGUF. No se especifica si el ajuste empleo RLHF, DPO u otra tecnica de alineacion, ni el volumen de tokens de entrenamiento o la composicion del dataset. La model card menciona que la version v1.1 mejora la coherencia emocional y la estabilidad en dialogos largos respecto a v1.0, lo que sugiere un entrenamiento centrado en conversacion multi-turno y consistencia de personaje, pero no aporta cifras.
+La model card indica que se trata de un ajuste fino de un Qwen de 27B, pero no especifica la variante exacta del modelo base ni la arquitectura interna (atencion, normalizacion, posible uso de MoE). El recuento real de parametros en safetensors, 27.320.697.856, confirma el tamano declarado. No se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o ajuste supervisado clasico; solo se afirma que el entrenamiento esta orientado a emociones y roleplay.
 
-No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o arquitecturas hibridas. El unico detalle de inferencia aportado es la recomendacion de usar temperature entre 0.9 y 1.0 para obtener una expresion emocional mas natural, lo que apunta a un ajuste orientado a la variabilidad creativa del texto mas que a la precision determinista.
+La innovacion declarada es de caracter practico: la version 1.1 mejora la consistencia emocional y la estabilidad en conversaciones largas respecto a la version anterior. La presencia de un fichero `mmproj-f16.gguf` (proyector multimodal) sugiere que el modelo base incorpora vision y que el fine-tune conserva esa capacidad, aunque no se documenta el alcance ni la calidad de dicha funcionalidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional con enfasis en expresion emocional y coherencia afectiva.
-- Roleplay e interpretacion de personajes, incluyendo mantenimiento de persona a lo largo de dialogos.
-- Charla cotidiana multi-turno (segun la model card, con estabilidad mejorada en conversaciones largas).
-- Asistencia para escritura creativa e inspiracion narrativa.
-- Soporte principal del chino (etiqueta "chinese"); el alcance multilingue no esta documentado.
-- Carga directa en llama.cpp y LM Studio sin componentes adicionales.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generacion de texto conversacional con enfasis en roleplay y coherencia emocional.
+- Mantenimiento de personaje y tono afectivo en dialogos multi-turno, segun el autor.
+- Capacidad multimodal potencial (vision) por la presencia del proyector mmproj-f16, sin documentar.
+- Carga directa en motores GGUF (llama.cpp, Ollama y compatibles).
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue como servicio.
+- Tool calling: no disponible.
+- Razonamiento multi-paso y agentes: no disponible.
+- Cobertura multilingue: no disponible (la model card incluye texto en chino, lo que sugiere al menos soporte de chino e ingles, pero no se confirma).
 
 ## Casos de uso
 
-- Roleplay conversacional: el modelo esta ajustado especificamente para interpretar personajes y mantener una persona coherente en sesiones largas, con temperature alta (0.9-1.0) para maximizar la naturalidad emocional.
-- Companero de charla en chino: para aplicaciones de chat cotidiano en lengua china donde se prioriza un tono afectivo y cercano sobre la precision factual.
-- Inspiracion para escritura: generacion de dialogos, escenas y borradores narrativos donde la variabilidad creativa es deseable.
-- Prototipado local de asistentes conversacionales: al distribuirse en GGUF, se puede desplegar en llama.cpp o LM Studio en estaciones de trabajo sin infraestructura cloud.
-- Simulacion de personajes para juegos de texto o narrativa interactiva: la estabilidad en dialogos largos documentada en v1.1 encaja con sesiones de rol prolongadas.
-- Experimentacion en investigacion de IA afectiva: como punto de partida para estudiar coherencia emocional en modelos de 27B con licencia Apache 2.0.
-- Fine-tuning posterior: la licencia permisiva y el formato abierto permiten reajustar el modelo para dominios conversacionales especificos.
+- Roleplay y compania conversacional: el modelo esta afinado especificamente para mantener un personaje con consistencia emocional a lo largo de sesiones largas, aprovechando la mejora de estabilidad de la version 1.1.
+- Prototipado de chatbots narrativos: permite construir experiencias interactivas de ficcion o juegos de rol textuales con pesos GGUF ligeros de desplegar en local.
+- Evaluacion de tecnicas de prompting afectivo: util como banco de pruebas para investigar como la temperatura (0.9-1.0 recomendada) y el historial afectan a la coherencia del personaje.
+- Despliegue en local con Ollama o llama.cpp: al distribuirse en GGUF, se integra en flujos de trabajo de escritorio o servidores sin GPU de gama alta usando Q5_K_M.
+- Generacion creativa asistida: escritura de dialogos y escenas con carga emocional, donde el ajuste fino prioriza naturalidad conversacional sobre precision factual.
+- Experimentacion multimodal: el proyector de vision permite probar entradas de imagen en pipelines GGUF compatibles, aunque su calidad no esta documentada.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16 el modelo ronda los 54 GB de pesos (27,3B parametros x 2 bytes); en cuantizacion Q8 aproximadamente 29 GB; en Q4_K_M alrededor de 16-17 GB. El repo ocupa 39,8 GB, coherente con pesos bf16 mas cuantizaciones.
-- GPU recomendadas: A100 80 GB o H100 para bf16 sin cuantizar; RTX 4090 (24 GB) o A6000 (48 GB) para cuantizaciones Q4-Q8.
-- Cabe en GPU de consumo: si, en cuantizaciones Q4 o inferiores en tarjetas de 16-24 GB (RTX 4080, 4090, 3090); en bf16 no cabe en consumer.
-- Opciones de despliegue: llama.cpp y LM Studio (soporte explicito en la model card); Ollama y servidores compatibles con GGUF como alternativas habituales. vLLM y TGI no estan confirmados para este formato.
+- VRAM estimada para inferencia: con Q5_K_M, en torno a 18-20 GB; con bf16, aproximadamente 55 GB; con NVFP4, alrededor de 14-16 GB (estimaciones a partir del recuento de parametros, no confirmadas por el autor).
+- GPU recomendadas: A100 40/80 GB o H100 para bf16; RTX 4090/5090 para NVFP4 (el autor indica NVFP4 para RTX 40/50); GPUs con 24 GB para Q5_K_M.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q5_K_M o NVFP4; en GPUs de 16 GB probablemente requiera cuantizaciones menores no publicadas.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere soporte en plataformas de endpoints gestionados.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| Chimera v1.1 | 27,3B | no disponible | Apache 2.0 | GGUF | Roleplay / emocional (chino) |
-| Qwen2.5-32B-Instruct | 32,5B | 128K (segun version) | Apache 2.0 | safetensors, GGUF | Instrucciones generales |
-| Gemma 2 27B IT | 27B | 8K | Gemma license | safetensors, GGUF | Instrucciones generales |
-| Yi-34B-Chat | 34B | 4K-200K (segun variante) | Apache 2.0 | safetensors, GGUF | Chat general |
+| Chimera-v1.1 | ~27B | no disponible | Roleplay / emocional | Apache 2.0 | GGUF |
+| Qwen base 27B (referencia) | ~27B | no disponible | Generalista | segun variante | safetensors/GGUF |
+| Fine-tunes de roleplay de 20-30B | 20-30B | variable | Roleplay | variable | GGUF |
 
-La comparativa se basa en categorias de tamano y licencia; no hay datos de benchmarks de Chimera v1.1 que permitan una comparacion de rendimiento cuantitativa. Los datos de los modelos alternativos corresponden a sus especificaciones publicas habituales.
+No se dispone de datos de rendimiento comparativos publicados para Chimera-v1.1 frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia de benchmarks publicados: no es posible validar su calidad frente a alternativas sin evaluacion propia.
-- Riesgo de alucinacion: como todo modelo generativo, especialmente con temperature alta (0.9-1.0 recomendada), puede producir contenido facticamente incorrecto.
-- Enfoque estrecho: el ajuste esta orientado a roleplay y conversacion emocional; su rendimiento en codigo, matematicas o tareas tecnicas no esta documentado y probablemente sea inferior al del modelo base sin ajustar.
-- Idioma: la etiqueta "chinese" sugiere un sesgo fuerte hacia el chino; el soporte de castellano no esta garantizado ni documentado.
-- Contexto desconocido: no se publica la longitud de ventana, lo que dificulta planificar conversaciones largas o procesamiento de documentos.
-- Sesgos: no se documentan evaluaciones de sesgo; un modelo de roleplay puede reproducir estereotipos presentes en los datos de ajuste.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las obligaciones de atribucion y las condiciones del modelo base Qwen subyacente.
-- Datos incompletos: el pipeline no esta declarado y los idiomas figuran como no disponibles, lo que complica la integracion en pipelines automatizados.
+- La informacion publica es minima: no hay datos de contexto, idiomas, dataset ni evaluaciones, lo que dificulta validar su calidad en produccion.
+- El ajuste fino esta orientado a roleplay y emociones, por lo que su precision factual y su rendimiento en tareas tecnicas o de codigo probablemente sean inferiores a los del modelo base.
+- Riesgo de alucinacion inherente a modelos conversacionales de este tamano, agravado por la falta de benchmarks.
+- La temperatura recomendada alta (0.9-1.0) aumenta la creatividad pero tambien la variabilidad y el riesgo de deriva.
+- No se documentan sesgos conocidos ni filtros de seguridad; en aplicaciones de cara al publico conviene anadir moderacion externa.
+- La licencia Apache 2.0 permite uso comercial, pero al derivar de un modelo Qwen conviene verificar las condiciones de la variante base concreta.
+- El modelo solo se distribuye en GGUF, lo que limita su uso en frameworks que requieren safetensors (por ejemplo, entrenamiento o despliegue con vLLM/TGI estandar).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aichatdiy/Chimera-v1.1
-- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados a este modelo.

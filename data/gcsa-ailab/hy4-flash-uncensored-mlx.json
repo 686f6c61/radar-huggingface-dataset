@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "GCSA-AiLab/Hy4-Flash-Uncensored-MLX",
+  "slug": "gcsa-ailab-hy4-flash-uncensored-mlx",
+  "author": "GCSA-AiLab",
+  "url": "https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX",
+  "created_at": "2026-12-01T02:36:58.000Z",
+  "updated_at": "2026-12-09T09:40:30.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "hy4-flash",
+    "abliteration",
+    "text-generation",
+    "en",
+    "zh",
+    "base_model:GCSA-AiLab/Hy4-Flash-Uncensored",
+    "base_model:finetune:GCSA-AiLab/Hy4-Flash-Uncensored",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 225243079508,
+  "storage_human": "225.2 GB",
+  "context_length": null,
+  "base_model": "GCSA-AiLab/Hy4-Flash-Uncensored",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,83 +2,96 @@
 
 ## Resumen
 
-Medarc presenta `spectra-openmidnight-merged`, una liberación de pesos completos del modelo base `SophontAI/OpenMidnight` con el adaptador LoRA de SPECTRA integrado. SPECTRA es un ajuste contrastivo que hace el modelo robusto a cambios en la adquisición de imágenes de patología: variaciones de escáner, tinción y centro. El entrenamiento se realizó sobre tiles PLISM registrados, es decir, la misma localización física del tejido fotografiada bajo múltiples condiciones, con un objetivo que acerca las condiciones coincidentes de un mismo tile y separa tiles distintos.
+OpenMidnight-1.0-SPECTRA es un modelo de extraccion de caracteristicas visuales especializado en histopatologia, desarrollado por MedARC en colaboracion con Sophont. Se obtiene adaptando el modelo base OpenMidnight (SophontAI/OpenMidnight) mediante SPECTRA, un procedimiento de entrenamiento contrastivo sobre teselas de imagen PLISM registradas, que alinea las representaciones del mismo tejido a traves de distintos escaneres y tinciones. Las actualizaciones aprendidas se fusionan en los pesos completos del modelo, de modo que el checkpoint distribuido es autosuficiente: no requiere adaptadores, checkpoint base separado ni acceso a un cluster.
 
-El modelo se basa en una arquitectura Vision Transformer gigante (`vit_giant_patch14_reg4_dinov2`) con 40 bloques, 4 tokens de registro y una dimensión de embedding de 1536. La entrada es un tile de 224×224 con una secuencia de 261 tokens. El repositorio incluye tres semillas de entrenamiento independientes (`seed0`, `seed1`, `seed2`) y los pesos se distribuyen en formato `safetensors` (fp32) bajo licencia Apache-2.0. Es un modelo de extracción de características (feature extraction) pensado para patología computacional e histopatología, y no requiere PEFT en carga porque el delta LoRA ya está fusionado.
+El modelo transforma teselas RGB de histologia en embeddings de 1.534 dimensiones (token CLS) pensados para analisis downstream, como clasificacion de tejido, recuperacion por similitud o segmentacion. Es un modelo de vision puro, no generativo, con 1.134.774.272 parametros y una ventana de entrada de 224 x 224 pixeles.
 
-## Especificaciones técnicas
+Es relevante para el ecosistema open source de patologia computacional porque ofrece pesos completos bajo licencia Apache 2.0 y una integracion directa con timm (version 1.0.30 o superior), lo que simplifica su uso en pipelines de investigacion. No obstante, el propio autor lo marca como version legacy: recomienda OpenMidnight-1.1-SPECTRA para usos nuevos.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) gigante, patch 14, 4 tokens de registro, 40 bloques (`vit_giant_patch14_reg4_dinov2`) |
-| Parámetros totales | no disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 261 tokens (5 de prefijo + 256 espaciales) para imágenes de 224×224 |
-| Tipos de cuantización | No disponible; los pesos se distribuyen en fp32 |
-| Idiomas soportados | No aplica (modelo de visión; no procesa texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (en carpetas `seed0/`, `seed1/`, `seed2/`) |
+| Arquitectura | Vision transformer (timm), extraccion de caracteristicas por token CLS |
+| Parametros totales | 1.134.774.272 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada de imagen 224 x 224 pixeles |
+| Tipos de cuantizacion | no disponible (pesos safetensors en el repo) |
+| Idiomas soportados | no aplica (modelo de vision); la model card declara `en` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria timm) |
+| Dimension del embedding | 1.534 |
+| Preprocesado | redimension completa a 224 x 224, `crop_pct=1.0`, `crop_mode="squash"`, interpolacion bicubica, normalizacion ImageNet |
+| Modelo base | SophontAI/OpenMidnight (finetune) |
+| Tamano del repo | 13,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer gigante de timm bajo el nombre `vit_giant_patch14_reg4_dinov2`. Tiene 40 bloques de transformer, 4 tokens de registro (register tokens) además del token CLS, y produce una salida de 1536 dimensiones por token. La entrada es un tile de 224×224 con parches de 14×14, lo que genera 256 tokens espaciales, más 5 tokens de prefijo (1 CLS + 4 registros), totalizando 261 tokens. El readout se hace exclusivamente con el token CLS (`h[:,0]`), y los tokens de parche comienzan en el índice 5.
+La arquitectura es un transformer de vision cargado mediante timm, con un token CLS cuyo estado final constituye el embedding de 1.534 dimensiones. El preprocesado redimensiona la imagen completa a 224 x 224 sin recorte de tejido: para teselas cuadradas se conserva la relacion de aspecto y las rectangulares se estiran. El recorte central que genera timm es una operacion nula porque la imagen ya llega a 224 x 224. La normalizacion empleada es la de ImageNet, almacenada en `config.json`.
 
-El entrenamiento de SPECTRA fue contrastivo, sobre tiles PLISM registrados: la misma zona física del tejido se obtiene bajo múltiples condiciones de escáner y tinción. El objetivo es minimizar la distancia entre representaciones de condiciones distintas del mismo tile y maximizarla entre tiles distintos. El adaptador LoRA integrado tiene rango 32, alpha 64 y scaling 2.0, y se fusionó en fp32 en los módulos `attn.qkv`, `attn.proj`, `mlp.fc1`, `mlp.fc2` (160 módulos en total). La ficha advierte que los pesos seleccionados provienen de un punto intermedio del warmup (paso 150 dentro de una ventana de 200), sin annealing completado, lo cual es inusual y debe tenerse en cuenta para reproducibilidad. No se indica que se haya usado RLHF/DPO ni que sea un modelo multimodal de lenguaje.
+El entrenamiento parte del checkpoint OpenMidnight y aplica SPECTRA: un objetivo contrastivo sobre teselas de imagen PLISM registradas, que fuerza a que las representaciones del mismo tejido coincidan entre escaneres y tinciones distintos. Las actualizaciones resultantes se fusionan en los pesos completos, por lo que el modelo final no depende de un adaptador externo. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas adicionales de alineacion; el paper asociado figura como pendiente de publicacion.
+
+Una innovacion practica relevante es la correccion del preprocesado respecto a configuraciones anteriores: con `crop_pct=0.875` solo se conservaban los 224 x 224 pixeles centrales de una tesela de 256 x 256, lo que desalineaba imagen y mascara en tareas de segmentacion. La version actual usa `crop_pct=1.0` y exige recalcular los embeddings en cache y reentrenar el decodificador de segmentacion para obtener evaluaciones correctas.
 
 ## Capacidades
 
-- Extracción de embeddings de 1536 dimensiones (token CLS) para tiles de histopatología de 224×224.
-- Representaciones robustas a variaciones de escáner, tinción y centro, gracias al aprendizaje contrastivo multi-condición.
-- Uso como backbone para tareas aguas abajo: clasificación, segmentación, kNN y linear probing, como se menciona en la ficha (HEST, PathoROB, CPTAC, THUNDER).
-- Disponibilidad de tres semillas independientes para medir la variabilidad del modelo (no es un ensemble).
-- Compatibilidad con el framework `timm` y `safetensors`, sin necesidad de `peft` en inferencia.
-- No soporta generación de texto, tool calling, agentes, razonamiento simbólico ni entrada de audio.
+- Extraccion de caracteristicas de imagenes histopatologicas: convierte teselas RGB en embeddings de 1.534 dimensiones.
+- Alineacion entre dominios: representaciones robustas a cambios de escaner y de tincion gracias al entrenamiento contrastivo SPECTRA.
+- Recuperacion por similitud: los embeddings permiten busqueda de teselas o casos histologicamente similares.
+- Clasificacion downstream: sirve como extractor congelado para clasificadores de tejido o subtipo tumoral.
+- Segmentacion downstream: los tokens de parche (`tokens[:, model.num_prefix_tokens:]`) pueden alimentar un decodificador, excluyendo CLS y tokens de registro.
+- Inferencia en CPU o GPU mediante timm, con un unico checkpoint sin dependencias externas.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de vision.
 
 ## Casos de uso
 
-- Clasificación de subtipos tumorales: extraer embeddings con el token CLS y entrenar una cabeza lineal o un clasificador ligero sobre un conjunto de tiles anotados. La robustez a escáner/tinción permite transferir el modelo entre centros sin reentrenar.
-- Recuperación de imágenes (retrieval) en patología: indexar embeddings de tiles en una base de datos vectorial para buscar casos morfológicamente similares a partir de una consulta.
-- Clustering de tiles para análisis exploratorio: los embeddings agrupados (por ejemplo, con k-means) permiten descubrir poblaciones de tejido, artefactos o representantes de clases en un corpus sin anotar.
-- Fine-tuning para segmentación: el modelo puede inicializar backbones de segmentación en tareas como THUNDER. Es crítico usar el transform adecuado (resize 224×224 sin crop) para no degradar el rendimiento.
-- Evaluación de robustez por dominio: al haber sido entrenado para ser invariante a cambios de adquisición, puede evaluar la estabilidad de otros modelos o servir como referencia en estudios de domain shift.
-- Benchmarking y investigación: las tres semillas permiten reportar intervalos de confianza (media ± 2SD) en publicaciones científicas, lo cual es valioso para medir la incertidumbre del modelo.
-- Integración en pipelines de diagnóstico asistido: extraer características de tiles de 224×224 en streaming y alimentar modelos aguas abajo (supervisados o basados en reglas) dentro de un flujo de análisis de diapositivas.
+- Recuperacion de casos similares en archivos de patologia: indexar los embeddings de todas las teselas de un archivo y usar busqueda vectorial para localizar tejido morfologicamente parecido a una consulta, aprovechando la invariancia a escaner y tincion que aporta SPECTRA.
+- Clasificacion de subtipos tumorales: congelar el extractor y entrenar una cabeza lineal o un modelo ligero sobre los embeddings de 1.534 dimensiones, reduciendo el coste frente a entrenar un modelo de vision desde cero.
+- Control de calidad de digitalizacion: comparar embeddings de la misma muestra capturada en distintos escaneres para detectar desviaciones de color o artefactos, ya que el objetivo contrastivo alinea esas representaciones.
+- Preprocesado para segmentacion de tejido: extraer tokens de parche y alimentar un decodificador tipo THUNDER, interpolando los logits a la resolucion de la mascara original y usando interpolacion por vecino mas cercano si se redimensionan etiquetas discretas.
+- Analisis de cohorts de investigacion: generar embeddings de forma masiva con un pipeline timm reproducible y almacenarlos para estudios de asociacion morfologia-genomica.
+- Prototipado rapido en CPU: al no requerir cluster ni checkpoint base, permite validar pipelines de extraccion en una maquina sin GPU antes de escalar a produccion.
+- Integracion en herramientas de anotacion: sugerir regiones similares a las ya etiquetadas por un patologo mediante busqueda en el espacio de embeddings.
 
 ## Benchmarks y rendimiento
 
-No se han proporcionado los valores numéricos de los benchmarks en la información disponible. La ficha indica que los resultados se leen del paper de SPECTRA y que se reportan como media ± 2SD a través de tres semillas, comparando el modelo base con los pesos fusionados. Las métricas mencionadas incluyen segmentación, kNN y linear probing en los conjuntos HEST, PathoROB, CPTAC y THUNDER, pero no se dispone de cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de recuperacion, clasificacion ni segmentacion, y el paper figura como pendiente de publicacion.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 13,6 GB en fp32. Por tanto, los pesos del modelo requieren al menos 13,6 GB de VRAM solo para almacenarlos en GPU, antes de contar activaciones y overhead.
-- No se proporcionan cifras oficiales de VRAM, latencia o throughput. El ejemplo de uso en la ficha carga el modelo en una GPU CUDA con `model.float().eval().cuda()`, lo que implica que está pensado para ejecutarse en GPU y no en CPU de forma práctica.
-- GPU recomendada: no disponible. Se puede estimar que una GPU con al menos 16 GB sería el mínimo teórico para alojar los pesos, pero el overhead de activaciones de un ViT gigante a 224×224 puede requerir más memoria.
-- Opciones de despliegue: no disponible. La ficha solo muestra carga con `timm` y PyTorch, sin mencionar servidores de inferencia como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en FP16: aproximadamente 2,3 GB solo para pesos; en FP32, unos 4,5 GB. Con activaciones y lotes pequenos, entre 4 y 6 GB en FP16 es un margen razonable.
+- GPU recomendadas: cualquier GPU con 8 GB o mas, como RTX 3070, RTX 4060 Ti o superiores; A100 y H100 para procesamiento masivo por lotes.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas, incluidas RTX 3060 de 12 GB.
+- Despliegue: timm con `hf-hub:medarc/spectra-openmidnight-merged` (o el identificador indicado en la model card), PyTorch, safetensors y huggingface_hub. Al ser un modelo de extraccion de caracteristicas, no encaja en servidores de generacion como vLLM o TGI; para CPU puede exportarse a ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Embedding | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| medarc/spectra-openmidnight-merged | no disponible | 261 tokens (224×224) | no disponible | Apache-2.0 | Hugging Face |
-| SophontAI/OpenMidnight (base) | no disponible | 261 tokens (224×224) | no disponible | Apache-2.0 | Hugging Face, GitHub |
-| kaiko-ai/midnight | no disponible | no disponible | no disponible | no disponible | no disponible |
+| OpenMidnight-1.0-SPECTRA | 1.134 M | 224 x 224 | 1.534 | Apache 2.0 | Histopatologia, alineacion multi-escaner y multi-tincion |
+| OpenMidnight-1.1-SPECTRA | no disponible | no disponible | no disponible | no disponible | Version recomendada por el autor, sucesora de la 1.0 |
+| SophontAI/OpenMidnight (base) | no disponible | no disponible | no disponible | no disponible | Modelo base sin adaptacion SPECTRA |
 
-La diferencia clave es que la versión fusionada incorpora el ajuste SPECTRA para robustez, mientras que el base es el modelo original. `kaiko-ai/midnight` es el modelo original que OpenMidnight replica, pero se diferencia en la normalización: requiere `(0.5,0.5,0.5)` en media y desviación, en lugar de las estadísticas de ImageNet. La licencia y disponibilidad de `kaiko-ai/midnight` no se mencionan en la información disponible.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Normalización: el modelo usa estadísticas de ImageNet (`mean = (0.485, 0.456, 0.406)`, `std = (0.229, 0.224, 0.225)`). No debe confundirse con `kaiko-ai/midnight`, que usa `(0.5, 0.5, 0.5)`; no son intercambiables.
-- Preprocesado: existen dos transforms (resize+crop vs squash 224×224). Usar el transform genérico en benchmarks tipo THUNDER puede degradar el rendimiento en segmentación en aproximadamente 6,2 puntos de F1 y alrededor de 1 punto en kNN/linear probing.
-- Lectura de tokens: el readout es el token CLS; hay 4 tokens de registro que preceden a los tokens de parche, por lo que los índices de los parches comienzan en 5. Ignorar esto puede llevar a extraer representaciones incorrectas.
-- Pesos sin annealing: los pesos seleccionados provienen del paso 150 dentro del warmup, sin completar la caída de LR. Esto es inusual y puede afectar a la reproducibilidad; la ficha lo advierte explícitamente.
-- Variabilidad: los tres seeds no son un ensemble; hay que elegir uno y reportar la dispersión entre los tres. No se debe promediar los embeddings de los tres como si fueran un modelo conjunto.
-- Sesgos y dominio: al tratarse de un modelo de visión entrenado en tiles de histopatología, los sesgos dependerán de la distribución de los datos de entrenamiento (no especificada). No hay indicaciones de sesgos conocidos, pero la ausencia de datos de validación clínica impide garantizar su uso en diagnóstico.
-- Alucinación: el modelo no genera texto, por lo que el riesgo de alucinación textual no aplica. No obstante, las representaciones pueden producir falsos positivos en tareas de recuperación o clasificación si se usan sin validación.
-- Licencia: Apache-2.0 permite uso comercial, pero requiere atribución según el archivo NOTICE. Las redistribuciones del modelo deben mantener la licencia.
+- Version legacy: el autor recomienda OpenMidnight-1.1-SPECTRA para usos nuevos; la 1.0 se mantiene por compatibilidad.
+- Modelo de extraccion de teselas: no produce predicciones a nivel de lamina por si mismo; requiere un modelo downstream.
+- Preprocesado critico: configuraciones antiguas con `crop_pct=0.875` desalinean imagen y mascara en segmentacion; es obligatorio recargar la configuracion actual, recalcular embeddings en cache y reentrenar el decodificador.
+- Redimensionado con estiramiento en imagenes rectangulares, lo que puede distorsionar morfologia en teselas no cuadradas.
+- Riesgo de sesgo por dominio: aunque SPECTRA busca invariancia a escaner y tincion, no se documenta la cobertura de fabricantes, tinciones o poblaciones en el dataset de entrenamiento.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero los embeddings pueden producir similitudes espurias fuera de la distribucion de entrenamiento.
+- Uso clinico: no se documenta validacion regulatoria ni uso diagnostico; debe tratarse como herramienta de investigacion.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base OpenMidnight y de los datos PLISM empleados.
+- Idioma: no aplica; el tag `en` de la model card no implica capacidades linguisticas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/medarc/spectra-openmidnight-merged
+- Modelo en Hugging Face: https://huggingface.co/medarc/spectra-openmidnight-merged
+- Version recomendada: https://huggingface.co/medarc/OpenMidnight-1.1-SPECTRA
 - Modelo base: https://huggingface.co/SophontAI/OpenMidnight
-- Repositorio GitHub (MedARC): https://github.com/MedARC-AI/OpenMidnight
+- MedARC: https://www.medarc.ai/
+- Sophont: https://sophont.med/
+- Paper: pendiente de publicacion segun la model card (no disponible)

@@ -2,76 +2,83 @@
 
 ## Resumen
 
-FaceVision-AI es un repositorio publicado en Hugging Face por el usuario vinayk2005 bajo licencia MIT. El nombre sugiere un proyecto orientado a visión por computador aplicada a rostros (detección, reconocimiento o análisis facial), aunque la model card pública no incluye descripción funcional, arquitectura, datos de entrenamiento ni ejemplos de uso. Se trata, por tanto, de un artefacto con documentación mínima y sin métricas publicadas.
+FaceVision-AI es un modelo de visión por computador publicado en Hugging Face por el usuario vinayk2005, orientado a tareas de reconocimiento facial. Está construido mediante *transfer learning* sobre una base ResNet50 y se distribuye en formato Keras/TensorFlow, con exportaciones adicionales a TFLite pensadas para inferencia en dispositivos con recursos limitados. El repositorio ocupa aproximadamente 0,3 GB y acumula 111 descargas en el momento de la consulta.
 
-El repositorio no declara pipeline de Hugging Face, no especifica idiomas soportados y no incluye información sobre pesos, tokenizador o configuración de inferencia. Con cero descargas y cero likes en el momento de la consulta, no hay evidencia de adopción ni de validación por parte de la comunidad. Cualquier evaluación técnica debe hacerse a partir de la inspección directa de los ficheros del repositorio, no de la documentación disponible.
+La información pública disponible es muy escasa: la model card únicamente declara la licencia MIT, el idioma inglés y las etiquetas técnicas (keras, tensorflow, computer-vision, transfer-learning, resnet50), sin detallar el conjunto de datos de entrenamiento, el número de clases, las métricas alcanzadas ni el procedimiento exacto de ajuste fino. No se especifica pipeline en Hugging Face ni se publican resultados de evaluación.
 
-Por su naturaleza (nombre y etiquetas), encaja en la categoría de modelos de visión orientados a caras, pero al no existir especificaciones publicadas no es posible confirmar arquitectura, tamaño, contexto ni capacidades reales. Esta ficha refleja exclusivamente lo que consta en la información proporcionada y marca como "no disponible" todo aquello que el autor no ha documentado.
+Por tanto, esta ficha debe interpretarse como una descripción estructural del artefacto (arquitectura base, formatos y licencia) más que como una evaluación de rendimiento. Es relevante para desarrolladores que buscan un punto de partida ligero y con licencia permisiva para prototipos de clasificación facial, pero no sustituye a un modelo con documentación completa para uso en producción crítica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | ResNet50 con transfer learning (CNN) |
+| Parametros totales | no disponible (ResNet50 base: ~25,6 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible; se distribuye exportación TFLite (posible cuantización en el artefacto, no confirmada) |
+| Idiomas soportados | inglés (según etiqueta de la model card) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | Keras/TensorFlow y TFLite |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card. No consta si se trata de una CNN, un transformer visual (ViT, DINOv2, CLIP), un modelo híbrido o un pipeline de varios componentes. Tampoco se especifican el número de parámetros, la resolución de entrada, el tipo de tarea (clasificación, detección de landmarks, verificación de identidad o generación) ni el marco de entrenamiento.
+El modelo se basa en ResNet50, una red neuronal convolucional con conexiones residuales de 50 capas ampliamente utilizada como extractor de características en visión por computador. El autor indica que se ha aplicado *transfer learning*, lo que implica partir de pesos preentrenados (presumiblemente en ImageNet) y ajustar las capas finales a una tarea facial concreta. No se especifica si se congelaron las capas convolucionales, cuántas épocas se entrenó, qué tamaño de entrada utiliza ni qué conjunto de datos se empleó para el ajuste fino.
 
-Respecto a los datos de entrenamiento, no se indica el volumen de imágenes, la composición del dataset, si hubo anotación humana, aumentación de datos ni técnicas de alineación o ajuste fino. No hay información sobre innovaciones técnicas, destilación, cuantización o decodificación especulativa. Todo ello impide reproducir el entrenamiento o auditar sus sesgos.
+Tampoco se documenta si hubo aumento de datos, balanceo de clases, técnicas de regularización (dropout, weight decay) o métricas de validación. La presencia de exportaciones a TFLite sugiere un interés en despliegue en móvil o edge, pero se desconoce si esas versiones están cuantizadas (float16, int8) o son conversiones directas del modelo Keras.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad concreta en la model card.
-- Por el nombre del repositorio, es plausible que esté orientado a tareas de visión facial, pero no está confirmado.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta capacidad multilingüe ni de generación de texto.
-- No consta modo thinking, visión general, audio ni otras capacidades especiales.
+- Clasificación o reconocimiento facial basado en características extraídas por ResNet50 (la tarea exacta no está documentada en la model card).
+- Inferencia en formato Keras/TensorFlow para entornos de servidor o escritorio.
+- Inferencia en TFLite para dispositivos móviles y sistemas embebidos.
+- Extracción de embeddings faciales potencial (no confirmado explícitamente).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la imagen.
+- No se documenta soporte multilingüe; la etiqueta de idioma se refiere al contexto de la model card, no a una capacidad del modelo.
 
 ## Casos de uso
 
-- Verificación de identidad en aplicaciones de acceso: solo si el repositorio contiene un modelo de reconocimiento facial funcional, algo que la model card no confirma; requeriría validación previa con datos propios.
-- Detección de rostros en pipelines de vídeo: se podría integrar como etapa de preprocesado si los pesos son compatibles con OpenCV o similar, pero no hay evidencia documentada de ello.
-- Análisis de landmarks faciales para animación: no hay información que confirme que el modelo produzca puntos clave ni su formato de salida.
-- Moderación de contenido con caras: únicamente tras auditar el modelo y comprobar que detecta rostros de forma fiable; la ausencia de métricas lo hace arriesgado en producción.
-- Investigación académica sobre sesgos faciales: el repositorio podría servir como objeto de estudio, aunque la falta de documentación limita la reproducibilidad.
-- Prototipado rápido en demos: al tener licencia MIT, se puede reutilizar en pruebas internas, pero sin garantías de calidad ni de exactitud.
+- Prototipado rápido de clasificación facial: el modelo puede servir como base para experimentar con detección de identidad o atributos faciales en un entorno Keras, gracias a la disponibilidad de pesos y a la licencia MIT.
+- Despliegue en aplicaciones móviles: la exportación TFLite permite integrar el modelo en apps Android/iOS para tareas de verificación facial local sin depender de la nube.
+- Sistemas de control de acceso en edge: al ejecutarse en TFLite sobre hardware de bajo consumo, puede emplearse en tornos o lectores de acceso con verificación facial en el dispositivo.
+- Filtrado y organización de fotos: clasificación de imágenes por presencia o identidad de personas en herramientas de gestión de bibliotecas fotográficas.
+- Investigación académica y docencia: como ejemplo práctico de transfer learning con ResNet50 en visión por computador, útil para demostraciones y trabajos de fin de máster.
+- Base para ajuste fino adicional: al estar en Keras, se puede reentrenar con un dataset propio (por ejemplo, empleados de una empresa) para adaptar el reconocimiento a un dominio específico.
+- Preprocesado en pipelines de análisis de vídeo: extracción de características faciales por fotograma antes de etapas posteriores de seguimiento o análisis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el tamaño y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al no constar que sea un modelo de lenguaje, estas herramientas podrían no ser aplicables.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; para una ResNet50 en float32 se estima en torno a 1-2 GB, pero no se confirma el tamaño de entrada ni el número de clases.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para ResNet50 en inferencia; A100, H100, RTX 4090 o RTX 3060 son válidas, aunque sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer con 4 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.).
+- Despliegue: TensorFlow Serving, Keras directo, TensorFlow Lite (Android/iOS/edge), y potencialmente ONNX Runtime si se convierte el modelo.
+- Latencia y throughput: no disponibles; dependen del hardware y del tamaño de entrada, no documentado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre FaceVision-AI (arquitectura, tamaño, tarea) para establecer una comparación rigurosa con alternativas de la misma categoría.
+| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FaceVision-AI | ResNet50 (transfer learning) | ~25,6 M (base) | no aplica | MIT | Hugging Face |
+| FaceNet | Inception-ResNet / CNN | ~23-27 M | no aplica | MIT (implementaciones) | TensorFlow, varias reimplementaciones |
+| ArcFace | ResNet/IR-SE | variable (50-100) | no aplica | MIT (implementaciones) | Repositorios académicos |
+| DeepFace | Ensemble de modelos | variable | no aplica | MIT | Librería Python |
+
+La comparación es orientativa: FaceVision-AI no publica métricas que permitan contrastar su precisión frente a FaceNet, ArcFace o DeepFace, que sí cuentan con evaluaciones en LFW y otros conjuntos de referencia.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card no describe el modelo, lo que impide evaluar su idoneidad para cualquier uso.
-- Sesgos desconocidos: sin información sobre el dataset de entrenamiento no se puede evaluar el sesgo demográfico, de iluminación o de pose, crítico en modelos faciales.
-- Riesgo de alucinación o falsos positivos: no cuantificado; en tareas de reconocimiento facial, los falsos positivos tienen implicaciones éticas y legales.
-- Idiomas y contexto: no aplica o no disponible.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías; conviene conservar el aviso de copyright.
-- Ausencia de adopción: cero descargas y cero likes reducen la probabilidad de que el modelo haya sido validado por terceros.
-- Recomendación: inspeccionar los ficheros del repositorio y ejecutar una validación propia antes de cualquier uso en producción.
+- Documentación insuficiente: no se especifican dataset, métricas, tamaño de entrada ni número de clases, lo que impide evaluar su calidad real.
+- Riesgo de sesgo: al desconocerse la composición del conjunto de entrenamiento, no se puede garantizar equidad entre géneros, etnias o edades.
+- Riesgo de alucinación/clasificación errónea: como cualquier clasificador, puede producir predicciones incorrectas con alta confianza en rostros fuera de distribución.
+- Restricciones de licencia: MIT permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- Privacidad y regulación: el reconocimiento facial está sujeto al RGPD y a la AI Act europea; su uso en producción requiere base legal, evaluación de impacto y consentimiento.
+- Idiomas: la etiqueta "en" no implica capacidades lingüísticas; el modelo no procesa texto.
+- Sin mantenimiento conocido: 0 likes y fecha de actualización única sugieren un proyecto personal sin soporte continuo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/vinayk2005/FaceVision-AI
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Hugging Face: https://huggingface.co/vinayk2005/FaceVision-AI

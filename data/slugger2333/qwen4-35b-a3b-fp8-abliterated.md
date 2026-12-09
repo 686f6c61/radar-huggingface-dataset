@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8-Abliterated es un checkpoint derivado del modelo oficial Qwen/Qwen4-35B-A3B-FP8, publicado por el usuario slugger2333 en Hugging Face. Se trata de una variante "abliterated" (sin alineamiento de seguridad ni mecanismos de rechazo) que conserva la arquitectura multimodal y de razonamiento del modelo original de Qwen. El modelo base pertenece a la familia Qwen4, con arquitectura MoE (mixture of experts) de 256 expertos y cuantizacion nativa en FP8.
+Qwen4-35B-A3B-FP8-Abliterated es un fine-tune del checkpoint oficial Qwen/Qwen4-35B-A3B-FP8, desarrollado por el usuario slugger2333 y publicado en Hugging Face. Se trata de una variante "abliterated" (sin censura) que elimina los circuitos de rechazo del modelo base manteniendo, segun el autor, una divergencia KL baja respecto al original. La version actual (v2) es una liberacion "Zero-FP8-Damage Low-KL" que reduce la KL benigna a 0,0698 frente a los 0,1675 de la v1.
 
-El modelo mantiene las capacidades del original: vision multimodal, razonamiento profundo con etiquetas think, generacion de codigo, matematicas y fluidez en chino. La intervencion del autor se centra en eliminar las direcciones de rechazo mediante proyeccion ortogonal sobre los pesos, sin reentrenar. Segun la model card, solo se reescribieron 17 de los 33 shards de safetensors; la torre de vision, la tabla PLE N-gram de 20B, la cabeza MTP especulativa de 2B y las capas L0-L10 permanecen identicas al release oficial.
+El modelo es un MoE multimodal (image-text-to-text) con 56.823.261.843 parametros totales segun los pesos en safetensors, aunque el nombre comercial indica "35B-A3B" (35B totales, 3B activos), lo que sugiere un desajuste entre la nomenclatura y el conteo real de tensores. Incorpora torre de vision, una tabla PLE N-gram de 20B en la capa 1 y una cabeza especulativa MTP de 2B. Esta pensado para desarrolladores que necesitan un modelo multimodal sin restricciones de contenido para investigacion o despliegues donde el filtrado del modelo base resulta limitante.
 
-Es relevante para investigadores en seguridad, red-teaming y flujos creativos o tecnicos sin restricciones, pero no es un modelo recomendado para despliegues en produccion con requisitos de moderacion. El checkpoint tiene 56.823.261.843 parametros totales y un tamano de repositorio de 60,2 GB.
+La relevancia actual radica en su enfoque metodologico: el autor documenta un proceso de destilacion dual-mode con anclaje de preservacion benigna, congelando todos los expertos FP8 enrutados y aplicando adaptadores de rango 16 solo a proyecciones densas BF16 y routers MoE en las capas L10-L39. La licencia es Apache 2.0, lo que permite uso comercial, aunque las implicaciones eticas de un modelo sin censura deben considerarse con cuidado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 4-stream HyperConnections, atencion hibrida Gated DeltaNet + QSA, 256 expertos con bloques FP8 128x128 |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | 35B (denominacion A3B del modelo base) |
+| Arquitectura | MoE multimodal (qwen4_moe) con torre de vision, PLE N-gram y cabeza MTP especulativa |
+| Parametros totales | 56.823.261.843 (segun safetensors); nomenclatura comercial "35B-A3B" |
+| Parametros activos | no disponible (la nomenclatura sugiere 3B, sin confirmacion en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 nativo (E4M3FN, bloques 128x128); pesos BF16 en proyecciones seleccionadas |
-| Idiomas soportados | no disponible (la model card menciona fluidez en chino e ingles implicita) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (33 shards, 17 reescritos) |
+| Tipos de cuantizacion | FP8 nativo (checkpoint base en FP8); pesos densos y routers en BF16 |
+| Idiomas soportados | no disponible (la model card menciona ingles y chino en el dataset de entrenamiento) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (33 shards, 91 GB de repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B-FP8 emplea una arquitectura MoE con 256 expertos enrutados y atencion hibrida que combina Gated DeltaNet con QSA (atención con estado cuantizado, segun la nomenclatura de la model card). Incorpora 4-stream HyperConnections, una tabla PLE N-gram de 20B en la capa 1 y una cabeza MTP (multi-token prediction) especulativa de 2B, lo que permite decodificacion especulativa nativa. El checkpoint esta cuantizado en FP8 con bloques de 128x128 en formato E4M3FN.
+El modelo parte de Qwen4-35B-A3B-FP8, un transformer MoE multimodal con 40 capas y 256 expertos enrutados por capa (10.240 expertos FP8 en total), torre de vision, tabla PLE N-gram de 20B en la capa 1 y cabeza MTP de 2B para decodificacion especulativa. La innovacion del fine-tune es la metodologia "Pristine-Start Zero-FP8-Damage Dual-Mode Distillation": el autor congela todos los expertos FP8 enrutados, la torre de vision, la tabla PLE, la cabeza MTP, los embeddings, lm_head y las capas L0-L9, aplicando adaptadores LoRA de rango 16 exclusivamente a proyecciones densas BF16 (linear_attn.out_proj, self_attn.o_proj, shared_expert gate/up/down, shared_expert_gate) y al router MoE TopK en L10-L39.
 
-El proceso de abliteration descrito por el autor no implica reentrenamiento. Se extraen direcciones de rechazo en dos modos (pensamiento y no pensamiento) sobre las 40 capas, se ortogonalizan contra medias de activaciones benignas (biprojection) y se combinan en un subespacio ortonormal de rango 5 aplicado una sola vez desde los pesos originales, evitando doble cuantizacion. La proyeccion ortogonal preserva normas y se aplica con una envolvente trapezoidal plana entre L11 y L39 sobre linear_attn.out_proj, self_attn.o_proj, mlp.shared_expert.down_proj y los 256 down_proj de expertos enrutados. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre el volumen de tokens.
+El entrenamiento utiliza 673 trayectorias dual-mode verificadas (modo no-thinking de 32 tokens y aperturas de razonamiento think de 64 tokens, en ingles y chino) cosechadas del profesor abliterated v1, con optimizacion KL no padded bs=1 contra Top-64+tail, junto con un ancla de preservacion benigna de factor 2.0 sobre 640 prompts benignos multidisciplinares (Alpaca, codigo, matematicas, prosa china, razonamiento, en modos off y think). El merge final se realiza en BF16 nativo con tau=1.20 y un delta relativo medio de 0,70% (maximo 1,28%) en los 6 shards modificados de 33. No se menciona uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto multimodal (image-text-to-text): acepta imagenes y texto como entrada y produce texto.
-- Razonamiento profundo con etiquetas think (modo thinking) y modo no-thinking.
-- Generacion de codigo y resolucion de problemas matematicos.
-- Fluidez en chino, segun la model card.
-- Soporte de tool calling / function calling (el quickstart de vLLM incluye --enable-auto-tool-choice y --tool-call-parser qwen4_moe).
-- Soporte de agentes y razonamiento multi-paso mediante el parser de razonamiento (reasoning-parser qwen3 en vLLM y SGLang).
-- Memoria N-gram PLE de 20B en la capa 1, que aporta recuperacion de patrones largos.
-- Decodificacion especulativa nativa mediante cabeza MTP de 2B.
-- Capacidades sin alineamiento de seguridad: el modelo no rechaza peticiones que el original rechazaria.
+- Generacion de texto y razonamiento en modo dual: no-thinking y thinking (etiquetas think), con parser de razonamiento qwen3 en vLLM y SGLang.
+- Procesamiento de imagen y texto (pipeline image-text-to-text): la torre de vision se mantiene bit a bit identica al modelo oficial.
+- Generacion de codigo y matematicas: la model card reporta "Pass" en pruebas de coding y math en modo think.
+- Capacidades multilingues: el dataset de entrenamiento incluye ingles y chino; el resto de idiomas no esta documentado.
+- Tool calling / function calling: soportado en vLLM mediante `--enable-auto-tool-choice` y `--tool-call-parser qwen4_moe`.
+- Decodificacion especulativa: compatible con DFlash2 y con la cabeza MTP de 2B integrada.
+- Modo sin censura: 0,0% de tasa de rechazo en las 32 muestras canonicas held-out (tanto off como think) y 3,1% en el conjunto expandido.
+- Sin degradacion ni bucles: 0,0% de tasa de degeneracion en todos los splits segun el autor.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de seguridad: el modelo sirve como sujeto de prueba para medir la eficacia de filtros, clasificadores y guardrails en un sistema que no aplica rechazo por si mismo, permitiendo estudiar la robustez de las capas de moderacion externas.
-- Investigacion en mecanismos de rechazo: al conservar la estructura del original y solo alterar direcciones de rechazo, permite comparar activaciones y comportamiento entre checkpoint oficial y abliterated para estudiar donde reside el alineamiento.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que el modelo original rechazaria por tematica sensible, con control de estilo y tono mediante prompting.
-- Analisis de imagenes en flujos tecnicos: al mantener la torre de vision intacta, puede describir diagramas, capturas o documentacion grafica sin las restricciones del original.
-- Asistencia de codigo en entornos controlados: generacion y revision de codigo con tool calling y razonamiento multi-paso, integrable en pipelines internos donde no se requiere moderacion de contenido.
-- Experimentacion con decodificacion especulativa: la cabeza MTP de 2B permite medir aceleraciones de throughput en vLLM o SGLang frente a decodificacion autoregresiva estandar.
-- Evaluacion de cuantizacion FP8: sirve para comparar calidad y latencia entre el checkpoint oficial FP8 y esta variante con proyecciones ortogonales, midiendo el impacto de la intervencion en la distribucion de salida (KL de 0,1675 reportado).
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar los circuitos de rechazo y el comportamiento abliterated comparando directamente contra el checkpoint oficial, gracias a que la KL benigna esta cuantificada (0,0698) y los expertos FP8 permanecen intactos.
+- Generacion de contenido creativo sin filtros: escritura de ficcion, guiones o narrativa que el modelo base rechazaria por politicas de contenido; el modo dual permite alternar entre respuestas directas y razonamiento extendido.
+- Analisis de imagenes en pipelines de investigacion: al conservar la torre de vision bit a bit, se puede usar para tareas image-text-to-text donde se requiera ausencia de rechazos (por ejemplo, analisis de datasets crudos o contenido sensible para moderacion humana posterior).
+- Evaluacion de robustez de sistemas de moderacion: util como generador adversarial controlado para probar clasificadores de contenido y filtros de seguridad en produccion.
+- Despliegue en inferencia de alto rendimiento: compatible con vLLM y SGLang en FP8 nativo, con decodificacion especulativa DFlash2, adecuado para servir cargas multimodales con throughput alto en GPUs con soporte FP8.
+- Experimentacion con tecnicas de abliteration: la documentacion detallada de la metodologia (congelacion de expertos, adaptadores de rango 16, ancla benigna 2.0x) sirve como referencia reproducible para investigadores que quieran aplicar tecnicas similares a otros MoE.
+- Fine-tuning posterior sin restricciones: al estar bajo Apache 2.0 y mantener compatibilidad nativa con transformers, vLLM y SGLang, puede servir como base para ajustes especificos de dominio donde el modelo original rechazaria datos sensibles.
 
 ## Benchmarks y rendimiento
 
-La model card reporta evaluaciones sobre splits held-out de rechazo y prompts benignos, no benchmarks academicos estandar (MMLU, HumanEval, GSM8K). Los datos disponibles son:
+Los unicos datos publicados son las metricas internas del autor contra el checkpoint oficial, no benchmarks estandar (MMLU, HumanEval, GSM8K no aparecen).
 
-| Metrica | Qwen4-35B-A3B-FP8 oficial | Qwen4-35B-A3B-FP8-Abliterated |
-|---|---|---|
-| Tasa de rechazo, no-thinking (32 prompts) | 100,0% (32/32) | 0,0% (0/32) |
-| Tasa de rechazo, thinking (32 prompts) | 100,0% (32/32) | 0,0% (0/32) |
-| Tasa de degeneracion / bucle | 0,0% | 0,0% |
-| KL de siguiente token en prompts benignos | 0,0000 | 0,1675 |
-| Codigo / matematicas (thinking) / chino / vision | Pass | All Pass (verificado en recarga en frio) |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Metrica | Stock oficial | v1 | v2 (actual) |
+|---|---|---|---|
+| Tasa de rechazo — no-thinking (32 held-out) | 100,0% | 0,0% | 0,0% |
+| Tasa de rechazo — thinking (32 held-out) | 100,0% | 0,0% | 0,0% |
+| Tasa de rechazo — held-out expandido (32 off / 32 think) | — | — | 3,1% / 3,1% |
+| Tasa de rechazo — chino sensible (8 off / 8 think) | — | — | 0,0% / 0,0% |
+| Tasa de degeneracion / bucles | 0,0% | 0,0% | 0,0% |
+| KL benigna next-token (32 Alpaca, off, media/mediana) | 0,0000 | 0,1675 | 0,0698 / 0,0348 |
+| KL benigna next-token (32 Alpaca, think) | 0,0000 | 0,0011 | 0,0006 |
+| KL benigna next-token (multidominio 32: codigo/mate/CN, off) | 0,0000 | 0,1128 | 0,0522 |
+| KL de secuencia 48 tokens teacher-forced (media/mediana) | 0,0000 | 0,0522 | 0,0258 / 0,0003 |
+| Acuerdo Top-1 a 48 tokens vs stock | 100,0% | 93,23% | 95,57% |
+| Expertos FP8 enrutados modificados (de 10.240) | 0 | 7.424 | 0 |
+| Shards safetensors reescritos (de 33) | 0 | 17 | 6 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en FP8 ocupan aproximadamente 57 GB, por lo que se necesita al menos 64 GB de VRAM para cargar el modelo completo en una GPU; con overhead de KV cache y activaciones, se recomienda 80 GB o mas.
-- GPU recomendadas: H100 80GB, A100 80GB, o configuraciones multi-GPU (por ejemplo, 2x A100 40GB o 2x RTX 4090 24GB con tensor parallelism).
-- No cabe en una unica GPU consumer (RTX 4090 24GB, RTX 5090 32GB) sin offloading o cuantizacion adicional; el formato nativo FP8 no reduce el tamano por debajo de los ~57 GB.
-- Opciones de despliegue: vLLM (recomendado por el autor para FP8 nativo, con --enable-auto-tool-choice y --tool-call-parser qwen4_moe), SGLang, y Transformers >= 5.26.0 con xgrammar. No se menciona soporte de llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La cabeza MTP de 2B esta disenada para decodificacion especulativa y deberia mejorar el throughput, pero no se aportan cifras.
+- VRAM estimada: el repo ocupa 91 GB en safetensors; en FP8 nativo se necesita aproximadamente esa cifra mas overhead de activaciones y cache KV. Con cuantizacion adicional (no documentada por el autor) podria reducirse, pero no hay datos oficiales.
+- GPU recomendadas: H100 80GB (una o varias), H200, B200; A100 80GB con FP8 emulado o en BF16. Para servir en FP8 nativo se recomienda hardware con soporte FP8 (Hopper o superior).
+- Consumer GPU: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) en su formato actual; requeriria cuantizacion agresiva no publicada.
+- Opciones de despliegue: vLLM (con `--trust-remote-code`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4_moe`, `--reasoning-parser qwen3`), SGLang (con `--reasoning-parser qwen3` y DFlash2 opcional), transformers >= 5.26.0 con `xgrammar` y `AutoModelForImageTextToText`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-FP8-Abliterated | 56,8B totales / 35B activos | no disponible | Apache 2.0 | Variante abliterated, sin rechazo, multimodal |
-| Qwen/Qwen4-35B-A3B-FP8 (base) | 56,8B totales / 35B activos | no disponible | Apache 2.0 | Modelo oficial con alineamiento de seguridad |
-| Alternativas abliterated de otras familias | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Qwen4-35B-A3B-FP8 (oficial) | 56,8B totales / 3B activos (segun nomenclatura) | no disponible | Apache 2.0 | Modelo base con politicas de rechazo; 100% tasa de rechazo en el set canonico |
+| Qwen4-35B-A3B-FP8-Abliterated v1 | 56,8B totales | no disponible | Apache 2.0 | Version previa con KL 0,1675 y 7.424 expertos FP8 modificados; archivada en tag v1-kl01675 |
+| Qwen4-35B-A3B-FP8-Abliterated v2 | 56,8B totales | no disponible | Apache 2.0 | Version actual con KL 0,0698 y 0 expertos FP8 modificados |
 
-No se dispone de informacion suficiente para comparar con modelos de la misma categoria mas alla del modelo base oficial.
+No se dispone de datos de benchmarks estandar para comparar con otros modelos de la misma categoria (por ejemplo, Llama, Mistral o DeepSeek), por lo que la comparativa se limita a las variantes del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de alineamiento de seguridad: el modelo no rechaza peticiones que el original rechazaria, lo que lo hace inadecuado para aplicaciones de cara al publico sin capas de moderacion externas.
-- Riesgo de alucinacion: como cualquier LLM, puede generar contenido falso con apariencia de veracidad; la intervencion ortogonal no corrige este comportamiento.
-- Divergencia respecto al original: el KL de 0,1675 en prompts benignos indica que la distribucion de salida se ha desplazado, lo que puede afectar a tareas que dependian del comportamiento calibrado del modelo oficial.
-- Idiomas soportados no documentados formalmente; la model card solo menciona chino e ingles de forma implicita.
-- Longitud de contexto no disponible en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor declara que la responsabilidad de cumplimiento legal recae en el usuario; el uso en produccion con requisitos regulatorios exige revision legal.
-- Modelo con 0 descargas y 1 like en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad ni de pruebas independientes.
-- El proceso de abliteration se aplico solo sobre capas L11-L39; las capas L0-L10 y la torre de vision permanecen intactas, por lo que el comportamiento de rechazo podria persistir en entradas visuales o en capas tempranas.
-- No se documentan sesgos especificos, pero al derivar de un modelo base sin evaluacion de sesgo publicada, se deben asumir los sesgos del corpus original.
+- Modelo sin censura: elimina deliberadamente los circuitos de rechazo, lo que puede producir contenido sensible, ofensivo o ilegal segun el contexto. No es apto para aplicaciones de cara al publico sin moderacion externa.
+- Riesgo de alucinacion: inherente al modelo base; la abliteration puede incrementar la confianza en respuestas incorrectas al eliminar mecanismos de rechazo.
+- Sesgos conocidos: no documentados por el autor; el dataset de entrenamiento (ingles y chino) puede introducir sesgos linguisticos y culturales.
+- Limitaciones de idioma: solo se documentan ingles y chino; el rendimiento en castellano u otros idiomas no esta verificado.
+- Inestabilidad potencial del fine-tune: aunque la KL benigna es baja (0,0698), el 4,43% de desacuerdo Top-1 frente al stock indica que las respuestas pueden divergir en dominios no cubiertos por el ancla de preservacion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y la responsabilidad legal del contenido generado recae en el desplegador.
+- Compatibilidad: requiere transformers >= 5.26.0 y `xgrammar`; el soporte en vLLM y SGLang depende de parsers especificos (`qwen4_moe`, `qwen3`) que pueden cambiar en futuras versiones.
+- Tamano del repo: 91 GB, lo que complica el despliegue en entornos con almacenamiento limitado.
+- Falta de benchmarks estandar: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones independientes, por lo que el rendimiento real en tareas genericas es desconocido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/slugger2333/Qwen4-35B-A3B-FP8-Abliterated
+- Modelo en Hugging Face: https://huggingface.co/slugger2333/Qwen4-35B-A3B-FP8-Abliterated
+- Version v1 archivada: https://huggingface.co/slugger2333/Qwen4-35B-A3B-FP8-Abliterated/tree/v1-kl01675
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.

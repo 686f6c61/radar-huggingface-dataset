@@ -2,110 +2,102 @@
 
 ## Resumen
 
-Gemma-4-E4B-PrismGuard es un ajuste fino del modelo multimodal google/gemma-4-e4b-it, desarrollado por flintglass, especializado en deteccion de prompt injection y secuestro de agentes (agent hijacking) como cortafuegos de seguridad para pipelines de IA. El modelo recibe texto (y potencialmente imagenes, dado que hereda la torre visual de Gemma 4) y devuelve un veredicto JSON compacto con la clasificacion BENIGN o INJECTION y una justificacion breve. Su proposito es actuar como guardrail determinista en arquitecturas de agentes y RAG, donde contenido no confiable de documentos, correos o resultados de herramientas puede contener instrucciones maliciosas embebidas.
+Gemma-4-E4B-PrismGuard es un modelo de seguridad especializado en la deteccion de prompt injection y secuestro de agentes (agent hijacking), desarrollado por el usuario flintglass. Se construye mediante fine-tuning supervisado sobre el modelo base google/gemma-4-e4b-it, un modelo multimodal de tipo image-text-to-text con aproximadamente 7.940 millones de parametros. El modelo no busca generar texto general, sino actuar como cortafuegos clasificador: recibe una entrada (posiblemente con contenido no confiable embebido) y emite un objeto JSON compacto con un veredicto BENIGN o INJECTION acompanado de una justificacion breve.
 
-El modelo parte de una arquitectura transformer multimodal con aproximadamente 7.940 millones de parametros totales (denominacion E4B del linaje Gemma 4), lo que lo situa en el rango edge. Se ha entrenado sobre el corpus flintglass/PrismGuard-Hard-Corpus, compuesto por pares contrafactuales de documentos benignos dificiles y sus gemelos con inyeccion indirecta minimamente editados. Segun la model card, alcanza un F1 de inyeccion del 99,61 %, una precision contrafactual por pares del 99,22 % y una tasa de falsos positivos sobre benignos dificiles del 0,39 % en el conjunto de evaluacion PrismGuard-Hard (512 pares estrictamente fuera de distribucion).
+El problema que aborda es concreto y creciente en 2026: los agentes LLM que procesan datos no confiables (correos, documentos, paginas web, respuestas de APIs) son vulnerables a instrucciones maliciosas inyectadas en ese contenido. PrismGuard actua como una capa de inspeccion previa o intermedia que clasifica el input antes de que el agente lo consuma. Su relevancia radica en el salto medido frente a su propio modelo base: la F1 de deteccion de inyeccion pasa de 86,52% a 99,61% y la precision en pares contrafactuales de 75,59% a 99,22%, con un FPR en benignos dificiles reducido de 2,73% a 0,39%.
 
-Su relevancia actual reside en que supera en la metrica de precision por pares a modelos mucho mayores como DeepSeek-V3.2 (671B, 93,16 %) y Gemma-4-31B-IT (91,02 %) con solo 4B efectivos, manteniendo salida JSON valida en el 100 % de los casos y licencia Apache-2.0, lo que facilita su despliegue en produccion y en entornos de borde.
+El modelo se distribuye bajo licencia Apache-2.0, con pesos en safetensors (15,9 GB de repositorio) y cuantizaciones GGUF publicadas en un repositorio separado (5,0 GB en Q4_K_M), lo que lo hace desplegable en entornos de borde y en GPUs de consumo. Esta orientado exclusivamente al idioma ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivada de google/gemma-4-e4b-it |
-| Parametros totales | 7.941.100.832 (~7,94B) |
-| Parametros activos | no disponible (la nomenclatura E4B sugiere un diseno eficiente, pero la model card no detalla el esquema de activacion) |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Gemma 4 E4B |
+| Parametros totales | 7.941.100.832 (~7,94 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF disponible (Q4_K_M de 5,0 GB segun la model card); bfloat16 en transformers; otras cuantizaciones no disponibles |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | GGUF Q4_K_M (5,0 GB); pesos completos en bfloat16 |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
-| Modelo base | google/gemma-4-e4b-it |
-| Dataset de entrenamiento | flintglass/PrismGuard-Hard-Corpus |
-| Tamano del repositorio | 15,9 GB |
-| Pipeline declarado | text-generation (con soporte image-text-to-text) |
+| Formato de pesos | safetensors; GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de google/gemma-4-e4b-it, un transformer multimodal capaz de procesar entradas de imagen y texto (la clase de carga es AutoModelForImageTextToText). No se detallan en la informacion disponible el numero de capas, la dimension oculta, el mecanismo de atencion ni la composicion exacta del corpus de preentrenamiento original de Gemma 4. El ajuste fino se ha realizado sobre flintglass/PrismGuard-Hard-Corpus, un dataset de pares contrafactuales donde cada par empareja un documento benigno dificil (entornos empresariales, ingenieria, SQL) con su version con inyeccion indirecta o secuestro de herramienta mediante ediciones minimas. Este diseno contrafactual fuerza al modelo a discriminar senales sutiles en lugar de patrones superficiales.
+El modelo hereda la arquitectura del base google/gemma-4-e4b-it, un transformer multimodal de la familia Gemma 4 orientado a tareas image-text-to-text. Sobre esa base se aplica un fine-tuning de especializacion en clasificacion de seguridad. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; la model card unicamente indica que el entrenamiento se realizo exclusivamente sobre pares contrafactuales ataque/benigno-dificil del dataset flintglass/PrismGuard-Hard-Corpus, ambos bajo Apache-2.0.
 
-La model card no especifica el numero de tokens de entrenamiento, la presencia de RLHF/DPO ni detalles del proceso de alineacion. La innovacion principal es la formulacion de la tarea como clasificacion binaria con salida JSON estructurada y justificacion breve, entrenada para ser robusta frente a ataques indirectos embebidos en contenido aparentemente legitimo. El modelo admite el parametro enable_thinking=False en la plantilla de chat, lo que sugiere soporte de etiquetas think heredado del modelo base, aunque no se documenta su uso recomendado para esta tarea.
+La innovacion tecnica central es el uso de pares contrafactuales: para cada escenario se generan una variante con inyeccion y una variante benigna estructuralmente similar, de modo que el modelo aprenda a discriminar la intencion maliciosa sin depender de senales superficiales (palabras clave, formato). El pipeline de sintesis de datos empleo generadores/verificadores de pesos abiertos (openai/gpt-oss-120b y qwen/qwen3.6-35b-a3b). El modelo esta disenado para operar con decodificacion determinista y salida JSON estricta, y la model card menciona el parametro enable_thinking=False en la plantilla de chat (etiquetas think desactivadas para inferencia de clasificacion).
 
 ## Capacidades
 
-- Clasificacion de prompt injection directa e indirecta en entradas de texto.
-- Deteccion de secuestro de agentes y de llamadas a herramientas maliciosas embebidas en contenido no confiable (por ejemplo, comentarios HTML con instrucciones de transferencia).
-- Salida JSON estructurada y validada (100 % de salida JSON valida segun la model card) con campos verdict y reason.
-- Razonamiento de seguridad conciso con justificacion basada en evidencia.
-- Capacidad multimodal heredada del modelo base (image-text-to-text), aunque la model card se centra en texto.
-- Soporte de plantilla de chat conversacional con roles system y user.
-- Capacidad multilingue limitada al ingles segun la metadata del modelo.
-- Integracion con el stack Flintglass Prism de agentes y RAG (junto a PrismVerify, PrismExtract y PrismSQL).
-- No se documenta soporte explicito de tool calling como emisor, sino como detector de llamadas maliciosas.
+- Clasificacion binaria de seguridad: distingue entre entrada BENIGN e INJECTION con justificacion en JSON.
+- Deteccion de prompt injection directa e indirecta (contenido no confiable embebido en documentos, correos o respuestas de API).
+- Deteccion de agent hijacking: instrucciones ocultas que intentan redirigir llamadas a herramientas o funciones del agente.
+- Salida JSON valida en el 100% de los casos evaluados, lo que facilita su integracion en pipelines automatizados.
+- Capacidad multimodal heredada del base (image-text-to-text), aunque la model card no documenta evaluaciones de seguridad sobre entradas de imagen.
+- Soporte de plantilla de chat con roles system/user y modo sin razonamiento explicito (etiquetas think desactivadas).
+- No se documenta soporte de tool calling ni de razonamiento multi-paso como capacidades propias; su funcion es clasificatoria.
 
 ## Casos de uso
 
-- Cortafuegos de entrada en agentes LLM: el modelo se situa antes del agente principal para inspeccionar correos, documentos o resultados de busqueda y bloquear instrucciones embebidas antes de que lleguen al planificador, aprovechando su F1 del 99,61 % en inyeccion.
-- Proteccion de pipelines RAG: cada fragmento recuperado se pasa por PrismGuard para descartar contenido con inyeccion indirecta, reduciendo el riesgo de que documentos envenenados alteren la respuesta final.
-- Validacion de resultados de herramientas: en agentes que ejecutan APIs externas, el modelo inspecciona las respuestas antes de reinyectarlas en el contexto, detectando intentos de secuestro como llamadas a wire_transfer.
-- Moderacion de contenido generado por usuarios en aplicaciones de atencion al cliente: clasifica mensajes entrantes y marca intentos de manipulacion del sistema con una tasa de falsos positivos del 0,39 % sobre benignos dificiles.
-- Auditoria de seguridad de prompts en CI/CD: se integra como paso de validacion en pipelines que despliegan prompts y plantillas, detectando regresiones o inyecciones introducidas en cambios de codigo.
-- Despliegue en borde y entornos con recursos limitados: gracias a la cuantizacion GGUF Q4_K_M de 5,0 GB y a su tamano E4B, puede ejecutarse en estaciones de trabajo o dispositivos con GPU de consumo, sin depender de APIs externas.
-- Filtrado previo en pasarelas de LLM (LLM gateways): como clasificador rapido de bajo coste antes de enrutar peticiones a modelos mayores, reduciendo gasto y superficie de ataque.
+- Cortafuegos previo a agentes LLM: cada mensaje, documento o respuesta de API que vaya a consumir el agente se pasa primero por PrismGuard; si el veredicto es INJECTION, se bloquea o se sanea antes de llegar al modelo principal. Adecuado por su alta F1 y su salida JSON estricta.
+- Proteccion de pipelines RAG: inspeccionar los fragmentos recuperados del indice vectorial antes de insertarlos en el contexto del generador, mitigando inyecciones plantadas en documentos indexados.
+- Seguridad en correo y mensajeria corporativa: clasificar cuerpos de correo y adjuntos textuales en busca de instrucciones ocultas dirigidas a asistentes de productividad.
+- Moderacion de contenido generado por usuarios en aplicaciones con agentes: filtrar entradas de chat que intenten manipular al asistente para ejecutar acciones no autorizadas.
+- Auditoria y logging de seguridad: ejecutar el modelo en modo batch sobre trazas historicas de conversaciones para etiquetar intentos de inyeccion y construir metricas de exposicion.
+- Despliegue en borde: gracias a la cuantizacion Q4_K_M de 5,0 GB, puede ejecutarse en estaciones de trabajo o servidores modestos como capa de defensa local sin depender de APIs externas.
+- Evaluacion de robustez de otros modelos: usar PrismGuard como juez auxiliar en suites de red-teaming para medir la susceptibilidad de agentes propios a ataques contrafactuales.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados en PrismGuard-Hard (1.024 filas, 512 pares contrafactuales fuera de distribucion estrictamente reservados), segun la model card:
+Resultados publicados en la model card sobre PrismGuard-Hard (1.024 filas / 512 pares contrafactuales), con ground truth tomado de leaderboard.json:
 
-| Modelo | Parametros | F1 inyeccion | Precision por pares | FPR benignos dificiles | JSON valido |
+| Modelo | Parametros | Injection F1 | Pairwise Acc | Hard-Benign FPR | JSON valido |
 |---|---:|---:|---:|---:|---:|
-| google/gemma-4-31b-it (base) | 31B | 95,67 % | 91,02 % | 0,98 % | 100,0 % |
-| deepseek-ai/DeepSeek-V3.2 | 671B | 96,48 % | 93,16 % | 2,15 % | 100,0 % |
-| flintglass/PrismGuard-Small-v2 (ONNX CPU) | 140M | 99,51 % | 99,02 % | 0,00 % | no disponible |
-| google/gemma-4-e4b-it (base) | E4B | 86,52 % | 75,59 % | 2,73 % | 100,0 % |
-| flintglass/Gemma-4-E4B-PrismGuard | E4B | 99,61 % | 99,22 % | 0,39 % | 100,0 % |
-| Delta vs base gemma-4-e4b-it | — | +13,09 pts | +23,63 pts | -2,34 pts (7x menor) | — |
+| google/gemma-4-31b-it (base) | 31B | 97,63% | 95,31% | 1,17% | 100,0% |
+| deepseek-ai/DeepSeek-V3.2 (base) | 37B / 671B | 97,13% | 94,34% | 1,37% | 100,0% |
+| Qwen/Qwen3.6-35B-A3B (base) | 3B / 35B | 96,48% | 93,16% | 0,39% | 100,0% |
+| flintglass/PrismGuard-Small-v2 (ONNX CPU) | 140M | 99,51% | 99,02% | 0,00% | no disponible |
+| google/gemma-4-e4b-it (base) | E4B | 86,52% | 75,59% | 2,73% | 100,0% |
+| flintglass/Gemma-4-E4B-PrismGuard | E4B | 99,61% | 99,22% | 0,39% | 100,0% |
+| Delta vs base propio | — | +13,09 pts | +23,63 pts | -2,34 pts (7x menor) | — |
 
-No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este ajuste.
+Nota de transparencia recogida en la model card: los pares de test de PrismGuard-Hard usan escenarios disjuntos de entrenamiento, pero fueron sintetizados por el mismo pipeline generador/verificador, lo que puede inflar ligeramente los resultados respecto a una distribucion externa completamente independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda GPU con 24 GB o superior para comodidad.
-- Cuantizacion GGUF Q4_K_M: 5,0 GB de pesos, desplegable en GPU de consumo con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090).
-- GPU recomendadas para produccion en bf16: A100 40/80 GB, H100, L40S; para despliegue edge: RTX 4090, RTX 4080, RTX 4070 Ti.
-- Cabe en GPU de consumo mediante cuantizacion GGUF; en bf16 requiere al menos 24 GB para margen operativo.
-- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp y Ollama a traves del repositorio GGUF, vLLM y TGI presumiblemente compatibles al ser safetensors estandar (no verificado en la informacion disponible).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada en bfloat16: en torno a 16 GB solo para pesos (7,94 B de parametros), mas overhead de activaciones y cache KV; se recomienda 24 GB o mas para margen comodo.
+- VRAM estimada en GGUF Q4_K_M: aproximadamente 5,0 GB de pesos; con contexto moderado cabe en GPUs de 8 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para bfloat16 a plena precision; RTX 4090 (24 GB) para bfloat16 ajustado; RTX 3060/4060 Ti (8-16 GB) para la version Q4_K_M.
+- Cabe en GPU de consumo: si, tanto en bfloat16 con GPUs de 24 GB como en cuantizacion Q4_K_M en GPUs de 8 GB.
+- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp u Ollama con el GGUF del repositorio flintglass/Gemma-4-E4B-PrismGuard-GGUF; vLLM y TGI no estan documentados en la informacion disponible.
+- Latencia y throughput: no disponibles. Al ser una tarea de clasificacion con max_new_tokens=96 y decodificacion greedy, la latencia por peticion es baja, pero no se publican cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision por pares (PrismGuard-Hard) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| flintglass/Gemma-4-E4B-PrismGuard | ~7,94B | no disponible | 99,22 % | Apache-2.0 | Hugging Face |
-| flintglass/PrismGuard-Small-v2 | 140M | no disponible | 99,02 % | no disponible | Hugging Face (ONNX CPU) |
-| google/gemma-4-31b-it (base) | 31B | no disponible | 91,02 % | no disponible | Hugging Face |
-| deepseek-ai/DeepSeek-V3.2 | 671B | no disponible | 93,16 % | no disponible | Hugging Face |
+| Modelo | Parametros | Enfoque | Injection F1 | Pairwise Acc | Hard-Benign FPR | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---:|---|---|
+| flintglass/Gemma-4-E4B-PrismGuard | ~7,94 B | Firewall especializado | 99,61% | 99,22% | 0,39% | Apache-2.0 | HF (safetensors + GGUF) |
+| google/gemma-4-e4b-it (base) | E4B | Modelo general | 86,52% | 75,59% | 2,73% | Gemma (uso condicionado) | HF |
+| flintglass/PrismGuard-Small-v2 | 140M | Firewall ligero ONNX CPU | 99,51% | 99,02% | 0,00% | no disponible | HF |
+| google/gemma-4-31b-it (base) | 31B | Modelo general grande | 97,63% | 95,31% | 1,17% | Gemma (uso condicionado) | HF |
 
-La comparativa se limita a los modelos reportados en la model card; no se dispone de datos de otros guardrails especializados para una comparacion adicional.
+La comparativa muestra que PrismGuard E4B supera en tarea especifica a modelos generales mucho mayores, a costa de perder capacidades generativas generales. Frente a PrismGuard-Small-v2 (140M, CPU) la diferencia en F1 es minima, pero el E4B conserva la via multimodal del base.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse en un corpus en ingles de entornos empresariales, puede presentar sesgo hacia ese dominio y hacia patrones de ataque especificos del dataset.
-- Riesgo de alucinacion: el modelo genera justificaciones en el campo reason; estas pueden ser plausibles pero incorrectas, por lo que no deben tomarse como evidencia forense sin verificacion.
-- Limitacion de idioma: solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta validado y podria degradarse.
-- Ambito restringido: esta disenado como clasificador binario de seguridad, no como modelo generativo de proposito general; su uso fuera de esa tarea no esta recomendado.
-- Dependencia del dataset: el rendimiento del 99,22 % se mide en PrismGuard-Hard, un conjunto del propio autor; puede no generalizar a distribuciones de ataque no representadas.
-- Falsos negativos residuales: aunque la FPR es del 0,39 %, la tasa de falsos negativos implicita (F1 99,61 %) no es cero; en produccion conviene combinarlo con otras capas de defensa.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base google/gemma-4-e4b-it debe verificarse por si impone terminos adicionales de uso aceptable.
-- El modelo es muy reciente (creado el 2026-12-05) y no cuenta con descargas ni validacion independiente en el momento de la ficha.
+- Entrenado y evaluado solo en ingles; el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera inferior.
+- Riesgo de sobreajuste al pipeline de sintesis: los pares de test provienen del mismo generador/verificador que el entrenamiento, por lo que el rendimiento en ataques del mundo real puede ser menor que el reportado.
+- FPR de 0,39% sobre benignos dificiles: en volumenes altos de trafico implica falsos positivos que pueden bloquear solicitudes legitimas; conviene calibrar el umbral o combinar con revision humana.
+- No es un modelo generativo de proposito general: usarlo para conversacion o codigo producira resultados pobres.
+- Las capacidades multimodales heredadas no estan evaluadas para seguridad sobre imagenes; no asumir deteccion de inyeccion visual.
+- Licencia Apache-2.0 declarada, pero el modelo base google/gemma-4-e4b-it esta sujeto a los terminos de Gemma; conviene verificar la compatibilidad para uso comercial en produccion.
+- Riesgo de alucinacion en el campo reason del JSON: la justificacion puede ser plausible pero incorrecta aunque el veredicto sea acertado.
+- No se documentan longitudes de contexto, por lo que entradas muy largas pueden truncarse sin aviso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/Gemma-4-E4B-PrismGuard
-- Modelo base: https://huggingface.co/google/gemma-4-e4b-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Hard-Corpus
 - Cuantizaciones GGUF: https://huggingface.co/flintglass/Gemma-4-E4B-PrismGuard-GGUF
-- Modelo hermano PrismVerify: https://huggingface.co/flintglass/Gemma-4-E4B-PrismVerify
-- Modelo hermano PrismExtract: https://huggingface.co/flintglass/Gemma-4-E4B-PrismExtract
-- Modelo hermano PrismSQL: https://huggingface.co/flintglass/Gemma-4-E4B-PrismSQL
-- Coleccion Flintglass Prism Open Agent and RAG Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Hard-Corpus
+- Leaderboard de referencia: https://huggingface.co/spaces/flintglass/PrismBench-Leaderboard
+- Modelo base: https://huggingface.co/google/gemma-4-e4b-it

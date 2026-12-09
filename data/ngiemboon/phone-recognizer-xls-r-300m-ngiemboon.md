@@ -2,96 +2,95 @@
 
 ## Resumen
 
-El Phone Recognizer XLS-R-300M — Ngiemboon es un modelo de reconocimiento fonético (no ortográfico) para ngiemboon, una lengua bantú de las Grassfields (Camerún) con tono fonémico. Lo desarrolla el proyecto MENKIN y se construye sobre `facebook/wav2vec2-xls-r-300m`, afinado completamente para emitir secuencias de fonos mediante CTC. Su función dentro del sistema MENKIN es actuar como canal de evidencia acústica (Ch2): mientras un ASR ortográfico pierde tono y calidad vocálica en el texto, este modelo reporta lo que se ha dicho, en fonos, directamente desde el audio.
+El phone-recognizer-XLS-R-300M-ngiemboon es un modelo de reconocimiento fonético (no ortográfico) desarrollado por el proyecto MENKIN para el ngiemboon, una lengua bantú de las Grassfields hablada en Camerún que posee tono fonémico. Se trata de un ajuste fino completo del modelo base facebook/wav2vec2-xls-r-300m, con la CNN extractora de características congelada y un cabezal CTC sobre un inventario de 74 unidades fonéticas. Su función es actuar como canal de evidencia acústica dentro de un sistema de corrección de ASR, reportando directamente desde el audio qué fonos se han pronunciado, incluso cuando un ASR ortográfico pierde el tono o la calidad vocálica en su salida de texto.
 
-El inventario de salida consta de 74 unidades fonéticas, con nasales silábicas (ŋ̩, m̩) y oclusivas prenasalizadas (mb, nd, ŋg) tratadas como unidades simples, y el símbolo `|` como frontera de palabra. El tono se modela deliberadamente fuera del CTC: lo gestiona un canal determinista de F0 separado en el sistema MENKIN. El modelo tiene 315.514.570 parámetros y se distribuye en safetensors con licencia CC-BY-4.0.
+El modelo resuelve un problema específico de las lenguas de bajos recursos con tono: los transcriptores ortográficos convencionales (como los basados en Whisper) no capturan de forma fiable rasgos fonéticos finos. Esta variante está entrenada sobre 23 horas de etiquetas fonéticas construidas a partir del corpus de habla ngiemboon de MENKIN, con 11.767 clips, y alcanza un PER (phone error rate) de 0,102 en dev. No está pensada para transcripción ortográfica, sino como componente acústico de un pipeline mayor.
 
-Es relevante por su enfoque en un escenario de muy bajos recursos: 23 horas de etiquetas fonéticas derivadas de 11.767 clips del corpus de habla ngiemboon de MENKIN, con un PER de desarrollo de 0,102 y un PER en test retenido de 0,387. No es un ASR de uso general, sino un componente especializado de un pipeline de corrección ASR para una lengua concreta.
+Con 315,5 millones de parámetros y un repositorio de 1,3 GB, el modelo es de tamaño medio y desplegable en hardware de consumo. Su relevancia actual radica en que aborda la documentación y el procesamiento de una lengua africana de bajos recursos con una arquitectura probada (XLS-R), publicada bajo licencia CC-BY-4.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 (XLS-R) con cabeza CTC; fine-tuning completo, extractor CNN congelado |
-| Parametros totales | 315.514.570 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (audio de entrada; clips de entrenamiento de 2-10 s) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Arquitectura | wav2vec2 XLS-R-300M (extractor CNN + 24 capas transformer) + cabezal CTC |
+| Parámetros totales | 315.514.570 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (audio de entrada; mejor en habla de longitud de frase) |
+| Tipos de cuantización | no disponible (pesos en safetensors; se puede cuantizar con herramientas estándar) |
 | Idiomas soportados | ngiemboon (nnh) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se parte de `facebook/wav2vec2-xls-r-300m`, un transformer preentrenado de forma autosupervisada sobre habla multilingüe, y se afina completamente para CTC sobre fonos, manteniendo congelado el extractor de características CNN. La entrada es audio mono a 16 kHz y la salida son posteriores CTC sobre un inventario de 74 unidades, con `|` para fronteras de palabra y los especiales `<blank>` (id 0) y `<unk>` (id 1). No se modela el tono en los objetivos CTC.
+El modelo parte de facebook/wav2vec2-xls-r-300m, un transformer de 24 capas con extractor de características convolucional, y añade un cabezal CTC sobre un inventario de 74 unidades fonéticas. El ajuste fino fue completo, con el extractor CNN congelado, en precisión bf16, batch efectivo de 16, optimizador AdamW con warmup lineal y 13 épocas. El mejor checkpoint se seleccionó por PER de dev, correspondiente a la época 12 (PER 0,1024). El entrenamiento se realizó en 2× RTX 3090.
 
-El entrenamiento usa 23 horas de etiquetas fonéticas construidas a partir del corpus de habla ngiemboon de MENKIN (11.767 clips; secuencias de fonos sin tono con fronteras de palabra). La receta incluye bf16, batch efectivo de 16, AdamW con warmup lineal y 13 épocas, seleccionando el mejor checkpoint por PER de desarrollo (época 12). Se entrenó en 2× RTX 3090. La curva de entrenamiento (incluida como `train_log.jsonl`) muestra un descenso del PER de desarrollo de 1,0 a 0,227 en la época 2, 0,103 en la época 10 y 0,102 en la época 12, con meseta en la 13.
+Los datos de entrenamiento consisten en 23 horas de etiquetas fonéticas construidas por el equipo a partir del corpus de habla ngiemboon de MENKIN (11.767 clips), con secuencias de fonos sin tono y límites de palabra. Las nasales silábicas (ŋ̩, m̩) y las oclusivas prenasalizadas (mb, nd, ŋg) se tratan como unidades simples, coherentes con la práctica ortográfica del ngiemboon, y el símbolo `|` marca límites de palabra. El tono se excluye deliberadamente del modelado y se delega a un canal determinista de F0 separado. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Reconocimiento fonético de habla ngiemboon: convierte audio en secuencias de fonos mediante decodificación CTC voraz.
-- Inventario de 74 unidades con nasales silábicas y oclusivas prenasalizadas como unidades simples.
-- Marcado de fronteras de palabra mediante el símbolo `|`.
-- Manejo de audio de cualquier contenedor, remuestreado a 16 kHz mono.
-- No modela tono: el tono se delega a un canal F0 determinista externo.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-turno.
-- No tiene capacidades de visión, audio generativo ni texto libre.
-- Capacidad multilingüe limitada a ngiemboon; no se documentan otros idiomas.
+- Reconocimiento fonético (phone recognition) por CTC a partir de audio de 16 kHz mono.
+- Salida de posteriores CTC sobre 74 unidades fonéticas, con nasales silábicas y oclusivas prenasalizadas como unidades simples.
+- Marcado de límites de palabra mediante el símbolo `|`.
+- Manejo de habla de longitud de frase (el habla de palabras aisladas muy cortas queda fuera de dominio).
+- No modela el tono de forma explícita (se cubre con un canal F0 separado).
+- No soporta transcripción ortográfica; para ello se remite a los modelos Whisper del proyecto.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad.
 
 ## Casos de uso
 
-- Corrección ASR en ngiemboon: el modelo actúa como canal de evidencia acústica dentro del sistema MENKIN, aportando la secuencia de fonos realmente pronunciada para contrastarla con la salida ortográfica del ASR y corregir tono y calidad vocálica.
-- Documentación lingüística: transcripción fonética de grabaciones de campo para análisis fonológico, con salida alineable a inventarios de fonos y fronteras de palabra.
-- Análisis de contraste vocálico: útil para estudiar pares como ʉ/u, aunque el propio autor advierte que ese contraste queda parcialmente aplanado en el espacio de fonos.
-- Verificación de pronunciación: comparar la secuencia de fonos decodificada con una referencia esperada para detectar desviaciones en lectura o elicitación.
-- Investigación en lenguas de bajos recursos: base reproducible para experimentos de reconocimiento fonético en lenguas bantúes con tono, dado que se documentan receta, hardware y curva de entrenamiento.
-- Integración en pipelines de evaluación de ASR: proporcionar una referencia fonética independiente de la ortografía para medir errores a nivel de fono en lugar de a nivel de palabra.
-- Preprocesado para síntesis o lexicografía: generar transcripciones fonéticas de corpus orales que alimenten diccionarios o sistemas TTS con capa de diccionario.
+- Corrección de ASR ortográfico: el modelo actúa como canal de evidencia acústica (Ch2) dentro del sistema MENKIN, aportando los fonos realmente pronunciados para corregir salidas de un ASR que pierde tono y calidad vocálica.
+- Documentación lingüística del ngiemboon: permite obtener representaciones fonéticas alineadas con el audio para análisis de inventario y variación fonética en corpus de habla.
+- Análisis de contraste vocálico: útil para estudiar pares como ʉ/u, aunque con la cautela de que ese contraste aparece parcialmente aplanado en el espacio de fonos.
+- Investigación en lenguas de bajos recursos: sirve como referencia de ajuste fino de XLS-R sobre etiquetas fonéticas en una lengua bantú con tono.
+- Evaluación comparativa de canales acústicos: puede integrarse en pipelines que combinen reconocimiento fonético con canales de F0 y capas de diccionario.
+- Prototipado de sistemas de ASR para ngiemboon: como componente de un pipeline mayor que combine transcripción ortográfica y corrección fonética.
 
 ## Benchmarks y rendimiento
 
-| Split | PER (phone error rate) |
+| Split / conjunto | PER (phone error rate) |
 |---|---|
 | dev | 0,102 |
 | test retenido (536 clips) | 0,387 |
-| test: Common Voice | 0,345 |
-| test: TTS-synthesized | 0,339 |
-| test: AfriLang read speech | 0,401 |
+| — test: Common Voice | 0,345 |
+| — test: TTS sintetizado | 0,339 |
+| — test: AfriLang read speech | 0,401 |
 
-El autor señala que las dos evaluaciones usan convenciones de referencia distintas (la construcción de etiquetas del laboratorio frente a la suya) y que ambos resultados se reportan por transparencia. No se proporcionan comparaciones con otros modelos en la información disponible.
+Evolución del PER de dev por época (selección de las más relevantes): época 1: 1,0000; época 2: 0,2266; época 6: 0,1203; época 10: 0,1030; época 12: 0,1024 (mejor); época 13: 0,1031. La pérdida de entrenamiento descendió de 5,8371 (época 1) a 0,3416 (época 13). El autor advierte que las dos evaluaciones (dev y test) usan convenciones de referencia distintas (la construcción de etiquetas del laboratorio frente a la suya), y ambas se reportan por transparencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 315,5 M de parámetros en fp32 los pesos ocupan aproximadamente 1,26 GB, y en bf16/fp16 alrededor de 0,63 GB, a lo que se suma el estado de activaciones durante la inferencia.
-- GPU recomendadas: el entrenamiento se realizó en 2× RTX 3090; para inferencia basta una GPU consumer moderna con al menos 4-6 GB de VRAM libre en precisión reducida.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, aunque no se documentan requisitos oficiales.
-- Opciones de despliegue: `transformers` con `Wav2Vec2ForCTC` (ejemplo oficial de la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en fp32, aproximadamente 1,3 GB de pesos; en fp16/bf16, alrededor de 0,7 GB, más memoria para activaciones de audio.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el entrenamiento se realizó en 2× RTX 3090.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores, e incluso en GPUs con 4 GB.
+- Opciones de despliegue: transformers (Wav2Vec2ForCTC), con posibilidad de exportación y uso en frameworks de inferencia compatibles con wav2vec2; no se documentan opciones específicas de vLLM, llama.cpp, Ollama o TGI para este modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Phone Recognizer XLS-R-300M — Ngiemboon | 315,5 M | no disponible | Reconocimiento fonético ngiemboon | CC-BY-4.0 | Hugging Face |
-| facebook/wav2vec2-xls-r-300m | ~300 M | no disponible | ASR multilingüe (base) | Apache-2.0 (según model card original) | Hugging Face |
-| Modelos ASR para ngiemboon | no disponible | no disponible | ASR ortográfico | no disponible | no disponible |
+| phone-recognizer-XLS-R-300M-ngiemboon | 315,5 M | no disponible | Reconocimiento fonético (CTC) en ngiemboon | CC-BY-4.0 | Hugging Face |
+| facebook/wav2vec2-xls-r-300m | ~300 M | no disponible | Modelo base multilingüe preentrenado (ASR) | no disponible en la información | Hugging Face |
+| Modelos Whisper del proyecto MENKIN | no disponible | no disponible | Transcripción ortográfica | no disponible | mencionados en la model card |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada. La comparación con el modelo base es estructural (mismo backbone), no de rendimiento.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El PER en test retenido (0,387) es notablemente superior al de desarrollo (0,102), lo que indica una brecha de generalización relevante.
-- El contraste de calidad vocálica ʉ/u queda parcialmente aplanado en el espacio de fonos; el autor lo cubre con el canal de tono/F0 y la capa de diccionario del sistema MENKIN.
-- El modelo está pensado para habla de longitud de frase; palabras aisladas muy cortas quedan fuera de dominio (los clips de entrenamiento son de 2-10 s).
-- No modela tono: cualquier uso que requiera tono debe combinarse con un canal F0 externo.
-- Entrenado únicamente con 23 horas de datos de una sola lengua; el riesgo de sobreajuste al dominio y a los hablantes del corpus es alto.
-- Riesgo de alucinación fonética en audio ruidoso o fuera de dominio, inherente a los modelos CTC.
-- Sesgos de hablante, género, edad y dialecto no documentados.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero exige citar al proyecto MENKIN y cumplir las condiciones de la licencia.
-- No se documentan cuantizaciones ni requisitos oficiales de hardware; las estimaciones de VRAM son cálculos a partir del número de parámetros.
+- No es adecuado para transcripción ortográfica; para ello deben usarse los modelos Whisper del proyecto.
+- El tono no se modela de forma explícita y se delega a un canal F0 separado.
+- El contraste de calidad vocálica ʉ/u aparece parcialmente aplanado en el espacio de fonos, cubierto en el sistema MENKIN por el canal de tono/F0 y la capa de diccionario.
+- El habla de palabras aisladas muy cortas queda fuera de dominio; el modelo rinde mejor en habla de longitud de frase.
+- Existe una diferencia notable entre el PER de dev (0,102) y el de test (0,387), con convenciones de referencia distintas, lo que exige cautela al interpretar el rendimiento real.
+- No se documentan sesgos específicos ni tasas de alucinación; al ser un modelo acústico de fonos, el riesgo de alucinación textual no aplica del mismo modo, pero sí el de errores de decodificación fonética.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; conviene revisar los términos exactos antes de producción.
+- Cobertura limitada a un único idioma (nnh) y a un corpus concreto de 23 horas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ngiemboon/phone-recognizer-XLS-R-300M-ngiemboon
 - Modelo base: https://huggingface.co/facebook/wav2vec2-xls-r-300m
-- Paper: en preparación (según la model card, no disponible aún)
+- Proyecto MENKIN: no disponible (paper en preparación según la model card)
+- Repositorio de código: no disponible
+- Demo: no disponible

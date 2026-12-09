@@ -2,129 +2,130 @@
 
 ## Resumen
 
-EfficientViT-B3 finetuned on BDD100K Scenario Classification es un clasificador de imagenes de escenas de conduccion desarrollado por el usuario dronefreak. Parte del checkpoint preentrenado `timm/efficientvit_b3.r224_in1k` y se ajusta sobre el conjunto BDD100K Scenario Classification para resolver una tarea de 7 clases: city street, highway, residential, parking lot, gas stations, tunnel y unknown. Con 46,1 millones de parametros y una licencia Apache-2.0, es un modelo compacto orientado a inferencia eficiente en entornos con recursos limitados.
+EfficientViT-B3 finetuned on BDD100K Scenario Classification es un clasificador de imagenes de escenas de conduccion desarrollado por el usuario dronefreak dentro del proyecto BDD100K-Toolkit. Se trata de un ajuste fino del modelo EfficientViT-B3 preentrenado en ImageNet-1k (timm/efficientvit_b3.r224_in1k) sobre la tarea de clasificacion de escenarios de conduccion en 7 clases: calle urbana, autopista, zona residencial, aparcamiento, gasolinera, tunel y desconocido. La tarea deriva del campo attributes.scene por imagen de BDD100K y sigue el dataset de Kaggle del mismo nombre.
 
-La relevancia de esta ficha esta en que el modelo forma parte de BDD100K-Toolkit, una herramienta no oficial que estandariza la preparacion de datos, el entrenamiento y la evaluacion de BDD100K sobre los mismos splits y metricas. Esto permite comparaciones reproducibles entre arquitecturas sobre la misma tarea, algo poco habitual en los ajustes publicados de forma aislada.
+El modelo resuelve un problema concreto en el pipeline de vision para conduccion autonoma: dada una imagen de camara frontal, asignar una etiqueta de escenario que permita al sistema adaptar su comportamiento (por ejemplo, cambiar la politica de deteccion o los parametros de planificacion segun el entorno). Con 46,15 millones de parametros y una licencia Apache-2.0, esta pensado como componente ligero y desplegable en entornos con recursos limitados.
 
-No es un modelo generativo ni multimodal: es un clasificador de imagen pura, por lo que no admite tool calling, agentes, contexto textual ni capacidades multilingues. Su valor practico esta en el etiquetado automatico de escenas de conduccion y en pipelines de vision para automocion.
+Es relevante ahora porque ofrece un punto de referencia reproducible dentro de un ecosistema de herramientas (BDD100K-Toolkit) que normaliza la preparacion de datos, el entrenamiento y la evaluacion sobre los mismos splits, algo poco habitual en tareas derivadas no oficiales. Su repo ocupa 0,4 GB y se distribuye en formato safetensors compatible con timm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientViT-B3 (vision transformer con atencion lineal multi-escala) |
-| Parametros totales | 46,1 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificador de imagenes) |
-| Tipos de cuantizacion | no disponible (no se publican cuantizaciones oficiales) |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Arquitectura | EfficientViT (vision transformer eficiente con atencion lineal por bloques), variante B3 |
+| Parametros totales | 46.150.791 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (modelo de vision; entrada de imagen 224x224 segun pretrained_cfg) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; admite cuantizacion generica de PyTorch/timm) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch checkpoint (`best.pt` con `state_dict`, `class_names`, `mean`, `std`, `imgsz`) |
-| Resolucion de entrada | 224 x 224 (heredada de la variante `r224_in1k`; el valor exacto se lee de `imgsz` en el checkpoint) |
-| Numero de clases | 7 |
-| Framework | timm / PyTorch |
-| Tamano del repositorio | 0,2 GB |
+| Formato de pesos | safetensors (pesos principales) y best.pt (checkpoint original de entrenamiento con pesos EMA y metadatos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es EfficientViT-B3, una familia de vision transformers disenada para prediccion densa de alta resolucion mediante atencion lineal multi-escala (paper arXiv:2205.14756). En lugar de la atencion softmax cuadratica de los ViT clasicos, EfficientViT usa una atencion lineal que reduce el coste computacional manteniendo capacidad de representacion. La variante B3 tiene 46,1 M de parametros y fue preentrenada en ImageNet-1K a 224 x 224 (`r224_in1k`).
+El modelo parte de EfficientViT-B3, una familia de vision transformers disenada para reducir el coste computacional de la atencion mediante mecanismos lineales por bloques y un diseno de etapas con resolucion decreciente. El backbone se preentreno en ImageNet-1k (variante r224_in1k, entrada de 224x224) y posteriormente se ajusto fino sobre el dataset BDD100K Scenario Classification, una tarea de 7 clases derivada de las anotaciones por imagen de BDD100K.
 
-El ajuste se realiza sobre el dataset BDD100K Scenario Classification, una tarea no oficial derivada del campo `attributes.scene` de BDD100K (arXiv:1805.04687). El autor solo documenta el proceso de finetuning y evaluacion mediante BDD100K-Toolkit; no se especifican en la informacion disponible el numero de imagenes de entrenamiento, la composicion exacta del split de train, el numero de epocas, la estrategia de aumento de datos ni si se aplicaron tecnicas como label smoothing o class weighting. El checkpoint guarda la configuracion de preprocesado (media, desviacion estandar e `imgsz`) necesaria para reproducir la inferencia.
+El entrenamiento se realizo dentro de BDD100K-Toolkit, un conjunto de herramientas sin dependencias pesadas para preparar BDD100K, entrenar modelos y evaluarlos con las mismas metricas sobre los mismos splits. El checkpoint publicado como best.pt incluye pesos EMA y metadatos de entrenamiento; los pesos exportados a safetensors son los que consume timm. No se detallan en la informacion disponible el numero de tokens de imagen vistos, la composicion exacta del dataset de ajuste ni si se aplicaron tecnicas de aumento de datos o regularizacion especificas. Tampoco se documenta el uso de RLHF/DPO, algo no aplicable a un clasificador de vision.
 
 ## Capacidades
 
-- Clasificacion de imagenes en 7 categorias de escena de conduccion: city street, highway, residential, parking lot, gas stations, tunnel y unknown.
-- Salida de probabilidades por clase (softmax), apta para umbralizar o para usar la confianza como filtro de calidad.
-- Inferencia sobre imagenes individuales en formato RGB con preprocesado estandar (resize, ToTensor, Normalize).
-- Modelo puramente discriminativo: no genera texto, no razona, no ejecuta herramientas ni mantiene conversaciones.
-- No dispone de modo thinking, vision-language, audio ni capacidades de agente.
-- No soporta tool calling ni function calling.
-- No tiene capacidades multilingues al no procesar texto.
+- Clasificacion de imagenes de escenas de conduccion en 7 clases: city street, highway, residential, parking lot, gas stations, tunnel y unknown.
+- Inferencia sobre imagenes RGB individuales con preprocesado estandar de timm (redimensionado, normalizacion con media y desviacion tipica del pretrained_cfg).
+- Integracion directa con timm mediante hf-hub, incluyendo label_names y metadatos de preprocesado en config.json.
+- Salida de probabilidades por clase (softmax) util para umbrales de confianza y filtrado de baja certeza.
+- Capacidad de ejecucion en CPU y GPU por su tamano reducido (46,1 M de parametros).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un clasificador de vision puro.
+- No dispone de modo thinking, vision generativa, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Etiquetado automatico de escenas en datasets de conduccion: dado un lote de imagenes o frames extraidos de video, el modelo asigna una de las 7 clases y permite preanotar el campo `attributes.scene` a gran escala, reduciendo el trabajo manual de anotacion en proyectos de BDD100K.
-- Filtrado y curaduria de datos para entrenamiento: clasificar un corpus de imagenes de carretera para equilibrar la distribucion de escenas o descartar las que caigan en la clase unknown antes de entrenar otros modelos.
-- Preprocesado en pipelines de percepcion para conduccion autonoma: usar la etiqueta de escena como senal de enrutado que active modulos especializados (por ejemplo, un detector distinto para highway frente a parking lot).
-- Analitica de flotas y video dashcam: procesar grabaciones de vehiculos para obtener estadisticas agregadas de los tipos de entorno recorridos por una flota, utiles para mantenimiento predictivo o planificacion de rutas.
-- Control de calidad en sistemas de mapeo: verificar que las imagenes capturadas en campo corresponden realmente al tipo de escena declarado en los metadatos del levantamiento.
-- Modulo de bajo coste para dispositivos embebidos: con 46,1 M de parametros, el modelo puede ejecutarse en CPU o en GPUs de gama baja dentro del vehiculo para tareas de clasificacion sencillas sin depender de conectividad.
-- Investigacion comparativa de arquitecturas: servir como punto de referencia en estudios de eficiencia frente a ResNet-18, MobileNetV4, TinyViT o variantes de YOLO sobre la misma tarea y el mismo split.
+- Clasificacion de escenarios en tiempo real para conduccion autonoma: el modelo etiqueta cada fotograma de camara frontal como calle urbana, autopista o tunel, permitiendo al planificador cambiar de politica (por ejemplo, reducir velocidad en tuneles o activar logica de autopista) con un coste de 46,1 M de parametros.
+- Enrutamiento de datos en pipelines de anotacion: preetiquetar grandes volumenes de imagenes de flota para que los anotadores humanos solo revisen las clases minoritarias o de baja confianza, reduciendo el coste de etiquetado.
+- Segmentacion de datasets por escenario: separar automaticamente clips de video en carpetas por entorno (urbano, residencial, aparcamiento) para entrenar o evaluar otros modelos especificos por dominio.
+- Monitorizacion de flotas y analitica: agregar la distribucion de escenarios recorridos por un vehiculo para informes de operacion, con top-1 del 79,32% en el split de test.
+- Deteccion de cambios de contexto en sistemas ADAS: usar la clase predicha y su probabilidad como senal para conmutar entre modulos de percepcion especializados (por ejemplo, activar deteccion de senales en autopista).
+- Prototipado y docencia en vision para conduccion: el modelo sirve como baseline reproducible dentro de BDD100K-Toolkit, con metricas y splits normalizados, para comparar arquitecturas ligeras (YOLO, MobileNetV4, TinyViT) en la misma tarea.
+- Filtrado previo en busqueda de escenas raras: localizar imagenes de tunel o gasolinera en un corpus masivo para construir conjuntos de validacion especificos, aunque con recall bajo en clases minoritarias.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split `test` (10 000 imagenes) de BDD100K Scenario Classification. No verificados de forma independiente.
+Resultados declarados por el autor sobre el split test (10.000 imagenes). No verificados de forma independiente.
 
 | Metrica | Valor |
 |---|---|
-| Top-1 accuracy | 79,32 % |
-| Top-5 accuracy | 99,97 % |
-| Macro F1 | 57,70 % |
-| Balanced accuracy | 53,59 % |
-| Macro precision | 71,54 % |
-| Macro recall | 53,59 % |
+| Top-1 accuracy | 79,32% |
+| Top-5 accuracy | 99,97% |
+| Macro F1 | 57,70% |
+| Balanced accuracy | 53,59% |
+| Macro precision | 71,54% |
+| Macro recall | 53,59% |
 
-Desglose por clase (mismo split):
+Rendimiento por clase en test:
 
-| Clase | Precision | Recall | F1 | Imagenes de test |
+| Clase | Precision | Recall | F1 | Imagenes test |
 |---|---|---|---|---|
-| city street | 81,10 % | 88,30 % | 84,55 % | 6112 |
-| gas stations | 66,67 % | 28,57 % | 40,00 % | 7 |
-| highway | 79,15 % | 70,63 % | 74,65 % | 2499 |
-| parking lot | 70,00 % | 42,86 % | 53,16 % | 49 |
-| residential | 68,66 % | 57,70 % | 62,71 % | 1253 |
-| tunnel | 85,19 % | 85,19 % | 85,19 % | 27 |
-| unknown | 50,00 % | 1,89 % | 3,64 % | 53 |
+| city street | 81,10% | 88,30% | 84,55% | 6112 |
+| gas stations | 66,67% | 28,57% | 40,00% | 7 |
+| highway | 79,15% | 70,63% | 74,65% | 2499 |
+| parking lot | 70,00% | 42,86% | 53,16% | 49 |
+| residential | 68,66% | 57,70% | 62,71% | 1253 |
+| tunnel | 85,19% | 85,19% | 85,19% | 27 |
+| unknown | 50,00% | 1,89% | 3,64% | 53 |
+
+Comparativa del model zoo del autor (mismo split test, ordenado por top-1):
+
+| Modelo | Top-1 | Macro F1 | Balanced acc | Macro precision |
+|---|---|---|---|---|
+| EfficientViT-B3 | 79,32% | 57,70% | 53,59% | 71,54% |
+| YOLO11n | 78,58% | 49,47% | 46,05% | 60,98% |
+| YOLO11s | 78,58% | 49,18% | 45,24% | 61,98% |
+| MobileNetV4-Conv-Small | 78,20% | 52,89% | 48,69% | 61,41% |
+| MobileNetV4-Conv-Large | 78,15% | 50,00% | 45,48% | 63,03% |
+| EfficientViT-B1 | 78,01% | 54,15% | 49,41% | 70,13% |
+| TinyViT-21M | 77,99% | 62,52% | 66,21% | 59,66% |
+| YOLO26s | 77,81% | 52,24% | 49,23% | 58,28% |
+| ConvNeXt-Atto | 77,44% | 61,06% | 60,34% | 67,92% |
+| YOLOv8s | 77,15% | 48,43% | 46,64% | 51,16% |
+| ResNet-18 | 77,14% | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- Peso de los parametros: aproximadamente 184 MB en FP32 y unos 92 MB en FP16, calculado sobre los 46,1 M de parametros.
-- VRAM estimada para inferencia: menos de 1 GB en FP32 a 224 x 224 con batch pequeno. La memoria la domina el coste de activaciones, no los pesos.
-- Cabe sin problema en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, asi como en GPUs integradas y en CPU.
-- GPU recomendadas para procesamiento por lotes a gran escala: A100, H100 o L4 para maximizar throughput cuando se etiquetan millones de frames.
-- Opciones de despliegue: la model card proporciona un script de inferencia con timm y PyTorch. Al ser un modelo de clasificacion estandar de timm, es exportable a ONNX o TorchScript y desplegable con ONNX Runtime, TensorRT o TorchServe. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible. El autor no publica mediciones de latencia ni de imagenes por segundo.
+- VRAM estimada para inferencia: en torno a 0,2-0,4 GB en fp32 para los pesos (46,1 M de parametros) mas el espacio de activaciones de una imagen 224x224; en fp16 se reduce a aproximadamente la mitad.
+- GPU recomendadas: cualquier GPU moderna sirve; para lotes grandes se recomienda A100, H100 o L4. Para despliegue en el borde, RTX 4090, RTX 3060 o incluso GPUs integradas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 2 GB o mas de VRAM, y tambien en CPU para inferencia por imagen.
+- Opciones de despliegue: timm con PyTorch nativo, exportacion a TorchScript u ONNX, y ejecucion en CPU con torch. No se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI, que no aplican a un clasificador de vision.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera una latencia por imagen en el orden de milisegundos en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-El propio autor publica un model zoo evaluado sobre el mismo split `test` de BDD100K Scenario Classification. La informacion disponible esta truncada y solo incluye las filas superiores de la tabla, ordenadas por Top-1 accuracy.
+| Modelo | Parametros | Top-1 (BDD100K Scenario) | Macro F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EfficientViT-B3 (este) | 46,1 M | 79,32% | 57,70% | Apache-2.0 | Hugging Face (timm) |
+| EfficientViT-B1 | no disponible | 78,01% | 54,15% | Apache-2.0 | timm / model zoo del autor |
+| TinyViT-21M | 21 M (aprox.) | 77,99% | 62,52% | no disponible en la informacion | model zoo del autor |
+| MobileNetV4-Conv-Small | no disponible | 78,20% | 52,89% | no disponible en la informacion | model zoo del autor |
+| ConvNeXt-Atto | no disponible | 77,44% | 61,06% | no disponible en la informacion | model zoo del autor |
 
-| Modelo | Top-1 | Macro F1 | Balanced accuracy | Macro precision |
-|---|---|---|---|---|
-| EfficientViT-B3 (este modelo) | 79,32 % | 57,70 % | 53,59 % | 71,54 % |
-| YOLO11n | 78,58 % | 49,47 % | 46,05 % | 60,98 % |
-| YOLO11s | 78,58 % | 49,18 % | 45,24 % | 61,98 % |
-| MobileNetV4-Conv-Small | 78,20 % | 52,89 % | 48,69 % | 61,41 % |
-| MobileNetV4-Conv-Large | 78,15 % | 50,00 % | 45,48 % | 63,03 % |
-| EfficientViT-B1 | 78,01 % | 54,15 % | 49,41 % | 70,13 % |
-| TinyViT-21M | 77,99 % | 62,52 % | 66,21 % | 59,66 % |
-| YOLO26s | 77,81 % | 52,24 % | 49,23 % | 58,28 % |
-| ConvNeXt-Atto | 77,44 % | 61,06 % | 60,34 % | 67,92 % |
-| YOLOv8s | 77,15 % | 48,43 % | 46,64 % | 51,16 % |
-| ResNet-18 | 77,14 % | 47,29 % | 44,83 % | 54,25 % |
-
-Lectura de la tabla: EfficientViT-B3 lidera en Top-1 y en macro precision entre los modelos listados, pero TinyViT-21M y ConvNeXt-Atto obtienen mejor macro F1 y balanced accuracy, lo que indica un comportamiento mas equilibrado en las clases minoritarias. Para tareas donde las clases raras importan, esos modelos pueden ser preferibles pese a un Top-1 ligeramente inferior. Para el resto de modelos comparables fuera de este model zoo (por ejemplo, ViT-B/16 o DeiT ajustados a la misma tarea) no hay datos disponibles.
+EfficientViT-B3 lidera en top-1 accuracy, pero TinyViT-21M y ConvNeXt-Atto obtienen mejor macro F1 y balanced accuracy, lo que sugiere un mejor equilibrio entre clases minoritarias a costa de menor precision global. La comparativa se limita a los modelos del mismo model zoo; no se dispone de datos de otros clasificadores de escenas de conduccion ajenos al proyecto.
 
 ## Limitaciones y advertencias
 
-- Fuerte desequilibrio de clases: el F1 de la clase unknown es del 3,64 % y el recall del 1,89 %, con solo 53 imagenes en test. gas stations (7 imagenes), parking lot (49) y tunnel (27) son clases con soporte estadistico muy bajo, por lo que sus metricas son poco fiables y el modelo las detecta mal.
-- La diferencia entre Top-1 accuracy (79,32 %) y balanced accuracy (53,59 %) indica que el rendimiento esta dominado por city street, que concentra 6112 de las 10 000 imagenes de test. La exactitud global sobreestima la calidad real del clasificador.
-- Tarea no oficial: la taxonomia de 7 clases deriva del campo `attributes.scene` de BDD100K y sigue un dataset de Kaggle. No es una tarea de referencia del benchmark original, lo que dificulta la comparacion con literatura publicada.
-- Metricas no verificadas: los resultados del model-index estan marcados como `verified: false`. No existe validacion independiente.
-- Riesgo de confusion en escenas ambiguas o con mezcla de dominios (por ejemplo, tramos urbanos con aspecto de autovia), agravado por el desequilibrio de clases.
-- Sesgos de dominio: el modelo hereda los sesgos geograficos y de condiciones de captura de BDD100K, mayoritariamente recogido en Estados Unidos. El rendimiento puede degradarse en otros paises, condiciones meteorologicas extremas o iluminacion nocturna no representadas.
-- Detalles de entrenamiento no documentados: no se especifican epocas, aumentos de datos, estrategia de balanceo ni semillas, lo que limita la reproducibilidad estricta.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero el usuario debe asumir la responsabilidad sobre el cumplimiento de las condiciones de uso del dataset BDD100K subyacente.
-- No apto como unico sistema de decision en conduccion autonoma: es un clasificador de escena auxiliar, sin garantias de robustez ante casos adversarios ni ante entradas fuera de distribucion.
+- Fuerte desequilibrio de clases: city street (6112 imagenes) y highway (2499) dominan el test, mientras que gas stations (7), tunnel (27), parking lot (49) y unknown (53) tienen muy pocas muestras, lo que hace que las metricas macro sean poco fiables y el recall en clases minoritarias sea bajo (unknown: 1,89%).
+- Riesgo de sobreajuste a la distribucion de BDD100K: el modelo puede degradarse en paises, condiciones meteorologicas o camaras distintas a las del dataset original.
+- Tarea no oficial: la clasificacion de escenarios se deriva del campo attributes.scene de BDD100K, no es una tarea oficial del benchmark; los resultados no son comparables con literatura externa.
+- Metricas no verificadas: los resultados del model-index estan marcados como verified: false y proceden del propio autor.
+- Licencia Apache-2.0 permite uso comercial, pero el dataset BDD100K tiene sus propios terminos que deben respetarse al redistribuir datos derivados.
+- Sin capacidades de lenguaje, tool calling ni agentes: no debe confundirse con un modelo generativo.
+- Alucinacion: no aplica en el sentido de generacion de texto, pero el modelo puede asignar con alta confianza una clase incorrecta en escenas ambiguas o nocturnas.
+- No se documentan sesgos demograficos ni geograficos especificos, pero la composicion del dataset BDD100K (principalmente entornos urbanos de determinadas regiones) condiciona el comportamiento.
+- Para produccion se recomienda calibrar umbrales de confianza y validar con datos propios antes de usar la salida como senal de control.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-scenario-efficientvit_b3
-- Modelo base: https://huggingface.co/timm/efficientvit_b3.r224_in1k
-- Dataset de la tarea: https://huggingface.co/datasets/dronefreak/BDD100K-Scenario-Classification
-- BDD100K-Toolkit (codigo de entrenamiento y evaluacion): https://github.com/dronefreak/bdd100k-toolkit
-- Variante menor de la misma familia (EfficientViT-B0): https://huggingface.co/dronefreak/bdd100k-scenario-efficientvit_b0
-- Modelo comparable en el model zoo (YOLO11s ajustado a BDD100K): https://huggingface.co/dronefreak/bdd100k-yolo11s
-- Repositorio oficial del dataset BDD100K: https://github.com/bdd100k/bdd100k
-- Paper de BDD100K: https://arxiv.org/abs/1805.04687
+- Repositorio BDD100K-Toolkit: https://github.com/dronefreak/bdd100k-toolkit
+- Dataset de clasificacion: https://huggingface.co/datasets/dronefreak/BDD100K-Scenario-Classification
+- Modelo base en timm: https://huggingface.co/timm/efficientvit_b3.r224_in1k
 - Paper de EfficientViT: https://arxiv.org/abs/2205.14756
+- Paper de BDD100K: https://arxiv.org/abs/1805.04687
+- Demo (video en la model card): https://huggingface.co/dronefreak/bdd100k-scenario-efficientvit_b3/resolve/main/assets/demo_banner.mp4

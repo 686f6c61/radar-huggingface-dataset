@@ -5,7 +5,7 @@
   "author": "schneiderkamplab",
   "url": "https://huggingface.co/schneiderkamplab/DFM-Mimir-v1.5-Micro",
   "created_at": "2026-12-08T09:44:45.000Z",
-  "updated_at": "2026-12-08T09:45:26.000Z",
+  "updated_at": "2026-12-09T10:33:15.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 311428096,
   "parameters_human": "311.4M",

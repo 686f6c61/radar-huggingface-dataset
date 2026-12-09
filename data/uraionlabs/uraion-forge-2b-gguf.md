@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Uraion Forge 2B GGUF es la distribucion oficial optimizada para inferencia en el borde (edge) del modelo Uraion Forge 2B, desarrollada por Uraion Labs. Se trata de una cuantizacion en formato GGUF del modelo base openbmb/MiniCPM5-2B, un transformer compacto de 2.516.756.480 parametros (aproximadamente 2,5 B) orientado a razonamiento cuantitativo y ejecucion de herramientas en modo agente. El repositorio empaqueta tanto cuantizaciones k-quant estandar (F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K) como variantes de cuantizacion dinamica de Unsloth (dynamic_q4_k_xl, dynamic_q3_k_l, dynamic_q2_k_l).
+Uraion Forge 2B GGUF es la distribucion optimizada para inferencia local del modelo Uraion Forge 2B, desarrollado por Uraion Labs a partir del modelo base openbmb/MiniCPM5-2B. Se trata de un modelo de 2.516.756.480 parametros (aproximadamente 2.500 millones) orientado a razonamiento cuantitativo y ejecucion de herramientas agente en entornos de borde, empaquetado en formato GGUF para su uso con llama.cpp, Ollama, LM Studio y Jan.ai.
 
-El modelo resuelve el problema de desplegar razonamiento y tool calling en hardware de consumo: portatiles, dispositivos Linux embebidos, Apple Silicon y estaciones de trabajo con GPU NVIDIA, mediante llama.cpp, Ollama, LM Studio y Jan.ai. Su propuesta diferencial es la cuantizacion dinamica heterogenea, que asigna mayor precision a las capas sensibles (embeddings, cabeza de salida, proyecciones de atencion) y comprime agresivamente las capas MLP redundantes, mitigando el llamado "perplexity cliff" tipico de los modelos por debajo de 3 B.
+El modelo parte de una arquitectura transformer de tipo Llama y ha sido ajustado para tareas de function calling y razonamiento multi-turno, con una ventana de contexto nativa de 16.384 tokens ampliable hasta 131.072 mediante RoPE. Su propuesta principal es ofrecer ejecucion local determinista en hardware de consumo, incluyendo Apple Silicon (M1 a M6) y dispositivos embebidos como Raspberry Pi, con un footprint que puede situarse por debajo de 1 GB en las cuantizaciones dinamicas mas agresivas.
 
-Es relevante ahora porque ofrece una ventana de contexto de 16k tokens (extensible a 131k mediante RoPE) en un peso que puede bajar de 1 GB en configuraciones dinamicas de 2 bits, con una fiabilidad de tool calling declarada del 90,5 % y licencia Apache 2.0, lo que facilita su integracion comercial sin restricciones.
+La relevancia de esta publicacion radica en el uso de Unsloth Dynamic Quantization 2.0, una tecnica de cuantizacion heterogenea guiada por matriz de importancia que preserva las capas sensibles (embeddings, cabeza de salida y proyecciones de atencion) en precision alta mientras comprime las capas MLP redundantes. El autor declara una fiabilidad de tool calling del 90,5 por ciento en las configuraciones dinamicas, lo que lo posiciona como una opcion practica para agentes ligeros en produccion local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basado en MiniCPM5-2B, linaje Llama) |
-| Parametros totales | 2.516.756.480 (~2,5 B) |
+| Arquitectura | Transformer tipo Llama (base MiniCPM5-2B) |
+| Parametros totales | 2.516.756.480 |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 16.384 tokens nativos; 131k mediante RoPE |
+| Longitud de contexto | 16.384 tokens nativos; hasta 131.072 con RoPE |
 | Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K, dynamic_q4_k_xl, dynamic_q3_k_l, dynamic_q2_k_l |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF v3 |
+| Formato de pesos | GGUF (v3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de aproximadamente 2,5 B de parametros derivado de openbmb/MiniCPM5-2B, con linaje arquitectonico Llama segun la model card. El vocabulario declarado es de 73.440 tokens. La innovacion tecnica central del repositorio no reside en el entrenamiento del modelo base, sino en el proceso de cuantizacion: Unsloth Dynamic Quantization 2.0, que emplea una matriz de importancia (imatrix) calculada mediante un barrido de calibracion sobre un dataset de razonamiento cuantitativo y agentico multi-turno, estimando la covarianza de activaciones H ≈ E[XX^T] para cada tensor.
+El modelo se construye sobre MiniCPM5-2B, una arquitectura transformer de tipo Llama con vocabulario de 73.440 tokens. El ajuste realizado por Uraion Labs se orienta a razonamiento cuantitativo y ejecucion de herramientas en modo agente multi-turno, aunque la model card no detalla el volumen de tokens de entrenamiento ni la composicion exacta del dataset de ajuste. No se especifica si se emplearon tecnicas de RLHF o DPO durante el post-entrenamiento.
 
-A partir de esa matriz se aplica precision heterogenea: embeddings de tokens y cabeza de salida bloqueados a Q8_0 o FP16, proyecciones de atencion (Q, K, V, output) preservadas a Q5_K/Q6_K en las variantes XL/L, y pesos MLP (gate, up, down), que representan aproximadamente el 65 % del total de parametros, comprimidos hasta Q2. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+La innovacion tecnica mas destacada es la cuantizacion dinamica de Unsloth (Dynamic Quantization 2.0), que aplica precisiones heterogeneas por tipo de tensor segun una matriz de importancia calculada sobre un dataset de calibracion de tipo agente. Los embeddings de tokens y la cabeza de salida del modelo se mantienen en Q8_0 o FP16, las proyecciones de atencion (Q, K, V y output) en Q5_K o Q6_K, y las proyecciones MLP (gate, up, down), que suponen cerca del 65 por ciento de los parametros, se comprimen hasta Q2. El objetivo declarado es evitar el "perplexity cliff" tipico de los modelos sub-3B cuantizados de forma uniforme, que degrada el formato JSON y la fidelidad de los parametros en llamadas a herramientas.
 
 ## Capacidades
 
-- Generacion de texto en ingles con enfasis en razonamiento cuantitativo.
-- Razonamiento multi-paso y cadenas de razonamiento (tag "reasoning").
-- Tool calling / function calling con fiabilidad declarada del 90,5 %.
-- Ejecucion agentica multi-turno con preservacion de estado conversacional.
-- Recuperacion de informacion (needle retrieval) sobre ventanas de hasta 16.384 tokens.
-- Salida estructurada en JSON para integracion con APIs y pipelines.
-- Despliegue en el borde: Apple Silicon (M1 a M6), Raspberry Pi, Linux embebido y GPU NVIDIA.
+- Generacion de texto y razonamiento cuantitativo, con enfasis en calculo numerico y respuestas deterministas.
+- Function calling y tool calling con salida estructurada en JSON; el autor declara una fiabilidad del 90,5 por ciento en configuraciones dinamicas.
+- Razonamiento agente multi-turno con mantenimiento de estado a lo largo de la conversacion.
+- Recuperacion de informacion en contexto largo (needle retrieval) hasta 16.384 tokens nativos.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- Ejecucion en CPU y GPU de gama baja, incluidos dispositivos Apple Silicon y embebidos.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes de automatizacion local en portatiles: el modelo puede orquestar llamadas a herramientas (sistema de ficheros, APIs locales) sin conexion a la nube, aprovechando el tool calling con 90,5 % de fiabilidad y su huella inferior a 1 GB en cuantizacion dinamica de 2 bits.
-- Asistente de razonamiento cuantitativo en dispositivos embebidos: sobre Raspberry Pi o Linux embebido, resuelve problemas aritmeticos y de logica paso a paso con llama.cpp, sin necesidad de GPU dedicada.
-- Automatizacion de atencion al cliente en el borde: gestiona conversaciones multi-turno con contexto de 16k tokens, manteniendo el estado de la sesion en local para cumplir requisitos de soberania de datos.
-- Extraccion de datos estructurados: genera JSON valido para poblar bases de datos o formularios, beneficiandose de las capas de embeddings y salida preservadas a Q8_0 que evitan el deterioro de esquemas en cuantizaciones bajas.
-- Prototipado rapido en Apple Silicon: con Ollama o LM Studio sobre chips M1-M6, permite iterar en el desarrollo de agentes con latencia local baja y sin coste de API.
-- Filtrado y clasificacion en pipelines de CI/CD: integrado como paso de validacion que interpreta logs y decide acciones mediante function calling, ejecutandose en el mismo runner sin infraestructura GPU.
-- Procesamiento por lotes en servidores edge: con vLLM o llama.cpp server, atiende cargas de inferencia de alto rendimiento en hardware modesto gracias al reducido numero de parametros.
+- Agentes locales de automatizacion de escritorio: el modelo puede ejecutar llamadas a funciones del sistema operativo en un portatil sin conexion, aprovechando su formato GGUF y su compatibilidad con Ollama y llama.cpp para invocar herramientas de ficheros, shell o APIs locales.
+- Asistente de extraccion de datos estructurados: su entrenamiento en salida JSON y su fiabilidad de tool calling declarada lo hacen adecuado para convertir texto libre en registros con esquema fijo dentro de pipelines ETL ligeros.
+- Razonamiento cuantitativo en hojas de calculo o herramientas financieras: el ajuste especifico en tareas numericas permite usarlo como motor de calculo y validacion de formulas en asistentes de contabilidad o presupuestos.
+- Automatizacion en dispositivos embebidos: con cuantizaciones dinamicas por debajo de 1 GB, puede desplegarse en Raspberry Pi o Linux embebido para tareas de clasificacion, enrutamiento de comandos y agentes de monitorizacion.
+- Prototipado rapido de agentes en Apple Silicon: gracias al soporte Metal en llama.cpp y a los tags especificos para M1 a M6, sirve para iterar sobre disenos de agentes en un MacBook sin GPU dedicada.
+- Enrutador de intenciones en pipelines multi-modelo: su bajo coste de inferencia permite usarlo como primera etapa que clasifica consultas y decide que modelo mayor invocar, reduciendo latencia y coste en arquitecturas de cascada.
+- Generacion de codigo asistida en entornos con restricciones de red: al ejecutarse localmente, puede ofrecer autocompletado y explicacion de fragmentos sin enviar codigo a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento declarada por el autor es una fiabilidad de tool calling del 90,5 %, sin especificar el conjunto de evaluacion ni la metodologia.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica declarada por el autor es una fiabilidad de tool calling del 90,5 por ciento en configuraciones de cuantizacion dinamica, sin especificar el conjunto de evaluacion ni el protocolo de medicion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,4 GB en Q4_K_M, en torno a 0,9-1,0 GB en dynamic_q2_k_l, cerca de 2,7 GB en Q8_0 y unos 5 GB en F16 (estimaciones a partir del numero de parametros; no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU NVIDIA con 4 GB o mas de VRAM para cuantizaciones Q4/Q5; A100 o H100 no son necesarias y solo aportarian throughput adicional en servicio concurrente.
-- Compatibilidad con GPU de consumo: si, cabe en GTX 1650, RTX 3050, RTX 4060 y superiores; tambien en Apple Silicon unificado (M1 a M6) y en CPU pura.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan.ai y servidores compatibles con endpoints (el repositorio incluye la etiqueta endpoints_compatible).
-- Latencia y throughput: no disponibles; el autor menciona ejecucion local "sub-milisecond" en el resumen ejecutivo, pero sin cifras verificables de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB en F16, 1,4 GB en Q8_0, 1,1 GB en Q4_K_M y por debajo de 1 GB en las variantes dynamic_q2_k_l y dynamic_q3_k_l.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060 o superiores para F16 con contexto completo; A100 y H100 no son necesarias y aportarian poco por el tamano del modelo.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer modernas, asi como en iGPU y en Apple Silicon unificado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan.ai; el tag endpoints_compatible sugiere compatibilidad con endpoints tipo OpenAI, aunque no se detalla el mecanismo.
+- Latencia y throughput estimados: no disponibles. El autor menciona ejecucion "sub-millisecond" en el resumen ejecutivo, pero sin especificar hardware ni condiciones de medicion, por lo que no debe tomarse como dato de rendimiento verificable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Uraion Forge 2B GGUF | ~2,5 B | 16k (131k con RoPE) | Apache 2.0 | GGUF (llama.cpp, Ollama) | Cuantizacion dinamica Unsloth 2.0; tool calling 90,5 % declarado |
-| openbmb/MiniCPM5-2B | ~2,5 B | No disponible | No disponible | Pesos originales | Modelo base del que deriva Forge 2B |
-| Alternativas de ~2-3 B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables de otros modelos comparables en la informacion proporcionada |
+| Uraion Forge 2B GGUF | 2,52B | 16k (131k con RoPE) | Apache 2.0 | GGUF | Ajuste para agentes y tool calling, cuantizacion dinamica Unsloth |
+| openbmb/MiniCPM5-2B | 2,5B (aprox.) | No disponible en la informacion | No disponible en la informacion | Safetensors | Modelo base del que deriva Forge 2B |
+| Qwen2.5-3B-Instruct | 3,09B | 32.768 tokens | Apache 2.0 | Safetensors, GGUF | Alternativa multilingue con contexto mayor y soporte de tool calling |
+| Llama 3.2 3B Instruct | 3,21B | 131.072 tokens | Llama 3.2 Community License | Safetensors, GGUF | Contexto largo nativo, licencia con restricciones para grandes despliegues |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declara capacitad multilingue.
-- Riesgo de alucinacion inherente a modelos de 2,5 B, especialmente en tareas de conocimiento factual amplio.
-- La fiabilidad de tool calling del 90,5 % implica aproximadamente un 9,5 % de fallos en la generacion de llamadas, lo que exige validacion y reintentos en produccion.
-- Las cuantizaciones de 2 y 3 bits, aunque dinamicas, pueden degradar el razonamiento frente a Q4_K_M o superiores; conviene evaluar por tarea.
-- El contexto nativo es de 16k tokens; la extension a 131k mediante RoPE no esta validada en la informacion disponible y puede degradar la recuperacion.
-- Licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base MiniCPM5-2B, no indicada en la informacion proporcionada.
-- El repositorio tiene 191 descargas y 0 likes, con fecha de creacion en septiembre de 2026; se trata de una publicacion reciente con poca validacion externa.
-- No hay benchmarks publicados que respalden las afirmaciones de rendimiento del autor.
+- El modelo solo declara soporte de ingles; su uso en castellano u otros idiomas puede degradar la calidad y el formato de las respuestas.
+- No se han publicado evaluaciones independientes de sesgo, toxicidad o alucinacion; se desconoce el comportamiento en dominios sensibles.
+- La fiabilidad de tool calling del 90,5 por ciento implica que aproximadamente una de cada diez llamadas puede fallar o producir JSON invalido, por lo que en produccion conviene validar y reintentar las salidas.
+- Las cuantizaciones de 2 y 3 bits, aunque sean dinamicas, siguen siendo agresivas para un modelo de este tamano; el propio autor reconoce el riesgo de degradacion si no se aplica la matriz de importancia.
+- La ventana de 131.072 tokens depende de configuracion RoPE y no de entrenamiento nativo, por lo que la calidad en contextos muy largos puede no mantenerse.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo base MiniCPM5-2B deberia verificarse por separado para confirmar la compatibilidad de licencias.
+- El modelo tiene 698 descargas y cero likes en el momento de la ficha, lo que indica una adopcion todavia muy limitada y poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/UraionLabs/uraion-forge-2b-gguf
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Sitio de Uraion Labs: https://uraionlabs.com
+- Sitio web de Uraion Labs: https://www.uraionlabs.com/
 - llama.cpp: https://github.com/ggerganov/llama.cpp
 - Unsloth: https://github.com/unslothai/unsloth
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Ollama: https://ollama.com/
+- LM Studio: https://lmstudio.ai/
+- Jan.ai: https://jan.ai/

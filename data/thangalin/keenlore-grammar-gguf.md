@@ -2,111 +2,107 @@
 
 ## Resumen
 
-KeenLore Grammar es un adaptador LoRA publicado por thangalin (autor del proyecto KeenLore) sobre el modelo base Qwen3.6-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros con 3.000 millones activos por token. El adaptador está especializado en la detección de errores gramaticales en prosa de ficción en inglés: recibe párrafos numerados y devuelve un objeto JSON con el texto erróneo, una razón breve y la corrección propuesta. Está pensado para integrarse en el corrector del proyecto KeenLore y se distribuye en formato GGUF para ejecutarse con llama.cpp.
+KeenLore Grammar es un adaptador LoRA publicado en formato GGUF para el modelo Qwen3.6-35B-A3B, un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros totales y unos 3.000 millones activos por token. Lo desarrolla el usuario thangalin como componente del corrector ortografico y gramatical del proyecto KeenLore, y su proposito concreto es detectar errores gramaticales en ficcion en ingles, devolviendo cada hallazgo como un objeto JSON con el texto erroneo, una razon breve y la correccion propuesta.
 
-El modelo resuelve un problema concreto: obtener la calidad de un modelo grande en precisión completa (bf16) para corrección gramatical, pero con un consumo de tokens mucho menor y en hardware modesto. Según la model card, funciona en una GPU con 8 GB de memoria, manteniendo los expertos en RAM del sistema mediante `--cpu-moe`. El adaptador tiene rango 32, alpha 32 y se entrena sobre las capas de atención completa, las proyecciones Gated DeltaNet y el experto compartido, sin modificar los expertos enrutados.
+El adaptador no modifica los expertos enrutados del modelo base: entrena las capas de atencion completa, las proyecciones del modulo Gated DeltaNet y el experto compartido, con rango 32 y alpha 32. El resultado es un adaptador de muy poco peso (el repositorio ocupa 0,2 GB) que se aplica sobre una cuantizacion Q4_K_XL del modelo base y que, segun la evaluacion del autor, reproduce los hallazgos de su profesor (el modelo base en bf16) consumiendo un 57% menos de tokens.
 
-Es relevante ahora por dos motivos: por un lado, demuestra una técnica de destilación de un modelo sobre sí mismo (el profesor es el mismo base en bf16) para comprimir la salida de razonamientos largos en frases de una sola línea; por otro, la evaluación comparativa con el base sin adaptador muestra una reducción del 57% en tokens generados manteniendo el mismo número de hallazgos detectados. El repo ocupa 0,2 GB y acumula 86 descargas.
+Es relevante ahora porque demuestra una estrategia practica de destilacion sobre un MoE ya cuantizado para una tarea de verificacion acotada, con un coste de entrenamiento de 35 minutos en una sola GPU profesional y un despliegue que cabe en 8 GB de VRAM manteniendo los expertos en RAM del sistema. La licencia es Apache-2.0 y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen3.6-35B-A3B) con adaptador LoRA; incluye proyecciones Gated DeltaNet y cabeza de predicción multi-token (MTP) en el base |
-| Parametros totales | 35.000 millones (base); adaptador LoRA de rango 32 sobre capas seleccionadas |
-| Parametros activos | 3.000 millones por token (base MoE) |
-| Longitud de contexto | 16.384 tokens configurados en el ejemplo de llama-server (`-c 16384`) |
-| Tipos de cuantizacion | Base en `UD-Q4_K_XL` (GGUF); adaptador en f32 GGUF |
-| Idiomas soportados | Inglés (variantes canadiense, estadounidense y británica) |
+| Arquitectura | LoRA (rango 32, alpha 32, f32 GGUF) sobre Qwen3.6-35B-A3B, transformer MoE con atencion completa, Gated DeltaNet y experto compartido |
+| Parametros totales | 42.332.160 en el adaptador (dato real de safetensors); el modelo base Qwen3.6-35B-A3B tiene 35.000 millones |
+| Parametros activos | Aproximadamente 3.000 millones por token en el modelo base (MoE) |
+| Longitud de contexto | 16.384 tokens en la configuracion de llama.cpp documentada; el modelo base puede soportar mas, no confirmado en la informacion disponible |
+| Tipos de cuantizacion | Adaptador en f32 GGUF; modelo base en Q4_K_XL (UD-Q4_K_XL) |
+| Idiomas soportados | Ingles (ortografia canadiense, estadounidense y britanica) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA f32 para llama.cpp) |
+| Formato de pesos | GGUF (adaptador LoRA y modelo base), compatible con llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.6-35B-A3B, un modelo MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token. El LoRA tiene rango 32 y alpha 32, y se entrena sobre las capas de atención completa, las proyecciones Gated DeltaNet y el experto compartido; los expertos enrutados permanecen congelados. El modelo base incorpora una cabeza de predicción multi-token (MTP) que el servidor de llama.cpp aprovecha para decodificación especulativa (`--spec-type draft-mtp`).
+El adaptador se aplica sobre Qwen3.6-35B-A3B, un modelo MoE con 35.000 millones de parametros totales y unos 3.000 millones activos por token. Segun la model card, las capas entrenadas son las de atencion completa, las proyecciones del modulo Gated DeltaNet y el experto compartido; los expertos enrutados permanecen intactos. El adaptador es un LoRA de rango 32 y alpha 32 en formato f32 GGUF, pensado para cargarse junto al fichero `Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf` de unsloth mediante la opcion `--lora` de llama.cpp.
 
-El entrenamiento es una destilación del modelo base sobre sí mismo: el profesor es Qwen3.6-35B-A3B en bf16 ejecutado con vLLM en modo greedy y thinking desactivado, que corrige un conjunto de pasajes con el mismo prompt del corrector. Se filtran las respuestas que no parsean, las truncadas y los pasajes donde el profesor no detecta un error plantado. Además, el modelo base reescribió 10.885 razones de más de 15 palabras para dejarlas en una sola frase de 12 palabras o menos. El conjunto final tiene 12.000 pares de entrenamiento y 200 de validación, de los cuales 7.229 pares de entrenamiento contienen hallazgos. La optimización usó learning rate 1e-4, warm-up del 3%, decaimiento lineal, batch 32 y una época (375 pasos), con 35 minutos en una RTX PRO 6000 Blackwell. La pérdida en validación fue de 0,121.
+El entrenamiento sigue un esquema de destilacion del propio modelo base: el profesor es Qwen3.6-35B-A3B en bf16 ejecutado en vLLM con decodificacion codiciosa y modo de razonamiento desactivado, que corrige un conjunto de pasajes con el mismo prompt de produccion. Un filtro descarta respuestas que no parsean, que se truncan o en las que el profesor no detecta un error plantado. Ademas, el modelo base reescribio 10.885 razones de mas de 15 palabras para dejarlas en una sola frase de 12 palabras o menos. El conjunto final son 12.000 pares de entrenamiento (7.229 con hallazgos) y 200 de validacion, con optimizacion a tasa de aprendizaje 1e-4, calentamiento del 3%, decaimiento lineal, tamano de lote 32 y una epoca (375 pasos), lo que supuso 35 minutos en una RTX PRO 6000 Blackwell. La perdida en el conjunto reservado fue de 0,121.
 
-Los datos provienen de cuatro fuentes: Qwen3.6-35B-A3B Fiction (9.064 pares, Apache-2.0), PG-19 (2.312, Apache-2.0), OpenWebText (488, CC0) y C4_200M (136, CC BY 4.0). De los pares de ficción y PG-19, 4.992 tienen un error plantado. La distribución de ortografía es aproximadamente 60% canadiense, 25% estadounidense y 15% británica.
+Las fuentes de los pares son Qwen3.6-35B-A3B Fiction (9.064 pares, Apache-2.0), PG-19 (2.312, Apache-2.0), OpenWebText (488, CC0) y C4_200M (136, CC BY 4.0). De los pares de ficcion y PG-19, 4.992 contienen un error plantado, y la ortografia se reparte en un 60% canadiense, un 25% estadounidense y un 15% britanica. El entrenamiento incorpora ademas una innovacion de despliegue: el uso del cabecera de prediccion multi-token (MTP) del modelo base como mecanismo de decodificacion especulativa (`--spec-type draft-mtp`).
 
 ## Capacidades
 
-- Detección de errores gramaticales en prosa de ficción en inglés, devolviendo JSON estructurado con párrafo, texto erróneo, razón y sugerencia.
-- Corrección de ortografía en variantes canadiense, estadounidense y británica del inglés.
-- Procesamiento de pasajes de hasta 2.400 caracteres por invocación, con párrafos numerados.
-- Generación de razones compactas de una sola frase (12 palabras o menos) para cada error.
-- Salida estrictamente en formato JSON parseable (todas las respuestas del conjunto de validación parsean).
-- Ejecución con llama.cpp con decodificación especulativa mediante la cabeza MTP del base.
-- Modo thinking desactivado (`--reasoning-budget 0`), orientado a latencia baja y reproducibilidad.
-- No soporta tool calling, agentes multi-paso, visión ni audio según la información disponible.
+- Deteccion de errores gramaticales en textos de ficcion en ingles, devolviendo un objeto JSON con los campos `paragraph`, `text`, `reasoning` y `suggestion`.
+- Correccion de ortografia en las variantes canadiense, estadounidense y britanica del ingles.
+- Procesamiento de pasajes de hasta 2.400 caracteres, con parrafos numerados en el mensaje de usuario.
+- Generacion de razones compactas: una sola frase de 12 palabras o menos por hallazgo.
+- Modo de razonamiento desactivable (el prompt de produccion exige thinking off, con `--reasoning-budget 0`).
+- Integracion con llama.cpp mediante plantilla de chat (`--jinja`) y adaptadores LoRA.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni matematicas; el modelo esta especializado en correccion gramatical.
 
 ## Casos de uso
 
-- Corrector integrado en el pipeline editorial de KeenLore: el adaptador es el motor del corrector del proyecto, recibe párrafos numerados y devuelve JSON con los errores para que la interfaz los muestre al autor. Es su caso de uso nativo y está calibrado para ese prompt.
-- Revisión gramatical de manuscritos de ficción: con pasajes de hasta 2.400 caracteres y soporte de las tres ortografías del inglés, se puede procesar un capítulo completo por lotes numerados y aplicar las correcciones de forma semiautomática.
-- Pre-publicación de relatos y novelas autoeditadas: el modelo detecta errores de concordancia, artículos y preposiciones en prosa narrativa, con un F0.5 de 0,645 en GMEG test, superior al base sin adaptador (0,613).
-- Herramienta de escritura asistida en editores Markdown o LaTeX: el JSON de salida se puede mapear a anotaciones (por ejemplo, comentarios o subrayados) sobre el texto original, ya que cada hallazgo incluye el texto exacto y la corrección.
-- Corrección por lotes en servidor modesto: con los expertos en RAM del sistema (`--cpu-moe`) y solo el resto de capas en una GPU de 8 GB, se puede desplegar como servicio interno sin hardware de gama alta.
-- Evaluación comparativa de correctores gramaticales: el modelo sirve como referencia para medir F0.5 con ERRANT sobre GMEG, ErAConD, C4_200M y BEA-2019, con tiempos de ejecución documentados (14-23 minutos por conjunto de 400-420 ítems).
-- Filtrado de calidad en corpus de ficción: dado su recall moderado (0,16-0,39 según conjunto) y su alta precisión (0,46-0,77), es más adecuado para marcar candidatos que para eliminar texto automáticamente.
+- Correccion de manuscritos de ficcion: el modelo lee pasajes de hasta 2.400 caracteres con parrafos numerados y devuelve los errores en JSON, lo que permite integrarlo en el flujo editorial del proyecto KeenLore para revisar novelas y relatos antes de publicacion.
+- Pipeline de autopublicacion: al devolver JSON estructurado, los hallazgos pueden aplicarse automaticamente al texto original y generar un informe de cambios para el autor, con la ventaja de que todas las respuestas parsean segun la evaluacion del autor (93 de 93 legibles).
+- Revision ortografica con variante regional: el adaptador distingue ortografia canadiense, estadounidense y britanica, util para editoriales que publican la misma obra en distintos mercados sin reescribir el texto.
+- Servicio de proofreading con GPU de consumo: con 8 GB de VRAM y los expertos en RAM del sistema (`--cpu-moe`), se puede desplegar un servidor llama.cpp en una estacion de trabajo modesto para revisar lotes de documentos.
+- Procesamiento por lotes de bajo coste: el modelo consume un 57% menos tokens que el base para el mismo numero de hallazgos, lo que reduce el coste por documento en revisiones masivas de corpus.
+- Deteccion de errores plantados en control de calidad: los pares de entrenamiento incluyen errores sembrados, lo que hace al adaptador util para validar herramientas de correccion y para pruebas de regresion en sistemas editoriales.
+- Integracion en editores de texto: la salida JSON con numero de parrafo, texto erroneo y sugerencia permite resaltar errores en un editor web o de escritorio mediante una llamada al servidor local.
 
 ## Benchmarks y rendimiento
 
-Acuerdo con el profesor (93 pasajes de validación, 116 hallazgos del profesor):
+Evaluacion de acuerdo con el profesor, sobre 93 pasajes reservados en los que el profesor realizo 116 hallazgos:
 
-| Modelo | Detectados | Idénticos | Extra | Parseables | Tokens |
+| Modelo | Detectados | Identicos | Extra | Legibles | Tokens |
 |---|---:|---:|---:|---:|---:|
 | Base (sin adaptador) | 103 | 70 | 17 | 90 | 12.907 |
 | KeenLore Grammar | 103 | 67 | 9 | 93 | 5.505 |
 
-Métricas ERRANT (F0.5) sobre conjuntos públicos, con pasajes de hasta 2.400 caracteres y solo reglas:
+Evaluacion con ERRANT (F0.5 basado en spans) sobre muestras de conjuntos publicos:
 
-| Conjunto | Ítems | P | R | F0.5 | F0.5 base | Tiempo | Tiempo base |
+| Conjunto | Items | P | R | F0.5 | F0.5 base | Tiempo | Tiempo base |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | GMEG test | 400 | 0,773 | 0,389 | 0,645 | 0,613 | 14:14 | 27:42 |
 | ErAConD | 401 | 0,604 | 0,318 | 0,512 | 0,493 | 23:11 | 44:38 |
 | C4_200M | 400 | 0,490 | 0,161 | 0,348 | 0,343 | 18:29 | 50:50 |
 | BEA-2019 dev | 420 | 0,458 | 0,253 | 0,394 | 0,353 | 14:14 | 32:40 |
 
-El adaptador iguala al base en hallazgos detectados, reduce los hallazgos extra de 17 a 9, logra que todas las respuestas parseen y usa un 57% menos de tokens. En los cuatro conjuntos públicos mejora el F0.5 del base y reduce aproximadamente a la mitad el tiempo de ejecución.
-
 ## Requisitos de hardware
 
-- VRAM estimada: 8 GB según la model card, manteniendo los expertos en RAM del sistema con `--cpu-moe`.
-- GPU recomendadas: RTX PRO 6000 Blackwell para entrenamiento (35 minutos, una época); para inferencia, cualquier GPU con 8 GB o más, ya que los expertos se descargan a RAM.
-- Cabe en GPU de consumo: sí, con 8 GB de VRAM y suficiente RAM del sistema para alojar los expertos del modelo base cuantizado (UD-Q4_K_XL).
-- Opciones de despliegue: llama.cpp (llama-server) con soporte de LoRA GGUF, `--jinja`, `--cpu-moe`, `-fa on` y decodificación especulativa MTP. Probado con el commit `5bacb7c`.
-- Contexto de ejecución: `-c 16384`, batch y micro-batch de 4.096 tokens, `-np 1` (una sola petición paralela).
-- Latencia y throughput: no se publican tokens por segundo; los tiempos por conjunto de 400-420 ítems oscilan entre 14 y 23 minutos, frente a 27-51 minutos del base sin adaptador.
+- VRAM estimada: 8 GB de GPU segun la model card, manteniendo los expertos en RAM del sistema con `--cpu-moe`.
+- GPU recomendadas: cualquier GPU con 8 GB o mas para las capas no expertas; el entrenamiento se realizo en una RTX PRO 6000 Blackwell.
+- Cabe en GPU de consumo: si, con 8 GB de VRAM y suficiente RAM del sistema para alojar los expertos del modelo base cuantizado en Q4_K_XL.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con `--lora`, `-c 16384`, `-fa on`, `--jinja`, `--cpu-moe`, `--reasoning-budget 0` y decodificacion especulativa `--spec-type draft-mtp`. Probado con el commit `5bacb7c` de llama.cpp.
+- Latencia y throughput: en la evaluacion ERRANT, los tiempos por conjunto de 400-420 items van de 14 a 23 minutos, frente a 27 a 50 minutos del modelo base, lo que supone aproximadamente la mitad de tiempo de inferencia.
+- Recomendacion operativa: mantener la cache de prompt activada (`"cache_prompt": true`) y usar lotes de 4.096 tokens para obtener resultados deterministas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F0.5 GMEG | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KeenLore Grammar (adaptador sobre Qwen3.6-35B-A3B) | 35B totales, 3B activos | 16.384 | 0,645 | Apache-2.0 | GGUF (LoRA f32) |
-| Qwen3.6-35B-A3B base (sin adaptador) | 35B totales, 3B activos | 16.384 | 0,613 | Apache-2.0 | GGUF |
-| KeenLore Grammar 4 (adaptador para Qwen4-35B-A3B) | no disponible | no disponible | no disponible | no disponible | GGUF |
+| KeenLore Grammar | Adaptador de 42,3 M sobre MoE de 35 B (3 B activos) | 16.384 tokens en la configuracion documentada | Correccion gramatical en ingles con salida JSON | Apache-2.0 | GGUF en Hugging Face |
+| Qwen3.6-35B-A3B (base) | 35 B totales, 3 B activos | No disponible en la informacion proporcionada | Modelo generalista MoE | No disponible en la informacion proporcionada | GGUF en unsloth |
+| KeenLore Grammar 4 | No disponible | No disponible | Adaptador para Qwen4-35B-A3B | No disponible | GGUF en Hugging Face |
 
-La model card menciona una versión más reciente, KeenLore Grammar 4, para Qwen4-35B-A3B, pero no aporta especificaciones ni resultados comparables en la información disponible. No se dispone de datos de otros correctores gramaticales de la misma categoría en la información proporcionada.
+No se dispone de datos de otros correctores gramaticales comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en inglés; no soporta otros idiomas según la model card.
-- Diseñado para prosa de ficción; su rendimiento en otros géneros (técnico, jurídico, académico) no está documentado.
-- El recall es moderado (0,161 en C4_200M, 0,253 en BEA-2019 dev), por lo que deja pasar errores; no debe usarse como único filtro de calidad.
-- Requiere el prompt específico de KeenLore (mensaje de sistema con reglas y línea de idioma, mensaje de usuario con párrafos numerados en formato `<p id="N">`); otros prompts pueden degradar la salida.
-- Necesita el template de chat y thinking desactivado; la model card recomienda `--reasoning-budget 0`.
-- Para resultados reproducibles hay que mantener la caché de prompt activada (`"cache_prompt": true`) con lotes de 4.096 tokens.
-- El adaptador no modifica los expertos enrutados; su efecto se limita a las capas de atención, Gated DeltaNet y experto compartido.
-- Riesgo de alucinación en las correcciones: el modelo puede proponer cambios que no corrigen un error real (9 hallazgos extra en la validación frente a 17 del base).
-- Licencia Apache-2.0, que permite uso comercial, pero conviene verificar las licencias de los datos de entrenamiento derivados (C4_200M es CC BY 4.0 y su texto proviene de C4 bajo ODC-BY 1.0).
-- El comando de despliegue está probado con un commit concreto de llama.cpp (`5bacb7c`); versiones distintas pueden requerir ajustes en los flags de decodificación especulativa.
+- Especializado exclusivamente en ingles; no soporta otros idiomas segun la model card.
+- Disenado para ficcion: su rendimiento en texto tecnico, juridico o cientifico no esta evaluado.
+- Requiere el prompt exacto de KeenLore (mensaje de sistema con reglas y linea de idioma, mensaje de usuario con parrafos numerados de hasta 2.400 caracteres); fuera de ese formato la calidad puede degradarse.
+- Exige thinking off y muestreo con temperatura 0, top-p 0,8, top-k 20 y min-p 0; otros parametros de muestreo no estan validados.
+- La precision es limitada: el mejor F0.5 alcanzado es 0,645 en GMEG test y el recall baja a 0,161 en C4_200M, por lo que se pierden errores reales.
+- Genera hallazgos extra (9 en la evaluacion de acuerdo con el profesor), aunque menos que el modelo base (17).
+- Depende de una version concreta de llama.cpp (commit `5bacb7c`); cambios en la implementacion de LoRA, MoE en CPU o decodificacion especulativa pueden alterar el comportamiento.
+- El adaptador no modifica los expertos enrutados, por lo que su efecto esta acotado a las capas entrenadas.
+- Riesgo de alucinacion en las razones y sugerencias: el modelo puede proponer correcciones plausibles pero incorrectas, por lo que conviene revision humana en produccion.
+- Licencia Apache-2.0 permite uso comercial, pero las condiciones de la licencia del modelo base deben verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/thangalin/KeenLore-Grammar-GGUF
-- Versión más reciente (KeenLore Grammar 4): https://huggingface.co/thangalin/KeenLore-Grammar-4-GGUF
-- Modelo base (GGUF): https://huggingface.co/unsloth/Qwen3.6-35B-A3B-MTP-GGUF
-- Paper de C4_200M (Stahlberg y Kumar, BEA 2021): no disponible como enlace en la información proporcionada
-- Repositorio de llama.cpp: no disponible como enlace en la información proporcionada
-- Proyecto KeenLore: no disponible como enlace en la información proporcionada
+- Hugging Face: https://huggingface.co/thangalin/KeenLore-Grammar-GGUF
+- Adaptador para Qwen4-35B-A3B: https://huggingface.co/thangalin/KeenLore-Grammar-4-GGUF
+- Modelo base en GGUF: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-MTP-GGUF
+- Paper de C4_200M (Stahlberg y Kumar, BEA 2021): no disponible como enlace directo en la informacion proporcionada
+- Repositorio de llama.cpp: no disponible como enlace directo en la informacion proporcionada

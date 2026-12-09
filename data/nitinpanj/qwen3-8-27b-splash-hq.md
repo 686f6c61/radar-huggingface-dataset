@@ -2,58 +2,57 @@
 
 ## Resumen
 
-Qwen3.8-27B-Splash-HQ es un paquete de pesos en 8 bits nativos del modelo Qwen3.8-27B, publicado por el usuario nitinpanj, empaquetado en el formato propietario `splash-packed-q8` (schema_version 5) y orientado exclusivamente a inferencia de alta precision sobre Apple Silicon con el runtime Splash. No es un modelo entrenado desde cero ni un ajuste fino: es una distribucion de pesos cuantizados a 8 bits sin comprimir (tiles `MDFL0008`) que conserva las cabezas de Multi-Token Prediction (MTP) del modelo original para habilitar decodificacion especulativa sobre kernels Metal compilados.
+Qwen3.8-27B-Splash-HQ es un paquete de pesos de 8 bits nativos del modelo Qwen3.8-27B, empaquetado por el desarrollador independiente nitinpanj en el formato propietario `splash-packed-q8` (schema_version 5) para su ejecución optimizada sobre Apple Silicon mediante Metal. No se trata de un modelo entrenado desde cero, sino de una redistribución cuantizada y verificada de los pesos de Qwen3.8-27B con las cabezas de Multi-Token Prediction (MTP) incluidas, orientada a decodificación especulativa de alto rendimiento en hardware de Apple.
 
-El problema que resuelve es concreto: la mayoria de runtimes de inferencia local para Mac ofrecen 8 bits con perdida de calidad (transcodificacion) o se limitan a 4 bits. Este paquete mantiene los pesos a 8 bits exactos en las 64 capas y aprovecha MTP para acelerar la decodificacion un 3,73x respecto a la generacion autorregresiva pura, segun los datos del autor (36,9 tok/s de media y 54,8 tok/s de pico en un chip de la serie M con 64 GiB de memoria unificada).
+El paquete incluye 81 archivos que cubren todas las capas del modelo objetivo, embeddings, cabeza de salida, modelo borrador (draft), modelo de visión, tokenizador y manifiesto, todos verificados según el autor. La propuesta de valor es doble: por un lado, preserva los pesos en 8 bits sin compresión adicional (formato de tiles `MDFL0008`), manteniendo la precisión del modelo original; por otro, aprovecha el pipeline de kernels Metal compilados de Splash para acelerar la inferencia mediante verificación especulativa con las cabezas MTP.
 
-Su relevancia es acotada pero clara: el repositorio tiene 0 descargas y 0 "likes" en el momento de la consulta, requiere un fork no oficial del runtime (el Splash 1.0 upstream solo reconoce formatos de 4 bits) y no publica resultados de benchmarks de calidad. Es, por tanto, material de evaluacion tecnica para desarrolladores que trabajan con Metal y decodificacion especulativa, no un artefacto listo para produccion generalista. El tamano del repositorio es de 30,8 GB repartido en 81 archivos que incluyen capas objetivo, embeddings, cabeza de salida, modelo draft, modelo de vision, tokenizer y manifiesto.
+Es relevante ahora porque el runtime oficial de Splash 1.0 (`incoai/splash`) solo reconoce formatos de 4 bits, por lo que este paquete requiere un fork específico habilitado para Q8. El autor reporta 36,9 tok/s en decodificación (pico de 54,8) sobre un Apple M-series con 64 GiB, lo que supone una aceleración de 3,73x frente a la inferencia autorregresiva estándar con MLX o llama.cpp en el mismo hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.8) con cabezas MTP para decodificacion especulativa; numero de capas: 64. No se especifica si es denso o MoE |
-| Parametros totales | Aproximadamente 27 000 millones, inferido del nombre del repositorio; no confirmado en la model card |
-| Parametros activos | no disponible (no se indica si la arquitectura es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits nativos sin comprimir (formato de tile `MDFL0008`); el paquete solo admite este formato |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | `splash-packed-q8`, schema_version 5 (pesos tileados de 8 bits, mas modelo draft, modelo de vision, embeddings, cabeza y tokenizer) |
+| Arquitectura | Transformer denso (Qwen3.8-27B) con cabezas Multi-Token Prediction (MTP); 64 capas |
+| Parametros totales | 27B (según denominación del modelo base; no se detalla el desglose exacto) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits nativo sin compresión adicional (tiles `MDFL0008`, formato `splash-packed-q8`, schema_version 5) |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `splash-packed-q8` (paquete propietario de Splash); no compatible con safetensors ni GGUF estándar |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe el proceso de entrenamiento del modelo base Qwen3.8-27B: no se indican el numero de tokens vistos, la composicion del dataset ni si hubo etapas de RLHF o DPO. Lo que si se detalla es la arquitectura de despliegue: 64 capas empaquetadas con pesos de 8 bits sin comprimir en tiles `MDFL0008`, acompanadas de cabezas de Multi-Token Prediction (MTP) integradas que actuan como modelo draft dentro del esquema de decodificacion especulativa de Splash. La verificacion especulativa se ejecuta sobre una pipeline de kernels Metal compilados.
+El modelo subyacente es Qwen3.8-27B, un transformer denso de 64 capas según la model card. Sobre esta base, el paquete incorpora cabezas de Multi-Token Prediction (MTP), que permiten predecir varios tokens futuros en paralelo y sirven como mecanismo de borrador para decodificación especulativa. El runtime de Splash verifica las predicciones del borrador con los kernels Metal compilados, aceptando o rechazando candidatos según la distribución del modelo objetivo.
 
-La innovacion tecnica principal es la combinacion de cuantizacion a 8 bits sin transcodificar con decodificacion especulativa MTP en Metal. El autor afirma que este diseno "preserva el razonamiento asociativo exacto" del modelo original, si bien no aporta una evaluacion de calidad que respalde esa afirmacion mas alla de las metricas de velocidad. El paquete incluye todos los componentes necesarios para el runtime (81 archivos verificados): capas objetivo, embedding, cabeza de salida, modelo draft, modelo de vision, tokenizer y manifiesto; la presencia de un modelo de vision sugiere capacidad multimodal, aunque no se documenta explicitamente en la ficha.
+Los pesos se almacenan en 8 bits nativos con tiles sin compresión adicional, lo que según el autor preserva el razonamiento asociativo exacto del modelo original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; estos datos corresponden al modelo base Qwen3.8-27B y no se detallan en la model card de este paquete. La innovación técnica destacable es el propio pipeline de decodificación especulativa con MTP sobre Metal, junto con el formato de empaquetado Q8 que el runtime oficial de Splash aún no soporta.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino (unico par de idiomas declarado en las etiquetas del repositorio).
-- Decodificacion especulativa mediante cabezas MTP y modelo draft, con verificacion en kernels Metal.
-- Inferencia en 8 bits nativos sin transcodificacion, orientada a preservar la fidelidad del modelo original.
-- Servicio mediante API compatible con OpenAI en `http://127.0.0.1:8000/v1`, lo que permite conectarlo a clientes de terceros.
-- Integracion con agentes de programacion: la model card documenta el uso con Oh My Pi (OMP) mediante `omp --model splash/nitinpanj/Qwen3.8-27B-Splash-HQ`.
-- Posible soporte de vision: el paquete incluye un archivo de modelo de vision, pero la model card no detalla sus capacidades ni su modo de uso.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponible en la informacion proporcionada.
+- Generación de texto en inglés y chino.
+- Razonamiento asociativo y multi-paso, preservado por el empaquetado en 8 bits sin compresión.
+- Decodificación especulativa mediante cabezas MTP, con verificación en kernels Metal.
+- Inclusión de modelo de visión en el paquete, lo que sugiere capacidades multimodales (no se detalla su alcance en la model card).
+- Servido mediante API compatible con OpenAI en `http://127.0.0.1:8000/v1`.
+- Integración con agentes de codificación, mencionándose explícitamente Oh My Pi (OMP).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de programacion local en Mac: el modelo se integra con OMP o cualquier cliente compatible con OpenAI apuntando a `http://127.0.0.1:8000/v1`, de modo que el desarrollador obtiene autocompletado y generacion de codigo sin que el codigo salga de su equipo.
-- Evaluacion de decodificacion especulativa en Metal: el repositorio incluye scripts de evaluacion y logs JSON en un repositorio separado, por lo que sirve como banco de pruebas para medir el rendimiento de esquemas MTP frente a generacion autorregresiva (36,9 frente a 9,9 tok/s segun los datos del autor).
-- Prototipado de APIs de texto en ingles y chino: al exponer un endpoint compatible con OpenAI, se puede levantar un servicio local bilingue para pruebas de integracion antes de migrar a un despliegue en servidor.
-- Procesamiento por lotes de textos en entornos sin conectividad: al ejecutarse integramente en el equipo, es adecuado para resumir, reformular o clasificar documentos en ingles o chino cuando no se permite enviar datos a la nube.
-- Investigacion sobre cuantizacion sin transcodificacion: comparar este paquete (8 bits nativos `MDFL0008`) con la variante transcodificada a 8 bits y con la de 4 bits permite medir el impacto del formato en la velocidad sin cambiar de hardware (36,9, 36,5 y 60,7 tok/s respectivamente, segun la tabla del autor).
-- Uso como backend de agentes conversacionales multi-turno en Mac: la decodificacion acelerada reduce la latencia por turno, lo que mejora la experiencia en bucles de interaccion largos, siempre que la longitud de contexto del modelo base sea suficiente para el caso de uso.
-- Reproduccion y auditoria de resultados: los scripts y logs publicados por el autor permiten replicar las mediciones en un equipo Apple Silicon con 64 GiB y validar las cifras de speedup.
+- Evaluación de modelos en Apple Silicon: el paquete está diseñado para medir el rendimiento de Qwen3.8-27B en 8 bits sobre chips M-series con 64 GiB, comparando esquemas de decodificación especulativa frente a inferencia autorregresiva.
+- Asistentes de codificación en local: la model card documenta la conexión con Oh My Pi (OMP) y con cualquier cliente compatible con OpenAI, lo que permite usar el modelo como backend de un agente de programación en una estación de trabajo Mac.
+- Investigación en decodificación especulativa: las cabezas MTP y el pipeline de verificación Metal permiten estudiar el equilibrio entre velocidad y fidelidad de muestreo con distintos esquemas de borrador.
+- Prototipado de aplicaciones multilingües en inglés y chino: el modelo cubre ambos idiomas, adecuado para herramientas internas de traducción o generación de contenido en esos mercados.
+- Procesamiento de documentos con componente visual: la presencia de un modelo de visión en el paquete sugiere escenarios de comprensión de imágenes o documentos escaneados, aunque el alcance no está detallado.
+- Despliegue de bajo coste en hardware de consumo: al ejecutarse en un Mac con 64 GiB de memoria unificada, evita el coste de GPU dedicadas para cargas de inferencia moderadas.
+- Reproducción de benchmarks: el repositorio `splash-plus` incluye scripts de evaluación y logs JSON en crudo, útil para validar resultados de rendimiento de forma independiente.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados por el autor son de velocidad de decodificacion en chips de la serie M con 64 GiB de memoria unificada. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Datos reportados por el autor sobre Apple M-series con 64 GiB de memoria:
 
-| Modelo / motor | Formato | Esquema especulativo | Decodificacion (tok/s) | Speedup frente a autorregresivo |
+| Modelo / motor | Formato | Esquema especulativo | Decodificación (tok/s) | Aceleración vs AR |
 |---|---|---|---|---|
 | Qwen3.8-27B-Splash-HQ | 8 bits nativo | Splash Metal MTP | 36,9 (pico 54,8) | 3,73x |
 | Splash-Q8 | 8 bits transcodificado | Splash Metal MTP | 36,5 (pico 52,7) | 3,69x |
@@ -62,49 +61,44 @@ Los unicos datos publicados por el autor son de velocidad de decodificacion en c
 | MLX-Community 8bit | 8 bits | Ninguno (autorregresivo) | 9,9 | 1,00x |
 | llama.cpp Q8_0 GGUF | Q8_0 | Ninguno (autorregresivo) | 9,9 | 1,00x |
 
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+
 ## Requisitos de hardware
 
-- Memoria: el repositorio ocupa 30,8 GB, por lo que se necesita al menos ese espacio en disco y una cantidad de memoria unificada comparable para cargar los pesos. Las mediciones del autor se realizaron en un chip Apple Silicon con 64 GiB, configuracion recomendada.
-- GPU: exclusivamente Apple Silicon (serie M) con soporte Metal. No hay soporte documentado para GPU NVIDIA, AMD o Intel.
-- GPU de consumo: no aplica. El paquete no esta disenado para GPU discretas; el requisito es memoria unificada en Mac.
-- Despliegue: requiere el fork del runtime Splash con soporte Q8, disponible en la rama `q8` del repositorio `npanj/splash`. El Splash 1.0 oficial (`incoai/splash`) solo reconoce formatos de 4 bits y rechaza este paquete.
-- Procedimiento: clonar la rama `q8`, compilar los kernels con `make -j4` y servir con `./splash serve --model nitinpanj/Qwen3.8-27B-Splash-HQ --port 8000`. En el primer arranque se verifica y descarga el modelo en `install/models/nitinpanj/Qwen3.8-27B-Splash-HQ`.
-- Compatibilidad con otros motores: no disponible. vLLM, TGI, llama.cpp y Ollama no aparecen como opciones soportadas para este formato; llama.cpp Q8_0 solo se cita como linea base de comparacion.
-- Throughput y latencia: 36,9 tok/s de decodificacion de media y 54,8 tok/s de pico en Apple Silicon de 64 GiB, frente a 9,9 tok/s de un motor autorregresivo equivalente.
+- Memoria: el repositorio ocupa 30,8 GB, por lo que se recomienda un equipo con al menos 64 GiB de memoria unificada, tal como indica el autor en sus pruebas.
+- GPU: Apple Silicon M-series con soporte Metal; no se contemplan GPU NVIDIA ni AMD en la documentación.
+- Cabe en GPU de consumo: sí, en Macs con memoria unificada suficiente (64 GiB); no se menciona compatibilidad con RTX 4090 u otras GPU dedicadas.
+- Despliegue: exclusivamente mediante el fork Q8 del runtime Splash (`github.com/npanj/splash`, rama `q8`), compilado con `make -j4` y servido con `./splash serve`. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- API: servidor compatible con OpenAI en el puerto 8000.
+- Latencia y throughput: 36,9 tok/s de decodificación en promedio y 54,8 tok/s de pico según el autor; no se reportan métricas de prefill ni de latencia de primera token.
 
 ## Comparativa con modelos similares
 
-No se dispone de especificaciones del modelo base Qwen3.8-27B (parametros reales, contexto, licencia original, benchmarks), por lo que la comparativa a nivel de modelo no esta disponible. La unica comparacion posible es a nivel de formato y motor, segun los datos del propio autor:
-
-| Alternativa | Formato | Parametros | Contexto | Rendimiento (tok/s) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Rendimiento (tok/s en M-series 64 GiB) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen3.8-27B-Splash-HQ | 8 bits nativo (`splash-packed-q8`) | ~27B (inferido del nombre) | no disponible | 36,9 (pico 54,8) | apache-2.0 | HF, requiere fork del runtime |
-| Splash-Q8 | 8 bits transcodificado | mismo modelo base | no disponible | 36,5 (pico 52,7) | no disponible | no disponible |
-| Splash-Q4 | 4 bits | mismo modelo base | no disponible | 60,7 (pico 83,3) | no disponible | no disponible |
-| MTPLX-Optimized-Quality | 8 bits | mismo modelo base | no disponible | 26,5 (pico 28,8) | no disponible | no disponible |
-| MLX-Community 8bit | 8 bits | mismo modelo base | no disponible | 9,9 | no disponible | no disponible |
-| llama.cpp Q8_0 GGUF | Q8_0 GGUF | mismo modelo base | no disponible | 9,9 | no disponible | no disponible |
+| Qwen3.8-27B-Splash-HQ | 27B | No disponible | splash-packed-q8 | 36,9 (pico 54,8) | Apache 2.0 | Hugging Face, requiere fork Q8 de Splash |
+| Splash-Q8 | 27B | No disponible | 8 bits transcodificado | 36,5 (pico 52,7) | Apache 2.0 | Runtime Splash estándar |
+| Splash-Q4 | 27B | No disponible | 4 bits | 60,7 (pico 83,3) | Apache 2.0 | Runtime Splash estándar |
+| MLX-Community 8bit | 27B | No disponible | 8 bits MLX | 9,9 | Apache 2.0 | Hugging Face, MLX |
+| llama.cpp Q8_0 GGUF | 27B | No disponible | GGUF Q8_0 | 9,9 | Apache 2.0 | Hugging Face, llama.cpp |
+
+La comparativa se limita al rendimiento de decodificación en el mismo hardware; no hay datos de calidad comparada entre estas variantes en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Adopcion nula: 0 descargas y 0 "likes" en Hugging Face en el momento de la consulta, lo que implica ausencia de validacion independiente por parte de la comunidad.
-- Sin benchmarks de calidad: no hay resultados de MMLU, HumanEval, GSM8K ni evaluaciones de razonamiento. La afirmacion de que los pesos de 8 bits "preservan el razonamiento asociativo exacto" no esta respaldada por datos publicados.
-- Dependencia de un fork no oficial: el runtime necesario es una rama (`q8`) del repositorio `npanj/splash`, no el Splash 1.0 oficial. Esto supone riesgo de mantenimiento, de seguridad de la cadena de suministro y de compatibilidad futura con upstream.
-- Incompatibilidad de formato: el paquete `splash-packed-q8` (schema_version 5) es rechazado por el runtime Splash upstream con el error "repository is not a supported Splash runtime package".
-- Plataforma unica: solo Apple Silicon con Metal. No hay ruta documentada para Linux, Windows, CUDA o ROCm.
-- Consumo de memoria elevado: 30,8 GB de repositorio exigen un equipo con memoria unificada alta (las pruebas se hicieron con 64 GiB); no cabe en configuraciones Mac de gama base.
-- Idiomas limitados: solo ingles y chino. No se declara soporte de castellano ni de otros idiomas, por lo que el rendimiento fuera de ese par no esta garantizado.
-- Restricciones de licencia: los pesos se distribuyen bajo apache-2.0, pero no se documentan los terminos aplicables al modelo base Qwen3.8-27B ni si dicha licencia cubre el uso comercial del conjunto derivado. Conviene verificar la licencia del modelo original antes de un uso en produccion.
-- Riesgo de alucinacion: no cuantificado. Al no existir evaluaciones publicas, no es posible estimar la tasa de alucinacion ni su comportamiento en tareas factuales.
-- Componente de vision sin documentar: el paquete incluye un modelo de vision, pero no se describe su alcance, sus resoluciones de entrada ni su integracion en el pipeline, lo que impide planificar su uso.
-- Metadatos anomalos: las fechas de creacion y ultima actualizacion del repositorio (20 de septiembre de 2026) son posteriores a la fecha de esta consulta, lo que sugiere un error de marcas de tiempo y dificulta evaluar la trazabilidad del artefacto.
-- Busqueda web sin resultados utiles: la unica respuesta obtenida fue un listado de anuncios de automocion, sin relacion con el modelo. No hay articulos, papers ni analisis de terceros disponibles.
+- Incompatibilidad con el runtime oficial: Splash 1.0 (`incoai/splash`) rechaza los paquetes Q8 con el error "repository is not a supported Splash runtime package"; es obligatorio usar el fork `npanj/splash` rama `q8`.
+- Ecosistema muy restringido: no funciona con vLLM, llama.cpp, Ollama, TGI ni MLX; solo con el runtime Splash Q8 sobre Metal.
+- Plataforma única: diseñado exclusivamente para Apple Silicon; no hay soporte para GPU NVIDIA, AMD ni CPU convencional.
+- Idiomas limitados: solo inglés y chino; no se declara soporte de castellano ni de otros idiomas.
+- Contexto desconocido: la model card no especifica la longitud de contexto, lo que impide planificar cargas con ventanas largas.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad ni de sesgo; al ser una redistribución de pesos del modelo base, hereda los sesgos de este, que no se detallan.
+- Licencia Apache 2.0: permite uso comercial, pero el formato de empaquetado y el runtime asociado son desarrollos independientes del autor del paquete, no del equipo de Qwen.
+- Madurez: 30 descargas y 9 likes en el momento de la consulta, con creación en septiembre de 2026; se trata de un artefacto reciente y de nicho, sin validación independiente conocida más allá de los logs del propio autor.
+- Verificación: el autor afirma que los 81 archivos están completos y verificados, pero no se dispone de comprobaciones de terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nitinpanj/Qwen3.8-27B-Splash-HQ
-- Fork del runtime Splash con soporte Q8: https://github.com/npanj/splash/tree/q8
-- Repositorio de evaluacion, scripts y logs JSON: https://github.com/npanj/qwen3.8-27b-apple-silicon-eval
-- Runtime Splash upstream (solo formatos de 4 bits): https://github.com/incoai/splash
-- Paper, blog o demo oficial: no disponible
-- Resultados de busqueda web relevantes: no disponible (la busqueda no devolvio resultados relacionados con el modelo)
+- Hugging Face: https://huggingface.co/nitinpanj/Qwen3.8-27B-Splash-HQ
+- Fork Q8 del runtime Splash: https://github.com/npanj/splash/tree/q8
+- Repositorio de benchmarks y scripts: https://github.com/npanj/splash-plus
+- Runtime Splash oficial: https://github.com/incoai/splash

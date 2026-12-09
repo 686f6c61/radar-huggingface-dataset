@@ -5,7 +5,7 @@
   "author": "Soulfate24",
   "url": "https://huggingface.co/Soulfate24/d1-Omni-2B-Paretrix-GGUF",
   "created_at": "2026-11-15T13:54:16.000Z",
-  "updated_at": "2026-11-29T08:12:02.000Z",
+  "updated_at": "2026-12-08T17:07:46.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "audio-text-to-text",
@@ -77,7 +77,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 3578,
+  "downloads_30d": 3590,
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",

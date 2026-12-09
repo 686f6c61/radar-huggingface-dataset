@@ -2,91 +2,97 @@
 
 ## Resumen
 
-diactag-2.0 es un modelo de restauracion de diacriticos, marcas tonales y vocales arabes (tashkil) desarrollado por olaverse. A diferencia de los enfoques generativos, no produce texto nuevo: clasifica cada caracter de la entrada y le anade las marcas correspondientes, de modo que los caracteres base se copian literalmente y nunca se predicen. Esto garantiza por construccion que la salida sea siempre la entrada con marcas anadidas, eliminando el riesgo de corrupcion del texto original.
+diactag-2.0 es un modelo de restauración de diacríticos, marcas de tono y vocalización árabe (tashkīl) desarrollado por olaverse. A diferencia de los enfoques generativos, no produce texto nuevo: clasifica cada carácter de la entrada y le asigna marcas, copiando siempre los caracteres base. Esto garantiza por construcción que la salida es la entrada con marcas añadidas, sin posibilidad de corromper el texto original.
 
-El modelo cubre 11 idiomas: yoruba, igbo, hausa, vietnamita, polaco, turco, portugues, espanol, frances, italiano y arabe. La version 2.0 mantiene la precision de diactag-1.0 en sus diez idiomas originales y anade diacritizacion completa del arabe, incluyendo un modo sin terminaciones de caso (i'rab) para el vocabulario parcial que usa el arabe moderno. Segun la model card, en benchmarks de arabe estandar moderno se situa segundo de cinco diacritizadores abiertos evaluados.
+El modelo cubre 11 idiomas: yoruba, igbo, hausa, vietnamita, polaco, turco, portugués, español, francés, italiano y árabe. La versión 2.0 añade árabe con diacritización completa (fatḥa, ḍamma, kasra, sukūn, tanwīn, shadda) y un modo sin terminaciones de caso (iʿrāb) para la vocalización parcial habitual en árabe moderno. Mantiene la precisión de la versión 1.0 en los diez idiomas originales.
 
-Tecnicamente es un transformer bidireccional a nivel de caracter de 37,9 millones de parametros (12 capas, 512 de dimension oculta, 8 cabezas, RoPE, SwiGLU, RMSNorm), con cabezas separadas de forma y tono, mas una cabeza de identificacion de idioma y otra de caracteres enmascarados usada en entrenamiento. Incluye exportacion ONNX int8 de 38,6 MB y funciona de forma nativa en CPU, lo que lo hace adecuado para preprocesado ligero en pipelines de NLP de bajo recurso.
+Se trata de un transformer bidireccional a nivel de carácter de 37,9 millones de parámetros (12 capas, 512 de dimensión oculta, 8 cabezas, RoPE, SwiGLU, RMSNorm), con cabezas separadas de forma (SHAPE) y tono (TONE), además de una cabeza de identificación de idioma. Se distribuye con exportación ONNX en int8 de solo 38,6 MB, lo que permite inferencia en CPU sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional a nivel de caracter con cabezas por caracter de SHAPE y TONE (mas cabezas de language-ID y caracteres enmascarados en entrenamiento); 12 capas, 512 hidden, 8 cabezas, RoPE, SwiGLU, RMSNorm |
-| Parametros totales | 37,9 M |
+| Arquitectura | Transformer bidireccional a nivel de carácter con cabezas por carácter SHAPE y TONE (más cabezas de language-ID y masked-character usadas en entrenamiento) |
+| Parametros totales | 37,9 M (12 capas, 512 hidden, 8 cabezas, RoPE, SwiGLU, RMSNorm) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | longitud de entrada arbitraria mediante ventanas deslizantes de 384 caracteres con stride 256 |
-| Tipos de cuantizacion | fp32 (ONNX) e int8 (ONNX) |
+| Longitud de contexto | cualquier longitud mediante ventanas deslizantes de 384 caracteres con stride 256 |
+| Tipos de cuantizacion | fp32 (ONNX) e int8 (ONNX); checkpoint PyTorch fp32 |
 | Idiomas soportados | yo, ig, ha, vi, pl, tr, pt, es, fr, it, ar |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`ckpt_final.pt`, 151,6 MB), ONNX fp32 (`diactag.onnx`, 152,1 MB), ONNX int8 (`diactag.int8.onnx`, 38,6 MB); ficheros auxiliares `labels.json`, `calibration.json`, `lexicon.json`, `density_floors.json`, `config.json` |
+| Licencia | apache-2.0 |
+| Formato de pesos | PyTorch (`ckpt_final.pt`, 151,6 MB), ONNX fp32 (152,1 MB), ONNX int8 (38,6 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer bidireccional que opera sobre secuencias de caracteres en lugar de tokens subword. Cada posicion recibe dos predicciones independientes: una clase de forma (18 clases) y una clase de tono (15 clases), sobre un espacio de etiquetas versionado (spec 2.0.0) de 986 caracteres. La legalidad de cada combinacion forma-tono se enmascara por idioma, lo que restringe el espacio de salida a las marcas validas de cada lengua. El modelo incorpora una cabeza de deteccion de idioma que permite omitir el parametro de lengua en inferencia.
+El modelo es un transformer bidireccional que opera sobre caracteres, no sobre tokens subword. Cada posición de entrada pasa por 12 capas con atención RoPE, activación SwiGLU y normalización RMSNorm. La salida se reparte en dos cabezas independientes por carácter: una de clase de forma (18 clases) y otra de clase de tono (15 clases), con un espacio de etiquetas versionado (spec 2.0.0) que cubre 986 caracteres y está enmascarado por legalidad según el idioma, de modo que cada idioma solo puede recibir las marcas que le corresponden. Adicionalmente, el modelo incorpora una cabeza de identificación de idioma y una cabeza de carácter enmascarado empleada durante el entrenamiento.
 
-El procesamiento de entradas largas se resuelve con ventanas deslizantes de 384 caracteres y stride de 256, de modo que la longitud de entrada no esta limitada por una ventana fija. La inferencia admite umbral de confianza minima (`min_confidence`) para dejar sin modificar caracteres dudosos, respeto de marcas ya presentes (`respect_existing`, activado por defecto) y reranking con lexico (`lexicon_mode="rerank"`). Para arabe existe un modo `case_endings=False` que elimina vocal, tanwin y sukun de la ultima letra de cada palabra conservando la shadda. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; el codigo de entrenamiento e inferencia esta incluido en el repositorio (`code/`, `notebooks/`).
+El diseño de clasificación por carácter es la innovación central: los caracteres base se copian de la entrada y nunca se predicen, lo que elimina el riesgo de corrupción del texto y permite afirmar una tasa de cumplimiento (compliance) de 1,0000 en todos los benchmarks por construcción. El procesamiento de textos largos se resuelve con ventanas deslizantes de 384 caracteres y stride 256. El repositorio incluye el código completo de entrenamiento e inferencia (`code/`, `notebooks/`), así como ficheros auxiliares `labels.json`, `calibration.json`, `lexicon.json`, `density_floors.json` y `config.json`. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Restauracion de diacriticos y marcas tonales en 11 idiomas mediante clasificacion por caracter, sin generacion de texto.
-- Diacritizacion completa de arabe con tashkil: fatḥa, ḍamma, kasra, sukun, tanwin y shadda.
-- Modo de arabe sin terminaciones de caso (`case_endings=False`) para vocabulacion parcial.
-- Deteccion automatica de idioma integrada (cabeza propia), con salida de etiqueta y probabilidad.
-- Garantia de no corrupcion: los caracteres base se copian, nunca se predicen; la model card reporta compliance 1.0000 en todos los benchmarks por construccion.
-- Umbral de confianza por caracter (`min_confidence`) y respeto de marcas existentes (`respect_existing`).
-- Reranking con lexico (`lexicon.json`) para mejorar la precision en palabras conocidas.
-- Procesamiento por lotes (`restore_batch()`) y salida de detalles por caracter con confianza (`return_details=True`).
-- Ejecucion en CPU mediante backend ONNX int8, con latencia aproximada de 8 ms por frase tipica en un portatil.
-- No soporta tool calling, function calling, agentes, vision ni audio; es una tarea de etiquetado de tokens.
+- Restauración de diacríticos y marcas de tono en 11 idiomas, clasificando carácter a carácter.
+- Diacritización árabe completa (tashkīl): fatḥa, ḍamma, kasra, sukūn, tanwīn y shadda.
+- Modo árabe sin terminaciones de caso (`case_endings=False`), que elimina vocal, tanwīn y sukūn de la última letra de cada palabra conservando la shadda.
+- Detección de idioma integrada: si no se especifica el idioma, la propia cabeza del modelo lo identifica.
+- Garantía de no corrupción: la salida es siempre la entrada con marcas añadidas; los caracteres base se copian, nunca se predicen.
+- Opciones de inferencia: `min_confidence` (deja los caracteres de baja confianza tal como se escribieron), `respect_existing` (no elimina marcas ya presentes, activado por defecto) y `lexicon_mode="rerank"` con el léxico incluido.
+- Restauración por lotes mediante `restore_batch()` y detalles por carácter con `return_details=True`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de etiquetado de tokens (token-classification), no generativo.
+- No soporta visión ni audio.
 
 ## Casos de uso
 
-- Preprocesado de corpus de bajo recurso: restaurar diacriticos en textos yoruba, igbo o hausa antes de entrenar modelos de traduccion o TTS, aprovechando que la salida conserva exactamente los caracteres originales.
-- Vocabulacion de texto arabe para TTS: el modo `case_endings=True` produce vocalizacion completa apta para sintesis de voz, y el modo `case_endings=False` sirve para texto moderno parcialmente vocalizado.
-- Normalizacion de entradas de usuario en buscadores y motores de recuperacion: anadir marcas a consultas sin diacriticos para mejorar la coincidencia lexica, con umbral de confianza para no alterar terminos dudosos.
-- Ensenanza de idiomas: generar material didactico vocalizado de arabe, yoruba o vietnamita a partir de texto plano, con deteccion automatica de idioma para lotes multilingues.
-- Procesado por lotes en CPU: desplegar el ONNX int8 en servidores sin GPU para diacritizar grandes volumenes de texto con latencia de milisegundos por frase.
-- Pipelines de NLP multilingues: usar la cabeza de deteccion de idioma como paso previo para enrutar texto a los modelos especificos de cada lengua.
-- Correccion y enriquecimiento editorial: reranking con lexico para fijar la grafia de palabras frecuentes en portugues, espanol, frances o italiano antes de publicar.
+- Vocalización de textos árabes para enseñanza: el modo `case_endings=True` produce diacritización completa con iʿrāb, adecuada para material didáctico, textos religiosos y clásicos donde la vocalización plena es necesaria.
+- Preprocesado para síntesis de voz (TTS) en árabe: la vocalización completa mejora la pronunciación en sistemas TTS que requieren marcas vocálicas para generar fonemas correctos.
+- Normalización de texto en yoruba, igbo y hausa: restauración de marcas de tono en corpus de lenguas africanas de bajos recursos, donde el texto suele escribirse sin diacríticos por limitaciones de teclado o de introducción de datos.
+- Limpieza de corpus multilingües: el modelo puede procesar lotes de texto en los 11 idiomas con `restore_batch()` para homogeneizar la presencia de diacríticos antes de entrenar otros modelos o de indexar contenido.
+- Detección de idioma en pipelines de NLP: la cabeza de language-ID permite clasificar fragmentos de texto entre los 11 idiomas soportados, útil como paso previo de enrutamiento en sistemas multilingües.
+- Procesamiento en el borde o en servidores sin GPU: la exportación int8 ONNX de 38,6 MB restaura una frase típica en unos 8 ms en la CPU de un portátil, lo que permite integrar la diacritización en aplicaciones de escritorio, móviles o funciones serverless de bajo coste.
+- Integración vía API sin infraestructura propia: el servicio Olaverse expone el modelo en `POST /v1/diacritize`, de modo que aplicaciones que no quieran desplegar el modelo pueden consumirlo como API.
+- Corrección asistida de texto en editores: con `respect_existing=True` y `min_confidence`, el modelo añade marcas sin eliminar las que el usuario ya escribió, lo que encaja en correctores y asistentes de escritura.
 
 ## Benchmarks y rendimiento
 
-La model card menciona que diactag-2.0 mantiene la misma precision que diactag-1.0 en sus diez idiomas originales, medida en el mismo benchmark, y que en benchmarks de arabe estandar moderno ocupa el segundo puesto de cinco diacritizadores abiertos evaluados. Sin embargo, no se incluyen cifras numericas de MMLU, HumanEval, GSM8K ni de las metricas propias de diacritizacion en la informacion disponible.
+La información disponible indica que diactag-2.0 mantiene la misma precisión que diactag-1.0 en sus diez idiomas originales, medida en el mismo benchmark, y que en benchmarks de árabe estándar moderno (Modern Standard Arabic) se sitúa segundo de cinco diacritizadores árabes abiertos evaluados, sin alterar nunca la entrada a diferencia de los generativos. También se afirma una compliance de 1,0000 en todos los benchmarks por construcción. No se han publicado en la información disponible las cifras concretas de MMLU, HumanEval, GSM8K ni métricas numéricas de exactitud por idioma.
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible.
+| Benchmark | Resultado |
+|---|---|
+| Precisión en los 10 idiomas originales | igual que diactag-1.0 (sin cifra numérica disponible) |
+| Ranking en árabe estándar moderno | 2.º de 5 diacritizadores abiertos (sin cifra numérica disponible) |
+| Compliance (texto no corrompido) | 1,0000 en todos los benchmarks, por construcción |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint PyTorch ocupa 151,6 MB; la inferencia en fp32 requiere aproximadamente 0,2-0,5 GB de VRAM, y el ONNX int8 unos 40 MB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria libre; el modelo no necesita A100 ni H100. Funciona en RTX 4090, RTX 3060 y GPUs integradas.
-- Cabe en cualquier GPU de consumo e incluso en CPU pura: el backend ONNX int8 restaura una frase tipica en unos 8 ms en un portatil.
-- Opciones de despliegue: PyTorch nativo con el codigo del repositorio, ONNX Runtime (fp32 o int8), la libreria `olaverse` (v0.4.0+, con extras `[deeplearning]` y `[onnx]`) y la API hospedada de Olaverse (`POST /v1/diacritize`).
-- Latencia y throughput: aproximadamente 8 ms por frase tipica con ONNX int8 en CPU; no se publican cifras de throughput por lotes ni de latencia en GPU.
+- VRAM estimada para inferencia: el checkpoint PyTorch fp32 ocupa 151,6 MB y el ONNX fp32 152,1 MB; la inferencia cabe holgadamente en cualquier GPU con más de 1 GB de VRAM. La versión int8 ONNX ocupa 38,6 MB y está pensada para CPU.
+- GPU recomendadas: no requiere GPU; funciona de forma nativa en CPU. Si se usa GPU, cualquier modelo consumer sirve (por ejemplo, RTX 4090, RTX 3060 o inferiores), ya que el modelo es muy pequeño. El código admite `device="cuda"`.
+- Cabe en cualquier GPU consumer y también en CPU de portátil: la exportación int8 ONNX restaura una frase típica en unos 8 ms en CPU de portátil.
+- Opciones de despliegue: el repositorio incluye código propio de inferencia (`diactag.infer`), la librería `olaverse` (v0.4.0+, con extra `[onnx]` para el backend int8 ONNX) y la API Olaverse (`POST /v1/diacritize`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, lo cual es coherente con un modelo de clasificación de tokens y no generativo.
+- Latencia y throughput: aproximadamente 8 ms por frase típica con int8 ONNX en CPU de portátil; no se dispone de cifras de throughput por lotes.
 
 ## Comparativa con modelos similares
 
-La model card situa a diactag-2.0 segundo de cinco diacritizadores abiertos de arabe, pero no identifica cuales son esos cinco modelos ni aporta sus cifras. No se dispone de datos suficientes para construir una comparativa con parametros, contexto, rendimiento y licencia de alternativas concretas.
+La información disponible solo permite una comparación cualitativa parcial con diacritizadores árabes abiertos (el modelo se sitúa segundo de cinco en benchmarks de árabe estándar moderno, sin nombrar a los competidores). No se dispone de datos de otros modelos comparables de restauración de diacríticos multilingües.
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| diactag-2.0 | 37,9 M | ventanas de 384 caracteres, longitud arbitraria | segundo de cinco diacritizadores abiertos de arabe (sin cifras) | Apache 2.0 | Hugging Face, ONNX, API |
-| Alternativas de diacritizacion abiertas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| diactag-2.0 | 37,9 M | ventanas de 384 caracteres, sin límite global | 2.º de 5 en árabe MSA; igual que diactag-1.0 en 10 idiomas | apache-2.0 | Hugging Face, ONNX, API Olaverse |
+| diactag-1.0 | no disponible | no disponible | referencia de precisión en 10 idiomas (sin árabe) | no disponible | no disponible |
+| Otros diacritizadores árabes abiertos (sin identificar) | no disponible | no disponible | por debajo de diactag-2.0 en el ranking citado (3 de 5 restantes) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo cubre los 11 idiomas declarados; no hay soporte para otras lenguas ni para variantes dialectales del arabe mas alla del estandar moderno.
-- Las letras hamza (أ إ آ ؤ ئ) son ortografia, no diacriticos: el modelo nunca las anade ni las elimina, por lo que la entrada debe usarlas correctamente.
-- El modo `case_endings=False` elimina la vocal de la ultima letra de cada palabra; no debe usarse cuando se necesite vocalizacion completa para TTS o texto clasico.
-- La deteccion automatica de idioma puede fallar en textos muy cortos o mezclados; en produccion conviene pasar la lengua explicitamente.
-- El umbral `min_confidence` deja caracteres sin marcar, lo que puede producir una salida parcialmente diacritizada si se configura de forma agresiva.
-- No se detallan en la model card los sesgos del dataset de entrenamiento ni el volumen y composicion de los datos, lo que limita la evaluacion de riesgos de sesgo.
-- Al ser un modelo de clasificacion por caracter, no genera texto libre ni razona; no es adecuado para tareas generativas.
-- La licencia Apache 2.0 permite uso comercial, pero no se documentan garantias ni auditorias de calidad por idioma mas alla de las afirmaciones de la model card.
+- No es un modelo generativo: no puede reescribir, traducir ni completar texto; solo añade marcas sobre los caracteres existentes.
+- Las letras hamza (أ إ آ ؤ ئ) son ortografía, no diacríticos: el modelo nunca las añade ni las elimina, por lo que la entrada debe usarlas correctamente de antemano.
+- El modo `case_endings=False` en árabe elimina vocal, tanwīn y sukūn de la última letra de cada palabra, lo que puede no ser adecuado para textos que requieran iʿrāb completo.
+- Riesgo de alucinación bajo por diseño (los caracteres base se copian), pero las marcas predichas pueden ser incorrectas en palabras ambiguas u fuera de vocabulario; `min_confidence` permite mitigarlo dejando los caracteres de baja confianza sin tocar.
+- Cobertura limitada a 11 idiomas; no se garantiza comportamiento en otros idiomas ni en variantes dialectales del árabe.
+- El espacio de etiquetas está versionado (spec 2.0.0): es necesario cargar el modelo con el código que se distribuye en el repositorio para evitar incompatibilidades con versiones anteriores.
+- No se detallan en la información disponible los sesgos conocidos ni las características del dataset de entrenamiento, lo que limita la evaluación de riesgos en producción.
+- Licencia apache-2.0, que permite uso comercial con atribución y sin garantías; conviene revisar los términos de la API Olaverse si se usa el servicio alojado en lugar del modelo local.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/olaverse/diactag-2.0
 - Consola de desarrollador de Olaverse: https://console.olaverselab.com
-- Documentacion de la API de diacriticos: https://docs.olaverselab.com/api/diacritics/
-- Libreria olaverse: https://olaverse-labs.github.io/olaverse/
+- Documentación de la API de diacríticos: https://docs.olaverselab.com/api/diacritics/
+- Librería olaverse: https://olaverse-labs.github.io/olaverse/
+- Banner del modelo: https://cdn-uploads.huggingface.co/production/uploads/69949cbacd82af728f850c12/l_GlylijsOlB-fpc7GtJl.png

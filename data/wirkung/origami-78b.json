@@ -35,8 +35,8 @@
     "conversational",
     "en",
     "de",
-    "base_model:Aleph-Alpha/Kolibri-1",
-    "base_model:quantized:Aleph-Alpha/Kolibri-1",
+    "base_model:Aleph-Alpha/Bienenelfe-1",
+    "base_model:quantized:Aleph-Alpha/Bienenelfe-1",
     "license:other",
     "fp8",
     "region:us"

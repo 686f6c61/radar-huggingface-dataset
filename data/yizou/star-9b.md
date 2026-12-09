@@ -2,91 +2,103 @@
 
 ## Resumen
 
-STAR-9B es un modelo de lenguaje publicado en Hugging Face por el usuario Yizou bajo licencia Apache 2.0. Por el identificador y el nombre se deduce que se trata de un modelo de aproximadamente 9.000 millones de parametros, aunque la model card publicada no incluye informacion sobre arquitectura, datos de entrenamiento, contexto ni capacidades. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que apunta a una publicacion reciente y sin validacion por parte de la comunidad.
+STAR-9B (publicado en Hugging Face como STAR-Qwen3.5-9B) es un modelo de lenguaje y vision (image-text-to-text) obtenido mediante fine-tuning supervisado del modelo Qwen3.5-9B de Alibaba Qwen. Lo desarrolla el usuario Yizou y su proposito declarado es mejorar la capacidad de razonamiento visual de grano fino, es decir, responder preguntas cuya respuesta correcta depende de detalles locales de la imagen (texto pequeno, objetos poco visibles, regiones concretas) y no solo del contenido global de la escena. El modelo conserva la arquitectura, el tokenizador y el procesador de imagenes del modelo base, por lo que su integracion tecnica es directa para quien ya use Qwen3.5.
 
-La relevancia de este modelo es, a dia de hoy, limitada y condicionada: la licencia Apache 2.0 permite uso comercial y modificacion sin restricciones adicionales, lo que resulta atractivo frente a licencias con clausulas de uso aceptable. Sin embargo, la ausencia total de documentacion tecnica, de resultados de evaluacion y de ejemplos de uso impide verificar su calidad, su comportamiento o su idoneidad para tareas concretas.
+El entrenamiento se apoya en una destilacion con profesor congelado sobre 6.176 pares de imagenes originales y sus versiones editadas localmente, donde cada par comparte la misma pregunta pero exige respuestas distintas. El resultado es un estudiante de 9.409.813.744 parametros (aproximadamente 9,4 mil millones) que responde directamente a partir de la imagen y la pregunta, sin necesidad de recortes de evidencia ni de modulos auxiliares en inferencia. La relevancia actual reside en que aborda un punto debil conocido de los modelos vision-language de escala media: la perdida de detalle en regiones pequenas de la imagen.
 
-Esta ficha recoge unicamente los datos verificables disponibles en el repositorio de Hugging Face. Cualquier otro dato tecnico se marca explicitamente como no disponible. Se recomienda tratar el modelo como no evaluado hasta que el autor publique informacion adicional o la comunidad genere resultados reproducibles.
+La publicacion incluye los pesos completos en BF16 correspondientes al paso de entrenamiento 80, junto con el tokenizador, el procesador de imagenes y la plantilla de chat. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales mas alla de las del modelo base. El modelo es muy reciente y tiene una adopcion todavia muy baja (28 descargas y 0 likes en el momento de la consulta), por lo que debe evaluarse con cautela antes de llevarlo a produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 9.000 millones (inferido del nombre; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (vision-language) heredada de Qwen3.5-9B; detalles internos de capas y atencion no disponibles |
+| Parametros totales | 9.409.813.744 (~9,4 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; la evaluacion se realizo con un limite de salida de 8.192 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | no disponible (la evaluacion incluye benchmarks en ingles y chino, MME-RealWorld EN/CN) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (BF16), con tokenizer, image processor y chat template |
+| Modelo base | Qwen/Qwen3.5-9B (relacion: finetune) |
+| Tipo de pipeline | image-text-to-text |
+| Tamano del repositorio | 18,8 GB |
+| Libreria | transformers (verificado con Transformers 5.20.1) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con capas de espacio de estados o cualquier otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modos de razonamiento explicito, etc.).
+El modelo es un fine-tuning del Qwen3.5-9B, un transformer multimodal que procesa imagenes y texto de forma conjunta. STAR-9B no introduce un cambio de arquitectura: reutiliza el encoder visual, el proyector y el decodificador del modelo base, y solo se ajustan los pesos mediante entrenamiento supervisado. La innovacion esta en el procedimiento de datos y de destilacion, no en el diseno de la red.
 
-La unica informacion tecnica verificable es la licencia Apache 2.0 y la region de publicacion (US) segun las etiquetas del repositorio. Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa y no debe tomarse como base para decisiones de despliegue.
+El conjunto de entrenamiento consta de 6.176 pares de imagenes: una original y otra editada localmente, de modo que ambas comparten la misma pregunta pero tienen respuestas correctas distintas. Un profesor congelado recibe un recorte de evidencia y su control de color medio para generar objetivos de destilacion especificos por token. El estudiante aprende asi a fijarse en la region discriminante sin que en inferencia se le proporcione ningun recorte ni pista auxiliar: responde directamente desde la imagen completa y la pregunta. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron fases de RLHF o DPO. Los pesos liberados corresponden al paso 80 del entrenamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No se ha especificado el soporte multilingue ni los idiomas cubiertos.
-- No se ha indicado la existencia de modos especiales (thinking mode, vision, audio, etc.).
-- No se han publicado ejemplos de generacion, razonamiento, codigo o matematicas.
+- Generacion de texto y respuesta a preguntas sobre imagenes (visual question answering) en modo conversacional.
+- Razonamiento visual de grano fino: lectura de detalles locales, texto pequeno y objetos poco prominentes en la imagen, que es el objetivo central del fine-tuning.
+- Procesamiento de imagenes de alta resolucion, segun los benchmarks reportados (HR-Bench 4K y 8K).
+- Soporte multilingue parcial: los benchmarks incluyen MME-RealWorld en ingles y en chino, aunque no se declara una lista oficial de idiomas.
+- Modo de generacion con y sin razonamiento explicito: la plantilla de chat admite el parametro `enable_thinking`, lo que permite desactivar el modo de pensamiento para respuestas directas.
+- Integracion con el ecosistema Transformers mediante `AutoModelForImageTextToText` y `AutoProcessor`.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-Dado que no se dispone de documentacion sobre capacidades, los siguientes casos son escenarios genericos para un modelo de ~9B parametros con licencia permisiva, no recomendaciones validadas para STAR-9B:
-
-- Prototipado interno de asistentes conversacionales: un modelo de ~9B puede desplegarse en una unica GPU de 24 GB con cuantizacion de 8 bits, lo que permite iterar sobre prompts y flujos conversacionales sin coste de API.
-- Generacion de texto asistida en herramientas internas: redaccion de borradores, resumenes y reformulacion en entornos donde la licencia Apache 2.0 evita restricciones de uso comercial.
-- Experimentacion academica: servir como linea base para comparaciones con modelos documentados, siempre que se generen primero evaluaciones propias.
-- Fine-tuning supervisado sobre dominios verticales: la licencia permite adaptar los pesos a tareas especificas (legal, sanitario, atencion al cliente) sin obligacion de compartir las modificaciones.
-- Despliegue en infraestructura propia: al no haber dependencia de un proveedor externo, encaja en entornos con requisitos de soberania de datos.
-- Pruebas de integracion en pipelines de inferencia (vLLM, TGI, llama.cpp) para validar compatibilidad de formatos de pesos, una vez el autor publique dichos formatos.
-
-En todos los casos, la ausencia de evaluaciones publicadas obliga a realizar una validacion propia antes de cualquier uso en produccion.
+- Inspeccion de documentos y facturas: el modelo puede responder preguntas sobre campos concretos, importes o clausulas en letra pequena de un escaneo, aprovechando su mejora en detalle local frente a Qwen3.5-9B (V* de 93,72 frente a 85,86).
+- Analisis de imagenes medicas o tecnicas de apoyo: para tareas de descripcion y localizacion de hallazgos visibles en radiografias, capturas de pantalla de instrumentacion o fotografias de componentes, con supervision humana obligatoria dado el riesgo del dominio.
+- Control de calidad visual en industria: verificacion de defectos, etiquetas o componentes en imagenes de alta resolucion, apoyandose en los resultados de HR-Bench 8K (84,50) para imagenes de gran tamano.
+- Accesibilidad: generacion de descripciones detalladas de imagenes para personas con discapacidad visual, incluyendo la identificacion de elementos pequenos que otros modelos de escala similar pasan por alto.
+- Asistencia en comercio electronico: respuesta a preguntas de clientes sobre productos a partir de fotografias (color, material, texto de etiquetas, detalles de acabado), desplegable con vLLM o TGI sobre una unica GPU de 24 GB en BF16.
+- Analisis de capturas de pantalla y UI: extraccion de informacion de interfaces, graficos o tableros densos en informacion, donde el detalle local es determinante.
+- Investigacion en destilacion multimodal: el modelo sirve como referencia reproducible para estudiar destilacion con profesor congelado y control de color medio en tareas de razonamiento visual fino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor, en porcentaje de acierto, evaluacion greedy sin modo de pensamiento y con limite de salida de 8.192 tokens. Avg6 es la media no ponderada de las seis metricas.
+
+| Modelo | V* | Zoom | HR-Bench 4K | HR-Bench 8K | MME-RealWorld EN | MME-RealWorld CN | Avg6 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Qwen3.5-9B | 85,86 | 52,31 | 86,50 | 80,38 | 71,31 | 67,69 | 74,01 |
+| STAR-Qwen3.5-9B | 93,72 | 62,25 | 87,00 | 84,50 | 73,50 | 72,50 | 78,91 |
+
+La mejora mas pronunciada se da en V* (+7,86 puntos) y Zoom (+9,94 puntos), coherente con el objetivo de detalle local. Las ganancias en HR-Bench 4K son marginales (+0,50) y mayores en 8K (+4,12). No se han publicado en la informacion disponible resultados de benchmarks de texto puro como MMLU, HumanEval o GSM8K, por lo que no puede evaluarse si el fine-tuning ha degradado las capacidades linguisticas del modelo base.
 
 ## Requisitos de hardware
 
-Estimaciones generales para un modelo denso de ~9B parametros (no confirmadas para STAR-9B, ya que se desconoce la arquitectura real):
-
-- VRAM estimada en inferencia: aproximadamente 5-6 GB en cuantizacion de 4 bits, 9-10 GB en 8 bits y 18-20 GB en FP16, sin contar la cache KV.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegues en FP16 con contexto largo; RTX 4090 (24 GB) o L40S para FP16 con contexto moderado; RTX 3090/4080 para cuantizacion de 8 bits.
-- Cabe en GPU de consumo: previsiblemente si, en GPUs con 24 GB o mas para FP16 y en GPUs con 12-16 GB para cuantizacion de 4-8 bits.
-- Opciones de despliegue: no se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni Transformers; depende del formato de pesos que publique el autor.
+- VRAM estimada en BF16: aproximadamente 18,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda una GPU de 24 GB o superior para inferencia comoda.
+- Cuantizacion a 8 bits: alrededor de 10-11 GB de pesos, viable en GPUs de 16 GB como RTX 4080 o RTX 4060 Ti de 16 GB.
+- Cuantizacion a 4 bits: alrededor de 6-7 GB de pesos, potencialmente ejecutable en GPUs de 8-12 GB, aunque no se han publicado pesos cuantizados oficiales y habria que generarlos.
+- GPUs recomendadas: A100 40/80 GB o H100 para despliegue de alta concurrencia; RTX 4090 (24 GB) para uso individual en BF16; RTX 3090 (24 GB) como alternativa.
+- Despliegue: la model card solo documenta el uso con Transformers (`AutoModelForImageTextToText`, `device_map="auto"`). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible; dado que el modelo base es Qwen3.5, es probable que requiera versiones recientes de estos motores con soporte para dicha arquitectura, pero debe verificarse.
 - Latencia y throughput: no disponibles.
+- Nota: el ejemplo de la model card se verifico con Transformers 5.20.1, por lo que versiones anteriores pueden no cargar el modelo correctamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
-|---|---|---|---|---|---|
-| STAR-9B (Yizou) | ~9B (inferido) | no disponible | Apache 2.0 | Practicamente inexistente | Hugging Face, sin descargas registradas |
-| Qwen2.5-7B | 7,6B | 32.768 tokens (128K en variantes) | Apache 2.0 | Completa, con benchmarks | Ampliamente desplegado |
-| Llama 3.1 8B | 8B | 128K tokens | Llama 3.1 Community License | Completa, con benchmarks | Ampliamente desplegado |
-| Mistral 7B v0.3 | 7,2B | 32K tokens | Apache 2.0 | Completa, con benchmarks | Ampliamente desplegado |
+| Modelo | Parametros | Contexto | Avg6 (benchmarks del autor) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| STAR-Qwen3.5-9B | ~9,4 B | no disponible | 78,91 | Apache 2.0 | Hugging Face (Yizou/STAR-9B) |
+| Qwen3.5-9B | ~9 B (no confirmado) | no disponible | 74,01 | segun modelo base (no confirmado) | Hugging Face (Qwen/Qwen3.5-9B) |
+| Otros modelos vision-language de ~9-10 B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se incluye a efectos de categoria (modelos de ~7-9B con licencia permisiva). STAR-9B no dispone de datos publicos que permitan comparar rendimiento, contexto real ni calidad de generacion frente a estas alternativas.
+La comparacion directa solo es posible con el modelo base, ya que la informacion proporcionada no incluye resultados de otros modelos de la misma categoria en los mismos benchmarks. La ventaja de STAR-9B sobre Qwen3.5-9B es consistente en las seis metricas, pero conviene contrastarla de forma independiente antes de asumirla en produccion.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, datos de entrenamiento, contexto ni idiomas.
-- Sin benchmarks ni evaluaciones publicadas: no es posible estimar su calidad frente a alternativas consolidadas.
-- Riesgo elevado de alucinacion no cuantificado: al desconocerse el proceso de alineacion, no se puede evaluar su comportamiento en tareas factuales.
-- Sesgos desconocidos: sin informacion sobre la composicion del corpus, no se pueden anticipar sesgos de genero, idioma, cultura o ideologia.
-- Idiomas no confirmados: no consta que el modelo funcione correctamente en castellano ni en otros idiomas distintos del ingles.
-- Sin soporte comunitario: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de encontrar incidencias resueltas o adaptaciones.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, pero no exime de responsabilidad legal sobre el contenido generado.
-- Formato de pesos no confirmado: puede requerir conversion antes de integrarse en herramientas estandar de inferencia.
-- No recomendado para produccion sin validacion previa exhaustiva por parte del equipo que lo adopte.
+- Sesgos conocidos: no documentados en la informacion disponible; al heredar el modelo base, es previsible que arrastre sus sesgos, pero no se han publicado analisis especificos.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de calibracion; en tareas de detalle visual el modelo puede inventar contenido cuando la region relevante es ambigua o esta degradada.
+- El fine-tuning se realizo sobre un conjunto relativamente pequeno (6.176 pares) y especifico de ediciones locales; puede haber sobreajuste a ese tipo de tarea y degradacion en otras capacidades del modelo base no evaluadas (texto puro, codigo, matematicas).
+- Idiomas: no se declara una lista oficial; la evaluacion cubre ingles y chino, y el rendimiento en castellano no esta verificado.
+- Longitud de contexto: no documentada; el limite de 8.192 tokens corresponde al maximo de salida durante la evaluacion, no necesariamente a la ventana de contexto.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia y los terminos del modelo base Qwen3.5-9B, ya que el fine-tuning hereda sus condiciones.
+- Adopcion muy baja (28 descargas, 0 likes) y publicacion muy reciente: no hay validacion independiente de los resultados reportados.
+- El checkpoint liberado es el paso 80 de entrenamiento; no se documenta si es el mejor checkpoint ni su curva de validacion.
+- Soporte de motores de inferencia de alto rendimiento (vLLM, TGI) no confirmado; verificar antes de planificar un despliegue a escala.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Yizou/STAR-9B
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Yizou/STAR-9B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Licencia del modelo: https://huggingface.co/Yizou/STAR-9B/blob/main/LICENSE
+- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.

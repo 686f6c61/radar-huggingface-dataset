@@ -2,108 +2,88 @@
 
 ## Resumen
 
-`Rohit-Katkar2003/mistral-7b-100steps-gguf` es un modelo derivado de Mistral-7B-Instruct-v0.3, ajustado durante un número reducido de pasos (100, según el propio identificador del repositorio) con la librería Unsloth y convertido posteriormente al formato GGUF para su uso con llama.cpp y Ollama. Lo publica el usuario Rohit-Katkar2003 en Hugging Face, sin que la ficha declare licencia, idiomas, pipeline ni procedencia de los datos de entrenamiento.
+mistral-7b-100steps-gguf es un modelo derivado de Mistral 7B Instruct v0.3, afinado por el usuario Rohit-Katkar2003 y publicado en formato GGUF para su uso con llama.cpp y Ollama. Se trata de un ajuste fino muy corto (100 pasos de entrenamiento, segun el nombre del repositorio) realizado con la libreria Unsloth, cuyo objetivo declarado es el de un modelo conversacional ligero y facil de desplegar en entornos locales.
 
-Se trata de un modelo denso de 7 248 023 552 parámetros (unos 7,25 mil millones), distribuido en un único archivo cuantizado Q4_K_M de aproximadamente 4,4 GB. El repositorio incluye además un Modelfile de Ollama para facilitar el despliegue. Por su tamaño y cuantización, es un candidato claro para inferencia local en GPU de consumo o incluso en CPU con llama.cpp.
+El modelo parte de la arquitectura transformer decoder-only de Mistral 7B, con 7.248.023.552 parametros reales (segun los tensores en safetensors) y una ventana de contexto que, en la version base Mistral 7B v0.3, alcanza los 32.768 tokens. La model card no aporta informacion sobre el dataset de ajuste, los hiperparametros ni el objetivo concreto del fine-tuning, por lo que las capacidades finales deben considerarse las heredadas de la base mas el efecto, no documentado, de 100 pasos de entrenamiento adicional.
 
-Su relevancia actual es limitada: cuenta con cero descargas y cero likes en el momento de la consulta, no incluye resultados de evaluación y la ficha no documenta el dataset de ajuste. Debe considerarse, por tanto, un experimento personal de fine-tuning y empaquetado GGUF más que un modelo listo para producción. La información de búsqueda web recuperada no guarda relación con el modelo (resultados sobre temáticas de Genshin Impact) y no aporta datos técnicos utilizables.
+Su relevancia practica es limitada pero concreta: ofrece un artefacto GGUF listo para consumir con llama.cpp (`llama-cli --jinja`) o mediante el Modelfile de Ollama incluido en el repositorio, lo que simplifica las pruebas de inferencia local sin necesidad de convertir pesos. El repositorio es pequeno (8,7 GB) y contiene unicamente la cuantizacion Q4_K_M, lo que reduce las opciones de despliegue a esa unica variante.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No especificada en la ficha; el modelo base Mistral-7B-Instruct-v0.3 es un transformer decoder-only |
-| Parámetros totales | 7 248 023 552 (≈7,25 mil millones) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (el modelo base Mistral-7B-Instruct-v0.3 soporta 32 768 tokens) |
-| Tipos de cuantización | GGUF Q4_K_M (único archivo publicado) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (llama.cpp) |
-| Nombre del archivo | `mistral-7b-instruct-v0.3.Q4_K_M.gguf` |
-| Herramienta de ajuste | Unsloth |
-| Tamaño del repositorio | 4,4 GB |
-| Autor | Rohit-Katkar2003 |
-| Fecha de creación (Hugging Face) | 2026-10-06 |
-| Última actualización (Hugging Face) | 2026-10-06 |
-| Descargas / likes | 0 / 0 |
-| Compatibilidad de endpoints | `endpoints_compatible` (según etiquetas de Hugging Face) |
+| Arquitectura | Transformer decoder-only (base Mistral 7B Instruct v0.3) |
+| Parametros totales | 7.248.023.552 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; la base Mistral 7B v0.3 soporta 32.768 tokens |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (archivo `mistral-7b-instruct-v0.3.Q4_K_M.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-No se documenta la arquitectura en la ficha del repositorio. Por herencia del modelo base indicado en el nombre del archivo (`mistral-7b-instruct-v0.3`), se trataría de un transformer decoder-only con atención de tipo sliding window y RoPE, de aproximadamente 7,25 mil millones de parámetros y 32 768 tokens de contexto máximo en su versión original. El repositorio no confirma estas características para el derivado.
+La arquitectura subyacente es la de Mistral 7B Instruct v0.3: un transformer decoder-only con atencion por ventanas deslizantes (sliding window attention), RoPE y las optimizaciones habituales de la familia Mistral. El autor solo documenta que el ajuste fino y la conversion a GGUF se realizaron con Unsloth, que acelera el entrenamiento y la exportacion. El nombre del repositorio sugiere 100 pasos de entrenamiento, una cantidad muy reducida que apunta a un ajuste ligero o a una prueba de concepto mas que a un modelo especializado.
 
-El entrenamiento se describe únicamente como un fine-tuning convertido a GGUF mediante Unsloth, con un total de 100 pasos según el identificador del modelo. No se especifican el conjunto de datos, el número de tokens vistos, la técnica de ajuste (LoRA/QLoRA frente a ajuste completo), la tasa de aprendizaje ni si hubo fases de RLHF, DPO u optimización con preferencias. Tampoco se detalla si se amplió o modificó la ventana de contexto. La única innovación técnica mencionada es el reajuste del comportamiento del token BOS para asegurar la compatibilidad con el formato GGUF, y el uso de Unsloth, que el autor presenta como un entrenamiento "2x más rápido".
+No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO adicionales. Tampoco se detalla la innovacion tecnica del ajuste mas alla del uso de Unsloth. La unica nota tecnica relevante es que el comportamiento del token BOS fue ajustado para garantizar la compatibilidad con GGUF.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo se etiqueta como `conversational` y deriva de una versión instruct, por lo que está orientado a diálogo multi-turno.
-- Razonamiento y conocimiento general: capacidades heredadas del modelo base Mistral-7B-Instruct-v0.3, no evaluadas en este derivado.
-- Soporte de plantilla de chat: el uso recomendado con `llama-cli ... --jinja` implica que el repositorio incluye o espera una plantilla Jinja para formatear los turnos.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse a través de infraestructuras compatibles con la API de Hugging Face.
-- Despliegue mediante Ollama: se incluye un Modelfile en el repositorio.
-- Capacidades multimodales: no disponibles; el autor menciona `llama-mtmd-cli` como comando genérico en la plantilla de la model card, pero no se publica ningún proyector ni archivo multimodal.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (*thinking*): no disponible.
-- Capacidades multilingües: no disponibles; no se declara ningún idioma.
-- Visión o audio: no disponibles.
+- Generacion de texto y conversacion multi-turno, heredadas de Mistral 7B Instruct v0.3.
+- Razonamiento basico y respuesta a instrucciones en formato chat (soporte de plantilla Jinja mediante `--jinja`).
+- Generacion de codigo y matematicas a nivel de la base Mistral 7B, sin mejoras documentadas por el ajuste.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la model card.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: no disponibles; la base Mistral 7B tiene cobertura multilingue parcial, pero no se confirma para este ajuste.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en equipos sin GPU dedicada: con un archivo Q4_K_M de ~4,4 GB, el modelo puede ejecutarse en llama.cpp sobre CPU con 8-16 GB de RAM, lo que permite probar asistentes conversacionales en portátiles de gama media.
-- Asistentes de escritorio con privacidad de datos: al ejecutarse íntegramente en local mediante Ollama (que ya incluye el Modelfile), es adecuado para entornos donde el texto del usuario no puede salir de la máquina, como borradores legales o notas clínicas.
-- Prototipado rápido de aplicaciones de chat: sirve como modelo de relleno para validar una interfaz o un flujo de agente antes de invertir en modelos mayores, dado su bajo coste de despliegue.
-- Generación de texto auxiliar en pipelines *batch*: resúmenes, reescritura o extracción de campos sobre grandes volúmenes de documentos que se procesan de noche en una única GPU.
-- Punto de partida para experimentos de fine-tuning: al estar producido con Unsloth, es un ejemplo reproducible de cómo ajustar un Mistral 7B y exportarlo a GGUF; útil en docencia o para comparar estrategias de cuantización.
-- Investigación sobre degradación por ajuste corto: sus 100 pasos de entrenamiento lo convierten en un caso de estudio para medir cuánto se altera un modelo instruct con un ajuste mínimo y sin evaluación publicada.
-- Chatbot embebido en herramientas internas: integrable en una aplicación de escritorio o CLI mediante llama.cpp, con contexto suficiente para conversaciones de varias páginas si se mantiene el contexto del modelo base.
+- Pruebas de inferencia local con llama.cpp: el modelo se puede ejecutar directamente con `llama-cli -hf Rohit-Katkar2003/mistral-7b-100steps-gguf --jinja`, lo que permite validar rapidamente el comportamiento del ajuste en una maquina de desarrollo.
+- Despliegue con Ollama: el repositorio incluye un Modelfile que permite crear un modelo local con `ollama create` y servirlo como endpoint conversacional para prototipos.
+- Asistente conversacional de prototipo: al estar basado en Mistral 7B Instruct, puede gestionar dialogos multi-turno con contexto moderado, adecuado para demos internas y pruebas de UX.
+- Generacion de texto en entornos con recursos limitados: la cuantizacion Q4_K_M reduce el peso a unos 4,4 GB, lo que permite ejecutarlo en GPU de consumo con 8 GB de VRAM.
+- Evaluacion comparativa de ajustes finos: sirve como referencia para medir el impacto de un fine-tuning corto (100 pasos) frente a la base sin ajustar en tareas concretas.
+- Integracion en pipelines de CI para pruebas de regresion de prompts: el formato GGUF y la CLI de llama.cpp facilitan la automatizacion de pruebas de generacion en entornos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La ficha del repositorio no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica, y la búsqueda web asociada no devolvió datos técnicos utilizables.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso en disco de los pesos cuantizados: ~4,4 GB para el archivo Q4_K_M publicado.
-- VRAM estimada para inferencia con Q4_K_M: en torno a 5,5-6,5 GB, sumando los pesos y la caché KV para contextos moderados (4 000-8 000 tokens).
-- VRAM estimada en FP16: ~14,5 GB solo para los pesos (7,25 mil millones de parámetros × 2 bytes), más caché KV.
-- Caché KV: aproximadamente 131 KB por token para el modelo base de 32 capas y 8 cabezas KV; unos 0,5 GB con 4 000 tokens de contexto y hasta ~4 GB con 32 768 tokens en FP16.
-- GPU de consumo compatibles: cualquier tarjeta con 8 GB o más de VRAM puede ejecutar la cuantización Q4_K_M, por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090. En tarjetas de 6 GB el margen es muy ajustado y exige reducir el contexto.
-- GPU de centro de datos: A100 40/80 GB, H100 80 GB, L40S o A10G sobran para esta cuantización; su uso solo se justifica por concurrencia o por servir muchas peticiones en paralelo.
-- CPU y RAM: ejecutable íntegramente en CPU con llama.cpp; se recomiendan al menos 8 GB de RAM libre, y 16 GB para trabajar con contextos largos.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf Rohit-Katkar2003/mistral-7b-100steps-gguf --jinja`), Ollama (mediante el Modelfile incluido), servidores compatibles con GGUF y, dado el tag `endpoints_compatible`, infraestructuras de inferencia compatibles con Hugging Face. vLLM y TGI no soportan GGUF de forma nativa en todos sus modos, por lo que requerirían una conversión previa a safetensors.
-- Latencia y throughput: no disponibles; el autor no publica mediciones y no hay datos de la comunidad (0 descargas) que permitan estimarlas.
+- VRAM estimada para inferencia: aproximadamente 4,4 GB para el archivo Q4_K_M, mas overhead de contexto y cache KV; en la practica, entre 5 y 6 GB para contextos moderados.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en la cuantizacion Q4_K_M.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama mediante el Modelfile incluido; no se documenta soporte para vLLM ni TGI en formato GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos comparados proceden de sus fichas públicas habituales y no de la información proporcionada para este modelo; se incluyen solo como referencia de categoría.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| mistral-7b-100steps-gguf (este modelo) | 7,25 mil M | No disponible | No disponible | GGUF Q4_K_M | Sin benchmarks publicados |
-| Mistral-7B-Instruct-v0.3 (base) | 7,25 mil M | 32 768 tokens | Apache 2.0 | safetensors, GGUF | Benchmarks publicados por el autor original |
-| Llama-3.1-8B-Instruct | 8,03 mil M | 128 000 tokens | Licencia comunitaria de Llama 3.1 | safetensors, GGUF | Benchmarks publicados por Meta |
-| Qwen2.5-7B-Instruct | 7,62 mil M | 128 000 tokens (hasta 1 M con RoPE) | Apache 2.0 | safetensors, GGUF | Benchmarks publicados por Alibaba |
+| mistral-7b-100steps-gguf | 7,25 B | no disponible (base: 32.768) | no disponible | GGUF Q4_K_M | Hugging Face |
+| Mistral 7B Instruct v0.3 | 7,25 B | 32.768 | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Llama 3.1 8B Instruct | 8,03 B | 131.072 | Llama 3.1 Community License | safetensors, GGUF | Hugging Face, Meta |
+| Qwen2.5 7B Instruct | 7,62 B | 131.072 | Apache 2.0 | safetensors, GGUF | Hugging Face, Alibaba |
 
-Frente al modelo base, este derivado no aporta ninguna mejora documentada: mismo tamaño, misma arquitectura presumible y ninguna evaluación que justifique el ajuste de 100 pasos. Frente a Llama-3.1-8B-Instruct o Qwen2.5-7B-Instruct, queda en desventaja por contexto declarado, ausencia de licencia explícita y falta de validación.
+La comparativa se limita a datos estructurales, ya que no hay benchmarks publicados para este ajuste. Frente a la base Mistral 7B Instruct v0.3, la principal diferencia es el ajuste corto y la unica cuantizacion disponible; frente a Llama 3.1 8B y Qwen2.5 7B, ofrece menor contexto documentado y una licencia sin especificar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación: no hay benchmarks ni métricas de calidad, por lo que se desconoce si el ajuste de 100 pasos mejora o degrada el comportamiento del modelo base.
-- Dataset de entrenamiento desconocido: no se indica la composición, el idioma ni el origen de los datos, lo que impide evaluar sesgos o riesgo de contaminación.
-- Licencia sin declarar: la ficha no especifica licencia para este derivado. Aunque el modelo base Mistral-7B-Instruct-v0.3 se distribuye habitualmente bajo Apache 2.0, la ausencia de declaración en este repositorio genera incertidumbre jurídica para uso comercial.
-- Riesgo de alucinación: inherente a los modelos de 7B sin ajuste con preferencias documentado; no hay mecanismos de verificación ni citación de fuentes.
-- Idiomas no declarados: se desconoce el soporte real multilingüe y el rendimiento en castellano.
-- Contexto no confirmado: aunque el modelo base soporta 32 768 tokens, el repositorio no confirma que el derivado conserve esa ventana ni que la plantilla de chat la gestione correctamente.
-- Modificación del token BOS: el autor indica que se ajustó su comportamiento para compatibilidad con GGUF; esto puede alterar la tokenización respecto al modelo original y producir diferencias sutiles en las respuestas.
-- Sin validación comunitaria: cero descargas y cero likes implican que nadie ha verificado el funcionamiento del archivo publicado.
-- Uso del comando multimodal irrelevante: la model card sugiere `llama-mtmd-cli`, pero no se publica ningún componente de visión, por lo que esa indicación es una plantilla genérica y no una capacidad real.
-- Despliegue limitado por formato: al ser GGUF, no se integra directamente en servidores de alto rendimiento como vLLM o TGI sin una conversión previa.
+- La model card no especifica la licencia, lo que impide confirmar si el uso comercial esta permitido; debe verificarse antes de cualquier despliegue en produccion.
+- El ajuste de 100 pasos es muy corto y no esta documentado; el modelo puede comportarse de forma impredecible o degradar capacidades de la base.
+- No se detalla el dataset de entrenamiento, por lo que no se pueden evaluar sesgos introducidos por el ajuste.
+- Riesgo de alucinacion inherente a los modelos de 7 B, sin mitigaciones documentadas.
+- Solo se publica la cuantizacion Q4_K_M; no hay versiones en FP16, Q8_0 ni otras variantes para comparar precision.
+- No se confirman capacidades de tool calling, agentes ni multilingue.
+- El ajuste del token BOS para compatibilidad GGUF puede alterar el comportamiento respecto a la base si se usa fuera de llama.cpp u Ollama.
+- Repositorio con muy pocas descargas (32) y sin likes, lo que indica ausencia de validacion comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Rohit-Katkar2003/mistral-7b-100steps-gguf
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- llama.cpp (repositorio): https://github.com/ggml-org/llama.cpp
+- Unsloth (libreria de ajuste y conversion): https://github.com/unslothai/unsloth
+- Mistral 7B Instruct v0.3 (modelo base): https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
+- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
 - Ollama: https://ollama.com
-- Resultados de búsqueda web: no relevantes para el modelo (devolvieron páginas sobre temáticas y fundas de teléfono de Genshin Impact, sin relación técnica alguna).

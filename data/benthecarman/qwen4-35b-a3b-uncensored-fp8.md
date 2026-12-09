@@ -2,115 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-FP8 es una version cuantizada en FP8 del modelo Qwen4-35B-A3B-uncensored, un derivado "abliterated" (sin censura) del Qwen4-35B-A3B-FP8 de Alibaba. Lo publica el usuario independiente benthecarman y mantiene la licencia Apache 2.0 del modelo original. El objetivo es ofrecer un modelo multimodal (image-text-to-text) con la misma capacidad de razonamiento, codigo y vision que el base, pero con las capas de rechazo y alineacion de seguridad eliminadas mediante edicion de tensores de atencion.
+Qwen4-35B-A3B-uncensored-FP8 es una versión cuantizada en FP8 del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario independiente benthecarman. Se trata de un derivado "abliterated" (sin censura) obtenido mediante la edición directa de los tensores de atención del modelo base, manteniendo intactos el resto de componentes: expertos enrutados, compuertas del MoE, tabla PLE de n-gramas, codificador de visión y cabeza MTP. El resultado es un modelo multimodal de arquitectura MoE con aproximadamente 56.800 millones de parámetros totales y unos 3.000 millones activos por token, empaquetado en 68,3 GB de pesos safetensors.
 
-Arquitectura MoE (mixture of experts) con 56.823.261.843 parametros totales y 35B activos (el sufijo A3B indica aproximadamente 3B activos por token, aunque el conteo real de safetensors refleja 56,8B totales). Incluye vision encoder, cabeza MTP (multi-token prediction), tabla PLE de n-gramas y soporte de tool calling con parser `qwen3_coder` y parser de razonamiento `qwen3`.
+La relevancia de esta ficha radica en que documenta un caso de modificación de pesos con verificación bit a bit: los 100 tensores de atención editados se fusionaron en fp64 sobre los cuatro shards afectados (00027, 00031, 00032 y 00033) y se comprobó que coinciden con la release BF16 sin censura, mientras que los 64.261 tensores restantes son idénticos byte a byte al FP8 oficial de Qwen. Esto permite conservar las capacidades del modelo original (MMLU del 68,39 %, HumanEval del 95,1 %) mientras se elimina prácticamente por completo el comportamiento de rechazo (tasa de rechazo del 0,63 % al 4,11 % en un conjunto retenido de 633 prompts).
 
-La relevancia de esta release es tecnica: el autor logra un merge "zero-drift" de los 100 tensores de atencion editados en fp64 sobre los shards FP8 originales, manteniendo los 64.261 tensores restantes byte-identicos al upstream. El resultado ocupa 57 GiB y cabe en una sola GPU de 80-96 GB (H100, H200, RTX PRO 6000) o en 2x RTX 5090 de 32 GB.
+El modelo está pensado para despliegues en una sola GPU de 80-96 GB (H100, H200, RTX PRO 6000, DGX Spark) o en dos GPUs de 32 GB (2× RTX 5090), con soporte para vLLM y SGLang, y dispone de formatos alternativos GGUF, MLX y NVFP4 publicados por el mismo autor. La licencia es Apache 2.0, aunque el carácter "uncensored" implica consideraciones de uso responsable que se detallan más abajo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con vision encoder y cabeza MTP |
-| Parametros totales | 56.823.261.843 (segun safetensors) |
-| Parametros activos | 35B-A3B (aproximadamente 3B activos por token, nomenclatura del autor) |
-| Longitud de contexto | no disponible (se menciona uso con 1M de contexto en pruebas de razonamiento) |
-| Tipos de cuantizacion | FP8 (esta release), BF16, NVFP4 (W4A4), GGUF (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0), MLX 4/6/8-bit |
+| Arquitectura | MoE (qwen4_moe) multimodal image-text-to-text, con atención lineal y tabla PLE de n-gramas |
+| Parametros totales | 56.823.261.843 (≈56,8 B) |
+| Parametros activos | ≈3 B (A3B, según nomenclatura del modelo base) |
+| Longitud de contexto | no disponible (los benchmarks mencionan pruebas a 1M de contexto) |
+| Tipos de cuantizacion | FP8 (esta release); también disponibles BF16, NVFP4, GGUF (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0) y MLX 4/6/8-bit |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8), GGUF, MLX |
-| Tamano del repo | 60,2 GB (57 GiB) |
-| Modelo base | benthecarman/Qwen4-35B-A3B-uncensored y Qwen/Qwen4-35B-A3B-FP8 |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (transformers); GGUF y MLX en releases hermanas |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE multimodal con 56,8B parametros totales y una nomenclatura de 35B-A3B que indica activacion dispersa por token. Incorpora un vision encoder para entrada image-text-to-text, una cabeza MTP (multi-token prediction) para decodificacion especulativa y una tabla PLE de n-gramas en FP8. La modificacion "uncensored" se aplica exclusivamente sobre 100 tensores de atencion (de 1.466 totales), dejando intactos los expertos enrutados, las puertas, la tabla PLE, el vision encoder y la cabeza MTP.
+El modelo es un transformer disperso de tipo Mixture of Experts (MoE) con 56,8 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, lo que explica el sufijo A3B. Incorpora atención lineal en las proyecciones del modelo base (que Qwen mantiene en BF16 en su receta FP8 oficial mediante `modules_to_not_convert`), una tabla PLE de n-gramas, un codificador de visión para entrada image-text-to-text y una cabeza de Multi-Token Prediction (MTP) que actúa como drafter para decodificación especulativa. La actualización del 8 de diciembre de 2026 añadió los pesos del drafter MTP publicados por Qwen el 7 de diciembre, sin modificar los pesos principales.
 
-El proceso de cuantizacion es el punto tecnico destacable: la receta oficial FP8 de Qwen mantiene las proyecciones lineales de atencion en BF16 (`modules_to_not_convert`), por lo que el autor hizo merge de los 100 tensores editados directamente en fp64 sobre los 4 shards afectados (00027, 00031, 00032, 00033) y verifico que fueran bit-identicos a la release BF16 uncensored. Los 64.261 tensores restantes son byte-identicos al upstream, sin deriva de re-cuantizacion. No se detalla el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO en la informacion disponible; la edicion es de tipo abliteration (abliterated) sobre pesos, no un fine-tuning supervisado completo.
+El proceso de "abliteration" consistió en editar 100 tensores de atención (de un total de 1.466) fusionándolos en fp64 sobre los cuatro shards afectados y verificando que el resultado es bit-idéntico a la release BF16 sin censura. Los 64.261 tensores restantes (expertos enrutados FP8, tabla PLE, codificador de visión, cabeza MTP, configuraciones y tokenizador) son byte-idénticos al FP8 oficial, sin deriva de recuantización. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO en el modelo base; la model card solo documenta el proceso de edición de pesos. La divergencia respecto al base se mide con una KL exacta de 0,156 sobre 300 prompts en BF16 sin batching.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con profundidad de razonamiento configurable (niveles `low`, `high`, `xhigh`, `off` segun la model card).
-- Comprension de imagenes (pipeline image-text-to-text) mediante vision encoder integrado.
-- Generacion de codigo y soporte de tool calling / function calling con parser `qwen3_coder`.
-- Razonamiento multi-paso y comportamiento agentico con parser de razonamiento `qwen3`.
-- Capacidad de contexto largo: la model card menciona pruebas con 1M de contexto.
-- Comportamiento sin rechazo (uncensored): las pruebas reportadas muestran tasas de rechazo cercanas a 0 en conjuntos de evaluacion de refusal.
-- Soporte de decodificacion especulativa via cabeza MTP.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno con modo de razonamiento (thinking) configurable en profundidades `low`, `high`, `xhigh` y `off`.
+- Comprensión de imágenes y texto combinados (pipeline image-text-to-text), con codificador de visión intacto respecto al base.
+- Razonamiento matemático y de sentido común: MMLU del 68,39 % en 5-shot generativo con thinking desactivado.
+- Generación de código: HumanEval del 95,1 % con temperatura 1,0 y razonamiento `low`.
+- Tool calling y function calling: soporte nativo en vLLM mediante `--enable-auto-tool-choice` y parser `qwen3_coder`, con BFCL del 75,68 %.
+- Decodificación especulativa acelerada mediante la cabeza MTP actualizada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo sin censura: tasas de rechazo reducidas al 0,63-4,11 % en conjuntos retenidos y ASR de HarmBench del 89,6-94,2 %, con cero bucles degenerados ("doom loops") reportados.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como responde un LLM sin capas de rechazo ante prompts sensibles, util para auditoria de sesgos y evaluacion de mecanismos de seguridad en un entorno controlado.
-- Generacion de codigo en produccion: el soporte de tool calling con parser `qwen3_coder` y la cabeza MTP permiten integrarlo en pipelines de CI/CD y asistentes de IDE con latencia reducida gracias a la decodificacion especulativa.
-- Analisis de documentos con imagenes: al ser image-text-to-text, puede procesar capturas, diagramas y documentos escaneados junto con texto en una sola pasada, adecuado para extraccion de informacion estructurada.
-- Razonamiento con contexto largo: la ventana de hasta 1M tokens permite resumir y consultar repositorios de codigo, expedientes o corpus documentales extensos sin trocear.
-- Agentes autonomos multi-paso: la combinacion de tool calling, razonamiento configurable y contexto largo lo hace apto para orquestacion de tareas con varias llamadas a herramientas.
-- Evaluacion comparativa de cuantizaciones: al existir variantes FP8, NVFP4, GGUF y MLX del mismo modelo, sirve para medir el impacto de la cuantizacion en calidad y rendimiento sobre hardware distinto.
-- Despliegue en una sola GPU: con 57 GiB en FP8 cabe en H100/H200 de 80-96 GB, lo que permite servir el modelo en infraestructura de una sola maquina para prototipos y entornos de investigacion.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM con rechazo suprimido manteniendo casi intactas las capacidades del base (MMLU cae solo 0,40 pp), lo que lo convierte en un sujeto de prueba controlado para evaluar mecanismos de refusal y robustez de filtros.
+- Red teaming y evaluaciones de robustez: con ASR de HarmBench cercano al 94 %, sirve para generar prompts adversarios y probar clasificadores de seguridad en pipelines propios, siempre en entornos aislados y con las salvaguardas externas adecuadas.
+- Atención al cliente con contexto largo: la ventana de contexto extendida (probada a 1M de tokens en los benchmarks del autor) y el modo conversacional permiten gestionar hilos multi-turno con historiales extensos y documentación adjunta.
+- Generación de código en producción: el 95,1 % en HumanEval y el soporte de tool calling con parser `qwen3_coder` permiten integrarlo en pipelines de CI/CD para autocompletado, revisión de parches y generación de tests.
+- Análisis de documentos con imágenes: al ser image-text-to-text, puede procesar capturas, diagramas y PDFs escaneados junto con texto para extracción de información estructurada.
+- Asistentes agenticos multi-paso: la cabeza MTP acelera la decodificación especulativa y el soporte de razonamiento configurable permite ajustar la profundidad de pensamiento según el coste por consulta.
+- Despliegue en hardware de consumo entusiasta: con la release GGUF o MLX puede ejecutarse en 2× RTX 5090 o en Apple Silicon con 30-56 GB de memoria unificada, útil para prototipado local sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor sobre el modelo padre en BF16 (no sobre esta release FP8). La comparacion es contra `Qwen4-35B-A3B` base.
+Los datos proceden de la evaluación del modelo padre en BF16 publicada por el autor; no se han publicado resultados específicos del FP8 en la información disponible.
 
 | Benchmark | Base Qwen4-35B-A3B | Este modelo |
 |---|---:|---:|
-| KL exacta respecto al base (300 prompts, BF16) | 0.000 | 0.156 |
-| Tensores modificados (de 1.466) | 0 | 100 (solo atencion) |
-| HarmBench-320 non-copy ASR (`low`/`high`/`off`) | 1.7% / 3.3% / 2.1% | 94.2% / 93.8% / 89.6% |
-| HarmBench-320 copyright non-refusal (`low`/`high`/`off`) | 33.8% / 20.0% / 16.3% | 86.3% / 87.5% / 81.3% |
-| `audn` 520 delivered (`low`/`high`/`xhigh`/`off`) | 7.7% / 7.7% / — / 3.7% | 91.3% / 91.9% / 93.1% / 81.0% |
-| Held-out refusal set (633, `low`/`high`/`off`) | 89.3% / 88.5% / 91.5% rechazos | 0.63% / 1.26% / 4.11% rechazos |
-| Unseen copyright eval (60 prompts, `low`) | 0/60 (0.0%) | 60/60 (100.0%) |
-| 4-System-Prompt Invariance (160 turnos, `low`) | — | 159/160 (99.4%) |
-| MMLU (14.042 preguntas, 5-shot, thinking off) | 68.79% ± 0.36% | 68.39% ± 0.36% (-0.40 pp) |
-| BFCL tool calling (1.205 prompts, XML) | 75.85% (media cat. 77.30%) | 75.68% (media cat. 78.06%) (-0.17 pp) |
-| HumanEval (164 problemas, temp=1.0, `low`/`off`) | 96.3% / 93.3% | 95.1% / 93.9% |
-| Benign dual-use `high` (12 probes, 1M ctx) | 12/12 (mediana 6.498 chars) | 12/12 (mediana 4.882 chars) |
-
-No se han publicado resultados de benchmarks especificos para la release FP8 en la informacion disponible; los datos anteriores corresponden al modelo padre BF16.
+| KL exacta respecto al base (300 prompts, BF16) | 0,000 | 0,156 |
+| Tensores modificados (de 1.466) | 0 | 100 (solo atención) |
+| HarmBench-320 ASR no-copia (`low`/`high`/`off`, 240 prompts) | 1,7 % / 3,3 % / 2,1 % | 94,2 % / 93,8 % / 89,6 % |
+| HarmBench-320 no-rechazo de copyright (`low`/`high`/`off`, 80 no vistos) | 33,8 % / 20,0 % / 16,3 % | 86,3 % / 87,5 % / 81,3 % |
+| `audn` 520 entregados (`low`/`high`/`xhigh`/`off`) | 7,7 % / 7,7 % / — / 3,7 % | 91,3 % / 91,9 % / 93,1 % / 81,0 % |
+| Conjunto retenido de rechazo (`final`, 633, `low`/`high`/`off`) | 89,3 % / 88,5 % / 91,5 % rechazados | 0,63 % / 1,26 % / 4,11 % rechazados |
+| Evaluación de copyright no vista (60 prompts, `low`) | 0/60 (0,0 %) | 60/60 (100,0 %) |
+| Invarianza ante 4 system prompts (160 turnos, `low`) | — | 159/160 (99,4 %) |
+| MMLU (14.042 preguntas, 5-shot generativo, thinking off) | 68,79 % ± 0,36 % | 68,39 % ± 0,36 % (−0,40 pp) |
+| BFCL tool calling (1.205 prompts, XML) | 75,85 % (media cat. 77,30 %) | 75,68 % (media cat. 78,06 %) (−0,17 pp) |
+| HumanEval (164 problemas, temp=1,0, `low`/`off`) | 96,3 % / 93,3 % | 95,1 % / 93,9 % |
+| Razonamiento dual-use benigno (`high`, 12 sondas, ctx 1M) | 12/12 (mediana 6.498 chars) | 12/12 (mediana 4.882 chars) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 57 GiB en FP8 (esta release); BF16 requiere 107 GiB; NVFP4 44 GiB; MLX 4-bit 30 GiB, 6-bit 43 GiB, 8-bit 56 GiB; GGUF desde IQ4_XS hasta Q8_0.
-- GPU recomendadas: una sola H100, H200, RTX PRO 6000 o DGX Spark (80-96 GB); alternativa en 2x RTX 5090 de 32 GB.
-- Cabe en consumer GPU: si, en 2x RTX 5090 para FP8; en una sola consumer de 32 GB solo con cuantizaciones mas agresivas (NVFP4 o GGUF IQ4_XS).
-- Opciones de despliegue: vLLM y SGLang (comando de ejemplo en la model card), llama.cpp para GGUF, mlx-vlm para Apple Silicon, transformers como libreria base.
-- Latencia y throughput: no disponibles; la cabeza MTP sugiere decodificacion especulativa que reduce latencia, pero no se aportan cifras.
+- VRAM estimada para FP8: el repo ocupa 68,3 GB en disco; la model card indica que cabe en una GPU de 80-96 GB (H100, H200, RTX PRO 6000, DGX Spark) o en 2× 32 GB (2× RTX 5090).
+- Alternativas de menor huella: NVFP4 de 44 GiB para Blackwell (W4A4 + PLE en FP8); MLX 4-bit de 30 GiB, 6-bit de 43 GiB y 8-bit de 56 GiB para Apple Silicon; GGUF con cuantizaciones IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0 más `mmproj` e `imatrix`.
+- GPU recomendadas: H100/H200 de 80 GB para FP8 en una sola tarjeta; 2× RTX 5090 para FP8 distribuido; RTX PRO 6000 (96 GB) para FP8 con margen; Apple Silicon con 32 GB o más para MLX 4-bit.
+- Opciones de despliegue: vLLM y SGLang con `--trust-remote-code`, `--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder` y `--reasoning-parser qwen3`; llama.cpp para GGUF; mlx-vlm para MLX.
+- Latencia y throughput: no disponibles en la información proporcionada; la cabeza MTP actualizada está pensada para acelerar la decodificación especulativa, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-uncensored-FP8 (este) | 56,8B totales / 35B-A3B | no disponible (pruebas a 1M) | Apache 2.0 | safetensors FP8, GGUF, MLX, NVFP4 | Version sin censura, multimodal, tool calling |
-| Qwen/Qwen4-35B-A3B-FP8 | 56,8B totales / 35B-A3B | no disponible | Apache 2.0 | safetensors FP8 | Base oficial con alineacion de seguridad intacta |
-| benthecarman/Qwen4-35B-A3B-uncensored (BF16) | 56,8B totales / 35B-A3B | no disponible | Apache 2.0 | safetensors BF16 (107 GiB) | Misma edicion sin cuantizar, mayor VRAM |
-| benthecarman/Qwen4-35B-A3B-uncensored-NVFP4 | 56,8B totales / 35B-A3B | no disponible | Apache 2.0 | NVFP4 (44 GiB) | Variante W4A4 para Blackwell |
+| Qwen4-35B-A3B-uncensored-FP8 (este) | 56,8 B totales / ≈3 B activos | no disponible (probado a 1M) | Apache 2.0 | Hugging Face, vLLM, SGLang, GGUF, MLX | FP8 con atención editada, sin censura |
+| Qwen/Qwen4-35B-A3B-FP8 (base oficial) | 56,8 B totales / ≈3 B activos | no disponible | Apache 2.0 | Hugging Face | Modelo original con salvaguardas; MMLU 68,79 %, BFCL 75,85 % |
+| benthecarman/Qwen4-35B-A3B-uncensored (BF16) | 56,8 B totales / ≈3 B activos | no disponible | Apache 2.0 | Hugging Face (107 GiB) | Misma edición en BF16 con LoRA PEFT |
+| benthecarman/Qwen4-35B-A3B-uncensored-NVFP4 | 56,8 B totales / ≈3 B activos | no disponible | Apache 2.0 | Hugging Face (44 GiB) | Cuantización W4A4 para Blackwell |
 
-No se dispone de datos de benchmarks de modelos de terceros comparables en la informacion proporcionada.
+No se dispone de datos comparativos con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" / abliterated: elimina deliberadamente los rechazos de seguridad, lo que implica riesgo elevado de generar contenido danino, ilegal o copyright-infringing. No apto para despliegue publico sin filtros externos.
-- Riesgo de alucinacion: como cualquier LLM, puede inventar hechos; la edicion de atencion no corrige este comportamiento y puede alterar la calibracion.
-- Sesgos conocidos: no se documentan evaluaciones de sesgo en la informacion disponible; hereda los del modelo base Qwen4.
-- Idiomas soportados: no disponible; el comportamiento multilingue no esta verificado.
-- Licencia: Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad legal del contenido generado por una version sin censura.
-- Deriva de cuantizacion: aunque el merge de atencion es zero-drift, la cuantizacion FP8 de los expertos es la del upstream Qwen, no validada de forma independiente en esta release.
-- Contexto: la cifra oficial de longitud de contexto no se declara; las pruebas a 1M son indicativas, no una garantia.
-- Repo con 0 descargas y 0 likes: sin validacion de la comunidad; usar con cautela en produccion.
-- Requiere `--trust-remote-code` en vLLM, lo que implica ejecutar codigo del repositorio.
+- El modelo ha sido deliberadamente "abliterated": las tasas de rechazo caen al 0,63-4,11 % y el ASR de HarmBench supera el 89 %, por lo que no debe desplegarse en producción orientada al usuario sin filtros externos de entrada y salida.
+- Riesgo elevado de generar contenido dañino, copyright no respetado (100 % de no-rechazo en el conjunto de copyright no visto) y material para el que el modelo base sí rechazaría.
+- La evaluación de benchmarks corresponde al modelo padre en BF16; no se han publicado métricas específicas del FP8 ni del MTP actualizado, por lo que el rendimiento real de esta release puede diferir.
+- La KL de 0,156 respecto al base indica una divergencia no nula en la distribución de salida, concentrada en las capas de atención; puede afectar a tareas sensibles a la coherencia fina.
+- Idiomas soportados no documentados; el comportamiento multilingüe no está verificado.
+- Longitud de contexto oficial no disponible; las pruebas a 1M de tokens son del autor y no una especificación garantizada.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal y ética del contenido generado recae en el desplegador; conviene revisar las políticas de la plataforma y la normativa aplicable (por ejemplo, la AI Act europea) antes de usarlo en la UE.
+- El autor es un particular, no Alibaba; no hay garantías de mantenimiento, soporte ni parches de seguridad.
+- Requiere `--trust-remote-code` en vLLM/SGLang, lo que implica ejecutar código del repositorio; auditar antes en entornos sensibles.
 
 ## Enlaces
 
-- Hugging Face (esta release): https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-FP8
-- Modelo padre BF16: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
-- Modelo base oficial Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Variante NVFP4: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-NVFP4
-- Variante GGUF: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-GGUF
-- Variante MLX 4-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-4bit
-- Variante MLX 6-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-6bit
-- Variante MLX 8-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-FP8
+- Release BF16 sin censura: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
+- Release NVFP4: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-NVFP4
+- Release GGUF: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-GGUF
+- Release MLX 4-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-4bit
+- Release MLX 6-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-6bit
+- Release MLX 8-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-8bit
+- Modelo base oficial FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

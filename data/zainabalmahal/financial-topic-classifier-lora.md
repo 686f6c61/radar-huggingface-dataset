@@ -2,73 +2,117 @@
 
 ## Resumen
 
-El modelo `ZainabAlmahal/financial-topic-classifier-lora` es un adaptador LoRA (Low-Rank Adaptation) diseñado para la clasificación de temas en textos financieros. Lo desarrolla ZainabAlmahal y se publica bajo licencia Apache 2.0. El adaptador está pensado para ser combinado con un modelo base preentrenado, probablemente un transformer de tipo decoder, aunque la información disponible no especifica cuál. Su propósito es ajustar de forma eficiente un modelo grande para la tarea concreta de identificar tópicos en dominios financieros, reduciendo el coste computacional frente a un fine-tuning completo.
+El financial-topic-classifier-lora es un adaptador LoRA sobre el modelo base Qwen2.5-0.5B, desarrollado por ZainabAlmahal, que resuelve una tarea concreta de clasificación de texto: asignar textos financieros cortos en inglés (tuits) a una de 20 categorías temáticas predefinidas, desde resultados empresariales y fusiones hasta política monetaria o movimientos bursátiles. No es un modelo generativo de propósito general, sino un clasificador de una sola etiqueta construido sobre un transformer decoder de 0.5 mil millones de parámetros reconvertido en cabecera de clasificación de secuencias.
 
-La relevancia de este modelo radica en la tendencia actual de usar adaptadores LoRA para especializar LLMs en tareas verticales sin necesidad de reentrenar todos los parámetros. Sin embargo, la ficha pública es extremadamente escueta: no se indican parámetros, arquitectura base, contexto, ni resultados de benchmarks. El repositorio tiene un tamaño de 0.0 GB, lo que sugiere que el adaptador es muy ligero, pero no se puede confirmar su contenido real. A fecha de creación (agosto de 2026), no registra descargas ni valoraciones, por lo que su adopción es nula o muy reciente.
+La relevancia práctica del modelo reside en su relación entre rendimiento y coste: entrena solo 1.099.264 parámetros (el 0,22 % del modelo base) y alcanza una precisión del 91,11 % y un macro F1 de 0,8996 sobre el split de validación oficial del dataset, superando en más de seis puntos a una línea base clásica de TF-IDF con regresión logística (84,99 % de precisión). El entrenamiento completo cabe en dos GPU Tesla T4 en 26 minutos con un pico de 6,0 GB de memoria, lo que lo hace accesible para equipos con hardware modesto.
+
+El modelo está pensado para flujos de enriquecimiento de noticias financieras y monitorización de redes sociales, no para conversación ni razonamiento abierto. Su contexto útil es corto (96 tokens con truncado) y su dominio está acotado al inglés financiero. La licencia Apache 2.0 y el formato PEFT/safetensors facilitan su integración en producción, siempre que se respete la temperatura de calibración T = 1,6 documentada por el autor para obtener probabilidades fiables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (modelo base no especificado) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder (Qwen2.5-0.5B) con adaptador LoRA en proyecciones de atención y cabecera lineal de clasificación sobre el último token |
+| Parametros totales | 0,5 mil millones en el modelo base; 1.099.264 parámetros entrenables en el adaptador (0,22 %) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 96 tokens con truncado (longitud de entrenamiento); el modelo base Qwen2.5-0.5B soporta contextos mucho mayores, pero el adaptador no fue entrenado para ellos |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantización estándar de transformers, pero no se documenta) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (según tags) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura subyacente. Por el nombre y la técnica LoRA, se deduce que se trata de un adaptador de bajo rango que se añade a un modelo transformer preentrenado, probablemente un LLM de tipo decoder (como LLaMA, Mistral o similar). LoRA congela los pesos originales e introduce matrices de baja dimensión en las capas de atención, lo que permite fine-tuning con un número reducido de parámetros entrenables. No se especifican los datos de entrenamiento, el número de tokens, ni si se usó RLHF o DPO. Tampoco se mencionan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. El único dato concreto es que el adaptador está disponible en formato safetensors y que el repositorio apunta a otro adaptador con el mismo nombre en una cuenta distinta (`ZainabHM278/financial-topic-classifier-lora`), lo que sugiere que podría ser una copia o una versión alternativa.
+El adaptador se aplica sobre Qwen2.5-0.5B, un transformer decoder de 0,5 mil millones de parámetros. La configuración LoRA usa r=8, alpha=16, dropout=0,05 y módulos objetivo k_proj, o_proj, q_proj y v_proj; la cabecera de clasificación lineal (20 clases) se entrena por completo. La clasificación se realiza sobre el último token de la secuencia, con longitud máxima de 96 tokens y padding dinámico.
+
+El entrenamiento emplea el dataset zeroshot/twitter-financial-news-topic (licencia MIT), dividiendo el split original de train en 90/10 estratificado por etiqueta (semilla 42): 15.291 ejemplos de entrenamiento y 1.699 de desarrollo. Se realizaron 3 épocas con AdamW, learning rate 0,0002, schedule lineal con 71 pasos de warmup, batch efectivo de 32 (16 por dispositivo en 2 GPU) y precisión mixta fp16. El mejor checkpoint se eligió por macro F1 en dev (época 3). El ratio entre la clase mayoritaria y la minoritaria en train es de 81x, un desbalance considerable. Además, se ajustó una temperatura de calibración T = 1,6 sobre dev mediante temperature scaling, que reduce el error de calibración esperado (ECE) en test de 0,043 a 0,011 sin alterar ninguna predicción.
 
 ## Capacidades
 
-- Clasificación de temas en textos financieros: el adaptador está diseñado para identificar tópicos dentro de documentos o noticias del ámbito financiero.
-- Fine-tuning eficiente: al ser LoRA, permite adaptar un modelo base sin necesidad de reentrenar todos los parámetros, reduciendo requisitos de memoria y tiempo.
-- Integración con modelos base: se puede combinar con un LLM preentrenado para obtener capacidades de clasificación específicas del dominio.
-- No se dispone de información sobre otras capacidades como generación de texto, razonamiento, código, matemáticas, visión, tool calling o agentes. Estas dependen del modelo base que se utilice, que no está especificado.
+- Clasificación de texto financiero corto en inglés en 20 categorías temáticas: Analyst Update, Fed | Central Banks, Company | Product News, Treasuries | Corporate Debt, Dividend, Earnings, Energy | Oil, Financials, Currencies, General News | Opinion, Gold | Metals | Materials, IPO, Legal | Regulation, M&A | Investments, Macro, Markets, Politics, Personnel Change, Stock Commentary y Stock Movement.
+- Salida de una única etiqueta por texto, con probabilidades calibradas si se divide el logit entre T = 1,6 antes del softmax.
+- Entrada limitada a textos cortos (tuits); no está diseñado para documentos largos ni para generación de texto.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- Capacidad multilingüe: únicamente inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Clasificación de noticias financieras: el adaptador puede aplicarse sobre un LLM para categorizar artículos de prensa económica en temas como mercados, banca, impuestos o inversión, facilitando la agregación de contenidos en portales financieros.
-- Análisis de informes corporativos: permite etiquetar automáticamente secciones de informes anuales o trimestrales (por ejemplo, riesgo, gobernanza, resultados) para su posterior procesamiento o búsqueda.
-- Filtrado de documentos en gestores documentales: en una empresa de servicios financieros, se puede usar para clasificar correos, contratos o comunicaciones internas según su temática, mejorando la organización y el acceso a la información.
-- Monitorización de redes sociales: el adaptador puede ayudar a detectar temas relevantes en publicaciones de Twitter o foros sobre finanzas, útil para análisis de sentimiento o detección de tendencias.
-- Automatización de informes regulatorios: clasificar automáticamente las consultas o quejas de clientes en categorías predefinidas (reclamaciones, información, productos) para agilizar la respuesta.
-- Enriquecimiento de bases de datos de investigación: en entornos académicos o de análisis de mercado, se puede usar para etiquetar grandes volúmenes de texto financiero y crear datasets estructurados para estudios posteriores.
+- Enriquecimiento de feeds de noticias financieras: clasificar automáticamente titulares y tuits entrantes en las 20 categorías para etiquetar, agrupar y enrutar contenidos hacia secciones temáticas o alertas específicas, aprovechando la precisión del 91 % sobre textos cortos.
+- Monitorización de redes sociales para mesas de trading: detectar en tiempo real mensajes sobre movimientos bursátiles, resultados o política de bancos centrales y priorizar la revisión humana según la categoría asignada.
+- Filtrado previo en pipelines de análisis de sentimiento: usar la etiqueta temática como variable de segmentación antes de aplicar modelos de sentimiento específicos por categoría (por ejemplo, Earnings frente a Macro).
+- Construcción de datasets etiquetados: aplicar el clasificador a grandes volúmenes de tuits financieros no etiquetados para generar conjuntos de entrenamiento o de evaluación con bajo coste computacional, dado que la inferencia cabe en una GPU de consumo.
+- Alertas de cumplimiento normativo: identificar textos clasificados como Legal | Regulation o M&A | Investments para revisión por parte de equipos de compliance, con la advertencia de que las categorías solapadas requieren validación humana.
+- Investigación académica en finanzas y NLP: reproducir o comparar líneas base de clasificación temática financiera con un adaptador de 1,1 millones de parámetros entrenable en menos de media hora en dos T4.
+- Indexación y búsqueda temática: asignar la etiqueta a cada documento de un archivo histórico para habilitar filtros por tema en motores de búsqueda internos o dashboards.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni ninguna otra métrica de evaluación. Tampoco se comparan con modelos similares. El autor no proporciona ninguna evidencia de rendimiento en la tarea de clasificación de temas financieros.
+Evaluación sobre el split de validación oficial del dataset (4.117 tuits), con margen aproximado del 95 % de ±0,9 puntos en precisión. Los resultados provienen de la model card.
+
+| Modelo | Accuracy | Macro F1 | Weighted F1 |
+|---|---|---|---|
+| Clase mayoritaria | 0,2069 | 0,0171 | 0,0710 |
+| TF-IDF + LogReg (C=16, class_weight=balanced) | 0,8499 | 0,8284 | 0,8502 |
+| Qwen2.5-0.5B + LoRA | 0,9111 | 0,8996 | 0,9110 |
+
+Sobre los 3.439 tuits de test cuyo texto no aparece en el conjunto de entrenamiento: accuracy 0,9023 y macro F1 0,8842.
+
+Evolución durante el entrenamiento:
+
+| Época | Train loss | Dev loss | Dev accuracy | Dev macro F1 |
+|---|---|---|---|---|
+| 1 | 2,5867 | 0,6289 | 0,8946 | 0,8599 |
+| 2 | 0,5215 | 0,5595 | 0,9123 | 0,8758 |
+| 3 | 0,2281 | 0,5911 | 0,9264 | 0,9005 |
+
+Pares de clases más confundidos en test:
+
+| Clase A | Clase B | A predicha como B | B predicha como A | Total |
+|---|---|---|---|---|
+| Company \| Product News | Stock Commentary | 14 | 14 | 28 |
+| General News \| Opinion | Macro | 14 | 12 | 26 |
+| Company \| Product News | General News \| Opinion | 9 | 10 | 19 |
+| General News \| Opinion | Politics | 5 | 11 | 16 |
+| Fed \| Central Banks | Macro | 10 | 5 | 15 |
+| Company \| Product News | M&A \| Investments | 6 | 9 | 15 |
+| Energy \| Oil | Macro | 6 | 7 | 13 |
+| General News \| Opinion | Legal \| Regulation | 4 | 7 | 11 |
 
 ## Requisitos de hardware
 
-- Al ser un adaptador LoRA, los requisitos de hardware dependen del modelo base al que se acople. Si se usa un LLM de 7B parámetros, se necesitaría al menos 8-16 GB de VRAM en cuantización de 4 bits, o 16-24 GB en precisión completa.
-- Para un modelo base de 13B, se requeriría 16-24 GB de VRAM en cuantización, o 24-40 GB en FP16.
-- El adaptador en sí es muy ligero (tamaño de repo 0.0 GB), por lo que el coste adicional de memoria es despreciable.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para modelos de hasta 13B en cuantización; A100 (40/80 GB) para modelos mayores o sin cuantizar.
-- Opciones de despliegue: se puede cargar con bibliotecas como PEFT (Hugging Face) sobre un modelo base, y servir con vLLM, TGI o llama.cpp si se fusiona el adaptador con los pesos base.
-- Latencia y throughput: no disponibles, dependen del modelo base y del hardware.
+- VRAM estimada para inferencia: el entrenamiento usó un pico de 6,0 GB en fp16 sobre Tesla T4; la inferencia con el adaptador fusionado en fp16 debería situarse en el rango de 1 a 2 GB, aunque el autor no publica una cifra específica.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; Tesla T4, RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas.
+- Cabe en GPU de consumo: sí, en modelos como RTX 3060, RTX 4060 o superiores.
+- Opciones de despliegue: transformers con PEFT (merge_and_unload), vLLM (si se exporta como modelo de clasificación de secuencias), TGI y ONNX Runtime; llama.cpp y Ollama no están documentados para esta tarea de clasificación.
+- Latencia y throughput: no disponibles. El entrenamiento completo requirió 26 minutos en 2 T4, lo que da una idea del reducido coste computacional del adaptador.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables específicos. Existen otros adaptadores LoRA para clasificación de texto financiero, como los mencionados en la búsqueda web (por ejemplo, adaptadores sobre ChatGLM3-6B o DeepSeek para sentimiento financiero), pero no hay datos públicos de este modelo concreto para establecer una comparación. Se puede indicar que la comparativa no está disponible.
+| Modelo | Parámetros | Contexto | Accuracy (mismo dataset) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen2.5-0.5B + LoRA (este modelo) | 0,5 B base, 1,1 M entrenables | 96 tokens | 0,9111 | Apache 2.0 | Hugging Face |
+| TF-IDF + LogReg (línea base del autor) | No aplica | No aplica | 0,8499 | No aplica | Implementación propia |
+| Clase mayoritaria (referencia) | No aplica | No aplica | 0,2069 | No aplica | No aplica |
+
+No se dispone de comparaciones con otros clasificadores financieros publicados sobre el mismo dataset en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay información sobre sesgos conocidos, pero al ser un adaptador entrenado sobre datos financieros, podría heredar sesgos presentes en los datos de entrenamiento (por ejemplo, sobrerrepresentación de ciertos sectores o regiones).
-- Riesgo de alucinación: al ser un clasificador, el riesgo de alucinación es menor que en generación, pero depende del modelo base. Si el modelo base no es robusto, podría producir etiquetas incorrectas.
-- Limitaciones de contexto: al no especificarse la longitud de contexto, se desconoce si puede manejar documentos largos. Probablemente hereda el límite del modelo base.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero hay que verificar la licencia del modelo base que se utilice, ya que algunos modelos base tienen restricciones adicionales.
-- Caveat importante: el repositorio tiene 0 descargas y 0 likes, y el tamaño del repo es 0.0 GB, lo que sugiere que podría estar vacío o ser un placeholder. Se recomienda verificar la integridad del adaptador antes de usarlo en producción.
-- No se especifican los idiomas soportados, por lo que su funcionamiento en español u otros idiomas es incierto.
+- Entrenado exclusivamente con tuits financieros en inglés; otros dominios, idiomas y documentos largos no han sido evaluados.
+- Varias categorías se solapan semánticamente (Company | Product News frente a Stock Commentary, General News | Opinion frente a Macro, Fed | Central Banks frente a Macro), y cada tuit recibe una sola etiqueta aunque cubra dos temas.
+- Las clases raras tienen pocos ejemplos en test (por ejemplo, Gold | Metals | Materials con 13), por lo que sus métricas por clase son ruidosas.
+- Las etiquetas provienen del dataset original y algunas presentan ruido según el propio autor.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos o fuera de distribución.
+- Sesgos conocidos: no documentados explícitamente; el desbalance de 81x entre clase mayoritaria y minoritaria puede sesgar las predicciones hacia las clases frecuentes.
+- Para uso en producción con probabilidades fiables es imprescindible dividir los logits entre T = 1,6 antes del softmax; omitir la calibración degrada la calidad de las confidencias (ECE 0,043 frente a 0,011).
+- Licencia Apache 2.0, que permite uso comercial, pero el dataset subyacente tiene licencia MIT y conviene verificar sus condiciones de atribución.
+- El modelo base Qwen2.5-0.5B tiene su propia licencia Apache 2.0, compatible con este uso.
 
 ## Enlaces
 
-- [Hugging Face: ZainabAlmahal/financial-topic-classifier-lora](https://huggingface.co/ZainabAlmahal/financial-topic-classifier-lora)
-- [Adaptador original mencionado: ZainabHM278/financial-topic-classifier-lora](https://huggingface.co/ZainabHM278/financial-topic-classifier-lora)
-- [Repositorio GitHub relacionado: MahamHamid/financial-ai-assistant](https://github.com/MahamHamid/financial-ai-assistant)
-- [Artículo sobre clasificación de noticias financieras con LoRA y ChatGLM3-6B](https://dl.acm.org/doi/abs/10.1145/3675249.3675339)
-- [Artículo sobre fine-tuning de DeepSeek para sentimiento financiero con LoRA](https://dl.acm.org/doi/full/10.1145/3777730.3777735)
+- Modelo en Hugging Face: https://huggingface.co/ZainabAlmahal/financial-topic-classifier-lora
+- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Dataset de entrenamiento: https://huggingface.co/datasets/zeroshot/twitter-financial-news-topic
+- Librería PEFT: https://github.com/huggingface/peft

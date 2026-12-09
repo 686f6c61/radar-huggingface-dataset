@@ -2,111 +2,86 @@
 
 ## Resumen
 
-kev-merged-4b es un modelo publicado por ayan4m1 (Andrew DeLisa) que consiste en la fusión del adaptador kev-4b de jaredpalmer con su modelo base, Qwen/Qwen3.5-4B-Base. El objetivo declarado en la model card es precisamente ese: ofrecer en un único repositorio el resultado de la fusión, de modo que el usuario no tenga que cargar un adaptador LoRA por separado. Pertenece a la familia Kev, descrita por su autor original como modelos de decisión: reciben preguntas tipadas y devuelven probabilidades calibradas en una sola pasada forward, sin generar texto.
+kev-merged-4b es un modelo de lenguaje multimodal (texto e imagen) publicado por el usuario ayan4m1 en Hugging Face. Se trata de una fusión (merge) del modelo jaredpalmer/kev-4b con su modelo base Qwen/Qwen3.5-4B-Base, de modo que el resultado incorpora los ajustes de kev-4b sin necesidad de cargar un adaptador LoRA por separado. El autor incluye el script `merge.py` utilizado para generar la fusión, lo que facilita reproducir el proceso.
 
-El modelo se apoya en la arquitectura Qwen3.5 en su variante de 4B. Llama la atención una discrepancia relevante: el nombre comercial indica 4B, pero el recuento real de safetensors en el repositorio es de 2.664.599.996 parámetros (aproximadamente 2,66 mil millones). La pipeline declarada en Hugging Face es image-text-to-text, lo que sugiere que hereda capacidades multimodales (visión) del base Qwen3.5, aunque la model card no lo confirma explícitamente.
+El modelo se apoya en la arquitectura Qwen3.5 (etiqueta `qwen3_5` en el repositorio) y está pensado para generación de texto y para tareas image-text-to-text. El repositorio declara 2.664.599.996 parámetros reales en los pesos safetensors, un tamaño de 12,7 GB y cuantización de 8 bits, lo que sugiere un modelo nominal de 4B cuyos pesos almacenados no coinciden exactamente con esa cifra nominal.
 
-Su relevancia es limitada por el momento: el repositorio acumula 0 descargas y 0 likes, no incluye métricas propias y la documentación se reduce a una frase sobre la fusión. Resulta útil sobre todo para quien quiera experimentar con la familia de modelos de decisión Kev sin gestionar adaptadores, y como punto de partida para fine-tuning propio bajo licencia Apache 2.0.
+Su relevancia es acotada: es un experimento de fusión de un modelo comunitario pequeño, con 22 descargas y sin resultados de benchmarks publicados. Resulta útil para quienes quieran evaluar el efecto del merge frente al adaptador original, pero no constituye una referencia de rendimiento ni un modelo con validación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3.5 (etiqueta qwen3_5), con cabeza de puntero (pointer head) para salida de decisión; el base declara pipeline image-text-to-text |
-| Parametros totales | 2.664.599.996 (~2,66 mil millones), segun safetensors del repositorio |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Transformer multimodal basada en Qwen3.5 (etiqueta `qwen3_5`); detalles internos no disponibles |
+| Parametros totales | 2.664.599.996 (pesos safetensors); el nombre del modelo indica 4B |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El repositorio incluye la etiqueta "8-bit"; no se documentan otros formatos de cuantizacion |
-| Idiomas soportados | Ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Tipos de cuantizacion | 8 bits (según tags); no se detallan otros formatos |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors; compatible con transformers y text-generation-inference |
 
 ## Arquitectura y entrenamiento
 
-La familia Kev, segun la documentacion de su autor original, se construye como un adaptador LoRA de rango 16 (r=16) mas una cabeza de puntero montados sobre un modelo base Qwen congelado. El modelo no genera texto: recibe preguntas tipadas y emite probabilidades calibradas en una unica pasada forward. kev-merged-4b aplica ese esquema sobre Qwen/Qwen3.5-4B-Base y fusiona los pesos del adaptador en el modelo base, de modo que el resultado es un checkpoint autonomo que no requiere cargar un adaptador aparte.
+El modelo es el resultado de una fusión de pesos entre jaredpalmer/kev-4b y Qwen/Qwen3.5-4B-Base, según los metadatos `base_model` y `base_model_relation: merge`. El autor no documenta el método de merge (por ejemplo, si es una suma lineal, SLERP o TIES), más allá de indicar que el script `merge.py` está incluido en el repositorio. No se especifican datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF o DPO.
 
-No hay informacion disponible sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). La model card se limita a indicar que se trata de una fusion. Tampoco se detalla como se preserva la cabeza de puntero tras la fusion ni si el resultado mantiene el comportamiento de clasificacion del adaptador original, algo que conviene verificar empiricamente antes de usarlo en produccion.
+La arquitectura subyacente es la de Qwen3.5, un transformer con capacidades multimodales de entrada (imagen y texto) y salida de texto, según el pipeline declarado `image-text-to-text`. No hay información pública sobre innovaciones técnicas del merge, atención lineal, decodificación especulativa ni configuración de capas.
 
 ## Capacidades
 
-- Clasificacion y decision con salida de probabilidad calibrada: la familia Kev esta disenada para recibir preguntas tipadas y devolver probabilidades, no texto generado.
-- Enrutamiento (routing) de peticiones: segun el autor original, Kev-4B y Kev-9B rinden de forma similar en fuentes con forma de clasificacion, incluyendo routing, entailment y preguntas de ciencia.
-- Inferencia de entailment / NLI: la familia se evalua en tareas de entailment dentro de las fuentes tipo clasificacion.
-- Capacidades multimodales potenciales: la pipeline declarada (image-text-to-text) apunta a herencia de vision del base Qwen3.5, pero no hay confirmacion en la model card ni ejemplos de uso.
-- Razonamiento y matematicas: los modelos pequenos de la familia quedan por detras en aritmetica de fechas con precision de dia, segun las notas del autor original.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles declarado.
-- Modo thinking: no disponible.
+- Generación de texto conversacional, según la etiqueta `conversational`.
+- Procesamiento de entradas image-text-to-text: acepta imágenes junto con texto, aunque no se detalla el rango de tareas visuales soportadas.
+- Compatibilidad con text-generation-inference y con la librería transformers.
+- Compatibilidad declarada con endpoints (`endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la información.
 
 ## Casos de uso
 
-- Enrutamiento en sistemas multi-agente: el modelo puede decidir a que subagente o herramienta derivar cada peticion en una sola pasada forward, dado que el routing es una de las tareas donde la familia Kev rinde mejor. Al no generar texto, la latencia es predecible.
-- Triaje de tickets de soporte: clasificacion de entradas en categorias con umbrales ajustables gracias a que la salida son probabilidades calibradas en lugar de etiquetas discretas.
-- Verificacion de afirmaciones (NLI): evaluar pares premisa-hipotesis para detectar contradicciones o implicaciones dentro de un pipeline de validacion documental.
-- Reranking en busqueda: puntuar la relevancia de candidatos recuperados por un motor de busqueda y reordenarlos antes de mostrarlos al usuario.
-- Moderacion de contenido con politica configurable: al devolver probabilidades, permite fijar umbrales distintos segun el nivel de riesgo tolerado en cada producto.
-- Preguntas de ciencia con opcion multiple: las fuentes de tipo ciencia estan entre las que la familia Kev maneja con mayor cercania entre tamanos, segun las notas publicadas.
-- Fine-tuning propio: al publicarse bajo Apache 2.0 y en safetensors estandar, sirve como punto de partida para adaptar tareas de decision especificas de dominio.
-- Base de investigacion sobre calibracion: util para estudiar la calibracion de probabilidades de modelos pequenos fusionados con cabezas de decision.
+- Prototipado de asistentes conversacionales en inglés: al ser un modelo de ~4B parámetros con licencia Apache 2.0, puede desplegarse en entornos de desarrollo para validar flujos de diálogo multi-turno sin coste de licencia.
+- Evaluación de técnicas de merge: el repositorio incluye `merge.py`, por lo que sirve para comparar el comportamiento del modelo fusionado frente al adaptador kev-4b original en tareas concretas.
+- Experimentos de visión-lenguaje: el pipeline image-text-to-text permite probar descripciones de imágenes o preguntas sobre imágenes en un modelo pequeño, útil para entornos con recursos limitados.
+- Fine-tuning posterior: al estar en safetensors y con licencia permisiva, puede servir como punto de partida para ajustes con Unsloth (etiqueta presente en el repositorio) en una sola GPU consumer.
+- Despliegue en inferencia ligera: su tamaño de 12,7 GB en 8 bits permite servirlo con text-generation-inference en una GPU con suficiente memoria para pruebas internas.
+- Generación de texto en pipelines de CI: la compatibilidad con endpoints permite integrarlo como servicio de pruebas en flujos de integración, siempre que la calidad se valide previamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks para kev-merged-4b en la informacion disponible. Las unicas cifras localizadas corresponden a otros tamanos de la familia Kev y al modelo Jev, no a este checkpoint, y se recogen aqui unicamente como contexto:
-
-| Modelo | MMLU | Fuente |
-|---|---|---|
-| kev-merged-4b | no disponible | - |
-| Kev-4B | no disponible | - |
-| Kev-9B | 0,74 | GitHub jaredpalmer/kev |
-| Kev-27B | 0,84 | GitHub jaredpalmer/kev |
-| Jev | 0,90 | GitHub jaredpalmer/kev |
-
-Notas cualitativas del autor original de la familia: Kev-4B y Kev-9B estan muy cerca en fuentes con forma de clasificacion (routing, entailment, preguntas de ciencia); todos los tamanos quedan por detras en preguntas de conocimiento, que dependen en gran medida del modelo base; y los modelos mas pequenos tambien quedan por detras en aritmetica de fechas con precision de dia.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16/bf16: en torno a 5,3 GB para los 2,66 mil millones de parametros del checkpoint.
-- VRAM estimada en 8 bits: aproximadamente 2,7 GB, coherente con la etiqueta "8-bit" del repositorio.
-- VRAM estimada en 4 bits: en torno a 1,4-1,6 GB de pesos, mas el overhead de contexto y activaciones.
-- GPU consumer: cabe con holgura en tarjetas de 8 GB o mas, como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 o superiores. En 4 bits podria ejecutarse incluso en GPUs de 6-8 GB con contexto reducido.
-- GPU de datacenter: no requiere A100 ni H100; una L4, T4 o A10 es suficiente para servicio en produccion.
-- Opciones de despliegue: transformers con safetensors es la ruta documentada. No hay confirmacion de compatibilidad con vLLM, llama.cpp, Ollama o TGI, aunque la etiqueta text-generation-inference aparece en los tags del repositorio.
-- Latencia y throughput: no disponible. Al tratarse de un modelo de decision con una unica pasada forward y sin generacion autoregresiva, la latencia esperada por peticion es muy inferior a la de un modelo generativo del mismo tamano, pero no hay mediciones publicadas.
-- Nota: el tamano del repositorio (12,7 GB) es notablemente superior al que corresponderia a 2,66 mil millones de parametros en fp16, lo que sugiere pesos duplicados, versiones en 8 bits junto al original, o artefactos adicionales. Conviene revisar la lista de ficheros antes de descargar.
+- VRAM estimada: el repositorio ocupa 12,7 GB con pesos en 8 bits, por lo que la inferencia requiere al menos ~13-14 GB de VRAM para el modelo, más memoria para el contexto y el procesador de imágenes.
+- GPU recomendadas: A100, H100 o L40S para despliegue con text-generation-inference; en el segmento consumer, RTX 4090 (24 GB) o RTX 3090 (24 GB) son las opciones realistas.
+- GPU consumer: cabe en tarjetas de 24 GB; en tarjetas de 16 GB (RTX 4080, 4060 Ti 16 GB) requeriría cuantización adicional a 4 bits, no documentada en el repositorio.
+- Opciones de despliegue: transformers, text-generation-inference y, por la etiqueta `unsloth`, flujos de ajuste con Unsloth. No se confirma soporte de llama.cpp, Ollama o vLLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kev-merged-4b | ~2,66 mil millones | no disponible | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| Kev-4B (adaptador) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Kev-9B | no disponible | no disponible | 0,74 | no disponible | Hugging Face |
-| Kev-27B | no disponible | no disponible | 0,84 | no disponible | Hugging Face |
-| Jev | no disponible | no disponible | 0,90 | no disponible | no disponible |
-| Qwen/Qwen3.5-4B-Base | ~4B (nominal) | no disponible | no disponible | ver licencia del base | Hugging Face |
+| kev-merged-4b | 2,66B en safetensors (nominal 4B) | no disponible | Sí (image-text-to-text) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B-Base | 4B (nominal) | no disponible | Sí, según la familia Qwen3.5 | no disponible en esta ficha | Hugging Face |
+| jaredpalmer/kev-4b | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparacion directa con modelos generativos de proposito general no es homogenea, porque Kev es una familia de modelos de decision con salida de probabilidades y no de texto. Dentro de su propia categoria, el unico punto de referencia numerico publicado son los MMLU de Kev-9B, Kev-27B y Jev, que no incluyen a este checkpoint.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. El modelo solo declara ingles, por lo que su comportamiento en otros idiomas no esta evaluado.
-- Riesgo de alucinacion: al no generar texto, el riesgo no es de alucinacion textual, sino de calibracion deficiente o de decisiones erroneas con alta confianza en distribuciones fuera del dominio de entrenamiento.
-- Limitacion idiomatica: unico idioma declarado, ingles. No hay soporte multilingue documentado.
-- Longitud de contexto desconocida: no se publica la ventana de contexto, lo que impide planificar su uso con documentos largos.
-- Documentacion minima: la model card se limita a una frase sobre la fusion. No hay detallle de datos de entrenamiento, hiperparametros, evaluacion ni limitaciones declaradas por el autor.
-- Falta de validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusiones publicas que permitan contrastar su comportamiento.
-- Discrepancia de parametros: el nombre sugiere 4B, mientras que safetensors reporta 2,66 mil millones de parametros. Verificar antes de dimensionar infraestructura.
-- Herencia del modelo base: al ser una fusion sobre Qwen/Qwen3.5-4B-Base, los terminos aplicables al base deben revisarse ademas de la licencia Apache 2.0 declarada en este repositorio.
-- Comportamiento tras la fusion no verificado: no hay confirmacion de que la cabeza de puntero y la calibracion del adaptador original se preserven exactamente tras fusionar los pesos.
-- Uso comercial: la licencia apache-2.0 lo permite en principio, pero sin evaluacion publica ni garantias de calidad del autor.
+- Solo se declara inglés como idioma; el rendimiento en castellano no está validado.
+- No hay benchmarks publicados, por lo que la calidad real del merge frente al modelo base o al adaptador es desconocida.
+- Riesgo de alucinación inherente a un modelo de ~4B sin validación independiente; no debe usarse en producción sin evaluación previa.
+- El método de merge no está documentado más allá del script incluido; la reproducibilidad depende de revisar `merge.py`.
+- El número de parámetros reales (2,66B) no coincide con el nominal del nombre (4B), lo que puede afectar a expectativas de capacidad.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5 puede tener condiciones adicionales que conviene verificar en su propia model card.
+- Actividad comunitaria mínima (22 descargas, 0 likes); no hay evidencia de uso en producción.
+- No se detalla la longitud de contexto, lo que impide planificar despliegues con ventanas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ayan4m1/kev-merged-4b
-- Adaptador original kev-4b: https://huggingface.co/jaredpalmer/kev-4b
-- Repositorio GitHub de la familia Kev: https://github.com/jaredpalmer/kev
-- Releases del repositorio Kev: https://github.com/jaredpalmer/kev/releases
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Perfil del autor en Hugging Face: https://huggingface.co/ayan4m1/datasets
-- Perfil del autor en Civitai: https://civitai.com/user/ayan4m1/models
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Modelo de origen del merge: https://huggingface.co/jaredpalmer/kev-4b

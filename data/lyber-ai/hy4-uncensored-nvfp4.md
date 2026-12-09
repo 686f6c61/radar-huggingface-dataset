@@ -2,50 +2,53 @@
 
 ## Resumen
 
-Hy4-UNCENSORED-NVFP4 es una cuantización en formato NVFP4 (punto flotante de 4 bits de NVIDIA) del modelo Hy4-UNCENSORED-FP8, publicado por el usuario lyber-ai en Hugging Face. Se trata de un derivado del modelo Tencent Hunyuan Hy4, un transformer multimodal de tipo image-text-to-text orientado a conversación, razonamiento y tool calling. La variante "UNCENSORED" indica que se ha aplicado un proceso de fine-tuning o ablación para reducir los rechazos y filtros de seguridad del modelo original, algo que el autor no documenta en detalle en la información disponible.
+Hy4-UNCENSORED-NVFP4 es una cuantización en NVFP4 (formato de 4 bits con escalado por bloques de NVIDIA, empaquetado mediante compressed-tensors) del modelo lyber-ai/Hy4-UNCENSORED-FP8, que a su vez deriva de la familia Tencent Hunyuan Hy4. Se trata de un modelo multimodal image-text-to-text con arquitectura Mixture of Experts y capacidades declaradas de razonamiento y tool calling, distribuido por el usuario lyber-ai con el sufijo "UNCENSORED", lo que indica que se ha reducido o eliminado el alineamiento de seguridad del modelo original.
 
-El modelo conserva la arquitectura híbrida MoE (mixture of experts) y las capacidades de visión del Hy4 original, e incorpora etiquetas que apuntan a soporte de razonamiento, tool calling y conversación multilingüe en inglés, chino, español, francés, japonés, coreano y ruso. El repositorio ocupa 184,2 GB, lo que refleja el tamaño del modelo base empaquetado en safetensors con el formato compressed-tensors para NVFP4.
+El modelo cuenta con 402.382.460.126 parámetros totales según los pesos en safetensors, lo que lo sitúa en la categoría de modelos frontera de gran escala. El repositorio ocupa 537 GB y se distribuye en formato NVFP4 de 8 bits empaquetados (etiqueta 8-bit), pensado para despliegue en hardware NVIDIA con soporte de FP4. Soporta siete idiomas declarados (inglés, chino, español, francés, japonés, coreano y ruso) y está pensado para cargas conversacionales multimodales.
 
-Su relevancia actual radica en que permite ejecutar un modelo multimodal de gran tamaño con cuantización de 4 bits optimizada para hardware NVIDIA Blackwell, reduciendo los requisitos de VRAM frente al FP8 del que deriva. No obstante, el acceso está restringido (gated) y la licencia es la de Tencent Hunyuan, con condiciones específicas que conviene revisar antes de cualquier uso comercial.
+La relevancia de esta ficha es doble: por un lado, muestra el estado de las técnicas de cuantización extrema (4 bits) aplicadas a modelos MoE de más de 400.000 millones de parámetros; por otro, el carácter "uncensored" y la licencia Tencent Hunyuan introducen caveats importantes para uso en producción que conviene evaluar antes de adoptarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal MoE (hy_v4_vl), derivado de Tencent Hunyuan Hy4 |
-| Parametros totales | no disponible |
+| Arquitectura | Mixture of Experts (MoE) multimodal, familia Tencent Hunyuan Hy4 (tag hy_v4_vl) |
+| Parametros totales | 402.382.460.126 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (compressed-tensors); modelo base en FP8 |
+| Tipos de cuantizacion | NVFP4 (4 bits con escalado por bloques, empaquetado como 8-bit via compressed-tensors); modelo base en FP8 |
 | Idiomas soportados | en, zh, es, fr, ja, ko, ru |
-| Licencia | tencent-hunyuan (acceso restringido / gated) |
-| Formato de pesos | safetensors (compressed-tensors NVFP4) |
+| Licencia | tencent-hunyuan (license:other) |
+| Formato de pesos | safetensors (compressed-tensors), compatible con transformers |
+| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Tamano del repositorio | 537.0 GB |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-La información disponible identifica el modelo como `hy_v4_vl`, la arquitectura multimodal de Tencent Hunyuan para tareas image-text-to-text, con pipeline de visión y lenguaje y estructura MoE según las etiquetas del repositorio. El modelo deriva de `lyber-ai/Hy4-UNCENSORED-FP8`, que a su vez parte del Hy4 original de Tencent. La cuantización NVFP4 se ha realizado con la librería compressed-tensors, que empaqueta los pesos en bloques de 4 bits con escalas compartidas, un formato pensado para las unidades tensor de las GPU NVIDIA Blackwell.
+La información disponible identifica el modelo como perteneciente a la familia Tencent Hunyuan Hy4 con arquitectura Mixture of Experts y capacidad de visión (tags moe y vision, pipeline image-text-to-text). Los 402.382 millones de parámetros totales confirman un diseño MoE de gran escala, aunque no se dispone del número de parámetros activos por token ni del número de expertos. El modelo base inmediato es lyber-ai/Hy4-UNCENSORED-FP8, una versión en FP8 del modelo original, sobre la que se ha aplicado una cuantización NVFP4 mediante la librería compressed-tensors.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO en el modelo original o en la variante UNCENSORED. Tampoco se documentan innovaciones técnicas específicas de decodificación o atención más allá de lo que implica la arquitectura Hy4 de referencia. Todos estos datos deben considerarse no disponibles a partir de la información proporcionada.
+No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, el proceso de alineamiento (RLHF/DPO) ni innovaciones técnicas específicas como decodificación especulativa o atención lineal. El sufijo "UNCENSORED" sugiere que el modelo base ha sido modificado para eliminar o reducir las capas de rechazo y alineamiento de seguridad, pero no se documenta el método empleado (fine-tuning, abliteration u otro). La cuantización NVFP4 es la innovación técnica principal documentada: reduce el peso del modelo a aproximadamente 537 GB, lo que facilita su despliegue en hardware NVIDIA con soporte nativo de FP4.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en siete idiomas (en, zh, es, fr, ja, ko, ru).
-- Comprensión de imágenes y respuesta image-text-to-text, según el pipeline declarado.
-- Razonamiento explícito, indicado por la etiqueta `reasoning`.
-- Tool calling y function calling, según la etiqueta `tool-calling`.
-- Comportamiento "uncensored": menor tasa de rechazos ante peticiones que el modelo base podría declinar, sin documentación del método aplicado.
-- Integración con la librería transformers y compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Capacidades multimodales heredadas del Hy4 original (visión + lenguaje) en un único modelo.
+- Generación de texto conversacional multi-turno en siete idiomas (inglés, chino, español, francés, japonés, coreano y ruso).
+- Comprensión de imágenes y texto combinados (image-text-to-text), con capacidad de responder preguntas sobre imágenes.
+- Razonamiento explícito: el modelo declara capacidad de reasoning, presumiblemente con etiquetas think para cadenas de pensamiento.
+- Tool calling / function calling, según los tags del repositorio.
+- Razonamiento multi-paso y uso en agentes, derivado de las capacidades de tool calling y reasoning.
+- Modo conversacional sin restricciones de contenido (uncensored), orientado a usos donde el alineamiento estándar resulta limitante.
+- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servicio.
 
 ## Casos de uso
 
-- Asistencia conversacional multilingüe: el modelo cubre siete idiomas y puede gestionar diálogos multi-turno, adecuado para atención al cliente en mercados con usuarios en español, inglés, chino o japonés.
-- Análisis de documentos con imágenes: al ser image-text-to-text, permite extraer información de capturas, formularios escaneados o gráficos y responder preguntas sobre ellos en un solo paso.
-- Automatización de agentes con tool calling: la etiqueta `tool-calling` lo hace apto para orquestar llamadas a APIs en flujos de agentes, encadenando razonamiento y ejecución de herramientas.
-- Investigación sobre alineación y seguridad: al ser una variante "uncensored", sirve para estudiar el comportamiento de modelos sin filtros y comparar tasas de rechazo frente al Hy4 original.
-- Generación de contenido creativo sin restricciones temáticas: útil en entornos controlados donde se necesita explorar narrativa o guiones que los filtros estándar bloquearían.
-- Despliegue en infraestructura NVIDIA Blackwell: la cuantización NVFP4 reduce el coste de VRAM frente a FP8, lo que facilita servir el modelo en clústeres con GPU de última generación.
-- Prototipado multimodal en investigación: integración directa con transformers para experimentos de visión-lenguaje sin necesidad de reentrenar.
+- Análisis de documentos técnicos con imágenes: el modelo puede procesar capturas de pantalla, diagramas y texto combinados para extraer información estructurada, aprovechando su pipeline image-text-to-text y su contexto multilingüe.
+- Asistencia conversacional multilingüe: con soporte para siete idiomas, puede atender usuarios en español, francés, japonés o coreano sin modelos auxiliares, útil en plataformas de soporte global.
+- Automatización de agentes con tool calling: integrado en pipelines que requieren invocar APIs externas, el modelo puede planificar pasos y ejecutar llamadas a herramientas, adecuado para tareas de automatización de flujos.
+- Investigación en seguridad y alineamiento: al ser una variante "uncensored", sirve como caso de estudio para analizar cómo la eliminación de capas de rechazo afecta al comportamiento del modelo en dominios sensibles.
+- Generación de contenido creativo sin filtros: para aplicaciones de ficción, guiones o narrativa donde el alineamiento estándar bloquea contenido legítimo, el modelo ofrece menor tasa de rechazos.
+- Procesamiento de imágenes en entornos con requisitos de privacidad: su despliegue local en hardware NVIDIA con FP4 permite ejecutar inferencia multimodal sin enviar datos a servicios externos.
+- Evaluación de cuantización extrema: como referencia técnica para medir la degradación de calidad de un MoE de 400.000 millones de parámetros al pasar de FP8 a NVFP4.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +56,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio pesa 184,2 GB en safetensors NVFP4; la VRAM necesaria para inferencia es coherente con ese tamaño más overhead de activaciones y KV cache, aunque no se dispone de cifras oficiales.
-- La cuantización NVFP4 está optimizada para GPU NVIDIA Blackwell (serie B200/GB200); en arquitecturas anteriores el soporte de NVFP4 puede no estar disponible o requerir emulación.
-- No se confirma que quepa en GPU de consumo; el tamaño del repositorio supera la VRAM de cualquier GPU consumer actual, por lo que se requiere hardware de centro de datos o multi-GPU.
-- Opciones de despliegue: transformers (librería declarada) y compressed-tensors para carga de pesos; no se documenta soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 537 GB en NVFP4, por lo que se requiere al menos ese espacio en memoria de GPU o un esquema de offloading a CPU/NVMe.
+- GPU recomendadas: hardware NVIDIA con soporte nativo de FP4, como Blackwell (B200, GB200) o generaciones posteriores; en generaciones anteriores la cuantización NVFP4 puede no aprovecharse y degradar el rendimiento.
+- No cabe en GPU de consumo convencionales (RTX 4090 con 24 GB) sin offloading masivo, lo que haría inviable la inferencia en tiempo real.
+- Opciones de despliegue: transformers con compressed-tensors; vLLM y TGI si soportan NVFP4 y la arquitectura Hy4; llama.cpp y Ollama no están confirmados para este formato.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Hy4-UNCENSORED-NVFP4 | no disponible | no disponible | tencent-hunyuan | NVFP4 safetensors | Gated en HF |
-| Hy4-UNCENSORED-FP8 (base) | no disponible | no disponible | tencent-hunyuan | FP8 safetensors | Gated en HF |
-| Tencent Hunyuan Hy4 (original) | no disponible | no disponible | tencent-hunyuan | safetensors | no disponible |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| lyber-ai/Hy4-UNCENSORED-NVFP4 | 402.382.460.126 | no disponible | tencent-hunyuan | gated, Hugging Face |
+| lyber-ai/Hy4-UNCENSORED-FP8 (base) | no disponible | no disponible | tencent-hunyuan | Hugging Face |
+| Modelo original Tencent Hunyuan Hy4 | no disponible | no disponible | tencent-hunyuan | Hugging Face |
 
-No se dispone de datos de rendimiento ni de parámetros para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativo ni de especificaciones del modelo original en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored" reduce los filtros de seguridad, lo que aumenta el riesgo de generar contenido dañino, sesgado o ilegal; no es apta para producción sin moderación adicional.
-- Riesgo de alucinación inherente a los modelos de lenguaje de gran tamaño, agravado por la falta de documentación sobre el proceso de fine-tuning aplicado.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad específicas para esta variante.
-- La licencia tencent-hunyuan impone condiciones de uso que deben revisarse antes de cualquier explotación comercial; el acceso es restringido y requiere aceptar los términos en Hugging Face.
-- El soporte de NVFP4 depende de hardware NVIDIA Blackwell; en otras GPU la inferencia puede no funcionar o degradarse.
-- No se dispone de información sobre longitud de contexto, por lo que no se puede garantizar el rendimiento en ventanas largas.
-- El repositorio tiene 0 descargas y 0 likes, sin validación comunitaria de su calidad o estabilidad.
+- El carácter "UNCENSORED" implica que el modelo puede generar contenido que los modelos alineados rechazarían; no es adecuado para aplicaciones orientadas al público general sin filtros adicionales.
+- Riesgo elevado de alucinación y de respuestas no verificadas, especialmente en dominios factuales, al haberse reducido el alineamiento.
+- La licencia tencent-hunyuan (license:other) impone condiciones específicas; es obligatorio revisar los términos antes de cualquier uso comercial, ya que puede restringir ciertos despliegues.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que añade fricción a la automatización de despliegues.
+- No se documentan parámetros activos, contexto máximo ni composición del entrenamiento, lo que dificulta la planificación de capacidad y el ajuste fino.
+- La cuantización NVFP4 puede introducir degradación de calidad respecto al modelo en FP8 o BF16; no se han publicado evaluaciones que cuantifiquen esta pérdida.
+- El soporte de siete idiomas no garantiza calidad uniforme; el español y el francés pueden tener menor cobertura que el inglés y el chino.
+- El tamaño de 537 GB y los requisitos de hardware NVIDIA de última generación limitan su uso a infraestructuras especializadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lyber-ai/Hy4-UNCENSORED-NVFP4
-- Modelo base FP8: https://huggingface.co/lyber-ai/Hy4-UNCENSORED-FP8
-- Licencia Tencent Hunyuan: no disponible en la información proporcionada
-- Paper o blog del Hy4 original: no disponible en la información proporcionada
-- Repositorio de compressed-tensors: no disponible en la información proporcionada
+- [Hugging Face: lyber-ai/Hy4-UNCENSORED-NVFP4](https://huggingface.co/lyber-ai/Hy4-UNCENSORED-NVFP4)
+- [Modelo base: lyber-ai/Hy4-UNCENSORED-FP8](https://huggingface.co/lyber-ai/Hy4-UNCENSORED-FP8)
+- No se han encontrado en la búsqueda web papers, blogs, repositorios o demos adicionales.

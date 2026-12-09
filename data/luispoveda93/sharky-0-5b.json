@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "luispoveda93/MiniCPM5-2B · Hugging Face",
-      "url": "https://huggingface.co/luispoveda93/MiniCPM5-2B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "luispoveda93 (Luis Poveda) - Hugging Face",
-      "url": "https://huggingface.co/luispoveda93",
-      "snippet": "User profile of Luis Poveda on Hugging Face"
-    },
-    {
-      "title": "GitHub - deepseek-ai/DeepSeek-R1",
-      "url": "https://github.com/deepseek-ai/DeepSeek-R1",
-      "snippet": "DeepSeek-R1-Zero, a model trained via large-scale reinforcement learning (RL) without supervised fine-tuning (SFT) as a preliminary step, demonstrated remarkable performance on reasoning. With RL, DeepSeek-R1-Zero naturally emerged with numerous powerful and interesting reasoning behaviors."
-    },
-    {
-      "title": "A Technical Study into 0.5B Reasoning Language Models",
-      "url": "https://arxiv.org/html/2506.13404v2",
-      "snippet": "This comparative study yields insights into the potential of 0.5B models and underscores the significance of training approaches in unlocking their full capabilities. RQ2: How do different training strategies, including SFT, RL, and KD, specifically enhance the performance of 0.5B models in these tasks?"
-    },
-    {
-      "title": "Hugging Bay | Find And Download Open AI",
-      "url": "https://huggingbay.xyz/",
-      "snippet": "The open model harbor Open models. Your own copy. Keep a copy. Keep your independence. Find public AI models, check the license, and take available files with you. No account needed to browse."
-    }
-  ]
+  "sources": []
 }

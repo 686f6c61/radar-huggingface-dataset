@@ -5,7 +5,7 @@
   "author": "hksharma2004",
   "url": "https://huggingface.co/hksharma2004/citeqa-qwen3-4b-sft",
   "created_at": "2026-12-07T17:50:53.000Z",
-  "updated_at": "2026-12-08T05:31:44.000Z",
+  "updated_at": "2026-12-08T07:45:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

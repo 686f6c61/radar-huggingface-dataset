@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Myungkyu/rldx_b2d_ur5_rh56dfx_3_b128_60k · Hugging Face",
-      "url": "https://huggingface.co/Myungkyu/rldx_b2d_ur5_rh56dfx_3_b128_60k",
-      "snippet": "Vanilla baseline: Bench2Dex setting(s) (ur5_rh56dfx_3: replay-generalization demos, 4 views, canonical registry joint order; our LeRobot export of Bench2Dex/teleopdata). Architecture: RLDX-1-PT (video length 4 / stride 2, three camera views, action horizon 50) fine-tuned with padding-dimension noise ..."
-    },
-    {
-      "title": "rldx2_rldx_b2d_ur5_rh56dfx_3_nomask_b128_60k - Hugging Face",
-      "url": "https://huggingface.co/Myungkyu/rldx2_rldx_b2d_ur5_rh56dfx_3_nomask_b128_60k",
-      "snippet": "RLDX-1 ablation (no padding-dim noise mask) for the RLDX-2 project: Bench2Dex setting (s) (ur5_rh56dfx_3: replay-generalization demos, 4 views, canonical registry joint order; our LeRobot export of Bench2Dex/teleopdata)."
-    }
-  ]
+  "sources": []
 }

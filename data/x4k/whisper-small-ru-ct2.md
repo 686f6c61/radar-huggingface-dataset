@@ -2,89 +2,92 @@
 
 ## Resumen
 
-x4k/whisper-small-ru-ct2 es una conversión del modelo de reconocimiento automático del habla (ASR) Whisper Small de OpenAI, orientada a ruso y empaquetada en formato CTranslate2. El nombre del repositorio indica tres decisiones clave: el tamaño "small" del modelo original (unos 244 millones de parámetros en la arquitectura Whisper), el idioma objetivo "ru" (ruso) y el motor de inferencia "ct2" (CTranslate2), un runtime optimizado para CPU y GPU que reduce el uso de memoria y acelera la decodificación frente a implementaciones en PyTorch.
+Whisper Small RU 100h CT2 es un export del modelo de reconocimiento automático de voz (ASR) `DarlingCat/whisper-small-ru-100h` al formato CTranslate2, empaquetado por el usuario x4k para su uso directo con la librería `faster-whisper`. Se trata, por tanto, de una conversión de inferencia y no de un nuevo entrenamiento: los pesos subyacentes corresponden a un fine-tune de Whisper Small sobre aproximadamente 100 horas de audio en ruso, y este repositorio únicamente aporta los artefactos optimizados (`model.bin`, `config.json`, `vocabulary.json`) junto con el tokenizador y el preprocesador necesarios para cargar el modelo de forma autónoma y offline.
 
-El modelo se publica bajo licencia Apache 2.0, heredada del Whisper original, lo que permite uso comercial sin restricciones adicionales. El repositorio no incluye información sobre el proceso de ajuste fino, el conjunto de datos empleado para el ruso ni métricas de evaluación, por lo que su rendimiento real en ese idioma no puede verificarse a partir de la información disponible.
+La relevancia del paquete es práctica: elimina el paso de conversión manual con `ct2-transformers-converter` que habitualmente hay que realizar antes de usar Whisper con `faster-whisper`, y agrupa en un único directorio todos los ficheros que la librería necesita para funcionar sin consultar el repositorio original. Esto simplifica el despliegue en entornos sin red o con acceso restringido a Hugging Face, y permite arrancar la transcripción con una sola llamada a `WhisperModel`.
 
-La relevancia de esta ficha es práctica: se trata de un artefacto listo para desplegar en entornos de inferencia con CTranslate2 (por ejemplo, mediante faster-whisper), lo que lo convierte en una opción candidata para transcripción de audio en ruso sobre hardware modesto, siempre que se validen sus resultados con datos propios.
+El modelo está especializado en ruso (`language: ru`), tiene un tamaño de repositorio de 0,5 GB y se distribuye bajo licencia Apache 2.0. No se han publicado métricas propias para este export CT2; las métricas que existan corresponden al checkpoint base y deben consultarse en su model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Small), convertido a CTranslate2 |
-| Parámetros totales | aproximadamente 244 millones (heredados de Whisper Small; no confirmado en la model card) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 segundos) |
-| Tipos de cuantización | no disponible (CTranslate2 admite float32, float16, int8 e int8_float16, pero el autor no especifica la variante publicada) |
-| Idiomas soportados | ruso (según el nombre del repositorio); no disponible en la model card |
+| Arquitectura | Whisper Small (transformer encoder-decoder para ASR), exportado a CTranslate2 |
+| Parametros totales | no disponible (Whisper Small tiene ~244 M de parametros, dato no confirmado en la informacion proporcionada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper opera sobre ventanas de 30 s de audio) |
+| Tipos de cuantizacion | el ejemplo de la model card usa `compute_type="int8"` en CPU; no se detallan los tipos incluidos en `model.bin` |
+| Idiomas soportados | ruso (`ru`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CTranslate2 (ct2); no disponible el detalle de los ficheros incluidos |
+| Formato de pesos | CTranslate2 (`model.bin`), con `config.json`, `vocabulary.json`, `tokenizer.json` y `preprocessor_config.json` |
+| Modelo base | DarlingCat/whisper-small-ru-100h |
+| Libreria | ctranslate2 / faster-whisper |
+| Tamano del repositorio | 0,5 GB |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper Small: un transformer encoder-decoder con atención multi-cabeza estándar, entrenado originalmente por OpenAI sobre cientos de miles de horas de audio débilmente supervisado y orientado a transcripción multilingüe y traducción de voz. El encoder procesa espectrogramas mel de 80 canales en ventanas de 30 segundos y el decoder genera tokens de texto de forma autorregresiva.
+La arquitectura subyacente es Whisper Small, un transformer encoder-decoder con atención completa diseñado para transcripción y traducción de voz, que procesa audio en ventanas de 30 segundos y genera tokens de texto de forma autorregresiva. Sobre esa base, el checkpoint `DarlingCat/whisper-small-ru-100h` es un fine-tune orientado a ruso entrenado con aproximadamente 100 horas de audio, según se deduce del nombre del modelo. No se dispone en la información proporcionada de detalles sobre la composición del dataset, el número exacto de pasos de entrenamiento, el uso de RLHF/DPO ni de técnicas de aumento de datos.
 
-El repositorio es una conversión de formato, no un modelo entrenado desde cero. CTranslate2 transforma los pesos para ejecutar la inferencia con kernels optimizados, cuantización opcional y gestión de memoria más eficiente. La model card no documenta el proceso de ajuste fino al ruso, el volumen de datos de audio empleado, ni si se aplicaron técnicas como destilación o decodificación especulativa. Tampoco se especifica si la conversión incluye cuantización int8, lo que afectaría directamente a la precisión de la transcripción.
+Este repositorio concreto no entrena nada: es una conversión a CTranslate2 que reutiliza los pesos del fine-tune y añade los metadatos de tokenizador y preprocesador para que `faster-whisper` pueda cargar el modelo de forma local. La model card indica explícitamente que no se declaran métricas separadas para el export CT2 y remite a la card del checkpoint original para datos de entrenamiento y evaluación. La innovación técnica aquí es de despliegue: formato CTranslate2 con soporte de cuantización en tiempo de carga (`int8`, entre otros) y carga offline autocontenida.
 
 ## Capacidades
 
-- Transcripción de voz a texto en ruso, asumiendo que el ajuste fino se realizó correctamente sobre ese idioma.
-- Detección de idioma y transcripción multilingüe heredadas de Whisper Small, aunque el ajuste al ruso puede haber degradado el rendimiento en otros idiomas.
-- Segmentación temporal del audio con marcas de tiempo a nivel de segmento, capacidad nativa de Whisper.
-- Manejo de audio con ruido moderado y distintos acentos, en la medida en que el ajuste fino lo preserve.
-- Inferencia eficiente en CPU y GPU gracias al runtime CTranslate2.
-- No se documenta soporte de tool calling, agentes ni modos de razonamiento extendido, ya que no son capacidades propias de un modelo ASR.
+- Reconocimiento automático de voz en ruso, con salida de segmentos con marcas de tiempo.
+- Transcripción de audio en formato de onda (el ejemplo usa `audio.wav`) mediante `faster-whisper`.
+- Carga offline: el paquete incluye tokenizador y preprocesador, por lo que no requiere consultar el modelo base.
+- Ejecución en CPU con `compute_type="int8"` y, presumiblemente, en GPU con otros `compute_type` soportados por CTranslate2 (no detallado en la card).
+- No se documentan capacidades de traducción, diarización, detección de idioma multilingüe, tool calling, agentes ni modos de razonamiento extendido.
+- El modelo está restringido a ruso según el campo `language` de la model card; no se declara soporte multilingüe.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en ruso: el modelo procesa ventanas de 30 segundos y puede encadenarse sobre audio largo con segmentación previa, generando actas o subtítulos con marcas de tiempo.
-- Subtitulado automático de vídeo: integrado en pipelines de postproducción, permite generar pistas SRT en ruso con menor coste computacional que modelos de mayor tamaño.
-- Atención al cliente basada en voz: transcripción de llamadas en ruso para su posterior análisis de sentimiento o indexación en sistemas de búsqueda, aprovechando la inferencia en CPU de CTranslate2.
-- Archivado y búsqueda de contenido audiovisual: conversión masiva de grabaciones a texto indexable, donde el bajo consumo de recursos permite procesar lotes grandes en servidores sin GPU dedicada.
-- Aplicaciones de accesibilidad: generación de subtítulos en tiempo casi real para personas con discapacidad auditiva en entornos de habla rusa, desplegando el modelo con faster-whisper sobre hardware de gama media.
-- Investigación lingüística y corpus de habla: transcripción de grabaciones de campo en ruso para construir corpus anotados, con la ventaja de que la licencia Apache 2.0 permite redistribuir los resultados sin restricciones.
-- Prototipado rápido en entornos con recursos limitados: al ser un modelo small convertido a CTranslate2, cabe en portátiles y permite validar productos de voz antes de escalar a modelos mayores.
+- Transcripción de reuniones y entrevistas en ruso: el modelo genera segmentos con timestamps, lo que permite montar un pipeline de post-procesado que asigne hablantes o genere actas a partir del audio.
+- Subtitulado automático de vídeo en ruso: la salida por segmentos con marcas temporales encaja directamente en la generación de ficheros SRT o VTT para plataformas de contenido.
+- Indexación y búsqueda de archivos de audio: transcribir grandes volúmenes de grabaciones en ruso para alimentar un motor de búsqueda textual o un sistema RAG sobre documentos hablados.
+- Asistentes de voz y atención al cliente en ruso: integración en un servicio que reciba audio del usuario y necesite texto para el siguiente paso del flujo conversacional, ejecutándose en CPU con `int8` para reducir coste.
+- Despliegue en entornos air-gapped o edge: al ser un paquete autocontenido que se carga con `local_files_only=True`, es adecuado para servidores sin acceso a Internet o dispositivos con recursos limitados.
+- Prototipado rápido de aplicaciones ASR: la conversión ya hecha evita el paso de convertir `model.safetensors` con CTranslate2 y permite validar una idea en minutos con `faster-whisper`.
+- Generación de actas y notas de voz en aplicaciones móviles o de escritorio: el tamaño de 0,5 GB y la opción de CPU permiten empaquetarlo en aplicaciones de escritorio con transcripción local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de WER (word error rate) sobre conjuntos rusos como Common Voice, FLEURS o Golos, ni comparaciones con el Whisper Small original o con versiones ajustadas al ruso de otros autores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que para este export CT2 no se declaran métricas separadas y remite a la card del checkpoint base `DarlingCat/whisper-small-ru-100h` para cualquier dato de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1 y 2 GB en float16 para los aproximadamente 244 millones de parámetros; en int8 puede reducirse por debajo de 1 GB. Cifra orientativa, no confirmada por el autor.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria, incluidas RTX 3060, RTX 4060 o superiores; en A100 o H100 el modelo queda sobredimensionado para la GPU y el cuello de botella será el preprocesado de audio.
-- Compatibilidad con GPU de consumo: sí, cabe holgadamente en tarjetas de gama media y baja, e incluso en iGPU con suficiente memoria compartida.
-- Despliegue: CTranslate2 es compatible con faster-whisper, que es la vía natural para servir este modelo; también puede integrarse en servicios propios mediante la API de CTranslate2. No es compatible directamente con vLLM, llama.cpp u Ollama, orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles. En CPU, un modelo small en CTranslate2 suele transcribir audio en tiempo real o varias veces más rápido según el número de hilos; en GPU la latencia por segmento de 30 segundos es del orden de décimas de segundo, pero son estimaciones generales no verificadas para este artefacto.
+- VRAM estimada: no disponible de forma explícita; con un repositorio de 0,5 GB y arquitectura Whisper Small, la inferencia en GPU requiere muy poca memoria (del orden de 1-2 GB en `float16`), aunque no se confirma en la información proporcionada.
+- GPU recomendadas: no especificadas en la model card; CTranslate2 soporta GPU NVIDIA, pero el ejemplo oficial del autor usa CPU.
+- CPU: el ejemplo de la card funciona en CPU con `compute_type="int8"`, lo que sugiere que cabe en equipos sin GPU.
+- GPU de consumo: previsiblemente compatible con tarjetas de gama media por el tamaño del modelo, aunque no se documenta.
+- Opciones de despliegue: `faster-whisper` sobre CTranslate2 (único método documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo ASR de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| x4k/whisper-small-ru-ct2 | ~244 M | ventanas de 30 s | ruso (presunto) | Apache 2.0 | CTranslate2 |
-| openai/whisper-small | ~244 M | ventanas de 30 s | multilingüe (99 idiomas) | Apache 2.0 | PyTorch safetensors |
-| whisper-small ajustado a ruso en PyTorch (otras variantes de la comunidad) | ~244 M | ventanas de 30 s | ruso | variable, a menudo Apache 2.0 | PyTorch |
-| faster-whisper small | ~244 M | ventanas de 30 s | multilingüe | Apache 2.0 | CTranslate2 |
+| x4k/whisper-small-ru-ct2 | Whisper Small (~244 M, dato no confirmado) | ventanas de 30 s | ruso | Apache 2.0 | CTranslate2 |
+| DarlingCat/whisper-small-ru-100h | Whisper Small | ventanas de 30 s | ruso | no disponible en la informacion | safetensors |
+| openai/whisper-small | ~244 M | ventanas de 30 s | multilingue | Apache 2.0 | safetensors / CT2 via conversion |
 
-La diferencia principal frente a openai/whisper-small es el ajuste al ruso y el formato CTranslate2, que aporta eficiencia de inferencia a cambio de atarse al runtime. Frente a faster-whisper small, la ventaja sería el ajuste específico al ruso, aunque no hay métricas que lo confirmen. No se dispone de datos de rendimiento comparado.
+La comparación con `openai/whisper-small` es la más directa: misma arquitectura base, pero el modelo de OpenAI es multilingüe y no está fine-tuneado específicamente para ruso, mientras que este export parte de un fine-tune en ruso y ya viene convertido a CTranslate2. No se dispone de datos de rendimiento comparativo entre ambos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay métricas publicadas: se desconoce el WER real en ruso y si el ajuste fino mejora o degrada el modelo base.
-- La model card está prácticamente vacía; no se documenta el dataset de ajuste, el procedimiento ni la variante de cuantización, lo que impide reproducir o auditar el resultado.
-- Riesgo de alucinación: como todos los modelos Whisper, puede generar texto plausible en segmentos con silencio, ruido o habla ininteligible, especialmente en audio de baja calidad.
-- El ajuste a un solo idioma puede degradar la detección de idioma y la transcripción multilingüe del modelo original.
-- Sin información sobre sesgos: no se han evaluado sesgos de género, acento o dialecto en el conjunto de ajuste.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar que los datos de ajuste no impongan restricciones adicionales no declaradas.
-- El formato CTranslate2 limita el ecosistema de herramientas; para fine-tuning adicional habría que reconvertir a PyTorch.
-- El repositorio registra cero descargas y cero likes, sin evidencia de uso o validación por parte de la comunidad.
+- El modelo está especializado únicamente en ruso; no debe esperarse buen rendimiento en otros idiomas.
+- No se han publicado métricas de calidad (WER/CER) para este export ni, en la información disponible, para el checkpoint base; evaluar antes de usar en producción.
+- Al ser una conversión de pesos, hereda los sesgos y errores del checkpoint `DarlingCat/whisper-small-ru-100h`, sobre el que no se detalla la composición del dataset de 100 horas.
+- Riesgo de alucinación típico de Whisper en segmentos con silencio, ruido o audio musical; conviene aplicar umbrales de confianza y filtros de repetición.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y procedencia del checkpoint base antes de redistribuir o desplegar comercialmente.
+- El ejemplo de la model card usa `compute_type="int8"`, que afecta a la precisión numérica en inferencia; para máxima calidad puede requerirse otro tipo de cómputo.
+- No se documentan límites de longitud de audio más allá de la ventana nativa de Whisper; para audios largos hay que segmentar.
+- El repositorio tiene muy pocas descargas y likes, lo que sugiere poca validación comunitaria; tratar como artefacto experimental.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/x4k/whisper-small-ru-ct2
-- Modelo base Whisper Small de OpenAI: https://huggingface.co/openai/whisper-small
-- Repositorio de Whisper en GitHub: https://github.com/openai/whisper
+- Repositorio Hugging Face: https://huggingface.co/x4k/whisper-small-ru-ct2
+- Modelo base: https://huggingface.co/DarlingCat/whisper-small-ru-100h
+- Librería faster-whisper: https://github.com/SYSTRAN/faster-whisper
 - CTranslate2: https://github.com/OpenNMT/CTranslate2
-- faster-whisper (runtime compatible): https://github.com/SYSTRAN/faster-whisper
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Whisper (OpenAI): https://github.com/openai/whisper

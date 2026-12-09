@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Defiende el servidor - v2 es un clasificador binario de flujos de red basado en UNSW-NB15, publicado por Daniel-RGS en Hugging Face. Su objetivo es distinguir entre tráfico normal (`0`) y ataque (`1`) a partir de variables tabulares derivadas de flujos de red, no de paquetes crudos.
+Defiende el servidor — v2 es un clasificador binario de detección de intrusiones de red entrenado sobre el conjunto de datos UNSW-NB15. Lo publica el usuario Daniel-RGS en Hugging Face y no es un modelo de lenguaje: es un pipeline de scikit-learn que combina un Random Forest con un preprocesamiento integrado (imputación, codificación one-hot de variables categóricas y escalado de numéricas), distribuido como artefacto `joblib`.
 
-El artefacto es un pipeline de scikit-learn con un random forest balanceado de 100 árboles y `max_depth=18`, que integra imputación, codificación one-hot de `proto`, `service` y `state`, y escalado de variables numéricas. El umbral de decisión está congelado en `0.51`.
+El modelo resuelve una tarea acotada: dado un flujo de red descrito por las características de UNSW-NB15, emitir `0` (normal) o `1` (ataque) con un umbral de decisión congelado de 0,51. El criterio de selección del umbral fue maximizar el recall de ataque sujeto a una tasa de falsos positivos máxima de 0,05 en validación, y la evaluación final se realizó una única vez sobre un test congelado de 82.332 filas.
 
-Su interés práctico está en la trazabilidad del experimento: splits fijos en `data/prepared.dvc`, semilla `20261027`, commit de Git y ejecución de MLflow documentados. Sin embargo, la validación se realizó solo sobre validación, no sobre test, y el margen de FPR frente al límite configurado es estrecho.
+Su relevancia es fundamentalmente metodológica y académica: el autor documenta trazabilidad completa (commit de Git, fichero DVC, run de MLflow, SHA-256 del artefacto) y, de forma poco habitual, publica explícitamente el fallo de generalización observado (FPR de 0,1626 en test frente a 0,0490 en validación). No hay información sobre arquitectura de lenguaje, tamaño en parámetros ni ventana de contexto porque no aplica a este tipo de artefacto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de scikit-learn con `RandomForestClassifier` balanceado; 100 árboles y `max_depth=18` |
-| Parámetros totales | no disponible; no se reporta número de nodos, hojas o parámetros del bosque |
-| Parámetros activos | no aplica; no es un modelo MoE |
-| Longitud de contexto | no aplica; clasificador tabular de flujos, no procesa secuencias de texto |
-| Tipos de cuantización | no aplica; el artefacto se distribuye sin cuantización |
-| Idiomas soportados | no aplica; no es un modelo de lenguaje |
+| Arquitectura | Random Forest (scikit-learn) dentro de un pipeline con preprocesamiento |
+| Parametros totales | no disponible (100 árboles, `max_depth=18`; no se reporta recuento de nodos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | no aplica; artefacto `joblib` sin cuantización |
+| Idiomas soportados | no aplica (entrada tabular, no texto) |
 | Licencia | no disponible |
-| Formato de pesos | `joblib` |
+| Formato de pesos | `joblib` (pipeline serializado de scikit-learn) |
+| Tarea | Clasificación binaria de flujos de red (normal / ataque) |
+| Dataset | UNSW-NB15 (splits fijos en `data/prepared.dvc`) |
+| Semilla | 20261027 |
+| Umbral de decisión | 0,51 (congelado) |
+| Tamaño del repo | 0,0 GB |
+| Descargas / likes | 29 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline completo de scikit-learn. El preprocesamiento imputa valores ausentes, codifica las variables categóricas `proto`, `service` y `state` mediante one-hot encoding y escala las variables numéricas. Las columnas `id`, `attack_cat` y `label` no se usan como entrada. El clasificador final es un random forest balanceado con 100 árboles y profundidad máxima 18.
+El artefacto es un pipeline único de scikit-learn. La etapa de preprocesamiento imputa valores ausentes, aplica codificación one-hot a las columnas categóricas `proto`, `service` y `state` y escala las variables numéricas. Las columnas `id`, `attack_cat` y `label` se excluyen de la entrada al modelo; en particular, `attack_cat` no debe usarse como característica porque filtraría la etiqueta. El clasificador es un Random Forest balanceado de 100 árboles con profundidad máxima 18.
 
-El entrenamiento utilizó los splits fijos de `data/prepared.dvc` con semilla `20261027`. El barrido de umbrales se hizo únicamente sobre validación, con el criterio de maximizar recall sujeto a un FPR máximo de `0.05`; el umbral resultante se congeló en `0.51`. El conjunto de test no se utilizó. No se documentan el número exacto de muestras, la composición completa del dataset ni técnicas de RLHF/DPO, algo esperable al no tratarse de un modelo generativo.
+El entrenamiento usa los splits fijos definidos en `data/prepared.dvc` con semilla 20261027. El barrido de umbrales se realizó exclusivamente sobre el conjunto de validación, con el criterio de maximizar el recall de ataque bajo un FPR máximo de 0,05; el umbral resultante (0,51) se congeló y la evaluación final se ejecutó una sola vez sobre el test congelado, sin reajuste. El autor advierte que la validación pondera cada fila, incluidas repeticiones, lo que puede inflar la representatividad de ciertos patrones. La trazabilidad incluye commit de Git `7c35ad5b8734ab5fb8f5b100d7284ba01838a01c`, run de MLflow `dcdbd1d174e442039826cfb6d38ccb99` y SHA-256 del artefacto `5c18730460aadd105d0cd762165edb66ad2fcfec5afa89fbc1098eda83f74342`.
 
 ## Capacidades
 
-- Clasificación binaria de flujos UNSW-NB15 en normal o ataque.
-- Salida de probabilidad y etiqueta final aplicando el umbral congelado de `0.51`.
-- Preprocesamiento integrado para variables categóricas y numéricas compatibles con el esquema de entrenamiento.
-- No soporta tool calling ni function calling.
-- No soporta agentes, planificación ni razonamiento multi-paso.
-- No tiene capacidades multilingües, de visión, audio o modo de razonamiento.
-- No clasifica categorías de ataque (`attack_cat`); solo realiza clasificación binaria.
-- No procesa paquetes crudos ni secuencias temporales; requiere features tabulares previamente extraídas.
+- Clasificación binaria de flujos de red UNSW-NB15 en normal (`0`) o ataque (`1`).
+- Preprocesamiento integrado: imputación, one-hot de `proto`/`service`/`state` y escalado numérico en el mismo pipeline.
+- Umbral de decisión fijo y documentado (0,51), reproducible sin reajuste.
+- Artefacto verificable por hash SHA-256 y trazable a commit, DVC y MLflow.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües, de visión, audio ni modo de razonamiento.
+- No es un modelo generativo: no produce texto, solo una etiqueta y su probabilidad asociada.
 
 ## Casos de uso
 
-- Triaje de alertas en un SOC: el modelo puede priorizar flujos con probabilidad superior a `0.51` para revisión humana, usando su recall alto en validación como filtro inicial y manteniendo revisión manual por el FPR del `4,90 %`.
-- Filtro previo a un IDS basado en reglas: puede reducir el volumen de eventos que llegan a motores más costosos, siempre que los flujos se transformen al esquema de columnas esperado por el pipeline.
-- Análisis por lotes de flujos exportados: útil para clasificar históricos de tráfico ya convertidos a features UNSW-NB15 y generar una primera etiqueta normal/ataque.
-- Baseline reproducible en experimentos sobre UNSW-NB15: sirve como referencia mínima para comparar nuevos modelos con el mismo split, semilla y umbral.
-- Docencia y validación de pipelines MLOps: el uso de DVC, MLflow, commit fijo y umbral congelado permite explicar trazabilidad y evaluación con datos de validación.
-- Integración en un servicio interno de scoring: puede cargarse con `joblib` y scikit-learn para puntuar lotes de features, aunque no se documentan latencia, throughput ni API de despliegue.
-- Auditoría de un clasificador existente: permite comprobar el comportamiento de un random forest balanceado sobre un subconjunto de validación con métricas y matriz de confusión explícitas.
+- Prototipado académico de detección de intrusiones: sirve como línea base reproducible sobre UNSW-NB15 para comparar futuros clasificadores con el mismo split y umbral.
+- Docencia en seguridad de redes: permite ilustrar el desajuste entre validación y test (FPR 0,0490 frente a 0,1626) y el riesgo de sobreajustar el umbral a validación.
+- Auditoría de pipelines de ML: el SHA-256, el commit y el run de MLflow permiten verificar que el artefacto evaluado es el publicado.
+- Filtrado de tráfico en un laboratorio aislado: con umbral 0,51 y recall de ataque 0,9649 en test, puede usarse para etiquetar flujos en un entorno controlado, aceptando un FPR alto.
+- Generación de alertas preliminares en un SOC simulado: útil para estudiar la carga operativa que impone un FPR del 16 % antes de desplegar reglas reales.
+- Referencia para comparativas de modelos tabulares: Random Forest con profundidad 18 frente a alternativas como gradient boosting o redes neuronales tabulares sobre las mismas características.
+- No es adecuado para producción en una red real: el propio autor lo declara un ejercicio académico no validado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado benchmarks estándar comparables tipo MMLU, HumanEval o GSM8K porque no es un modelo de lenguaje. Las únicas métricas disponibles son de validación, con umbral `0.51`.
+Resultados reportados por el autor. Validación con umbral 0,51 y test congelado sobre 82.332 filas:
 
-| Métrica | Valor |
-|---|---|
-| Conjunto | validación; test no usado |
-| Umbral | 0.51 |
-| Recall de ataque | 0.9463 |
-| Precision de ataque | 0.9762 |
-| FPR | 0.0490 |
-| Macro-F1 | 0.9410 |
+| Metrica | Validacion (umbral 0,51) | Test congelado (umbral 0,51) |
+|---|---|---|
+| Recall ataque | 0,9463 | 0,9649 |
+| Precision ataque | 0,9762 | 0,8791 |
+| FPR | 0,0490 | 0,1626 |
+| Macro-F1 | 0,9410 | 0,9053 |
+| Accuracy | no disponible | 0,9076 |
+| Matriz de confusion | `[[10801, 557], [1296, 22837]]` | `[[30983, 6017], [1591, 43741]]` |
 
-Matriz de confusión en validación:
-
-| Real \ Predicho | Normal | Ataque |
-|---|---:|---:|
-| Normal | 10801 | 557 |
-| Ataque | 1296 | 22837 |
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; no se documenta uso de GPU. El modelo es un pipeline de scikit-learn y se ejecuta en CPU.
-- RAM necesaria: no disponible; el tamaño del repositorio es `0.0 GB`, pero eso no equivale al consumo en ejecución.
-- GPU recomendadas: no aplica; no se documenta soporte GPU ni perfilado en A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: no aplica; la inferencia prevista es en CPU.
-- Opciones de despliegue: carga mediante `joblib` y scikit-learn. vLLM, llama.cpp, Ollama y TGI no son aplicables a este artefacto.
-- Latencia y throughput: no disponibles.
-- Seguridad de despliegue: cargar el `joblib` únicamente desde la revisión verificada indicada por el autor; los archivos `joblib` de procedencia desconocida pueden ejecutar código al deserializarse.
+- VRAM: no aplica; la inferencia es en CPU.
+- GPU recomendadas: no aplica; no se requiere GPU.
+- Cabe en cualquier equipo consumer: el repo ocupa 0,0 GB y el artefacto es un `joblib` de un Random Forest de 100 árboles.
+- Despliegue: carga directa con `joblib.load` desde la revisión verificada y servicio vía cualquier framework Python (FastAPI, Flask) o mediante `sklearn` en un job por lotes.
+- Latencia y throughput: no disponibles en la información proporcionada; dependen del número de árboles y del hardware, pero al ser 100 árboles de profundidad 18 la inferencia por fila es del orden de microsegundos a milisegundos en CPU.
+- Advertencia de seguridad: cargar `joblib` únicamente desde la revisión verificada y comprobar el SHA-256; `joblib` puede ejecutar código al deserializar.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados de modelos comparables en la información proporcionada; no se inventan cifras.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa de la misma categoría (clasificadores tabulares sobre UNSW-NB15), cabría situar variantes de gradient boosting y redes neuronales tabulares, pero no hay datos de rendimiento de terceros en la información disponible para construir una tabla rigurosa.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Defiende el servidor - v2 | random forest, 100 árboles, `max_depth=18`; parámetros totales no disponibles | no aplica | recall 0.9463, precision 0.9762, FPR 0.0490, macro-F1 0.9410 en validación | no disponible | Hugging Face, formato `joblib` |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Defiende el servidor v2 | no disponible (RF, 100 arboles, `max_depth=18`) | no aplica | Recall test 0,9649; FPR test 0,1626 | no disponible | Hugging Face, 29 descargas |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede asumir uso comercial, redistribución o modificación sin autorización expresa.
-- El margen de FPR es pequeño: `0.0490` frente a un máximo configurado de `0.05`; un cambio de distribución podría superar el límite en test.
-- El conjunto de test no se utilizó; no hay una estimación independiente de generalización.
-- La validación pesa cada fila, incluidas repeticiones, lo que puede alterar la interpretación de las métricas.
-- El dataset UNSW-NB15 es histórico; el autor advierte que no demuestra eficacia sobre redes actuales.
-- Puede haber solapamiento entre clases y degradación por cambio de distribución en tráfico real.
-- El modelo es solo binario; no identifica `attack_cat` y el autor indica explícitamente no usar esa columna como entrada.
-- No procesa paquetes crudos ni mantiene contexto temporal; depende de un esquema de features concreto.
-- No se documenta calibración de probabilidades; el umbral `0.51` debe tratarse como una decisión operativa congelada, no como una probabilidad calibrada universal.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto; el riesgo equivalente son falsos positivos y falsos negativos.
-- Sesgos conocidos: no documentados; al entrenar con un dataset histórico, puede heredar sesgos de composición y tipos de ataque sobrerrepresentados.
-- El artefacto `joblib` debe cargarse solo desde la revisión verificada; la deserialización de archivos no confiables es un riesgo de seguridad.
+- El FPR en test (0,1626) triplica el observado en validación (0,0490); el margen frente al umbral de 0,05 era pequeño y no se sostuvo por cambio de distribución y solapamiento entre clases.
+- La validación pondera cada fila, incluidas repeticiones, lo que puede sesgar las métricas de validación.
+- El dataset UNSW-NB15 es histórico; no demuestra eficacia sobre redes actuales ni sobre tráfico real.
+- Es un ejercicio académico y el autor lo declara no validado para una red real.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea sistemática ante tráfico fuera de distribución.
+- No usar `attack_cat` como entrada: filtraría la etiqueta y produciría resultados inválidos.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue.
+- Cargar el artefacto `joblib` solo desde la revisión verificada y validar el SHA-256; la deserialización de `joblib` de origen desconocido es un vector de ejecución de código.
+- No hay información sobre sesgos demográficos ni de otro tipo, ni sobre soporte de idiomas (no aplica).
 
 ## Enlaces
 
-- [Hugging Face: Daniel-RGS/defiende-el-servidor-unsw-nb15](https://huggingface.co/Daniel-RGS/defiende-el-servidor-unsw-nb15)
-- Referencia citada: Moustafa, N. y Slay, J. *UNSW-NB15: a comprehensive data set for network intrusion detection systems*; sin URL disponible en la información proporcionada.
-- No se han encontrado enlaces adicionales relevantes en la búsqueda web proporcionada; los resultados sobre el nombre «Daniel» no están relacionados con el modelo.
+- Hugging Face: https://huggingface.co/Daniel-RGS/defiende-el-servidor-unsw-nb15
+- Dataset UNSW-NB15 (fuente oficial, UNSW Canberra): https://research.unsw.edu.au/projects/unsw-nb15-dataset
+- Referencia: Moustafa, N. y Slay, J., *UNSW-NB15: a comprehensive data set for network intrusion detection systems* (no se proporciona URL directa en la información disponible)
+- Commit de Git: `7c35ad5b8734ab5fb8f5b100d7284ba01838a01c` (sin URL de repositorio en la información disponible)
+- Run de MLflow: `dcdbd1d174e442039826cfb6d38ccb99` (sin URL en la información disponible)
+- SHA-256 del artefacto: `5c18730460aadd105d0cd762165edb66ad2fcfec5afa89fbc1098eda83f74342`

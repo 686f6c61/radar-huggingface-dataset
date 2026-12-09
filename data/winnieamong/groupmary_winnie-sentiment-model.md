@@ -2,98 +2,93 @@
 
 ## Resumen
 
-`groupMary_Winnie-sentiment-model` es un clasificador binario de sentimiento (positivo/negativo) para resenas de peliculas en ingles, desarrollado por Mary Nabakka y Winnie Among (cuenta de Hugging Face `WinnieAmong`) como parte de un trabajo de grupo. Se obtiene mediante fine-tuning de `distilbert-base-uncased`, la version destilada de BERT con 6 capas, sobre el dataset IMDB de resenas cinematograficas. El repositorio ocupa 0,5 GB y contiene pesos en formato safetensors con 66.955.010 parametros totales.
+WinnieAmong/groupMary_Winnie-sentiment-model es un clasificador binario de sentimiento (positivo/negativo) para resenas de peliculas en ingles, obtenido mediante fine-tuning de `distilbert-base-uncased` sobre el dataset IMDB. Lo desarrolla el usuario de Hugging Face WinnieAmong, aparentemente en el contexto de un trabajo de grupo (se mencionan como miembros a Mary Nabakka y Winnie Among). El modelo resuelve una tarea acotada y bien delimitada: asignar una etiqueta de polaridad a un texto corto o medio en ingles.
 
-El modelo resuelve una tarea acotada y bien delimitada: asignar una etiqueta de polaridad a un texto corto o medio en ingles. Su interes practico reside en que ofrece una linea base ligera y rapida para tareas de analisis de sentimiento, con metricas declaradas de 0,91444 de accuracy y 0,9153 de F1 en el conjunto de test. No obstante, se trata de un modelo de proposito educativo, con una model card incompleta (campos `TODO` sin rellenar) y un volumen de descargas muy bajo (38 descargas, 0 likes en el momento de la consulta).
+Tecnicamente es un transformer encoder de tipo DistilBERT con 66.955.010 parametros (aproximadamente 67 millones), lo que lo situa en la gama ligera y permite inferencia en CPU o en GPUs de consumo con muy poca VRAM. El repositorio ocupa 0,5 GB y los pesos se distribuyen en formato safetensors. El pipeline declarado es `text-classification` y la unica etiqueta de idioma es `en`.
 
-Por su tamano (aproximadamente 67 millones de parametros) y su arquitectura encoder-only, es adecuado para inferencia en CPU y en GPUs de consumo, pero no soporta generacion de texto, razonamiento multi-paso ni tool calling. La licencia no esta declarada en el repositorio, lo que constituye una limitacion relevante para cualquier uso comercial.
+Su relevancia es limitada pero practica: sirve como baseline rapido y barato para analisis de sentimiento en dominios proximos al de resenas de cine, y como ejemplo de fine-tuning de DistilBERT. No es un modelo generalista ni compite con LLMs modernos; su interes esta en el coste de inferencia minimo y en la simplicidad de despliegue. La licencia no esta declarada en la informacion disponible, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (DistilBERT, 6 capas, destilado de BERT-base) |
+| Arquitectura | Transformer encoder (DistilBERT, variante destilada de BERT) |
 | Parametros totales | 66.955.010 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la model card (la arquitectura DistilBERT admite hasta 512 tokens de entrada) |
-| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en el formato original) |
+| Longitud de contexto | no disponible (DistilBERT base admite hasta 512 tokens de entrada) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en el repo; cuantizacion no documentada) |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `distilbert-base-uncased`, un transformer encoder-only de 6 capas y 66 millones de parametros obtenido por destilacion de conocimiento a partir de BERT-base. Sobre esa base se anade una cabeza de clasificacion para dos etiquetas (positivo/negativo) y se realiza un fine-tuning supervisado sobre el dataset `stanfordnlp/imdb`, compuesto por resenas cinematograficas en ingles etiquetadas por polaridad. La model card no especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, hiperparametros, ni si se aplicaron tecnicas de ajuste adicionales como DPO o RLHF; en un clasificador de este tipo lo habitual es un ajuste supervisado con entropia cruzada, pero ese dato no se declara.
+El modelo parte de `distilbert-base-uncased`, un encoder transformer de 6 capas obtenido por destilacion de BERT-base, con atencion bidireccional y tokenizador WordPiece en minusculas. Sobre esa base se anade una cabeza de clasificacion para dos clases (positivo/negativo) y se realiza fine-tuning supervisado sobre el dataset `stanfordnlp/imdb`, compuesto por resenas de peliculas en ingles con etiquetas binarias. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, hiperparametros, ni si hubo etapas de RLHF o DPO (en un clasificador de este tipo no serian habituales).
 
-No se documenta ninguna innovacion tecnica destacable: no hay decodificacion especulativa, atencion lineal ni modulos hibridos. La tokenizacion es la del tokenizador WordPiece uncased de BERT, y la arquitectura mantiene la attention multi-cabeza estandar de DistilBERT con 12 cabezas y dimension oculta de 768. La model card contiene campos marcados como `TODO` (miembros del grupo, nombre del dataset en la seccion de uso previsto y ejemplos de prediccion), lo que indica que la documentacion no esta finalizada.
+No se documentan innovaciones tecnicas adicionales: no hay decodificacion especulativa, atencion lineal ni modos de razonamiento. La model card contiene secciones con marcadores "TODO" sin completar (miembros del grupo, nombre del dataset, ejemplos de prediccion), lo que indica que la documentacion esta en borrador. El unico dato de rendimiento aportado es el resultado sobre el conjunto de test: accuracy 0,91444 y F1 0,9153.
 
 ## Capacidades
 
 - Clasificacion binaria de sentimiento (positivo/negativo) sobre texto en ingles.
-- Especializado en el dominio de resenas de peliculas, segun la propia model card.
-- Inferencia rapida y de bajo coste computacional por su tamano reducido (67 millones de parametros).
-- No soporta generacion de texto: es un encoder con cabeza de clasificacion, no un modelo causal.
+- Especializado en el dominio de resenas de peliculas, por el dataset de fine-tuning.
+- Entrada de texto corto o medio; el encoder subyacente admite hasta 512 tokens.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- Capacidad multilingue limitada al ingles; la model card advierte explicitamente de dificultades con texto mixto luganda-ingles.
+- No soporta agentes ni razonamiento multi-paso; es un clasificador de una sola pasada.
+- Capacidad multilingue practicamente nula: solo se declara ingles.
 - No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Moderacion de resenas de peliculas en plataformas de contenido: el modelo clasifica rapidamente la polaridad de resenas enviadas por usuarios y permite agregar puntuaciones de sentimiento por titulo o por usuario, gracias a su bajo coste de inferencia en CPU.
-- Analisis de opinion en estudios de mercado cinematografico: procesamiento por lotes de miles de resenas IMDB-like para calcular la distribucion de sentimiento por pelicula, genero o periodo, usando el modelo como clasificador de una sola pasada.
-- Filtrado previo en pipelines de datos: descartar o priorizar resenas negativas antes de un analisis manual mas costoso, aprovechando la velocidad de un encoder de 6 capas.
-- Linea base en experimentos academicos: punto de comparacion para evaluar modelos de sentimiento mas grandes o especificos de dominio en el dataset IMDB, dado que la model card reporta accuracy y F1 de referencia.
-- Deteccion de resenas toxicas o criticas negativas en foros de cine: combinacion del clasificador con reglas de negocio para marcar contenido que requiera revision humana, sin necesidad de GPU.
-- Prototipado rapido de APIs de analisis de sentimiento: despliegue en contenedores ligeros o funciones serverless (por ejemplo, con la pipeline `text-classification` de Transformers) para validar un producto antes de invertir en modelos mayores.
-- Enriquecimiento de datasets de resenas para entrenamiento posterior: etiquetado automatico de grandes volumenes de texto no etiquetado en el dominio cinematografico, con la advertencia de revisar la calidad de las etiquetas generadas.
+- Clasificacion de resenas de cine a escala: el modelo procesa lotes de textos con un coste computacional muy bajo (67 M de parametros), adecuado para etiquetar grandes volumenes de criticas y agregar polaridad por pelicula.
+- Moderacion y triaje de opiniones en plataformas de contenido audiovisual: filtrar comentarios negativos para revision humana o para enrutarlos a atencion al cliente.
+- Analisis de sentimiento en pipelines de monitorizacion de marca: ingerir menciones y resenas en ingles y calcular la proporcion de positivas frente a negativas por producto.
+- Baseline en experimentos de investigacion: servir como referencia rapida y reproducible (accuracy 0,914 en IMDB) antes de probar modelos mayores o enfoques especificos de dominio.
+- Etiquetado asistido para construir datasets: preetiquetar resenas y corregir manualmente solo los casos de baja confianza, reduciendo el esfuerzo de anotacion.
+- Demo o prototipo educativo: por su tamano reducido se puede desplegar en CPU o en una GPU de consumo para demostrar un flujo completo de fine-tuning e inferencia de NLP.
+- Filtrado previo en sistemas de recomendacion: usar la polaridad como senal auxiliar para ordenar o descartar resenas antes de un analisis mas costoso.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de test del dataset IMDB:
+Resultados publicados en la model card sobre el conjunto de test del dataset IMDB:
 
 | Metrica | Valor |
 |---|---|
 | Accuracy | 0,91444 |
 | F1 | 0,9153 |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) ni curvas de evaluacion adicionales.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 (67 millones de parametros, aproximadamente 268 MB de pesos) y en torno a 0,5 GB considerando overhead de activaciones y tokenizador; en FP16, unos 134 MB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria, incluidas GTX 1050 Ti, RTX 2060, RTX 3060, RTX 4090, A100 o H100; el modelo no aprovecha la capacidad de GPUs de gama alta.
-- Cabe holgadamente en GPU de consumo e incluso en CPU: la inferencia en CPU es viable para lotes moderados con latencias del orden de milisegundos por muestra.
-- Opciones de despliegue: pipeline `text-classification` de Hugging Face Transformers, TorchServe, ONNX Runtime, FastAPI con Transformers, o exportacion a ONNX para inferencia optimizada. No se han publicado pesos GGUF, por lo que llama.cpp y Ollama no son opciones directas sin conversion previa.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput alto en CPU y muy alto en GPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (67 M de parametros, aproximadamente 268 MB en fp32); en fp16 alrededor de 134 MB.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo no necesita A100 ni H100. Una RTX 4090 o una T4 lo ejecutan con holgura y sobrada capacidad.
+- Cabe en GPU de consumo: si, en practicamente todas (GTX 1050 en adelante), y tambien en CPU.
+- Opciones de despliegue: `transformers` con pipeline `text-classification`, ONNX Runtime, TorchScript, o exportacion a formatos ligeros; no se documenta soporte GGUF ni Ollama en el repo.
+- Latencia y throughput: no disponibles de forma oficial; por el tamano del modelo se espera latencia de milisegundos por muestra en GPU y throughput alto en procesamiento por lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| groupMary_Winnie-sentiment-model | 66.955.010 | no disponible (hasta 512 tokens por arquitectura) | no disponible | safetensors | Accuracy 0,91444 y F1 0,9153 en IMDB segun el autor |
-| distilbert-base-uncased-finetuned-sst-2-english | ~67 M | hasta 512 tokens | Apache 2.0 | safetensors, pytorch | Clasificador de sentimiento ampliamente usado, entrenado en SST-2; referencia habitual para esta tarea |
-| roberta-base (fine-tuned en IMDB) | ~125 M | hasta 512 tokens | MIT (modelo base) | safetensors, pytorch | Encoder mas grande; requiere mas recursos pero suele superar a DistilBERT en tareas de clasificacion |
-| bert-base-uncased (fine-tuned en IMDB) | ~110 M | hasta 512 tokens | Apache 2.0 | safetensors, pytorch | Modelo base original del que se destila DistilBERT; mayor coste computacional |
+| WinnieAmong/groupMary_Winnie-sentiment-model | 66,96 M | hasta 512 tokens (base) | Accuracy 0,914 en IMDB | no disponible | Hugging Face |
+| distilbert-base-uncased-finetuned-sst-2-english | ~67 M | hasta 512 tokens | no disponible en esta ficha | Apache 2.0 (modelo base) | Hugging Face |
+| roberta-base (fine-tuned para sentimiento) | ~125 M | hasta 512 tokens | no disponible en esta ficha | MIT (modelo base) | Hugging Face |
 
-La comparativa se limita a caracteristicas estructurales: no se dispone de resultados de benchmarks de este modelo frente a las alternativas en la informacion proporcionada, salvo las metricas propias declaradas por el autor.
+La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; los datos de los modelos de referencia deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Entrenado principalmente sobre resenas de peliculas en ingles; la model card advierte de que puede no generalizar bien fuera del dominio cinematografico.
-- Dificultades reconocidas con la ironia y el sarcasmo, y con texto mixto luganda-ingles.
-- Riesgo de alucinacion no aplica en sentido estricto (no genera texto), pero si existe riesgo de clasificaciones erroneas en textos ambiguos, negaciones complejas o resenas muy largas.
-- Licencia no declarada: no se puede asumir permiso para uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue en produccion.
-- Model card incompleta: los campos `TODO` (miembros del grupo, dataset en uso previsto, ejemplos de prediccion) no estan rellenados, lo que reduce la trazabilidad del entrenamiento.
-- No se documentan sesgos conocidos, pero al entrenarse sobre IMDB puede heredar sesgos de ese corpus (por ejemplo, de genero o de tipo de pelicula).
-- Longitud de contexto no declarada explicitamente; la arquitectura DistilBERT limita la entrada a 512 tokens, por lo que resenas mas largas requieren truncamiento.
-- Volumen de adopcion muy bajo (38 descargas, 0 likes), sin evidencia de uso en produccion ni validacion independiente.
-- No apto para tareas generativas, de razonamiento o agenticas.
+- Entrenado principalmente con resenas de peliculas en ingles; puede no generalizar a otros dominios (productos, redes sociales, soporte tecnico).
+- Dificultades previsibles con sarcasmo, ironia y texto mixto luganda-ingles, tal como reconoce la propia model card.
+- Riesgo de clasificaciones erroneas en textos ambiguos o con polaridad mixta; el modelo solo devuelve dos clases, sin puntuacion de neutralidad.
+- Solo soporta ingles; no se declara ningun otro idioma.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Documentacion incompleta (secciones "TODO" sin rellenar), lo que dificulta la reproducibilidad del entrenamiento y la trazabilidad de hiperparametros.
+- No apto para decisiones de alto riesgo sin validacion adicional y supervision humana.
+- Al ser un clasificador, no genera texto ni mantiene conversaciones; no debe usarse como sustituto de un LLM en tareas generativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WinnieAmong/groupMary_Winnie-sentiment-model
-- Dataset de entrenamiento (IMDB): https://huggingface.co/datasets/stanfordnlp/imdb
-- Modelo base (DistilBERT): https://huggingface.co/distilbert-base-uncased
-- Documentacion de DistilBERT (paper): https://arxiv.org/abs/1910.01108
-- Documentacion de BERT (paper): https://arxiv.org/abs/1810.04805
+- Hugging Face: https://huggingface.co/WinnieAmong/groupMary_Winnie-sentiment-model
+- Dataset IMDB: https://huggingface.co/datasets/stanfordnlp/imdb
+- Modelo base (referencia): https://huggingface.co/distilbert-base-uncased

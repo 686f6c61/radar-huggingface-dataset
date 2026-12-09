@@ -2,92 +2,101 @@
 
 ## Resumen
 
-LPCombine-Qwen3-14B es un artefacto publicado en Hugging Face por latentport que no consiste en un modelo de lenguaje entrenado desde cero, sino en un paquete de combinación de estados (state combination) construido sobre el checkpoint base Qwen/Qwen3-14B. Su funcion es fusionar dos contextos capturados de forma independiente en un unico estado reanudable, anadiendo el contexto derecho a la cache del contexto izquierdo y verificando que la operacion es consistente con las proyecciones de tokens del modelo fijado. La libreria asociada, LatentPort, se distribuye en PyPI y el codigo fuente esta en GitHub.
+LPCombine-Qwen3-14B es un artefacto publicado por latentport (Simon P. Villani) que no consiste en un modelo de lenguaje entrenado desde cero, sino en un estado de contexto combinable construido sobre Qwen/Qwen3-14B. Su proposito es fusionar dos contextos capturados de forma independiente en un unico estado reanudable, de modo que el modelo pueda continuar la generacion como si ambos contextos se hubieran procesado secuencialmente en una sola pasada. La innovacion se apoya en la libreria LatentPort 0.4.11, que almacena las activaciones de embedding de entrada en los snapshots y permite reconstruir el contexto derecho a partir de la tabla de embeddings del modelo activo.
 
-El modelo hereda la arquitectura y el tamano de Qwen3-14B, un transformer denso de aproximadamente 14 mil millones de parametros, pero la ficha del autor no documenta detalles adicionales de arquitectura, contexto o datos de entrenamiento. La relevancia de esta publicacion reside en la tecnica: permite reutilizar caches de atencion precalculadas y combinar contextos sin reejecutar el prefill completo, algo util para pipelines con multiples documentos o sesiones persistentes.
+El modelo base es Qwen3-14B, un transformer denso de 14 mil millones de parametros con licencia Apache-2.0, por lo que hereda sus capacidades de generacion, razonamiento, codigo y multilingueismo. LPCombine anade una capa de gestion de estado (prefill, snapshot, combine, session) que resulta relevante para aplicaciones de agentes y conversaciones de larga duracion, donde reutilizar contextos precalculados reduce el coste de reprocesamiento. El artefacto tiene un uso muy limitado (34 descargas, 0 likes) y esta orientado a desarrolladores que ya trabajan con el ecosistema LatentPort.
 
-La licencia es Apache-2.0 para el artefacto LPCombine, mientras que los pesos del modelo base quedan sujetos a los terminos upstream de Qwen. El autor es Simon P. Villani y la fecha de creacion del repositorio es el 18 de noviembre de 2026.
+La relevancia actual reside en la gestion eficiente de contexto en produccion: en lugar de reenviar prompts completos, se combinan estados ya calculados. No obstante, conviene subrayar que no se trata de un modelo con pesos propios distintos del base, sino de un paquete de estado y configuracion que requiere la version 0.4.11 o superior de LatentPort y coincidencia exacta de modelo, pesos, tokenizador, backend y politica de posiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-14B); la capa LPCombine opera sobre caches de atencion |
-| Parametros totales | Aproximadamente 14 mil millones (heredados de Qwen3-14B; no confirmado en la model card) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16 (unico backend documentado como compatible) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (artefacto LPCombine); pesos base sujetos a terminos upstream de Qwen |
-| Formato de pesos | No disponible; el artefacto se carga mediante la libreria `latentport` con backend `bf16` |
+| Arquitectura | Transformer denso (Qwen3-14B) con gestion de estado LatentPort |
+| Parametros totales | 14 mil millones (heredados del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16, NF4, GGUF (Q4_K_M validado) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (pesos base sujetos a terminos upstream) |
+| Formato de pesos | safetensors (BF16/NF4) y GGUF; estado en formato LatentPort |
 
 ## Arquitectura y entrenamiento
 
-LPCombine no entrena un modelo nuevo: parte del checkpoint Qwen/Qwen3-14B fijado en una revision concreta (40c069824f4251a91eefaf281ebe4c544efd3e18) y anade una capa de manipulacion de estados. El metodo combina dos contextos capturados por separado mediante `model.prefill`, concatenando el contexto derecho a la cache del izquierdo en ese orden. La variante cache-only alinea los valores de la primera capa de atencion con las proyecciones de tokens del modelo fijado y verifica la coincidencia antes de actualizar la sesion.
+LPCombine-Qwen3-14B no implica un entrenamiento nuevo: se apoya en los pesos de Qwen/Qwen3-14B (revision base 40c069824f4251a91eefaf281ebe4c544efd3e18) y en la libreria LatentPort, que implementa la captura y combinacion de estados de contexto. La operacion central, `combine`, concatena el contexto derecho a la cache izquierda en ese orden. Con LatentPort 0.4.11, los snapshots nuevos almacenan activaciones de embedding de entrada; en modo cache-only, esas activaciones se contrastan con la tabla de embeddings del modelo activo y se reproduce el contexto derecho recuperado.
 
-La compatibilidad exige LatentPort 0.4.9 o superior y que ambos estados de entrada compartan modelo, pesos, tokenizador, backend y politica de posiciones. El unico backend documentado es BF16, con soporte de tokens retenidos y de decodificacion cache-only. El codebook cache-only se deriva en tiempo de ejecucion del checkpoint base fijado. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, ya que no se trata de un modelo entrenado sino de un artefacto de combinacion de estados.
+La validacion publicada cubre tres backends (BF16, NF4 y GGUF) y confirma la coincidencia con los logits nativos del siguiente token tras restaurar un snapshot derecho sin metadatos de token ni texto. El codebook cache-only se deriva en tiempo de ejecucion del checkpoint base fijado. No se documentan datos de entrenamiento, numero de tokens ni procesos de RLHF/DPO, ya que el artefacto no entrena el modelo base.
 
 ## Capacidades
 
-- Combinacion de dos contextos precalculados en un unico estado reanudable, preservando el orden izquierdo-derecho.
-- Decodificacion cache-only sobre backend BF16 compatible, con verificacion de tokens recuperados antes de actualizar la sesion.
-- Replay de tokens retenidos mediante `model.live(retain_replay=True)` para grabar estados residentes.
-- Instalacion del resultado combinado en la sesion activa mediante `session.combine(right)`.
-- Combinacion de estados guardados en disco mediante el comando `latentport combine LEFT RIGHT OUTPUT`.
-- Validacion de integridad: comparacion del siguiente token greedy con el append nativo y comprobacion de guardado/carga de snapshots.
-- Capacidades generativas heredadas del modelo base Qwen3-14B (generacion de texto, razonamiento, codigo), aunque no se detallan en la model card.
+- Generacion de texto y razonamiento heredados de Qwen3-14B.
+- Combinacion de dos contextos independientes en un unico estado reanudable.
+- Decodificacion cache-only en BF16, NF4 y GGUF.
+- Captura de estados con `model.live()` para omitir tokens de replay retenidos.
+- Instalacion de estados combinados en una sesion activa mediante `session.combine(right)`.
+- Combinacion de estados guardados en disco mediante la CLI `latentport combine LEFT RIGHT OUTPUT --method cache`.
+- Soporte de snapshots con guardado y carga posterior.
+- No se documentan capacidades de tool calling, vision, audio ni modo thinking especificas del artefacto; dependen del modelo base.
 
 ## Casos de uso
 
-- Atencion al cliente con contextos persistentes: precalcular el contexto de cada cliente una vez y combinar estados segun la conversacion, evitando reejecutar el prefill completo en cada turno.
-- Procesamiento de multiples documentos: capturar el estado de cada documento por separado y fusionarlos en el orden requerido para responder preguntas que cruzan fuentes.
-- Sistemas RAG con cache reutilizable: almacenar estados de fragmentos recuperados y combinarlos dinamicamente con el estado de la consulta del usuario.
-- Sesiones de larga duracion: guardar y recargar snapshots de estado para reanudar conversaciones sin recalcular el contexto historico.
-- Pipelines por lotes: combinar estados precalculados en paralelo y reducir el coste de prefill en cargas de trabajo con contextos repetidos.
-- Evaluacion y depuracion de caches: usar la verificacion de tokens recuperados para validar la consistencia de estados antes de desplegarlos en produccion.
-- Agentes multi-paso: mantener estados parciales de cada subtarea y fusionarlos a medida que el agente progresa, siempre que se respete la politica de posiciones.
+- Agentes conversacionales de larga duracion: se captura el contexto de cada fuente (por ejemplo, historial de usuario y base de conocimiento) por separado y se combinan en un estado reanudable, evitando reprocesar todo el prompt en cada turno.
+- Sistemas multi-documento: prefill de un documento normativo y de una consulta concreta por separado, combinacion cache-only y respuesta con ambos contextos disponibles.
+- Pipelines de recuperacion aumentada: el contexto recuperado se captura como estado derecho y se fusiona con el estado izquierdo del sistema, reduciendo latencia en comparacion con el reenvio completo.
+- Evaluacion reproducible de prompts: la CLI permite combinar estados guardados y comparar resultados con el prefill nativo, util para tests de regresion.
+- Despliegue en GPU de consumo: al soportar NF4 y GGUF Q4_K_M, permite ejecutar el estado combinado en hardware mas modesto que BF16.
+- Investigacion sobre gestion de cache: el artefacto sirve para estudiar la equivalencia entre append nativo y combinacion de estados, con validacion publicada por backend.
+- Entornos con separadores personalizados: el autor indica insertar el separador deseado antes de la captura, lo que facilita integrar formatos de chat propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion documentada es de validacion de runtime: en BF16, el siguiente token greedy coincidio con el append nativo en las 3 pruebas realizadas y el guardado/carga de snapshots paso correctamente. En las pruebas cache-only se elimino previamente la metadata de tokens del contexto derecho. El archivo `runtime-validation.json` recoge los recuentos de tokens por prueba.
+La model card publica resultados de validacion de recuperacion exacta y logits, no benchmarks de tareas estandar como MMLU o HumanEval.
+
+| Prueba | Backend | Resultado |
+|---|---|---|
+| Coincidencia de siguiente token greedy con append nativo | BF16 | 3 de 3 ensayos |
+| Coincidencia de logits del siguiente token | NF4 | 2 de 2 ensayos, tambien tras guardado/carga |
+| Coincidencia de logits del siguiente token | GGUF | 2 de 2 ensayos, tambien tras guardado/carga |
+| HumanEval y GSM8K (prompts divididos en dos estados) | BF16 | 4 de 4 completions greedy nativas coincidentes; puntuacion 1/4 con `combine()` y 1/4 con prefill nativo |
+
+No se han publicado resultados de benchmarks de tareas estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada; al operar en BF16 sobre un modelo de aproximadamente 14 mil millones de parametros, se requiere hardware capaz de alojar el checkpoint completo en BF16.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el backend documentado es unicamente BF16.
-- Opciones de despliegue: libreria `latentport` (version 0.4.9 o superior) con extra `bf16`, instalable mediante `pip install "latentport[bf16]>=0.4.9"`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explicita; para un modelo denso de 14B, BF16 requiere del orden de 28 GB solo en pesos, NF4 aproximadamente 7-8 GB y GGUF Q4_K_M en torno a 8-9 GB, sin contar cache de contexto.
+- GPU recomendadas: no especificadas en la informacion; la validacion GPU uso el checkpoint Q4_K_M fijado.
+- GPU de consumo: viable con cuantizacion NF4 o GGUF Q4_K_M en tarjetas con 12-16 GB o mas, segun la longitud de contexto.
+- Opciones de despliegue: LatentPort 0.4.11 o superior con extras `bf16`, `nf4` o `gguf`; para GGUF se requiere `backend="gguf"` y `model_path`, manteniendo juntos todos los shards de un checkpoint dividido.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LPCombine-Qwen3-14B | Aproximadamente 14 mil millones (heredados) | No disponible | Combinacion de estados sobre Qwen3-14B | Apache-2.0 (artefacto) | Hugging Face y PyPI |
-| Qwen/Qwen3-14B | Aproximadamente 14 mil millones | No disponible en esta ficha | Modelo base generativo | Terminos upstream de Qwen | Hugging Face |
-| Alternativas de combinacion de caches | No disponible | No disponible | No disponible | No disponible | No disponible |
+| LPCombine-Qwen3-14B | 14B (base) | no disponible | Combinacion de estados sobre Qwen3-14B | Apache-2.0 | Hugging Face, 34 descargas |
+| Qwen/Qwen3-14B | 14B | no disponible | Modelo base denso | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3-14B-GGUF | 14B | no disponible | Version cuantizada del base | Apache-2.0 | Hugging Face |
 
-No se dispone de informacion sobre otros artefactos comparables de combinacion de estados en la documentacion proporcionada.
+La comparativa con alternativas de la misma categoria (gestion de cache de contexto) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La operacion reproduce el contexto derecho, lo que anade coste de replay y no equivale a una fusion gratuita.
-- La decodificacion cache-only requiere la primera capa de atencion completa; sin ella no es posible el replay.
-- Solo se documenta compatibilidad con backend BF16; no hay soporte confirmado para otras precisiones o cuantizaciones.
-- Ambos estados deben compartir modelo, pesos, tokenizador, backend y politica de posiciones; cualquier desviacion invalida la combinacion.
-- Se requiere LatentPort 0.4.9 o superior; versiones anteriores no son compatibles.
-- La licencia Apache-2.0 cubre el artefacto LPCombine, pero los pesos base estan sujetos a los terminos upstream de Qwen, que deben revisarse para uso comercial.
-- No se documentan sesgos, riesgo de alucinacion ni limitaciones idiomaticas especificas del artefacto; estas dependen del modelo base.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- La operacion reproduce el contexto derecho; cada activacion almacenada debe mapear a un token unico en el checkpoint activo.
+- Los snapshots antiguos deben recapturarse para obtener la cache de embeddings.
+- Requiere LatentPort 0.4.11 o superior y coincidencia exacta de modelo, pesos, tokenizador, backend y politica de posiciones entre ambos estados.
+- Cualquier separador deseado debe insertarse antes de la captura.
+- En la prueba de HumanEval y GSM8K, la puntuacion fue de 1/4 tanto con `combine()` como con prefill nativo, lo que sugiere dificultad de la muestra mas que una ventaja del metodo.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones idiomaticas especificas; hereda los del modelo base Qwen3-14B.
+- La licencia Apache-2.0 cubre LPCombine, pero los pesos base estan sujetos a los terminos upstream de Qwen.
+- El artefacto tiene adopcion muy baja (34 descargas, 0 likes), por lo que la validacion externa es practicamente inexistente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/latentport/LPCombine-Qwen3-14B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Revision del checkpoint base: https://huggingface.co/Qwen/Qwen3-14B/tree/40c069824f4251a91eefaf281ebe4c544efd3e18
-- Web de LatentPort: https://latentport.com
-- Codigo fuente: https://github.com/LatentPort/latentport
+- Revision base fijada: https://huggingface.co/Qwen/Qwen3-14B/tree/40c069824f4251a91eefaf281ebe4c544efd3e18
+- Checkpoint GGUF Q4_K_M fijado: https://huggingface.co/Qwen/Qwen3-14B-GGUF/tree/530227a7d994db8eca5ab5ced2fb692b614357fd
+- Web del autor: https://latentport.com
+- Repositorio: https://github.com/LatentPort/latentport
 - PyPI: https://pypi.org/project/latentport/
 - Perfil del autor: https://au.linkedin.com/in/simon-villani
-- Validacion de runtime: runtime-validation.json (referenciado en la model card)
-- Pines de perfil y checkpoint: lpcombine.json (referenciado en la model card)

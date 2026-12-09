@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "eBay.de | Elektronik, Autos, Mode, Sammlerstücke, Möbel und mehr …",
-      "url": "https://www.ebay.de/?msockid=2dca2a057729673012dd3ddc764b6637",
-      "snippet": "Kaufen und verkaufen Sie Elektronikartikel, Autos, Kleidung, Mode, Sammlerstücke, Sportartikel, Digitalkameras, Babyartikel, …"
-    },
-    {
-      "title": "Electronics, Cars, Fashion, Collectibles & More | eBay",
-      "url": "https://www.ebay.com/?msockid=2dca2a057729673012dd3ddc764b6637",
-      "snippet": "Buy & sell electronics, cars, clothes, collectibles & more on eBay, the world's online marketplace. Top brands, low prices & free …"
-    },
-    {
-      "title": "Willkommen bei eBay | eBay.de",
-      "url": "https://www.ebay.de/einkaufen/index.html?msockid=2dca2a057729673012dd3ddc764b6637",
-      "snippet": "Willkommen bei eBay, Beliebte Kategorien, Tipps & Tricks, Sicher einkaufen, Top-Kategorien, Jetzt verkaufen"
-    },
-    {
-      "title": "Übersicht | eBay",
-      "url": "https://ebey.de/",
-      "snippet": "Die eBay-Website ist in fünf Bereiche unterteilt: Kaufen, Verkaufen, Mein eBay, Community und Hilfe. Nachfolgend können Sie sich …"
-    },
-    {
-      "title": "eBay: kaufen & verkaufen – Apps bei Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.ebay.mobile&hl=de",
-      "snippet": "Online kaufen und verkaufen war noch nie so einfach wie mit der eBay-App. Erhalte in Echtzeit personalisierte Push …"
-    }
-  ]
+  "sources": []
 }

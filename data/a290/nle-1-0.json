@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "a290/NLE-1.0",
+  "slug": "a290-nle-1-0",
+  "author": "a290",
+  "url": "https://huggingface.co/a290/NLE-1.0",
+  "created_at": "2026-12-09T12:23:53.000Z",
+  "updated_at": "2026-12-09T12:41:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "qwen3_5",
+    "image-text-to-text",
+    "networking",
+    "network-engineering",
+    "ios-xe",
+    "lora",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:allenai/tulu-3-sft-mixture",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:adapter:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 34394521869,
+  "storage_human": "34.4 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "A290 - Citadine sportive 100% électrique - Alpine",
+      "url": "https://www.alpinecars.fr/modeles-electriques/a290.html",
+      "snippet": "Découvrez l'Alpine A290, la voiture sportive électrique 5 places : 220 ch, conception, moteur, équipements. Configurez et réservez …"
+    },
+    {
+      "title": "Alpine A290 — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Alpine_A290",
+      "snippet": "L'A290 est équipée de jantes en alliage de 19 pouces, d'élargisseurs d'ailes et de projecteurs Full LED avec une la signature …"
+    },
+    {
+      "title": "A290 – Moteur, autonomie et caractéristiques - Alpine",
+      "url": "https://www.alpinecars.fr/modeles-electriques/a290/performance-electrique.html",
+      "snippet": "Composants et réglages de pointe permettent à l’A290 de déployer sa puissance, offrant une expérience de conduite électrique …"
+    },
+    {
+      "title": "Voiture Alpine A290 Occasion : Achat & Vente Auto - La Centrale",
+      "url": "https://www.lacentrale.fr/voiture-occasion-alpine-a290-a290.html",
+      "snippet": "Annonces de voitures Alpine A290 A290 d'occasion ⭐ La Centrale ️ Annonces sécurisées ️ Achat & Vente en France par des …"
+    },
+    {
+      "title": "Essai - Alpine A290 : la vraie bonne version d’Alpine électrique ?",
+      "url": "https://www.autojournal.fr/essai/alpine-a290-voiture-electrique-citadine-essai-test-2025-400749.html",
+      "snippet": "Dec 29, 2025 · Quels sont les véritables points de différence entre l'Alpine A290 180 ch et 220 ch ? Les différences se situent …"
+    }
+  ]
+}

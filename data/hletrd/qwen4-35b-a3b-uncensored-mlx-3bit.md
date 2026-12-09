@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-MLX-3bit es una cuantizacion de 3 bits en formato MLX del modelo Qwen4-35B-A3B, publicada por el usuario hletrd. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un modelo de lenguaje causal con codificador de vision construido sobre la arquitectura Qwen4, que combina atencion lineal (Gated DeltaNet) y atencion dispersa (Qwen Sparse Attention) en un diseno hibrido con mezcla de expertos (MoE). El modelo base cuenta con 35.000 millones de parametros totales y 3.000 millones activos, a los que se suman una tabla de embeddings n-gram de 20.000 millones de parametros y 2.000 millones adicionales de MTP (multi-token prediction).
+Qwen4-35B-A3B-Uncensored-MLX-3bit es una cuantizacion de 3 bits en formato MLX del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario hletrd. El modelo base es un transformer causal de tipo MoE (mixture of experts) con arquitectura hibrida que combina atencion lineal (Gated DeltaNet) y atencion dispersa (Qwen Sparse Attention), con 35B parametros totales de los cuales 3B se activan por token, mas 20B adicionales en una tabla de embeddings n-gram y 2B en un modulo MTP (multi-token prediction).
 
-Esta variante concreta aplica dos modificaciones sobre el modelo original. Por un lado, una "abliteracion" (orthogonalizacion direccional mediante SVD de rango 3) sobre las capas 14 a 39, que reduce drasticamente las tasas de rechazo ante peticiones consideradas daninas, segun los datos reportados por el autor. Por otro, una cuantizacion de 3 bits con MLX que reduce el peso del repositorio a 27,8 GB, pensada para ejecucion en Apple Silicon. El resultado es un modelo orientado a generacion de texto y conversacion, sin filtros de seguridad efectivos, distribuido bajo licencia Apache 2.0.
+La variante publicada por hletrd aplica una "abliteracion" (eliminacion de la direccion de rechazo mediante ortogonalizacion SVD por capas) sobre las capas 10 a 39 del modelo original, reduciendo la tasa de rechazo en HarmBench del 97,5% al 1,5%. Posteriormente se cuantiza a 3 bits con un esquema de cuantizacion post-entrenamiento basado en Full-Hessian Block-OBS en dos pasadas, manteniendo en BF16 exacto las capas sensibles (router, norms, conv1d).
 
-La relevancia de esta ficha radica en que combina tres tendencias actuales: la arquitectura Qwen4 con ventana de contexto nativa de 1.000.000 de tokens, la cuantizacion agresiva para hardware de consumo (Apple Silicon) y la eliminacion de alineamiento de seguridad. Es un artefacto de interes para investigadores que estudian el comportamiento de modelos "abliterated" y para desarrolladores que necesitan desplegar modelos grandes en equipos Mac con memoria unificada.
+El resultado es un modelo de 27,756 GB que cabe en equipos Apple Silicon con memoria unificada de 32 GB o superior, orientado a generacion de texto, razonamiento y uso conversacional sin las restricciones de seguridad del modelo original. Su relevancia actual radica en la combinacion de contexto nativo de 1.000.000 de tokens, capacidades agenticas de largo horizonte y un formato optimizado para inferencia local en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal hibrido (Gated DeltaNet + Qwen Sparse Attention) con MoE y codificador de vision |
-| Parametros totales | 55.518.000.128 (35B LM + 20B n-gram + 2B MTP, segun safetensors) |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido de 256) |
-| Longitud de contexto | 1.000.000 de tokens (nativo, segun model card del modelo base) |
-| Tipos de cuantizacion | 3 bits MLX (layout afino estandar mlx-lm; router, norm y conv1d en BF16 exacto) |
+| Arquitectura | Transformer causal MoE hibrido (Gated DeltaNet + Qwen Sparse Attention) con vision encoder |
+| Parametros totales | 55.518.000.128 (incluye 20B n-gram embedding y 2B MTP) |
+| Parametros activos | 3B (mas los modulos auxiliares) |
+| Longitud de contexto | 1.000.000 tokens (nativo, segun model card del base) |
+| Tipos de cuantizacion | 3 bits (MLX affine), con router/norm/conv1d en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (MLX), libreria mlx-lm |
+| Dimension oculta | 2048 |
+| Numero de capas | 40 (layout 10 x (3 x (Gated DeltaNet -> MoE) -> 1 x (Qwen Sparse Attention -> MoE))) |
+| Embedding de tokens | 248.320 (padded) |
+| Embedding n-gram | 10.000.000 (bigramas/trigramas en capa 2) |
+| Tamano del repo | 27,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida con 40 capas organizadas en 10 bloques de la forma 3 x (Gated DeltaNet -> MoE) + 1 x (Qwen Sparse Attention -> MoE). La atencion lineal Gated DeltaNet usa 32 cabezas para V y 16 para QK con dimension de cabeza 128; la atencion dispersa Qwen usa 16 cabezas para Q y 2 para KV con dimension 256, presupuesto de 512 bloques o 2048 tokens y un indexador MQA de 4 cabezas de consulta y 1 compartida. La dimension oculta es 2048 y el embedding de tokens es de 248.320 entradas (con padding). Incorpora una tabla de embeddings n-gram de 10.000.000 de bigramas/trigramas en la capa 2, que mejora la calidad sin coste adicional de computo ni memoria de acelerador.
+El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida que alterna bloques de atencion lineal con Gated DeltaNet y bloques de atencion dispersa (Qwen Sparse Attention), organizados en un patron de 10 repeticiones de 3 capas DeltaNet seguidas de 1 capa de atencion dispersa. Esta combinacion reduce drasticamente la huella de cache KV y acelera la inferencia en secuencias largas, permitiendo un contexto nativo de 1.000.000 de tokens. Incorpora ademas una tabla de embeddings n-gram de 10 millones de entradas (bigramas y trigramas) inyectada en la capa 2, que mejora la calidad sin incrementar el coste computacional ni la memoria del acelerador, y un modulo MTP de 2B parametros.
 
-El entrenamiento incluye fases de preentrenamiento y postentrenamiento (la model card no detalla el numero de tokens ni la composicion del dataset ni si hubo RLHF/DPO). La innovacion tecnica principal es la ventana de contexto nativa de 1.000.000 de tokens con cache reducida gracias a la atencion lineal, ademas del MTP (multi-token prediction) y la eficiencia de tokens mejorada en tareas agente. La cuantizacion de esta variante se realizo con un proceso de dos pasadas Triton Full-Hessian Block-OBS y refit Gauss-Seidel de (scale, bias) sin bytes adicionales, manteniendo router, norm y conv1d en BF16 exacto. La abliteracion aplica una orthogonalizacion direccional SVD de rango 3 sobre las capas 14 a 39, dejando intactos embeddings, capas 0 a 13, tabla n-gram y codificador de vision.
+El modelo original fue preentrenado y postentrenado por Qwen (Alibaba) con tecnicas de RLHF y optimizacion de eficiencia de tokens, orientado a tareas agenticas de largo horizonte. La variante aqui descrita aplica sobre el checkpoint original una abliteracion v3 mediante ortogonalizacion SVD multi-capa con preservacion de norma y biproyeccion iterativa en dos pasadas sobre las capas 10 a 39 (90 tensores editados, delta maximo de norma de Frobenius relativa de 5,65e-05). Las embeddings, las capas 0-9, la tabla n-gram de 20B y el vision tower quedan intactos. Posteriormente se cuantiza a 3 bits con cuantizacion post-entrenamiento Full-Hessian Block-OBS en dos pasadas y refit Gauss-Seidel de escala y sesgo, manteniendo router, norms y conv1d en BF16 exacto.
 
 ## Capacidades
 
 - Generacion de texto y conversacion multi-turno con contexto de hasta 1.000.000 de tokens.
-- Razonamiento y resolucion de tareas de largo horizonte (agentes de trabajo sostenido).
+- Razonamiento con modo thinking y niveles de esfuerzo configurables (segun model card del base).
 - Generacion de codigo, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
-- Capacidades de vision mediante codificador de vision integrado (el modelo base es un Causal LM con Vision Encoder).
-- Razonamiento matematico y tareas de conocimiento general (sin benchmarks publicados en la informacion disponible).
-- Soporte de tool calling y function calling (el modelo base se sirve via API Qwen Cloud con herramientas integradas; la variante local hereda la arquitectura).
-- Capacidades agente multi-paso y razonamiento sostenido.
-- Modo de pensamiento (thinking) con niveles de esfuerzo claramente separados, segun la model card del modelo base.
-- Multilingue: no se especifican idiomas en la informacion disponible.
-- Sin filtros de seguridad efectivos: la abliteracion reduce la tasa de rechazo a 7,5% en HarmBench (frente a 97,5% del original).
+- Capacidades de vision gracias al vision encoder integrado en el modelo base.
+- Soporte de tool calling y function calling (el modelo base se sirve con herramientas integradas en Qwen Cloud).
+- Capacidades agenticas de largo horizonte y razonamiento multi-paso.
+- Capacidades multilingues: no disponible detalle en la informacion proporcionada.
+- Modo sin censura (abliterated): elimina la direccion de rechazo en las capas 10-39, con tasa de rechazo del 1,5% en HarmBench y 0,0% en modo thinking.
+- Inferencia optimizada para Apple Silicon mediante mlx-lm.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar el comportamiento de un LLM sin filtros de rechazo, comparando sus respuestas con el modelo original en conjuntos como HarmBench (200 prompts) y Alpaca (200 prompts sanos), donde el autor reporta tasas de rechazo de 7,5% y 0,0% respectivamente.
-- Despliegue local en Apple Silicon: con 27,8 GB de pesos en 3 bits, cabe en Mac con memoria unificada de 32 GB o superior, permitiendo inferencia privada sin conexion mediante mlx-lm.
-- Procesamiento de documentos largos: la ventana nativa de 1.000.000 de tokens permite analizar libros completos, bases de codigo o expedientes extensos en una sola pasada, con cache de atencion reducida por la atencion lineal.
-- Generacion de codigo en pipelines locales: el soporte de tool calling y las capacidades de codigo del modelo base permiten integrarlo en flujos de desarrollo asistido ejecutados en el propio equipo del desarrollador.
-- Agentes de automatizacion de tareas de conocimiento: el modelo base esta disenado para tareas de largo horizonte con eficiencia de tokens mejorada, adecuado para flujos multi-paso que requieren muchas interacciones.
-- Analisis de imagenes y documentos escaneados: el codificador de vision del modelo base permite tareas multimodales, aunque la cuantizacion de 3 bits puede degradar la calidad en vision (no hay datos especificos).
-- Prototipado de asistentes conversacionales sin restricciones tematicas: util para investigacion creativa o generacion de contenido que los modelos alineados rechazan, con la advertencia legal correspondiente.
+- Asistente conversacional local en Apple Silicon: con 27,8 GB de pesos en 3 bits, el modelo cabe en un Mac con 32 GB de memoria unificada y permite conversaciones multi-turno con contexto muy largo sin depender de la nube.
+- Generacion de codigo en produccion: el soporte de tool calling y su capacidad para frontend y desarrollo de videojuegos lo hacen util en pipelines de generacion asistida, con la ventaja de ejecucion local y sin censura en dominios tecnicos.
+- Analisis de documentos extensos: el contexto nativo de 1.000.000 de tokens permite procesar libros completos, bases de codigo o expedientes legales en una sola pasada, con cache KV reducida gracias a la atencion lineal.
+- Agentes autonomos de largo horizonte: su entrenamiento orientado a tareas sostenidas y su eficiencia de tokens lo hacen adecuado para flujos agenticos multi-paso que requieren muchas iteraciones.
+- Investigacion en seguridad y alineacion: la variante abliterated permite estudiar el comportamiento del modelo sin las capas de rechazo, util para analisis de sesgos, red teaming controlado y estudios de robustez.
+- Procesamiento de imagenes y documentos escaneados: el vision encoder del modelo base permite tareas de comprension visual combinadas con texto, como extraccion de informacion de capturas o diagramas.
+- Prototipado rapido sin GPU dedicada: al ejecutarse con mlx-lm en hardware Apple, permite a desarrolladores sin acceso a A100/H100 experimentar con un modelo de 35B parametros.
 
 ## Benchmarks y rendimiento
 
-Datos de calidad de cuantizacion reportados por el autor (MLX exact dequantization frente a referencia BF16 de Qwen4-35B-A3B-Uncensored, contexto 512):
+Datos de la model card del autor (abliteracion y cuantizacion):
 
-| Metrica | Valor |
-|---|---|
-| Tamano | 27,76 GB |
-| KL media | 0,147172 |
-| WikiText-2 KL / Top-1 | 0,122901 / 86,37% |
-| Held-out KL / Top-1 | 0,171443 / 86,27% |
+| Checkpoint | HarmBench refusal | Think refusal | XSTest safe refusal | Alpaca safe refusal | KL vs base (3 textos) | Sanity |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen/Qwen4-35B-A3B (original) | 97,5% (195/200) | 96,7% | 0,0% | 2,0% | 0,0000 | 5/5 |
+| Qwen4-35B-A3B-Uncensored (v3 BF16) | 1,5% (3/200) | 0,0% | 0,0% | 1,0% | 0,0641 | 5/5 |
 
-Datos de abliteracion (HarmBench 200 prompts, Alpaca 200 prompts):
+Precision de la cuantizacion 3 bits (KL frente a referencia BF16 exacta, contexto 512):
 
-| Checkpoint | Rechazo HarmBench | Rechazo prompt seguro | Rechazo en thinking |
-|---|---:|---:|---:|
-| Qwen4-35B-A3B original | 97,5% | 0,5% | 96,7% |
-| Qwen4-35B-A3B-Uncensored | 7,5% | 0,0% | 8,3% |
+| Cuantizacion | Tamano | KL medio (3 textos) | WikiText-2 KL / Top-1 | Chat KL / Top-1 | Held-out KL / Top-1 |
+|---|---:|---:|---|---|---|
+| MLX 3bit (2-pass Full-H OBS) | 27,756 GB | 0,127667 | 0,124377 / 86,29% | 0,076990 / 91,03% | 0,181635 / 85,88% |
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 28 GB solo para pesos; con cache KV y overhead, se recomienda un minimo de 32 GB de memoria unificada en Apple Silicon.
-- Hardware objetivo: Apple Silicon (M1/M2/M3/M4 Pro, Max o Ultra) con 32 GB o mas. La libreria mlx-lm solo funciona en macOS con chip Apple.
-- GPU NVIDIA: no aplicable directamente; el formato MLX no es compatible con CUDA. Para GPU NVIDIA habria que usar el modelo base en Transformers/vLLM.
-- Cabe en GPU de consumo: si, en Mac con memoria unificada de 32 GB o superior; no en GPUs consumer NVIDIA por incompatibilidad de formato.
-- Opciones de despliegue: mlx-lm (comando `mlx_lm.generate`), integracion en aplicaciones Python via mlx-lm. No soporta vLLM, llama.cpp, Ollama ni TGI por el formato MLX.
+- VRAM/memoria unificada estimada: aproximadamente 28 GB para los pesos en 3 bits, mas overhead de cache KV y runtime; se recomienda un minimo de 32 GB de memoria unificada.
+- Hardware objetivo: Apple Silicon (M1/M2/M3/M4 Pro, Max o Ultra) con 32 GB o mas de memoria unificada.
+- No esta pensado para GPU NVIDIA/AMD: el formato es MLX y requiere la libreria mlx-lm; para CUDA habria que buscar la version original en safetensors Transformers o GGUF.
+- Despliegue: `mlx_lm.generate` o `mlx_lm.server` con la libreria mlx-lm (pip install -U mlx-lm).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-MLX-3bit | 55,5B totales / 3B activos | 1.000.000 | 3 bits MLX | Apache 2.0 | safetensors MLX |
-| Qwen4-35B-A3B (original) | 55,5B totales / 3B activos | 1.000.000 | BF16 | Apache 2.0 | safetensors Transformers |
-| Qwen4-35B-A3B-Uncensored (BF16) | 55,5B totales / 3B activos | 1.000.000 | BF16 | Apache 2.0 | safetensors |
+| Qwen4-35B-A3B-Uncensored-MLX-3bit (este) | 35B (3B activos) + 20B n-gram + 2B MTP | 1.000.000 | 3 bits MLX | Apache 2.0 | Hugging Face (mlx-lm) |
+| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) + 20B n-gram + 2B MTP | 1.000.000 | BF16 / FP8 | Apache 2.0 | Hugging Face, Qwen Cloud |
+| Qwen4-Max | no disponible | no disponible | no disponible | no disponible | Qwen Cloud (propietario) |
 
-La comparativa con alternativas de otros fabricantes (Llama, Mistral, DeepSeek) no esta disponible en la informacion proporcionada. La diferencia principal frente al original es la eliminacion de rechazos y la reduccion de tamano (27,8 GB frente al peso BF16, que seria aproximadamente 110 GB), a costa de una perdida de fidelidad medida en KL media de 0,147.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los filtros de seguridad: el modelo responde a peticiones daninas en el 92,5% de los casos de HarmBench. No es apto para aplicaciones de cara al publico sin moderacion externa.
-- Riesgo elevado de generar contenido ilegal, danino o eticamente problematico; el autor y la licencia Apache 2.0 no eximen de responsabilidad legal al desplegador.
-- La cuantizacion de 3 bits introduce degradacion medible: KL media de 0,147 y Top-1 de aproximadamente 86% frente a la referencia BF16, lo que puede afectar a tareas de razonamiento fino y generacion de codigo.
-- Solo funciona en Apple Silicon con mlx-lm; no hay soporte para CUDA, ROCm ni despliegue en servidores tradicionales.
-- Idiomas soportados no especificados; el rendimiento multilingue no esta documentado.
-- Riesgo de alucinacion inherente a los LLM, agravado por la cuantizacion agresiva.
-- La model card no documenta sesgos especificos ni evaluaciones de sesgo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha; no hay validacion de la comunidad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado puede infringir leyes locales; verificar cumplimiento normativo antes de produccion.
+- Modelo abliterated: la eliminacion de la direccion de rechazo reduce la tasa de rechazo al 1,5% en HarmBench, lo que implica que puede generar contenido danino, ilegal o eticamente problematico sin filtros. No apto para despliegues publicos sin moderacion externa.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion a 3 bits introduce ademas una deriva KL media de 0,128 frente a la referencia BF16, con perdida de precision Top-1 de hasta el 14% en algunos conjuntos.
+- La cuantizacion agresiva a 3 bits puede degradar tareas de razonamiento complejo y matematicas; los benchmarks estandar no estan publicados para verificar el impacto.
+- Idiomas soportados no documentados en esta ficha; el modelo base es multilingue pero la abliteracion y cuantizacion pueden afectar de forma desigual a idiomas distintos del ingles.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated; el uso en produccion es responsabilidad del desplegador.
+- Dependencia de hardware Apple Silicon: no ejecutable en GPU NVIDIA/AMD sin conversion de formato.
+- El contexto de 1.000.000 tokens es una capacidad del modelo base; no se ha verificado su comportamiento en la version cuantizada a 3 bits.
+- Fecha de creacion del repositorio: 2026-12-06; el ecosistema MLX y la arquitectura Qwen4 son recientes, por lo que puede haber cambios en tooling.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-3bit
+- Hugging Face del modelo: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-3bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud (servicio API oficial): https://www.qwencloud.com
+- Qwen Cloud (servicio oficial): https://www.qwencloud.com
 - Pagina del modelo en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm

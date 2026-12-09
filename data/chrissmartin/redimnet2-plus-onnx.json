@@ -5,7 +5,7 @@
   "author": "chrissmartin",
   "url": "https://huggingface.co/chrissmartin/redimnet2-plus-onnx",
   "created_at": "2026-12-08T16:14:30.000Z",
-  "updated_at": "2026-12-08T16:14:48.000Z",
+  "updated_at": "2026-12-08T18:35:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-classification",

@@ -2,108 +2,91 @@
 
 ## Resumen
 
-`obann001/Emma_Vaganova` es un repositorio de Hugging Face publicado por el usuario obann001 el 12 de septiembre de 2026 (sin actualizaciones posteriores) bajo licencia MIT. En el momento de redactar esta ficha el repositorio no dispone de model card, no declara pipeline de inferencia, no indica idiomas soportados y acumula 0 descargas y 0 likes, por lo que no existe informacion publica verificable sobre el modelo en si.
+Emma Vaganova es un LoRA de tipo text-to-image entrenado sobre FLUX.1-dev, el modelo de difusion de Black Forest Labs. Lo publica el usuario obann001 en Hugging Face y su funcion es incorporar un personaje concreto, Emma Vaganova, al repertorio del modelo base mediante una palabra de activacion especifica. No es un modelo autonomo: requiere FLUX.1-dev como base y se carga como adaptador de bajo rango.
 
-La model card asociada contiene unicamente la linea de metadatos `license: mit`, sin descripcion del modelo, de la arquitectura, del proceso de entrenamiento ni de los datos utilizados. Tampoco se ha publicado ninguna especificacion de tamano, longitud de contexto, formato de pesos o requisitos de hardware. El nombre del repositorio no aporta informacion tecnica contrastable y no aparece vinculado a ningun paper, blog o repositorio de codigo.
+El adaptador se ha entrenado con el token `3mm@`, que debe incluirse en el prompt para activar el personaje. La version publicada en la raiz del repositorio es un LoRA de rango 32 en bf16, con un tamano de repositorio de 1,6 GB. Existe un export anterior de rango 72 conservado en la carpeta `archives/`, que el autor advierte explicitamente de no confundir con el actual.
 
-Las busquedas web realizadas no devuelven ningun resultado relacionado con este modelo: los unicos enlaces devueltos corresponden a productos no relacionados (CareAR, una plataforma de soporte remoto con realidad aumentada, y Career Endeavour, una aplicacion de clases en directo), por lo que no aportan ningun dato tecnico aprovechable. En consecuencia, esta ficha se limita a documentar el estado del repositorio y a marcar explicitamente como "no disponible" todo aquello que el autor no ha hecho publico.
+Su relevancia es limitada y muy especifica: se trata de un adaptador de personaje para ilustracion y fotografia generada, con 25 descargas y sin likes en el momento de la consulta. Resulta util para quien necesite reproducir de forma consistente un rostro y estilo determinados dentro de FLUX.1-dev, pero no aporta capacidades nuevas de razonamiento, codigo ni comprension del lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha declarado que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
-| Autor | obann001 |
-| Fecha de creacion | 2026-09-12T18:49:32Z |
-| Fecha de ultima actualizacion | 2026-09-12T18:49:32Z (sin cambios desde la creacion) |
-| Pipeline declarado | no disponible |
-| Descargas | 0 |
-| Likes | 0 |
-| Etiquetas del repositorio | license:mit, region:us |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre FLUX.1-dev, modelo de difusion text-to-image |
+| Parametros totales | no disponible (el LoRA de rango 32 se distribuye como safetensors de 1,6 GB de repositorio) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; la longitud de prompt no se especifica) |
+| Tipos de cuantizacion | bf16 en el adaptador; el modelo base admite fp8 (mencionado `flux1-dev-fp8.safetensors`) |
+| Idiomas soportados | en, fr (segun los tags de la model card) |
+| Licencia | openrail |
+| Formato de pesos | safetensors (`flux_file_emma_32network128_rank32_bf16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no describe la arquitectura (transformer, MoE, SSM, hibrida u otra), el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruccion supervisada. Tampoco se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, compresion de KV cache, etc.).
+El adaptador es un LoRA de rango 32 con dimension de red 128, entrenado sobre FLUX.1-dev y exportado en bf16. Segun el historial del repositorio, el checkpoint de la raiz corresponde a una reanudacion en el step 1500 mas 50 steps adicionales, con un objetivo global de 1550 steps, en una ejecucion del 2026-09-16. El entrenamiento se realizo con resolucion multiple (buckets), y el autor recomienda inferir a 896x1024 o resoluciones cercanas para mantenerse alineado con las condiciones de entrenamiento.
 
-No se puede inferir nada sobre el proceso de entrenamiento a partir de las etiquetas del repositorio, que se limitan a `license:mit` y `region:us`. Cualquier afirmacion sobre la arquitectura o el entrenamiento de este modelo seria especulativa y no esta respaldada por la informacion disponible.
+No se detalla en la informacion disponible el volumen de imagenes de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de regularizacion o captions automaticos. Tampoco se especifica si hubo etapas de refinamiento posteriores. El autor indica que los directorios de estado de entrenamiento (`*-state/`) no se publican, por lo que la reanudacion del entrenamiento solo es posible en local. Existe un export previo de rango 72 en `archives/`, sin equivalencia garantizada con el LoRA actual.
 
 ## Capacidades
 
-No disponible. El repositorio no declara ninguna capacidad, y no hay model card, demo, paper ni documentacion que permita determinarlas. En concreto, no se puede confirmar ni descartar:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Capacidades multimodales (vision, audio).
-- Soporte de tool calling o function calling.
-- Soporte de agentes y razonamiento multi-paso.
-- Cobertura multilingue.
-- Modos especiales (thinking mode, modo reflexivo, etc.).
-- Compatibilidad con `transformers`, `vLLM`, `llama.cpp` u otros motores de inferencia.
+- Generacion de imagenes fotorrealistas y estilo fotografia cruda a partir de prompts de texto, usando FLUX.1-dev como motor.
+- Activacion de un personaje concreto (Emma Vaganova) mediante el token `3mm@`, habitualmente colocado al final del prompt como `Style of 3mm@`.
+- Control de encuadre y composicion por prompt: la model card incluye ejemplos de primer plano, plano cenital, retrato en blanco y negro y escena de estudio.
+- Soporte de estilos variados: fotografia raw, blanco y negro, ilustracion digital.
+- Compatibilidad con FLUX.1-dev en ComfyUI y en el ecosistema diffusers.
+- Capacidad multilingue de prompt limitada a ingles y frances segun los tags; el resto de idiomas no esta declarado.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision de entrada ni audio: es exclusivamente generacion de imagen a partir de texto.
 
 ## Casos de uso
 
-No se pueden determinar casos de uso concretos con la informacion disponible: no se conocen el tamano, la modalidad, el contexto ni las capacidades del modelo, y el repositorio no incluye ningun ejemplo de uso. Cualquier caso de uso propuesto seria una hipotesis no verificada.
-
-A continuacion se enumeran, a titulo exclusivamente orientativo, escenarios que un integrador podria evaluar **solo despues de verificar** las caracteristicas del modelo. En ningun caso deben interpretarse como casos de uso confirmados:
-
-- Asistente conversacional de proposito general: aplicable unicamente si el modelo resulta ser un LLM de texto con ventana de contexto utilizable; requiere verificar longitud de contexto efectiva y calidad en multi-turno.
-- Generacion de codigo en pipelines de CI/CD: condicionado a que el modelo tenga entrenamiento en codigo y soporte de tool calling, extremo no confirmado.
-- Extraccion de informacion estructurada de documentos: condicionado a soporte de contexto largo y a un tokenizador conocido; no verificable sin pesos inspeccionables.
-- Clasificacion y etiquetado de texto: viable si el modelo es un encoder o un decoder pequeno afinado; sin datos de entrenamiento no se puede estimar su precision.
-- Prototipado local en hardware de consumo: depende de forma critica del numero de parametros y del formato de pesos, ambos no disponibles.
-- Fine-tuning sobre dominio propio: depende de la existencia de pesos en `safetensors` y de la licencia, que es MIT y permitiria el uso comercial, pero no hay constancia de que el repositorio contenga pesos utilizables.
-- Evaluacion academica como baseline: requiere reproducibilidad, que no puede comprobarse sin model card ni resultados publicados.
+- Ilustracion de personaje consistente: usar `3mm@` en el prompt para mantener el mismo rostro y estilo a lo largo de una serie de imagenes, util en narrativa visual o comics.
+- Creacion de avatares y retratos para prototipos de producto: generar retratos con encuadre controlado (primer plano, plano cenital) sin depender de sesiones fotograficas.
+- Pruebas de concepto de direccion de arte: comparar estilos (fotografia raw, blanco y negro, ilustracion) sobre el mismo personaje para validar una linea visual antes de produccion.
+- Generacion de material para moodboards y presentaciones: el adaptador permite variaciones rapidas de vestuario, iluminacion y fondo manteniendo la identidad del personaje.
+- Integracion en pipelines de ComfyUI para generacion por lotes: cargar el LoRA junto a `flux1-dev-fp8.safetensors` y automatizar variaciones de prompt a 896x1024.
+- Experimentacion en investigacion sobre personalizacion de modelos de difusion: sirve como caso de estudio de LoRA de personaje con token dedicado y de gestion de versiones de checkpoints.
+- Contenido editorial de ficcion: ilustraciones para relatos o guiones que requieran un personaje recurrente con coherencia visual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion, y las busquedas web no devuelven ningun resultado asociado al modelo. No se dispone por tanto de datos de latencia, throughput ni comparaciones de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No disponible. Sin conocer el numero de parametros ni el formato de pesos no es posible estimar la VRAM necesaria, las GPU recomendadas ni el rendimiento esperado. A modo de referencia general, para cualquier modelo denso la VRAM de inferencia se aproxima con:
-
-`VRAM ≈ (parametros × bytes por peso) + overhead de KV cache y activaciones`
-
-donde los bytes por peso son 2 en FP16/BF16, 1 en cuantizacion de 8 bits y aproximadamente 0,5 en cuantizacion de 4 bits. La aplicacion de esta formula a este modelo requiere datos que el autor no ha publicado.
-
-Tampoco se puede confirmar:
-
-- Si el modelo cabe en una GPU de consumo (RTX 3060, 4070, 4090, etc.).
-- Si requiere GPU de datacenter (A100, H100, L40S).
-- Si existe soporte en vLLM, TGI, llama.cpp, Ollama u otros motores.
-- Valores de latencia (tokens/s) o de throughput por lote.
+- El adaptador LoRA en si ocupa aproximadamente 1,6 GB de repositorio; el coste real de VRAM lo determina FLUX.1-dev, no el LoRA.
+- FLUX.1-dev en bf16 requiere del orden de 24 GB o mas de VRAM para inferencia comoda; en fp8 el requisito baja y permite su uso en GPU de gama alta de consumo.
+- GPU recomendadas: A100 o H100 para produccion y lotes grandes; RTX 4090 (24 GB) para fp8 y resoluciones de 896x1024.
+- En GPU de consumo con menos de 16 GB la ejecucion es posible solo con cuantizaciones agresivas y offloading, con penalizacion de velocidad.
+- Opciones de despliegue: ComfyUI (flujo indicado por el autor), diffusers, y runners compatibles con FLUX.1-dev.
+- No se proporcionan datos de latencia ni throughput en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer el tamano, la arquitectura ni la tarea del modelo no es posible identificar alternativas comparables de la misma categoria. El repositorio no ofrece ningun punto de comparacion en parametros, contexto, licencia de pesos, rendimiento o disponibilidad mas alla de la licencia MIT declarada.
+| Modelo | Tipo | Base | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Emma Vaganova (este) | LoRA de personaje, rango 32 | FLUX.1-dev | no disponible | no aplica | openrail | Hugging Face, 25 descargas |
+| FLUX.1-dev | Modelo de difusion completo | propio | no disponible en esta ficha | no aplica | licencia FLUX.1-dev (no comercial en su variante dev) | Hugging Face, ampliamente usado |
+| LoRA de personaje genericos sobre FLUX.1-dev | LoRA de personaje | FLUX.1-dev | variable | no aplica | variable | Hugging Face, comunidad |
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento publicado |
-|---|---|---|---|---|
-| obann001/Emma_Vaganova | no disponible | no disponible | MIT | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparado ni de benchmarks que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la declaracion de licencia, sin informacion sobre uso previsto, datos de entrenamiento ni limitaciones.
-- Sin validacion comunitaria: 0 descargas y 0 likes, por lo que no existe evidencia de que el modelo sea funcional ni de que los pesos esten completos o sean cargables.
-- Riesgo de repositorio vacio o incompleto: `pipeline` no esta declarado y no se especifica el formato de pesos, lo que impide confirmar que existan ficheros de modelo utilizables.
-- Riesgo de alucinacion y sesgos: no evaluable, dado que no hay informacion sobre datos de entrenamiento, alineacion ni evaluaciones de sesgo.
-- Cobertura idiomatica desconocida: no se declara ningun idioma soportado, por lo que no se puede garantizar un rendimiento adecuado en castellano ni en ningun otro idioma.
-- Fecha de publicacion futura respecto a la mayoria de referencias del ecosistema: el repositorio esta fechado en septiembre de 2026, lo que junto con la ausencia de actividad posterior sugiere un experimento aislado o un repositorio de prueba.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de copyright y la propia licencia. La licencia no incluye garantia alguna ni clausula de responsabilidad por parte del autor, y no cubre posibles derechos de terceros sobre los datos de entrenamiento, que no se documentan.
-- No apto para produccion sin auditoria previa: antes de cualquier uso real es imprescindible verificar la existencia y el formato de los pesos, medir el rendimiento real y evaluar sesgos y calidad de forma independiente.
+- Es un adaptador, no un modelo autonomo: sin FLUX.1-dev cargado no genera nada.
+- El personaje es ficticio pero inspirado en referencias fotograficas; el autor pide uso responsable. Existe riesgo de uso para suplantacion o creacion de imagenes de personas reales.
+- El token `3mm@` es obligatorio para activar el personaje; sin el, el LoRA puede introducir deriva de estilo no deseada.
+- La licencia openrail del adaptador no sustituye a la licencia de FLUX.1-dev: el uso comercial queda condicionado por la licencia del modelo base, que en su variante dev restringe el uso comercial.
+- Solo se declaran prompts en ingles y frances; el rendimiento con prompts en castellano no esta verificado.
+- No hay benchmarks ni evaluacion de calidad publicada; el autor no documenta tasa de exito, fidelidad del personaje ni sensibilidad al prompt.
+- La resolucion de entrenamiento condiciona los resultados: desviarse mucho de 896x1024 puede degradar la coherencia del personaje.
+- Los checkpoints de estado no se publican, lo que impide reproducir el entrenamiento exacto desde el repositorio.
+- Riesgo de alucinacion visual: el modelo puede generar rasgos, vestuario o fondos incoherentes con el personaje, especialmente en prompts largos o composiciones complejas.
+- El repositorio tiene muy poca traccion (25 descargas, 0 likes), por lo que no hay validacion de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/obann001/Emma_Vaganova
-- Paper: no disponible
-- Blog o anuncio del autor: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-- Resultados de busqueda web: no se ha encontrado ningun recurso relacionado con el modelo. Los enlaces devueltos por la busqueda (https://carear.app/, https://join.carear.app/, https://play.google.com/store/apps/details?id=io.CareAR.connect, https://apps.apple.com/us/app/carear/id1468965844, https://play.google.com/store/apps/details?id=com.careerendeavouronlinetest.course) corresponden a productos sin relacion con este repositorio y se descartan como fuentes.
+- Hugging Face: https://huggingface.co/obann001/Emma_Vaganova
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.1-dev
+- Model card detallada referenciada por el autor: ./MODEL_CARD.md (dentro del repositorio)
+- Archivo de inferencia: `flux_file_emma_32network128_rank32_bf16.safetensors` (pestana Files and versions del repositorio)
+- Export anterior de rango 72: carpeta `archives/` del repositorio

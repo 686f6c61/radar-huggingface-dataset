@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "NeoFlo-AI/NeoFlo-Invoice-Extraction-Qwen2.5-VL-3B-LoRA",
+  "slug": "neoflo-ai-neoflo-invoice-extraction-qwen2-5-vl-3b-lora",
+  "author": "NeoFlo-AI",
+  "url": "https://huggingface.co/NeoFlo-AI/NeoFlo-Invoice-Extraction-Qwen2.5-VL-3B-LoRA",
+  "created_at": "2026-12-09T08:11:30.000Z",
+  "updated_at": "2026-12-09T08:28:44.000Z",
+  "license": "qwen-research",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen2.5-vl",
+    "vision-language-model",
+    "invoice-extraction",
+    "document-intelligence",
+    "lora",
+    "non-commercial",
+    "image-text-to-text",
+    "en",
+    "base_model:Qwen/Qwen2.5-VL-3B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-VL-3B-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 164458848,
+  "storage_human": "164 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Neoflo - Ceinture de respiration - Apaisez votre système nerveux",
+      "url": "https://neoflo.co/",
+      "snippet": "neoflo est un outil de bien-être qui guide la respiration (respiration abdominale / cohérence cardiaque) grâce à des vibrations, pour …"
+    },
+    {
+      "title": "Ceinture de respiration – Gestion du stress naturelle | Neoflo",
+      "url": "https://neoflo.co/products/ceinture-de-respiration-neoflo",
+      "snippet": "Ceinture de respiration : comment réduire votre stress naturellement ? Neoflo guide votre respiration abdominale par vibrations pour …"
+    },
+    {
+      "title": "Ceinture sensorielle de respiration - Nature et Découvertes",
+      "url": "https://www.natureetdecouvertes.com/bien-etre/relaxation-sommeil/appareils-sommeil/ceinture-sensorielle-de-respiration-15228400",
+      "snippet": "Nov 23, 2025 · La ceinture neoflo combine les méthodes de respiration les plus efficaces pour se détendre efficacement : la …"
+    },
+    {
+      "title": "Ceinture respiration Neoflo – Réduction du stress ... - DECATHLON",
+      "url": "https://www.decathlon.fr/p/mp/ceinture-respiration-neoflo-reduction-du-stress-and-amelioration-du-bien-etre/f79b8ade-790d-4a9a-a8ed-bfd9bf493256/c1?msockid=2a8c363dcccd635d0a622e17cdd962b5",
+      "snippet": "Nov 21, 2026 · Ceinture respiration Neoflo – Réduction du stress & amélioration du bien‑être Conçue pour entraîner la respiration …"
+    },
+    {
+      "title": "Ceinture abdominale de respiration et de cohérence cardiaque - NeoFlo",
+      "url": "https://www.climsom.com/fra/ceinture-respiration-coherence-cardiaque-neoflo.php",
+      "snippet": "La ceinture Neoflo vous permet de cumuler les bienfaits de la respiration abdominale et de la cohérence cardiaque. La cohérence …"
+    }
+  ]
+}

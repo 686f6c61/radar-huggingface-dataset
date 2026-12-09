@@ -2,53 +2,56 @@
 
 ## Resumen
 
-blink-multilingual-64M-int8 es la variante cuantizada a 8 bits del modelo de embeddings estaticos multilingues blink-multilingual-64M, desarrollado por Minish (minishlab). No es un modelo generativo: es un modelo de representacion de frases (feature-extraction) que convierte texto en vectores densos de 256 dimensiones mediante una unica tabla de embeddings de tokens de 250.000 x 256 entradas (64,0M parametros) y mean pooling. Su proposito es ofrecer similitud semantica y recuperacion multilingue con un coste computacional ordenes de magnitud inferior al de un transformer.
+blink-multilingual-64M-int8 es la versión cuantizada a 8 bits del modelo de embeddings estáticos blink-multilingual-64M, desarrollado por Minish (minishlab). No es un modelo generativo: es un modelo de embeddings estáticos construido con la técnica model2vec, que destila un transformer grande (bge-m3) en una única tabla de embeddings de 250.000 × 256 entradas. El resultado son 64,0 millones de parámetros que en int8 ocupan aproximadamente 64 MB, es decir, cuatro veces menos que la versión en float32.
 
-La relevancia de este modelo reside en su relacion calidad/tamano: segun la model card, obtiene una media de 51,60 en MMTEB (131 tareas, mteb 2.27.1) a 256 dimensiones, por encima de modelos estaticos mas grandes como bekko-static-embedding-v1 (48,37 a 256 dimensiones y 50,18 a sus 1024 dimensiones nativas) o potion-multilingual-128M (47,67). La version int8 ocupa unos 64 MB y es 4 veces mas pequena que el modelo float32, con puntuaciones casi identicas segun el autor.
+La relevancia de este modelo radica en su relación entre calidad y coste computacional. Al no tener parámetros activos ni capas de atención, la inferencia consiste en una búsqueda en tabla seguida de mean pooling, lo que lo hace varios órdenes de magnitud más rápido que un transformer de tamaño comparable. En la evaluación MMTEB (131 tareas) obtiene una media de 51,60, la más alta entre los modelos estáticos multilingües comparados, superando a modelos bastante más grandes como potion-multilingual-128M o bekko-static-embedding-v1 en su dimensión completa de 1024.
 
-Al carecer de parametros activos, la inferencia es practicamente una operacion de lookup y pooling, lo que lo hace apto para busqueda semantica a gran escala, deduplicacion y filtrado previo en pipelines de recuperacion donde un bi-encoder transformer resultaria demasiado caro. Soporta mas de 100 idiomas segun la model card y se distribuye con licencia MIT.
+Soporta más de 100 idiomas y está pensado para tareas de similitud semántica, recuperación de información, clasificación y minería de bitextos, especialmente en escenarios donde el throughput y el consumo de memoria son críticos. La licencia MIT facilita su uso comercial sin restricciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Embeddings estaticos (model2vec): tabla unica de embeddings de tokens con mean pooling, sin capas transformer ni parametros activos |
-| Parametros totales | 64.000.000 (tabla de 250.000 x 256) |
-| Parametros activos | No aplica (modelo estatico, sin parametros activos) |
-| Longitud de contexto | Limite de 32.768 tokens en la evaluacion; el modelo no tiene atencion, el truncado depende del tokenizador y del pipeline |
-| Tipos de cuantizacion | int8 (esta version); el modelo base se distribuye en float32 |
-| Idiomas soportados | Mas de 100 idiomas (af, am, ar, as, ast, az, be, bg, bn, br, ca, ceb, ckb, co, cs, cy, da, de, el, en, eo, es, et, eu, fa, fi, fil, fo, fr, fy, ga, gd, gl, gu, ha, haw, he, hi, hmn, hr, ht, hu, hy, id, ig, ilo, is, it, ja, jv, ka, kk, km, kn, ko, ku, ky, la, lb, lo, lt, lv, mg, mi, min, mk, ml, mn, mr, ms, mt, my, ne, nl, no, ny, oc, or, pa, pap, pl, ps, pt, ro, ru, rw, sd, si, sk, sl, sm, sn, so, sq, sr, ss, st, su, sv, sw, ta, te, tg, th, tn, tr, tt, uk, ur, uz, vi, xh, yi, yo, zh, zu) |
+| Arquitectura | Embeddings estáticos (model2vec), tabla de embeddings con mean pooling |
+| Parámetros totales | 64.000.000 |
+| Parámetros activos | no aplica (modelo estático, sin parámetros activos) |
+| Longitud de contexto | límite de 32.768 tokens para la evaluación; el modelo en sí no procesa secuencias, solo tokens individuales |
+| Tipos de cuantización | int8 (esta versión); el modelo base está en float32 |
+| Idiomas soportados | más de 100 (af, am, ar, as, ast, az, be, bg, bn, br, ca, ceb, ckb, co, cs, cy, da, de, el, en, eo, es, et, eu, fa, fi, fil, fo, fr, fy, ga, gd, gl, gu, ha, haw, he, hi, hmn, hr, ht, hu, hy, id, ig, ilo, is, it, ja, jv, ka, kk, km, kn, ko, ku, ky, la, lb, lo, lt, lv, mg, mi, min, mk, ml, mn, mr, ms, mt, my, ne, nl, no, ny, oc, or, pa, pap, pl, ps, pt, ro, ru, rw, sd, si, sk, sl, sm, sn, so, sq, sr, ss, st, su, sv, sw, ta, te, tg, th, tn, tr, tt, uk, ur, uz, vi, xh, yi, yo, zh, zu) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (int8), libreria model2vec; tamano del repo 0,1 GB |
+| Formato de pesos | safetensors (int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un representante de la familia model2vec: no contiene bloques de atencion ni feed-forward. Toda la capacidad reside en una tabla de embeddings de tokens de 250.000 filas y 256 dimensiones (64,0M parametros), sobre la que se aplica mean pooling para producir un vector de frase de 256 dimensiones. Al no haber parametros activos, el coste de inferencia por frase es esencialmente proporcional al numero de tokens, sin multiplicaciones matriciales profundas.
+La arquitectura es la de un modelo estático de model2vec: una única tabla de embeddings de 250.000 entradas por 256 dimensiones, sin capas transformer, sin atención y sin parámetros activos. La codificación de una frase consiste en tokenizar el texto, buscar cada token en la tabla y aplicar mean pooling sobre los vectores resultantes, con embeddings normalizados en L2. Esta simplicidad estructural es la que explica su velocidad: no hay multiplicaciones matriciales por capa ni mecanismo de atención que escalar con la longitud de la secuencia.
 
-Segun los metadatos de la model card, el modelo se deriva de minishlab/blink-multilingual-64M y se entrena con los datasets minishlab/tokenlearn-c4-multilingual-bge-m3 y hotchpotch/bekko-embedding-v1-unsupervised. La model card no detalla el numero exacto de tokens de entrenamiento, la composicion completa del corpus ni si se emplearon tecnicas de destilacion, RLHF o DPO; esos datos figuran como no disponibles. La version int8 es una cuantizacion del modelo float32: el autor afirma que es 4 veces mas pequena y que obtiene puntuaciones casi identicas en sus benchmarks, aunque todos los resultados publicados corresponden al modelo float32.
+El modelo se obtiene por destilación de un transformer de embeddings de mayor tamaño, en este caso bge-m3, sobre el dataset tokenlearn-c4-multilingual-bge-m3 y el dataset hotchpotch/bekko-embedding-v1-unsupervised. La model card no detalla el número exacto de tokens de entrenamiento ni la composición completa del dataset, ni si hubo fases de RLHF o DPO (no aplicables a un modelo de embeddings). La innovación principal es la propia técnica model2vec: comprimir un transformer de embeddings en una tabla estática conservando una fracción sustancial de su calidad, con la consiguiente reducción de latencia y memoria.
 
 ## Capacidades
 
-- Generacion de embeddings de frase y de documento de 256 dimensiones, normalizados en L2, para similitud semantica y recuperacion.
-- Similitud semantica multilingue (sentence-similarity) y busqueda cross-lingue, con buen rendimiento en bitext mining (57,03 en MMTEB).
-- Extraccion de caracteristicas (feature-extraction) para clasificacion, clustering, reranking y recuperacion.
-- Cobertura de mas de 100 idiomas, incluidos espanol, catalan, gallego, euskera, ingles, frances, aleman, arabe, hindi, chino, japones y coreano.
-- Inferencia extremadamente rapida por ausencia de parametros activos, apta para CPU y para grandes volumenes.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes: es exclusivamente un encoder de embeddings.
+- Generación de embeddings de frases y documentos para similitud semántica.
+- Recuperación de información (retrieval) multilingüe en más de 100 idiomas.
+- Clasificación de textos por similitud con etiquetas o prototipos.
+- Agrupamiento (clustering) de documentos por cercanía semántica.
+- Minería de bitextos (bitext mining) para alineación de corpus paralelos.
+- Reranking de pares de frases o documentos.
+- Búsqueda semántica y deduplicación de contenidos.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo generativo.
+- No soporta visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Busqueda semantica a gran escala: indexar millones de documentos con vectores de 256 dimensiones y recuperar por similitud coseno; el coste de codificacion es ordenes de magnitud menor que con un bi-encoder transformer, lo que permite reindexar corpus completos con frecuencia.
-- Deduplicacion y near-duplicate detection multilingue: comparar embeddings de articulos, tickets o catalogos en mas de 100 idiomas para eliminar duplicados con un umbral de similitud, usando el modelo como filtro barato antes de una verificacion mas costosa.
-- Filtrado previo en pipelines RAG: actuar como primera etapa de recuperacion sobre un corpus amplio y delegar el reranking final en un cross-encoder o un LLM, reduciendo latencia y coste del pipeline.
-- Clasificacion y etiquetado de textos: entrenar un clasificador ligero (regresion logistica o similar) sobre los embeddings para moderacion, triaje de tickets o enrutado de correo, con un modelo que cabe en 64 MB.
-- Clustering tematico de contenido multilingue: agrupar noticias, resenas o consultas de soporte en distintos idiomas para analisis de tendencias o segmentacion de usuarios.
-- Bitext mining y alineacion de corpus: emparejar frases equivalentes entre idiomas para construir memorias de traduccion o datasets paralelos, aprovechando su liderazgo en la tarea de bitext de MMTEB.
-- Despliegue en el borde y entornos con recursos limitados: al cargar en model2vec y model2vec-rs con pesos int8 de 64 MB, puede ejecutarse en CPU, contenedores pequenos o dispositivos con poca memoria.
+- Búsqueda semántica en producción: indexar millones de documentos con embeddings de 256 dimensiones y responder consultas en milisegundos gracias a la inferencia por búsqueda en tabla, sin necesidad de GPU.
+- Deduplicación de corpus multilingües: calcular embeddings de cada documento y agrupar los que superen un umbral de similitud coseno, con un coste de memoria de 64 MB por instancia del modelo.
+- Filtrado y clasificación de contenidos en pipelines de datos: asignar categorías a textos comparando su embedding con los de prototipos por clase, útil en moderación o etiquetado a gran escala.
+- Alineación de corpus paralelos para traducción automática: la minería de bitextos es una de las tareas donde el modelo destaca (57,03 en MMTEB, el mejor de la comparativa), lo que lo hace adecuado para construir datasets de entrenamiento bilingües.
+- Recomendación basada en contenido: generar embeddings de ítems y usuarios para recuperar candidatos por similitud semántica en sistemas de recomendación con catálogos grandes.
+- Búsqueda en aplicaciones móviles o edge: al ocupar 64 MB en int8 y no requerir GPU, puede desplegarse en dispositivos con recursos limitados para búsqueda local o sugerencias.
+- Enrutamiento de consultas en asistentes conversacionales: clasificar la intención del usuario comparando su embedding con ejemplos representativos antes de derivar a un modelo generativo mayor.
 
 ## Benchmarks y rendimiento
 
-Resultados de MMTEB (MTEB Multilingual v2, 131 tareas, mteb 2.27.1), todos los modelos evaluados a 256 dimensiones y con embeddings normalizados en L2. Los datos corresponden al modelo float32; el autor indica que la version int8 obtiene puntuaciones casi identicas.
+Resultados en MMTEB (Multilingual, v2), 131 tareas, todos los modelos evaluados a 256 dimensiones (mteb 2.27.1). Los datos corresponden al modelo float32; la model card indica que la versión int8 obtiene puntuaciones casi idénticas.
 
 | Modelo | Media (task) | Media (type) | Bitext | Cls | Clust | InstrRerank | MultilabelCls | PairCls | Rerank | Retrieval | STS |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -58,45 +61,46 @@ Resultados de MMTEB (MTEB Multilingual v2, 131 tareas, mteb 2.27.1), todos los m
 | static-similarity-mrl-multilingual-v1 | 46,88 | 41,06 | 48,50 | 47,98 | 34,46 | **-0,86** | 14,29 | 73,16 | 48,83 | 39,49 | 63,67 |
 | *bekko-static-embedding-v1 (1024d)* | *50,18* | *43,15* | *43,68* | *52,40* | *40,03* | *-1,65* | *14,99* | *72,81* | *51,59* | *49,96* | *64,50* |
 
-Numero de tareas por tipo: Bitext 13, Cls 43, Clust 16, InstrRerank 3, MultilabelCls 5, PairCls 11, Rerank 6, Retrieval 18, STS 16. Segun el autor, blink-multilingual-64M lidera 5 de los 9 tipos de tarea, con ventaja clara en bitext mining (57,03 frente a un maximo de 48,50) y STS (67,47 frente a un maximo de 63,72); bekko esta ligeramente por delante en clustering (0,17) y retrieval (0,10), potion-multilingual-128M en clasificacion (0,23) y static-similarity-mrl en instruction reranking. La model card menciona ademas una evaluacion sobre la parte no inglesa de MMTEB y sobre HAKARI retrieval, pero los resultados no se incluyen en la informacion disponible.
+Número de tareas por tipo: Bitext 13, Cls 43, Clust 16, InstrRerank 3, MultilabelCls 5, PairCls 11, Rerank 6, Retrieval 18, STS 16. La model card menciona además evaluaciones en la parte no inglesa de MMTEB y en el benchmark HAKARI de retrieval, pero no se incluyen sus cifras en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 64 MB para los pesos int8; con overhead de runtime, menos de 0,5 GB en cualquier GPU o CPU.
-- GPU recomendadas: no requiere GPU. Cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero el cuello de botella sera el ancho de banda de memoria y el tokenizador, no el computo.
-- Cabe en cualquier GPU de consumo, incluida una GTX 1050 o una iGPU; tambien se ejecuta comodamente en CPU.
-- Opciones de despliegue: libreria model2vec (Python) y model2vec-rs (Rust). La model card advierte que esta version int8 solo carga con model2vec y model2vec-rs, ya que Sentence Transformers no soporta pesos int8; para ese framework debe usarse el modelo float32 blink-multilingual-64M.
-- Latencia y throughput: la model card no publica cifras concretas; al no haber parametros activos, el autor afirma que es ordenes de magnitud mas rapido que los transformers, con coste dominado por la tokenizacion y el pooling.
+- VRAM estimada: aproximadamente 64 MB para los pesos en int8; el consumo total depende del tamaño del lote y de los embeddings generados en memoria.
+- GPU: no es necesaria. El modelo puede ejecutarse en CPU con latencia muy baja por su naturaleza de búsqueda en tabla.
+- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en dispositivos sin GPU dedicada.
+- Opciones de despliegue: librería model2vec (Python) y model2vec-rs (Rust). Sentence Transformers no soporta pesos int8, por lo que para esa librería debe usarse la versión float32 blink-multilingual-64M.
+- Latencia y throughput: la model card afirma que los modelos estáticos son varios órdenes de magnitud más rápidos que los transformers, pero no proporciona cifras concretas de latencia o throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimensiones | Contexto | MMTEB (media) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| **blink-multilingual-64M-int8** | 64,0M (tabla estatica) | 256 | 32.768 tokens en evaluacion | 51,60 (float32) | MIT | Hugging Face, model2vec / model2vec-rs |
-| bekko-static-embedding-v1 | 200k vocab, 1024 dim | 1024 (truncable a 256) | no disponible | 48,37 a 256 dim; 50,18 a 1024 dim | no disponible en la informacion | Hugging Face |
-| potion-multilingual-128M | 128M (model2vec) | 256 | no disponible | 47,67 | no disponible en la informacion | Hugging Face |
-| static-similarity-mrl-multilingual-v1 | no disponible | 1024 (truncable a 256) | no disponible | 46,88 a 256 dim | no disponible en la informacion | Hugging Face, Sentence Transformers |
+| Modelo | Parámetros | Dimensiones | Contexto | Media MMTEB (256d) | Licencia | Disponibilidad |
+|---|---|---:|---|---:|---|---|
+| blink-multilingual-64M-int8 | 64M | 256 | 32.768 tokens (evaluación) | 51,60 | MIT | Hugging Face |
+| bekko-static-embedding-v1 | no disponible | 1024 (truncado a 256 en la comparativa) | 32.768 tokens (evaluación) | 48,37 (50,18 a 1024d) | no disponible | Hugging Face |
+| potion-multilingual-128M | 128M | 256 | 32.768 tokens (evaluación) | 47,67 | MIT (modelo de Minish) | Hugging Face |
+| static-similarity-mrl-multilingual-v1 | no disponible | 1024 (truncado a 256 en la comparativa) | 32.768 tokens (evaluación) | 46,88 | no disponible | Hugging Face |
+
+blink-multilingual-64M-int8 lidera la media global y destaca especialmente en minería de bitextos y STS, mientras que bekko le supera ligeramente en clustering y retrieval y potion-multilingual-128M en clasificación. La ventaja de blink es que consigue estos resultados con 64 MB de pesos en int8 frente a modelos de mayor tamaño o dimensión.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente de embeddings: no genera texto, no razona, no ejecuta codigo ni soporta tool calling; no debe confundirse con un LLM.
-- Al ser estatico, carece de contextualizacion por atencion: la representacion de una palabra no varia segun el contexto sintactico, lo que penaliza tareas que requieren desambiguacion fina frente a bi-encoders transformer.
-- Rendimiento desigual por tipo de tarea: instruction reranking con valor negativo (-1,33) y multilabel classification bajo (17,47); no es adecuado como reranker instruccional.
-- La model card no detalla sesgos conocidos, composicion del dataset de entrenamiento ni tasas de alucinacion (no aplica al no generar texto); estos datos figuran como no disponibles.
-- La evaluacion esta dominada por el ingles (35 de 131 tareas son solo en ingles, el 27%), por lo que la media global puede sobreestimar el rendimiento en otros idiomas; el autor publica una evaluacion sin ingles pero los resultados no estan en la informacion disponible.
-- La version int8 solo es compatible con model2vec y model2vec-rs; Sentence Transformers no carga pesos int8, lo que limita la integracion directa en stacks basados en ese framework.
-- Licencia MIT: permite uso comercial y modificacion, pero conviene verificar las licencias de los datasets de entrenamiento citados (tokenlearn-c4-multilingual-bge-m3 y bekko-embedding-v1-unsupervised) antes de un despliegue en produccion.
-- El limite de 32.768 tokens es el usado en la evaluacion, no una ventana de atencion; textos mas largos dependen del truncado del pipeline y de la estrategia de pooling.
+- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes. Solo genera embeddings.
+- Al ser un modelo estático, pierde el contexto posicional y las interacciones entre tokens que capturan los transformers; el orden de las palabras y las negaciones pueden afectar menos de lo esperado a la similitud.
+- La versión int8 solo es compatible con model2vec y model2vec-rs; Sentence Transformers no carga pesos int8, lo que obliga a usar la versión float32 en ese ecosistema.
+- La model card no documenta sesgos específicos ni evalúa el rendimiento por idioma de forma individual; el rendimiento en idiomas de bajos recursos puede ser inferior al de los mayoritarios.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí existe riesgo de similitudes engañosas en dominios muy especializados o con vocabulario fuera del corpus de entrenamiento.
+- La licencia MIT permite uso comercial sin restricciones, pero conviene verificar las licencias de los datasets de entrenamiento citados (tokenlearn-c4-multilingual-bge-m3 y hotchpotch/bekko-embedding-v1-unsupervised) si se requiere trazabilidad completa.
+- El límite de 32.768 tokens es el usado en la evaluación; el modelo no procesa secuencias largas como un transformer, sino que agrega tokens individualmente, por lo que documentos muy largos pueden diluir la señal semántica en el mean pooling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/minishlab/blink-multilingual-64M-int8
 - Modelo base float32: https://huggingface.co/minishlab/blink-multilingual-64M
-- Web de Minish: https://minish.ai
+- Sitio de Minish: https://minish.ai
 - Repositorio model2vec (Python): https://github.com/MinishLab/model2vec
 - Repositorio model2vec-rs (Rust): https://github.com/MinishLab/model2vec-rs
-- Dataset de entrenamiento: https://huggingface.co/datasets/minishlab/tokenlearn-c4-multilingual-bge-m3
-- Dataset de entrenamiento: https://huggingface.co/datasets/hotchpotch/bekko-embedding-v1-unsupervised
-- Modelo comparable bekko-static-embedding-v1: https://huggingface.co/hotchpotch/bekko-static-embedding-v1
-- Modelo comparable potion-multilingual-128M: https://huggingface.co/minishlab/potion-multilingual-128M
-- Modelo comparable static-similarity-mrl-multilingual-v1: https://huggingface.co/sentence-transformers/static-similarity-mrl-multilingual-v1
+- Modelo potion-multilingual-128M: https://huggingface.co/minishlab/potion-multilingual-128M
+- Modelo bekko-static-embedding-v1: https://huggingface.co/hotchpotch/bekko-static-embedding-v1
+- Modelo static-similarity-mrl-multilingual-v1: https://huggingface.co/sentence-transformers/static-similarity-mrl-multilingual-v1
+- Dataset tokenlearn-c4-multilingual-bge-m3: https://huggingface.co/datasets/minishlab/tokenlearn-c4-multilingual-bge-m3
+- Dataset hotchpotch/bekko-embedding-v1-unsupervised: https://huggingface.co/datasets/hotchpotch/bekko-embedding-v1-unsupervised

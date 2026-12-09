@@ -5,7 +5,7 @@
   "author": "olaverse",
   "url": "https://huggingface.co/olaverse/YellowMIST-Glide-1.0-AP",
   "created_at": "2026-12-03T18:44:11.000Z",
-  "updated_at": "2026-12-05T18:52:47.000Z",
+  "updated_at": "2026-12-08T18:10:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -249,7 +249,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 135,
+  "downloads_30d": 136,
   "trending_score": 0,
   "parameters": 15160640,
   "parameters_human": "15.2M",

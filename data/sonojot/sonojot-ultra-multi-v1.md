@@ -2,55 +2,57 @@
 
 ## Resumen
 
-SonoJot Ultra Multilingual v1 (`sonojot-ultra-multi-v1`) es un modelo de reconocimiento automatico del habla (ASR) multilingue derivado de `Qwen/Qwen3-ASR-1.7B-hf` mediante cuantizacion GPTQ de 4 bits con vocabulario completo. Lo desarrolla SonoJot y se distribuye bajo licencia Apache-2.0. Resuelve el problema de desplegar un ASR multilingue de calidad cercana al modelo original en un espacio de almacenamiento y memoria mucho menor: pasa de 3,8 GB en BF16 a 1,518 GB empaquetados en safetensors.
+SonoJot Ultra Multilingual v1 (`sonojot-ultra-multi-v1`) es un modelo de reconocimiento automatico del habla (ASR) multilingue derivado por fine-tuning del modelo `Qwen/Qwen3-ASR-1.7B-hf` de Alibaba. Lo desarrolla el usuario independiente SonoJot y su principal aportacion es la compresion del modelo original en BF16 (3,8 GB) a una version cuantizada en 4 bits mediante Gram-GPTQ que ocupa 1,518 GB, manteniendo practicamente intacta la calidad de transcripcion.
 
-El modelo conserva el vocabulario completo de 151.936 tokens del modelo base y fue calibrado de forma equilibrada entre ingles y cinco lenguas europeas (espanol, aleman, frances, italiano y portugues) usando 1.152 clips publicos estrictamente permisivos. La cuantizacion introduce una degradacion minima en la tasa de error de palabras (WER): +0,133 puntos porcentuales en la macro de FLEURS EU5 y ligeras mejoras en algunos conjuntos en ingles.
+El modelo conserva el vocabulario completo de 151.936 tokens del modelo base, lo que evita los problemas tipicos de las cuantizaciones que recortan el vocabulario. Esta calibrado de forma equilibrada en seis idiomas: ingles, espanol, aleman, frances, italiano y portugues, usando 192 clips por idioma (1.152 en total) procedentes exclusivamente de corpus publicos con licencias permisivas (VoxPopuli, MLS, LibriSpeech, AMI, CML-TTS).
 
-Es relevante ahora porque demuestra que la cuantizacion de 4 bits con GPTQ aplicada a un ASR de 1.700 millones de parametros mantiene un rendimiento practicamente identico al original, lo que abarata el despliegue en produccion y en hardware de consumo sin renunciar a la cobertura multilingue.
+Con 1.421.863.936 parametros reales en safetensors y licencia Apache-2.0, es relevante para despliegues de ASR en produccion donde el ahorro de memoria (mas del 60 % frente al BF16) permite ejecutar el modelo en GPUs de consumo o en instancias mas pequenas sin sacrificar precision de forma significativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ASR (derivada de Qwen3-ASR) |
+| Arquitectura | Transformer encoder-decoder para ASR (derivada de Qwen3-ASR) |
 | Parametros totales | 1.421.863.936 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4 bits (Gram-GPTQ), vocabulario completo; pesos empaquetados de 1,518 GB |
+| Tipos de cuantizacion | GPTQ 4 bits (Gram-GPTQ), vocabulario completo de 151.936 tokens |
 | Idiomas soportados | en, es, de, fr, it, pt |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (GPTQ 4 bits) |
+| Formato de pesos | safetensors (1,518 GB empaquetado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del ASR Qwen3-ASR-1.7B, un transformer de aproximadamente 1.700 millones de parametros orientado a reconocimiento automatico del habla. Sobre los pesos originales en BF16 se aplica una cuantizacion GPTQ de 4 bits con vocabulario completo (151.936 tokens), lo que reduce el tamano empaquetado de 3,8 GB a 1,518 GB.
+El modelo hereda la arquitectura del Qwen3-ASR-1.7B, un sistema de reconocimiento del habla basado en transformer que procesa audio y genera transcripciones de texto. Sobre esa base, SonoJot aplica una cuantizacion post-entrenamiento Gram-GPTQ a 4 bits, calibrada con 1.152 clips de audio (192 por idioma) distribuidos equitativamente entre ingles y las cinco lenguas europeas objetivo: espanol, aleman, frances, italiano y portugues.
 
-El proceso de calibracion emplea 192 clips por idioma en seis idiomas (1.152 clips en total), todos ellos de conjuntos publicos estrictamente permisivos: LibriSpeech, AMI y Loquacious (CC-BY-4.0) y VoxPopuli (CC0) para ingles; VoxPopuli (CC0) y MLS (CC-BY-4.0) para espanol, aleman, frances e italiano; y CML-TTS (CC-BY-4.0) y MLS (CC-BY-4.0) para portugues. La model card declara explicitamente cero uso de FLEURS, cero conjuntos de test y cero datos privados en la calibracion, lo que evita contaminacion de las evaluaciones reportadas. No se detalla el numero de tokens de entrenamiento original del modelo base ni si hubo etapas de RLHF o DPO.
+El dataset de calibracion combina fuentes publicas con licencias permisivas: VoxPopuli (CC0), MLS (CC BY 4.0), LibriSpeech (CC BY 4.0), AMI (CC BY 4.0) y CML-TTS (CC BY 4.0) para portugues. Las transcripciones de referencia del conjunto `train_mini` se generaron con `nvidia/parakeet-tdt-0.6b-v2` y se filtraron por umbral de error frente a la referencia humana. No se usaron datos de FLEURS, conjuntos de test ni datos privados en la calibracion. La innovacion principal es mantener el vocabulario completo durante la cuantizacion, algo que muchas tecnicas de compresion agresiva recortan y que degrada la cobertura lexica.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla multilingue en seis idiomas: ingles, espanol, aleman, frances, italiano y portugues.
-- Transcripcion con vocabulario completo (151.936 tokens), sin recorte del vocabulario del modelo base.
-- Rendimiento cercano al modelo original en BF16 con menos de la mitad del almacenamiento.
-- Calibracion equilibrada entre idiomas, lo que evita sesgos fuertes hacia el ingles en la cuantizacion.
-- Capacidad de ejecutarse en entornos con restricciones de memoria gracias a su formato de 4 bits.
-- Soporte de tool calling, agentes, vision, audio de entrada distinto de voz o modo thinking: no disponible en la informacion proporcionada.
+- Transcripcion de voz a texto (ASR) en seis idiomas: ingles, espanol, aleman, frances, italiano y portugues.
+- Manejo de vocabulario completo de 151.936 tokens, lo que favorece la cobertura de terminos poco frecuentes y nombres propios.
+- Reconocimiento sobre audio de conversacion espontanea y de reuniones (evaluado en AMI-SDM).
+- Buen comportamiento en audio de dominio publico y parlamento (evaluado en VoxPopuli).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (es un modelo ASR, no un LLM generativo general).
+- Capacidades multilingues: si, con cobertura equilibrada de las seis lenguas indicadas.
+- Capacidades especiales (vision, audio generativo, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones multilingues: el modelo puede transcribir audio en espanol, aleman o frances con una WER cercana al 3-7 % en FLEURS, adecuada para actas automaticas y busqueda sobre grabaciones.
-- Subtitulado de contenido audiovisual: al cubrir seis idiomas europeos con un unico modelo de 1,5 GB, se puede desplegar en un solo servidor para generar subtitulos en varios idiomas sin multiplicar la infraestructura.
-- Atencion al cliente por voz: la transcripcion en tiempo casi real de llamadas en ingles y lenguas europeas permite alimentar sistemas de analitica y enrutamiento con un coste de memoria reducido.
-- Despliegue en hardware de consumo: con 1,518 GB de pesos, el modelo cabe en GPU de consumo con 4-8 GB de VRAM, lo que habilita prototipos de ASR en estaciones de trabajo locales.
-- Investigacion en ASR multilingue: su licencia Apache-2.0 y su calibracion documentada permiten reproducir experimentos de cuantizacion y comparar contra el modelo base.
-- Procesamiento por lotes de archivos de audio: la reduccion de memoria permite aumentar el tamano de lote en GPUs como la RTX 4090 o la A100, mejorando el throughput en pipelines de transcripcion masiva.
-- Sistemas de accesibilidad: transcripcion de voz a texto en varios idiomas para aplicaciones de subtitulado en vivo o dictado, con un modelo ligero que se puede integrar en servicios de borde.
+- Transcripcion de reuniones corporativas: el modelo rinde bien en el corpus AMI (WER del 28,671 % en AMI-SDM-500), lo que lo hace util para diarizacion y actas automaticas en entornos de habla inglesa con audio de sala.
+- Subtitulado multilingue de contenido audiovisual: al cubrir seis idiomas con WER entre el 3,1 % y el 7,0 % en FLEURS, se puede integrar en pipelines de generacion de subtitulos para plataformas de video con audiencia europea.
+- Atencion al cliente por voz: la transcripcion en tiempo real de llamadas en espanol, frances, italiano, aleman o portugues permite alimentar sistemas de analitica y clasificacion de intenciones sin depender de servicios en la nube.
+- Investigacion en linguistica computacional: el modelo sirve como base reproducible (licencia Apache-2.0) para experimentos de ASR multilingue y para comparar el efecto de la cuantizacion 4 bits frente al BF16.
+- Despliegue en hardware modesto: con 1,518 GB de pesos, cabe en GPUs de consumo de 8 GB o menos, lo que permite montar un servidor de transcripcion local en una estacion de trabajo o en el borde (edge) sin GPU de datacenter.
+- Archivado y busqueda de audio historico: la transcripcion de grabaciones parlamentarias o de dominio publico (VoxPopuli) facilita la indexacion y busqueda textual de archivos de audio.
+- Generacion de actas para administracion publica: el soporte de las cinco lenguas europeas principales y la licencia permisiva encajan con requisitos de soberania de datos en organismos publicos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (WER, menor es mejor):
+Resultados publicados por el autor en la model card (WER, menor es mejor):
 
-| Benchmark | BF16 original (3,8 GB) | sonojot-ultra-multi-v1 (1,518 GB) | Delta |
+| Benchmark | Stock BF16 (3,8 GB) | sonojot-ultra-multi-v1 (1,518 GB) | Delta |
 |---|---:|---:|---:|
 | FLEURS EU5 macro | 4,207 % | 4,340 % | +0,133 pp |
 | FLEURS EU5 agrupado | 4,092 % | 4,231 % | +0,139 pp |
@@ -63,38 +65,41 @@ Resultados publicados en la model card (WER, menor es mejor):
 | EN EDACC-500 | 12,649 % | 12,493 % | -0,156 pp |
 | EN AMI-SDM-500 | 29,045 % | 28,671 % | -0,374 pp |
 
+La degradacion media en las lenguas europeas es de apenas 0,13 puntos porcentuales, y en los conjuntos en ingles el modelo cuantizado incluso mejora ligeramente al BF16 en tres de las cuatro metricas.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para los pesos en 4 bits, mas memoria para activaciones y buffers de audio; un margen practico de 3-4 GB de VRAM es suficiente.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son validas. Para mayor throughput, A100 y H100 permiten lotes mayores.
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM.
-- Opciones de despliegue: al ser un modelo GPTQ de 4 bits en safetensors, es compatible con frameworks de inferencia que soporten GPTQ (por ejemplo, variantes de vLLM o TGI con soporte GPTQ) y con el ecosistema de transformers; la compatibilidad con llama.cpp u Ollama no esta confirmada en la informacion disponible.
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para los pesos en 4 bits, mas el overhead de activaciones y buffers de audio (estimacion orientativa de 2-4 GB en total).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo, e incluso en algunas integradas con suficiente memoria compartida.
+- Opciones de despliegue: al ser un modelo GPTQ, requiere un runtime compatible con cuantizacion GPTQ (por ejemplo, librerias basadas en transformers con soporte GPTQ, vLLM o TGI con kernels adecuados). llama.cpp y Ollama no soportan GPTQ de forma nativa, por lo que no se recomiendan para estos pesos.
 - Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER FLEURS EU5 macro | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| sonojot-ultra-multi-v1 | 1,42 B (4 bits) | no disponible | 4,340 % | Apache-2.0 | Hugging Face |
-| Qwen3-ASR-1.7B (base, BF16) | ~1,7 B | no disponible | 4,207 % | Apache-2.0 | Hugging Face |
-| Whisper large-v3 | no disponible en la informacion | no disponible | no disponible | MIT | Hugging Face |
-| Whisper small | no disponible en la informacion | no disponible | no disponible | MIT | Hugging Face |
+| sonojot-ultra-multi-v1 | 1,42 B | no disponible | 6 | Apache-2.0 | safetensors GPTQ 4 bits |
+| Qwen/Qwen3-ASR-1.7B-hf (base) | 1,7 B | no disponible | no disponible | Apache-2.0 | safetensors BF16 |
+| nvidia/parakeet-tdt-0.6b-v2 | 0,6 B | no disponible | en | CC BY 4.0 | no disponible |
 
-La comparativa con Whisper u otros ASR se limita a la disponibilidad y licencia, ya que no se han proporcionado resultados de benchmarks de esos modelos en la informacion disponible.
+El modelo base Qwen3-ASR-1.7B es la referencia directa: mismo rendimiento con casi el triple de peso. Parakeet-TDT-0.6b-v2 es una alternativa mas ligera pero solo en ingles y con licencia CC BY 4.0, mas restrictiva que Apache-2.0. No se dispone de datos de benchmarks comparativos adicionales entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una degradacion pequena pero medible: +0,133 pp en la macro de FLEURS EU5 y hasta +0,242 pp en espanol; en produccion con dominios alejados de la calibracion el impacto podria ser mayor.
-- La calibracion se realizo con solo 192 clips por idioma, lo que puede no representar toda la variabilidad acustica (acentos, ruido, canales telefonicos).
-- No hay datos publicados sobre sesgos demograficos, de acento o de genero.
-- Riesgo de alucinacion en audio con ruido o silencios: los modelos ASR pueden generar texto no presente en la senal.
-- Cobertura limitada a seis idiomas; otros idiomas no estan soportados ni evaluados.
-- La licencia Apache-2.0 permite uso comercial, pero se debe conservar la atribucion correspondiente y verificar las licencias de los datos de calibracion si se redistribuye.
-- No se dispone de informacion sobre longitud de contexto, latencia ni throughput, lo que dificulta planificar despliegues en tiempo real.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su validacion por la comunidad es practicamente nula.
+- Solo cubre seis idiomas; el rendimiento en lenguas no incluidas en la calibracion puede degradarse de forma notable.
+- El WER en audio de reunion (AMI-SDM, 28,671 %) es alto, por lo que no es adecuado para transcripcion de conversaciones solapadas o con ruido intenso sin post-procesado.
+- Riesgo de alucinacion y de errores en nombres propios, siglas y terminos tecnicos, comun en modelos ASR.
+- La cuantizacion 4 bits introduce una degradacion pequena pero medible (hasta +0,24 pp en espanol) frente al BF16.
+- Requiere runtime compatible con GPTQ; no funciona directamente en llama.cpp u Ollama.
+- Aunque la licencia es Apache-2.0, el autor recomienda verificar la procedencia de los datos de calibracion si se va a usar en entornos con requisitos estrictos de compliance.
+- No se han publicado datos de sesgo demografico ni de robustez ante acentos no nativos.
+- El modelo no soporta tool calling ni razonamiento multi-paso, por lo que no debe plantearse como sustituto de un LLM generativo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SonoJot/sonojot-ultra-multi-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf
-- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada.
+- Modelo usado para generar transcripciones de calibracion: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+- Dataset LoquaciousSet: https://huggingface.co/datasets/speechbrain/LoquaciousSet
+- Paper de LoquaciousSet: T. Parcollet et al., "Loquacious Set: 25,000 Hours of Transcribed and Diverse English Speech Recognition Data for Research and Commercial Use", Interspeech 2025.

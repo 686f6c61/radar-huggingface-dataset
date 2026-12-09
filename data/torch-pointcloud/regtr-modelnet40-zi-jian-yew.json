@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "torch-pointcloud/regtr.modelnet40.zi-jian-yew",
+  "slug": "torch-pointcloud-regtr-modelnet40-zi-jian-yew",
+  "author": "torch-pointcloud",
+  "url": "https://huggingface.co/torch-pointcloud/regtr.modelnet40.zi-jian-yew",
+  "created_at": "2026-12-09T05:37:40.000Z",
+  "updated_at": "2026-12-09T05:37:44.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "torch-pointcloud",
+  "languages": [],
+  "tags": [
+    "torch-pointcloud",
+    "safetensors",
+    "point-cloud",
+    "3d",
+    "pytorch",
+    "regtr",
+    "registration",
+    "dataset:modelnet40",
+    "arxiv:2203.14517",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11356946,
+  "parameters_human": "11.4M",
+  "storage_bytes": 45443160,
+  "storage_human": "45 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ModelNet40",
+      "metric": "RRE",
+      "value": 1.484
+    },
+    {
+      "task": null,
+      "dataset": "ModelNet40",
+      "metric": "RTE",
+      "value": 0.014
+    },
+    {
+      "task": null,
+      "dataset": "ModelNet40",
+      "metric": "RMSE",
+      "value": 0.013
+    },
+    {
+      "task": null,
+      "dataset": "ModelNet40",
+      "metric": "ModelLoNet/RRE",
+      "value": 3.932
+    },
+    {
+      "task": null,
+      "dataset": "ModelNet40",
+      "metric": "ModelLoNet/RTE",
+      "value": 0.087
+    },
+    {
+      "task": null,
+      "dataset": "ModelNet40",
+      "metric": "ModelLoNet/RMSE",
+      "value": 0.082
+    }
+  ],
+  "sources": []
+}

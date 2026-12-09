@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "pynk17 (Priyanka Kamila) - Hugging Face",
-      "url": "https://huggingface.co/pynk17",
-      "snippet": "AI & ML interests Deeply interested in Multimodal AI/ML, focusing on Computer Vision (Video Diffusion, Semantic Segmentation) and NLP. Practical experience in designing, architecting, and deploying end-to-end AI systems using PyTorch/TensorFlow, specializing in advanced architectures like Diffusion Models (UNet3D) and CLIP for complex tasks like Text-to-Video generation."
-    },
-    {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "Track major AI model releases by date across OpenAI, Anthropic, Google, SpaceXAI, DeepSeek, Qwen, Kimi, Meta, Mistral, and more."
-    },
-    {
-      "title": "MossyModels — Free YOLO and ONNX AI Models",
-      "url": "https://mossymodels.com/",
-      "snippet": "Free community library of YOLO and ONNX AI aimbot models for Fortnite, Valorant, Warzone, Apex Legends, CS2, and 40+ games. Download ONNX and PyTorch weights."
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com/",
-      "snippet": "Search the world&#x27;s information, including webpages, images, videos and more. Google has many special features to help you find exactly what you&#x27;re looking for."
-    },
-    {
-      "title": "GitHub - dtinth/fewshot: Leverage few-shot learning to prompt Gemini AI ...",
-      "url": "https://github.com/dtinth/fewshot",
-      "snippet": "Leverage few-shot learning to prompt Gemini AI model [WIP] - dtinth/fewshot"
-    }
-  ]
+  "sources": []
 }

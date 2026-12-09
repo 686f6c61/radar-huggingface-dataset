@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Huihui-Qwen3.8-Flash-Next-abliterated-i1-GGUF es una cuantizacion en formato GGUF del modelo Huihui-Qwen3.8-Flash-Next-abliterated, publicada por el usuario mradermacher. El modelo base es una variante "abliterated" (con las capas de rechazo neutralizadas mediante la tecnica de abliteration) del Qwen3.8-Flash-Next de Alibaba, un transformer denso de aproximadamente 179.551 millones de parametros. Esta version en GGUF esta pensada para inferencia local eficiente mediante llama.cpp y herramientas compatibles.
+Huihui-Qwen3.8-Flash-Next-abliterated-i1-GGUF es una cuantizacion en formato GGUF, generada por mradermacher, del modelo Huihui-Qwen3.8-Flash-Next-abliterated, que a su vez es una variante "abliterated" (con las capas de rechazo atenuadas) del Qwen3.8-Flash-Next de Alibaba. El modelo base cuenta con 179.551.050.368 parametros segun los pesos en safetensors, lo que lo situa en la categoria de modelos densos de gran escala. La model card del repositorio de cuantizacion es escueta y no detalla la arquitectura interna, el contexto nativo ni la composicion del dataset de entrenamiento.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de gran tamano en hardware de consumo o en servidores modestos gracias a las cuantizaciones con imatrix (importancia matricial), que preservan mejor la calidad que las cuantizaciones estaticas. El repositorio ofrece un abanico amplio de niveles de cuantizacion, desde i1-Q2_K (~80 GB) hasta i1-Q5_K_S (~128 GB), lo que permite ajustar el equilibrio entre calidad y requisitos de memoria.
+El interes de esta ficha reside en dos factores: por un lado, la familia Qwen3 aporta capacidades de razonamiento, codigo y soporte multilingue propias de los modelos de Alibaba; por otro, la variante "abliterated" elimina o reduce los mecanismos de rechazo, lo que la hace atractiva para investigacion sobre alineacion, generacion creativa sin filtros y estudios de seguridad. El repositorio incluye cuantizaciones con imatrix (i1) y estaticas, con tamanos que van desde 73,5 GB en IQ1_S hasta mas de 100 GB en Q4, lo que refleja el enorme peso del modelo original.
 
-El modelo conserva las capacidades del Qwen3 subyacente (generacion de texto, razonamiento, codigo) pero con las restricciones de seguridad del alineamiento original reducidas, lo que lo hace adecuado para escenarios de investigacion donde se requiere explorar el comportamiento sin filtros. La licencia es qwen-community-1.0, que impone condiciones de uso especificas.
+La licencia es "qwen-community-1.0" (etiquetada como "other" en Hugging Face), lo que impone condiciones especificas para uso comercial. El modelo declara unicamente el idioma ingles en sus metadatos, aunque al derivar de Qwen3 es probable que conserve capacidades multilingues del modelo original, si bien esto no esta confirmado en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (basado en Qwen3) |
-| Parametros totales | 179.551.050.368 (~179,5 mil millones) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_1, i1-Q4_K_S, i1-Q4_K_M, i1-Q5_K_S (y otras variantes IQ) |
-| Idiomas soportados | Ingles (segun model card) |
-| Licencia | qwen-community-1.0 |
-| Formato de pesos | GGUF (cuantizado con imatrix) |
+| Arquitectura | no disponible (derivado de Qwen3.8-Flash-Next; presumiblemente transformer denso, no confirmado) |
+| Parametros totales | 179.551.050.368 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, Q2_K, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q3_K_S, IQ3_XXS, IQ3_S, IQ3_M, IQ3_XS, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K; estaticas en repositorio aparte |
+| Idiomas soportados | en (segun metadatos) |
+| Licencia | qwen-community-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix y estaticas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia Qwen3, con aproximadamente 179,5 mil millones de parametros. No se dispone de informacion detallada sobre el numero exacto de capas, dimensiones ocultas, cabezas de atencion ni la composicion del dataset de entrenamiento en la informacion proporcionada. El modelo original Qwen3.8-Flash-Next ha sido sometido a un proceso de abliteration (eliminacion de la direccion de rechazo en el espacio de activaciones) por parte de huihui-ai, lo que da lugar a la variante "abliterated" que aqui se cuantiza.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. El modelo base es Huihui-Qwen3.8-Flash-Next-abliterated, que a su vez deriva de la familia Qwen3 de Alibaba. El termino "abliterated" indica que se ha aplicado una tecnica de ablacion de direcciones de rechazo en el espacio de activaciones, un procedimiento que modifica los pesos para reducir la tendencia del modelo a negarse a responder ciertas peticiones. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
 
-La cuantizacion i1 de mradermacher utiliza un fichero imatrix generado a partir de datos de calibracion, lo que mejora la preservacion de la calidad en comparacion con las cuantizaciones K-quant estaticas del mismo tamano. El repositorio incluye el fichero imatrix (0,7 GB) para que otros usuarios puedan generar sus propias cuantizaciones. No se dispone de informacion sobre si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+La cuantizacion ha sido realizada por mradermacher con el formato i1 (imatrix), que emplea una matriz de importancia para asignar mas bits a los tensores mas sensibles, mejorando la calidad respecto a cuantizaciones estaticas del mismo tamano. El repositorio incluye tambien un archivo imatrix (0,7 GB) para que otros usuarios puedan generar sus propias cuantizaciones. La model card menciona que se trata de un modelo de vision y que los archivos mmproj, si existen, estarian en el repositorio estatico, aunque no se confirma la presencia de capacidades multimodales en los metadatos principales.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y resolucion de problemas (heredado de Qwen3).
-- Generacion de codigo y matematicas (capacidades tipicas de la familia Qwen3, aunque no verificadas en esta ficha).
-- Capacidad de vision: la model card indica que el modelo base es un modelo de vision, y que los ficheros mmproj (si existen) se encuentran en el repositorio estatico.
-- Modo "uncensored": las capas de rechazo han sido neutralizadas, por lo que el modelo no aplica filtros de seguridad convencionales.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: la model card solo declara ingles.
-- Etiquetas think: no se mencionan en la informacion disponible.
+- Generacion de texto conversacional en ingles, segun los tags del repositorio ("conversational").
+- Razonamiento y codigo: presumiblemente heredados de la familia Qwen3, aunque no confirmado en la informacion disponible.
+- Modo "uncensored" / "abliterated": menor tendencia a rechazar peticiones, orientado a investigacion y generacion sin filtros.
+- Posible soporte de vision: la model card indica "This is a vision model", pero no se detalla la arquitectura multimodal ni se confirman los archivos mmproj.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: los metadatos solo declaran ingles; no se confirma soporte de otros idiomas.
+- Capacidades especiales (thinking mode, audio): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar el comportamiento de un LLM sin las capas de rechazo, comparando respuestas con la version original para analizar que informacion se filtra o se modifica.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo que aborde temas sensibles sin los bloqueos habituales de los modelos alineados.
-- Analisis de sesgos y robustez: al eliminar el rechazo, se pueden explorar los limites del modelo y documentar sesgos residuales en escenarios controlados.
-- Inferencia local en hardware de gama alta: con cuantizaciones i1-Q4_K_M (~119 GB), el modelo puede ejecutarse en servidores con multiples GPU o en configuraciones con memoria unificada, usando llama.cpp.
-- Experimentacion con tecnicas de cuantizacion: el repositorio incluye el fichero imatrix y multiples niveles de cuantizacion, lo que permite comparar la degradacion de calidad entre i1-Q2_K y i1-Q5_K_S.
-- Fine-tuning sobre la variante abliterated: el modelo puede servir como base para ajustes adicionales en dominios donde se requiere un comportamiento sin filtros, siempre respetando la licencia qwen-community-1.0.
-- Despliegue en entornos de investigacion con requisitos de privacidad: al ejecutarse localmente mediante GGUF, los datos no salen del entorno del investigador.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la ablacion de direcciones de rechazo afecta al comportamiento del modelo en tareas sensibles, comparando respuestas con la version original de Qwen3.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo donde los filtros de seguridad del modelo original limitarian la expresividad, con la advertencia de revisar el contenido generado.
+- Despliegue local en hardware de gama alta: las cuantizaciones i1-Q4_K_M o i1-Q5_K_M permiten ejecutar un modelo de 179.000 millones de parametros en estaciones de trabajo con suficiente VRAM o RAM, usando llama.cpp u Ollama.
+- Experimentacion con cuantizaciones: el archivo imatrix incluido permite a investigadores generar sus propias cuantizaciones y evaluar el impacto de la matriz de importancia en la calidad.
+- Evaluacion comparativa de tecnicas de ablacion: util para equipos que estudian diferencias de comportamiento entre modelos alineados y abliterated en benchmarks de utilidad y seguridad.
+- Prototipado de asistentes conversacionales en ingles: para entornos controlados donde se requiere un modelo grande con comportamiento conversacional y no se depende de APIs externas.
+- Analisis de sesgos y robustez: el modelo sirve como caso de estudio de como las tecnicas de edicion de pesos afectan a la coherencia, la factualidad y la seguridad.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 80 GB para i1-Q2_K, 97-100 GB para i1-IQ4_XS/i1-Q4_0, 119 GB para i1-Q4_K_M y 128 GB para i1-Q5_K_S. Estas cifras corresponden al tamano del fichero GGUF; la VRAM necesaria puede ser ligeramente superior por el contexto y los buffers de inferencia.
-- GPU recomendadas: para las cuantizaciones mas bajas, 2x A100 80GB o 2x H100 80GB; para i1-Q5_K_S, al menos 2x H100 80GB o 4x A100 40GB. En configuraciones con memoria unificada (Apple Silicon con 128 GB o 192 GB) es posible ejecutar cuantizaciones bajas.
-- Cabe en GPU de consumo: no en una sola GPU consumer; se requiere offloading a RAM o multiples GPU. Con 4x RTX 4090 (24 GB cada una, 96 GB totales) se podria ejecutar i1-IQ3_S (~89 GB) con offloading parcial.
-- Opciones de despliegue: llama.cpp, Ollama (si soporta el formato GGUF), y servidores compatibles con GGUF como llama-cpp-python. No se recomienda vLLM ni TGI para GGUF, ya que estos frameworks estan orientados a safetensors.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: entre 73,5 GB (i1-IQ1_S, calidad muy baja) y mas de 100 GB (i1-Q4_0, i1-Q4_1). Para una calidad razonable se recomienda i1-Q4_K_M o superior, lo que exige del orden de 100-110 GB de memoria.
+- GPU recomendadas: para cuantizaciones Q4 o superiores se necesitan multiples GPU (por ejemplo, 2x A100 80 GB, 2x H100 80 GB o 4x RTX 4090 24 GB con offloading parcial). Las cuantizaciones IQ2 o IQ3 podrian caber en una unica A100 80 GB o H100 80 GB.
+- Cabe en GPU consumer: solo en configuraciones multi-GPU (varias RTX 4090 o RTX 5090) o con offloading a RAM del sistema; no cabe en una unica GPU consumer.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF. Para el modelo base en safetensors, vLLM o TGI requeririan hardware de multiples GPU.
+- Latencia y throughput estimados: no disponible. Dado el tamano, se espera un throughput bajo en configuraciones consumer y moderado en clusters multi-GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Huihui-Qwen3.8-Flash-Next-abliterated-i1-GGUF (este) | ~179,5 B | No disponible | qwen-community-1.0 | GGUF | Variante abliterated cuantizada con imatrix |
-| Huihui-Qwen3.8-Flash-Next-abliterated (base) | ~179,5 B | No disponible | qwen-community-1.0 | safetensors | Modelo original sin cuantizar |
-| Qwen3.8-Flash-Next (original) | No disponible | No disponible | qwen-community-1.0 | safetensors | Version alineada de Alibaba |
-| mradermacher/Huihui-Qwen3.8-Flash-Next-abliterated-GGUF (estatico) | ~179,5 B | No disponible | qwen-community-1.0 | GGUF | Cuantizaciones estaticas sin imatrix |
+| Huihui-Qwen3.8-Flash-Next-abliterated-i1-GGUF (este) | 179,55 B | no disponible | qwen-community-1.0 | GGUF | Variante abliterated, solo ingles declarado |
+| Qwen3.8-Flash-Next (original) | 179,55 B (presumible) | no disponible | qwen-community-1.0 | safetensors | Modelo alineado de Alibaba, con filtros de seguridad |
+| Huihui-Qwen3.8-Flash-Next-abliterated (base de esta cuantizacion) | 179,55 B | no disponible | qwen-community-1.0 | safetensors | Version abliterated sin cuantizar |
+| Otras variantes Qwen3 de gran tamano | no disponible | no disponible | qwen-community-1.0 | varios | No se dispone de datos comparativos en la informacion proporcionada |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido sometido a abliteration, lo que elimina las capas de rechazo y puede generar contenido inapropiado, ofensivo o peligroso sin advertencia. No es adecuado para aplicaciones de cara al publico sin moderacion adicional.
-- Riesgo elevado de alucinacion, especialmente en cuantizaciones bajas (i1-Q2_K, i1-Q3_K_S) donde la degradacion de calidad es mayor.
-- La model card solo declara soporte de ingles; el rendimiento en castellano no esta verificado y podria ser deficiente.
-- La licencia qwen-community-1.0 impone condiciones especificas para uso comercial; es responsabilidad del usuario revisar el texto completo de la licencia antes de desplegar el modelo en produccion.
-- El modelo base es de vision, pero los ficheros mmproj no estan en este repositorio; para usar la capacidad de vision hay que acudir al repositorio estatico.
-- El tamano del repositorio (1765,6 GB) y de las cuantizaciones (80-128 GB) hace inviable su uso en entornos con almacenamiento limitado.
-- No se dispone de informacion sobre la longitud de contexto, lo que impide planificar su uso en tareas que requieran ventanas largas.
-- La cuantizacion GGUF no es compatible con frameworks de alto rendimiento como vLLM o TGI, lo que limita el throughput en produccion.
+- Modelo abliterated: la eliminacion de los mecanismos de rechazo implica que puede generar contenido sensible, ofensivo o danino sin las salvaguardas del modelo original; no es apto para produccion orientada al publico sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; los modelos de gran escala sin datos de benchmark verificados presentan riesgo elevado.
+- Idiomas: los metadatos solo declaran ingles; el rendimiento en castellano u otros idiomas no esta verificado y podria degradarse respecto al Qwen3 original.
+- Licencia: qwen-community-1.0 impone condiciones especificas para uso comercial; es necesario revisar el texto completo de la licencia antes de cualquier despliegue productivo.
+- Contexto: se desconoce la longitud de contexto nativa; no se debe asumir que soporta ventanas largas sin verificacion.
+- Calidad de cuantizaciones extremas: las variantes IQ1 e IQ2 (73-84 GB) degradan notablemente la calidad; la propia model card las describe como "for the desperate" o "very low quality".
+- Vision: la model card menciona que es un modelo de vision, pero no se confirman los archivos mmproj ni el soporte multimodal efectivo en esta cuantizacion.
+- Repositorio de gran tamano: 2.244,9 GB en total, lo que requiere planificacion de almacenamiento y ancho de banda para la descarga.
+- Sin likes ni pipeline declarado: el repositorio no tiene pipeline asignado y cuenta con 0 likes, lo que sugiere poca validacion comunitaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Huihui-Qwen3.8-Flash-Next-abliterated-i1-GGUF
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
-- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Huihui-Qwen3.8-Flash-Next-abliterated-GGUF
-- Pagina de resumen del modelo: https://hf.tst.eu/model#Huihui-Qwen3.8-Flash-Next-abliterated-i1-GGUF
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Huihui-Qwen3.8-Flash-Next-abliterated-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Huihui-Qwen3.8-Flash-Next-abliterated-i1-GGUF
 - README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Fichero imatrix: https://huggingface.co/mradermacher/Huihui-Qwen3.8-Flash-Next-abliterated-i1-GGUF/resolve/main/Huihui-Qwen3.8-Flash-Next-abliterated.imatrix.gguf

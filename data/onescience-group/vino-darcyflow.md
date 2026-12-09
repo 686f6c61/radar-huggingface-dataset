@@ -2,94 +2,89 @@
 
 ## Resumen
 
-VINO-DarcyFlow es un modelo de operador neuronal (neural operator) desarrollado por OneScience-Group que reproduce el experimento de flujo de Darcy en 2D con resolución 64 x 64 descrito en el artículo "Variational Physics-informed Neural Operator" (arXiv:2411.06587). Su tarea consiste en predecir el campo de presión a partir del campo de permeabilidad, un problema clásico de la dinámica de fluidos computacional y de la mecánica de medios porosos.
+VINO-DarcyFlow es un paquete de reproduccion del experimento de flujo de Darcy en malla de 64 x 64 presentado en el articulo "Variational Physics-informed Neural Operator" (arXiv:2411.06587). No es un modelo de lenguaje: es un operador neuronal fisicamente informado que aprende a predecir el campo de presion a partir del campo de permeabilidad en una ecuacion en derivadas parciales (EDP) eliptica, usando un objetivo de energia variacional en lugar de etiquetas supervisadas para actualizar los pesos.
 
-La particularidad del modelo es su enfoque variacional: en lugar de entrenarse de forma supervisada clásica con etiquetas de salida, emplea un objetivo de energía variacional de tipo física (physics-informed), de modo que las etiquetas de entrenamiento no se usan para actualizar los parámetros del modelo. Esto lo hace relevante como referencia para la comunidad de aprendizaje automático científico (scientific machine learning) interesada en sustituir simuladores numéricos tradicionales por operadores neuronales.
+El modelo lo publica el grupo OneScience en Hugging Face y esta pensado como referencia reproducible para la comunidad de dinamica de fluidos computacional y operadores neuronales. Su interes reside en que demuestra el paradigma de entrenamiento sin etiquetas (physics-informed) aplicado a un problema clasico de medio poroso, con un error relativo L2 en test del 1,109766 % en el checkpoint incluido, frente al 0,93 % reportado en el articulo.
 
-El paquete publicado en Hugging Face incluye el modelo entrenado (`weight/best_model.pt`, correspondiente a la época 435), scripts de inferencia, evaluación y entrenamiento, y la configuración del experimento. No se trata de un modelo de lenguaje, sino de un modelo científico especializado, por lo que conceptos como longitud de contexto o soporte de idiomas no le aplican de forma directa.
+El repositorio contiene unicamente los pesos (`weight/best_model.pt`, epoca 435) y los scripts de inferencia, evaluacion y entrenamiento; el dataset original (`darcy2d_s64.pt`) debe descargarse aparte desde el directorio de los autores o desde ModelScope. El tamano del repo es de 0,0 GB, lo que sugiere pesos de pocos megabytes, coherente con un operador de baja capacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Operador neuronal físico-variacional (Variational Physics-informed Neural Operator, VINO) |
+| Arquitectura | Operador neuronal fisicamente informado (variational physics-informed neural operator) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplicable (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (documentación; el modelo no procesa lenguaje natural) |
-| Licencia | other (licencia no estándar; consultar la model card) |
-| Formato de pesos | PyTorch (.pt, serializado con torch.save) |
-
-Datos adicionales del experimento:
-
-| Parametro | Valor |
-|---|---|
-| Tarea | Prediccion de presion a partir de permeabilidad (flujo de Darcy 2D) |
-| Resolucion de la malla | 64 x 64 |
-| Division de datos | 1000 muestras de entrenamiento / 100 de test |
-| Epocas de entrenamiento | 500 (ejecucion completa reproducible) |
-| Checkpoint incluido | best_model.pt (epoca 435, SHA256 e9b47a201bc03cc9362b4803706b6529426b8fc889ce9f185b8fec52cf9c51f8) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje; entrada 64 x 64 de permeabilidad) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`, sin versiones GGUF/ONNX publicadas) |
+| Idiomas soportados | en (documentacion); el modelo no procesa lenguaje |
+| Licencia | other (licencia personalizada; consultar terminos del repo) |
+| Formato de pesos | PyTorch serializado (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa un Variational Physics-informed Neural Operator (VINO), una variante de operador neuronal cuyo entrenamiento se formula como un problema de minimización de energía variacional derivada de la física del problema (la ecuación de flujo de Darcy), en lugar de la típica pérdida supervisada contra soluciones de referencia. Según la model card, las etiquetas de entrenamiento no se utilizan para actualizar el modelo, lo que lo sitúa en la línea de los métodos physics-informed sin datos de salida.
+VINO-DarcyFlow implementa un operador neuronal que mapea el campo de permeabilidad de entrada a un campo de presion de salida sobre una malla de 64 x 64, resolviendo la ecuacion de Darcy. La innovacion central es el uso de un objetivo de energia variacional: la funcion de perdida se construye a partir del principio variacional de la EDP, de modo que las etiquetas de entrenamiento no se emplean para actualizar el modelo. Esto lo situa en la familia de metodos physics-informed, pero con formulacion variacional en lugar de perdida residual puntual.
 
-El experimento reproducido utiliza el dataset `darcy2d_s64.pt` con 1000 muestras de entrenamiento y 100 de test, a resolución 64 x 64. La ejecución completa comprende 500 épocas y puede repetirse con `scripts/train.py` sobre GPU o DCU (tarjetas aceleradoras de Hygon, habituales en entornos de computación chinos). El checkpoint incluido (época 435) alcanza un error relativo L2 medio en test del 1,109766 %, frente al 0,93 % reportado en el artículo; la propia model card advierte que la mejor época se seleccionó usando el mismo conjunto de test, por lo que esa cifra no constituye una estimación independiente.
-
-No hay detalles publicados en el repositorio sobre el número exacto de parámetros, el backbone concreto del operador (FNO, U-Net, etc.) ni los hiperparámetros de optimización; estos pueden consultarse en `config/config.yaml` y en el artículo original.
+El entrenamiento documentado comprende 500 epocas sobre una particion de 1000 muestras de entrenamiento y 100 de test (segun `config/config.yaml`). El checkpoint incluido corresponde a la epoca 435, con SHA256 `e9b47a201bc03cc9362b4803706b6529426b8fc889ce9f185b8fec52cf9c51f8`. No se detalla en la informacion disponible el numero de tokens (no aplica), la composicion del dataset mas alla de la fuente `darcy2d_s64.pt`, ni si hubo tecnicas de refinamiento posteriores.
 
 ## Capacidades
 
-- Prediccion del campo de presion en problemas de flujo de Darcy 2D a partir del campo de permeabilidad, a resolucion 64 x 64.
-- Inferencia sin datos de salida: el modelo se entrena con un objetivo de energia variacional fisica, no mediante supervision con soluciones de referencia.
-- Reproducibilidad completa: scripts de inferencia (`scripts/inference.py`), evaluacion (`scripts/result.py`) y entrenamiento de 500 epocas (`scripts/train.py`).
-- Registro de resultados: el directorio `results/` incluye la ejecucion registrada y `config/config.yaml` documenta la division 1000/100.
-- No es aplicable: no soporta generacion de texto, tool calling, agentes, ni capacidades multilingues, al no ser un modelo de lenguaje.
+- Prediccion de campos de presion a partir de campos de permeabilidad en problemas de flujo de Darcy 2D sobre malla de 64 x 64.
+- Aprendizaje sin etiquetas: el modelo se entrena con un objetivo de energia variacional derivado de la EDP, no con pares entrada-salida supervisados.
+- Reproduccion de un experimento publicado, con scripts de inferencia (`scripts/inference.py`), evaluacion (`scripts/result.py`) y entrenamiento completo (`scripts/train.py`).
+- Ejecucion en GPU y DCU para el reentrenamiento de 500 epocas.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio: es un modelo de EDP, no un modelo generativo de proposito general.
+- Capacidades multilingues: no aplica; la documentacion esta en ingles y chino, pero el modelo no procesa texto.
 
 ## Casos de uso
 
-- Benchmark de operadores neuronales: sirve como linea base reproducible para comparar nuevas arquitecturas de operadores neuronales en el problema de Darcy 2D, gracias a la configuracion y checkpoints publicados.
-- Investigacion en physics-informed machine learning: permite estudiar entrenamiento variacional sin etiquetas de salida y contrastarlo con alternativas supervisadas como FNO.
-- Prototipado rapido de simulacion de medios porosos: la inferencia con `scripts/inference.py` produce campos de presion en segundos, util para explorar distintos campos de permeabilidad sin resolver el PDE numericamente.
-- Ensenanza de scientific machine learning: el paquete es autocontenido (datos, config, scripts), ideal para practicas de curso sobre operadores neuronales.
-- Validacion de pipelines de ML cientifico: la inclusion de hashes SHA256 y trazabilidad de procedencia del dataset lo hace adecuado para probar flujos de trabajo reproducibles.
-- Transferencia a problemas relacionados: el codigo puede adaptarse como plantilla para otras ecuaciones elipticas o problemas de difusion con objetivos variacionales.
+- Validacion de solvers de flujo en medios porosos: usar el modelo como referencia rapida para comparar campos de presion frente a un solver numerico clasico en mallas 64 x 64, aprovechando su error L2 cercano al 1 %.
+- Prototipado de operadores neuronales physics-informed: servir de base reproducible para investigadores que quieran extender el paradigma variacional a otras EDPs, reutilizando los scripts de entrenamiento y la configuracion 1000/100.
+- Generacion de datos sinteticos de presion: dado un banco de permeabilidades, producir campos de presion aproximados para aumentar datasets de entrenamiento de otros modelos, con la cautela de que el error no es despreciable.
+- Benchmarking de metodos sin etiquetas: comparar el rendimiento de VINO frente a PINNs clasicos o Fourier Neural Operators en el mismo problema de Darcy, usando la misma particion y metrica de L2 relativo.
+- Educacion y docencia: ilustrar en un curso de ML cientifico como se formula una perdida variacional y como se evalua un operador neuronal con `scripts/result.py`.
+- Reproducibilidad y auditoria: verificar el checkpoint publicado mediante su SHA256 y reproducir la curva de entrenamiento registrada en `results/`, util en revisiones de articulos o replicas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | VINO-DarcyFlow (checkpoint incluido) | VINO (articulo original) |
+| Metrica | VINO-DarcyFlow (checkpoint epoca 435) | Paper (arXiv:2411.06587) |
 |---|---|---|
-| Error relativo L2 medio en test (Darcy 2D, 64 x 64) | 1,109766 % | 0,93 % |
+| Error relativo L2 medio en test | 1,109766 % | 0,93 % |
 
-No se han publicado comparaciones con otros modelos (FNO, PINO, etc.) en la informacion disponible. Advertencia de la propia model card: la mejor epoca se selecciono usando el conjunto de test, por lo que el resultado del checkpoint no es una estimacion independiente.
+Nota: el mejor epoch se selecciono usando el mismo conjunto de test, por lo que el 1,109766 % no constituye una estimacion independiente. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; dado el tamano de la malla (64 x 64), se trata de un modelo ligero que deberia funcionar en GPUs de consumo con pocos GB de VRAM.
-- VRAM para entrenamiento (500 epocas): no disponible; los scripts mencionan compatibilidad con GPU o DCU.
-- GPU recomendadas: no disponible; cualquier GPU moderna con soporte de PyTorch deberia ser suficiente para inferencia.
-- Cabe en GPU de consumo: muy probablemente si, aunque no esta confirmado explicitamente en la model card.
-- Opciones de despliegue: ejecucion directa con PyTorch mediante los scripts incluidos (`scripts/inference.py`, `scripts/train.py`); no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI (no aplicable a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible con precision; el repo ocupa 0,0 GB y los pesos son un unico `.pt`, por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
+- GPU recomendadas: cualquier GPU NVIDIA o DCU con soporte PyTorch; el entrenamiento de 500 epocas se documenta para GPU/DCU, sin modelo concreto especificado.
+- Cabe en GPU consumer: si, previsiblemente en GTX 1650, RTX 3050, RTX 4060 y superiores, dado el reducido tamano del checkpoint.
+- Opciones de despliegue: scripts Python nativos con PyTorch (`scripts/inference.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han incluido en la informacion disponible comparativas numericas con modelos alternativos. Como referencia cualitativa, en la literatura del problema de Darcy 2D (64 x 64) suelen usarse como lineas base el Fourier Neural Operator (FNO) y variantes physics-informed como PINO, entrenadas de forma supervisada; la diferencia conceptual de VINO es su objetivo variacional sin etiquetas de salida. No hay datos publicados en este repositorio que permitan una tabla comparativa rigurosa de error relativo L2, parametros o coste de entrenamiento frente a dichos modelos.
+| Modelo | Tipo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| VINO-DarcyFlow | Operador neuronal variacional | no disponible | malla 64 x 64 | L2 test 1,11 % (checkpoint), 0,93 % (paper) | other | Hugging Face, ModelScope (datos) |
+| PINN clasico para Darcy | Red neuronal physics-informed | no disponible | malla 64 x 64 | no disponible | variable | multiple |
+| Fourier Neural Operator (FNO) | Operador neuronal espectral | no disponible | malla 64 x 64 | no disponible | variable | multiple |
+
+No se dispone en la informacion proporcionada de cifras comparativas de PINN o FNO sobre esta misma particion, por lo que la comparacion cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior al publicado: el checkpoint incluido obtiene 1,109766 % de error relativo L2 frente al 0,93 % del articulo; ademas, la seleccion de la mejor epoca uso el propio conjunto de test, por lo que el resultado esta potencialmente optimista.
-- Alcance muy restringido: el modelo solo cubre el experimento de Darcy 2D a 64 x 64; no generaliza a otras resoluciones, geometrias o ecuaciones sin reentrenamiento o adaptacion.
-- Licencia "other": la licencia del modelo no es estandar y debe revisarse antes de cualquier uso comercial; la licencia de los datos es adicionalmente distinta de la del paquete del modelo y debe consultarse en la fuente original.
-- Seguridad de carga: el dataset `darcy2d_s64.pt` es un archivo serializado de PyTorch; la model card advierte de cargarlo unicamente desde fuentes de confianza (riesgo habitual de pickle).
-- Dataset externo: el repositorio de Hugging Face contiene solo el modelo; los datos deben descargarse del directorio de los autores (Seafile de Uni Hannover) o de la copia en ModelScope.
-- Comunidad reducida: 243 descargas y 0 likes en el momento de la ficha, lo que implica menor validacion comunitaria y soporte limitado.
-- No hay informacion sobre sesgos o riesgo de alucinacion aplicable, al no tratarse de un modelo generativo de lenguaje.
+- El resultado de 1,109766 % se obtuvo seleccionando el mejor epoch sobre el mismo conjunto de test; no es una estimacion independiente y probablemente este optimista.
+- El modelo esta especializado en un unico problema (Darcy 2D, malla 64 x 64) y no generaliza a otras EDPs, geometrias o resoluciones sin reentrenamiento.
+- El dataset no se incluye en el repositorio de Hugging Face; hay que descargarlo de la fuente original o de ModelScope, y su licencia es independiente de la del modelo.
+- Los pesos son PyTorch serializados (`.pt`); cargar datos serializados solo desde fuentes de confianza por riesgo de ejecucion de codigo.
+- La licencia "other" exige revisar los terminos concretos antes de cualquier uso comercial; no se detalla si se permite uso comercial.
+- No es un modelo de lenguaje: no debe evaluarse con benchmarks de texto ni usarse para tareas de NLP.
+- El error L2 cercano al 1 % puede ser insuficiente para aplicaciones de ingenieria que requieran alta precision; conviene validar contra un solver numerico en el caso de uso concreto.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma en el sentido habitual, al no tratarse de un modelo generativo de texto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/VINO-DarcyFlow
-- Articulo (arXiv): https://arxiv.org/abs/2411.06587
-- Dataset original (Seafile, Uni Hannover): https://seafile.cloud.uni-hannover.de/d/4341006631ab427b8270/
+- Hugging Face: https://huggingface.co/OneScience-Group/VINO-DarcyFlow
+- Paper: https://arxiv.org/abs/2411.06587
+- Datos originales (autores): https://seafile.cloud.uni-hannover.de/d/4341006631ab427b8270/
 - Copia del dataset en ModelScope: https://www.modelscope.cn/datasets/OneScience/VINO-Darcy

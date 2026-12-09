@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Banjar-LLM Gemma 4 E4B es un adaptador QLoRA de 4 bits desarrollado por el usuario s3t4 sobre el modelo base `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit` (derivado de `google/gemma-4-E4B-it`). Su proposito es la traduccion automatica bidireccional entre banjarés (`bjn`) e indonesio (`id`), la consulta lexica en diccionario en ambas direcciones y la explicacion de refranes banjareses. El adaptador se distribuye como un repositorio PEFT de aproximadamente 0,2 GB, lo que refleja que unicamente contiene los pesos del adaptador, no el modelo completo.
+Banjar-LLM Gemma 4 E4B es un adaptador QLoRA de 4 bits entrenado por el usuario s3t4 sobre el modelo base `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`, que a su vez deriva de `google/gemma-4-E4B-it`. Su proposito es la traduccion automatica bidireccional entre banjar (`bjn`) e indonesio (`id`), la consulta lexica bidireccional y la explicacion de refranes banjareses. Se distribuye como adaptador PEFT (pesos LoRA) y no como modelo completo, por lo que requiere cargar el modelo base cuantizado para su uso.
 
-La relevancia del proyecto radica en que el banjarés es una lengua regional de Indonesia con recursos digitales limitados, y este trabajo aporta tanto un adaptador afinado como un subconjunto de datos abierto (13.545 registros de entrenamiento, 513 de validacion y 1.350 de test) publicado bajo licencia Creative Commons. El entrenamiento se realizo sobre 20.634 registros de instrucciones con QLoRA de rango 16, empleando `train_on_responses_only` para calcular la perdida solo sobre las respuestas.
+El modelo aborda un problema de bajos recursos: el banjar es una lengua austronesia hablada en Kalimantan del Sur (Indonesia) con escasez de recursos paralelos de calidad. El autor entrena sobre 20.634 registros de instrucciones y evalua con decodificacion greedy determinista sobre particiones estrictamente reservadas, reportando mejoras sustanciales frente a una linea base de copia de la fuente (por ejemplo, BLEU 56,79 en `bjn → id` sobre NusaX frente a 12,33 de la linea base).
 
-El modelo esta pensado para despliegues de traduccion y consulta linguistica en entornos con recursos moderados, ya que el adaptador se aplica sobre una base cuantizada a 4 bits. La licencia CC BY-SA 4.0 impone condiciones de atribucion y comparticion bajo la misma licencia que afectan a cualquier uso derivado.
+La relevancia actual reside en que demuestra que un adaptador ligero (r=16, repo de 0,2 GB) sobre un modelo Gemma 4 de clase E4B puede obtener resultados utiles en traduccion de lenguas de bajos recursos, con un dataset abierto parcial publicado en Creative Commons y una comparativa directa con un adaptador hermano sobre Qwen 3.5-4B entrenado con las mismas particiones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA/QLoRA sobre transformer Gemma 4 E4B (modelo base multimodal de Google) |
-| Parametros totales | No disponible (el adaptador LoRA usa r=16, lora_alpha=16; el recuento del modelo base no se especifica) |
-| Parametros activos | No disponible (el modelo base no se documenta como MoE en la informacion proporcionada) |
-| Longitud de contexto | No disponible (el ejemplo de quickstart usa `max_seq_length=1024`, pero no se declara como contexto maximo oficial) |
-| Tipos de cuantizacion | Base cuantizada a 4 bits (bnb-4bit); adaptador QLoRA de 4 bits |
-| Idiomas soportados | Banjarés (`bjn`) e indonesio (`id`) |
+| Arquitectura | Adaptador LoRA (QLoRA de 4 bits) sobre transformer Gemma 4 E4B; PEFT |
+| Parametros totales | No disponible (adaptador LoRA con r=16, lora_alpha=16; el modelo base Gemma 4 E4B no publica recuento en la informacion disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el ejemplo de quickstart usa `max_seq_length=1024`) |
+| Tipos de cuantizacion | Entrenamiento en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors; cuantizaciones adicionales del adaptador no disponibles |
+| Idiomas soportados | Banjar (`bjn`) e indonesio (`id`) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base en formato compatible con Unsloth/Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 (`lora_alpha=16`, `lora_dropout=0`) entrenado con QLoRA de 4 bits sobre la variante cuantizada de Gemma 4 E4B publicada por Unsloth. El entrenamiento se realizo con la libreria TRL y Unsloth, aplicando `train_on_responses_only`, una tecnica que enmascara los tokens del prompt y calcula la perdida unicamente sobre la respuesta del asistente, lo que concentra el aprendizaje en la tarea de traduccion y consulta. El adaptador se aplica sobre el chat template `gemma-4` con `enable_thinking=False`.
+El modelo es un adaptador LoRA de rango 16 (`lora_alpha=16`, `lora_dropout=0`) entrenado con QLoRA de 4 bits sobre `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`. Se emplea `train_on_responses_only`, de modo que la perdida se calcula unicamente sobre las respuestas del asistente y no sobre el prompt. El entrenamiento se realizo con las librerias Unsloth, TRL y Transformers, y el adaptador se publica como artefacto PEFT.
 
-El conjunto de datos de entrenamiento consta de 20.634 registros de instrucciones (`sft_train`) y 877 de validacion (`sft_valid`). El subconjunto abierto publicado incluye 13.545 registros de entrenamiento, 513 de validacion y 1.350 de test, procedentes de Mendeley Banjarese Hulu, NusaX-MT, Banjarese Wikiquote y Tatoeba. Los textos lexicos y literarios de terceros empleados durante el entrenamiento se excluyeron de la redistribucion publica por motivos de derechos de autor. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El conjunto de entrenamiento consta de 20.634 registros de instrucciones (`sft_train`) y 877 de validacion (`sft_valid`). El subconjunto abierto en Creative Commons (13.545 de entrenamiento, 513 de validacion y 1.350 de test) procede de Mendeley Banjarese Hulu, NusaX-MT, Banjarese Wikiquote y Tatoeba, y se publica en `s3t4/banjar-indonesian-sft`; los textos lexicos y literarios de terceros se excluyen de la redistribucion por derechos de autor. El modelo usa la plantilla de chat `gemma-4` con `enable_thinking=False`, es decir, sin modo de razonamiento explicito.
 
 ## Capacidades
 
-- Traduccion automatica bidireccional banjarés ↔ indonesio con plantillas de instruccion especificas (`Terjemahkan ke bahasa Banjar: ...` y `Terjemahkan ke bahasa Indonesia: ...`).
-- Consulta de diccionario lexico en ambas direcciones: significado de palabras banjaresas en indonesio y traduccion de palabras indonesias al banjarés.
-- Explicacion del significado de refranes banjareses (`Apa arti pepatah Banjar "..."?`).
-- Generacion de texto conversacional en formato chat mediante el template `gemma-4`.
-- Capacidad multilingue limitada a los dos idiomas declarados (`bjn` e `id`); no se documenta soporte de otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni modo thinking en la informacion proporcionada (el template se usa con `enable_thinking=False`).
+- Traduccion automatica bidireccional banjar ↔ indonesio mediante instrucciones en plantilla fija.
+- Consulta lexica bidireccional: significado de palabras banjaresas en indonesio y equivalente banjar de palabras indonesias.
+- Explicacion de refranes banjareses (`pepatah`).
+- Generacion de texto conversacional en formato de chat (pipeline `text-generation`).
+- Soporte de plantilla de chat `gemma-4` con control de modo thinking (desactivado en los ejemplos).
+- Capacidades multilingues limitadas a los dos idiomas de entrenamiento (`bjn`, `id`).
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Traduccion de documentacion administrativa local: el adaptador puede convertir comunicados y formularios del indonesio al banjarés para servicios publicos en Kalimantan del Sur, aprovechando su BLEU de 42,88 en la direccion `id → bjn` sobre NusaX.
-- Localizacion de interfaces y contenidos digitales: integracion en pipelines de traduccion para aplicaciones moviles y webs dirigidas a hablantes de banjarés, con la plantilla de instruccion fija que el modelo espera.
-- Preservacion linguistica y edicion de textos: traduccion de articulos de Wikiquote y corpus literarios banjareses al indonesio (BLEU 56,79 en `bjn → id` sobre NusaX) para su catalogacion y estudio.
-- Herramienta de consulta lexica para estudiantes y traductores: busqueda del significado de palabras banjaresas o de su equivalente indonesio mediante las plantillas de diccionario, con la precision documentada (Token-F1 de 0,219 en `bjn → id` y 0,164 en `id → bjn`).
-- Explicacion de patrimonio cultural: interpretacion de refranes banjareses (chrF++ de 39,79 sobre 50 entradas) para materiales educativos o divulgativos.
-- Generacion de datos sinteticos de entrenamiento: uso del adaptador para producir pares de traduccion adicionales que amplien corpus paralelos de banjarés, dado el bajo coste de ejecucion de una base de 4 bits.
-- Asistencia a traductores humanos en revision: pre-traduccion automatica de segmentos con contexto corto (el ejemplo oficial usa 1.024 tokens) que el traductor revisa y corrige.
+- Traduccion banjar → indonesio en servicios publicos: el modelo traduce textos administrativos o informativos del banjar al indonesio con BLEU 56,79 y chrF++ 75,30 en NusaX, adecuado para digitalizar contenido local.
+- Traduccion indonesio → banjar en medios locales: permite generar versiones en banjar de noticias o comunicados, con BLEU 42,88 y chrF++ 68,43 en NusaX.
+- Diccionario y glosario interactivo: la consulta lexica bidireccional sirve para construir herramientas de consulta de vocabulario, aunque con exactitud limitada (17,6% exact match en `bjn → id`).
+- Preservacion del patrimonio oral: la explicacion de refranes (chrF++ 39,79) apoya la documentacion y divulgacion de literatura tradicional banjaresa.
+- Asistente educativo para aprendizaje de lengua: conversaciones multi-turno en banjar e indonesio para practicar traduccion y vocabulario.
+- Investigacion en lenguas de bajos recursos: el adaptador y el dataset abierto permiten reproducir experimentos y comparar con el adaptador hermano sobre Qwen 3.5-4B.
+- Prototipado rapido en local: al ser un adaptador de 0,2 GB sobre un base de 4 bits, se puede desplegar en entornos con recursos moderados para pruebas de traduccion.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con decodificacion greedy determinista (`do_sample=False`) sobre conjuntos de test estrictamente separados del entrenamiento.
+Evaluacion con decodificacion greedy determinista (`do_sample=False`) sobre particiones reservadas sin solapamiento con entrenamiento.
 
-| Tarea | Direccion | Baseline copia-fuente (BLEU / chrF++) | BLEU del modelo | chrF++ del modelo |
+Traduccion automatica (650 pares reservados):
+
+| Subconjunto | Direccion | Linea base copia (BLEU / chrF++) | BLEU del modelo | chrF++ del modelo |
 |---|---|---|---|---|
-| Mendeley Banjarese Hulu (250 pares) | bjn → id | 2,26 / 23,74 | 28,91 | 52,26 |
-| Mendeley Banjarese Hulu (250 pares) | id → bjn | 2,10 / 25,65 | 24,28 | 53,64 |
-| NusaX test oficial (400 pares) | id → bjn | 12,33 / 44,50 | 42,88 | 68,43 |
-| NusaX test oficial (400 pares) | bjn → id | 12,33 / 44,17 | 56,79 | 75,30 |
+| Mendeley Banjarese Hulu (250 pares) | `bjn → id` | 2,26 / 23,74 | 28,91 | 52,26 |
+| Mendeley Banjarese Hulu (250 pares) | `id → bjn` | 2,10 / 25,65 | 24,28 | 53,64 |
+| NusaX test oficial (400 pares) | `id → bjn` | 12,33 / 44,50 | 42,88 | 68,43 |
+| NusaX test oficial (400 pares) | `bjn → id` | 12,33 / 44,17 | 56,79 | 75,30 |
 
-| Tarea | Tamano de test | Metricas | Resultado |
+Lexico y refranes (reservado):
+
+| Tarea | Tamano test | Metricas | Resultado |
 |---|---|---|---|
-| Diccionario banjarés → indonesio | 267 entradas | Substring / Exact / Token-F1 | 18,7 % / 17,6 % / 0,219 |
-| Diccionario indonesio → banjarés | 267 entradas | Substring / Exact / Token-F1 | 17,6 % / 16,1 % / 0,164 |
-| Refranes banjareses | 50 entradas | chrF++ | 39,79 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Diccionario banjar → indonesio (`leksikon`) | 267 entradas | Substring / Exact / Token-F1 | 18,7% / 17,6% / 0,219 |
+| Diccionario indonesio → banjar (`leksikon_id2bjn`) | 267 entradas | Substring / Exact / Token-F1 | 17,6% / 16,1% / 0,164 |
+| Refranes banjareses (`pepatah`) | 50 entradas | chrF++ | 39,79 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el quickstart oficial carga el modelo con `load_in_4bit=True` y `max_seq_length=1024`, lo que sugiere un consumo moderado compatible con GPUs de consumo, aunque no se aportan cifras.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el ejemplo de codigo mueve las entradas a `cuda` sin especificar modelo de GPU.
-- Compatibilidad con GPU de consumo: probable segun el uso de cuantizacion 4 bits y contexto de 1.024 tokens, pero sin datos confirmados.
-- Opciones de despliegue: Unsloth (`FastModel.from_pretrained`) y PEFT/Transformers segun el ejemplo oficial; no se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: no disponible de forma explicita; al cargar el base en 4 bits (`load_in_4bit=True`) el consumo es el del modelo Gemma 4 E4B cuantizado mas el adaptador (0,2 GB).
+- GPU recomendadas: no disponibles en la informacion; el quickstart usa `cuda` sin especificar modelo de GPU.
+- Compatibilidad con GPU de consumo: probable con el base en 4 bits, pero no confirmada en la informacion disponible.
+- Opciones de despliegue: Unsloth (documentado en el quickstart), Transformers + PEFT y TRL; no se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros adaptadores o modelos de traduccion banjarés ↔ indonesio en la informacion proporcionada para establecer una comparativa con cifras verificables.
-
-| Modelo | Parametros | Contexto | BLEU bjn → id (NusaX) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Metodo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Banjar-LLM Gemma 4 E4B | No disponible (adaptador LoRA r=16) | No disponible | 56,79 | CC BY-SA 4.0 | Hugging Face (adaptador PEFT) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Banjar-LLM Gemma 4 E4B (este) | Adaptador LoRA r=16 sobre Gemma 4 E4B | No disponible | QLoRA 4 bits | CC BY-SA 4.0 | Hugging Face (68 descargas) |
+| `s3t4/banjar-qwen3.5-4b-lora` | Adaptador LoRA 16 bits sobre Qwen 3.5-4B | No disponible | LoRA 16 bits | No disponible | Hugging Face |
+| Gemma 4 E4B base (`google/gemma-4-E4B-it`) | No disponible | No disponible | Modelo completo | No disponible | Hugging Face |
+
+El adaptador hermano sobre Qwen 3.5-4B se entreno y evaluo sobre las mismas particiones, lo que permite una comparacion directa; sin embargo, los resultados numericos de ese adaptador no se incluyen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador requiere el modelo base `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`; no es un modelo autonomo y su licencia efectiva queda condicionada tambien por la del modelo base de Google.
-- La licencia CC BY-SA 4.0 obliga a atribucion y a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos comerciales cerrados.
-- El alcance linguistico se limita a banjarés e indonesio; no se garantiza un comportamiento correcto en otros idiomas.
-- La precision lexica es baja en terminos absolutos (Exact Match del 17,6 % y 16,1 % en las tareas de diccionario), por lo que no es fiable como diccionario autonomo sin verificacion humana.
-- El BLEU en la direccion `id → bjn` sobre Mendeley (24,28) es notablemente inferior al de `bjn → id` (28,91), lo que indica asimetria de calidad entre direcciones.
-- Riesgo de alucinacion en traducciones de terminos poco frecuentes, en la explicacion de refranes y en palabras fuera del vocabulario del corpus de entrenamiento.
-- El contexto de trabajo del ejemplo oficial es de 1.024 tokens; no se documenta el contexto maximo real, por lo que textos largos pueden degradar la calidad o truncarse.
-- Los datos de entrenamiento excluyen textos de terceros por derechos de autor, lo que puede limitar la cobertura lexica frente a fuentes no redistribuidas.
-- No se documentan evaluaciones de sesgo, toxicidad ni robustez; el uso en produccion deberia acompanarse de pruebas propias.
+- El exact match en consulta lexica es bajo (17,6% y 16,1%), por lo que no es fiable como diccionario de precision.
+- El rendimiento en traduccion cae en el subconjunto Mendeley (BLEU 24,28 en `id → bjn`) frente a NusaX, lo que sugiere sensibilidad al dominio y al registro.
+- Riesgo de alucinacion en terminos, refranes y traducciones fuera del dominio de entrenamiento.
+- Solo cubre banjar e indonesio; no se documenta comportamiento en otros idiomas.
+- Licencia CC BY-SA 4.0: impone atribucion y compartir bajo la misma licencia, lo que condiciona el uso comercial y la distribucion de derivados.
+- Parte del corpus de entrenamiento (textos lexicos y literarios de terceros) no se redistribuye, lo que limita la reproducibilidad completa.
+- Es un adaptador, no un modelo autonomo: requiere el base `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit` y su licencia correspondiente.
+- El modo thinking esta desactivado en los ejemplos; no se documenta su comportamiento con thinking activado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/s3t4/banjar-gemma4-e4b-lora
+- Hugging Face del modelo: https://huggingface.co/s3t4/banjar-gemma4-e4b-lora
 - Modelo base (Unsloth): https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit
-- Dataset: https://huggingface.co/datasets/s3t4/banjar-llm-dataset-v3.2
-- Modelo original de Google (referenciado en la model card): `google/gemma-4-E4B-it` (sin URL directa en la informacion proporcionada)
-- Repositorios de librerias empleadas: Unsloth, TRL, PEFT y Transformers (sin URLs especificas en la informacion proporcionada)
+- Dataset: https://huggingface.co/datasets/s3t4/banjar-indonesian-sft
+- Adaptador hermano Qwen 3.5-4B: https://huggingface.co/s3t4/banjar-qwen3.5-4b-lora

@@ -2,128 +2,90 @@
 
 ## Resumen
 
-El modelo `gitmodelmujtaba/sapbert-snomed-loinc-rxnorm`, tambien comercializado en su model card como "Clinical SapBERT Tri-Linker", es un encoder biomedico especializado en enlazado de entidades clinicas (clinical entity linking) contra tres vocabularios de referencia: SNOMED CT, LOINC y RxNorm. Lo desarrolla el usuario de Hugging Face `gitmodelmujtaba` y se distribuye bajo licencia Apache 2.0. Su funcion no es generar texto, sino producir representaciones vectoriales (embeddings) y puntuaciones de similitud que permitan mapear menciones libres de historiales clinicos a conceptos codificados, ademas de actuar como cross-encoder para reranking de candidatos.
+Clinical SapBERT Tri-Linker es un modelo de representación biomédica publicado por Mujtaba Hussain (`gitmodelmujtaba`) en Hugging Face. Se trata de un encoder BERT de 109,48 millones de parámetros, afinado con aprendizaje métrico contrastivo para resolver entidades clínicas contra tres ontologías estandarizadas: SNOMED CT (638.238 conceptos), RxNorm (316.330 conceptos) y LOINC (287.811 conceptos), sumando un vocabulario unificado de más de 1,24 millones de conceptos.
 
-Tecnicamente es un transformer denso de tipo BERT, derivado de la familia SapBERT, con 109.482.240 parametros reales en safetensors (perfil equivalente a un BERT-base). El repositorio ocupa 2,2 GB e incluye checkpoints en formato PyTorch y safetensors. Esta entrenado y ajustado exclusivamente en ingles y su dominio declarado es el clinico: notas de MIMIC-IV, guias de practica clinica y anotaciones de reto (DrivenData) relacionadas con terminologia medica.
+El modelo resuelve el problema del *entity linking* clínico: mapear menciones libres de historiales electrónicos ("heart attack", "lap chole", "sugar in urine") a identificadores canónicos de ontologías médicas. Genera embeddings de 768 dimensiones a partir del token CLS y se compara por similitud coseno, lo que permite búsquedas por vecino más cercano sobre índices de conceptos estandarizados.
 
-Su relevancia actual radica en el nicho de normalizacion terminologica para pipelines FHIR y almacenes OMOP/Athena, donde la ambiguedad entre conceptos proximos (por ejemplo, cesarea de emergencia frente a parto vaginal tras cesarea previa) degrada la calidad de los datos. La version v2.1 se presenta como un ajuste fino de metric learning con pares contrastivos minados de 58 guias clinicas, orientado a aumentar el margen de separacion frente a negativos dificiles. Conviene senalar que todas las metricas publicadas son declaradas por el autor y figuran como no verificadas en el model-index.
+Su relevancia actual reside en la combinación de tres piezas: un adaptador contrastivo entrenado con 31.505 tripletas de negativos duros extraídas de anotaciones oro de EHR, un diccionario de 1.843 anotaciones clínicas curadas (abreviaturas y errores ortográficos) y un grafo de conocimiento clínico de 2.248.500 relaciones dirigidas que habilita consultas Graph-RAG de uno y varios saltos. El modelo es monolingüe en inglés y se distribuye con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (backbone SapBERT), denso |
+| Arquitectura | Transformer encoder tipo BERT (base), con adaptador de proyección métrica contrastiva |
 | Parametros totales | 109.482.240 |
 | Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card; al tratarse de un backbone BERT-base, el limite habitual es 512 tokens |
-| Tipos de cuantizacion | no disponible (no se documentan variantes GGUF, AWQ, GPTQ ni int8) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors y `pytorch_model.bin`; `config.json` y `vocab.txt` |
-| Autor | gitmodelmujtaba |
-| Pipeline declarado | feature-extraction |
-| Tamano del repositorio | 2,2 GB |
-| Fecha de creacion en el Hub | 2026-09-04 |
-| Ultima actualizacion | 2026-09-17 |
-| Descargas / likes | 120 / 0 |
+| Longitud de contexto | no disponible (tokenizador BERT; truncamiento por defecto en los ejemplos de la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones de la comunidad no documentadas) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo BERT con 109,48 millones de parametros, construido sobre la estirpe SapBERT, que a su vez parte de PubMedBERT/BioMedBERT. Se usa en dos modos: como bi-encoder para generar embeddings de menciones y conceptos, y como cross-encoder de dos torres para reranking y desambiguacion. La model card describe una etapa previa (v1.0) con backbone BioMedBERT mas un cross-encoder de segunda etapa, y una etapa v2.0 que incorpora un adaptador contrastivo entrenado sobre un corpus plateado de MIMIC-IV (8.269 notas clinicas).
+La base es un encoder BERT de 12 capas y dimensión oculta 768, del que se extrae la representación del token CLS normalizada en L2 para obtener un embedding de 768 dimensiones. Sobre esta base se aplica un adaptador de proyección métrica contrastiva entrenado con triplet margin loss, orientado a separar vecinos semánticos confusos en el espacio de representación. Los embeddings de menciones y de conceptos se comparan mediante producto escalar (similitud coseno), lo que permite usar el modelo como bi-encoder para recuperación y como componente de un cross-encoder reranker supervisado.
 
-La v2.1, que es la version que ocupa la rama principal, se reentrena sobre 62 tripletes contrastivos minados de 58 guias clinicas autoritativas, con el objetivo declarado de resolver colisiones entre conceptos entangled y ampliar el margen frente a negativos dificiles. La funcion de perdida es `nn.TripletMarginLoss(margin=0.3, p=2) + 0.5 * (1.0 - CosineSimilarity)`, optimizada con AdamW (learning rate 2e-5, weight decay 0.01, warmup lineal) durante 5 epocas en una NVIDIA A40 de 48 GB. La perdida de entrenamiento descendio de forma monotona: 0.2507 (epoca 1), 0.1064, 0.0745, 0.0551 y 0.0497 (epoca 5), lo que supone una reduccion del 80,2%. No se documenta uso de RLHF ni DPO, ni un recuento total de tokens de preentrenamiento, ya que se parte de checkpoints preexistentes de SapBERT/PubMedBERT.
+El entrenamiento se apoya en 31.505 tripletas de negativos duros minadas a partir de anotaciones oro de historiales electrónicos; según la model card, la pérdida de margen de tripleta descendió de 0,1352 a 0,1109. El modelo incorpora además 1.843 anotaciones de conceptos curadas manualmente que mapean abreviaturas de alta agudeza, siglas y errores ortográficos a identificadores SNOMED CT y RxNorm. La model card no detalla el número total de tokens de entrenamiento ni la composición completa del corpus más allá de las tripletas y las anotaciones oro de EHR.
 
 ## Capacidades
 
-- Generacion de embeddings de menciones clinicas y de conceptos de SNOMED CT, LOINC y RxNorm para busqueda por similitud coseno.
-- Enlazado de entidades (entity linking) y normalizacion de terminologia medica en texto clinico en ingles.
-- Reranking mediante cross-encoder: puntuacion de pares mencion-concepto para reordenar candidatos recuperados por un bi-encoder.
-- Desambiguacion de negativos dificiles en dominios con conceptos proximos; la model card reporta margenes de separacion de 0.2062 y 0.3301 en dos casos obstetricos concretos.
-- Soporte para bucles de active learning y human-in-the-loop: la version v2.1 se genero a partir de retroalimentacion clinica convertida en tripletes.
-- Integracion en flujos de datos clinicos estandar: los tags mencionan FHIR, OMOP, Athena, MIMIC-IV y SNOMED CT/LOINC/RxNorm.
-- No dispone de generacion de texto, razonamiento generativo, codigo, matematicas, vision ni audio.
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico multi-paso (es un modelo de representacion, no de instrucciones).
-- Capacidad multilingue: no disponible; el modelo declara unicamente ingles.
+- Generación de embeddings clínicos de 768 dimensiones para *entity linking* y resolución de entidades.
+- Mapeo de menciones libres a conceptos de SNOMED CT, RxNorm y LOINC sobre un vocabulario unificado de más de 1,24 millones de conceptos.
+- Manejo de abreviaturas clínicas, siglas y errores ortográficos mediante el diccionario de 1.843 anotaciones curadas.
+- Recuperación por similitud coseno y reranking supervisado con arquitectura cross-encoder.
+- Integración con un grafo de conocimiento clínico de 2.248.500 relaciones dirigidas (`treats`, `caused_by`, `indicated_for`, `evaluates`, `anatomical_site`) para consultas Graph-RAG de uno y varios saltos.
+- Descubrimiento de rutas clínicas multi-hop (por ejemplo, procedimiento → indicación → síntoma → diagnóstico).
+- Compatibilidad con Text Embeddings Inference y endpoints de Hugging Face.
+- No soporta tool calling, agentes autónomos, visión, audio ni modo de razonamiento explícito; es un modelo de representación, no generativo.
 
 ## Casos de uso
 
-- Normalizacion de conceptos en pipelines FHIR: las menciones extraidas de recursos `Condition`, `Observation` o `MedicationStatement` se codifican contra SNOMED CT, LOINC y RxNorm generando embeddings y recuperando el concepto mas cercano por similitud coseno.
-- Reranking de un buscador terminologico interno: un primer recuperador (bi-encoder o BM25) devuelve candidatos y el cross-encoder del modelo los reordena; la model card reporta un 96,83% de exactitud en validacion para esta tarea en su benchmark interno.
-- Mapeo y deduplicacion en almacenes OMOP/Athena: convertir codigos locales de un hospital a conceptos estandar, resolviendo solapamientos entre descripciones casi identicas de farmacos y procedimientos.
-- Extraccion de cohortes para investigacion sobre MIMIC-IV: identificar de forma consistente pacientes con antecedentes obstetricos concretos (por ejemplo, parto vaginal previo frente a cesarea previa) a partir de notas en texto libre, reduciendo falsos positivos en la seleccion de cohortes.
-- Verificacion de guias clinicas y alertas de seguridad: comprobar que una recomendacion textual referencia el concepto correcto cuando existen confusores de alto riesgo (hemorragia anteparto frente a postparto), ambito en el que se entreno explicitamente la v2.1.
-- Codificacion de informes de alta y apoyo a facturacion: mapear diagnosticos y procedimientos redactados en lenguaje natural a codigos estandar antes de enviarlos al sistema de informacion.
-- Alimentacion de un bucle de active learning: muestrear los casos con menor margen de similitud, enviarlos a revision de un codificador humano y reentrenar con los nuevos tripletes, tal como se hizo para generar la v2.1.
-- Indexacion semantica para busqueda documental clinica: generar embeddings de fragmentos de guias y protocolos para construir un indice vectorial (FAISS, pgvector) que permita recuperacion semantica en ingles.
+- Normalización de historiales electrónicos: extraer menciones clínicas con un NER (el autor publica GLiNER-BioMed como socio) y mapearlas a códigos SNOMED CT, RxNorm o LOINC para poblar un modelo de datos OMOP.
+- Codificación de diagnósticos y procedimientos: dado un texto libre de alta hospitalaria, recuperar el concepto estandarizado más probable para facturación y auditoría clínica.
+- Deduplicación de catálogos farmacéuticos: resolver nombres comerciales, principios activos y dosis de RxNorm contra el vocabulario unificado para consolidar inventarios.
+- Búsqueda semántica sobre terminología médica: construir un índice vectorial de conceptos y ofrecer búsqueda por lenguaje natural sobre SNOMED CT y LOINC.
+- Graph-RAG clínico: enlazar entidades de una consulta a nodos del grafo de 2,24 millones de relaciones y recuperar rutas de uno a tres saltos para fundamentar respuestas de un asistente médico.
+- Enriquecimiento de pipelines de investigación: anonimizar y codificar cohortes de pacientes para análisis retrospectivos y estudios observacionales.
+- Soporte a sistemas de ayuda a la decisión: vincular hallazgos de laboratorio (LOINC) con diagnósticos (SNOMED CT) y tratamientos (RxNorm) dentro de una misma representación.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index y en la model card. Todas las metricas figuran como no verificadas (`verified: false`) y no se han contrastado de forma independiente.
-
-| Metrica | Version | Valor | Verificado |
-|---|---|---|---|
-| Final Triplet Loss | v2.1 | 0.0497 | no |
-| Caesarean Delivery Margin | v2.1 | 0.2062 | no |
-| Prior Vaginal Delivery Margin | v2.1 | 0.3301 | no |
-| DrivenData Class Macro-IoU | v2.0 | 0.5646 | no |
-| Cross-Encoder Accuracy | v2.0 | 0.9683 | no |
-| ECE Calibration (badge de la model card) | no especificada | 3,87% | no |
-| Macro-IoU estimado | v2.1 | 0.5892 (valor estimado por el autor, no medido) | no |
-| Macro-IoU | v1.0 | 0.4427 | no |
-| Referencia externa citada: DrivenData 1er puesto | no aplica | 0.4202 | no |
-
-Tabla de convergencia del entrenamiento de la v2.1 declarada en la model card:
-
-| Epoca | Perdida |
-|---|---|
-| 1 | 0.2507 |
-| 2 | 0.1064 |
-| 3 | 0.0745 |
-| 4 | 0.0551 |
-| 5 | 0.0497 |
-
-No se han publicado resultados en benchmarks estandar de la literatura (MMLU, HumanEval, GSM8K, BLURB, MedNLI, etc.) en la informacion disponible; las unicas cifras son las del benchmark interno del autor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara métricas de evaluación (recall, MRR, accuracy, macro-IoU) y se autodenomina "Gold Challenge SOTA" en la etiqueta de versión, pero no incluye tablas con valores numéricos ni conjuntos de evaluación comparables.
 
 ## Requisitos de hardware
 
-- Memoria de pesos: aproximadamente 438 MB en FP32, 219 MB en FP16/BF16 y 110 MB en int8, a partir de los 109,48 millones de parametros.
-- VRAM estimada para inferencia: del orden de 1 a 2 GB con lotes pequenos, y de 4 a 6 GB con lotes grandes o uso simultaneo de bi-encoder y cross-encoder (estimacion derivada del tamano de pesos, no publicada por el autor).
-- Cabe sin problema en GPU de consumo: GTX 1650, RTX 3060, RTX 4060, RTX 3090, RTX 4090. Tambien es viable en CPU para cargas de baja concurrencia.
-- GPU de datacenter recomendadas para servicio en produccion: T4, L4, A10, A40, L40S. El entrenamiento de la v2.1 se realizo en una NVIDIA A40 de 48 GB, aunque para inferencia es sobredimensionada.
-- Opciones de despliegue: `transformers` (libreria declarada), Text Embeddings Inference (etiqueta `text-embeddings-inference` y `endpoints_compatible`), Hugging Face Inference Endpoints, ONNX Runtime/optimum y servicio propio con FastAPI. Para busqueda vectorial, FAISS o pgvector como almacen de indices.
-- vLLM: no se documenta soporte especifico para este backbone de embedding tipo BERT; conviene verificar la compatibilidad antes de planificar el despliegue con ese servidor.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,45 GB en fp32 (109,48 M de parámetros), unos 0,22 GB en fp16 y alrededor de 0,11 GB en int8; el coste real depende del tamaño de lote y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100 y L4 son adecuadas para indexación a gran escala, mientras que una RTX 4090 o RTX 3060 bastan para inferencia interactiva.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más, e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers, Text Embeddings Inference (el modelo está marcado como compatible con endpoints), vLLM no aplica por ser encoder, y llama.cpp/Ollama no son la vía natural al no haber GGUF publicado.
+- Latencia y throughput: no disponibles. La model card menciona búsquedas de un salto en el grafo en el orden de submilisegundos, pero no aporta cifras de inferencia del encoder.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Ontologias | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gitmodelmujtaba/sapbert-snomed-loinc-rxnorm | 109,48 M | no disponible (BERT-base, habitualmente 512) | SapBERT ajustado a SNOMED CT, LOINC y RxNorm con tripletes clinicos | apache-2.0 | Hugging Face |
-| cambridgeltl/SapBERT-from-PubMedBERT-fulltext | no disponible | no disponible | SapBERT generico de recuperacion de entidades biomedicas (UMLS) | no disponible | Hugging Face |
-| BioLinkBERT-base | no disponible | no disponible | BERT con documentos enlazados por citas, orientado a comprension biomedica | no disponible | Hugging Face |
-| MedCPT (query/article encoders) | no disponible | no disponible | Recuperacion de articulos biomedicos a escala PubMed | no disponible | Hugging Face |
+| Clinical SapBERT Tri-Linker (este) | 109,48 M | no disponible | SNOMED CT, RxNorm, LOINC | Apache 2.0 | Hugging Face |
+| SapBERT original (cambridgeltl/SapBERT-from-PubMedBERT-fulltext) | ~110 M | 512 tokens | UMLS | MIT | Hugging Face |
+| BioLinkBERT (michiyasunaga/BioLinkBERT-base) | ~110 M | 512 tokens | genérico biomédico | Apache 2.0 | Hugging Face |
+| MedCPT (ncbi/MedCPT-Query-Encoder) | ~110 M | 512 tokens | PubMed, sin ontologías clínicas | Apache 2.0 | Hugging Face |
 
-No se dispone de datos verificados de parametros, contexto, licencia ni resultados comparativos de las alternativas en la informacion proporcionada; los campos se marcan como no disponibles. La comparacion interna que si aporta el autor es entre sus propias versiones: v1.0 (Macro-IoU 0.4427), v2.0 (0.5646) y v2.1 (0.5892 estimado), frente al 0.4202 del primer puesto citado del reto DrivenData.
+La comparación se limita a arquitectura y licencia: no hay datos de benchmarks del modelo evaluado que permitan contrastar rendimiento frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Todas las metricas publicadas figuran como no verificadas y proceden del propio autor; no hay evaluacion independiente ni publicacion revisada por pares.
-- La v2.1 se ajusto con solo 62 tripletes correspondientes a un conjunto reducido de guias clinicas, en su mayoria obstetricas, lo que puede provocar sobreajuste a esos conceptos y degradacion fuera de ese subdominio.
-- El modelo solo soporta ingles. Las menciones en castellano u otros idiomas no estan contempladas.
-- Riesgo de alucinacion de codigos: en un escenario de entity linking, un falso positivo asigna un codigo SNOMED CT, LOINC o RxNorm incorrecto a una mencion clinica, con consecuencias potencialmente graves en facturacion, cohortes de investigacion o alertas clinicas. Se recomienda umbral de similitud y verificacion humana en casos de margen bajo.
-- Sesgos potenciales derivados de los datos: MIMIC-IV procede de un unico centro hospitalario academico estadounidense, por lo que la terminologia, la demografia y las practicas codificadas pueden no generalizar a otros sistemas sanitarios.
-- La calibracion declarada (ECE del 3,87%) aparece solo como badge de la model card, no en el model-index, y no esta verificada.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero no constituye certificacion sanitaria. El modelo no es un producto sanitario, no tiene marcado CE ni autorizacion FDA, y no debe usarse como sustituto del juicio clinico.
-- El repositorio pesa 2,2 GB para un modelo de 109 millones de parametros, un desajuste que sugiere la presencia de checkpoints o artefactos adicionales; conviene revisar el contenido antes de desplegar en produccion.
-- Adopcion muy baja en el momento de la consulta (120 descargas, 0 likes), sin evidencia de uso en produccion por terceros.
-- No hay informacion sobre cuantizacion, por lo que cualquier optimizacion de memoria en int8 o GGUF tendria que validarse internamente.
-- La busqueda web realizada no devolvio resultados relacionados con el modelo; los unicos enlaces relevantes son los del Hub que figuran a continuacion.
+- Modelo monolingüe en inglés: no cubre menciones en castellano ni en otras lenguas sin un paso previo de traducción.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-step; su función es exclusivamente de representación y enlazado.
+- Riesgo de alucinación en sentido estricto bajo, pero sí riesgo de enlace incorrecto cuando la mención es ambigua, muy abreviada o no está en el diccionario de 1.843 anotaciones curadas.
+- La model card no documenta sesgos demográficos ni evaluación de equidad; en dominio clínico esto exige validación local antes de producción.
+- El grafo de conocimiento de 2,24 millones de relaciones se describe en la model card, pero no se detalla su procedencia ni su método de validación, lo que limita la auditabilidad de las rutas Graph-RAG.
+- La etiqueta "Gold Challenge SOTA" no está respaldada por cifras públicas de benchmark; debe tratarse como afirmación del autor, no como resultado verificado.
+- Uso clínico directo: no debe emplearse como dispositivo médico ni para decisiones diagnósticas sin supervisión facultativa y validación regulatoria.
+- Licencia Apache 2.0 permite uso comercial, pero las ontologías SNOMED CT, RxNorm y LOINC tienen sus propias licencias y condiciones de uso que el integrador debe respetar por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gitmodelmujtaba/sapbert-snomed-loinc-rxnorm
-- Version v1.0 (rama del repositorio): https://huggingface.co/gitmodelmujtaba/sapbert-snomed-loinc-rxnorm/tree/v1.0
-- Dataset del benchmark declarado: https://huggingface.co/gitmodelmujtaba/medical-guidelines-raw
+- Perfil del autor: https://huggingface.co/gitmodelmujtaba
+- Demo interactiva (Space): https://huggingface.co/spaces/gitmodelmujtaba/clinical-gliner-relec-rag
+- Modelo NER asociado (GLiNER-BioMed): https://huggingface.co/gitmodelmujtaba/gliner-snomed-biomed
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
-- Paper, blog tecnico o repositorio de codigo adicional: no disponible en la informacion proporcionada
-- La busqueda web no devolvio resultados relevantes relacionados con este modelo (unicamente enlaces sin relacion sobre Cagliari Calcio).

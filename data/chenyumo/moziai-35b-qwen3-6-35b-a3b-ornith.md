@@ -2,105 +2,103 @@
 
 ## Resumen
 
-MoziAier-35B V4.0 es una compilación cuantizada de despliegue local del modelo Qwen4-35B-A3B, un MoE de 35B parámetros totales y 3B activos por token con 256 expertos, publicado por el usuario chenyumo bajo el identificador `chenyumo/moziAI-35B-Qwen3.6-35B-A3B-Ornith`. El autor no entrena pesos nuevos: aplica cuantización híbrida por capas (guíada por calibración imatrix) sobre el modelo base `ornith-ai/Ornith-1.5-35B-A3B` y añade una capa de protocolo de razonamiento escrita directamente en la plantilla de chat embebida en el GGUF.
+MoziAier-35B V4.0 es una compilación cuantizada de despliegue local del modelo Qwen4-35B-A3B, un MoE de pesos abiertos de Alibaba Qwen con 35B parámetros totales y 3B activos por token. El autor, chenyumo (bajo la marca MoziAier), no entrena pesos: aplica una cuantización híbrida por capas guiada por calibración imatrix y añade una capa de protocolo escrita directamente en la plantilla de chat. El objetivo es hacer viable un MoE de clase 35B en una única GPU de consumo, con contexto largo y visión incluidas.
 
-La propuesta central es de empaquetado y despliegue: un único archivo de 24,68 GiB (24,02 GiB de pesos efectivos) que carga con 16,49-16,64 GiB de VRAM y deja el resto en memoria del sistema, de modo que una GPU de 20 GB puede ejecutar contexto de 500K a velocidad completa. El modelo base soporta 1M tokens de forma nativa, con 256K como valor de fábrica, y se ha medido 512K funcionando sin OOM. Incluye proyector de visión y decodificación especulativa MTP integrada en el GGUF principal, activada por defecto.
+El resultado es un único archivo GGUF de 24,68 GiB (24,02 GiB de pesos efectivos) que carga aproximadamente 16,5 GiB en VRAM y mantiene unos 11,5 GiB de pesos en memoria del sistema, de modo que una tarjeta de 20 GB ejecuta 256K de contexto con comodidad. La arquitectura subyacente es un transformer con mezcla de expertos (256 expertos, 3B activos por token), contexto nativo de 1M de tokens, proyector de visión y decodificación especulativa MTP integrada en el propio GGUF.
 
-Es relevante ahora porque demuestra que un MoE de clase 35B con contexto de cientos de miles de tokens cabe en hardware de consumo, a costa de un esquema de cuantización agresivo y de un protocolo de comportamiento que no está en los pesos sino en la plantilla. Esa separación entre pesos PTQ puros y comportamiento inyectado por template es la advertencia técnica más importante de la ficha.
+La relevancia actual está en la combinación de tres factores poco habituales en un solo artefacto: cuantización híbrida de precisión variable por tensor, protocolo de razonamiento en tres niveles embebido en la plantilla (sin flags externos) y licencia libre para uso comercial heredada del modelo base Apache-2.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (256 expertos), base Qwen4-35B-A3B |
-| Parámetros totales | 56.376.690.560 (según safetensors del repo); la model card declara 35B totales |
+| Arquitectura | Transformer con mezcla de expertos (MoE), 256 expertos, con decodificación especulativa MTP y proyector de visión |
+| Parámetros totales | 56.376.690.560 (según safetensors); la model card declara 35B totales para el modelo base |
 | Parámetros activos | 3B por token |
-| Longitud de contexto | 1M nativo; 256K por defecto de fábrica; 512K medido |
-| Tipos de cuantización | Híbrida por capas (MoziSmartBit), calibrada con imatrix; KV cache en q4_0 |
-| Idiomas soportados | Inglés y chino (según tags); cobertura multilingüe heredada del base, no evaluada por el autor |
-| Licencia | other; el autor declara uso comercial libre, base Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamaño del archivo principal | 24,68 GiB (24,02 GiB de pesos efectivos) |
-| VRAM de carga | 16,49-16,64 GiB a 256K; 17,99 GiB a 512K |
-| Pipeline | image-text-to-text |
-| Decodificación especulativa | MTP integrada en el GGUF, activada por defecto |
+| Longitud de contexto | 1M tokens nativo en el modelo base; valor de fábrica 256K; 500K–1M alcanzable con 32 GB combinados de VRAM y RAM |
+| Tipos de cuantización | GGUF con cuantización híbrida por capas (MoziSmartBit), precisión variable según sensibilidad del tensor, calibrada con imatrix |
+| Idiomas soportados | Inglés y chino declarados; cobertura multilingüe adicional del modelo base según Qwen, no evaluada por el autor |
+| Licencia | other (el modelo base Qwen4-35B-A3B es Apache-2.0; el autor declara uso comercial libre, sin autorización ni tasas, con atribución) |
+| Formato de pesos | GGUF (llama.cpp); repo de 104,7 GB con múltiples variantes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del base Qwen4-35B-A3B: un transformer con mezcla de expertos de 256 expertos y 3B parámetros activos por token, lo que sitúa el coste de cómputo por token en el rango de un modelo denso de 3B mientras el estado completo ocupa 35B. Sobre esa arquitectura, el trabajo de chenyumo es exclusivamente post-entrenamiento de compresión: cuantización PTQ con precisión diferenciada según la sensibilidad de cada tensor, equilibrando tamaño final y degradación, con calibración imatrix. No hay entrenamiento adicional ni ajuste fino; los pesos son PTQ puros.
+El modelo base es un transformer con mezcla de expertos de 35B parámetros totales y 3B activos por token, distribuidos en 256 expertos. Incorpora un proyector de visión para entrada image-text-to-text y decodificación especulativa MTP (multi-token prediction) integrada en el GGUF principal, activada por defecto. El contexto nativo alcanza 1M de tokens, con 256K como valor de fábrica.
 
-La innovación declarada no está en los pesos sino en la plantilla de chat embebida en el GGUF. Esa plantilla implementa un protocolo de tres niveles que clasifica la pregunta por complejidad: las simples reciben una dimensión y respuesta directa, las analíticas se expanden a 3-5 dimensiones y las complejas activan siete dimensiones (comprender intención, recuperar información, optimizar la tarea, gestionar proceso, programar recursos, evaluar impacto y riesgo, verificación cruzada). El protocolo incluye además descomposición de tareas multi-etapa, declaración de intención de recuperación para preguntas sensibles al tiempo y un bucle de autocorrección ejecutar-evaluar-ajustar-verificar con marcador de finalización. El autor reporta un 92% de acierto en su propio conjunto de 120 preguntas de protocolo, métrica interna sin validación externa.
+Esta compilación concreta no entrena pesos: es un PTQ (post-training quantization) puro. La innovación del autor es doble. Primero, una cuantización híbrida por capas que asigna distinta precisión a tensores según su sensibilidad, equilibrando tamaño y fidelidad, guiada por calibración imatrix; esto es lo que permite que un MoE de 35B quepa en una GPU de consumo. Segundo, una capa de protocolo escrita en la plantilla de chat, no en los pesos: razonamiento en siete dimensiones con clasificación en tres niveles según complejidad, descomposición de tareas complejas, recuperación activa para preguntas sensibles al tiempo y autocorrección en bucle (ejecutar, evaluar, ajustar, verificar) con marcador de finalización. El autor declara un 92% de acierto en su propio conjunto de 120 preguntas de protocolo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento por niveles de complejidad, controlado desde la plantilla.
-- Razonamiento multi-paso con descomposición explícita de tareas complejas en pasos ejecutables.
-- Autocorrección en bucle sobre tareas complejas, con conclusión escrita por ronda.
-- Declaración de intención de recuperación activa para preguntas que requieren datos actuales, en lugar de responder desde el entrenamiento.
-- Procesamiento de imagen y texto (pipeline image-text-to-text, proyector de visión incluido).
-- Contexto largo: 256K por defecto, 512K medido, 1M nativo en el base.
-- Decodificación especulativa MTP para acelerar la generación.
-- Capacidades multilingües heredadas del base, documentadas por Qwen pero no evaluadas por el autor de esta compilación.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte explícito de agentes: no disponible en la información proporcionada; el bucle de autocorrección es interno, no un framework de agentes.
+- Generación de texto conversacional multi-turno con ventana de contexto de 256K por defecto y hasta 1M nativo.
+- Razonamiento estructurado en tres niveles: una dimensión para preguntas simples, 3–5 dimensiones para análisis y siete dimensiones para tareas complejas (comprensión de intención, recuperación, optimización, gestión de proceso, planificación de recursos, evaluación de impacto y riesgo, verificación cruzada).
+- Descomposición de tareas multi-etapa y multi-sistema en pasos ejecutables.
+- Recuperación activa: declara intención de búsqueda y genera una consulta en lugar de responder desde el entrenamiento cuando la pregunta requiere datos actuales.
+- Autocorrección en bucle con rondas de ejecutar, evaluar, ajustar y verificar.
+- Capacidades de visión mediante proyector de imagen incluidas en el paquete.
+- Decodificación especulativa MTP activada por defecto para acelerar la generación.
+- Soporte multilingüe inglés y chino declarado; otras lenguas no evaluadas por el autor.
+- Compatibilidad con endpoints (tag endpoints_compatible) y despliegue en llama.cpp.
 
 ## Casos de uso
 
-- Análisis de documentación técnica extensa: con 256K de contexto por defecto y 512K medido, el modelo puede ingerir varios manuales o un repositorio de documentación completo y responder preguntas cruzadas sin troceado previo, manteniendo el KV cache comprimido en q4_0 para no agotar la VRAM.
-- Asistente local de razonamiento sobre código: el modo de siete dimensiones descompone tareas de refactorización o depuración en pasos verificables, y el bucle de autocorrección permite iterar sobre el resultado antes de entregarlo, todo en una sola GPU de 20 GB.
-- Procesamiento de capturas y diagramas: al incluir proyector de visión, sirve para extraer información de pantallazos de interfaces, diagramas de arquitectura o tablas escaneadas y combinarla con texto en la misma ventana de contexto.
-- Preguntas sensibles a la actualidad con recuperación declarada: el modelo emite una consulta de recuperación en lugar de inventar datos recientes, lo que encaja en pipelines RAG donde un orquestador ejecuta la búsqueda y devuelve los resultados al modelo.
-- Despliegue en estación de trabajo de desarrollador: un único GGUF de 24,68 GiB en llama.cpp con 16,5 GiB de VRAM permite tener un MoE de clase 35B residente en una RTX 4090 o similar, sin servidor dedicado ni coste por token.
-- Prototipado de flujos con formato de protocolo fijo: equipos que necesitan una convención estable de identidad, tipado de tarea y declaraciones de recuperación pueden partir de la plantilla embebida y ahorrarse diseñar ese formato, aceptando que el comportamiento viene del template y no de los pesos.
-- Evaluación comparativa de cuantizaciones: el esquema híbrido por capas con imatrix sirve como referencia para medir cuánta calidad se pierde al comprimir un MoE de 256 expertos hasta caber en una GPU de consumo.
+- Despliegue local en estación de trabajo con una sola GPU de 20 GB: el archivo carga 16,5 GiB en VRAM y el resto en RAM del sistema, permitiendo 256K de contexto con decodificación de aproximadamente 100 t/s, adecuado para asistentes de código o documentación que necesitan contexto largo sin infraestructura de servidor.
+- Análisis de documentos extensos y bases de código: con 256K de contexto de fábrica y hasta 1M nativo, el modelo puede ingerir repositorios completos o informes de cientos de páginas en una sola pasada, sin necesidad de fragmentación ni recuperación externa.
+- Asistentes con razonamiento estructurado para consultoría técnica: el protocolo de siete dimensiones fuerza al modelo a descomponer problemas complejos en pasos verificables, lo que resulta útil en evaluaciones de arquitectura, análisis de riesgos o planificación de proyectos.
+- Procesamiento de documentación con imágenes: el proyector de visión permite extraer información de capturas, diagramas o documentos escaneados combinados con texto, en flujos de digitalización o auditoría documental.
+- Agentes con autocorrección en pipelines internos: el bucle ejecutar-evaluar-ajustar-verificar con marcador de finalización facilita integrar el modelo en flujos donde se requiere que la tarea se cierre con una conclusión escrita y comprobada, no con una respuesta única.
+- Atención al cliente o soporte técnico en inglés y chino: la ventana de contexto larga permite mantener historiales de conversación extensos y el protocolo de recuperación activa ayuda a señalar cuándo hace falta consultar datos actualizados.
+- Prototipado e investigación con requisitos de licencia permisiva: al ser libre para uso comercial y redistribución con atribución, sirve para productos internos y demos sin negociación de licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas internas de su protocolo y de despliegue:
+La model card no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros). Solo se reportan métricas de despliegue y del protocolo propio:
 
-| Métrica | Resultado | Contexto |
-|---|---|---|
-| Acierto en protocolo de tres niveles | 92% | Conjunto propio de 120 preguntas, sin validación externa |
-| VRAM a 256K de contexto | 16,49-16,64 GiB | Medición del autor |
-| VRAM a 512K de contexto | 17,99 GiB instantáneos | Demanda total estimada ~30 GiB (modelo + KV cache ~5,8 GiB) |
-| Contexto máximo medido | 512K (`n_ctx_slot = 524288`) | Sin OOM; 1M nativo no probado |
+| Métrica | Valor |
+|---|---|
+| Acierto en conjunto de protocolo propio (120 preguntas) | 92% |
+| VRAM a 256K de contexto | 16,49–16,64 GiB |
+| VRAM instantánea a 512K (asignación completa, sin prueba de saturación) | 17,99 GiB |
+| VRAM pico a 500K con arranque en frío (509.740 tokens inyectados) | 22,65 GiB |
+| Decodificación a 256K en GPU de 20 GB | ~100 t/s |
+| Decodificación a 500K en GPU de 24 GB o más | 60,18 t/s |
+
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM mínima práctica: 16,49-16,64 GiB para 256K de contexto; 17,99 GiB para 512K. Una GPU de 20 GB ejecuta 500K a velocidad completa según el autor.
-- El archivo de 24,68 GiB no cabe entero en VRAM de consumo: unos 11,5 GiB de pesos quedan residentes en memoria del sistema, por lo que se necesita RAM suficiente además de la GPU (32 GB combinados VRAM + RAM para 500K-1M).
-- GPU recomendadas: RTX 4090 (24 GB) o cualquier tarjeta de 20-24 GB para el modo documentado; A100 y H100 sobran en VRAM pero no aportan ventaja al esquema de spill a RAM del sistema.
-- Cabe en GPU de consumo de 20 GB o más; por debajo de 16,5 GiB de VRAM el esquema de reparto no está documentado.
-- Despliegue: llama.cpp como librería principal (el repo es de tipo llama-cpp); compatibilidad con endpoints declarada en los tags. Otras opciones como vLLM, TGI u Ollama no están confirmadas en la información disponible.
-- Latencia y throughput: no disponibles. La MTP activada por defecto es el mecanismo declarado de aceleración, sin cifras publicadas.
+- VRAM estimada: 16,5 GiB para 256K de contexto; 18 GiB para 512K; 22,65 GiB de pico para 500K con arranque en frío.
+- GPU recomendadas: 20 GB de VRAM para 256K con comodidad; 24 GB o más para 500K; 32 GB o más aporta margen pero no es imprescindible.
+- Cabe en GPU de consumo: sí, en tarjetas de 20 GB en adelante (por ejemplo, clase RTX 4090 de 24 GB); el motor derrama pesos y caché KV a memoria del sistema de forma adaptativa, sin ajuste manual.
+- Memoria del sistema: unos 11,5 GiB de pesos residentes en RAM; 32 GB combinados de VRAM y RAM permiten alcanzar 500K–1M.
+- Opciones de despliegue: llama.cpp (librería declarada), con compatibilidad de endpoints; Ollama y otros runners basados en GGUF son opciones naturales, aunque no se confirman explícitamente en la información disponible.
+- Latencia y throughput: decodificación de ~100 t/s a 256K y 60,18 t/s a 500K, según mediciones del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| MoziAier-35B V4.0 (esta ficha) | 35B (56,4B en safetensors) | 3B | 256K def. / 512K medido / 1M nativo | GGUF híbrido | other, comercial libre según autor | Protocolo en plantilla, visión, MTP |
-| Qwen4-35B-A3B (base) | 35B | 3B | 1M nativo | safetensors | Apache-2.0 | Sin cuantización de terceros ni protocolo añadido |
-| Ornith-1.5-35B-A3B (base declarado) | no disponible | no disponible | no disponible | no disponible | no disponible | Modelo del que parte esta compilación |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| MoziAier-35B V4.0 (esta ficha) | 35B totales / 3B activos | 256K por defecto, 1M nativo | Libre para uso comercial con atribución (base Apache-2.0) | GGUF en Hugging Face, 15.402 descargas | Cuantización híbrida, protocolo en plantilla, visión y MTP |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1M nativo | Apache-2.0 | Pesos originales de Alibaba Qwen | Sin cuantización ni capa de protocolo del autor |
+| Alternativas de clase 35B MoE | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento real frente a alternativas de la misma categoría.
+La comparación con otros modelos de la misma categoría no está disponible en la información proporcionada; el único contraste documentado es con el modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- El protocolo de razonamiento no está en los pesos: vive en la plantilla de chat. Cualquier herramienta que ignore o sobrescriba la plantilla pierde el comportamiento de siete dimensiones, el bucle de autocorrección y la recuperación declarada.
-- La cifra del 92% procede de un conjunto propio de 120 preguntas del autor, sin validación independiente ni comparación con el base sin protocolo.
-- Discrepancia de parámetros: los safetensors del repo declaran 56.376.690.560 parámetros mientras la model card habla de 35B totales. Conviene verificar el conteo real antes de dimensionar infraestructura.
-- La cuantización híbrida agresiva implica pérdida de calidad no cuantificada: no hay evaluación publicada que compare esta compilación con el base en tareas estándar.
-- Idiomas: los tags solo declaran inglés y chino. El rendimiento en castellano no está evaluado y depende del base.
-- Riesgo de alucinación: la recuperación activa mitiga parcialmente las preguntas de actualidad, pero el modelo sigue siendo un PTQ sin entrenamiento de alineación adicional; no hay datos de tasa de alucinación.
-- El contexto de 1M es el techo nativo del base y no ha sido probado en esta compilación; 512K es el máximo medido.
-- Licencia: el autor declara uso comercial libre y atribución al base Apache-2.0, pero la etiqueta oficial es "other". Conviene revisar los términos exactos antes de integrarlo en un producto.
-- El despliegue depende del reparto de pesos entre VRAM y RAM del sistema; el rendimiento en máquinas con poca RAM o buses lentos puede degradarse de forma no documentada.
-- Modelo publicado por un autor individual sobre un base de terceros: sin garantías de mantenimiento ni soporte.
+- El protocolo de razonamiento no está entrenado en los pesos: vive en la plantilla de chat, por lo que su comportamiento depende de que el runner respete dicha plantilla y puede degradarse si se modifica o se usa un template distinto.
+- El 92% de acierto del protocolo procede de un conjunto propio de 120 preguntas del autor, no de una evaluación independiente; debe tomarse como indicativo, no como garantía.
+- La cobertura multilingüe más allá de inglés y chino no fue evaluada por el autor; el rendimiento en castellano no está verificado.
+- El contexto de 1M es el techo nativo del modelo base y no fue probado; 500K se midió con una inyección de 509.740 tokens y 512K solo con verificación de asignación, sin prueba de saturación.
+- La cuantización híbrida introduce pérdida de precisión respecto a los pesos originales; no se documenta la degradación por tarea.
+- El modelo es una compilación de terceros: la licencia figura como "other" y la atribución al autor y al modelo base es obligatoria en la redistribución.
+- Riesgo de alucinación inherente a los modelos generativos; el mecanismo de recuperación activa mitiga pero no elimina las respuestas desactualizadas.
+- No se publican evaluaciones de sesgos; se desconoce el comportamiento en dominios sensibles.
+- El rendimiento depende del derrame a memoria del sistema: configuraciones con poca RAM pueden degradar la latencia de forma notable a contextos largos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/chenyumo/moziAI-35B-Qwen3.6-35B-A3B-Ornith
-- Modelo base declarado: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Model card en castellano referenciada por el autor: `V4.0/README.es.md` dentro del repositorio
-- Póster de la release V4.0: `V4.0/assets/poster-dark-1600x900.png` dentro del repositorio
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/chenyumo/moziAI-35B-Qwen3.6-35B-A3B-Ornith
+- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
+- Model card en español (referenciada en el README): V4.0/README.es.md dentro del repositorio
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Página de Qwen (Alibaba Qwen): https://huggingface.co/Qwen

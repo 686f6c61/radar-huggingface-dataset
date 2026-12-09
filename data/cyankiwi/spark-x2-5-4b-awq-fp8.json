@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Dropbox: Secure cloud storage, file sharing, and more",
-      "url": "https://www.dropbox.com/",
-      "snippet": "Discover Dropbox – secure, easy cloud storage for file sharing and collaboration. With Dash, save time and organize all your …"
-    },
-    {
-      "title": "Log in or Sign Up – Dropbox",
-      "url": "https://www.dropbox.com/en_GB/login",
-      "snippet": "Dropbox Desktop app Mobile app Integrations Features Solutions Security Early access Templates Free tools Products Plus …"
-    },
-    {
-      "title": "Log In | Dropbox Sign",
-      "url": "https://app.sign.dropbox.com/account/logIn",
-      "snippet": "Sign in or create an account Sign in with Dropbox Sign in with Google or Email address Password"
-    },
-    {
-      "title": "Dropbox デスクトップ アプリをダウンロードしてインストールする",
-      "url": "https://help.dropbox.com/ja-jp/installs/download-dropbox",
-      "snippet": "Mar 6, 2025 · Dropbox デスクトップ アプリをパソコンで使用するには、 ダウンロードしてインストールする 必要があります。 …"
-    },
-    {
-      "title": "Dropbox デスクトップ アプリについて - Dropbox ヘルプ",
-      "url": "https://help.dropbox.com/ja-jp/installs/desktop-application-overview",
-      "snippet": "Jan 14, 2026 · Dropbox デスクトップ アプリなら、Dropbox アカウントに保存しているすべてのファイルやフォルダに、パソコンを …"
-    }
-  ]
+  "sources": []
 }

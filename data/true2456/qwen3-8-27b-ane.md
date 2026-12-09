@@ -2,88 +2,105 @@
 
 ## Resumen
 
-Qwen3.8-27B-ANE es un paquete de inferencia publicado por el usuario True2456 en Hugging Face, orientado a ejecutar un modelo de la familia Qwen (denominado Qwen3.8-27B) de forma nativa y exclusiva sobre el Apple Neural Engine (ANE) de los chips Apple Silicon. Se distribuye como un paquete autocontenido de aproximadamente 14,2 GB que incluye los pesos del modelo ya cuantizados a INT4, los embeddings de host, las RMSNorm y la cabeza de salida LM, junto con tokenizer y ficheros de configuracion.
+Qwen3.8-27B-ANE es un paquete de ejecución INT4 del modelo Qwen3.8-27B adaptado para su inferencia íntegra en el Apple Neural Engine (ANE) de los chips Apple Silicon. Lo publica el usuario True2456 bajo licencia Apache-2.0 y está pensado para usarse con el runtime `qwen-ane`, también del mismo autor. No es un checkpoint cargable con Transformers ni una versión Flash-Next híbrida (ANE + GPU): todo el cómputo de las matmuls aprendidas, la recurrencia Gated DeltaNet, la atención y las colas MLP se ejecuta en el ANE a través de `AppleNeuralEngine.framework`, sin emplear la GPU Metal.
 
-El problema que resuelve es la ausencia de rutas de ejecucion eficientes y sin compilacion previa para modelos de ~27B en el ANE: el paquete incorpora un directorio `quant_cache/` con los blobs de pesos INT4 y sus escalas para las 64 capas del modelo (48 denominadas GDN y 16 de atencion), de modo que la inferencia puede arrancar sin recompilar ni descargar pesos externos. Frente a los 52 GB de los pesos base en BF16, el paquete INT4 reduce el espacio a ~14,2 GB, lo que lo hace viable en equipos Apple con memoria unificada moderada.
+El modelo base es un transformer de 64 capas con un patrón 3:1 entre capas de atención lineal (Gated DeltaNet, 48 capas) y capas de atención completa (16 capas, una de cada cuatro). El paquete pesa unos 16 GB en total: 5,09 GB de tensores host en F16 (embeddings, RMSNorms y LM head), 9,98 GB de blobs INT4 pre-cuantizados en `quant_cache/` con escalas F16 por fila, y 0,85 GB opcionales de tensores de la capa borrador MTP en BF16. El widget de safetensors del Hub solo contabiliza los tensores host (~2.545 millones de parámetros F16), no los pesos INT4 de las 27B.
 
-La relevancia actual del paquete es fundamentalmente practica: demuestra un flujo de despliegue local en Mac mediante una CLI (`qwen-ane`) con modo chat interactivo, servidor compatible con la API de OpenAI y una extension para el agente de codigo Pi. No obstante, la informacion disponible es limitada: el repositorio indica 0 descargas y 0 likes, el tamano declarado del repo es 0.0 GB (en contradiccion con los 14,2 GB descritos en la model card), y no hay datos publicos sobre contexto maximo, idiomas, benchmarks ni arquitectura detallada mas alla de la composicion de capas.
+La relevancia de este paquete es que demuestra inferencia de un modelo de 27B con un consumo sostenido de solo 2,2–2,9 W en el ANE y una huella de memoria física plana de 21 GB desde 1k hasta 8k tokens de contexto. El precio a pagar es el rendimiento: la decodificación cae a 3,1–4,0 tok/s porque cada token recorre 64 capas como muchos programas ANE pequeños en lugar de un único GEMM grande en GPU. Está desarrollado y medido sobre un Apple M5 Max con macOS 27.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible con detalle; la model card indica 64 capas, 48 de tipo GDN y 16 de atencion (arquitectura hibrida, sin confirmar oficialmente) |
-| Parametros totales | ~27B (segun la denominacion Qwen3.8-27B; no confirmado en la model card) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible; los ejemplos de la CLI usan `-ctx 4096` |
-| Tipos de cuantizacion | INT4 (pesos pre-cuantizados en `quant_cache/`) |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 5,09 GB) + blobs INT4 y escalas en `quant_cache/` (9,15 GB) con `manifest.json` |
+| Arquitectura | Transformer híbrido de 64 capas con patrón 3:1: 48 capas Gated DeltaNet (atención lineal) y 16 capas de atención completa; MLP SwiGLU; compilado como grafos MIL en el Apple Neural Engine |
+| Parámetros totales | 27B (modelo base); el safetensors host reporta 2.545.442.304 parámetros F16 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8576 tokens configurados en el servidor ANE; probado hasta 8192 tokens de prompt |
+| Tipos de cuantización | INT4 para los pesos de las capas (con escalas F16 por fila); F16 para embeddings, RMSNorms y LM head; BF16 para los tensores MTP opcionales |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (host, F16) + blobs INT4 pre-cuantizados en `quant_cache/` con `manifest.json`; MTP en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe el proceso de entrenamiento: no se indica numero de tokens, composicion del dataset, ni si hubo fases de RLHF, DPO u otras tecnicas de alineamiento. Tampoco se aportan datos sobre el modelo base original ni sobre quien lo entreno; el autor del paquete es True2456, que actua como empaquetador para ANE, no necesariamente como entrenador.
+El modelo base Qwen3.8-27B emplea una arquitectura híbrida de 64 capas en la que tres de cada cuatro capas usan Gated DeltaNet, un mecanismo de atención lineal con recurrencia, y la cuarta capa es de atención completa. Las proyecciones, convoluciones y MLP SwiGLU se compilan como grafos MIL que se ejecutan en el Neural Engine; el host en NumPy se encarga del empaquetado de E/S, el muestreo de tokens y el mantenimiento del estado GDN y KV. El paquete no re-cuantiza desde BF16 en la primera carga: usa directamente la caché INT4 incluida.
 
-Lo unico verificable en la informacion disponible es la estructura de despliegue: 64 capas, de las cuales 48 se etiquetan como GDN y 16 como atencion, lo que apunta a una arquitectura hibrida que combina capas de atencion clasica con capas de tipo lineal o recurrentes (las siglas GDN suelen asociarse a variantes de atencion lineal tipo Gated DeltaNet, aunque esto no se confirma en la model card). El paquete separa los pesos en dos componentes: `model.safetensors` (5,09 GB) con embeddings de host, RMSNorm y cabeza de salida LM, y `quant_cache/` (9,15 GB) con los blobs INT4 y sus escalas para las 64 capas, acompanados de un `manifest.json`. No se documentan innovaciones adicionales como decodificacion especulativa o mecanismos de atencion alternativos mas alla de la propia ejecucion en ANE.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovación técnica destacable del paquete es la ejecución 100% en ANE con un consumo de GPU Metal prácticamente nulo (0,1–0,2 W), además de la decodificación especulativa opcional mediante la capa borrador MTP (`--mtp-draft 2`), que en una prueba con texto repetitivo alcanzó 5,58 tok/s frente a 4,34 tok/s en decodificación greedy, aunque en prosa única suele degradar hacia el rendimiento greedy. El servidor HTTP incorpora caché de prefijo: un turno de agente que reutiliza 300 tokens de prompt prefillá el sufijo de 56 tokens en unos 1,2 s.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat interactivo mediante la CLI `qwen-ane chat -model 27b -ctx 4096`.
-- Servicio de inferencia con API compatible con OpenAI (`qwen-ane serve -model 27b -port 2457 -ctx 4096`), lo que permite conectar clientes que hablen ese protocolo.
-- Integracion como backend de agente de codigo mediante la extension `extensions/pure27-pi.ts` del agente Pi, con provider `pure27` y modelo `Qwen3.8-27B`.
-- Ejecucion local en el dispositivo, sin dependencia de servicios en la nube ni de pesos externos, segun la model card.
-- Capacidades de razonamiento, codigo, matematicas, vision, tool calling o modo thinking: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible. No hay lista de idiomas en la model card ni en los metadatos de Hugging Face.
+- Generación de texto y conversación multi-turno con plantilla de chat incluida (`chat_template.jinja`).
+- Razonamiento de varios pasos y uso como agente de codificación: la model card indica que clientes compatibles con OpenAI pueden apuntar al servidor `qwen-ane serve`, y se incluye un proveedor Pi en `extensions/pure27-pi.ts`.
+- Decodificación especulativa opcional mediante la capa borrador MTP para acelerar la generación en ciertos patrones de texto.
+- Caché de prefijo en el servidor HTTP para acelerar turnos sucesivos de agente.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Visión, audio o modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: la CLI `qwen-ane chat` permite mantener conversaciones multi-turno con una ventana configurable (4096 tokens en los ejemplos) sin enviar datos a terceros, lo que resulta adecuado para entornos con requisitos de confidencialidad.
-- Servidor de inferencia en red local: `qwen-ane serve` expone un endpoint compatible con OpenAI en el puerto indicado, de modo que herramientas y SDKs existentes pueden apuntar a la maquina Apple como si fuese un proveedor remoto.
-- Agente de codigo en el puesto de trabajo: la integracion con Pi mediante `extensions/pure27-pi.ts` permite usar el modelo como motor de un agente que edita ficheros y ejecuta tareas de desarrollo directamente sobre el Mac del desarrollador.
-- Procesamiento de documentos sensibles (legal, salud, RRHH): al no requerir peso externo ni conexion, el paquete encaja en flujos donde el texto no puede salir del equipo, siempre que se validen previamente la calidad y las capacidades reales del modelo.
-- Prototipado y evaluacion de despliegues en ANE: util para equipos que quieran medir el comportamiento de un modelo de ~27B en INT4 sobre el Neural Engine antes de comprometerse con una infraestructura mayor.
-- Demostraciones offline en ferias, aulas o entornos sin conectividad, donde el paquete de ~14,2 GB se copia al equipo y arranca sin descargas adicionales.
-- Backend para aplicaciones de escritorio macOS que ya usan la API de OpenAI: cambiando la URL base al servidor local, la aplicacion pasa a funcionar sin coste por token ni latencia de red.
+- Agentes de codificación locales en Mac: el servidor `qwen-ane serve` expone una API compatible con OpenAI a la que se pueden conectar clientes de agentes; la caché de prefijo reduce la latencia de los turnos sucesivos al reutilizar el contexto previo.
+- Asistentes conversacionales en portátil sin GPU dedicada: el modelo corre íntegramente en el ANE con un consumo total por debajo de 10 W, lo que permite sesiones de chat prolongadas con batería y sin calentar la GPU.
+- Procesamiento por lotes de documentos largos en local: la ventana de 8576 tokens y la huella de memoria plana de 21 GB permiten procesar prompts de hasta 8k tokens con un uso de memoria predecible.
+- Privacidad de datos en el dispositivo: al ejecutarse en local sobre Apple Silicon, los prompts y las respuestas no salen del equipo, adecuado para entornos con requisitos de confidencialidad.
+- Prototipado de pipelines de agentes multi-paso: la combinación de tool calling vía API compatible con OpenAI y la decodificación especulativa MTP permite iterar sobre flujos de agente con latencias medibles.
+- Experimentación con inferencia en ANE: útil para investigadores que quieran medir rendimiento, consumo y huella de memoria de un 27B cuantizado a INT4 sobre el Neural Engine sin usar Metal.
+- Servicio ligero de generación de texto en segundo plano: el consumo ANE de 2,2–2,9 W permite mantener un endpoint HTTP activo en una máquina de escritorio sin impacto térmico apreciable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y no se aportan datos de latencia, throughput ni consumo energetico en el ANE.
+Medidas del autor sobre Apple M5 Max con macOS 27, inferencia 100% en ANE, contexto 8576, pesos INT4, prompts de 1000/1999/3997/7993 tokens y 128 tokens de completion:
+
+| Prueba | TTFT (ms) | TPOT (ms) | ppTPS | tgTPS | E2E (s) | Memoria pico | ANE / GPU / CPU (W) |
+|---|---:|---:|---:|---:|---:|---|---|
+| pp 1024 / tg 128 | 31856,7 | 251,4 | 31,4 | 4,0 | 63,8 | 21,0 GB | 2,86 / 0,24 / 7,04 |
+| pp 2048 / tg 128 | 69915,0 | 260,6 | 28,6 | 3,8 | 103,0 | 21,0 GB | 2,67 / 0,11 / 5,91 |
+| pp 4096 / tg 128 | 165730,8 | 278,2 | 24,1 | 3,6 | 201,1 | 21,0 GB | 2,44 / 0,17 / 6,27 |
+| pp 8192 / tg 128 | 439329,1 | 319,8 | 18,2 | 3,1 | 480,0 | 21,0 GB | 2,23 / 0,25 / 7,34 |
+
+Otras medidas reportadas:
+
+| Carga de trabajo | Resultado |
+|---|---|
+| Decodificación greedy, turnos cortos / de agente | ~3,4–4,3 tok/s |
+| MTP-2, sonda de capitales repetitiva | 5,58 tok/s frente a 4,34 tok/s greedy |
+| Prefill, prompt de agente de 300 tokens | 5,27 s TTFT (~57 tok/s) |
+| Prefill, prompt frío de 4080 tokens | 26,71 tok/s |
+| Consumo en decodificación | ~6 W, GPU inactiva |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: Apple Silicon con Neural Engine. El paquete esta etiquetado como `pure-ane` y `apple-neural-engine`, por lo que no esta pensado para GPU NVIDIA ni para CPU generica.
-- Memoria unificada: el paquete ocupa ~14,2 GB en disco (5,09 GB de safetensors + 9,15 GB de `quant_cache/`). Se necesita al menos esa cantidad de memoria unificada disponible, mas el margen para activaciones y contexto; como referencia orientativa, un equipo con 24 GB o 32 GB de memoria unificada ofrece margen razonable, mientras que 16 GB queda al limite y no esta confirmado por el autor.
-- GPU recomendadas: no aplica. No hay soporte declarado para A100, H100, RTX 4090 ni equivalentes.
-- Compatibilidad con GPU de consumo: no aplica; el destino son chips de la serie M de Apple.
-- Opciones de despliegue: CLI propia `qwen-ane` (modos `chat` y `serve`), instalada desde el repositorio https://github.com/True2456/Rindi con `pip install -e .`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible. La model card no publica mediciones y el repositorio registra 0 descargas, por lo que no hay datos de terceros.
+- Apple Silicon obligatorio (desarrollado y medido en M5 Max con macOS 27); requiere `AppleNeuralEngine.framework` y el runtime `qwen-ane`.
+- Huella de memoria física de 21,0 GB, plana desde 1k hasta 8k tokens de contexto; el paquete en disco ocupa unos 16 GB.
+- No utiliza la GPU Metal; el consumo sostenido del ANE es de 2,2–2,9 W y el total del paquete se mantiene por debajo de 10 W.
+- Despliegue mediante `qwen-ane chat` o `qwen-ane serve` (API compatible con OpenAI en el puerto configurado, por ejemplo 2457).
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI: el formato INT4 y los grafos MIL son específicos del runtime `qwen-ane`.
+- Rendimiento: decodificación de 3,1–4,0 tok/s y prefill de 18,2–31,4 tok/s según longitud de prompt; el autor señala que es más lento que GPU INT4 con MLX porque cada token recorre 64 capas como muchos programas ANE pequeños.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones verificables de alternativas, por lo que no es posible establecer una comparacion rigurosa. La unica referencia cuantitativa aportada por el autor es la del propio paquete frente a los pesos base en BF16:
-
-| Elemento | Parametros | Precision | Tamano | Contexto | Licencia |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-ANE (paquete ANE) | ~27B (segun denominacion) | INT4 | ~14,2 GB | no disponible | apache-2.0 |
-| Pesos base citados por el autor | ~27B (segun denominacion) | BF16 | 52 GB | no disponible | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.8-27B-ANE | 27B | 8576 tokens | INT4 + F16 host | Apache-2.0 | Apple Neural Engine |
+| Qwen3.8-27B (base) | 27B | no disponible | BF16 nativo | Apache-2.0 | GPU/CPU estándar |
+| Qwen3.8-27B Flash-Next (híbrido ANE + GPU MoE) | 27B | no disponible | no disponible | no disponible | ANE + GPU Metal |
+
+La comparativa se limita a las variantes del mismo modelo base mencionadas en la información disponible; no se dispone de datos de rendimiento de las alternativas para comparar tok/s ni calidad.
 
 ## Limitaciones y advertencias
 
-- No hay informacion sobre sesgos del modelo, datos de entrenamiento ni procesos de alineamiento, por lo que no es posible evaluar riesgos de sesgo de forma documentada.
-- Riesgo de alucinacion: no cuantificado. Al no existir benchmarks publicados, no se puede estimar la fiabilidad factual del modelo.
-- Idiomas soportados: no disponibles. No se puede asumir un buen rendimiento en castellano sin una evaluacion previa.
-- Contexto: la unica cifra mencionada es 4096 tokens en los ejemplos de la CLI. Se desconoce la ventana real soportada, por lo que asumir contextos mayores es una suposicion no respaldada.
-- Licencia: apache-2.0 segun los metadatos de Hugging Face y la model card, lo que en principio permite uso comercial. Conviene verificar que el modelo base subyacente no imponga condiciones adicionales, algo que la informacion disponible no aclara.
-- Dependencia de plataforma: el paquete es especifico para Apple Neural Engine. No hay ruta de ejecucion en Linux, Windows o GPU discrete, lo que limita su uso en produccion sobre infraestructura convencional.
-- Madurez: 0 descargas y 0 likes en Hugging Face, creado el 2026-09-14 y actualizado ese mismo dia, sin historial de mantenimiento. El repositorio se publicita con `pip install -e .` desde un repositorio personal, sin senales de auditoria externa.
-- Inconsistencia documental: el tamano del repositorio en Hugging Face figura como 0.0 GB, mientras que la model card declara ~14,2 GB de contenido. Conviene verificar los ficheros reales antes de integrarlo en cualquier flujo.
-- Ausencia de benchmarks y de datos de latencia: no hay evidencia publica de que el rendimiento en ANE sea competitivo con alternativas en GPU.
+- No es un checkpoint cargable con Transformers: requiere el runtime `qwen-ane` y no funciona con las herramientas estándar de inferencia.
+- Solo funciona en Apple Silicon con `AppleNeuralEngine.framework`; no hay soporte para GPU NVIDIA, AMD ni CPU genérica.
+- Decodificación lenta (3,1–4,0 tok/s) y TTFT alto en prompts largos (439 s para 8192 tokens), lo que limita su uso interactivo con contextos extensos.
+- El contexto del servidor ANE está configurado en 8576 tokens; prompts más largos no están soportados según la configuración documentada.
+- La decodificación especulativa MTP solo acelera patrones repetitivos; en prosa única suele caer al rendimiento greedy.
+- El widget de safetensors del Hub reporta solo ~2,5B parámetros host, lo que puede inducir a error sobre el tamaño real del modelo (27B en INT4).
+- No se dispone de información sobre sesgos, tasas de alucinación ni comportamiento multilingüe del modelo base en la documentación proporcionada.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción ni sobre la estabilidad del runtime `qwen-ane`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/True2456/Qwen3.8-27B-ANE
-- Repositorio de la CLI y extensiones: https://github.com/True2456/Rindi
-- Paper, blog o demo oficial: no disponible
-- Los resultados de la busqueda web realizada no contienen enlaces relevantes al modelo; consisten en listados de casinos en linea sin relacion con el contenido solicitado.
+- Modelo en Hugging Face: https://huggingface.co/True2456/Qwen3.8-27B-ANE
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio del runtime: https://github.com/True2456/qwen-ane

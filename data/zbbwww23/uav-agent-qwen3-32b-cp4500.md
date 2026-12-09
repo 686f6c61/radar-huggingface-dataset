@@ -2,100 +2,98 @@
 
 ## Resumen
 
-El modelo `zbbwww23/uav-agent-qwen3-32b-cp4500` es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base Qwen3-32B, publicado por el usuario zbbwww23 en Hugging Face. No se trata de un modelo completo, sino de un conjunto de pesos de adaptador (134.336.800 bytes) junto con su configuración y tokenizer, pensado para ser cargado sobre Qwen/Qwen3-32B mediante la librería PEFT. Su propósito declarado es el ajuste fino supervisado (SFT) para un proyecto de validación de control de vuelo multiagente de UAV (drones).
+UAV Agent SFT Adapter es un adaptador LoRA (entrenado con QLoRA) construido sobre el modelo base Qwen3-32B de Alibaba Qwen, publicado por el usuario zbbwww23. Su proposito es especializar un LLM generico en tareas de control de vuelo dentro de un proyecto de validacion de sistemas multiagente para UAV (vehiculos aereos no tripulados), combinando function calling con razonamiento de multiples pasos y diagnostico de fallos.
 
-El adaptador ha sido seleccionado entre tres candidatos LoRA de la misma familia mediante un proceso de validación online sobre un conjunto de 116 casos, obteniendo una tasa de éxito de bucle cerrado estricto de 0,9483 y una precisión de agente detallada de 0,9955. Es relevante ahora como ejemplo de especialización de un modelo de 32B en tareas de function calling y razonamiento agéntico dentro de un dominio vertical concreto (control de vuelo de UAV), con métricas de validación publicadas y verificación de integridad de pesos mediante SHA-256.
+El repositorio contiene unicamente los pesos del adaptador (134.336.800 bytes, unos 0,1 GB), la configuracion y los ficheros del tokenizer; no incluye los pesos del modelo base, que deben descargarse por separado desde Qwen/Qwen3-32B. El checkpoint seleccionado es el 4500, elegido entre tres candidatos LoRA de la misma familia mediante validacion formal en linea sobre una cohorte de 116 casos.
 
-La información pública es escasa: no se detallan idiomas soportados, composición exacta del dataset ni resultados de benchmarks estándar. El repositorio ocupa 0,1 GB e incluye únicamente los pesos del adaptador, no los del modelo base.
+La relevancia del modelo radica en su enfoque de evaluacion cerrada: no se limita a medir exactitud de respuesta, sino la tasa de exito de bucles cerrados de control (0,9483), la precision detallada del agente (0,9955) y el F1 macro de diagnostico (0,9477), lo que lo hace interesante como caso de estudio de adaptacion de LLM a dominios de ingenieria con validacion operativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3-32B) |
-| Parametros totales | no disponible (adaptador de 134.336.800 bytes; base Qwen3-32B de 32B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-32B) |
-| Tipos de cuantizacion | QLoRA en entrenamiento; cuantizaciones del base no especificadas |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA/QLoRA sobre el modelo base |
+| Parametros totales | 32B en el modelo base; adaptador de 134.336.800 bytes (aprox. 134 MB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-32B) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; QLoRA implica entrenamiento en 4 bits, pero no se detalla el esquema de inferencia) |
 | Idiomas soportados | no disponible |
 | Licencia | other (se aplican las restricciones del modelo base Qwen3-32B) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante QLoRA (LoRA con cuantización del modelo base) sobre Qwen3-32B, un transformer decoder-only de 32.000 millones de parámetros. El repositorio contiene exclusivamente los pesos del adaptador, su configuración y los ficheros del tokenizer; los pesos del modelo base no se incluyen y deben descargarse por separado desde Qwen/Qwen3-32B.
+El adaptador se aplica sobre Qwen3-32B, un transformer decoder-only de 32.000 millones de parametros. El entrenamiento se realizo mediante QLoRA (LoRA con cuantizacion de 4 bits del modelo base), lo que permite ajustar el modelo con un coste de memoria muy inferior al de un fine-tuning completo. El repositorio solo incluye los pesos del adaptador, no los del modelo base, y se carga con la libreria PEFT junto con Transformers.
 
-El ajuste se realizó mediante SFT (supervisión fina) orientado a function calling y razonamiento agéntico en el dominio de control de vuelo de UAV multiagente. El checkpoint seleccionado es `checkpoint-4500`, elegido entre tres candidatos LoRA de la misma familia sobre la misma cohorte de validación online de 116 casos. El dataset de entrenamiento se documenta en el repositorio público `zbbwww23/uav-agent-sft-public`, que incluye manifiesto, estadísticas de fuentes y comprobaciones de aislamiento de splits; los JSONL crudos de fuentes mixtas, las respuestas privadas y las trazas de referencia no se publican.
+No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card remite al dataset publico uav-agent-sft-public, que contiene las particiones de entrenamiento, validacion y test, y al benchmark Mixed120 para las tareas de evaluacion estilo online. El checkpoint 4500 fue seleccionado entre tres candidatos LoRA de la misma familia mediante validacion formal en linea sobre 116 casos, lo que constituye la innovacion metodologica principal: seleccion de checkpoint guiada por metricas de bucle cerrado en lugar de solo perdida de validacion.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno, heredados del modelo base Qwen3-32B.
-- Function calling y tool calling especializado en el dominio de control de vuelo de UAV (según los tags `function-calling` y `agent`).
-- Razonamiento agéntico multi-paso dentro de un bucle cerrado de validación (tasa de éxito estricta de 0,9483 sobre 116 casos).
-- Diagnóstico de fallos con macro F1 de 0,9477 y precisión de soporte de explicaciones de 1,0000.
-- Precisión de agente detallada de 0,9955 y puntuación compuesta detallada de 0,9814.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de visión, audio ni modo thinking específicas del adaptador.
+- Generacion de texto conversacional y razonamiento de multiples pasos orientado a tareas de agente.
+- Function calling / tool calling para invocar funciones de control de vuelo y APIs del sistema UAV.
+- Razonamiento agentico multi-paso con planificacion y ejecucion de secuencias de acciones.
+- Diagnostico de fallos con explicaciones de soporte (explanation support accuracy de 1,0000 en la cohorte de validacion).
+- Validacion en bucle cerrado de decisiones de control en un entorno simulado de vuelo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada (heredadas del modelo base, sin confirmar).
+- No se documentan capacidades de vision, audio ni modo thinking especifico del adaptador.
 
 ## Casos de uso
 
-- Control de vuelo de UAV multiagente: el adaptador está entrenado específicamente para emitir llamadas a funciones de control en un bucle cerrado, con una tasa de éxito estricta de 0,9483, lo que lo hace adecuado para pilotaje automatizado de drones en entornos de simulación y validación.
-- Diagnóstico de fallos en sistemas aéreos no tripulados: con un macro F1 de 0,9477 en diagnóstico, puede clasificar y explicar causas de fallo en telemetría y trazas de vuelo.
-- Agente de function calling en pipelines de operaciones: integrable en orquestadores de agentes que requieran invocar herramientas externas de forma fiable, gracias a la precisión detallada de agente de 0,9955.
-- Validación online de políticas de control: el adaptador se seleccionó precisamente por su rendimiento en validación online, por lo que puede reutilizarse como evaluador o generador de referencia en cohortes de prueba.
-- Asistente de operaciones para planificación de misiones: el modelo base Qwen3-32B aporta contexto largo y razonamiento; el adaptador lo especializa en terminología y flujos de UAV.
-- Investigación en ajuste fino con QLoRA: sirve como caso de estudio reproducible de especialización de un 32B en un dominio vertical con métricas de validación publicadas y verificación SHA-256 de pesos.
-- Generación de explicaciones justificadas: con precisión de soporte de explicaciones de 1,0000, puede emplearse para producir justificaciones de decisiones de control auditables.
+- Validacion de control de vuelo multiagente: el adaptador puede recibir el estado de la aeronave y emitir llamadas a funciones de control (cambios de rumbo, altitud, velocidad) dentro de un bucle cerrado simulado, aprovechando su tasa de exito estricta del 94,83 % en la cohorte de validacion.
+- Diagnostico de fallos en operaciones UAV: dado un conjunto de telemetrias y sintomas, el modelo genera diagnosticos con explicacion de soporte, adecuado por su F1 macro de 0,9477 en diagnostico.
+- Orquestacion de enjambres de drones: como capa de razonamiento que traduce objetivos de mision en secuencias de llamadas a funciones para agentes de vuelo individuales.
+- Pruebas automatizadas de sistemas de control: integracion en pipelines de CI/CD para generar y ejecutar casos de prueba de control de vuelo, validando respuestas contra el benchmark Mixed120.
+- Asistente de operador de dron: conversacion multi-turno para consultar estado, planificar rutas y solicitar acciones, apoyandose en el soporte de tool calling.
+- Investigacion en adaptacion de LLM a dominios de ingenieria: caso de referencia para estudiar seleccion de checkpoints mediante validacion en linea y evaluacion de bucles cerrados.
+- Generacion de explicaciones auditables: el modelo produce justificaciones de sus decisiones de control, util para trazabilidad y revision humana en entornos regulados.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación online publicados por el autor (116 casos):
+Resultados de la validacion en linea sobre 116 casos publicados en la model card:
 
 | Metrica | Valor |
 |---|---:|
 | Tasa de exito estricta en bucle cerrado | 0,9483 |
-| Precision detallada de agente | 0,9955 |
+| Precision detallada del agente | 0,9955 |
 | Puntuacion compuesta detallada | 0,9814 |
-| Macro F1 de diagnostico | 0,9477 |
-| Precision de soporte de explicaciones | 1,0000 |
+| F1 macro de diagnostico | 0,9477 |
+| Precision de soporte de explicacion | 1,0000 |
 | Casos evaluados | 116 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 134.336.800 bytes (aproximadamente 0,13 GB) y requiere cargar el modelo base Qwen3-32B completo para inferencia.
-- VRAM estimada para el base en BF16/FP16: en torno a 64 GB solo para pesos, más overhead de activaciones y caché KV.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 32-35 GB; en 4 bits: aproximadamente 18-20 GB.
-- GPU recomendadas para BF16: A100 80 GB, H100 80 GB, o múltiples GPU con `device_map="auto"`.
-- En consumer GPU: posible en RTX 4090 (24 GB) únicamente con cuantización de 4 bits y contexto moderado; no cabe en BF16.
-- Opciones de despliegue: transformers + PEFT (carga indicada por el autor), vLLM con soporte LoRA, TGI y llama.cpp/Ollama fusionando el adaptador en el base.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base de 32B requiere aproximadamente 64 GB en FP16, unos 32 GB en cuantizacion de 8 bits y unos 18-20 GB en 4 bits; el adaptador anade unos 134 MB.
+- GPU recomendadas: A100 80 GB o H100 para FP16; A100 40 GB, L40S o RTX 6000 Ada para 8 bits; RTX 4090 (24 GB) o RTX 3090 para cuantizacion de 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizacion de 4 bits, con margen limitado para contexto largo.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (previo fusionado del adaptador con el modelo base y conversion a GGUF), Ollama y Transformers + PEFT para carga directa del adaptador.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| uav-agent-qwen3-32b-cp4500 (este) | Adaptador sobre 32B | no disponible | other | safetensors (LoRA) | Especializado en UAV; validación online de 116 casos |
-| Qwen/Qwen3-32B (base) | 32B | no disponible | no disponible | safetensors | Modelo generalista sin especialización UAV |
-| Alternativas de mismo tamaño | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| UAV Agent SFT Adapter (este) | 32B base + adaptador LoRA | no disponible | Control UAV, function calling | other (base Qwen3-32B) | Hugging Face, adaptador |
+| Qwen3-32B (base) | 32B | no disponible | LLM generalista | licencia Qwen3 | Hugging Face, pesos completos |
+| Qwen3-32B + LoRA generico de function calling | 32B base + adaptador | no disponible | Tool calling general | segun autor | Hugging Face, adaptadores |
 
-No se dispone de información sobre otros adaptadores o modelos comparables en la documentación proporcionada.
+No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" y se aplican las restricciones del modelo base Qwen3-32B; es imprescindible revisar la licencia del base antes de cualquier uso comercial.
-- El adaptador está especializado en un dominio muy concreto (control de vuelo de UAV multiagente); su rendimiento fuera de ese dominio no está validado.
-- La validación se realizó sobre solo 116 casos, lo que limita la robustez estadística de las métricas publicadas.
-- No se documentan idiomas soportados; el comportamiento multilingüe es incierto.
-- No hay datos sobre sesgos, tasas de alucinación ni evaluación de seguridad.
-- El repositorio no incluye los pesos del modelo base; es necesario descargarlos por separado.
-- Los JSONL crudos, respuestas privadas y trazas de referencia no están publicados, lo que dificulta la reproducibilidad completa del entrenamiento.
-- Uso en sistemas aéreos reales requiere validación adicional de seguridad y cumplimiento normativo; las métricas provienen de un entorno de validación online, no de vuelo real.
+- El adaptador esta especializado en un dominio muy concreto (control de vuelo UAV) y puede degradar el rendimiento generalista del modelo base fuera de ese ambito.
+- La validacion se realizo sobre solo 116 casos, una cohorte pequena que limita la significancia estadistica de las metricas reportadas.
+- Riesgo de alucinacion en la generacion de explicaciones y diagnosticos, especialmente ante estados de vuelo no vistos durante el entrenamiento.
+- No se documentan sesgos conocidos ni cobertura idiomatica; se heredan los del modelo base Qwen3-32B.
+- La licencia "other" implica que se aplican las restricciones del modelo base Qwen3-32B; es necesario revisar sus terminos antes de cualquier uso comercial.
+- El repositorio no incluye los pesos del modelo base ni el dataset completo (solo la version publica sin rutas internas ni respuestas privadas), lo que puede dificultar la reproduccion exacta del entrenamiento.
+- No se detallan los hiperparametros de entrenamiento ni el esquema de cuantizacion recomendado para inferencia.
+- Uso en produccion con aeronaves reales requiere validacion adicional y cumplimiento normativo; el modelo esta disenado para pruebas en simulacion.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/zbbwww23/uav-agent-qwen3-32b-cp4500
-- Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Dataset público: https://huggingface.co/datasets/zbbwww23/uav-agent-sft-public
-- Registro de validación online: online-validation.json (incluido en el repositorio)
+- Modelo en Hugging Face: https://huggingface.co/zbbwww23/uav-agent-qwen3-32b-cp4500
+- Modelo base Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B
+- Dataset de entrenamiento publico: https://huggingface.co/datasets/zbbwww23/uav-agent-sft-public
+- Benchmark Mixed120: https://huggingface.co/datasets/zbbwww23/uav-agent-mixed120-benchmark

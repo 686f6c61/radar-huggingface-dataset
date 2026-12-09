@@ -2,86 +2,100 @@
 
 ## Resumen
 
-`paper-qa-lora` es un adaptador LoRA (concretamente QLoRA, entrenado en 4-bit NF4) desarrollado por `whosouravsharma` sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct`. Su propósito es especializar el modelo para responder preguntas sobre artículos científicos de forma estrictamente basada en el contexto proporcionado, citando la frase de origen y declarando explícitamente cuándo el contexto no contiene la respuesta. El adaptador se entrenó sobre el dataset `whosouravsharma/paper-qa-qasper-sft`, derivado de QASPER, que incluye ejemplos negativos (preguntas no respondibles) para reforzar el comportamiento de rechazo.
+paper-qa-lora es un adaptador LoRA (entrenado con QLoRA en 4 bits NF4) sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct, desarrollado por el usuario de Hugging Face whosouravsharma. Su objetivo es especializar un modelo pequeño de 1.500 millones de parámetros en la tarea de question answering fundamentado (grounded QA) sobre artículos científicos: responder únicamente a partir del contexto recuperado, citar la frase exacta en la que se basa la respuesta y admitir explícitamente cuando el contexto no contiene la información solicitada. Es el generador de respuestas de la aplicación Paper QA del mismo autor.
 
-El modelo resuelve un problema concreto: en sistemas de retrieval-augmented generation (RAG) sobre literatura científica, es crítico que el generador no alucine respuestas fuera del contexto recuperado. Este adaptador, con solo 4,3 millones de parámetros entrenables (0,488% del total), ajusta un modelo de 1,5B de parámetros para esta tarea, manteniendo un coste de entrenamiento bajo y una inferencia ligera. La relevancia actual radica en que ofrece una alternativa eficiente y de código abierto para construir pipelines de QA sobre papers, con una licencia Apache 2.0 que permite uso comercial.
+El adaptador añade 4,36 millones de parámetros entrenables (0,49 % del total del modelo base) en forma de un fichero de 8,7 MB, con rango 16, alpha 32 y dropout 0,05 aplicado a las proyecciones q_proj, k_proj, v_proj y o_proj. Se distribuye bajo licencia Apache 2.0 y está pensado para pipelines RAG que esperan un formato de salida concreto con cita `Source: "…"`.
 
-## Especificaciones tecnicas
+Su relevancia actual es doble: por un lado, documenta un caso práctico de ajuste fino de bajo coste para fundamentación y citación en modelos pequeños; por otro, es un ejemplo transparente de regresión tras SFT, ya que el autor reconoce que el adaptador es menos fiel al contexto que el modelo base sin ajustar (70,0 % frente a 80,2 %) y alucina más. El estado del modelo es experimental y el problema se ha identificado en los datos de entrenamiento, sin corregir en la versión v2.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (decoder-only) basada en Qwen2.5-1.5B-Instruct + adaptador LoRA |
-| Parametros totales | 1.5B (modelo base) + 4,358,144 (adaptador LoRA) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No especificada en la documentacion; el modelo base Qwen2.5-1.5B-Instruct soporta 32k tokens (dato externo) |
-| Tipos de cuantizacion | Entrenado con QLoRA 4-bit NF4; el modelo base puede cargarse en precision completa, 8-bit o 4-bit |
-| Idiomas soportados | No disponibles en la ficha; el modelo base Qwen2.5-1.5B-Instruct soporta principalmente ingles y chino |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador), compatible con PEFT |
+| Arquitectura | LoRA (QLoRA, 4 bits NF4) sobre transformer decoder-only Qwen2.5-1.5B-Instruct |
+| Parámetros totales | 1.500 millones (modelo base) + 4,36 millones entrenables en el adaptador (0,49 %) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-1.5B-Instruct; no especificada en la información) |
+| Tipos de cuantización | Entrenamiento en 4 bits NF4 (QLoRA); el adaptador se sirve sobre el base en fp16; no se detallan otras cuantizaciones |
+| Idiomas soportados | Inglés |
+| Licencia | Apache 2.0 (datos de entrenamiento QASPER, CC BY 4.0) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, 8,7 MB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen2.5-1.5B-Instruct, un modelo Transformer decoder-only con atención causal. Se aplica QLoRA (Quantized Low-Rank Adaptation) en 4-bit NF4, con rango LoRA de 16, alpha de 32 y dropout de 0.05, atacando los módulos de atención `q_proj`, `k_proj`, `v_proj` y `o_proj`. El entrenamiento se realizó durante 3 épocas con una tasa de aprendizaje de 0.0002 sobre el dataset QASPER, que contiene tuplas (contexto, pregunta, respuesta) extraídas de papers de NLP, incluyendo ejemplos negativos para entrenar el rechazo de preguntas no respondibles.
+El adaptador se aplica sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros con capacidad de chat. El ajuste se realizó con QLoRA: el modelo base se cuantiza a 4 bits NF4 y se entrenan únicamente matrices de bajo rango (r=16, alpha=32, dropout=0,05) en las proyecciones de atención q_proj, k_proj, v_proj y o_proj, lo que da lugar a 4,36 millones de parámetros entrenables y un fichero de 8,7 MB.
 
-El dataset de entrenamiento, `whosouravsharma/paper-qa-qasper-sft`, es una versión supervisada de QASPER. No se especifica el número total de tokens ni la composición exacta, pero la evaluación final muestra una pérdida de 1.302 y una precisión media por token de 0.725. No se menciona el uso de RLHF o DPO; el ajuste es puramente supervisado con pérdida de entropía cruzada.
+El entrenamiento se hizo sobre el dataset whosouravsharma/paper-qa-qasper-sft, construido a partir de QASPER (allenai/qasper), un corpus de preguntas y respuestas sobre artículos de investigación en NLP. El objetivo del SFT era triple: forzar respuestas solo a partir del contexto, generar una cita literal con el formato `Source: "…"` y rechazar preguntas no respondibles con la frase "I cannot find an answer to this question in the provided context.". No se documentan en la información disponible detalles sobre número de tokens de entrenamiento, composición exacta del dataset, ni uso de RLHF o DPO. La versión v2 se entrenó el 2026-09-04 y sustituyó en el mismo repositorio a la v1 del 2026-08-30.
 
 ## Capacidades
 
-- Generación de respuestas a preguntas sobre artículos científicos basándose únicamente en el contexto proporcionado.
-- Cita automática de la frase de origen dentro de la respuesta (comportamiento aprendido del dataset).
-- Detección explícita de preguntas no respondibles: el modelo está entrenado para indicar que el contexto no contiene la respuesta, en lugar de inventarla.
-- Especialización en dominios de NLP y papers académicos (por el dataset QASPER).
-- No soporta tool calling, ni agentes, ni razonamiento multi-paso más allá de la generación de texto condicionada al contexto.
-- Capacidades multilingües limitadas; el modelo base es principalmente inglés, aunque puede generar en otros idiomas con menor calidad.
+- Generación de texto y question answering extractivo sobre pasajes de artículos científicos en inglés.
+- Generación de citas: produce una cita literal de la frase en la que se basa la respuesta con el formato `Source: "…"` (86 % de las respuestas, frente al 0 % del modelo base).
+- Rechazo parcial de preguntas no respondibles: responde con la frase de abstención en 4 de 12 preguntas sin respuesta en el contexto (frente a 0 del base).
+- Seguimiento del formato de salida de la aplicación Paper QA: respuesta de una o dos frases seguida de la cita.
+- Integración en pipelines RAG como generador final tras la recuperación de pasajes.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de lectura de papers: un investigador pega un fragmento de un artículo y hace preguntas; el modelo responde con citas textuales, facilitando la verificación.
-- Pipeline RAG para literatura científica: el adaptador se integra como generador en un sistema de recuperación, garantizando que las respuestas se basen en los pasajes recuperados y evitando alucinaciones.
-- Chatbot de documentación técnica: para bases de conocimiento de papers internos, el modelo puede responder preguntas con referencias exactas.
-- Herramienta de revisión sistemática: ayuda a extraer información específica de un conjunto de artículos, indicando cuándo un dato no está presente.
-- Filtro de preguntas no respondibles: en un sistema de QA, puede identificar preguntas que no tienen respuesta en el corpus, ahorrando tiempo de búsqueda.
-- Educación y tutoría: para estudiantes que necesitan aclarar conceptos de un paper, el modelo puede responder con citas del texto original.
+- Estudio de fundamentación y citación en modelos pequeños: el adaptador sirve como caso de referencia documentado para analizar cómo el SFT modifica el comportamiento de citación, abstención y fidelidad al contexto en un modelo de 1,5B, incluyendo el análisis de una regresión concreta.
+- Generador de respuestas en un pipeline RAG de literatura científica: dado un conjunto de pasajes recuperados de un paper, el modelo produce una respuesta breve con cita literal, lo que facilita la verificación manual por parte del investigador.
+- Revisión asistida de artículos en NLP: el modelo responde preguntas sobre datasets, metodología o resultados del paper siempre que los pasajes relevantes estén en el contexto, con la cita como ancla de comprobación.
+- Prototipado rápido de asistentes documentales: al ser un adaptador de 8,7 MB sobre un modelo de 1,5B, permite desplegar un asistente de QA documental con requisitos de hardware mínimos en fase de prueba de concepto.
+- Experimentos de formato de salida estructurado: útil para estudiar cómo el SFT impone plantillas de respuesta con cita y cómo afecta esto a la fidelidad, en entornos de investigación sobre alineación de formato.
+- Docencia y formación en ajuste fino eficiente: el repositorio documenta el proceso QLoRA, el dataset y el fallo detectado, lo que lo convierte en material didáctico sobre SFT, evaluación con LLM-as-a-judge y análisis de regresiones.
+- No se recomienda su uso en atención al cliente, soporte legal, médico ni ningún escenario de alta criticidad donde la exactitud factual prime sobre el formato.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta métricas de la evaluación interna (validation split, última época):
+Resultados declarados por el autor (no verificados) sobre una porción del test de QASPER: 20 papers y 119 preguntas (107 respondibles, 12 no respondibles), evaluadas con un juez LLM y una rúbrica de 6 criterios.
 
-| Metrica | Valor |
-|---|---|
-| eval_loss | 1.302024245262146 |
-| eval_entropy | 1.2851145122990464 |
-| eval_mean_token_accuracy | 0.7254449254149323 |
-| eval_num_tokens | 3,205,503 |
-| eval_runtime (seg) | 197.317 |
+| Métrica | paper-qa-lora (v2) | Modelo base Qwen2.5-1.5B-Instruct |
+|---|---|---|
+| Corrección factual (%) | 71,2 | no disponible |
+| Fidelidad al contexto (%) | 70,0 | 80,2 |
+| Sin alucinación (%) | 73,4 | no disponible |
+| Cita una fuente (%) | 85,7 | 0 |
+| Rechazo en preguntas no respondibles | 4 de 12 | 0 de 12 |
 
-No se han publicado resultados comparativos en benchmarks estándar como MMLU, HumanEval o GSM8K. La evaluación se limita a la tarea específica de QA sobre papers, sin comparación con otros modelos.
+El propio autor señala que el adaptador empeora la fidelidad al contexto respecto al base (70,0 % frente a 80,2 %) y aumenta la alucinación, por lo que el ajuste mejora el formato de salida pero degrada la calidad de la respuesta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con el modelo base en 4-bit (como se entrenó), la inferencia requiere aproximadamente 1.5 GB de VRAM. En 8-bit, unos 2 GB; en precisión completa, unos 3 GB. El adaptador LoRA añade una cantidad despreciable.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, por ejemplo NVIDIA GTX 1650, RTX 3060, o GPUs de datacenter como T4. Incluso puede ejecutarse en CPU con quantización.
-- Cabe en GPUs de consumo: sí, en la mayoría de las gráficas modernas con 4 GB o más.
-- Opciones de despliegue: se puede servir con `transformers` + `peft`, usando `vLLM` (si se fusiona el adaptador), `llama.cpp` (convertiendo a GGUF), o `Ollama` (con conversión previa). También se puede integrar en pipelines de Hugging Face Inference Endpoints.
-- Latencia y throughput: para un modelo de 1.5B en una GPU T4, la latencia por token suele ser de 10-20 ms, permitiendo un throughput de 50-100 tokens/segundo en batch pequeño. No se han medido valores específicos para este adaptador.
+- VRAM estimada para inferencia: el modelo base de 1,5B en fp16 requiere aproximadamente 3 GB; en cuantización de 4 bits, en torno a 1-1,5 GB. El adaptador añade solo 8,7 MB.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente para fp16; una RTX 3060, RTX 4060 o superior permite inferencia cómoda. Para mayor throughput, A100 o H100, aunque el tamaño del modelo no las hace necesarias.
+- Cabe en GPU consumer: sí, en modelos con 4 GB o más de VRAM; también puede ejecutarse en CPU con cuantización GGUF, aunque el adaptador se distribuye en formato PEFT/safetensors.
+- Opciones de despliegue: transformers + peft (flujo documentado en la model card), vLLM con soporte de adaptadores LoRA, TGI y llama.cpp/Ollama si se fusiona el adaptador con el base y se convierte a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas directas publicadas por el autor. Como referencia, el modelo base sin adaptador (Qwen2.5-1.5B-Instruct) tiene un rendimiento generalista, pero no está especializado en QA con citas ni en rechazo de preguntas no respondibles. Otros adaptadores LoRA para QA sobre papers podrían existir, pero no hay información disponible. Se puede comparar con modelos de tamaño similar como Phi-3-mini (3.8B) o Llama-3.2-1B, pero no hay datos de evaluación en la misma tarea. Por tanto, la comparativa cuantitativa no está disponible.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| paper-qa-lora (v2) | 1,5B + 4,36M adaptador | no disponible | QA fundamentado con cita sobre papers (QASPER) | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | no disponible en la información | Chat generalista | Apache 2.0 | Hugging Face |
+| Adaptadores QA sobre modelos pequeños comparables | no disponible | no disponible | QA documental | no disponible | no disponible |
+
+La comparación directa con el modelo base muestra que el adaptador mejora el formato de citación (85,7 % frente a 0 %) y la abstención (4/12 frente a 0/12), pero empeora la fidelidad al contexto (70,0 % frente a 80,2 %). No se dispone de datos de benchmarks de otros adaptadores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre QASPER, que contiene papers de NLP; el comportamiento de grounding y rechazo puede no transferirse bien a otros dominios científicos (biología, física, etc.).
-- El modelo base tiene un límite de contexto de 32k tokens (según especificaciones de Qwen), pero el adaptador no ha sido probado en contextos largos; se recomienda no exceder los 4k-8k tokens para mantener la calidad.
-- Riesgo de alucinación residual: aunque está entrenado para citar y rechazar, pueden existir casos límite donde invente respuestas si el contexto es ambiguo.
-- No se ha evaluado en conjuntos de datos fuera de QASPER; el rendimiento en otros tipos de documentos (no científicos) puede degradarse.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct también es Apache 2.0, sin restricciones adicionales.
-- El repositorio del adaptador tiene 0 descargas y 0 likes, lo que sugiere que es un proyecto experimental sin validación comunitaria amplia.
+- Regresión documentada: el adaptador es menos fiel al contexto que el modelo base (70,0 % frente a 80,2 %) y alucina más; el autor identifica la causa en los datos de entrenamiento y no la ha corregido en v2.
+- Estado experimental: no debe usarse en producción donde la exactitud factual sea prioritaria.
+- Abstención insuficiente: solo rechaza 4 de 12 preguntas no respondibles, por lo que puede inventar respuestas cuando el contexto no las contiene.
+- Dominio restringido: entrenado únicamente con QASPER (papers de NLP); no se ha validado en papers de otras disciplinas ni en documentos que no sean artículos científicos.
+- Idioma: solo inglés; no se documenta soporte multilingüe.
+- Sesgos: no se documentan análisis específicos de sesgos en la información disponible; al heredar el modelo base Qwen2.5, puede reproducir los sesgos de sus datos de preentrenamiento.
+- Licencia: Apache 2.0 para el adaptador, compatible con uso comercial, pero los datos de entrenamiento QASPER son CC BY 4.0 y deben respetarse sus términos de atribución.
+- Dependencia del prompt: el adaptador espera un system prompt y una disposición de mensajes concretos; fuera de ese formato el comportamiento puede degradarse.
+- Uso prohibido en contextos de alto riesgo: médico, legal o financiero.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/whosouravsharma/paper-qa-lora)
-- [Dataset de entrenamiento](https://huggingface.co/datasets/whosouravsharma/paper-qa-qasper-sft)
-- [Perfil del autor (proyecto RAG + PEFT)](https://huggingface.co/whosouravsharma)
-- [Paper QA-LoRA (Quantization-Aware Low-Rank Adaptation) - arXiv](https://arxiv.org/abs/2309.14717) (referencia técnica sobre técnicas de cuantización y LoRA, no es el mismo método pero complementa la comprensión)
-- [Página del paper QA-LoRA en Hugging Face](https://huggingface.co/papers/2309.14717)
+- Modelo en Hugging Face: https://huggingface.co/whosouravsharma/paper-qa-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Demo Paper QA: https://huggingface.co/spaces/whosouravsharma/paper-qa
+- Backend RAG: https://huggingface.co/spaces/whosouravsharma/paper-qa-rag
+- Dataset de entrenamiento: https://huggingface.co/datasets/whosouravsharma/paper-qa-qasper-sft
+- Dataset QASPER: https://huggingface.co/datasets/allenai/qasper
+- Perfil del autor: https://huggingface.co/whosouravsharma

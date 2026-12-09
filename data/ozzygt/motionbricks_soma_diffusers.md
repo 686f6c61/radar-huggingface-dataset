@@ -2,100 +2,94 @@
 
 ## Resumen
 
-MotionBricks SOMA es un modelo de generación de movimiento humano en formato SOMA (esqueleto de 30 o 77 articulaciones) desarrollado originalmente por NVIDIA y republicado por el usuario OzzyGT en formato Diffusers. Su función concreta es el *motion inbetweening*: dado un contexto (los últimos fotogramas de una animación de origen) y una pose objetivo, genera en una sola pasada la transición entre ambos, decidiendo además la duración óptima de esa transición. El repositorio es un repackaging en float32 del modelo original `nvidia/MotionBricks`, no un modelo nuevo entrenado desde cero.
+MotionBricks SOMA es el modelo de generación de movimiento (motion in-betweening) de NVIDIA, empaquetado en formato Diffusers por el usuario OzzyGT. Concretamente, es un repack en float32 del modelo SOMA de `nvidia/MotionBricks`, adaptado para ejecutarse como pipeline de Modular Diffusers junto con los bloques personalizados `motionbricks_soma_custom_blocks`. El modelo genera la transición entre las últimas poses de un movimiento de origen y unas poses objetivo, decidiendo por sí mismo la longitud de la transición en una sola pasada forward.
 
-La arquitectura se descompone en tres módulos con un total aproximado de 189 millones de parámetros: `root_model` (40M) que selecciona la longitud de la transición y predice la trayectoria de la raíz, `pose_model` (137M) que predice los códigos de pose de cada token de cuatro fotogramas, y `pose_decoder` (12M) que decodifica esos códigos a fotogramas finales. El modelo opera a 30 FPS, acepta poses en formato SOMA30 o SOMA77 y devuelve movimiento en SOMA30.
+El sistema se compone de tres submodelos: un `root_model` de 40M de parámetros que elige la duración y predice la trayectoria de la raíz, un `pose_model` de 137M de parámetros que predice los códigos de pose de cada token de cuatro frames, y un `pose_decoder` de 12M de parámetros que decodifica esos códigos a frames. En total, unos 189M de parámetros. Acepta poses SOMA30 o SOMA77 a 30 FPS y devuelve movimiento SOMA30.
 
-Su relevancia actual radica en que facilita el uso del modelo original de NVIDIA dentro del ecosistema Diffusers mediante un pipeline modular, evitando al desarrollador tener que trabajar directamente con el grafo ONNX original. Es un modelo de nicho, orientado a animación 3D y síntesis de movimiento, no a generación de texto ni a tareas de lenguaje.
+Es relevante para investigadores y desarrolladores de animación procedural, videojuegos y robótica que necesiten sintetizar transiciones de movimiento coherentes entre clips existentes sin animación manual. El modelo se distribuye bajo la NVIDIA Open Model Agreement (los pesos) y Apache-2.0 (el código del repositorio).
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline modular de difusión con tres componentes: `root_model` (40M), `pose_model` (137M), `pose_decoder` (12M) |
-| Parámetros totales | ~189M (suma de los tres componentes) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (en el sentido de ventana de tokens de texto; el modelo consume un contexto de poses de movimiento) |
-| Tipos de cuantización | float32 (repositorio), float16 (con deriva pequeña), bfloat16 (cambia el movimiento de forma notable) |
-| Idiomas soportados | en (etiqueta de idioma del repositorio; el modelo genera movimiento, no texto) |
-| Licencia | NVIDIA Open Model Agreement (pesos); código del repositorio Apache-2.0 |
-| Formato de pesos | safetensors (repositorio Diffusers) |
-| Modelo base | `nvidia/MotionBricks` |
-| Tamaño del repositorio | 0,8 GB |
-| Frecuencia de muestreo | 30 FPS |
-| Formatos de pose | SOMA30 (salida), SOMA77 y SOMA30 (entrada) |
-| Librería requerida | `diffusers>=0.41.0` |
+| Arquitectura | Pipeline modular de difusión con tres submodelos (root_model, pose_model, pose_decoder) sobre representación de poses SOMA |
+| Parametros totales | ~189M (40M root_model + 137M pose_model + 12M pose_decoder) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre ventanas de 4 frames por token; duración de transición elegida por el modelo) |
+| Tipos de cuantizacion | float32 (recomendado), float16 (mitad de memoria con pequeña deriva), bfloat16 (altera el movimiento de forma notable) |
+| Idiomas soportados | en (inglés; el modelo no procesa texto, la etiqueta se refiere a la documentación) |
+| Licencia | Pesos: NVIDIA Open Model Agreement; código: Apache-2.0 |
+| Formato de pesos | safetensors (repo Diffusers de 0.8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original de NVIDIA se distribuye como grafo ONNX; este repositorio lo reempaqueta en PyTorch float32 dentro del formato Diffusers, reproduciendo el comportamiento del grafo ONNX con los ajustes por defecto de PyTorch. La arquitectura interna es un pipeline de difusión modular compuesto por tres submodelos especializados que colaboran secuencialmente: el `root_model` decide la longitud de la transición y genera la trayectoria de la raíz, el `pose_model` predice los códigos de pose para cada token correspondiente a cuatro fotogramas, y el `pose_decoder` traduce esos códigos a fotogramas de movimiento completos. El pipeline genera la transición completa en un único forward pass, sin bucle iterativo de difusión expuesto al usuario.
+El modelo sigue un esquema de difusión modular dividido en tres etapas encadenadas. El `root_model` (40M) decide la longitud de la transición y genera la trayectoria de la raíz del esqueleto; el `pose_model` (137M) predice, token a token, los códigos de pose correspondientes a cada grupo de cuatro frames; y el `pose_decoder` (12M) convierte esos códigos latentes en frames de movimiento. La generación se completa en una única pasada forward, sin bucle iterativo de muestreo explícito en la interfaz de usuario.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El repositorio es una conversión de formato, no un reentrenamiento, por lo que las características de entrenamiento corresponden al modelo original `nvidia/MotionBricks` y no se detallan en la información proporcionada. La innovación técnica destacable es la capacidad de elegir autológicamente la duración de la transición y la integración como bloques modulares de Diffusers con carga de código remoto.
+El repack está en float32 para reproducir con precisión el grafo ONNX original de NVIDIA usando los ajustes por defecto de PyTorch. El modelo trabaja con representaciones SOMA30 y SOMA77 a 30 FPS y produce salida SOMA30. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de movimiento humano en formato SOMA30 a 30 FPS.
-- *Motion inbetweening*: genera la transición entre un contexto de poses y una pose objetivo en una sola pasada.
-- Selección automática de la longitud de la transición (no requiere especificar el número de fotogramas).
-- Aceptación de poses de entrada en SOMA30 y SOMA77.
-- Colocación espacial del objetivo mediante `target_offset` (desplazamiento en el plano, por ejemplo 1,4 m en el eje X).
-- Control del número de poses objetivo (`num_target_poses`).
-- Salida en formato de diccionario numpy/`npz` con los datos de movimiento.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No soporta generación de texto, código, matemáticas, visión ni audio.
-- Capacidades multilingües: no aplica (modelo de movimiento, etiqueta `en` únicamente).
+- Generación de movimiento de transición (motion in-betweening) entre poses de origen y poses objetivo.
+- Elección autónoma de la duración de la transición en función del contexto y el objetivo.
+- Predicción de trayectoria de la raíz del esqueleto (root motion) con desplazamiento configurable mediante `target_offset`.
+- Soporte de entrada en dos representaciones de pose: SOMA30 y SOMA77, a 30 FPS.
+- Salida de movimiento en SOMA30 lista para guardar en `.npz`.
+- Control del número de poses objetivo mediante `num_target_poses`.
+- Reproducción fiel del grafo ONNX original de NVIDIA en float32.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
+- Capacidades multilingües: no aplica (modelo de movimiento, no de texto).
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Animación de transiciones en videojuegos: el modelo permite generar automáticamente la transición entre dos animaciones capturadas (por ejemplo, correr y quedarse de pie) sin necesidad de animar manualmente los fotogramas intermedios, gracias a su capacidad de decidir la duración óptima de la transición.
-- Postproducción de captura de movimiento: dado un clip de motion capture y una pose objetivo, se generan los fotogramas de enlace para empalmar dos tomas de forma natural, usando `target_offset` para alinear espacialmente el destino.
-- Previsualización rápida de *blocking* en animación 3D: los animadores pueden definir poses clave y dejar que el modelo rellene los intermedios en SOMA30 para iterar sobre el timing antes de refinar a mano.
-- Generación de movimiento para avatares y personajes virtuales: integración en pipelines de animación procedural donde se necesita movimiento continuo y coherente a 30 FPS entre estados definidos.
-- Investigación en síntesis de movimiento: el formato Diffusers modular facilita experimentar con los tres submodelos por separado (root, pose, decoder) y comparar con el grafo ONNX original de NVIDIA.
-- Herramientas de autoría en motores 3D: el pipeline puede envolverse en un plugin que reciba poses SOMA77 del esqueleto del motor y devuelva movimiento SOMA30 listo para reproducir, aprovechando la compatibilidad con ambos formatos de entrada.
-- Automatización de *retargeting* entre clips: al aceptar SOMA30 y SOMA77, se puede usar como paso intermedio para empalmar clips provenientes de distintas fuentes de captura.
+- Animación de transiciones en videojuegos: generar el paso de una animación de carrera a una pose de parada (como el ejemplo de la model card, que detiene una carrera en 30 frames) sin keyframing manual, aprovechando que el modelo elige la duración óptima.
+- Post-producción de captura de movimiento: empalmar dos tomas de mocap con un desplazamiento espacial definido (`target_offset`), rellenando el hueco entre la última pose de una toma y la primera de la siguiente.
+- Previsualización rápida en pipelines de animación: producir transiciones provisionales en float16 para iterar en diseño antes de la animación final, con la opción de regenerar en float32 para la versión definitiva.
+- Generación de secuencias para entrenamiento de políticas en robótica o agentes virtuales: sintetizar transiciones entre estados de movimiento para aumentar datasets de locomoción.
+- Herramientas de creación de contenido para motores como Unity o Unreal: integrar el pipeline vía Diffusers en un servicio que reciba clips `.npz` y devuelva la transición, con el modelo en una GPU de consumo.
+- Investigación en síntesis de movimiento: usar el repack en float32 como referencia reproducible del grafo ONNX de NVIDIA para comparar variantes de precisión (float32, float16, bfloat16) y estudiar la deriva numérica.
+- Edición de animaciones existentes: dado un clip de origen y una pose objetivo desplazada, generar la interpolación respetando la trayectoria de la raíz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (FID, MPJPE, diversidad, etc.) ni comparaciones numéricas con otros modelos de generación de movimiento.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~189M de parámetros, en float32 ocupa aproximadamente 0,76 GB solo en pesos; con activaciones y overhead del pipeline, se estima un consumo de VRAM de entre 2 y 4 GB (estimación orientativa, no confirmada en la información disponible).
-- En float16 el modelo reduce a la mitad la memoria de los pesos, con una deriva pequeña en el movimiento según la model card.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM debería ser suficiente; una RTX 4090 o superior ofrece margen amplio. No se especifican requisitos oficiales.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna con 6 GB o más de VRAM (estimación).
-- Opciones de despliegue: el pipeline se ejecuta con `diffusers>=0.41.0` y `ModularPipelineBlocks`; requiere `pipe.to("cuda")` y carga de código remoto (`trust_remote_code=True`, `trust_components_code=True`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repo pesa 0.8 GB en float32; en float16 se reduce aproximadamente a la mitad. Con overhead de runtime, cabe holgadamente en GPUs de 8 GB o menos.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; una RTX 4090 o A100 es sobredimensionada para 189M de parámetros, pero acelera la inferencia. Una RTX 3060 de 12 GB o una RTX 4060 de 8 GB son suficientes.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs consumer NVIDIA modernas.
+- Opciones de despliegue: Diffusers >= 0.41.0 con ModularPipelineBlocks y los bloques personalizados `OzzyGT/motionbricks_soma_custom_blocks`; requiere `trust_remote_code=True` y `trust_components_code=True`. No se documentan opciones para llama.cpp, Ollama, vLLM ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tipo | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MotionBricks SOMA (este repo) | ~189M (40M + 137M + 12M) | Diffusers, safetensors, float32 | Poses SOMA30/SOMA77, 30 FPS | NVIDIA Open Model Agreement | Hugging Face (OzzyGT) |
-| nvidia/MotionBricks | No disponible en la información | ONNX (original) | Poses SOMA | NVIDIA Open Model Agreement | Hugging Face (NVIDIA) |
-| Otros modelos de motion inbetweening | No disponible | No disponible | No disponible | No disponible | No disponible |
+| MotionBricks SOMA (este repack) | ~189M | Difusión modular de movimiento | Poses SOMA30/SOMA77 a 30 FPS | NVIDIA Open Model Agreement (pesos), Apache-2.0 (código) | Hugging Face, formato Diffusers |
+| nvidia/MotionBricks (original) | ~189M | Difusión modular de movimiento | Poses SOMA30/SOMA77 | NVIDIA Open Model Agreement | Hugging Face, grafo ONNX |
+| Kimodo SOMA Modular | no disponible | Pipeline de movimiento SOMA | Poses SOMA | no disponible | Hugging Face (OzzyGT/Kimodo_SOMA_Modular) |
 
-No se dispone de información sobre modelos alternativos comparables de generación de movimiento con datos verificables en la información proporcionada. La comparación más directa es con el modelo original de NVIDIA, del cual este repositorio es una conversión de formato.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de nicho: solo genera movimiento humano en formato SOMA; no sirve para texto, código, visión ni otras tareas.
-- Requiere `diffusers>=0.41.0` y ejecuta código remoto de la Hub (`trust_remote_code=True` y `trust_components_code=True`); solo debe usarse con repositorios de confianza y revisando el código antes de cargarlo.
-- La licencia de los pesos es la NVIDIA Open Model Agreement, no una licencia open source estándar; es necesario revisar sus términos para uso comercial.
-- El código del repositorio es Apache-2.0, pero los pesos mantienen la licencia original de NVIDIA.
-- En bfloat16 el movimiento cambia de forma notable según la model card; float16 introduce una deriva pequeña. Se recomienda float32 para reproducir fielmente el grafo ONNX original.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas (no aplican en el sentido habitual, al no ser un modelo de lenguaje).
-- No se dispone de información sobre el dataset de entrenamiento original, lo que limita la evaluación de posibles sesgos en el movimiento generado (por ejemplo, sesgos de estilo o demografía del motion capture).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una conversión reciente y poco validada por la comunidad.
-- El modelo depende de los bloques personalizados `OzzyGT/motionbricks_soma_custom_blocks` y de los datos de ejemplo `OzzyGT/diffusers-examples`, que son repositorios del mismo autor.
+- El modelo solo procesa movimiento en representación SOMA; no acepta texto, imágenes ni audio.
+- Requiere ejecutar código remoto del Hub (`trust_remote_code=True` y `trust_components_code=True`), lo que implica un riesgo de seguridad si no se revisan los repositorios de origen.
+- La documentación advierte de que bfloat16 altera el movimiento de forma notable; para producción se recomienda float32, y float16 solo si se acepta una pequeña deriva.
+- Dependencia estricta de `diffusers>=0.41.0`; versiones anteriores no funcionan.
+- Solo se ha validado con poses a 30 FPS y salida SOMA30; no se documenta soporte para otras frecuencias.
+- La licencia NVIDIA Open Model Agreement puede imponer restricciones al uso comercial; es necesario revisar el texto completo antes de desplegar en producción.
+- El modelo está orientado a transiciones entre clips existentes, no a generación de movimiento desde cero a partir de descripciones.
+- No hay información publicada sobre sesgos, tasas de alucinación o robustez ante poses de entrada atípicas.
+- El repo tiene un uso muy bajo (25 descargas, 1 like) y fue creado en noviembre de 2026; no hay evidencia de validación comunitaria extensa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/OzzyGT/motionbricks_soma_diffusers
-- Modelo base original: https://huggingface.co/nvidia/MotionBricks
+- Modelo original de NVIDIA: https://huggingface.co/nvidia/MotionBricks
 - Bloques personalizados: https://huggingface.co/OzzyGT/motionbricks_soma_custom_blocks
-- Dataset de ejemplos: https://huggingface.co/datasets/OzzyGT/diffusers-examples
-- Clip de ejemplo Kimodo SOMA Modular: https://huggingface.co/OzzyGT/Kimodo_SOMA_Modular
-- Licencia NVIDIA Open Model Agreement: incluida en el archivo `LICENSE` del repositorio
-- Aviso de cambios: incluido en el archivo `NOTICE` del repositorio
+- Clips de ejemplo (dataset): https://huggingface.co/datasets/OzzyGT/diffusers-examples
+- Kimodo SOMA Modular: https://huggingface.co/OzzyGT/Kimodo_SOMA_Modular
+- Licencia (NVIDIA Open Model Agreement): https://huggingface.co/OzzyGT/motionbricks_soma_diffusers/blob/main/LICENSE
+- NOTICE con los cambios realizados: https://huggingface.co/OzzyGT/motionbricks_soma_diffusers/blob/main/NOTICE

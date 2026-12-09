@@ -2,95 +2,98 @@
 
 ## Resumen
 
-Drex Max affine Q4 es la variante cuantizada a 4 bits (afín, grupos de 64) del modelo Drex Max v1, desarrollado por nace-ai y basado en la arquitectura qwen3_5. Se trata de un "decision model" etiquetado como "system-one": en lugar de generar texto libre, produce salidas JSON estructuradas con campos de probabilidad, respuestas de tipo elección, puntuaciones y opciones "no útil" (noul). Esto lo sitúa en una categoría distinta a los LLM conversacionales: está pensado para actuar como módulo de decisión o puntuación dentro de pipelines, con respuestas deterministas y verificables.
+Drex Max v1 affine Q4 es la versión cuantizada a 4 bits (afín, grupo de 64) del modelo Drex Max v1, desarrollado por nace-ai. Se trata de un modelo de decisión ("decision model") de tipo system-one, una categoría distinta de los LLM generativos convencionales: en lugar de producir texto libre, devuelve respuestas estructuradas en JSON con campos de probabilidad para preguntas de tipo elección (`choice`), numéricas (`noul`) y de puntuación (`score`). El checkpoint contiene 25.624.600.064 parámetros y ocupa 14,5 GB en el repositorio.
 
-La relevancia de esta variante concreta es práctica: reduce el modelo base (25.624.600.064 parámetros en bf16) a unos 14,5 GB, lo que permite ejecutarlo en Macs con Apple silicon y 24 GB de memoria unificada o más, tanto mediante el runtime propio Kapitsa como mediante MLX. Según la model card, en un Apple M5 Pro con 48 GB la desviación de las probabilidades respecto al checkpoint Q8_0 es de como máximo 0,0356, sin que se invierta ninguna elección, lo que indica una cuantización de baja pérdida para su tarea específica.
+La relevancia de esta ficha reside en que es una cuantización práctica de un modelo grande pensada para ejecutarse en Apple silicon con 24 GB de memoria o más, mediante los runtimes Kapitsa (v0.2.25 o superior) y MLX. El autor reporta que, a contexto 2.048, las desviaciones de probabilidad frente al checkpoint Q8_0 de referencia son de como máximo 0,0329 sin que ninguna elección cambie, lo que indica una degradación controlada de la cuantización.
 
-El modelo es texto-only (no incluye capacidades de imagen en este checkpoint) y se sirve bajo una licencia personalizada de tipo Open RAIL-M (nace-ai-open-rail-m), que conviene revisar antes de cualquier despliegue comercial.
+El modelo se apoya en el paper "Towards Foundation Decision Models: Drex" (arXiv:2611.07854) y está publicado bajo la licencia propietaria nace-ai-open-rail-m. Es una opción relevante para quienes necesitan inferencia local de un modelo de decisión de gran tamaño en hardware de consumo Apple, no para generación de texto general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (modelo de decisión "system-one") |
+| Arquitectura | no disponible (etiqueta `qwen3_5`; modelo de decisión system-one) |
 | Parametros totales | 25.624.600.064 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | 2.048 tokens (contexto usado en el runtime Kapitsa; máximo del modelo no disponible) |
-| Tipos de cuantizacion | Afín 4 bits, grupos de 64 (checkpoint Q8_0 GGUF disponible por separado) |
-| Idiomas soportados | no disponible |
-| Licencia | nace-ai-open-rail-m (other) |
-| Formato de pesos | safetensors (afín Q4) + pointer.bin; existe variante Q8_0 en GGUF |
+| Parametros activos | no disponible |
+| Longitud de contexto | 2.048 (valor usado en la medición del autor; máximo no disponible) |
+| Tipos de cuantizacion | 4 bits afín, grupo de 64 (affine Q4); existe Q8_0 GGUF del modelo base |
+| Idiomas soportados | no disponible (el autor indica "text only", sin lista de idiomas) |
+| Licencia | nace-ai-open-rail-m (propietaria, `license: other`) |
+| Formato de pesos | safetensors (`model.safetensors`, 14.451.748.024 bytes) + `pointer.bin` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Drex Max v1, emplea la arquitectura qwen3_5 y está posicionado por su autor como un modelo de decisión de tipo "system-one", es decir, un sistema rápido que emite juicios (elecciones, puntuaciones y campos de probabilidad) en formato JSON en lugar de razonamiento textual extenso. Las tareas soportadas en las peticiones son `choice`, `noul` y `score`, y la salida incluye los campos `model`, `answers` y `usage`.
+No se dispone de información detallada sobre la arquitectura interna en la documentación proporcionada. La etiqueta del repositorio incluye `qwen3_5`, lo que sugiere una base derivada de la familia Qwen 3.5, pero el autor no confirma la arquitectura en la model card. El modelo se clasifica como "decision model" de tipo "system-one", es decir, un modelo entrenado para emitir decisiones y probabilidades estructuradas en lugar de texto generativo. El checkpoint cuantizado se deriva de los pesos bf16 del commit `f0f69bfa` del modelo base Drex Max v1.
 
-Sobre el proceso de entrenamiento no hay datos publicados en la información disponible: no consta el número de tokens, la composición del dataset ni el uso de técnicas como RLHF o DPO. La innovación técnica más documentada está en la cuantización: este checkpoint se cuantizó desde los pesos bf16 (commit `f0f69bfa`) usando cuantización afín de 4 bits con grupos de 64, verificada empíricamente contra el checkpoint Q8_0 en GGUF (21 campos de probabilidad con desviación máxima de 0,0329 con Kapitsa y 0,0356 con MLX, sin inversiones de elección). No incluye imagen en este fichero.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es la propia cuantización afín de 4 bits con grupo de 64, validada empíricamente contra el checkpoint Q8_0: a contexto 2.048, 21 campos de probabilidad difieren como máximo 0,0329 y ninguna elección cambia; una vista MLX de los mismos bytes difiere como máximo 0,0356, también sin cambios de elección. El autor indica que llama.cpp Q4_K_M no está incluido en este repositorio.
 
 ## Capacidades
 
-- Emisión de decisiones estructuradas en JSON: respuestas de tipo elección (`choice`), puntuaciones (`score`) y señales de "no útil" (`noul`).
-- Salida con campos de probabilidad por respuesta, lo que permite umbrales de confianza y enrutado aguas abajo.
-- Interfaz de servidor local vía Kapitsa (`/v1/systemone`) compatible con peticiones JSON.
-- Ejecución nativa en Apple silicon mediante MLX (script `dreх_max_mlx.py` incluido en el repo de herramientas).
-- Procesamiento exclusivamente textual: no admite imágenes, audio ni visión.
-- No está documentado soporte de tool calling, agentes, generación de código ni razonamiento multi-paso; su diseño es el opuesto: juicio inmediato sin cadena de razonamiento.
+- Emisión de decisiones estructuradas en JSON con campos `model`, `answers` y `usage`.
+- Preguntas de tipo `choice` (elección entre opciones), `noul` (respuesta numérica) y `score` (puntuación).
+- Salida de campos de probabilidad por respuesta, apta para umbrales y calibración.
+- Procesamiento exclusivamente de texto ("text only"); las imágenes no están incluidas en este archivo.
+- Ejecución local en Apple silicon mediante Kapitsa y MLX.
+- Servidor HTTP compatible con peticiones `POST /v1/systemone` en Kapitsa.
+- No se documentan tool calling, function calling, agentes multi-paso ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutado de consultas en sistemas RAG: usar `choice` para decidir qué documento, base de conocimiento o agente debe atender una petición, aprovechando la salida JSON directa sin necesidad de parsers de texto libre.
-- Filtrado de calidad en pipelines de datos: emplear `score` para puntuar candidatos (respuestas generadas, resúmenes, traducciones) y descartar los que queden por debajo de un umbral.
-- Detección de respuestas inútiles: el tipo `noul` permite marcar consultas o respuestas sin valor antes de gastar cómputo en un LLM mayor, actuando como puerta de entrada barata.
-- Evaluación automática (LLM-as-judge ligero): puntuar salidas de otros modelos en bucles de evaluación continua o CI, con probabilidades comparables entre ejecuciones.
-- Moderación o clasificación de intenciones en tiempo real: la ventana de 2.048 tokens y la salida estructurada encajan con clasificación de mensajes individuales o conversaciones cortas.
-- Despliegue en portátiles y estaciones Mac: al caber en 24 GB de memoria unificada, sirve como componente de decisión local en apps on-device sin dependencia de GPU de datacenter.
+- Clasificación y enrutamiento de tickets: el modelo devuelve una elección entre categorías con probabilidad asociada, lo que permite derivar casos ambiguos a revisión humana cuando la confianza es baja.
+- Puntuación de relevancia en motores de búsqueda o recomendadores: el tipo `score` permite obtener una puntuación numérica por par consulta-documento sin generar texto.
+- Evaluación automática de respuestas: el tipo `choice` puede usarse para decidir si una respuesta cumple criterios predefinidos, con probabilidad para calibrar el umbral.
+- Extracción de decisiones numéricas: el tipo `noul` sirve para tareas donde la salida es un valor numérico acotado (por ejemplo, estimaciones o clasificaciones ordinales).
+- Inferencia local en portátiles Apple: con 24 GB o más de memoria unificada, el checkpoint Q4 permite ejecutar un modelo de 25.600 millones de parámetros sin GPU dedicada, útil en entornos con requisitos de privacidad.
+- Prototipado de sistemas de decisión en investigación: el modelo permite experimentar con modelos de decisión a gran escala en hardware de consumo, comparando contra el Q8_0 de referencia.
+- Servicio interno de decisión vía API: el servidor Kapitsa expone un endpoint HTTP local que puede integrarse en pipelines internos sin salida a internet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento publicado es de fidelidad de cuantización, no de calidad de tarea:
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta la fidelidad de la cuantización frente al checkpoint Q8_0:
 
-| Medición | Valor |
+| Metrica | Valor reportado |
 |---|---|
-| Desviación máx. de probabilidad vs Q8_0 (Kapitsa, contexto 2.048) | 0,0329 en 21 campos |
-| Desviación máx. de probabilidad vs Q8_0 (MLX, mismos bytes) | 0,0356 |
-| Elecciones invertidas por la cuantización | 0 |
-| Hardware de la medición | Apple M5 Pro, 48 GB, macOS 26.5.2 (30/10/2026) |
+| Contexto de evaluacion | 2.048 |
+| Campos de probabilidad con desviacion (Kapitsa) | 21 |
+| Desviacion maxima (Kapitsa) | 0,0329 |
+| Cambios de eleccion (Kapitsa) | 0 |
+| Desviacion maxima (MLX) | 0,0356 |
+| Cambios de eleccion (MLX) | 0 |
+| Hardware de medicion | Apple M5 Pro, 48 GB, macOS 26.5.2 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el repo ocupa 14,5 GB; la model card indica que funciona en Macs Apple silicon con 24 GB de memoria unificada o más. Para GPUs NVIDIA no hay cifras publicadas, aunque 14,5 GB de pesos sugieren que una GPU de 16 GB (p. ej. RTX 4090) podría alojar el modelo dejando margen justo para el contexto.
-- Hardware verificado: Apple M5 Pro con 48 GB (medición oficial del autor).
-- Consumer GPUs: no hay validación publicada para CUDA; la vía soportada oficialmente es Apple silicon (Kapitsa y MLX).
-- Runtimes: Kapitsa v0.2.25 o posterior (servidor HTTP en el puerto 8000 con endpoint `/v1/systemone`) y MLX (script `dreх_max_mlx.py`). No hay soporte documentado de vLLM, TGI, Ollama o llama.cpp para este checkpoint (la model card aclara que el Q4_K_M de llama.cpp no está en este repositorio).
-- Contexto de ejecución recomendado: 2.048 tokens según los comandos de ejemplo; latencia y throughput no disponibles.
+- VRAM/memoria unificada: el autor indica que el checkpoint funciona en Apple silicon con 24 GB de memoria o más.
+- GPU recomendadas: no se documentan GPU NVIDIA; el soporte se limita a Apple silicon (Kapitsa y MLX).
+- Cabe en GPU de consumo: no se confirma para GPU NVIDIA consumer; en Apple silicon, sí desde 24 GB de memoria unificada.
+- Opciones de despliegue: Kapitsa v0.2.25 o superior (`kapitsa-systemone`) y MLX (`drex_max_mlx.py`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No existen alternativas publicadas de la misma categoría exacta ("decision model system-one" de nace-ai) con las que comparar directamente. Como referencia de la propia familia:
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Drex Max v1 affine Q4 | 25.624.600.064 | 2.048 (usado en medicion) | safetensors 4 bits | nace-ai-open-rail-m | Hugging Face |
+| Drex Max v1 (base bf16) | no disponible | no disponible | bf16 | nace-ai-open-rail-m | Hugging Face |
+| Drex Max v1 Q8_0 GGUF | no disponible | no disponible | GGUF Q8_0 | nace-ai-open-rail-m | Hugging Face |
 
-| Modelo | Formato | Parametros | Tamaño | Notas |
-|---|---|---|---|---|
-| drex-max-v1-affine-q4 (este) | safetensors afín Q4, grupo 64 | 25.624.600.064 | 14,5 GB | Para Apple silicon 24 GB+; texto only |
-| drex-max-v1 (base) | bf16 | 25.624.600.064 | no disponible | Pesos originales de mayor precisión |
-| drex-max-v1-Q8_0 | GGUF Q8_0 | 25.624.600.064 | no disponible | Referencia de fidelidad; mayor tamaño |
-
-Comparativas con LLM generativos de tamaño similar (Qwen, Llama, Gemma) no son equiparables en tarea ni hay datos publicados para ello: no disponible.
+No se dispone de información sobre modelos de decisión comparables de otros autores en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido: no genera texto libre ni razonamiento; solo produce JSON con `choice`, `noul` y `score`. No sirve como asistente conversacional.
-- Solo texto: este checkpoint no incluye capacidades de imagen.
-- Contexto corto en la configuración por defecto (2.048 tokens), insuficiente para documentos largos o conversaciones extensas.
-- Sin benchmarks públicos de calidad de tarea: la única validación publicada es la fidelidad de la cuantización frente al Q8_0, no la precisión del modelo en tareas estándar.
-- Sesgos y riesgo de alucinación: no documentados por el autor; al tratarse de un modelo de decisión con salidas probabilísticas, los sesgos del modelo base qwen3_5 y de sus datos de entrenamiento (no publicados) pueden trasladarse a las puntuaciones.
-- Licencia: nace-ai-open-rail-m es una licencia personalizada tipo Open RAIL-M; puede incluir restricciones de uso (use restrictions) que hay que revisar en el archivo LICENSE antes de uso comercial o despliegue en producto.
-- Soporte de runtimes limitado: Kapitsa y MLX; no hay ruta documentada con vLLM, Ollama o llama.cpp para este checkpoint concreto.
-- Proyecto de adopción muy temprana: 77 descargas y 1 like en el momento de la ficha, sin comunidad ni historial de producción.
+- Modelo de decisión, no generativo: no está pensado para generación de texto libre ni para tareas conversacionales generales.
+- Solo texto: las capacidades de imagen no están incluidas en este archivo.
+- Contexto limitado en la práctica: la medición se realizó a 2.048 tokens; no se documenta el máximo soportado.
+- Idiomas no especificados: el autor no publica lista de idiomas soportados.
+- Licencia propietaria nace-ai-open-rail-m: es necesario revisar el archivo `LICENSE` antes de cualquier uso comercial; no es una licencia open source estándar.
+- Dependencia de runtimes específicos: requiere Kapitsa v0.2.25 o superior o MLX; no hay soporte documentado para llama.cpp (el autor indica que Q4_K_M no está en el repositorio).
+- Riesgo de alucinación y sesgos: no documentados por el autor; al ser un modelo de decisión, los errores se manifiestan como elecciones o probabilidades mal calibradas.
+- Trazabilidad de la cuantización: el checkpoint se deriva del commit `f0f69bfa` del modelo base; conviene verificar la correspondencia con la versión base deseada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nace-ai/drex-max-v1-affine-q4
-- Modelo base Drex Max v1: https://huggingface.co/nace-ai/drex-max-v1
-- Variante Q8_0 GGUF: https://huggingface.co/nace-ai/drex-max-v1-Q8_0
-- Repositorio de herramientas y setup (Kapitsa): https://github.com/nace-ai/drex-decision-models/blob/main/models/drex-max-v1#kapitsa
-- Repositorio drex-decision-models: https://github.com/nace-ai/drex-decision-models
+- Hugging Face: https://huggingface.co/nace-ai/drex-max-v1-affine-q4
+- Modelo base: https://huggingface.co/nace-ai/drex-max-v1
+- Checkpoint Q8_0 GGUF: https://huggingface.co/nace-ai/drex-max-v1-Q8_0
+- Paper: https://huggingface.co/papers/2611.07854
+- Repositorio y setup: https://github.com/nace-ai/drex-decision-models/blob/main/models/drex-max-v1#kapitsa

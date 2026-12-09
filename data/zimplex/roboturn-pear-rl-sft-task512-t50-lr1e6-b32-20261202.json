@@ -27,8 +27,8 @@
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
-  "storage_bytes": 55647880672,
-  "storage_human": "55.6 GB",
+  "storage_bytes": 111282952096,
+  "storage_human": "111.3 GB",
   "context_length": null,
   "base_model": "miscalculation/qwen38-r2-g2-lora-code-merged",
   "formats": [

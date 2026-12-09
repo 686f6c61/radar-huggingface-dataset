@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "botnick/Srida-v2-Qwen4-35B-TH-Uncensored-FP8",
+  "slug": "botnick-srida-v2-qwen4-35b-th-uncensored-fp8",
+  "author": "botnick",
+  "url": "https://huggingface.co/botnick/Srida-v2-Qwen4-35B-TH-Uncensored-FP8",
+  "created_at": "2026-12-09T10:53:02.000Z",
+  "updated_at": "2026-12-09T10:55:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "th",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "qwen4",
+    "moe",
+    "thai",
+    "uncensored",
+    "th",
+    "en",
+    "base_model:OpenUncensored/Qwen4-35B-A3B-Uncensored",
+    "base_model:quantized:OpenUncensored/Qwen4-35B-A3B-Uncensored",
+    "license:apache-2.0",
+    "fp8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 60183664954,
+  "storage_human": "60.2 GB",
+  "context_length": null,
+  "base_model": "OpenUncensored/Qwen4-35B-A3B-Uncensored, centillex/Qwen4-35B-A3B-TH-GGUF",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "botnick/Srida-v1-Qwen4-35B-TH-Uncensored · Hugging Face",
+      "url": "https://huggingface.co/botnick/Srida-v1-Qwen4-35B-TH-Uncensored",
+      "snippet": "Run this model with HF Jobs Run botnick/Srida-v1-Qwen4-35B-TH-Uncensored on Hugging Face's managed compute, monitor its …Read more"
+    },
+    {
+      "title": "Qwen4-35B uncensored AI boom hits millions of downloads | Cybernews",
+      "url": "https://cybernews.com/security/qwen4-35b-sparks-uncensored-ai-boom-millions-downloads/",
+      "snippet": "1 day ago · Millions of downloads put Qwen4-35B uncensored AI variants near Hugging Face’s top models as refusals vanish."
+    },
+    {
+      "title": "Qwen4-35B-A3B-Uncensored-v2-FP8 - Hugging Face",
+      "url": "https://huggingface.co/InterpreticAI/Qwen4-35B-A3B-Uncensored-v2-FP8",
+      "snippet": "This is the FP8 release of Qwen4-35B-A3B-Uncensored-v2. It uses the same layout and quantization scheme as the official …Read more"
+    },
+    {
+      "title": "How to Run Qwen 4 35B Uncensored Locally: GGUF, Hardware and …",
+      "url": "https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-uncensored-locally",
+      "snippet": "5 days ago · Run Qwen 4 35B uncensored locally with our abliterated GGUF on a 24 GB GPU or a 36 GB Mac. Setup for Atomic …Read more"
+    },
+    {
+      "title": "Unrestricted AI — The Uncensored AI Model Leaderboard",
+      "url": "https://unrestricted.ai/",
+      "snippet": "Unrestricted AI model rankings. Compare the most uncensored AI models by freedom (UGI), willingness, natural intelligence, and …Read more"
+    }
+  ]
+}

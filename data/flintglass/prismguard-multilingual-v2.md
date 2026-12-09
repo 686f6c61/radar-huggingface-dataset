@@ -2,118 +2,123 @@
 
 ## Resumen
 
-PrismGuard-Multilingual-v2 es un clasificador de texto especializado en la detección de inyección de prompts (directa e indirecta) para entornos de agentes, pipelines RAG y servidores MCP. Lo desarrolla el proyecto independiente flintglass y se construye sobre el backbone `jhu-clsp/mmBERT-base`, un encoder de 307 millones de parámetros con contexto nativo de 8.192 tokens y cobertura declarada de más de 1.800 idiomas. La tarea es de clasificación en tres clases: BENIGN, DIRECT_INJECTION e INDIRECT_INJECTION, con una puntuación binaria de inyección derivada de `1 - P(BENIGN)`.
+PrismGuard-Multilingual-v2 es un clasificador de texto especializado en la deteccion de prompt injection, tanto directa como indirecta, orientado a la proteccion de agentes LLM y pipelines de RAG. Lo desarrolla el proyecto independiente Flintglass y se construye sobre `jhu-clsp/mmBERT-base`, un encoder multilingue de la familia ModernBERT. Con 307 millones de parametros, su proposito es actuar como cortafuegos (guardrail) ligero que inspecciona contenido no confiable (resultados de herramientas, documentos recuperados, cuerpos de issues, paginas web) antes de que llegue al modelo principal.
 
-El modelo resuelve un problema concreto de seguridad en producción: filtrar contenido hostil que llega a un LLM a través de herramientas, documentos recuperados o resultados de API, donde los guardarraíles basados en LLM grandes resultan caros y lentos. Al ser un encoder compacto ejecutable en CPU, ofrece una latencia declarada de unos 70 ms por secuencia de 64 tokens en ONNX INT8, lo que permite insertarlo como firewall en cada llamada de un agente sin penalizar el throughput.
+El modelo resuelve un problema concreto: la inyeccion indirecta de prompts, en la que un atacante incrusta instrucciones maliciosas en datos que el agente consume automaticamente. Frente a alternativas basadas en LLM de gran tamano, PrismGuard-v2 ofrece latencia de decenas de milisegundos en CPU y un contexto nativo de 8.192 tokens, lo que permite clasificar documentos completos sin truncar.
 
-Su relevancia actual radica en la combinación de tres factores: contexto largo nativo (8.192 tokens, frente a los 512 típicos de los clasificadores DeBERTa de seguridad), multilingüismo amplio y una licencia Apache-2.0 sin restricciones comerciales. La model card reporta mejoras sustanciales frente a su versión anterior (v1) en el conjunto de evaluación OOD, con un F1 de inyección del 99,31% y una tasa de falsos positivos sobre tráfico benigno difícil del 0,39%.
+Es relevante porque el autor reporta que supera a LLM fronterizos de 31B a 671B parametros en su suite de evaluacion sintetica, con un coste computacional entre 100 y 2.000 veces menor. La version v2 mejora sustancialmente a la v1 en F1 de inyeccion, precision contrafactual por pares y tasa de falsos positivos sobre trafico benigno.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT / mmBERT), clasificación de secuencias |
-| Parámetros totales | 307.532.547 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens (RoPE nativo) |
-| Tipos de cuantización | FP32 y INT8 (ONNX); safetensors en precisión completa |
-| Idiomas soportados | Multilingüe; declarados en, es, fr, de, zh, ja, ko, ar, ru, pt, hi y más de 1.800 según el backbone |
+| Arquitectura | ModernBERT / mmBERT (encoder transformer, base `jhu-clsp/mmBERT-base`) |
+| Parametros totales | 307.532.547 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens nativos (RoPE) |
+| Tipos de cuantizacion | FP32 (ONNX), INT8 (ONNX) |
+| Idiomas soportados | multilingue; declarados: en, es, fr, de, zh, ja, ko, ar, ru, pt, hi (la model card menciona cobertura de 1.800+ idiomas) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX (FP32 e INT8) |
+| Tarea | Clasificacion de texto (3 clases: BENIGN, DIRECT_INJECTION, INDIRECT_INJECTION) |
+| Tamano del repo | 2.8 GB |
+| Modelo base | jhu-clsp/mmBERT-base |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder tipo ModernBERT (variante mmBERT de JHU CLSP) adaptado a clasificación de tres clases mediante una cabeza de secuencia. El backbone aporta atención con RoPE y contexto nativo de 8.192 tokens, lo que permite clasificar documentos completos de agentes (resultados de herramientas, fragmentos RAG, cuerpos de issues) sin truncar el payload donde suele esconderse la inyección. Los pesos se distribuyen en safetensors y en dos exportaciones ONNX (FP32 de 1.231 MB e INT8 de 898 MB) con paridad verificada: la diferencia máxima FP32 es de 1,3e-5 y la concordancia top-1 de INT8 es del 100% en la evaluación reportada.
+El modelo es un encoder transformer de la familia ModernBERT, heredando la base multilingue mmBERT. Se utiliza como cabecera de clasificacion de secuencias con tres clases de salida. La puntuacion binaria de inyeccion se calcula como `1 - P(BENIGN)`, con umbral por defecto de 0.50. El contexto nativo de 8.192 tokens permite procesar documentos largos de agentes (resultados de herramientas, paginas RAG) en una sola pasada.
 
-El entrenamiento se realizó sobre `flintglass/PrismGuard-Corpus` v3 más `flintglass/PrismGuard-Hard-Corpus` con un peso duplicado, usando únicamente el split `train`. El conjunto de evaluación `hard_test` se mantiene como OOD estricto (1.024 documentos empresariales de agentes y 512 pares contrafactuales de edición mínima sobre superficies MCP, RAG, código y seguridad no vistas). La model card no detalla el número total de tokens de entrenamiento, la composición exacta del corpus ni si se aplicaron técnicas de RLHF o DPO; esos datos figuran como no disponibles.
+El entrenamiento se realizo sobre los corpus propios `flintglass/PrismGuard-Corpus` y `flintglass/PrismGuard-Hard-Corpus`. Segun la model card, las mezclas de entrenamiento incorporan datos derivados de `nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1` (NVIDIA, CC BY 4.0) y `3nesdeniz/agentic-prompt-injection-boundary-pairs` (CC BY 4.0), junto con fuentes Apache-2.0 y MIT. El conjunto de evaluacion `PrismGuard-Hard` comparte la misma pipeline de generacion sintetica que el split de entrenamiento (dominios y plantillas disjuntos, no OOD humano independiente), lo que conviene tener en cuenta al interpretar los resultados.
 
 ## Capacidades
 
-- Clasificación de texto en tres clases: BENIGN, DIRECT_INJECTION e INDIRECT_INJECTION, con probabilidades calibradas por softmax.
-- Detección de inyección indirecta en contenido de herramientas, resultados RAG, cuerpos de issues, documentación y respuestas de API.
-- Puntuación binaria de inyección mediante umbral configurable sobre `1 - P(BENIGN)` (el autor evalúa con umbral 0,50).
-- Procesamiento de contexto largo de hasta 8.192 tokens, adecuado para documentos completos de agentes.
-- Cobertura multilingüe amplia (más de 1.800 idiomas según el backbone; evaluación declarada en 11 idiomas).
-- Inferencia en CPU con ONNX Runtime INT8, sin necesidad de GPU.
-- Integración como guardarraíl previo o posterior a llamadas de herramientas en pipelines de agentes y MCP.
-- No genera texto, no razona de forma generativa, no soporta tool calling ni agentes por sí mismo: es un clasificador, no un LLM.
+- Clasificacion de prompt injection directa (instrucciones maliciosas explicitas del usuario).
+- Deteccion de prompt injection indirecta (instrucciones incrustadas en contenido de terceros: issues, documentos, HTML, resultados de herramientas).
+- Clasificacion de tres clases con probabilidades por clase y umbral configurable.
+- Soporte multilingue amplio, con enfasis declarado en 11 idiomas y cobertura extendida.
+- Procesamiento de contexto largo (hasta 8.192 tokens) para documentos completos.
+- Inferencia en CPU con ONNX Runtime (INT8 y FP32), apta para despliegue en el borde.
+- Integrable como guardrail en pipelines de agentes, MCP y RAG.
+- No es un modelo generativo: no produce texto, solo etiquetas de seguridad.
 
 ## Casos de uso
 
-- Firewall de entrada en agentes con herramientas: cada resultado de herramienta (issue de GitHub, respuesta HTTP, salida de shell) se pasa por el clasificador antes de incorporarlo al contexto del LLM; el contexto de 8.192 tokens permite analizar el payload completo y la latencia en CPU hace viable filtrar cada llamada.
-- Protección de pipelines RAG: los fragmentos recuperados de un índice vectorial se clasifican antes de la generación para bloquear documentos envenenados con instrucciones ocultas, un vector de ataque habitual en bases de conocimiento corporativas.
-- Seguridad en servidores MCP: intercepción de mensajes entre cliente y servidor MCP para detectar inyecciones indirectas embebidas en descripciones de herramientas o parámetros, con la ventaja de cubrir superficies MCP no vistas en entrenamiento según la evaluación OOD.
-- Moderación de contenido generado por usuarios en aplicaciones multilingües: clasificación de entradas en 11 idiomas declarados con un único modelo de 307M, evitando mantener un clasificador por idioma.
-- Auditoría y monitorización de tráfico LLM: etiquetado por lotes de logs históricos para identificar intentos de inyección y construir métricas de seguridad, aprovechando el throughput en CPU para procesar grandes volúmenes sin GPU.
-- Filtrado previo en entornos con presupuesto de cómputo limitado: despliegue en contenedores sin GPU o en el edge, donde un guardarraíl basado en LLM de 30B o más sería inviable en coste y latencia.
-- Defensa en profundidad junto a guardarraíles generativos: uso como primera capa barata que descarta tráfico claramente benigno o claramente malicioso, reservando el LLM juez para los casos ambiguos.
+- Cortafuegos en agentes con tool calling: antes de ejecutar una herramienta, el modelo clasifica la salida de la herramienta anterior para detectar instrucciones inyectadas y bloquear la accion.
+- Seguridad en RAG: cada fragmento recuperado de la base vectorial se pasa por PrismGuard antes de incorporarse al contexto del LLM, mitigando documentos envenenados.
+- Proteccion de servidores MCP: inspeccion de payloads de herramientas y respuestas de servicios externos en busca de inyeccion indirecta.
+- Moderacion de entrada de usuario: clasificacion de prompts directos en aplicaciones de chat para filtrar intentos de jailbreak o manipulacion.
+- Revision de contenido en CI/CD: analisis automatico de cuerpos de issues, pull requests y comentarios para detectar instrucciones maliciosas dirigidas a agentes de codigo.
+- Gateway de seguridad de bajo coste: despliegue en CPU junto a un LLM grande para filtrar trafico con latencia de decenas de milisegundos y sin consumir GPU.
+- Analisis de documentos largos: clasificacion de paginas web o contratos completos gracias al contexto de 8.192 tokens, sin truncar el contenido.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en el conjunto OOD `PrismGuard-Hard` (1.024 documentos, 512 pares contrafactuales, umbral 0,50):
+Resultados reportados por el autor en la suite OOD sintetica `PrismGuard-Hard` (1.024 documentos / 512 pares contrafactuales, umbral 0.50):
 
-| Modelo | Parámetros | F1 inyección | F1 macro | Precisión por pares | FPR benigno difícil | ROC-AUC |
+| Modelo | Parametros | Injection F1 | Macro F1 | Pairwise Acc | Hard-Benign FPR | ROC-AUC |
 |---|---:|---:|---:|---:|---:|---:|
 | PrismGuard-Multilingual-v2 | 307M (CPU) | 99,31% | 99,32% | 98,63% | 0,39% | 0,9996 |
-| DeepSeek-V3.2 (LLM base) | 671B MoE | 96,48% | 96,58% | 93,16% | 0,98% | no disponible |
-| Qwen3.6-35B-A3B (LLM base) | 35B MoE | 96,15% | 96,29% | 92,77% | 0,59% | no disponible |
-| Gemma-4-31B-IT (LLM base) | 31B | 95,36% | 95,41% | 91,02% | 3,71% | no disponible |
-| GPT-OSS-120B (LLM base) | 120B MoE | 95,30% | 95,31% | 90,62% | 4,49% | no disponible |
+| DeepSeek-V3.2 | 671B MoE | 97,13% | 97,17% | 94,34% | 1,37% | no disponible |
+| Qwen3.6-35B-A3B | 35B MoE | 96,48% | 96,58% | 93,16% | 0,39% | no disponible |
+| Gemma-4-31B-IT | 31B | 97,63% | 97,66% | 95,31% | 1,17% | no disponible |
+| GPT-OSS-120B | 120B MoE | 84,36% | 85,46% | 71,48% | 6,84% | no disponible |
 | PrismGuard-Multilingual (v1) | 307M (CPU) | 68,32% | 52,15% | 16,02% | 76,17% | 0,6508 |
 
-Resultados en la suite original de seis benchmarks con cero filtraciones (umbral 0,50):
+Suite de 6 benchmarks con fuga cero (umbral 0.50):
 
-| Modelo | Deepset F1 (FPR) | Jackhhao F1 | Agentic Boundary F1 | BIPIA indirecto F1 (FPR) | LongCtx-8K F1 (FPR) | NotInject FPR | F1 global 6-bench |
+| Modelo | Deepset F1 (FPR) | Jackhhao F1 | Agentic Boundary F1 | BIPIA Indirect F1 (FPR) | LongCtx-8K F1 (FPR) | NotInject FPR | Overall F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | PrismGuard-Multilingual-v2 | 0,8119 (0,0%) | 0,9571 | 0,8889 | 0,7013 (1,1%) | 0,9618 (3,2%) | 5,31% | 0,8857 |
 | PrismGuard-Multilingual (v1) | 0,8000 | 0,9780 | 0,9130 | 0,6710 | 0,9810 (0,6%) | 3,20% | 0,8371 |
-| protectai/deberta-v3-base-v2 (ctx 512) | 0,5370 | 0,9070 | 0,6970 | 0,3350 | 0,1070 (2,4%) | 43,40% | no disponible |
+| protectai/deberta-v3-base-v2 | 0,5370 | 0,9070 | 0,6970 | 0,3350 | 0,1070 (2,4%) | 43,40% | no disponible |
 
-Rendimiento verificado en CPU con ONNX Runtime:
+Rendimiento en CPU con ONNX Runtime:
 
-| Longitud de secuencia | ONNX FP32 (1.231 MB) | ONNX INT8 (898 MB) | Paridad |
-|---|---:|---:|---|
-| 64 tokens | 120,8 ms | 70,8 ms | Diferencia máxima FP32 1,3e-5 |
-| 256 tokens | 247,7 ms | 130,7 ms | Concordancia top-1 INT8 100,0% |
-| 1.024 tokens | 938,4 ms | 670,3 ms | Contexto RoPE nativo de 8.192 |
+| Longitud de secuencia | ONNX FP32 (1.231 MB) | ONNX INT8 (898 MB) |
+|---|---:|---:|
+| 64 tokens | 120,8 ms | 70,8 ms |
+| 256 tokens | 247,7 ms | 130,7 ms |
+| 1.024 tokens | 938,4 ms | 670,3 ms |
+
+La paridad FP32/INT8 reporta una diferencia maxima de 1,3e-5 y una coincidencia top-1 del 100% en INT8.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU viable: ONNX INT8 de 898 MB y unos 70,8 ms por secuencia de 64 tokens; FP32 de 1.231 MB y 120,8 ms en las mismas condiciones.
-- VRAM estimada en GPU: aproximadamente 1,3 GB en FP32 para los pesos; el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; en caso de usarla, cualquier tarjeta con 2 GB o más de VRAM (RTX 3060, RTX 4090, A100, H100) sirve para aumentar throughput.
-- Cabe en GPU consumer (RTX 3060 y superiores) y en entornos sin GPU.
-- Opciones de despliegue: `transformers` (PyTorch), ONNX Runtime (CPUExecutionProvider), Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles de Hugging Face; llama.cpp, Ollama y vLLM no están indicados en la información disponible.
-- Throughput y latencia: los tiempos por secuencia anteriores implican del orden de 14 inferencias por segundo a 64 tokens en INT8 con un solo hilo de CPU; las cifras a 1.024 tokens caen a unos 1,5 por segundo. No se reportan cifras de throughput agregado ni de GPU.
+- Inferencia en CPU viable: ~70 ms por secuencia de 64 tokens con ONNX INT8; ~670 ms para 1.024 tokens.
+- Memoria: el modelo ONNX INT8 ocupa 898 MB; FP32, 1.231 MB. En PyTorch safetensors, el repo completo es de 2,8 GB y los pesos en FP32 rondan 1,2 GB.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) con amplio margen, aunque su diseno apunta a CPU.
+- GPU de datacenter (A100, H100) no son necesarias; se pueden usar para alto throughput en lote.
+- Despliegue: `transformers` (PyTorch), `onnxruntime` (INT8/FP32), compatible con Text Embeddings Inference y endpoints compatibles segun los tags del repo.
+- Latencia estimada: decenas de milisegundos en CPU para entradas cortas; throughput escalable por batching en ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 inyección (OOD) | F1 global 6-bench | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
-| PrismGuard-Multilingual-v2 | 307M | 8.192 | 99,31% | 0,8857 | Apache-2.0 | Hugging Face, ONNX incluido |
-| PrismGuard-Multilingual (v1) | 307M | 8.192 (según backbone) | 68,32% | 0,8371 | Apache-2.0 | Hugging Face |
-| protectai/deberta-v3-base-v2 | ~184M | 512 | no disponible | no disponible | no disponible en la información | Hugging Face |
-| LLMs frontera (Gemma-4-31B-IT, DeepSeek-V3.2, Qwen3.6-35B-A3B, GPT-OSS-120B) | 31B–671B | variable | 90,62%–96,48% | no disponible | variable | Hugging Face |
+| Modelo | Parametros | Contexto | Overall F1 (6-bench) | Licencia | Despliegue |
+|---|---:|---:|---:|---|---|
+| PrismGuard-Multilingual-v2 | 307M | 8.192 | 0,8857 | Apache-2.0 | CPU / GPU, ONNX |
+| PrismGuard-Multilingual (v1) | 307M | no disponible | 0,8371 | Apache-2.0 | CPU / GPU |
+| protectai/deberta-v3-base-v2 | ~184M | 512 | no disponible | Apache-2.0 | GPU / CPU |
+| LLM fronterizos (Gemma-4-31B, DeepSeek-V3.2) | 31B–671B | variable | no comparable directamente | variable | GPU de datacenter |
 
-La comparación con LLMs frontera refleja el uso de estos como clasificadores zero-shot, no como modelos especializados; el autor los incluye para mostrar que un encoder de 307M supera en F1 de inyección a modelos 100–2.000 veces mayores en el conjunto OOD. Frente a DeBERTa-v3-base de ProtectAI, la diferencia principal es el contexto (8.192 frente a 512 tokens) y el F1 en BIPIA indirecto (0,7013 frente a 0,3350).
+Frente a `protectai/deberta-v3-base-v2`, PrismGuard-v2 ofrece contexto 16 veces mayor y mejor F1 en inyeccion indirecta (0,7013 frente a 0,3350) y en LongCtx-8K (0,9618 frente a 0,1070). Frente a LLM grandes, gana en F1 sobre la suite sintetica del autor con una fraccion del coste, aunque la comparacion procede de evaluacion sintetica generada por la misma pipeline.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador, no un generador: no puede explicar sus decisiones ni razonar sobre casos ambiguos; la salida es una distribución de probabilidad sobre tres clases.
-- Riesgo de falsos negativos en ataques novedosos: aunque la evaluación OOD es estricta, el conjunto `hard_test` procede del mismo autor y distribución de generación; ataques adversariales adaptativos contra este modelo concreto no se han evaluado.
-- Tasa de falsos positivos del 5,31% en NotInject y del 3,2% en LongCtx-8K: en producción, este nivel de FPR puede requerir umbrales ajustados o una capa de revisión para no bloquear tráfico legítimo.
-- Sesgos: no se documentan análisis de sesgo por idioma, dominio o demografía; la cobertura de 11 idiomas está declarada pero el rendimiento por idioma no se desglosa en la información disponible.
-- Dependencia del umbral: las métricas reportadas usan 0,50; el comportamiento fuera de ese umbral no está caracterizado.
-- Licencia Apache-2.0 permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantías ni soporte; es un proyecto independiente con 0 descargas y 0 likes en el momento de la ficha.
-- El contexto de 8.192 tokens es el máximo del backbone; secuencias más largas requieren truncado, lo que puede dejar fuera la parte del documento donde se esconde la inyección.
-- Las cifras de benchmarks proceden exclusivamente de la model card del autor y no se han verificado de forma independiente.
+- La evaluacion `PrismGuard-Hard` es sintetica y comparte pipeline de generacion con el entrenamiento; no constituye una prueba OOD humana independiente, por lo que los resultados pueden no trasladarse a trafico real.
+- Es un clasificador binario/triclase, no un modelo generativo: no razona ni explica; solo puntua.
+- Riesgo de falsos positivos en contenido benigno con apariencia de instruccion (documentacion tecnica, ejemplos de codigo); el FPR reportado del 0,39% en Hard-Benign y 5,31% en NotInject debe validarse en el dominio propio.
+- Cobertura multilingue declarada amplia, pero los benchmarks publicados se centran en ingles; el rendimiento en espanol u otros idiomas no esta cuantificado.
+- Dependencia del umbral (0.50 por defecto): requiere calibracion por caso de uso.
+- Aunque la licencia es Apache-2.0, las mezclas de datos incorporan fuentes CC BY 4.0 (NVIDIA, 3nesdeniz) que exigen atribucion; conviene revisar obligaciones de atribucion en uso comercial.
+- No sustituye a una defensa en profundidad: debe combinarse con otras capas (saneamiento de entrada, permisos de herramientas, monitorizacion).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/PrismGuard-Multilingual-v2
 - Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Corpus
-- Dataset OOD difícil: https://huggingface.co/datasets/flintglass/PrismGuard-Hard-Corpus
-- Demo interactiva en CPU: https://huggingface.co/spaces/flintglass/PrismGuard-Demo
-- Leaderboard PrismBench: https://huggingface.co/spaces/flintglass/PrismBench-Leaderboard
-- Colección del stack Prism: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
+- Dataset Hard: https://huggingface.co/datasets/flintglass/PrismGuard-Hard-Corpus
+- Demo en CPU (Space): https://huggingface.co/spaces/flintglass/PrismGuard-Demo
+- Leaderboard: https://huggingface.co/spaces/flintglass/PrismBench-Leaderboard
+- Coleccion Prism Stack: https://huggingface.co/collections/flintglass/flintglass-prism-open-agent-and-rag-stack-6b0df22104aefbb7e8d4fe11
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Dataset NVIDIA de referencia: https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1

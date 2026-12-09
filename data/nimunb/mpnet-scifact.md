@@ -2,96 +2,101 @@
 
 ## Resumen
 
-nimunb/mpnet-scifact es un modelo de embeddings de frases (sentence embeddings) obtenido mediante fine-tuning de sentence-transformers/all-mpnet-base-v2 sobre el conjunto de datos BeIR/scifact. Su proposito es la recuperacion de resumenes cientificos (abstracts) que apoyan o refutan una afirmacion cientifica, una tarea de verificacion de hechos en el dominio biomedico y cientifico. El modelo deriva de MPNet, una arquitectura transformer encoder con 109.486.464 parametros, y hereda la ventana de contexto de 512 tokens propia de la familia MPNet, aunque este dato no se explicita en la model card.
+nimunb/mpnet-scifact es un modelo de embeddings de frases (sentence embeddings) obtenido por fine-tuning de sentence-transformers/all-mpnet-base-v2 sobre el conjunto de datos BeIR/scifact. Su proposito concreto es la recuperacion de resumenes cientificos (abstracts) que apoyan o refutan una afirmacion cientifica, es decir, la fase de retrieval dentro de un pipeline de verificacion de afirmaciones cientificas basado en RAG. Lo desarrolla el usuario nimunb como parte de un proyecto de verificacion de claims cientificos que combina recuperacion aumentada y ajuste fino.
 
-El autor lo publica como un ajuste ligero: 3 epocas, learning rate de 2e-05, batch size de 16, warmup ratio de 0,1 y semilla 42, entrenado con todos los pares de entrenamiento disponibles (919 pares). No se reportan metricas de evaluacion en la model card, ni antes ni despues del ajuste, por lo que no es posible cuantificar la mejora obtenida.
+El modelo parte de la arquitectura MPNet en su variante base (109.486.464 parametros, encoder transformer de 12 capas y 768 dimensiones de representacion), un modelo preentrenado con enmascaramiento permutado que combina las ventajas de BERT y RoBERTa. Sobre esa base se aplico un ajuste fino supervisado de similitud con 919 pares de entrenamiento extraidos de las afirmaciones de entrenamiento de SciFact, durante 3 epocas con learning rate 2e-05 y batch size 16.
 
-Es relevante ahora por su caracter de experimento reproducible y de bajo coste sobre un benchmark consolidado como SciFact, util para quienes trabajan en recuperacion densa y verificacion de afirmaciones cientificas. No obstante, la ausencia de resultados, de pipeline declarado y de licencia explicita limita su uso directo en produccion sin una evaluacion previa por parte del usuario.
+Es relevante para desarrolladores que construyen sistemas de fact-checking cientifico o busqueda semantica sobre literatura biomedica, porque ofrece un encoder ligero (0,4 GB en safetensors) especializado en el dominio cientifico y desplegable en CPU o GPU de consumo. Ahora bien, el autor no publica metricas de evaluacion (nDCG@10 antes y despues del fine-tuning figuran como no medidas), por lo que su rendimiento real frente al modelo base no esta cuantificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MPNet (transformer encoder) |
+| Arquitectura | MPNet (encoder transformer, 12 capas, hidden size 768) |
 | Parametros totales | 109.486.464 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada de MPNet, tipicamente 512 tokens) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (MPNet base admite tipicamente hasta 512 tokens, dato no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion estandar a traves de herramientas como bitsandbytes u ONNX, no documentada por el autor) |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Dimension del embedding | no disponible en la model card (el modelo base all-mpnet-base-v2 produce 768 dimensiones) |
+| Funcion de similitud | no disponible (habitualmente coseno en la familia sentence-transformers) |
+| Dataset de ajuste fino | BeIR/scifact |
 | Modelo base | sentence-transformers/all-mpnet-base-v2 |
-| Dataset de ajuste | BeIR/scifact |
-| Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder MPNet afinado para producir embeddings de frases comparables mediante similitud coseno o producto escalar. MPNet combina elementos de MLM (masked language modeling) y PLM (permuted language modeling) para capturar dependencias entre tokens, y en esta variante se parte de all-mpnet-base-v2, un modelo de sentence-transformers ya entrenado para similitud semantica general. El ajuste se realiza sobre pares (afirmacion, resumen) del split de entrenamiento de SciFact.
+El modelo es un encoder MPNet (Masked and Permuted Pre-training for Language Understanding), la arquitectura que combina el enmascaramiento de tokens de BERT con la permutacion de posiciones de XLNet. Se parte de los pesos de sentence-transformers/all-mpnet-base-v2, ya ajustado para similitud semantica general, y se realiza un segundo ajuste fino supervisado sobre pares (afirmacion, abstract) del split de entrenamiento de SciFact. El objetivo de entrenamiento es la similitud coseno entre embeddings de frases, con pooling sobre la salida del encoder.
 
-Los hiperparametros documentados son 3 epocas, learning rate 2e-05, batch size 16, warmup ratio 0,1 y semilla 42, con uso de todos los datos de entrenamiento (use_all_train: True), lo que suma 919 pares. El autor indica que entreno solo con las afirmaciones de entrenamiento de SciFact y que las afirmaciones de test nunca se usaron para entrenamiento ni para seleccion de modelo. No se documenta la funcion de perdida empleada, el tipo de negativos (in-batch, hard negatives) ni si hubo etapas de destilacion o re-ranking. Tampoco se reportan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal, que no aplican a un modelo de embeddings.
+Los hiperparametros declarados son: 3 epocas, learning rate 2e-05, batch size 16, warmup ratio 0,1, semilla 42 y uso de todo el conjunto de entrenamiento (use_all_train: True). El conjunto consta de 919 pares de entrenamiento. El autor indica explicitamente que solo se usaron las afirmaciones de entrenamiento de SciFact y que las afirmaciones de test nunca se emplearon para entrenamiento ni para seleccion de modelo. No se documenta el numero total de tokens de entrenamiento, ni si hubo etapas de contraste o hard negatives, ni si se aplico alguna tecnica de destilacion o decodificacion especulativa (no aplicable a un encoder de recuperacion). Tampoco se especifica la composicion exacta del dataset mas alla de su procedencia (BeIR/scifact).
 
 ## Capacidades
 
-- Generacion de embeddings de frases en ingles para recuperacion densa y similitud semantica.
-- Recuperacion de resumenes cientificos relevantes para una afirmacion dada (claim retrieval) en el dominio de SciFact.
-- Soporte de busqueda semantica sobre corpus cientificos pequenos o medianos.
-- Alineacion con el formato de sentence-transformers, lo que permite su uso con la libreria del mismo nombre y con indices vectoriales (FAISS, etc.).
-- Capacidad multilingue: limitada al ingles segun la model card.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (es un modelo de embeddings, no generativo).
-- Modo thinking, vision o audio: no disponible.
+- Generacion de embeddings de frases para recuperacion semantica densa (dense retrieval) en ingles.
+- Busqueda de abstracts cientificos relevantes para una afirmacion dada, orientada a tareas de soporte o refutacion de claims.
+- Calculo de similitud semantica entre pares de textos (claim, abstract) mediante producto escalar o coseno.
+- Integracion en pipelines RAG como componente de retrieval previo a un modelo generativo.
+- Indexacion vectorial: los embeddings pueden almacenarse en bases vectoriales (FAISS, Qdrant, Chroma, etc.) para busqueda por vecino mas cercano.
+- Capacidades multilingues: no, el modelo esta entrenado y etiquetado solo para ingles.
+- Tool calling / function calling: no aplica, es un encoder de recuperacion, no un modelo generativo.
+- Razonamiento multi-paso o modo thinking: no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Verificacion de afirmaciones cientificas: dado un claim, recuperar los abstracts de SciFact que lo apoyan o refutan mediante similitud de embeddings, como primer paso de un pipeline de fact-checking.
-- Busqueda semantica en literatura biomedica: indexar un corpus de resumenes y consultar por similitud para localizar evidencia relevante sobre una hipotesis.
-- Re-ranking en pipelines de recuperacion: usar el modelo como segunda etapa tras un retriever lexical (BM25) para reordenar candidatos por relevancia semantica.
-- Construccion de bases de conocimiento cientifico: agrupar abstracts por similitud para deduplicar o clusterizar tematicamente.
-- Asistencia a revisiones sistematicas: ayudar a localizar estudios potencialmente relevantes para una pregunta de investigacion formulada como afirmacion.
-- Prototipado de sistemas RAG en dominio cientifico: emplear el modelo como encoder del lado de documentos y consultas en un sistema de recuperacion aumentada.
-- Evaluacion comparativa de tecnicas de fine-tuning: servir como referencia reproducible de un ajuste ligero sobre SciFact para experimentos de investigacion.
+- Verificacion de afirmaciones cientificas: dado un claim en ingles, el modelo genera su embedding y recupera los abstracts de SciFact (o de un corpus biomedico indexado) mas proximos; esos abstracts se pasan despues a un LLM que decide si apoyan o refutan la afirmacion. Es su proposito declarado y el escenario para el que fue ajustado.
+- Busqueda semantica sobre literatura biomedica: indexar un corpus de abstracts (PubMed, SciFact) con los embeddings del modelo y ofrecer busqueda por significado en lugar de por palabras clave, util para revisiones rapidas de evidencia.
+- Construccion de un sistema RAG cientifico: usar el modelo como retriever en la primera etapa de un pipeline RAG, reduciendo el numero de documentos que llegan al generador y mejorando la fundamentacion de las respuestas.
+- Asistente de revision bibliografica: un investigador introduce una hipotesis y el sistema devuelve los estudios mas relacionados, permitiendo priorizar lecturas; el modelo aporta un encoder ligero que se ejecuta en CPU sin infraestructura GPU.
+- Filtrado y deduplicacion de corpus cientificos: calcular embeddings de abstracts para agrupar documentos similares, detectar duplicados o construir clusters tematicos antes de un analisis manual.
+- Prototipado rapido en entornos con recursos limitados: al ocupar 0,4 GB en safetensors y ser un encoder de 109 millones de parametros, puede desplegarse en una instancia pequena o incluso en local para validar la viabilidad de un producto de fact-checking antes de invertir en modelos mayores.
+- Evaluacion comparativa de retrievers: servir como linea base especializada en dominio cientifico frente a encoders generalistas en experimentos de ablacion sobre pipelines de verificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el nDCG@10 en el conjunto held-out no se midio ni antes ni despues del ajuste, y que el modelo se entreno con todas las afirmaciones de entrenamiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el nDCG@10 en el conjunto held-out no se midio ni antes ni despues del fine-tuning, y que el entrenamiento uso todas las afirmaciones de entrenamiento (use_all_train: True), por lo que no existe una particion de validacion interna documentada. No se deben asumir mejoras de rendimiento frente al modelo base sin una evaluacion propia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,44 GB solo para pesos (109,5 M de parametros), mas activaciones y overhead del runtime; en la practica, menos de 2 GB para lotes pequenos.
-- VRAM estimada en fp16: aproximadamente 0,22 GB para pesos, con huella total por debajo de 1 GB en la mayoria de configuraciones.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo es lo bastante pequeno para ejecutarse en CPU con latencia aceptable.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU.
-- Opciones de despliegue: sentence-transformers (recomendado por compatibilidad con el formato), Hugging Face Transformers, FAISS para indexacion, y servidores de embeddings como TEI (Text Embeddings Inference). No se documenta soporte GGUF ni Ollama.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput alto en GPU y moderado en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB solo para pesos (109,5 M de parametros x 4 bytes), mas activaciones y buffers; en la practica, menos de 2 GB en total.
+- VRAM estimada en fp16: alrededor de 0,22 GB para pesos; en int8, aproximadamente 0,11 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4090, T4, A10 o A100 funcionan sin problema, aunque el modelo esta sobredimensionado para estas GPU y el cuello de botella sera el batch y el tamano del indice vectorial, no el modelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
+- Despliegue en CPU: viable; un encoder de 109 M de parametros procesa lotes pequenos en tiempos de decenas de milisegundos por frase en CPU moderna, aunque no se dispone de cifras oficiales de latencia o throughput.
+- Opciones de despliegue: sentence-transformers (carga directa desde Hugging Face), Hugging Face Inference Endpoints, Text Embeddings Inference (TEI) de Hugging Face, FastAPI con sentence-transformers, exportacion a ONNX Runtime, y uso como retriever en frameworks como LangChain o LlamaIndex.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nimunb/mpnet-scifact | 109,5 M | no disponible (MPNet, ~512) | no disponible | Hugging Face | Ajuste ligero sobre SciFact, sin metricas publicadas |
-| sentence-transformers/all-mpnet-base-v2 | 109,5 M | ~512 | Apache 2.0 (segun el modelo base original) | Hugging Face | Modelo base general, sin ajuste especifico a SciFact |
-| sentence-transformers/msmarco-distilbert-base-v4 | ~66 M | ~512 | Apache 2.0 | Hugging Face | Alternativa de recuperacion densa entrenada en MS MARCO, con metricas publicadas |
-| BAAI/bge-base-en-v1.5 | ~109 M | 512 | MIT | Hugging Face | Encoder de recuperacion general con buen rendimiento en MTEB |
+| nimunb/mpnet-scifact | 109,5 M | no disponible | Cientifico (SciFact) | no disponible | Hugging Face (32 descargas) |
+| sentence-transformers/all-mpnet-base-v2 | 109,5 M | 384 tokens (segun model card del base) | General | Apache 2.0 (segun el modelo base) | Hugging Face, ampliamente usado |
+| sentence-transformers/msmarco-distilbert-base-v4 | ~66 M | 512 tokens (segun model card) | General / busqueda web | Apache 2.0 (segun model card) | Hugging Face |
+| allenai/specter2_base | ~110 M | 512 tokens (segun model card) | Cientifico (citation recommendation) | Apache 2.0 (segun model card) | Hugging Face |
 
-La comparativa se basa en caracteristicas publicas de los modelos alternativos; no se dispone de resultados de nimunb/mpnet-scifact para comparar rendimiento de forma cuantitativa.
+Nota: los datos de los modelos comparativos proceden de sus model cards publicas y no de la informacion proporcionada para este modelo; la comparacion de rendimiento no puede establecerse porque nimunb/mpnet-scifact no publica metricas. La licencia del modelo objeto de esta ficha figura como no disponible, lo que impide confirmar si hereda la Apache 2.0 del modelo base.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de metricas: no se reporta nDCG@10 ni ninguna otra medida, por lo que no se puede verificar que el ajuste mejore al modelo base.
-- Entrenamiento con todos los datos de entrenamiento sin validacion: el autor declara que uso todas las afirmaciones de entrenamiento, lo que impide una seleccion de modelo basada en validacion y aumenta el riesgo de sobreajuste.
-- Dominio restringido: ajustado exclusivamente a SciFact y en ingles; su comportamiento fuera del dominio cientifico o en otros idiomas no esta documentado.
-- Licencia no disponible: no se especifica licencia, lo que impide confirmar si el uso comercial esta permitido; debe consultarse con el autor antes de usarlo en produccion.
-- Riesgo de sesgo y alucinacion: como modelo de embeddings no genera texto, pero puede recuperar evidencia irrelevante o sesgada si el corpus de indexacion lo esta; no hay evaluacion de sesgos.
-- Sin pipeline declarado en Hugging Face: la ausencia de pipeline dificulta el uso directo con AutoModel; se recomienda cargarlo via sentence-transformers.
-- Modelo de 0 descargas y 0 likes: sin validacion por parte de la comunidad, lo que refuerza la necesidad de evaluarlo antes de adoptarlo.
-- Contexto limitado a ~512 tokens: los abstracts mas largos o documentos completos pueden truncarse.
+- Ausencia total de metricas: el autor no mide nDCG@10 antes ni despues del fine-tuning, por lo que no hay evidencia cuantitativa de que el ajuste mejore al modelo base; en el peor caso podria degradarlo por sobreajuste a 919 pares.
+- Entrenamiento sobre todo el split de entrenamiento sin validacion: use_all_train: True implica que no hubo conjunto de validacion para seleccionar el checkpoint, lo que impide saber si 3 epocas son las adecuadas.
+- Solo ingles: el modelo esta etiquetado para en y no se ha entrenado para otros idiomas; su uso en castellano producira embeddings de baja calidad.
+- Dominio muy restringido: ajustado exclusivamente sobre SciFact (afirmaciones y abstracts cientificos); su comportamiento fuera de ese dominio (noticias, documentacion tecnica, conversacion) no esta caracterizado.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene verificar la licencia del modelo base (Apache 2.0) y contactar con el autor antes de un despliegue en produccion.
+- Riesgo de alucinacion: no aplica directamente al ser un encoder, pero el pipeline RAG que lo use puede recuperar abstracts irrelevantes si el modelo no discrimina bien, lo que a su vez puede inducir respuestas incorrectas en el generador.
+- Sesgos: no documentados; el corpus SciFact y el modelo base MPNet pueden arrastrar sesgos de la literatura cientifica y de los datos de preentrenamiento, sin que el autor los analice.
+- Sin garantias de mantenimiento: 32 descargas y 0 likes indican un modelo de proyecto personal, sin versionado ni soporte; conviene fijar el commit exacto al integrarlo.
+- Longitud de contexto no confirmada: aunque MPNet base suele aceptar 512 tokens, la model card no lo especifica y no debe asumirse para abstracts largos sin probarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nimunb/mpnet-scifact
 - Modelo base: https://huggingface.co/sentence-transformers/all-mpnet-base-v2
 - Dataset BeIR/scifact: https://huggingface.co/datasets/BeIR/scifact
-- Paper de MPNet: https://arxiv.org/abs/2004.09297
-- Paper de SciFact: https://arxiv.org/abs/2004.14974
-- Repositorio BEIR: https://github.com/BeIR-cellar/beir
-- Libreria sentence-transformers: https://www.sbert.net/
+- Paper de MPNet (Masked and Permuted Pre-training): https://arxiv.org/abs/2004.09297
+- Paper de Sentence-BERT: https://arxiv.org/abs/1908.10084
+- Paper de BEIR: https://arxiv.org/abs/2104.08663
+- Repositorio de sentence-transformers: https://github.com/UKPLab/sentence-transformers
+- Text Embeddings Inference (TEI): https://github.com/huggingface/text-embeddings-inference

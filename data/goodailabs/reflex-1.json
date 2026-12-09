@@ -63,33 +63,51 @@
   "benchmarks": [
     {
       "task": "Conditional choice scoring",
-      "dataset": "AG News: 500-case study diagnostic subset",
+      "dataset": "AG News: 500-case reserved evaluation subset",
       "metric": "Accuracy (%)",
-      "value": 91.2
+      "value": 93
     },
     {
       "task": "Conditional choice scoring",
-      "dataset": "SST-5: 500-case study diagnostic subset",
+      "dataset": "SST-5: 500-case reserved evaluation subset",
       "metric": "Accuracy (%)",
       "value": 59.8
     },
     {
       "task": "Conditional choice scoring",
-      "dataset": "Emotion: 500-case study diagnostic subset",
+      "dataset": "Emotion: 500-case reserved evaluation subset",
       "metric": "Accuracy (%)",
-      "value": 92.2
+      "value": 91.6
     },
     {
       "task": "Conditional choice scoring",
-      "dataset": "Banking77: 500-case study diagnostic subset",
+      "dataset": "Banking77: 495-case reserved evaluation subset",
       "metric": "Accuracy (%)",
-      "value": 95
+      "value": 92.929293
     },
     {
       "task": "Conditional choice scoring",
-      "dataset": "BoolQ: 500-case study diagnostic subset",
+      "dataset": "BoolQ: 202-case reserved evaluation subset",
       "metric": "Accuracy (%)",
-      "value": 86
+      "value": 84.653465
+    },
+    {
+      "task": "Conditional choice scoring",
+      "dataset": "MNLI: 500-case reserved evaluation subset",
+      "metric": "Accuracy (%)",
+      "value": 87.2
+    },
+    {
+      "task": "Conditional choice scoring",
+      "dataset": "RACE: 500-case reserved evaluation subset",
+      "metric": "Accuracy (%)",
+      "value": 57.4
+    },
+    {
+      "task": "Conditional choice scoring",
+      "dataset": "SciQ: 128-case reserved evaluation subset",
+      "metric": "Accuracy (%)",
+      "value": 96.09375
     }
   ],
   "sources": []

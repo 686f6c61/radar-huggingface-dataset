@@ -5,7 +5,7 @@
   "author": "kabilangr",
   "url": "https://huggingface.co/kabilangr/mathi-qwen3-0.6b-GGUF",
   "created_at": "2026-12-02T11:36:06.000Z",
-  "updated_at": "2026-12-02T17:18:44.000Z",
+  "updated_at": "2026-12-09T01:58:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,12 +27,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 722,
+  "downloads_30d": 726,
   "trending_score": 0,
   "parameters": 596049920,
   "parameters_human": "596.0M",
-  "storage_bytes": 2072304768,
-  "storage_human": "2.1 GB",
+  "storage_bytes": 3108456512,
+  "storage_human": "3.1 GB",
   "context_length": 40960,
   "base_model": "Qwen/Qwen3-0.6B",
   "formats": [
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kabilanGR123/mathi-qwen3-0.6b-GGUF",
+  "renamed_at": "2026-12-09T08:32:03.450Z",
   "benchmarks": [],
   "sources": []
 }

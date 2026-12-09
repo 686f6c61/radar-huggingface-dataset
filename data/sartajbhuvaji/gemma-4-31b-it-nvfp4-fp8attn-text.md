@@ -2,90 +2,109 @@
 
 ## Resumen
 
-Este modelo es una versión cuantizada y recortada de **Gemma-4-31B-IT**, la variante instructiva multimodal de Google DeepMind, adaptada por Sartaj Bhuvaji. La modificación principal consiste en eliminar la torre de visión (SigLIP), re-cuantizar todas las proyecciones de atención a FP8 (escala por tensor) y mantener los MLPs en el formato NVFP4 de NVIDIA, tal como los distribuye NVIDIA en su checkpoint `nvidia/Gemma-4-31B-IT-NVFP4`. El resultado es un modelo puramente textual de 23 GB, un 29,5% más ligero que el checkpoint original de NVIDIA (32,63 GB).
+Gemma-4-31B-IT-NVFP4-FP8attn-text es una cuantización derivada del modelo Gemma 4 de 31 mil millones de parámetros en su variante instruct, publicada por el desarrollador independiente Sartaj Bhuvaji. Parte del checkpoint NVFP4 oficial de NVIDIA (nvidia/Gemma-4-31B-IT-NVFP4) y aplica dos modificaciones: elimina la torre de visión SigLIP y recuantiza las 230 proyecciones de atención de BF16 a FP8, reduciendo el peso del repositorio de 32,63 GB a 23,00 GB (−29,5 %). El resultado es un modelo exclusivamente de texto, con licencia Apache 2.0 y pesos en formato safetensors.
 
-La relevancia de esta ficha radica en que ofrece una alternativa de menor huella de memoria para despliegues en hardware Blackwell (sm_100+), donde NVFP4 puede ejecutarse de forma nativa. A diferencia de la versión de NVIDIA, que deja la atención en BF16, aquí se aplica FP8 a las 230 proyecciones de atención, lo que reduce aún más el uso de VRAM. Sin embargo, esto introduce una ligera degradación en la distribución de probabilidad, medida mediante divergencia KL, aunque el autor afirma que la calidad de generación sigue siendo muy cercana a la del modelo BF16 original.
+La motivación es concreta: el build de NVIDIA deja 63 módulos sin cuantizar, de los cuales 60 son bloques de atención, lo que convierte la atención en BF16 en el mayor bloque individual del archivo (15,85 GB de 7,93B parámetros). El autor cuantiza únicamente los pesos de esas proyecciones a float8_e4m3 con escala por tensor, sin tocar las MLP (que permanecen byte a byte idénticas a las de NVIDIA) ni las escalas RMSNorm q_norm y k_norm.
+
+Es relevante para quienes despliegan Gemma 4 en entornos con memoria limitada y no necesitan entrada multimodal: reduce el espacio en disco y acelera la decodificación en batch 1, que está limitada por ancho de banda de memoria, a cambio de renunciar a la ganancia de prefill (las activaciones BF16 no alimentan los tensor cores FP8) y de degradar el rendimiento de decodificación especulativa. El autor documenta la verificación de identidad bit a bit de las proyecciones extraídas y una comparación de divergencia KL frente al modelo BF16 de referencia.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (60 capas) |
-| Parámetros totales | 31B (modelo original); 20.292.849.980 en el checkpoint cuantizado |
-| Parámetros activos | No aplicable (modelo denso) |
-| Longitud de contexto | 256K tokens (según el modelo base google/gemma-4-31B-it) |
-| Tipos de cuantización | NVFP4 (MLPs) y FP8 (atención) |
-| Idiomas soportados | Inglés (declarado); el modelo base soporta más de 140 idiomas |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (cuantizados NVFP4 y FP8) |
+| Arquitectura | Transformer decoder-only (familia Gemma 4), con atención y MLP por capas; `attention_k_eq_v` en 10 capas |
+| Parámetros totales | 30.697.345.340 (30,7B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | NVFP4 (MLP, grupo 16) heredado de NVIDIA; FP8 `float8_e4m3` con escala por tensor en atención; BF16 en embeddings y normas |
+| Idiomas soportados | Inglés (declarado en la model card); el autor reporta traducción al alemán correcta en pruebas cualitativas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 23,0 GB); etiquetado como 8-bit |
+| Componentes | MLP 20,8B (NVFP4), atención 7,93B (FP8), embeddings atados 1,41B (BF16); torre de visión eliminada |
+| Librería declarada | transformers (aunque el checkpoint no carga en transformers, ver limitaciones) |
+| Creado / actualizado | 2026-08-22 / 2026-11-02 |
+| Descargas / likes | 32 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye a partir de `google/gemma-4-31B-it`, un transformer denso de 60 capas con atención multi-cabeza y MLPs. La cuantización se realiza en dos etapas: primero se copian los pesos NVFP4 de NVIDIA para las capas MLP (20,8B de parámetros, con escala en dos niveles), y después se re-cuantifican las 230 proyecciones de atención (7,93B de parámetros) a FP8 con escala por tensor, usando `float8_e4m3`. Las normas RMS (`q_norm` y `k_norm`) se dejan intactas por su sensibilidad a la precisión. La torre de visión (SigLIP, ~576M parámetros) se elimina por completo.
+La arquitectura subyacente es un transformer decoder-only de la familia Gemma 4, con 60 capas y un total de 30,7B parámetros. Una particularidad estructural es que Gemma 4 activa `attention_k_eq_v`, de modo que 10 capas comparten K y V y carecen de `v_proj` separada; por eso el recuento de proyecciones de atención recuantizadas es 230 y no 240. Los embeddings están atados y suman 1,41B parámetros. El modelo original incluye una torre de visión SigLIP de aproximadamente 576M parámetros que en esta variante se ha eliminado por completo.
 
-No se proporcionan datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, o si se usó RLHF/DPO). La cuantización fue realizada con la herramienta `unfuse` del autor, que permite extraer y re-cuantizar componentes del checkpoint. El proceso de cuantización es solo de pesos (weights-only), no se cuantizan activaciones, lo que simplifica la calibración y evita errores por outliers en atención.
+No se aporta información sobre el entrenamiento original (número de tokens, composición del dataset, fases de RLHF o DPO), ya que esta ficha describe una cuantización, no un modelo entrenado desde cero. La innovación técnica del checkpoint es el proceso de cuantización: extracción de los pesos de atención del build de NVIDIA (que los conserva en BF16), conversión a FP8 solo de pesos con escala por tensor, y verificación de que la extracción es bit-idéntica al original BF16 (diferencia máxima 0,0000 en `q_proj` de las capas 0, 30 y 59). Las MLP conservan la cuantización NVFP4 de dos niveles de NVIDIA, cuya reconstrucción de rango se valida (`weight_scale.max() × weight_scale_2 × 6 = 0,261719`, igual al absmax original). El autor documenta además el impacto en decodificación especulativa: el borrador `google/gemma-4-31B-it-assistant` (0,47B) fue entrenado contra el objetivo BF16, y cuantizar el objetivo reduce los tokens por forward pass de 2,220 (BF16) a 1,655 (NVFP4 de NVIDIA) y a 1,247 (esta variante), es decir, una pérdida del 43,8 % del techo aritmético de aceleración.
 
 ## Capacidades
 
-- Generación de texto en inglés, con razonamiento, codificación y matemáticas, heredadas del modelo base Gemma 4.
-- Soporte de conversación multi-turno mediante el chat template.
-- Capacidad de tool calling y función calling, aunque no se ha verificado explícitamente en esta versión cuantizada.
-- Soporte para agentes y razonamiento multi-paso, según las características del modelo base.
-- Contexto largo de hasta 256K tokens, útil para documentos extensos o historias de conversación largas.
-- Modelo exclusivamente de texto (sin visión), a diferencia del modelo base multimodal.
+- Generación de texto conversacional en inglés con plantilla de chat (variante IT).
+- Razonamiento y respuesta a preguntas de tipo múltiple elección (el modelo base reporta GPQA).
+- Aritmética y resolución de problemas numéricos: el autor verifica 17 × 24 = 408 con resultados equivalentes al BF16.
+- Traducción: se reporta una traducción al alemán idéntica a nivel de token respecto a la referencia BF16.
+- Capacidades multilingües limitadas: la model card solo declara inglés, aunque la prueba cualitativa sugiere transferencia parcial a otras lenguas.
+- Sin visión: la torre SigLIP ha sido eliminada, por lo que no procesa imágenes.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking o etiquetas think: no disponible en la información proporcionada.
+- Audio: no soportado.
 
 ## Casos de uso
 
-- **Asistente de programación en local**: el modelo puede generar código, explicar algoritmos y depurar errores, y su tamaño reducido permite ejecutarlo en una GPU de consumo (como una RTX 5090) con cuantización NVFP4.
-- **Procesamiento de documentos largos**: con 256K tokens de contexto, puede resumir o extraer información de informes, contratos o tesis completas sin truncar.
-- **Chat de soporte técnico**: puede mantener conversaciones multi-turno con historial extenso, adecuado para sistemas de atención al cliente en inglés.
-- **Generación de contenido multilingüe**: aunque el checkpoint declara solo inglés, el modelo base soporta más de 140 idiomas, por lo que podría usarse para traducción o creación de contenido en varios idiomas si se carga el modelo base o se expande la cuantización.
-- **Análisis de sentimiento y clasificación de texto**: puede realizar tareas de clasificación con instrucciones precisas, aprovechando su capacidad de razonamiento.
-- **Despliegue en edge con vLLM**: al ser un checkpoint cuantizado de 23 GB, cabe en GPUs de 24 GB y puede servirse con vLLM para inferencia de alto rendimiento en producción.
+- Despliegue de chat de texto en GPUs con memoria ajustada: al ocupar 23 GB en lugar de 32,63 GB, el checkpoint cabe en tarjetas de 24 GB con cuantización adicional o en GPUs de 48 GB con margen para caché KV, siempre que no se requiera entrada de imagen.
+- Servicio de generación en batch 1 con latencia sensible al ancho de banda: la decodificación está limitada por memoria, y el recorte de atención a FP8 reduce el tráfico de pesos en esa fase, lo que se traduce en mayor velocidad por token.
+- Traducción automática de documentos de texto: el modelo produce traducciones token-idénticas a la referencia BF16 en las pruebas del autor, lo que lo hace apto para pipelines de traducción donde no se necesita multimodalidad.
+- Asistente de cálculo y resolución de problemas aritméticos: verificado con resultados correctos en operaciones como 17 × 24, adecuado para tareas de matemáticas escolares o validación numérica en formularios.
+- Evaluación comparativa de técnicas de cuantización: sirve como referencia para estudiar el efecto de cuantizar atención en FP8 frente a mantenerla en BF16, con métricas de KL y top-1 publicadas por el autor.
+- Investigación sobre decodificación especulativa con objetivos cuantizados: el checkpoint documenta la degradación de tokens por forward pass (de 2,220 a 1,247), útil para calibrar expectativas en pipelines que combinan drafter y objetivo cuantizado.
+- Sustitución de un modelo multimodal por uno de texto en producción: si el pipeline solo consume texto, eliminar la torre de visión reduce 576M parámetros y 1,15 GB sin afectar a las rutas de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo específico. La model card reporta métricas de calidad de la cuantización comparando con el modelo BF16 original:
+El autor no publica benchmarks de precisión estándar (MMLU, HumanEval, GSM8K) para esta variante. Sí reporta métricas de divergencia frente al BF16 `google/gemma-4-31B-it` mediante la plantilla de chat, sobre seis prompts:
 
-| Métrica | NVIDIA NVFP4 | Este modelo |
+| Métrica | NVIDIA NVFP4 | Esta variante |
 |---|---|---|
-| Peor top-1 (frente a BF16) | 0,7826 | 0,9130 |
-| Peor KL (frente a BF16) | 1,448e-01 | 1,716e-01 |
+| Peor top-1 | 0,7826 | 0,9130 |
+| Peor KL | 1,448e-01 | 1,716e-01 |
+| Tokens por forward del objetivo (decodificación especulativa) | 1,655 | 1,247 |
+| Pérdida de techo de speedup frente a BF16 (2,220 tok/fwd) | −25,4 % | −43,8 % |
 
-El autor señala que el incremento de KL (1,19× respecto a NVIDIA) es esperable al añadir una cuantización adicional, y que la calidad de generación es casi idéntica en pruebas con 408 prompts, incluyendo una traducción al alemán idéntica token a token. No obstante, la muestra es pequeña y la top-1 no está limpia entre las dos versiones.
+El autor advierte que seis prompts son una muestra pequeña, que la columna top-1 no está limpiamente ordenada entre ambos builds y que la KL sobre un vocabulario de 262k es mucho más sensible que la precisión en múltiple elección. Cita como referencia que NVIDIA publicó GPQA 85,35 % frente a 85,80 % para su build, lo que considera prácticamente sin pérdida.
 
 ## Requisitos de hardware
 
-- **GPU Blackwell obligatoria** (sm_100+): el formato NVFP4 solo se ejecuta nativamente en esta arquitectura (por ejemplo, B200, RTX 5090). En hardware anterior, los MLPs no pueden ejecutarse y se requeriría dequantizar a BF16.
-- **VRAM estimada**: el checkpoint ocupa 23 GB, por lo que se necesita una GPU con al menos 24 GB de VRAM para la inferencia. El KV cache a 256K tokens añade ~11 GB adicionales.
-- **GPU recomendadas**: NVIDIA Blackwell (B200, RTX 5090) para ejecución nativa. Alternativamente, una GPU con 32 GB+ si se dequantiza a BF16.
-- **Opciones de despliegue**: vLLM es la opción recomendada, ya que `transformers` no puede cargar este checkpoint (el campo `quant_method: modelopt` no está soportado y falla). También se puede usar `tools/dequantize.py` del repo `unfuse` para expandir a BF16 y usar otras herramientas.
-- **Latencia**: no se proporcionan datos de throughput, pero al ser una cuantización de pesos, la latencia de decodificación batch-1 está limitada por el ancho de banda de memoria, por lo que la reducción de tamaño mejora la velocidad en ese escenario.
+- VRAM estimada: el checkpoint ocupa 23,0 GB en disco; en runtime, sin embargo, NVFP4 no se beneficia de ahorro de memoria si no hay tensor cores FP4 nativos (ver más abajo). Una A100 de 40 GB se quedó sin memoria al cargar este checkpoint según el autor.
+- GPU recomendadas: Blackwell (para tensor cores FP4 nativos y máximo aprovechamiento del formato NVFP4); A100 y T4 están validadas por `ModelOptMixedPrecisionConfig.get_min_capability()` (SM75 y SM80) mediante el kernel `MarlinNvFp4LinearKernel`, que repaqueta a W4A16.
+- Caché KV en FP8: requiere SM89 o superior. En tarjetas anteriores hay que pasar `--kv-cache-dtype bfloat16`, o vLLM rechaza la carga con el error de backend Triton.
+- Cabe en GPU de consumo: no confirmado; con 23 GB de pesos más caché KV, una RTX 4090 de 24 GB queda al límite y no hay datos publicados de ejecución en esa tarjeta.
+- Opciones de despliegue: vLLM es la vía documentada (selecciona `MarlinNvFp4LinearKernel`); transformers no puede cargar el checkpoint porque `quant_method: modelopt` no está soportado. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras absolutas; solo la métrica relativa de tokens por forward pass en decodificación especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Cuantización | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `google/gemma-4-31B-it` | 31B | BF16 | 256K | Apache-2.0 | Hugging Face |
-| `nvidia/Gemma-4-31B-IT-NVFP4` | 31B (NVFP4 MLPs, BF16 attention) | 32,63 GB | 256K | Apache-2.0 | Hugging Face |
-| Este modelo | 31B (NVFP4 MLPs, FP8 attention) | 23 GB | 256K | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Tamaño en disco | Notas |
+|---|---|---|---|---|---|---|
+| Esta variante (sartajbhuvaji) | 30,7B | No disponible | NVFP4 MLP + FP8 atención | Apache 2.0 | 23,00 GB | Solo texto; sin torre de visión |
+| nvidia/Gemma-4-31B-IT-NVFP4 | 30,7B (aprox.) | No disponible | NVFP4 MLP, atención BF16 | Apache 2.0 (según base) | 32,63 GB | Multimodal; punto de partida |
+| google/gemma-4-31B-it | 30,7B (aprox.) | No disponible | BF16 | Términos Gemma (no confirmado) | No disponible | Referencia de calidad; borrador asociado de 0,47B |
+| google/gemma-4-31B-it-assistant | 0,47B | No disponible | BF16 | No disponible | No disponible | Borrador para decodificación especulativa |
 
-La ventaja de este modelo es la reducción de memoria adicional (~30% menos que NVIDIA) a costa de una ligera pérdida de precisión en la distribución de tokens. La comparación con otros modelos de la misma categoría (como Gemma 3 27B o Llama 3.3 70B) no se ha incluido por falta de datos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos adicionales entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Exclusivamente texto**: la torre de visión ha sido eliminada; no acepta imágenes ni video.
-- **NVFP4 solo en Blackwell**: en GPUs anteriores, el modelo no puede ejecutarse sin dequantizar a BF16, lo que anula la ventaja de memoria.
-- **Incompatibilidad con `transformers`**: la librería no reconoce el formato `modelopt` y falla al cargar el checkpoint. Se debe usar vLLM o expandir a BF16.
-- **Pérdida de precisión**: la cuantización FP8 en atención introduce una ligera degradación (KL 1,716e-01 vs 1,448e-01 de NVIDIA), que puede afectar a tareas que requieren alta exactitud.
-- **Idioma**: aunque el modelo base es multilingüe, este checkpoint declara solo inglés; el rendimiento en otros idiomas no está garantizado.
-- **KV cache grande**: con contexto completo de 256K, la memoria del cache puede alcanzar ~11 GB, lo que reduce el espacio disponible para el batch.
+- Solo texto: la torre de visión SigLIP se ha eliminado; para tareas de imagen hay que usar el modelo base.
+- NVFP4 no requiere Blackwell bajo vLLM, pero sin tensor cores FP4 nativos el kernel Marlin repaqueta a W4A16 y el ahorro de tamaño almacenado no se convierte en ahorro de memoria en runtime; el autor reporta OOM en una A100 de 40 GB al cargar 23 GB.
+- La caché KV en FP8 exige SM89 o superior; en GPUs más antiguas hay que forzar `bfloat16` en vLLM.
+- transformers no puede cargar el checkpoint (`quant_method: modelopt` no soportado), lo que contradice la etiqueta `library_name: transformers` del repo.
+- La decodificación especulativa pierde el 43,8 % del techo de aceleración frente al objetivo BF16; un "hasta 3×" publicado para el emparejamiento BF16 no se traslada a este objetivo cuantizado.
+- La validación de calidad se basa en seis prompts, muestra pequeña y con ordenamiento inconsistente en top-1; el propio autor pide tratar los datos como indicativos.
+- La model card solo declara inglés; el rendimiento en otros idiomas no está evaluado sistemáticamente.
+- Riesgo de alucinación y sesgos: no documentados específicamente para esta variante; heredados del modelo base Gemma 4 IT.
+- Uso comercial: la licencia del repo es Apache 2.0, pero conviene verificar los términos del modelo base de Google antes de un despliegue en producción.
+- No hay información sobre tool calling, agentes ni modo thinking; no asumir su disponibilidad.
 
 ## Enlaces
 
-- [Hugging Face - sartajbhuvaji/Gemma-4-31B-IT-NVFP4-FP8attn-text](https://huggingface.co/sartajbhuvaji/Gemma-4-31B-IT-NVFP4-FP8attn-text)
-- [Hugging Face - google/gemma-4-31B](https://huggingface.co/google/gemma-4-31B)
-- [Hugging Face - nvidia/Gemma-4-31B-IT-NVFP4](https://huggingface.co/nvidia/Gemma-4-31B-IT-NVFP4)
-- [Repositorio unfuse (herramienta de cuantización)](https://github.com/SartajBhuvaji/unfuse)
-- [Model card de Gemma 4 (Google AI for Developers)](https://ai.google.dev/gemma/docs/core/model_card_4)
-- [NVIDIA NIM - Gemma 4 31B IT](https://build.nvidia.com/google/gemma-4-31b-it/modelcard)
+- Modelo en Hugging Face: https://huggingface.co/sartajbhuvaji/Gemma-4-31B-IT-NVFP4-FP8attn-text
+- Modelo base: https://huggingface.co/nvidia/Gemma-4-31B-IT-NVFP4
+- Referencia BF16: https://huggingface.co/google/gemma-4-31B-it
+- Borrador especulativo: https://huggingface.co/google/gemma-4-31B-it-assistant
+- Herramienta de cuantización `unfuse`: https://github.com/SartajBhuvaji/unfuse
+- Notebook con resultados: https://github.com/SartajBhuvaji/unfuse/tree/main/notebooks/gemma-4-31b-nvfp4

@@ -2,97 +2,93 @@
 
 ## Resumen
 
-multilingual-e5-small es un modelo de embeddings de texto desarrollado originalmente por Microsoft (intfloat) y redistribuido aquí por kjarni-ai como empaquetado listo para usar con la librería Kjarni. Se trata de un modelo BERT de 117,6 millones de parámetros que proyecta texto a vectores densos de 384 dimensiones y admite secuencias de hasta 512 tokens, pensado para tareas de similitud semántica y búsqueda semántica multilingüe.
+multilingual-e5-small es un modelo de embeddings de texto desarrollado originalmente por Microsoft (intfloat) y redistribuido por kjarni-ai para su uso dentro de la libreria Kjarni. Se trata de un modelo BERT de 117,6 millones de parametros que proyecta texto a vectores densos de 384 dimensiones, con una ventana de hasta 512 tokens y cobertura de aproximadamente 100 idiomas. Su funcion principal es la similitud semantica y la busqueda semantica multilingue: permite que una consulta en un idioma recupere pasajes relevantes escritos en otro.
 
-La relevancia de esta ficha concreta reside en el empaquetado: los pesos safetensors, la configuración y el tokenizer son idénticos byte a byte al modelo original en la revisión `614241f622f53c4eeff9890bdc4f31cfecc418b3`, pero se eliminan las copias en PyTorch, ONNX y OpenVINO. El objetivo es ejecutar embeddings de forma local sin runtime de Python, sin PyTorch, sin ONNX Runtime y sin servidor, a través de bindings nativos de Kjarni en Python, Rust, C#, C++ y Go.
+La relevancia de esta publicacion concreta no reside en cambios del modelo, sino en el empaquetado. Los pesos safetensors, la configuracion y el tokenizer son identicos byte a byte a los del modelo original en la revision `614241f622f53c4eeff9890bdc4f31cfecc418b3`. La diferencia es que se omiten las copias en PyTorch, ONNX y OpenVINO, y se ofrece un runtime nativo (Rust con bindings a Python, C#, C++, Go y CLI) que elimina la dependencia de Python, PyTorch u ONNX Runtime en produccion.
 
-El modelo cubre alrededor de 100 idiomas, lo que permite que una consulta en un idioma recupere pasajes relevantes en otro. Es una opción adecuada cuando se necesita un codificador de frases ligero (unos 470 MB) que quepa en cualquier máquina y funcione completamente offline, a cambio de renunciar a generación de texto y a capacidades de razonamiento.
+Es util para equipos que necesitan embeddings multilingues en entornos con restricciones de dependencias, despliegues offline o integraciones en lenguajes compilados, donde cargar un stack de Python resulta costoso o inviable. El modelo pesa unos 470 MB y se descarga en el primer uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (encoder bidireccional) |
+| Arquitectura | Transformer tipo BERT (encoder) |
 | Parametros totales | 117.654.272 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors sin cuantizar) |
-| Idiomas soportados | alrededor de 100 idiomas (segun la model card original) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | aproximadamente 100 idiomas (segun model card original) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Dimension de embedding | 384 |
-| Libreria de ejecucion | kjarni |
-| Tamano del repositorio | 0,5 GB (modelo de unos 470 MB) |
+| Dimension del embedding | 384 |
 | Modelo base | intfloat/multilingual-e5-small |
-| Pipeline | sentence-similarity |
+| Libreria de despliegue | kjarni |
+| Tamano del repo | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder de tipo BERT con 117,6 millones de parámetros, que produce un vector normalizado de 384 dimensiones por texto. No es un modelo generativo: no decodifica tokens ni mantiene conversaciones, sino que calcula representaciones densas para comparar textos mediante similitud coseno. El límite de entrada es de 512 tokens, por lo que los documentos largos deben trocearse antes de indexarlos.
+El modelo es un encoder Transformer de estilo BERT con 117,6 millones de parametros, que produce una representacion densa de 384 dimensiones por texto de entrada, con un maximo de 512 tokens. No es un modelo generativo: no decodifica texto, solo genera embeddings normalizados aptos para indexacion y calculo de similitud coseno.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no se especifican en la información proporcionada; la model card remite a la ficha original de intfloat/multilingual-e5-small. Sí se documenta una convención de uso obligatoria: cada texto debe prefijarse con `query: ` cuando actúa como consulta y con `passage: ` cuando actúa como documento a recuperar. Omitir estos prefijos degrada la calidad de la similitud. El empaquetado de kjarni no modifica pesos, configuración ni tokenizer; solo sustituye la model card y elimina los artefactos de otros formatos.
+Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se documentan en esta publicacion; la model card remite explicitamente a la model card original de intfloat/multilingual-e5-small para datos de entrenamiento, benchmarks y uso previsto. La innovacion practica de esta version es el empaquetado: pesos sin modificar y un runtime nativo que evita Python, PyTorch y ONNX Runtime. El prefijo `query: ` o `passage: ` forma parte del protocolo de uso del modelo E5 y debe respetarse para obtener similitudes correctas.
 
 ## Capacidades
 
-- Generación de embeddings de texto normalizados de 384 dimensiones para similitud semántica y búsqueda.
-- Similitud entre frases y recuperación cross-lingüe: una consulta en inglés puede recuperar pasajes en alemán o español con puntuaciones próximas (0,904 y 0,901 en el ejemplo de la model card).
-- Búsqueda semántica sobre corpus documentales mediante los componentes `Indexer` y `Searcher` de Kjarni, con modos de búsqueda por palabra clave, por significado e híbrida.
-- Ejecución totalmente offline y local, sin Python runtime, PyTorch, ONNX Runtime ni servidor.
-- Bindings nativos en Python, Rust, C#, C++ (C++23) y Go, además de interfaz de línea de comandos.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni razonamiento multi-paso: es exclusivamente un codificador de frases.
+- Generacion de embeddings de texto de 384 dimensiones, normalizados, para indexacion vectorial.
+- Similitud semantica multilingue: recuperacion de pasajes relevantes en un idioma a partir de consultas en otro.
+- Busqueda semantica, busqueda por palabras clave y busqueda hibrida mediante los componentes `Indexer` y `Searcher` de Kjarni.
+- Procesamiento por lotes de documentos para construir indices desde una carpeta de ficheros.
+- Soporte de multiples lenguajes de integracion: CLI, Python, Rust, C#, C++23 y Go.
+- Ejecucion totalmente offline y local, sin servidor ni runtime de Python.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio ni tool calling.
 
 ## Casos de uso
 
-- Búsqueda semántica multilingüe en documentación técnica: se indexan los fragmentos con prefijo `passage: ` y se consulta con `query: `, de modo que un usuario que pregunta en castellano recupera artículos escritos en inglés o alemán sin traducción intermedia.
-- Atención al cliente con base de conocimiento: dado que el modelo funciona offline y sin servidor, puede embeberse en una aplicación de escritorio o en el backend de un helpdesk para resolver preguntas frecuentes comparando la consulta del usuario con respuestas previamente indexadas.
-- Deduplicación y agrupación de tickets o incidencias: se calculan los embeddings de los textos entrantes y se agrupan por similitud coseno para detectar duplicados o clasificar por tema antes de asignarlos a un equipo.
-- Filtrado de contenidos y moderación asistida: comparar mensajes contra un conjunto de ejemplos etiquetados para marcar textos semánticamente próximos a categorías problemáticas, con la ventaja de que el procesamiento no sale de la máquina.
-- Sistemas de recomendación de artículos o productos: indexar descripciones y calcular la similitud entre el historial del usuario y el catálogo, aprovechando el tamaño reducido del modelo para actualizar el índice con frecuencia.
-- Componente de recuperación en pipelines RAG: al ser un codificador ligero de 118 millones de parámetros, puede ejecutarse en la misma máquina que el generador o incluso en paralelo en CPU, reduciendo la latencia de la fase de retrieval.
-- Procesamiento por lotes en entornos sin GPU: al no requerir PyTorch ni ONNX Runtime, encaja en contenedores mínimos o dispositivos de borde donde instalar un stack de deep learning completo no es viable.
+- Busqueda semantica multilingue en documentacion tecnica: indexar manuales en varios idiomas y permitir que una consulta en castellano recupere fragmentos en ingles o aleman, aprovechando la alineacion cross-lingue del modelo E5.
+- Atencion al cliente con base de conocimiento: comparar la pregunta del usuario con articulos de ayuda previamente embebidos y devolver los mas similares, con latencia baja gracias al tamano reducido del modelo.
+- Deduplicacion y agrupacion de tickets de soporte: generar embeddings de cada ticket y agrupar por similitud coseno para detectar incidencias recurrentes.
+- Clasificacion semantica de contenidos: usar los vectores como features de entrada en un clasificador ligero para categorizar noticias, resenas o correos.
+- Deteccion de parafrasis y plagio: comparar pares de textos y umbralizar la similitud coseno para identificar duplicados o reformulaciones.
+- Integracion en servicios compilados: desplegar el modelo dentro de un servicio en Rust, Go o C# sin arrastrar un entorno Python, util en contenedores minimos o entornos edge.
+- Motor de recomendacion de articulos: embeber el catalogo y el historial de lectura del usuario para sugerir contenidos semanticamente proximos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta copia remite explícitamente a la ficha original de intfloat/multilingual-e5-small para consultar datos de entrenamiento, benchmarks y uso previsto. El único dato numérico de comportamiento que aparece es el ejemplo ilustrativo de similitudes (0,904, 0,901 y 0,752 para tres pares consulta-pasaje), que no constituye una evaluación sistemática.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta publicacion no incluye metricas propias y remite a la model card original de intfloat/multilingual-e5-small para los resultados de evaluacion. Los unicos datos numericos aportados son ejemplos de similitud coseno: 0,904 entre una consulta en ingles y su par en aleman, 0,901 con el par en castellano y 0,752 con un texto no relacionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 117,6 millones de parámetros en safetensors, los pesos ocupan aproximadamente 470 MB; en fp32 la huella ronda 0,5 GB y puede reducirse con cuantización posterior, aunque el repositorio no distribuye variantes cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre es suficiente; no requiere A100 ni H100, y tarjetas consumer como GTX 1650, RTX 3060 o superiores sobran para el modelo.
-- Cabe holgadamente en GPU consumer e incluso puede ejecutarse en CPU, que es el escenario natural del empaquetado de Kjarni al no depender de PyTorch ni de ONNX Runtime.
-- Opciones de despliegue: la vía documentada es la librería Kjarni (CLI, Python, Rust, C#, C++, Go). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de embeddings de este tipo en el caso de los motores de generación.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en torno a 0,5 GB en precision completa (fp32), dado el tamano del modelo (~470 MB); menor en fp16 o cuantizado, aunque no se documentan variantes cuantizadas.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre; el modelo es lo bastante pequeno para ejecutarse en CPU con latencia aceptable.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: runtime nativo de Kjarni (CLI, Python, Rust, C#, C++, Go); los formatos PyTorch, ONNX y OpenVINO no se incluyen en este repositorio, aunque pueden obtenerse del modelo original.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| kjarni-ai/multilingual-e5-small | 117,6 M | 512 tokens | 384 | ~100 | MIT | Pesos idénticos a intfloat; empaquetado nativo sin PyTorch/ONNX |
-| intfloat/multilingual-e5-small | 117,6 M | 512 tokens | 384 | ~100 | MIT | Modelo original de Microsoft; incluye pesos PyTorch, ONNX y OpenVINO |
-| intfloat/multilingual-e5-base | no disponible en la información | no disponible | no disponible | ~100 | MIT | Variante de mayor tamaño de la misma familia, no evaluada aquí |
+| Modelo | Parametros | Dimensiones | Contexto | Idiomas | Licencia |
+|---|---|---|---|---|---|
+| kjarni-ai/multilingual-e5-small | 117,6 M | 384 | 512 | ~100 | MIT |
+| intfloat/multilingual-e5-small (original) | 117,6 M | 384 | 512 | ~100 | MIT |
+| intfloat/multilingual-e5-base (original) | no disponible en esta ficha | no disponible | no disponible | ~100 | MIT |
 
-La comparación con alternativas de otros fabricantes (por ejemplo, modelos de la familia BGE o LaBSE) no está disponible en la información proporcionada.
+La comparacion mas directa es con el modelo original de intfloat: pesos identicos, misma licencia y mismas capacidades; la diferencia esta en el empaquetado y el runtime. Frente a variantes de mayor tamano de la familia E5, esta version prioriza velocidad y huella de memoria a costa de capacidad de representacion. No se dispone de datos de benchmarks en la informacion proporcionada para comparar rendimiento numerico entre alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, código ni respuestas; solo vectores. No debe plantearse para tareas de chat o razonamiento.
-- Límite estricto de 512 tokens por entrada; los documentos más largos requieren troceado previo y una estrategia de agregación de embeddings.
-- El uso de los prefijos `query: ` y `passage: ` es obligatorio según la model card; omitirlos altera la distribución esperada y degrada la similitud.
-- Riesgo de alucinación no aplica en sentido estricto, pero sí existe riesgo de falsos positivos en recuperación cuando los textos comparten vocabulario pero no significado.
-- Sesgos conocidos: no se documentan en la información disponible; al derivar de un corpus multilingüe web, es previsible que herede sesgos lingüísticos y culturales del entrenamiento original.
-- Cobertura idiomática: se indican alrededor de 100 idiomas, pero no se detalla el rendimiento por idioma ni el soporte específico del castellano más allá de los ejemplos.
-- Licencia MIT, que permite uso comercial y modificación; el aviso de la model card aclara que kjarni-ai no está afiliado ni respaldado por Microsoft (intfloat).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la librería Kjarni es un requisito de ejecución documentado; conviene validar su madurez antes de adoptarlo en producción.
-- Al eliminarse las copias ONNX y OpenVINO, no es posible usar el modelo con esos runtimes a partir de este repositorio; habría que acudir al original.
+- No es un modelo generativo: no produce texto, codigo ni respuestas; solo embeddings.
+- Ventana limitada a 512 tokens; textos mas largos deben truncarse o dividirse en fragmentos, lo que puede perder contexto.
+- Requiere el prefijo `query: ` o `passage: ` para funcionar correctamente; omitirlo degrada la calidad de las similitudes.
+- Riesgo de sesgos heredados del corpus de entrenamiento original, no documentados en esta publicacion.
+- Riesgo de falsos positivos en similitud coseno con textos lexicamente parecidos pero semanticamente distintos; conviene calibrar umbrales por caso de uso.
+- La licencia MIT permite uso comercial, pero la model card aclara que Kjarni y este hosting no estan afiliados ni respaldados por Microsoft (intfloat).
+- Dependencia del runtime propietario de Kjarni para el empaquetado nativo; para otros stacks hay que recurrir al modelo original.
+- No se documentan tipos de cuantizacion ni metricas de latencia, lo que dificulta planificar capacidad en produccion sin pruebas propias.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/multilingual-e5-small
+- Modelo en Hugging Face: https://huggingface.co/kjarni-ai/multilingual-e5-small
 - Modelo original: https://huggingface.co/intfloat/multilingual-e5-small
-- Documentación de Kjarni: https://kjarni.ai
-- Script de instalación de Kjarni: https://kjarni.ai/install.sh
-- Instalación en Windows: https://kjarni.ai/install.ps1
-- Paquete de Python: https://pypi.org/project/kjarni/ (referenciado como `pip install kjarni`)
-- Paquete de Go: https://github.com/kjarni-ai/kjarni-go
-- Paquete de Rust: `cargo add kjarni` (referenciado en la model card)
-- Paquete de .NET: `dotnet add package Kjarni` (referenciado en la model card)
+- Revision de pesos referenciada: `614241f622f53c4eeff9890bdc4f31cfecc418b3` en intfloat/multilingual-e5-small
+- Documentacion de Kjarni: https://kjarni.ai
+- Repositorio y releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
+- Bindings de Go: https://github.com/kjarni-ai/kjarni-go

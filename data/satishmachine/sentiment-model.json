@@ -49,32 +49,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?search=sentiment-analysis",
-      "snippet": "Explore machine learning models. Anthos23/sentiment-roberta-large-english-finetuned-sentiment-analysis"
+      "task": "Sentiment Analysis",
+      "dataset": "Tweet Sentiment Multilingual (English)",
+      "metric": "Accuracy",
+      "value": 0.72
     },
     {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "This AI model release calendar tracks major model launches across OpenAI, Anthropic, Google DeepMind, SpaceXAI, DeepSeek, Qwen, Moonshot AI, Meta, Mistral AI, MiniMax, and other important AI labs. You can use the newest-first tables to find the release date, provider, release stage, and model type."
+      "task": "Sentiment Analysis",
+      "dataset": "Tweet Sentiment Multilingual (English)",
+      "metric": "F1 (Weighted)",
+      "value": 0.72
     },
     {
-      "title": "sagarstpatil/sentiment-model · Hugging Face",
-      "url": "https://huggingface.co/sagarstpatil/sentiment-model",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - Bairavi05/Sentiment-Analysis: A complete end-to-end sentiment ...",
-      "url": "https://github.com/Bairavi05/Sentiment-Analysis",
-      "snippet": "A complete sentiment analysis system that predicts six emotions — sad, joy, love, anger, fear, surprise — using a hybrid model combining Machine Learning, LSTM, and Ensemble Voting. The project includes a ready-to-use Streamlit web app."
-    },
-    {
-      "title": "GitHub - BenWiseman/sentiment.ai: Package for using deep learning ...",
-      "url": "https://github.com/BenWiseman/sentiment.ai",
-      "snippet": "The most complete on-device sentiment toolkit in the R/Python ecosystem. It ships hate-speech / mixed / style flags, intent-based profiles, an interactive sentiment map, and opt-in transformer backends for when you want maximum accuracy. The default model, on-device e5-base, matches the paid OpenAI embedding (text-embedding-3-small) on our benchmarks: that quality, free, across ~100 languages ..."
+      "task": "Sentiment Analysis",
+      "dataset": "Tweet Sentiment Multilingual (English)",
+      "metric": "F1 (Macro)",
+      "value": 0.7
     }
-  ]
+  ],
+  "sources": []
 }

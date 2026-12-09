@@ -2,97 +2,99 @@
 
 ## Resumen
 
-connectailab-rl-highj-teacher es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-0.8B, publicado por minjunglee27 (Minjung Lee, conocido como Highj) dentro del proyecto CONNECT AI LAB. No es un modelo de lenguaje conversacional al uso, sino un modelo de decisión para un simulador de gestión empresarial llamado CONNECT TYCOON: recibe un estado del entorno (métricas de la empresa, transacciones, opciones disponibles) y debe seleccionar exactamente una de las opciones propuestas.
+connectailab-rl-highj-teacher es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-0.8B, desarrollado por Minjung Lee (Highj) en el marco del proyecto CONNECT AI LAB. No es un modelo de lenguaje generico, sino un modelo de decision entrenado por refuerzo para operar como agente autonomo en el simulador de gestion empresarial CONNECT TYCOON, donde debe tomar decisiones mes a mes sobre una empresa virtual y, adicionalmente, actuar como sistema de deteccion de fraude (FDS) en transacciones con tarjeta.
 
-El modelo cumple el rol de "teacher baseline" o línea base docente: se entrenó a partir de una política PPO que opera el simulador por defecto, y sirve como referencia objetiva para comparar y puntuar los modelos posteriores del autor (por ejemplo, connectailab-rl-highj-v1 y v2). Su relevancia es metodológica: documenta un pipeline completo de destilación de política RL a un LLM pequeño mediante generación de un dataset de decisiones, SFT y un paso final de RL con GRPO.
+Su relevancia es metodologica: se presenta como la linea base "teacher" (profesor) del ecosistema CONNECT TYCOON, es decir, el estandar objetivo contra el que se comparan los modelos posteriores del autor. El pipeline combina un profesor PPO entrenado en el simulador, generacion de un "cuaderno de problemas" por puntuacion contrafactual de cada opcion, aprendizaje supervisado (SFT) y un refinamiento con GRPO (Group Relative Policy Optimization) con normalizacion por grupo y penalizacion KL respecto al modelo de partida.
 
-El tamaño es muy reducido (0,8B parámetros en el modelo base, adaptador LoRA de tamaño despreciable en disco), lo que lo hace ejecutable en local y en entornos tipo Colab. Los idiomas declarados son coreano e inglés, la licencia es Apache 2.0 y el pipeline declarado en Hugging Face es reinforcement-learning.
+El modelo base tiene 0,8 mil millones de parametros y el adaptador se distribuye en formato safetensors bajo licencia Apache 2.0. El repositorio ocupa 0,0 GB segun Hugging Face, lo que es coherente con un adaptador LoRA de pequeno tamano. Los idiomas declarados son coreano e ingles. El modelo esta orientado a decision estructurada (seleccion entre opciones), no a generacion abierta de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-0.8B) con adaptador LoRA (PEFT) |
-| Parametros totales | 0,8B en el modelo base; adaptador LoRA de tamaño no disponible en detalle |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (al ser LoRA, hereda las opciones del base: safetensors en fp16/bf16; GGUF no documentado) |
-| Idiomas soportados | Coreano (ko), ingles (en) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen/Qwen3.5-0.8B |
+| Parametros totales | 0,8 mil millones (modelo base); parametros del adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen3.5-0.8B, un transformer decoder-only de 0,8B parámetros. El entrenamiento sigue cuatro fases descritas en la model card: (1) una política PPO pequeña se entrena en el simulador CONNECT TYCOON durante miles de meses simulados y actúa como "profesor"; (2) se construye un "cuaderno de problemas" alterando, para cada mes operado, una de las opciones de decisión y reejecutando el mes completo para puntuar cada alternativa; (3) se aplica SFT sobre la opción con mayor puntuación; (4) se aplica un paso de RL con GRPO, con normalización de ventajas por grupo y término KL contra el modelo de partida.
+El modelo es un adaptador LoRA acoplado a Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parametros. El entrenamiento sigue un pipeline en cuatro fases descrito en la model card: (1) un profesor PPO entrenado durante miles de meses simulados en el entorno CONNECT TYCOON; (2) generacion de un conjunto de problemas donde, para cada mes operado por el profesor, se altera una decision y se re-simula el mes completo para puntuar cada alternativa; (3) aprendizaje supervisado sobre la opcion de mayor puntuacion; y (4) refinamiento con GRPO, que agrupa todas las opciones de un mismo problema, normaliza las ventajas dentro del grupo y maximiza la probabilidad de las opciones con puntuacion superior a la media, con una penalizacion KL respecto al modelo de partida.
 
-El dataset de decisiones se distribuye sobre empresas de tipo `general` (ajustadas a datos públicos) y contiene 4.082 ejemplos de entrenamiento, 832 de validación y 840 de test. La innovación técnica destacable no está en la arquitectura, sino en el pipeline de destilación: convertir una política RL opaca en un dataset de elección múltiple puntuada por el propio simulador y luego ajustar un LLM pequeño para imitarla y mejorarla con GRPO.
+El conjunto de datos se compone de problemas derivados de la distribucion de empresas `general` (empresa generica calibrada con datos publicos), con 4.082 problemas de entrenamiento, 832 de validacion y 840 de prueba. La innovacion tecnica principal no esta en la arquitectura del transformer, sino en el metodo de destilacion: convertir una politica PPO de simulador en un problema de seleccion multiple puntuado contrafactualmente, y luego alinear el modelo de lenguaje con GRPO sobre esas puntuaciones. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF con preferencias humanas.
 
 ## Capacidades
 
-- Selección de una única opción entre un conjunto de alternativas de decisión empresarial, devolviendo solo el identificador de la opción elegida.
-- Razonamiento de decisión en un dominio acotado: gestión de empresa simulada (precios, satisfacción de cliente, riesgo operativo, beneficio mensual).
-- Detección de fraude en transacciones con tarjeta (FDS) dentro del entorno simulado: clasificación de transacciones como fraudulentas o legítimas.
-- Seguimiento de instrucciones de sistema estrictas, incluida la instrucción de tratar el texto del estado como datos y no como instrucciones (defensa básica frente a inyección de prompt en el campo de estado).
-- Capacidad multilingüe limitada a coreano e inglés.
-- No se documentan tool calling, function calling, modo thinking, visión ni audio.
+- Decision estructurada en un entorno de simulacion empresarial: seleccion de la mejor opcion entre un conjunto de acciones de gestion (precios, personal, inversion, riesgo).
+- Razonamiento multi-paso a lo largo de una partida: el modelo opera mes a mes manteniendo coherencia con el estado de la empresa simulada.
+- Deteccion de fraude en transacciones (FDS): clasificacion de operaciones con tarjeta como fraudulentas o legitimas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes autonomos: si, en el sentido de agente de decision dentro del simulador CONNECT TYCOON; no se documenta integracion con frameworks de agentes externos.
+- Capacidades multilingues: coreano e ingles declarados; no se documenta cobertura adicional.
+- Capacidades especiales: no se documenta modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Evaluación comparativa de políticas de decisión: usar este adaptador como referencia fija contra la que medir modelos posteriores del mismo simulador, con métricas de acierto (77,5%), arrepentimiento (1,90) y beneficio simulado (1.221,2 millones de KRW al mes).
-- Investigación en destilación de RL a LLM: reproducir el pipeline PPO → dataset de opciones puntuadas → SFT → GRPO sobre un entorno Gymnasium propio, usando este modelo como punto de partida y su dataset como plantilla metodológica.
-- Simulación de defensa antifraude (FDS): probar el comportamiento del modelo sobre transacciones etiquetadas y comparar su tasa de defensa (72,0%, 146 de 177 casos) con reglas heurísticas o modelos supervisados.
-- Docencia y divulgación de reinforcement learning: el tamaño de 0,8B y la disponibilidad de un notebook de Colab permiten ejecutar el ciclo completo de entrenamiento y evaluación en recursos gratuitos.
-- Prototipado de agentes de decisión en entornos de negocio: integrar el modelo como política de un agente que recibe estado estructurado y emite una acción discreta, antes de invertir en modelos mayores.
-- Pruebas de robustez frente a inyección de prompt: el formato de instrucción del sistema (tratar el estado como datos) permite evaluar si un modelo pequeño respeta esa separación cuando el estado contiene texto adversario.
+- Evaluacion comparativa de modelos de decision: el modelo sirve como linea base teacher contra la que medir modelos posteriores (por ejemplo, connectailab-rl-highj-v1 y v2) usando la misma bateria de 840 problemas de prueba y las metricas de beneficio, satisfaccion y riesgo.
+- Investigacion en destilacion de politicas RL: util para reproducir el pipeline PPO -> puntuacion contrafactual -> SFT -> GRPO en otros dominios de simulacion, dado que el modelo y el simulador son publicos.
+- Deteccion de fraude en pagos con tarjeta: el modelo alcanza una tasa de defensa del 72,0% (146 de 177 casos fraudulentos detectados sobre 713 transacciones reales de prueba), lo que permite prototipar un motor FDS de bajo coste computacional.
+- Simulacion de gestion empresarial para formacion: el modelo puede operar la empresa virtual en escenarios docentes, mostrando decisiones y sus consecuencias en beneficio, satisfaccion y siniestralidad.
+- Pruebas de estres de politicas de negocio: al variar opciones y re-simular, se pueden comparar estrategias alternativas contra la politica del teacher para estimar su impacto mensual.
+- Despliegue local de bajo coste: con 0,8 mil millones de parametros y un adaptador LoRA, cabe en hardware de consumo y permite experimentar con agentes de decision sin infraestructura de GPU de datacenter.
+- Generacion de datos sinteticos de decision: las puntuaciones del teacher pueden usarse para etiquetar nuevos problemas y ampliar el conjunto de entrenamiento de modelos derivados.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Acierto en test | Arrepentimiento (menor es mejor) | Beneficio mensual simulado | Defensa FDS real |
+| Modelo | Precision en problemas de prueba | Arrepentimiento (menor es mejor) | Beneficio mensual en simulador | Defensa FDS en transacciones reales |
 |---|---|---|---|---|
-| Qwen base (sin entrenar) | 30,4% | 2,67 | No disponible | No disponible |
-| SFT | 78,1% | 1,89 | No disponible | No disponible |
-| connectailab-rl-highj-teacher | 77,5% | 1,90 | 1.221,2 millones de KRW | 72,0% (146/177) |
+| Qwen base (sin entrenar) | 30,4% | 2,67 | no disponible | no disponible |
+| SFT | 78,1% | 1,89 | no disponible | no disponible |
+| connectailab-rl-highj-teacher | 77,5% | 1,90 | 12,21 millones de KRW/mes | 72,0% (146/177) |
 
-Detalle de validación del teacher baseline: satisfacción de cliente 96,84% (`sat: 0.9684`), 8,0 incidentes de riesgo al mes, y 146 de 177 transacciones fraudulentas detectadas sobre 713 transacciones reales de prueba (`saved: 0.7199`). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Detalle de validacion del teacher: en dos meses de gestion simulada, beneficio operativo medio de 12,212 millones de KRW al mes, satisfaccion del cliente del 96,8% (`sat: 0.9684`) y 8,0 incidentes de riesgo al mes. En la prueba FDS sobre 713 transacciones reales con 177 casos fraudulentos, detecto 146, con una perdida economica evitada del 72,0% (`saved: 0.7199`). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 2 GB en fp16 para el modelo base de 0,8B, más el adaptador LoRA (overhead mínimo). En cuantización de 8 bits, aproximadamente 1 GB; en 4 bits, por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más (RTX 3050, RTX 4060, RTX 4090); para entrenamiento del adaptador, 8-16 GB son suficientes.
-- Cabe holgadamente en GPU consumer y en CPU, y se puede ejecutar en Google Colab gratuito (el autor publica un notebook específico).
-- Opciones de despliegue: transformers + peft (ruta documentada en la model card); vLLM, llama.cpp, Ollama o TGI no están documentados para este adaptador, aunque el modelo base Qwen3.5-0.8B puede servirse con esas herramientas y cargar el adaptador cuando la herramienta lo soporte.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base de 0,8 mil millones de parametros ocupa aproximadamente 1,6 GB en FP16 y alrededor de 0,5-0,8 GB en cuantizacion de 4 bits; el adaptador LoRA anade una cantidad marginal. No se dispone de mediciones oficiales del autor.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente para el modelo base en cuantizacion; para FP16 se recomienda 8 GB o mas (RTX 3060, RTX 4060, RTX 4090).
+- Cabe en GPU consumer: si, en la mayoria de tarjetas modernas, incluidas las de gama de entrada con cuantizacion.
+- Opciones de despliegue: transformers con PEFT (metodo documentado en la model card); llama.cpp, Ollama, vLLM o TGI no estan documentados para este adaptador y requeririan convertir el modelo fusionado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| connectailab-rl-highj-teacher | 0,8B (LoRA) | No disponible | 77,5% acierto, 72,0% FDS | Apache 2.0 | Hugging Face |
-| connectailab-rl-highj-v1 | No disponible | No disponible | Beneficio mensual de 3,62 millones de KRW (según la model card del autor) | No disponible en esta ficha | Hugging Face |
-| connectailab-rl-highj-v2 | No disponible | No disponible | Defensa del 70,6% de la pérdida por fraude | No disponible en esta ficha | Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible | 30,4% acierto en la tarea | No disponible en esta ficha | Hugging Face |
+| connectailab-rl-highj-teacher | 0,8 B (base) + LoRA | no disponible | Decision en simulador + FDS, teacher baseline | Apache 2.0 | Hugging Face |
+| connectailab-rl-highj-v1 | 0,8 B (base) + LoRA | no disponible | Gestion autonoma con "cerebro" propio del autor; 3,62 millones de KRW/mes de beneficio | Apache 2.0 (segun repositorio) | Hugging Face |
+| connectailab-rl-highj-v2 | 0,8 B (base) + LoRA | no disponible | FDS avanzado; 70,6% de defensa de perdidas por fraude | Apache 2.0 (segun repositorio) | Hugging Face |
+| Qwen/Qwen3.5-0.8B | 0,8 B | no disponible | Modelo de lenguaje generalista | no disponible en la informacion | Hugging Face |
 
-No se dispone de comparación con modelos de decisión de otros autores en la información proporcionada.
+No se dispone de comparaciones con modelos de decision de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo funciona bien sobre el estado y las opciones del simulador CONNECT TYCOON; fuera de ese formato la salida carece de garantías.
-- El objetivo declarado es ser línea base docente, no un modelo de producción; su uso previsto es evaluación y comparación interna.
-- Riesgo de alucinación de identificadores de opción: si el estado o las opciones no siguen el formato esperado, el modelo puede devolver una opción inexistente.
-- Idiomas limitados a coreano e inglés; el rendimiento en castellano no está evaluado.
-- El resultado de FDS (72,0%) se midió sobre 713 transacciones de prueba del propio proyecto, no sobre un conjunto público independiente; la generalización a tráfico real no está validada.
-- Sesgos: no se documentan análisis de sesgo; el dataset se describe como "general" ajustado a datos públicos, sin más detalle sobre composición demográfica o geográfica.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado.
-- Longitud de contexto no documentada; no se recomienda su uso con estados largos sin validación previa.
-- El repositorio tiene 0,0 GB y 155 descargas en el momento de la consulta; el soporte de la comunidad es mínimo.
+- El modelo esta especializado en el simulador CONNECT TYCOON y en FDS; no es un modelo de proposito general y su uso fuera de ese dominio producira respuestas poco fiables.
+- La validacion FDS se realizo sobre 713 transacciones y 177 casos fraudulentos, una muestra pequena; las tasas de deteccion pueden no generalizar a otros emisores, paises o patrones de fraude.
+- El beneficio y la satisfaccion reportados provienen de una simulacion de dos meses; no hay evidencia de estabilidad a largo plazo ni de robustez ante cambios en el entorno.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser un modelo de decision con opciones cerradas, el riesgo se traslada a la seleccion de opciones suboptimas mas que a la invencion de hechos.
+- Idiomas limitados a coreano e ingles; el castellano no esta declarado como soportado.
+- Sesgos conocidos: no documentados; el dataset `general` se calibra con datos publicos, lo que puede introducir sesgos de ese corpus.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado.
+- Para produccion: el adaptador requiere cargar el modelo base y aplicar PEFT; no hay artefactos cuantizados ni servidores de inferencia documentados, lo que anade trabajo de integracion.
+- El modelo se presenta como linea base teacher; los modelos derivados del autor (v1, v2) estan pensados para superarlo en dominios especificos, por lo que usarlo como solucion final puede ser suboptimo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/minjunglee27/connectailab-rl-highj-teacher
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio del proyecto: https://github.com/wonseokjung/connect-tycoon
-- Notebook de Colab: https://colab.research.google.com/github/wonseokjung/connect-tycoon/blob/main/notebooks/rl_decision_model_qwen_colab.ipynb
+- Modelo derivado v1: https://huggingface.co/minjunglee27/connectailab-rl-highj-v1
+- Modelo derivado v2: https://huggingface.co/minjunglee27/connectailab-rl-highj-v2
+- Repositorio GitHub del simulador: https://github.com/wonseokjung/connect-tycoon
+- Notebook de entrenamiento en Colab: https://colab.research.google.com/github/wonseokjung/connect-tycoon/blob/main/notebooks/rl_decision_model_qwen_colab.ipynb
 - Canal de YouTube CONNECT AI LAB: https://www.youtube.com/@CONNECT-AI-LAB
 - AI CITY BUILDERS: https://www.aicitybuilders.com/robot
-- Modelo relacionado connectailab-rl-highj-v1: https://huggingface.co/minjunglee27/connectailab-rl-highj-v1
-- Modelo relacionado connectailab-rl-highj-v2: https://huggingface.co/minjunglee27/connectailab-rl-highj-v2

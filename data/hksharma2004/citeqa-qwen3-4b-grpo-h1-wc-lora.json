@@ -5,7 +5,7 @@
   "author": "hksharma2004",
   "url": "https://huggingface.co/hksharma2004/citeqa-qwen3-4b-grpo-h1-wc-lora",
   "created_at": "2026-12-07T20:55:31.000Z",
-  "updated_at": "2026-12-08T05:31:42.000Z",
+  "updated_at": "2026-12-08T07:45:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

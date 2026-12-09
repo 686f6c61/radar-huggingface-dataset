@@ -5,7 +5,7 @@
   "author": "umixer",
   "url": "https://huggingface.co/umixer/Qwen4-35B-SC117-abliterated-oq4e-mix6-mtp",
   "created_at": "2026-12-06T02:19:42.000Z",
-  "updated_at": "2026-12-08T11:06:03.000Z",
+  "updated_at": "2026-12-09T07:16:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 226,
+  "downloads_30d": 419,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

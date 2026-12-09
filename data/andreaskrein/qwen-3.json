@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LinkedIn : s’identifier ou s’inscrire",
-      "url": "https://fr.linkedin.com/",
-      "snippet": "1 milliard de membres | Gérez votre image professionnelle. Constituez votre réseau professionnel et communiquez avec celui-ci. …"
-    },
-    {
-      "title": "Julie Kitcher - Chief Sustainability Officer and ... - LinkedIn",
-      "url": "https://fr.linkedin.com/in/julie-kitcher-b1370a185",
-      "snippet": "Chief Sustainability Officer and Communications at Airbus · I’ve spent more than 20 years in aerospace in a variety of Finance roles …"
-    },
-    {
-      "title": "Saint-Gobain | LinkedIn",
-      "url": "https://fr.linkedin.com/company/saint-gobain",
-      "snippet": "Saint-Gobain | 1 186 549 abonnés sur LinkedIn. À propos de Saint-Gobain : Leader mondial de la construction durable, Saint-Gobain …"
-    },
-    {
-      "title": "Thierry Delaporte - Group Chief Executive Officer and North ... - LinkedIn",
-      "url": "https://fr.linkedin.com/in/thierry-delaporte",
-      "snippet": "Group Chief Executive Officer and North America Chief Executive Officer, Sodexo · In November 2025, I joined Sodexo. My ambition …"
-    },
-    {
-      "title": "Mistral AI - LinkedIn",
-      "url": "https://fr.linkedin.com/company/mistralai",
-      "snippet": "Mistral AI | 735 884 abonnés sur LinkedIn. Nous développons les meilleurs modèles d'intelligence artificielle générative. Rejoignez …"
-    }
-  ]
+  "sources": []
 }

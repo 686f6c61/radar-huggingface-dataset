@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/granite-vision-5.0-4b-Tenstorrent-Tensix",
   "created_at": "2026-12-03T03:27:17.000Z",
-  "updated_at": "2026-12-06T05:04:20.000Z",
+  "updated_at": "2026-12-08T06:28:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

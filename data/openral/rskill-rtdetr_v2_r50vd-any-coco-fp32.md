@@ -2,112 +2,101 @@
 
 ## Resumen
 
-rskill-rtdetr_v2_r50vd-any-coco-fp32 es un detector de objetos basado en RT-DETRv2 (Real-Time DEtection TRansformer v2) con backbone ResNet-50vd, entrenado sobre COCO 2017 (80 categorias). Lo publica OpenRAL como parte de su ecosistema de "rSkills", es decir, habilidades de percepción empaquetadas con un manifiesto `rskill.yaml` que declara contratos de sensores, latencia y runtime. Los pesos son un espejo directo de PekingU/rtdetr_v2_r50vd, con licencia Apache-2.0, y el repositorio anade el manifiesto y la exportacion ONNX necesaria para el pipeline de percepción de OpenRAL.
+rskill-rtdetr_v2_r50vd-any-coco-fp32 es un detector de objetos RT-DETRv2 (Real-Time DEtection TRansformer v2) con backbone ResNet-50vd, entrenado sobre COCO 2017 con 80 categorías, empaquetado por OpenRAL como una "rSkill" para su plataforma de robótica. Los pesos son un espejo directo del modelo PekingU/rtdetr_v2_r50vd (Apache-2.0); este repositorio añade el manifiesto `rskill.yaml` y una exportación ONNX lista para producción.
 
-El modelo resuelve el problema de deteccion de objetos en tiempo real dentro de un stack robotico: se ejecuta como "perception producer" sobre un tee de camara y publica eventos `ObjectsMetadata` (cajas, etiquetas y confidencias) en el topic `/openral/perception/objects`. No emite acciones ni controla articulaciones `ros2_control`, por lo que es una pieza puramente perceptiva, agnostica al embodiment y compatible con cualquier camara RGB de al menos 640x480.
+El modelo resuelve la percepción visual en pipelines robóticos: detecta objetos en cada fotograma de cámara y publica eventos `ObjectsMetadata` (cajas delimitadoras, etiquetas y confidencias) en el tópico `/openral/perception/objects`. Es agnóstico al embodiment: requiere únicamente una cámara RGB de al menos 640×480 y no emite acciones ni controla articulaciones.
 
-Su relevancia actual radica en que RT-DETRv2 elimina el post-procesado NMS caracteristico de los detectores tipo DETR clasicos y ofrece latencias del orden de 18-30 ms en GPU consumer, con un consumo de VRAM inferior a 1 GB en fp32. El artefacto se distribuye como ONNX fp32 (grafo de 3,9 MB mas datos externos de 165 MB) y admite tambien inferencia standalone con `transformers` a partir del checkpoint PyTorch incluido.
+Su relevancia radica en que ofrece un detector transformer de tiempo real con licencia permisiva, exportado a ONNX (fp32) para ejecutarse vía onnxruntime en CPU o CUDA, con un presupuesto de latencia declarado de 50 ms en GPU y un consumo de VRAM de aproximadamente 700 MB. RT-DETRv2 mejora sobre la v1 con extracción selectiva de características multi-escala y un operador de muestreo discreto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RT-DETRv2 (Real-Time DEtection TRansformer v2), backbone ResNet-50vd, extraccion selectiva multi-escala |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 640 x 640) |
-| Tipos de cuantizacion | fp32 (pesos distribuidos); referencia fp16 via TensorRT en el manifiesto |
-| Idiomas soportados | en (etiquetas COCO en ingles) |
+| Arquitectura | RT-DETRv2 (Real-Time DEtection TRansformer v2) con backbone ResNet-50vd |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 640×640) |
+| Tipos de cuantización | fp32 (entregado); engine TensorRT fp32 en tier OpenRAL Pro |
+| Idiomas soportados | en (etiquetas COCO en inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`), safetensors/PyTorch checkpoint en `weights/` |
-| Tarea | object-detection (80 clases COCO) |
-| Entrada | imagen RGB, minimo 640 x 480, redimensionada a 640 x 640, normalizada a float32 [0,1], NCHW |
-| Salida | `ObjectsMetadata`: label, confidence, bbox por objeto |
-| Runtime declarado | onnx (onnxruntime, CPU o CUDA EP; TensorRT opcional con OpenRAL Pro) |
-| VRAM minima declarada | 0,7 GB (fp32); ~350 MB en fp16 TensorRT |
-| Latencia declarada | `per_chunk_ms: 50.0`; referencia ~30 ms GPU / ~70 ms CPU |
-| Tamano del repo | 0,4 GB |
+| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`) y checkpoint PyTorch en `weights/`; safetensors en el repo |
 
 ## Arquitectura y entrenamiento
 
-RT-DETRv2 es un detector transformer de la familia DETR orientado a tiempo real. A diferencia de los DETR originales, prescinde del decoder autoregresivo lento y emplea un esquema eficiente de consultas (queries) con extraccion selectiva de caracteristicas multi-escala, lo que permite eliminar el post-procesado NMS y mantener latencias competitivas frente a detectores YOLO. La version v2 incorpora mejoras sobre v1: extraccion selectiva de features multi-escala, un operador de muestreo discreto y estrategias de entrenamiento refinadas (el "bag-of-freebies" mencionado en el manifiesto).
+RT-DETRv2 es un detector transformer end-to-end que elimina la necesidad de componentes posteriores al estilo de las arquitecturas DETR clásicas (NMS, anchors). Emplea un backbone ResNet-50vd con extracción selectiva de características multi-escala y un operador de muestreo discreto, junto con estrategias de entrenamiento mejoradas respecto a la v1 (bag-of-freebies). El modelo base fue entrenado sobre COCO 2017 con 80 categorías.
 
-El backbone es ResNet-50vd, una variante de ResNet-50 con el bloque "deep stem" de la familia ResNet-vd. El entrenamiento se realiza sobre COCO 2017 con las 80 categorias estandar. No se dispone en la informacion proporcionada del numero exacto de tokens o imagenes de entrenamiento, de la composicion detallada del dataset ni de si se aplicaron etapas de RLHF/DPO (no aplicables a un detector). El repositorio no entrena el modelo: replica los pesos de PekingU/rtdetr_v2_r50vd y anade la exportacion ONNX generada con `tools/export_rtdetr_onnx.py`, usando un entorno efimero con `transformers>=4.45,<5`, `torch>=2.2`, `torchvision`, `onnx` y `onnxscript`.
+Los pesos de este repositorio son un espejo directo de PekingU/rtdetr_v2_r50vd, sin reentrenamiento adicional por parte de OpenRAL. La aportación propia es el empaquetado: exportación a ONNX mediante `tools/export_rtdetr_onnx.py`, manifiesto `rskill.yaml` con el contrato de detector (ADR-0037) y la integración con el nodo `ros_image_detector_node` → `DetectorRunner` → `ObjectsDetector`. El preprocesado redimensiona a 640×640, normaliza con `/255` a float32 en rango [0,1] y organiza en NCHW con forma `(batch, 3, 640, 640)`.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes RGB para las 80 categorias de COCO 2017, con cajas, etiquetas y puntuaciones de confianza por objeto.
-- Inferencia en tiempo real: ~18 ms en RTX 4090 (fp16 TensorRT), ~25 ms en RTX 3090, ~70 ms en CPU (i7-13700K, fp32 onnxruntime).
-- Ejecucion sobre onnxruntime con CPU o CUDA Execution Provider; generacion y cacheado de motor TensorRT fp16 en el tier NVMM con OpenRAL Pro.
-- Integracion como perception producer en ROS 2: publica `ObjectsMetadata` en `/openral/perception/objects` mediante `ros_image_detector_node` -> `DetectorRunner` -> `ObjectsDetector`.
-- Agnosticismo de embodiment: acepta cualquier stream de camara RGB (`vla_feature_key` sin definir), lo que permite reutilizarlo entre robots distintos.
-- Inferencia standalone con `transformers` a partir del checkpoint PyTorch en `weights/`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision generativa, audio ni modos de "thinking": es exclusivamente un detector.
+- Detección de objetos en imágenes RGB para 80 categorías COCO, con cajas delimitadoras, etiquetas y puntuaciones de confianza.
+- Publicación de eventos `ObjectsMetadata` por fotograma en `/openral/perception/objects`.
+- Ejecución agnóstica al embodiment: acepta cualquier flujo de cámara RGB con nombre arbitrario (sin `vla_feature_key` fijado).
+- Inferencia vía onnxruntime en CPU o CUDA Execution Provider; construcción automática de engine TensorRT en el tier OpenRAL Pro.
+- Inferencia standalone con `transformers` usando el checkpoint PyTorch de `weights/`.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión generativa, audio ni modo de razonamiento extendido: es exclusivamente un detector.
 
 ## Casos de uso
 
-- Percepcion robotica en tiempo real: el detector se ejecuta sobre el tee de camara del robot y publica bounding boxes a 40-55 fps en GPU, lo que permite alimentar modulos de planificacion o manipulacion con latencias por debajo del presupuesto de 50 ms declarado.
-- Navegacion y evitacion de obstaculos: al detectar personas, sillas, mesas y otros objetos COCO en cada frame, el stack de navegacion puede reaccionar a obstaculos dinamicos sin necesidad de mapas estaticos previos.
-- Manipulacion asistida: un brazo robotico puede usar las detecciones de clases como `cup`, `bottle` o `bowl` para localizar objetos de interes antes de invocar un modulo de grasping, ya que el detector entrega bbox y confianza por objeto.
-- Analitica de video en edge: al caber en menos de 1 GB de VRAM fp32 y funcionar en CPU a ~14 fps, se puede desplegar en dispositivos embebidos o servidores modestos para conteo y monitorizacion de objetos en streams de camara.
-- Prototipado rapido de pipelines ROS 2: el manifiesto `rskill.yaml` y el contrato de sensores permiten integrar el detector en un grafo OpenRAL existente sin reescribir la logica de suscripcion a topics ni el mapeo clase-id a etiqueta.
-- Benchmarking de detectores: sirve como baseline reproducible de RT-DETRv2-R50vd (AP 54,3% en COCO val2017) para comparar variantes propias o fine-tunings sobre el mismo backbone y dataset.
-- Pre-anotacion de datasets: las detecciones COCO con confidencias permiten generar cajas candidatas para revision humana en flujos de etiquetado, acelerando la construccion de datasets especificos de dominio.
+- Percepción en robótica de manipulación: el detector alimenta al planificador con posiciones de objetos (tazas, utensilios, electrodomésticos) en cada fotograma, permitiendo agarre y navegación guiada por visión en entornos de simulación como RoboCasa.
+- Robots móviles de interior: detección de personas y mobiliario en tiempo real para evitación de obstáculos, aprovechando que solo requiere una cámara RGB de 640×480 y ~700 MB de VRAM.
+- Monitorización de líneas de producción: identificación de categorías COCO (personas, vehículos, herramientas) en flujos de vídeo industriales mediante el tier CPU de onnxruntime cuando no hay GPU disponible.
+- Sistemas de seguridad y vigilancia: generación de eventos estructurados con cajas y confidencias sobre cámaras IP, integrándolos en un bus de mensajes ROS 2.
+- Prototipado rápido en robótica de investigación: al ser embodiment-agnóstico y con licencia Apache-2.0, se puede desplegar en cualquier plataforma con cámara sin adaptar el manifiesto.
+- Etiquetado asistido de datasets: uso del detector para preanotar imágenes con las 80 clases COCO antes de revisión humana, acelerando la curación de datos.
+- Componente de percepción en pipelines de aprendizaje por imitación: publicación de observaciones estructuradas que alimentan políticas VLA en el ecosistema OpenRAL.
 
 ## Benchmarks y rendimiento
 
-Precision sobre COCO val2017 (segun la model card):
+Precisión sobre COCO val2017 según la model card:
 
-| Metrica | Resultado |
+| Métrica | Puntuación |
 |---|---|
-| AP@0.5:0.95 | 54,3% |
-| AP@0.5 | 71,2% |
-| AP@0.75 | 59,1% |
+| AP@0.5:0.95 | 54,3 % |
+| AP@0.5 | 71,2 % |
+| AP@0.75 | 59,1 % |
 
-Latencia y throughput declarados:
+Latencia medida:
 
-| Host | dtype / runtime | Latencia (ms) | Throughput |
-|---|---|---|---|
-| NVIDIA RTX 3090 | fp16 (TensorRT) | ~25 | ~40 fps |
-| NVIDIA RTX 4090 | fp16 (TensorRT) | ~18 | ~55 fps |
-| Intel i7-13700K | fp32 (onnxruntime) | ~70 | ~14 fps |
+| Host | Runtime | Latencia mediana (ms) |
+|---|---|---|
+| Intel Core Ultra 7 255HX (20 hilos, máquina compartida bajo carga) | onnxruntime CPU, fp32 | 372 (R18 en la misma ejecución: 146) |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros detectores (YOLO, DINO, etc.) ni metricas adicionales como mAP por clase.
+Medición del 19-11-2026, entrada 640×640, 30 ejecuciones tras 5 de calentamiento. No hay medición en GPU publicada. El presupuesto `per_chunk_ms: 50.0` del manifiesto corresponde a GPU (CUDA o tier TensorRT de OpenRAL Pro); el tier CPU no lo cumple.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~700 MB en fp32 (configuracion distribuida); ~350 MB si se genera un motor TensorRT fp16.
-- GPU recomendadas: NVIDIA RTX 3090 (~25 ms, ~40 fps) y RTX 4090 (~18 ms, ~55 fps) con TensorRT fp16; cualquier GPU con CUDA EP de onnxruntime puede ejecutarlo en fp32.
-- Cabe holgadamente en GPU consumer: la huella de VRAM inferior a 1 GB permite convivir con otros modelos en tarjetas de 8 GB o menos.
-- CPU: funciona en onnxruntime fp32 a ~70 ms por frame (~14 fps) en un Intel i7-13700K, suficiente para aplicaciones de baja cadencia.
-- Opciones de despliegue: onnxruntime (CPU o CUDA EP) como runtime declarado; TensorRT via OpenRAL Pro (tier NVMM); inferencia standalone con `transformers` sobre el checkpoint PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
-- Latencia/throughput: presupuesto declarado `per_chunk_ms: 50.0`; valores medidos de referencia entre 18 y 70 ms segun host y backend.
+- VRAM estimada: ~700 MB en fp32 (único dtype entregado).
+- GPU recomendadas: cualquier GPU con soporte CUDA para onnxruntime; el tier TensorRT de OpenRAL Pro construye un engine fp32 a partir del mismo `model.onnx`.
+- Cabe holgadamente en GPU de consumo (RTX 4090, RTX 3090, RTX 4060, etc.) dado su reducido consumo de memoria.
+- Despliegue: onnxruntime (CPU o CUDA EP), TensorRT vía OpenRAL Pro, o `transformers` con el checkpoint PyTorch para inferencia standalone.
+- Latencia: 372 ms en CPU (Intel Core Ultra 7 255HX); presupuesto GPU declarado de 50 ms, sin medición GPU publicada.
+- El detector es un productor en segundo plano: un tier lento reduce la tasa de publicación en lugar de bloquear el bucle de acción.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| rskill-rtdetr_v2_r50vd-any-coco-fp32 | RT-DETRv2 + ResNet-50vd | no disponible | imagen 640 x 640 | AP 54,3% COCO val2017; ~18-25 ms GPU | apache-2.0 | Hugging Face (OpenRAL) |
-| PekingU/rtdetr_v2_r50vd (modelo base) | RT-DETRv2 + ResNet-50vd | no disponible | imagen 640 x 640 | mismos pesos, sin manifiesto OpenRAL | apache-2.0 | Hugging Face |
-| rtdetr-coco-r18 (mencionado en la model card) | RT-DETRv2 + ResNet-18 | no disponible | imagen 640 x 640 | no disponible en la informacion | no disponible | referenciado en el ecosistema OpenRAL |
+| Modelo | Arquitectura | Backbone | AP COCO val2017 | Licencia | Formato |
+|---|---|---|---|---|---|
+| rskill-rtdetr_v2_r50vd (este) | RT-DETRv2 | ResNet-50vd | 54,3 % (0.5:0.95) | Apache-2.0 | ONNX + PyTorch |
+| rtdetr-coco-r18 (referenciado en la card) | RT-DETR | ResNet-18 | no disponible | no disponible | ONNX |
+| PekingU/rtdetr_v2_r50vd (modelo base) | RT-DETRv2 | ResNet-50vd | 54,3 % (0.5:0.95) | Apache-2.0 | PyTorch |
 
-No se dispone en la informacion proporcionada de datos comparativos frente a alternativas como YOLOv8/v11, DINO o DETR clasico; por tanto, la comparativa se limita a variantes del propio linaje RT-DETR.
+No se dispone de datos de benchmarks de otras alternativas en la información proporcionada; la comparación con el modelo base es de equivalencia, ya que los pesos son un espejo directo.
 
 ## Limitaciones y advertencias
 
-- Solo detecta las 80 clases de COCO 2017; objetos fuera de ese vocabulario no se reconocen, y las etiquetas estan en ingles.
-- Riesgo de falsos positivos y negativos inherente a cualquier detector: las confidencias deben filtrarse con umbrales adecuados al dominio antes de actuar sobre ellas.
-- No es un modelo generativo: no razona, no conversa, no ejecuta tool calling ni agentes; usarlo fuera de tareas de deteccion no tiene sentido.
-- El modelo distribuido es fp32; las cifras de latencia y VRAM en fp16 corresponden a un motor TensorRT generado por el host (OpenRAL Pro), no al artefacto por defecto.
-- La exportacion ONNX no es bit-reproducible entre versiones de toolchain; los digests sha256 sirven como comprobacion de integridad en el mismo host, y las copias canonicas son las publicadas en el Hub.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base PekingU/rtdetr_v2_r50vd y de las dependencias (torchvision, onnxruntime) en produccion.
-- El detector no emite acciones ni senales de proprioception; no debe confundirse con una skill de control.
-- La latencia de ~70 ms en CPU limita su uso en tiempo real a cadencias bajas (~14 fps) si no hay aceleracion GPU.
+- Solo detecta las 80 categorías de COCO; objetos fuera de ese vocabulario no se reconocen (en la vista previa, los dedos del robot se clasifican erróneamente como "cuchillo" y "tijeras").
+- Las etiquetas están en inglés; no hay soporte multilingüe.
+- Riesgo de falsos positivos y confusiones en clases visualmente próximas o en oclusiones parciales, inherente a los detectores de una sola etapa.
+- El tier CPU no cumple el presupuesto de latencia de 50 ms declarado en el manifiesto (372 ms medidos); para aplicaciones sensibles a latencia se requiere GPU.
+- El engine TensorRT solo está disponible con OpenRAL Pro; en otros entornos se depende de onnxruntime.
+- No emite acciones ni controla articulaciones: es exclusivamente un productor de percepción.
+- Licencia Apache-2.0 permisiva para uso comercial, pero conviene verificar las condiciones del modelo base y de las dependencias (onnxruntime, torchvision).
+- No hay mediciones de latencia en GPU publicadas, lo que dificulta dimensionar despliegues en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenRAL/rskill-rtdetr_v2_r50vd-any-coco-fp32
+- Hugging Face: https://huggingface.co/OpenRAL/rskill-rtdetr_v2_r50vd-any-coco-fp32
 - Modelo base: https://huggingface.co/PekingU/rtdetr_v2_r50vd
 - Paper RT-DETRv2 (arXiv:2407.17140): https://arxiv.org/abs/2407.17140
-- Repositorio OpenRAL: no disponible en la informacion proporcionada
-- Demo o blog adicional: no disponible en la informacion proporcionada
+- Referencia ADR-0037 (contrato de detector, citada en la model card): no disponible como enlace directo

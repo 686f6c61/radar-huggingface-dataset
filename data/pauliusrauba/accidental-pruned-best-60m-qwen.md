@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Accidental-60M es un modelo de lenguaje de tipo transformer derivado de Qwen3-0.6B mediante un proceso de destilación y poda accidental. Lo desarrolla el investigador independiente pauliusrauba y se publica bajo licencia Apache 2.0. El objetivo original era reducir diez veces el tamaño de Qwen3-0.6B sin perder precisión; el resultado no alcanzó ese objetivo (40,4 % frente al 60,1 % del profesor en cinco tareas), pero el modelo resultante lidera la categoría de modelos de chat por debajo de 100M de parámetros en tool calling y en la puntuación agregada de esas cinco tareas.
+Accidental-60M es un modelo de lenguaje de tipo chat derivado de Qwen3-0.6B mediante un proceso de destilación y compartición de pesos que reduce el checkpoint almacenado de aproximadamente 596 millones a 58,2 millones de parámetros, manteniendo la ejecución de las 28 pasadas del transformer original. Lo desarrolla el investigador independiente pauliusrauba y se publica bajo licencia Apache 2.0. El modelo nace de forma accidental durante experimentos de destilación y de conversión de transformers estándar en transformers con bucles (looped transformers), y su objetivo es ofrecer un modelo conversacional con capacidad de tool calling en el rango sub-100M de parámetros.
 
-El modelo almacena 58.233.868 parámetros reales en safetensors, aunque ejecuta 28 bloques transformer con la forma de Qwen3-0.6B. La reducción de almacenamiento se consigue mediante weight sharing: solo guarda el equivalente a tres bloques de pesos y un vocabulario de 32.000 tokens. En inferencia, por defecto expande las capas en memoria, de modo que el coste computacional por token es de aproximadamente 451M de multiplicaciones (el profesor realiza 596M).
+El interés principal reside en su relación entre tamaño almacenado y rendimiento en tareas de formato chat: según la model card, obtiene un 40,4 % de media en cinco tareas de chat y un 67,8 % en tool calling de un solo turno, los mejores resultados entre los 13 modelos públicos sub-100M comparados. No obstante, estas cifras proceden de una evaluación propia con subconjuntos reconstruidos y no de benchmarks completos, por lo que deben interpretarse con cautela.
 
-Es relevante porque demuestra que técnicas de compartición de pesos y destilación permiten obtener un modelo conversacional funcional con capacidad de function calling en un espacio de almacenamiento de 0,1 GB, apto para entornos con restricciones severas de memoria. No es un modelo de propósito general: solo fue entrenado con texto en formato de chat y rinde cerca del azar en texto plano.
+Arquitectónicamente es un transformer denso con 28 pasadas sobre tres bancos de pesos compartidos (inicializados desde las capas 5, 15 y 24 del profesor Qwen3-0.6B), con un vocabulario reducido de 32K tokens y soporte de plantilla de chat Qwen3 con bloque de razonamiento (etiquetas think). Está pensado para entornos con recursos muy limitados y para experimentación con arquitecturas eficientes, no como sustituto de modelos de mayor escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con weight sharing entre bloques (28 bloques de la forma de Qwen3-0.6B, pesos almacenados equivalentes a 3 bloques) |
-| Parametros totales | 58.233.868 almacenados; ~451M multiplicaciones por token en inferencia |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (el autor indica ejecucion en 16 bits en GPU y 32 bits en CPU) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers, requiere trust_remote_code=True) |
+| Arquitectura | Transformer denso con bucles: 28 pasadas sobre 3 bancos de pesos compartidos (10, 9 y 9 pasadas), inicializados desde las capas 5, 15 y 24 de Qwen3-0.6B |
+| Parametros totales | 58.233.868 almacenados (el cargador por defecto expande los pesos por pasada en memoria, unos 0,9 GB en BF16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; la model card solo menciona BF16 en GPU y float32 en CPU) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors con codigo personalizado (requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only que reutiliza la forma de los 28 bloques de Qwen3-0.6B, pero solo almacena los pesos de tres bloques y los comparte entre el resto. El vocabulario es de 32.000 tokens y utiliza el tokenizer estándar de Qwen con la plantilla de chat de Qwen3. El código personalizado del repositorio soporta `generate` con `max_new_tokens` (por defecto 2.048), `max_length`, `do_sample`, `temperature`, `top_p`, `top_k`, `eos_token_id`, `pad_token_id`, `seed`, `streamer` y lotes con padding.
+El modelo conserva la forma de Qwen3-0.6B pero reorganiza sus pesos en tres bancos (temprano, medio y tardio) que se reutilizan a lo largo de 28 pasadas. Para cada uno de los siete tipos de matriz, cada pasada construye sus propios pesos mediante una combinacion lineal aprendida de los tres bancos; ademas, cada pasada dispone de sus propias normas, ganancias de cabezas de atencion y ganancias de neuronas MLP. El resultado es un modelo que ejecuta las 28 pasadas completas pero cuyo checkpoint almacenado es mucho menor: la reduccion de 596M a 451M multiplicaciones de pesos por token se debe principalmente al vocabulario reducido de 32K tokens, mientras que la comparticion reduce sobre todo el tamano del checkpoint.
 
-El entrenamiento se basa en destilación desde Qwen3-0.6B y se realizó exclusivamente sobre texto con formato de chat. El autor reconoce que eligió el último conjunto de datos tras inspeccionar totales por categoría de los benchmarks y que seleccionó la plantilla final comparando puntuaciones de benchmark, lo que introduce un sesgo de selección. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset. El modelo conserva el modo de razonamiento de Qwen3: genera un bloque con etiquetas think antes de responder, con temperatura 0,6, top-p 0,95, top-k 20 y límite de 8.192 tokens nuevos como valores por defecto en `generation_config.json`.
+El entrenamiento se basa en destilacion desde el profesor Qwen3-0.6B, con datos de tool calling y function calling publicos, y utiliza la plantilla de chat de Qwen3 con bloque de razonamiento (etiquetas think). La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, ni confirma el uso de RLHF o DPO. Como innovacion tecnica destacable, el modelo demuestra que es posible convertir un transformer estandar en un transformer con bucles y pesos parcialmente compartidos sin colapsar el rendimiento en tareas de formato chat, aunque con perdida notable en conocimiento factual y matematicas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con plantilla de chat de Qwen3.
-- Modo de razonamiento con etiquetas think antes de la respuesta.
-- Function calling y tool calling en un solo turno: escribe la llamada a la herramienta con el esquema JSON proporcionado.
-- Razonamiento matemático limitado (28,4 % en MATH-500).
-- Comprensión lingüística básica en inglés (35,4 % en MMLU-Redux).
-- No soporta visión, audio ni otras modalidades.
-- No soporta uso multi-turno de resultados de herramientas: el autor indica que en su demo el modelo repitió la llamada en lugar de usar el resultado.
-- No es adecuado para generación de código (0,0 % en LiveCodeBench).
+- Generacion de texto conversacional en ingles con plantilla de chat Qwen3.
+- Razonamiento con bloque de pensamiento previo a la respuesta (etiquetas think).
+- Tool calling y function calling de un solo turno: el modelo puede emitir una llamada a herramienta con argumentos estructurados.
+- Formato de instrucciones: sigue instrucciones basicas con un 47,7 % en IFEval segun la evaluacion del autor.
+- Conocimiento factual limitado y matematicas basicas (35,4 % en MMLU-Redux y 28,4 % en MATH-500 en la evaluacion propia).
+- Capacidad de codigo practicamente nula en la evaluacion reportada (0,0 % en LiveCodeBench).
+- Multilingue: solo ingles declarado; no se reporta soporte de otros idiomas.
+- No soporta vision, audio ni uso del resultado de una herramienta en turnos posteriores (no entrenado ni evaluado para ello).
 
 ## Casos de uso
 
-- Demostración educativa de weight sharing y destilación: el modelo sirve para ilustrar cómo comprimir un transformer de 596M a 58M parámetros almacenados manteniendo capacidad de chat, con un repositorio de 0,1 GB que cabe en cualquier entorno.
-- Prototipado de function calling en dispositivos con memoria limitada: permite validar esquemas de herramientas y plantillas de chat en CPU o GPU de gama baja antes de migrar a un modelo mayor, gracias a su 67,8 % en BFCL v3 de un solo turno.
-- Pruebas de integración de pipelines de agentes: útil para verificar el formateo de llamadas a herramientas y el parseo de respuestas JSON en un sistema de orquestación, sin coste de infraestructura.
-- Investigación sobre sesgos de selección de datos: el propio autor documenta que eligió datos y plantilla mirando benchmarks, lo que lo convierte en un caso de estudio sobre contaminación y sobreajuste a formatos de evaluación.
-- Evaluación comparativa de modelos pequeños: sirve como referencia en la franja sub-100M para tareas de tool calling, con la advertencia de que solo cubre inglés y formato chat.
-- Despliegue en entornos de demostración o sandbox con restricciones de almacenamiento: el repositorio de 0,1 GB y la ejecución en CPU con transformers 4.51 y 5.23 permiten montar demos sin GPU.
-- No se recomienda para atención al cliente, generación de código en producción, matemáticas o tareas multilingües, dado su rendimiento en esos ámbitos.
+- Prototipado de agentes con tool calling en entornos con recursos minimos: el modelo puede generar llamadas a funciones en formato JSON siguiendo la plantilla de Qwen3, lo que permite construir demos de asistentes que consultan APIs sencillas (clima, busquedas, calculos) en una maquina sin GPU dedicada.
+- Educacion e investigacion sobre arquitecturas eficientes: sirve como banco de pruebas para estudiar transformers con bucles, comparticion de pesos y destilacion, ya que su codigo personalizado expone la expansion de pesos por pasada y permite experimentar con variantes.
+- Asistente conversacional ligero en ingles para tareas acotadas: con 58M parametros almacenados y unos 0,9 GB en BF16, puede desplegarse en CPU para chatbots de proposito general con respuestas de baja latencia en escenarios de bajo riesgo.
+- Clasificacion y extraccion de informacion con formato chat: aunque su conocimiento factual es limitado, el modelo puede usarse para tareas de etiquetado o extraccion guiada por instrucciones cuando se proporciona el contexto en el prompt.
+- Evaluacion comparativa de modelos pequenos: util como linea base en estudios de eficiencia (parametros almacenados frente a rendimiento) gracias a sus cifras publicadas en cinco tareas y en BFCL v3 de un solo turno.
+- Generacion de llamadas a herramientas en pipelines de automatizacion simples: integrable en scripts que necesiten decidir que funcion invocar y con que argumentos, siempre que no se requiera encadenar el resultado en turnos posteriores.
+- Despliegue en dispositivos de borde o entornos sin GPU: al ejecutarse en CPU con `transformers` (probado con las versiones 4.51 y 5.23), es adecuado para demos locales y entornos de desarrollo con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, un ejemplo por caso, porcentaje de acierto. Los casos son subconjuntos reconstruidos y no deben compararse con puntuaciones publicadas.
+Resultados de la evaluacion del autor (una muestra por caso, porcentaje de acierto, 2.708 casos, subconjuntos reconstruidos; la columna LiveCodeBench es especifica de esta ejecucion y no una puntuacion completa del benchmark):
 
-| Modelo | Parametros almacenados | MMLU-Redux | MATH-500 | LiveCodeBench | BFCL v3 (1 turno) | IFEval | Cinco tareas |
+| Modelo | Parametros almacenados | MMLU-Redux | MATH-500 | LiveCodeBench | BFCL v3 (1 turno) | IFEval | Media 5 tareas |
 |---|---|---|---|---|---|---|---|
 | Qwen3-0.6B (profesor) | 596M | 57,1 | 65,8 | 9,6 | 77,2 | 60,1 | 60,1 |
-| Accidental-60M | 58,2M | 35,4 | 28,4 | 0,0 | 67,8 | 47,7 | 40,4 |
-| Falcon-H1-Tiny-90M-Instruct | 91,1M | 28,5 | 12,6 | 0,0 | 17,2 | 61,7 | 28,4 |
+| **Este modelo** | **58,2M** | **35,4** | 28,4 | 0,0 | **67,8** | 47,7 | **40,4** |
+| Falcon-H1-Tiny-90M-Instruct | 91,1M | 28,5 | 12,6 | 0,0 | 17,2 | **61,7** | 28,4 |
 | Falcon-H1-Tiny-Tool-Calling-90M | 91,1M | 25,1 | 6,2 | 0,0 | 41,6 | 25,1 | 23,1 |
-| Falcon-H1-Tiny-R-90M | 91,1M | 17,3 | 34,0 | 0,0 | 19,8 | 3,9 | 17,1 |
+| Falcon-H1-Tiny-R-90M | 91,1M | 17,3 | **34,0** | 0,0 | 19,8 | 3,9 | 17,1 |
 | Flan-T5-Small | 77,0M | 29,6 | 0,8 | 0,0 | 20,0 | 10,9 | 17,0 |
 
-Advertencias del autor sobre estas cifras: el modelo se entrenó con los formatos de prompt de estos benchmarks; los modelos públicos se ejecutaron con sus propias plantillas y decodificación por defecto; los Falcon decodifican con greedy y su modelo de razonamiento alcanzó el límite de tokens en el 67 % de los casos, por lo que sus filas pueden ser demasiado bajas. El checkpoint anterior al último cambio de datos obtenía 62,4 en herramientas. Dos semillas del sampler difieren en 1,8 puntos en la puntuación de cinco tareas (40,4 y 38,6). En texto plano (sin plantilla de chat): opción múltiple por log-verosimilitud 35,0 (azar 32,8), BLiMP 54,6 (azar 50), LAMBADA 1,6, frente a 47,9, 80,0 y 36,4 de modelos públicos de este tamaño.
+Advertencias del autor sobre estas cifras: el modelo se entreno con los formatos de prompt de estos benchmarks, mientras que los modelos publicos usaron sus propias plantillas y decodificacion por defecto; los Falcon decodifican de forma codiciosa y su modelo de razonamiento alcanzo el limite de tokens en el 67 % de los casos, por lo que sus filas pueden estar infravaloradas. La puntuacion de herramientas del checkpoint anterior al ultimo cambio de datos era 62,4, y la seleccion de datos se hizo tras observar totales por categoria. Dos semillas de muestreo difieren en 1,8 puntos en la media de cinco tareas (40,4 y 38,6). En texto plano (sin plantilla de chat): eleccion multiple por verosimilitud 35,0 (azar 32,8), BLiMP 54,6 (azar 50) y LAMBADA 1,6, frente a 47,9, 80,0 y 36,4 de modelos publicos de este tamano. En 200 casos de herramientas (BFCL simple y multiple) el codigo del repositorio obtuvo 152 en CPU, frente a 149 y 148 de las ejecuciones en GPU del codigo original.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,9 GB en 16 bits y 1,8 GB en 32 bits, según el autor, al expandir las capas en memoria.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM en 16 bits; el autor probó en CPU con transformers 4.51 y 5.23.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo (por ejemplo, RTX 3060, RTX 4060, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y el uso de código personalizado puede limitar su compatibilidad con esos motores.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor reporta 152 aciertos sobre 200 casos de herramientas en CPU con el grader del benchmark, frente a 149 y 148 en dos ejecuciones en GPU del código original.
+- VRAM estimada: el checkpoint pesa unos 0,1 GB, pero el cargador por defecto expande los pesos por pasada en memoria hasta unos 0,9 GB en BF16; en float32 en CPU el consumo es mayor.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para BF16; funciona tambien en CPU sin GPU dedicada.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090, etc.), e incluso en CPU.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (probado en las versiones 4.51 y 5.23); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y el codigo personalizado y la expansion de pesos en memoria probablemente complican esos despliegues.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el modelo ejecuta 28 pasadas por token, lo que aumenta el coste de computo respecto a un transformer de 0,6B de una sola pasada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cinco tareas | Herramientas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Media 5 tareas | BFCL v3 (1 turno) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Accidental-60M | 58,2M almacenados | no disponible | 40,4 | 67,8 | Apache 2.0 | Hugging Face |
-| Falcon-H1-Tiny-90M-Instruct | 91,1M | no disponible | 28,4 | 17,2 | no disponible en la informacion | Hugging Face |
-| Falcon-H1-Tiny-Tool-Calling-90M | 91,1M | no disponible | 23,1 | 41,6 | no disponible en la informacion | Hugging Face |
-| Flan-T5-Small | 77,0M | no disponible | 17,0 | 20,0 | no disponible en la informacion | Hugging Face |
+| Accidental-60M | 58,2M almacenados | No disponible | 40,4 | 67,8 | Apache 2.0 | Hugging Face |
+| Falcon-H1-Tiny-90M-Instruct | 91,1M | No disponible | 28,4 | 17,2 | No disponible en la informacion | Hugging Face |
+| Falcon-H1-Tiny-Tool-Calling-90M | 91,1M | No disponible | 23,1 | 41,6 | No disponible en la informacion | Hugging Face |
+| Flan-T5-Small | 77,0M | No disponible | 17,0 | 20,0 | No disponible en la informacion | Hugging Face |
 
-Accidental-60M supera a las alternativas sub-100M en la puntuación agregada de cinco tareas y en tool calling de un solo turno, pero pierde frente a Falcon-H1-Tiny-R-90M en matemáticas (28,4 frente a 34,0) y frente a Falcon-H1-Tiny-90M-Instruct en instrucciones (47,7 frente a 61,7). El autor indica que otros nueve modelos públicos de chat por debajo de 100M puntuaron por debajo de 15 en las cinco tareas.
+La comparativa se limita a los modelos incluidos en la evaluacion del autor; no se dispone de datos de otros modelos sub-100M comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: solo fue entrenado con texto en formato de chat y en texto plano rinde cerca del azar (LAMBADA 1,6).
-- Tool calling únicamente de un solo turno: no fue entrenado ni probado para usar el resultado de una herramienta en un turno posterior; en la demo repitió la llamada.
-- No resuelve problemas de código (0,0 % en LiveCodeBench) y es flojo en matemáticas e instrucciones frente a alternativas.
-- Pierde frente a su profesor en todas las tareas.
-- Sesgo de selección documentado: el autor eligió el último conjunto de datos tras inspeccionar totales por categoría de benchmark y la plantilla final comparando puntuaciones, lo que puede inflar los resultados.
-- No se verificó que los datos públicos de tool calling estuvieran libres de elementos de BFCL, aunque el autor afirma no haber entrenado con ningún elemento del benchmark.
-- Variabilidad entre semillas de 1,8 puntos en la puntuación de cinco tareas.
-- Solo inglés; sin soporte multilingüe.
-- Requiere `trust_remote_code=True` por el código personalizado, lo que implica revisar el código antes de ejecutarlo en producción.
-- Licencia Apache 2.0 permite uso comercial, pero el rendimiento limitado y las advertencias del autor desaconsejan su uso en producción más allá de demos o investigación.
-- Riesgo de alucinación no cuantificado en la información disponible; el modo de razonamiento con etiquetas think puede aumentar la latencia y el consumo de tokens.
+- Conocimiento factual y matematicas muy degradados respecto al profesor: 35,4 frente a 57,1 en MMLU-Redux y 28,4 frente a 65,8 en MATH-500.
+- Rendimiento nulo en generacion de codigo en la evaluacion reportada (0,0 en LiveCodeBench).
+- Tool calling solo de un solo turno: no fue entrenado ni probado para usar el resultado de una herramienta en un turno posterior.
+- Solo soporta ingles; no se declara ni evalua soporte multilingue.
+- Riesgo elevado de alucinacion en conocimiento factual, coherente con su tamano y con la perdida frente al profesor.
+- Las cifras de benchmarks proceden de subconjuntos reconstruidos por el autor, con posible contaminacion de formato: el modelo se entreno con los formatos de prompt de los benchmarks y la seleccion de datos se hizo tras observar totales por categoria.
+- Variabilidad entre semillas de muestreo de 1,8 puntos en la media de cinco tareas.
+- Requiere `trust_remote_code=True` y codigo personalizado, lo que anade superficie de riesgo y complica la integracion con herramientas estandar de despliegue.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-0.6B tiene sus propias condiciones que conviene revisar.
+- No se documenta la longitud de contexto soportada, lo que impide planificar cargas con prompts largos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pauliusrauba/accidental-pruned-best-60m-qwen
+- Hugging Face: https://huggingface.co/pauliusrauba/accidental-pruned-best-60m-qwen
 - Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

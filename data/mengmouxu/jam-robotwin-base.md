@@ -2,91 +2,97 @@
 
 ## Resumen
 
-JAM-RoboTwin-Base es un checkpoint de política robótica (policy) denominado "RoboTwin Base command-delta", entrenado durante 200.000 batches y publicado por el usuario Mengmouxu en Hugging Face. Se distribuye como un bundle de inferencia que incluye la configuración del modelo, las estadísticas de normalización, la configuración del encoder y el tokenizador SigLIP. El modelo está diseñado para el benchmark RoboTwin, un entorno de simulación de manipulación robótica, y predice 24 objetivos (targets) por cada replanificación a partir de tres vistas RGB, una instrucción en lenguaje natural y el comando emitido previamente.
+JAM-RoboTwin-Base es una política robótica (visión-lenguaje-acción) desarrollada por Mengmouxu para manipulación bimanual en el benchmark RoboTwin 2.0. El modelo recibe RGB de tres cámaras (cabeza y ambas muñecas), una instrucción en lenguaje natural y una referencia de comando previa, y produce trozos de 24 acciones bimanuales: deltas de pose de brazo en marco mundial y aperturas absolutas de pinza. Se distribuye como pesos EMA tras 200.000 lotes de entrenamiento con muestreo equilibrado entre escenas Clean y Randomized.
 
-La relevancia de este artefacto es acotada pero específica: no es un modelo de lenguaje generalista, sino un componente de investigación para evaluación reproducible de políticas visuomotoras en RoboTwin. El repositorio ocupa 1,9 GB y el checkpoint publicado corresponde al EMA (Exponential Moving Average) del entrenamiento, con hash SHA256 documentado para verificación de integridad.
+Técnicamente no es un modelo de lenguaje generativo, sino una política de imitación construida sobre un backbone visual DINOv3 (ViT-B/16) y un codificador de texto SigLIP base patch16-224. Su relevancia radica en que aborda el control bimanual de alta frecuencia con instrucciones lingüísticas y robustez a la randomización de dominio, un escenario donde muchas políticas entrenadas solo en simulación fallan al transferir.
 
-El acceso es restringido: el bundle es privado y requiere una cuenta de Hugging Face o un token de lectura con permisos sobre el repositorio. La licencia se declara como "other" con nombre "dinov3", remitiendo a la licencia de DINOv3 de Meta, e incorpora además componentes SigLIP bajo Apache 2.0.
+El repositorio ocupa 1,9 GB y contiene pesos en formato PyTorch (checkpoint `.ckpt`) junto con las configuraciones de los backbones y el tokenizador en un directorio adyacente `backbones/`. La licencia es la de DINOv3, que restringe el uso comercial, mientras que SigLIP se distribuye bajo Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política visuomotora basada en encoder DINOv3 (ViT-B/16) y tokenizador SigLIP; salida command-delta con 24 targets por replan |
+| Arquitectura | Política visión-lenguaje-acción con backbone visual DINOv3 ViT-B/16 y codificador de texto SigLIP base patch16-224 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint en formato nativo PyTorch, `ema/model.ckpt`) |
+| Longitud de contexto | no disponible (procesa una instrucción y una referencia de comando por chunk) |
+| Tipos de cuantizacion | no disponible (pesos en precisión completa, sin variantes GGUF/cuantizadas publicadas) |
 | Idiomas soportados | en, zh |
-| Licencia | other (license_name: dinov3; componente SigLIP bajo Apache 2.0) |
-| Formato de pesos | checkpoint PyTorch (`.ckpt`) |
-| Entradas | 3 vistas RGB + instrucción + comando previo |
-| Salidas | 24 targets por replanificación (command-delta) |
-| Entrenamiento | 200.000 batches (checkpoint EMA) |
-| Tamano del repositorio | 1,9 GB |
-| SHA256 de `ema/model.ckpt` | `45dc2213b9e7de7ffaa65bfd827ac4bf53cdc6eeccde3a4211b539dcc0644e46` |
+| Licencia | other (DINOv3 License), con componente SigLIP bajo Apache-2.0 |
+| Formato de pesos | PyTorch checkpoint (`.ckpt`) con estadísticas de acción; backbones y tokenizador en directorio `backbones/` |
 
 ## Arquitectura y entrenamiento
 
-La política combina un encoder visual DINOv3 (variante ViT-B/16, según la referencia al checkpoint `facebook/dinov3-vitb16-pretrain-lvd1689m`) con un tokenizador SigLIP (`google/siglip-base-patch16-224`). El modelo consume tres vistas RGB, la instrucción en lenguaje natural y el comando previamente emitido, y produce 24 objetivos por cada ciclo de replanificación bajo un esquema de salida "command-delta", es decir, incrementos sobre el comando anterior en lugar de comandos absolutos. El bundle incluye configuración del modelo, estadísticas de normalización, configuración del encoder y tokenizador, lo que sugiere un pipeline de inferencia autocontenido una vez descargados los pesos.
+La política combina un backbone visual derivado de DINOv3 (ViT-B/16, preentrenado en LVD-1689M) que procesa las tres vistas de cámara, y un codificador de texto SigLIP base patch16-224 que codifica la instrucción lingüística. La salida es un chunk de 24 objetivos bimanuales: los deltas de pose de brazo comparten la referencia al inicio del chunk y se decodifican a poses en marco mundial, mientras que las aperturas de pinza son valores absolutos. Esto reduce la carga de predicción y estabiliza el control de alta frecuencia.
 
-El entrenamiento se realizó durante 200.000 batches y el checkpoint publicado corresponde al EMA de los pesos, práctica habitual para estabilizar la política final. No se detalla en la información disponible la composición del dataset, el número de tokens o episodios, ni si hubo etapas de ajuste fino con RLHF o DPO; tampoco se especifican innovaciones como decodificación especulativa o atención lineal. El checkpoint selecciona automáticamente la arquitectura de modelo correspondiente según el manifest de casos de evaluación.
+El entrenamiento se realizó sobre el dataset TianxingChen/RoboTwin2.0 durante 200.000 lotes con muestreo equilibrado entre escenas Clean y Randomized, y los pesos publicados son la media móvil exponencial (EMA) del entrenamiento. No se documentan en la información disponible detalles sobre el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO; al tratarse de una política de imitación, es razonable que el objetivo sea de regresión supervisada sobre demostraciones, pero esto no se confirma en la model card.
 
 ## Capacidades
 
-- Predicción de comandos robóticos en formato command-delta a partir de observaciones visuales multi-vista (tres cámaras RGB).
-- Condicionamiento por instrucción en lenguaje natural en inglés y chino.
-- Uso del comando previo como entrada, lo que permite comportamiento reactivo y consistente entre replanificaciones.
-- Generación de 24 targets por replanificación, orientada a control de manipuladores en el simulador RoboTwin.
-- Evaluación reproducible sobre suites Clean y Randomized del benchmark RoboTwin, con presupuesto reference3 y el predicado de éxito original de cada tarea.
-- Ejecución multi-GPU con reparto de workers (`--devices 0,1,2,3 --workers-per-gpu 1`).
-- Reanudación de evaluaciones interrumpidas mediante `--resume` sobre el mismo directorio de salida.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso genérico, visión general, audio ni modo "thinking".
+- Control bimanual de robots manipuladores a partir de tres vistas RGB (cabeza y muñecas).
+- Seguimiento de instrucciones en lenguaje natural (inglés y chino) para tareas de manipulación.
+- Predicción de chunks de 24 acciones con coherencia temporal dentro del chunk.
+- Decodificación de deltas de pose de brazo a poses en marco mundial y aperturas absolutas de pinza.
+- Robustez parcial a randomización de dominio gracias al entrenamiento con escenas Clean y Randomized.
+- Ejecución en bucle cerrado (closed-loop) con referencia de comando previa.
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de un LLM; no tiene modo thinking, visión general ni audio.
 
 ## Casos de uso
 
-- Evaluación reproducible de políticas en RoboTwin: el checkpoint se usa con `eval.robotwin.case_eval` sobre los directorios de casos Clean y Randomized originales, manteniendo el presupuesto reference3 y el predicado de éxito de cada tarea, lo que permite comparar resultados entre checkpoints bajo condiciones idénticas.
-- Reproducción de resultados de investigación: al publicarse el SHA256 del checkpoint y la configuración completa, un tercero puede verificar que evalúa exactamente los mismos pesos y obtener cifras comparables.
-- Desarrollo de pipelines de manipulación visuomotora: la salida command-delta con 24 targets por replan sirve como base para estudiar esquemas de control incremental en simuladores de robot.
-- Investigación en condicionamiento por lenguaje: el modelo acepta instrucciones en inglés y chino, lo que permite analizar cómo varía el comportamiento de la política ante instrucciones en distintos idiomas.
-- Pruebas de robustez ante randomización de escena: la suite Randomized del benchmark permite medir la degradación de la política cuando cambian texturas, iluminación o posiciones de objetos.
-- Base para ajuste fino: al ser un checkpoint "Base" entrenado 200k batches, puede servir como inicialización para políticas especializadas en tareas concretas dentro de RoboTwin.
-- Validación de infraestructura de evaluación: los comandos con `--check` y `--portable-runtime` permiten verificar el renderizador local y las comprobaciones de escena GPU antes de lanzar evaluaciones completas.
+- Manipulación bimanual en simulación: el modelo ejecuta tareas como levantar botellas en RoboTwin 2.0, sirviendo como línea base para comparar políticas en el benchmark.
+- Investigación en imitación visuomotora: permite reproducir experimentos con pesos EMA y receta de entrenamiento documentada en `config.json`.
+- Evaluación de robustez a randomización: al haberse entrenado con escenas Clean y Randomized, es útil para estudiar la brecha sim-a-real en condiciones controladas.
+- Desarrollo de pipelines de evaluación cerrada: el script `examples/rollout.sh` permite lanzar un episodio completo y generar vídeo de tres vistas para inspección cualitativa.
+- Base para fine-tuning en nuevas tareas: el checkpoint incluye estadísticas de acción y backbones separados, lo que facilita adaptar la cabeza de acción a otros entornos.
+- Prototipado de instrucciones en inglés y chino: útil para estudiar el efecto del idioma en el seguimiento de comandos dentro de RoboTwin.
+- Comparación con políticas de referencia: sirve como baseline para medir mejoras en éxito de tarea y suavidad de trayectoria en manipulación bimanual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a la página de evaluación del repositorio, pero no incluye cifras de éxito, MMLU, HumanEval ni métricas comparables en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 1,9 GB, pero el consumo en GPU depende del renderizador del simulador y de las tres vistas RGB, no solo de los pesos.
-- GPU recomendadas: la guía de evaluación documenta ejecución con `--devices 0,1,2,3 --workers-per-gpu 1`, es decir, un mínimo de cuatro GPU para la configuración de referencia; no se especifica el modelo de GPU.
-- Compatibilidad con GPU de consumo: no disponible. No se documenta si el checkpoint cabe o funciona en RTX 4090 u otras GPU consumer.
-- Opciones de despliegue: el flujo soportado es el repositorio `jam-robotwin-eval` (commit `e7b56375c6220b31cc8c34a651c1622bc3701352`) con entorno Conda `jam-robotwin`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- VRAM estimada: no disponible de forma explícita; el repositorio pesa 1,9 GB, por lo que la inferencia en precisión completa requiere al menos unos pocos GB de VRAM, aunque la cifra exacta no se documenta.
+- GPU recomendadas: no disponible; el ejemplo de carga usa `device="cuda:0"` sin especificar modelo de GPU.
+- Compatibilidad con GPU de consumo: probable en tarjetas con suficiente VRAM para un ViT-B/16 más la cabeza de acción, pero no confirmado en la información disponible.
+- Opciones de despliegue: carga mediante `jam.checkpoint.load_model` en PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a una política robótica).
 - Latencia y throughput: no disponibles.
-- Almacenamiento: 1,9 GB para el repositorio; los pesos deben mantenerse juntos en el directorio `ema/`.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros checkpoints de RoboTwin ni políticas comparables con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| JAM-RoboTwin-Base | Política VLA bimanual (DINOv3 + SigLIP) | no disponible | no disponible | DINOv3 (other) | Hugging Face, 29 descargas |
+| JAM-LIBERO-Small | Política VLA (variante Small) | no disponible | no disponible | no disponible | Hugging Face (enlace en model card) |
+| Políticas de RoboTwin 2.0 de referencia | Políticas de imitación del benchmark | no disponible | no disponible | no disponible | Repositorio del benchmark |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el bundle es privado y requiere cuenta de Hugging Face o token de lectura con permisos; sin acceso no se puede descargar ni evaluar.
-- Licencia "other" con nombre "dinov3": el uso está sujeto a la DINOv3 License de Meta, que puede imponer restricciones al uso comercial. El componente SigLIP se distribuye bajo Apache 2.0. Es necesario revisar ambas licencias antes de cualquier uso en producción.
-- Dependencia de infraestructura externa: el simulador RoboTwin y sus assets se distribuyen por separado y no forman parte del bundle; sin ellos el checkpoint no es funcional.
-- Acoplamiento a un commit concreto: la guía fija el commit `e7b56375c6220b31cc8c34a651c1622bc3701352` de `jam-robotwin-eval`; cambios posteriores en el repositorio pueden romper la reproducibilidad.
-- Ámbito limitado: es una política para manipulación robótica en simulación, no un modelo de lenguaje; no debe evaluarse con benchmarks de texto como MMLU o HumanEval.
-- Idiomas: solo se declaran inglés y chino; no hay evidencia de soporte para castellano u otros idiomas.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; en políticas visuomotoras el fallo se manifiesta como comandos inválidos o tareas no completadas, no como texto inventado.
-- Sin métricas publicadas: no hay resultados de éxito por tarea en la model card, por lo que no es posible estimar su rendimiento sin ejecutar la evaluación.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de validación independiente.
+- Licencia DINOv3: restringe el uso comercial; es necesario revisar `LICENSE-DINOv3.md` antes de cualquier despliegue productivo. El componente SigLIP es Apache-2.0.
+- Ámbito limitado: es una política específica para RoboTwin 2.0 y manipulación bimanual; no es un modelo de propósito general ni un LLM.
+- Idiomas: solo inglés y chino; no hay soporte documentado para castellano.
+- Riesgo de fallo fuera de distribución: aunque se entrenó con randomización, no hay datos publicados sobre transferencia a robots reales.
+- Sin cifras de benchmark publicadas en la información disponible, lo que impide validar su rendimiento frente a alternativas.
+- Dependencia de calibración de cámaras y de la referencia de comando previa; errores en estas entradas pueden degradar la predicción de chunks.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado en simulación puede heredar sesgos de las demostraciones del dataset.
+- Riesgo de alucinación en el sentido de acciones no válidas o inseguras: al ser una política de control, requiere límites de seguridad externos en cualquier despliegue físico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mengmouxu/JAM-RoboTwin-Base
-- Repositorio de evaluación: https://github.com/Mengmouxu/jam-robotwin-eval/tree/e7b56375c6220b31cc8c34a651c1622bc3701352
-- Guía de handover: https://github.com/Mengmouxu/jam-robotwin-eval/blob/e7b56375c6220b31cc8c34a651c1622bc3701352/docs/handover.md#2-reuse-accepted-evaluation-cases
-- Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md
-- Encoder DINOv3 ViT-B/16: https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m
-- Tokenizador SigLIP: https://huggingface.co/google/siglip-base-patch16-224
+- Hugging Face: https://huggingface.co/Mengmouxu/JAM-RoboTwin-Base
+- Página del proyecto: https://mengmouxu.github.io/Jam/
+- Código: https://github.com/Mengmouxu/JAM
+- Pesos JAM-LIBERO-Small: https://huggingface.co/Mengmouxu/JAM-LIBERO-Small
+- Paper (arXiv): https://arxiv.org/abs/2612.10944
+- Guía de instalación: https://github.com/Mengmouxu/JAM#1-installation
+- Ejemplo de inferencia RoboTwin: https://github.com/Mengmouxu/JAM/blob/main/docs/model/README.md#predict-a-robotwin-chunk
+- Evaluación en RoboTwin: https://github.com/Mengmouxu/JAM/blob/main/docs/evaluation.md#robotwin
+- Configuración de entrenamiento: https://github.com/Mengmouxu/JAM/blob/main/configs/robotwin.yaml
+- Licencia DINOv3: https://huggingface.co/Mengmouxu/JAM-RoboTwin-Base/blob/main/LICENSE-DINOv3.md
+- Licencia SigLIP: https://huggingface.co/Mengmouxu/JAM-RoboTwin-Base/blob/main/LICENSE-SigLIP.txt
+- Dataset RoboTwin 2.0: https://huggingface.co/datasets/TianxingChen/RoboTwin2.0
+- Modelo base visual: https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m
+- Modelo base de texto: https://huggingface.co/google/siglip-base-patch16-224

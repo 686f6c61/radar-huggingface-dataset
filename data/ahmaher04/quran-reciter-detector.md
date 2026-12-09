@@ -2,107 +2,100 @@
 
 ## Resumen
 
-`ahmaher04/quran-reciter-detector` no es un modelo generativo, sino un sistema de identificacion de hablante en conjunto cerrado (closed-set) especializado en recitadores del Coran. El repositorio publica una galeria de *embeddings* de voz de 289 grabaciones correspondientes a 243 recitadores, un indice de 114 suras y 6.236 ayas, y el codigo de puntuacion necesario para pasar de un clip de audio a un nombre y a un tramo de versiculos. Lo firma el usuario ahmaher04, con licencia propia `quran-reciter-voiceprint-1.0` (etiquetada como `other`), y el repositorio ocupa 0,0 GB porque no incluye audio ni pesos de encoder.
+Quran Reciter Voiceprints es un sistema de identificacion de recitadores del Coran en conjunto cerrado (closed-set) desarrollado por ahmaher04. No se trata de un modelo generativo al uso, sino de un pipeline de reconocimiento de hablante combinado con alineamiento de texto: identifica cual de 243 recitadores publicos esta recitando en un clip de audio y, ademas, localiza la sura y el rango de aleyas correspondientes. El sistema emplea como encoder el modelo NVIDIA TitaNet-Small, que produce embeddings de 192 dimensiones, y un modelo Whisper afinado para arabe coranico (tarteel-ai/whisper-base-ar-quran) para la transcripcion y el alineamiento con el texto coranico plano.
 
-El funcionamiento se apoya en dos componentes externos que se descargan en tiempo de ejecucion: el extractor de *embeddings* NVIDIA TitaNet-Small exportado a ONNX para sherpa-onnx (40.257.283 bytes, 192 dimensiones) y el modelo ASR `tarteel-ai/whisper-base-ar-quran` para transcribir el audio y alinearlo contra el texto plano del Coran. La galeria en si es una matriz `float32` de forma `[289, 192]` (221.952 bytes), L2-normalizada por filas, que se compara por coseno con el vector del clip de entrada.
+El repositorio no contiene pesos de red neuronal: es una galeria de embeddings precalculados (matriz de 289 x 192, float32), el indice de versiculos (6.236 aleyas en 114 suras) y el codigo de puntuacion. La identificacion se realiza por similitud coseno entre la media de los embeddings de ventanas de 20 segundos del clip de consulta y las filas de la galeria. El sistema esta disenado para clips de 30 segundos y rechaza explicitamente audios de 15 segundos o menos.
 
-Su relevancia es acotada pero clara: resuelve un problema de catalogacion y verificacion (que recitador suena en este archivo y que tramo del mushaf esta leyendo) con un umbral explicito de 0,70 y una regla de consenso entre ventanas, en lugar de devolver siempre la clase mas probable. Es un caso de uso de *speaker verification* con galeria enrolada, no un clasificador entrenado de extremo a extremo: nada de TitaNet se ha ajustado con estos recitadores.
+Su relevancia practica reside en que resuelve un problema concreto de catalogacion y verificacion de recitaciones coranicas con un coste computacional minimo (una matriz de 222 KB y un encoder pequeno), lo que permite integrarlo en aplicaciones moviles. La licencia es propietaria (quran-reciter-voiceprint-1.0) y el unico idioma soportado es el arabe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema de identificacion de hablante closed-set: encoder NVIDIA TitaNet-Small (ONNX, sherpa-onnx) congelado + galeria de embeddings + ASR Whisper base (`tarteel-ai/whisper-base-ar-quran`) para alineamiento de versiculos |
-| Parametros totales | no disponible (el repositorio no contiene pesos de encoder; el ONNX externo de TitaNet-Small ocupa 40.257.283 bytes) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; ventana de audio de 20 s con salto (*hop*) de 10 s. Los clips de 15 s o menos se rechazan; por debajo de 20 s la llamada lanza excepcion; 30 s es la duracion de diseno |
-| Tipos de cuantizacion | no disponible (galeria en `float32`; encoder ONNX servido por sherpa-onnx, sin variantes cuantizadas documentadas) |
-| Idiomas soportados | arabe (`ar`) |
-| Licencia | `quran-reciter-voiceprint-1.0` (campo `license: other`, texto en `LICENSE`) |
-| Formato de pesos | `embeddings.safetensors` (clave `embeddings`, `float32`, `[289, 192]`, filas L2-normalizadas) y `embeddings.bin` (misma matriz, `float32` little-endian, row-major, sin cabecera, SHA-256 `b6f1436bee902e666e6e66164a62572009fbbe07205637596430f1797099f3af`); encoder externo en `.onnx` |
-| Dimension del embedding | 192 |
-| Grabaciones enroladas | 289 |
-| Recitadores distintos | 243 |
-| Umbral de aceptacion | coseno agrupado >= 0,70 y, con dos o mas ventanas, al menos la mitad votando el mismo `reciterId`; en caso contrario, `unknown` |
-| Top-k devuelto | 3 candidatos con su coseno |
-| Cobertura del indice de versiculos | 114 suras / 6.236 ayas (`quran/ayahs.txt.gz`, `quran/surahs.json`) |
-| Formato de audio de entrada | mono, 16 kHz, `float32` en `[-1, 1]`; PCM16 se convierte con `sample / 32768` |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Pipeline de identificacion de hablante: encoder TitaNet-Small (192-d) + galeria de embeddings + alineador Whisper base afinado |
+| Parametros totales | No disponible (el repositorio no contiene pesos de red; TitaNet-Small y Whisper base son modelos externos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de audio de 20 s con salto de 10 s, longitud de puntuacion disenada de 30 s, minimo estricto > 15 s |
+| Tipos de cuantizacion | No disponible (la galeria se distribuye en float32; no se documentan cuantizaciones) |
+| Idiomas soportados | Arabe (ar), especificamente arabe coranico |
+| Licencia | quran-reciter-voiceprint-1.0 (propietaria, tipo "other") |
+| Formato de pesos | `embeddings.safetensors` (float32, shape [289, 192]) y `embeddings.bin` (float32 little-endian, row-major, sin cabecera) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline es una cadena de tres etapas sin entrenamiento propio. Primero, el clip se trocea en ventanas de 20 s con salto de 10 s, descartando cualquier ventana de 15 s o menos. Cada ventana se pasa por `nemo_en_titanet_small.onnx` (TitaNet-Small, *embedding* de 192 dimensiones), se normaliza en L2 y se promedian los vectores; la media se vuelve a normalizar en L2, replicando el mismo procedimiento con el que se enrolo la galeria (promedio de clips de 20 s). Segundo, el vector agrupado se puntua por coseno contra las 289 filas y se conservan las tres mejores. Tercero, el audio completo se transcribe con Whisper base en arabe y `verse_locator.py` alinea las palabras contra el texto plano del Coran para devolver la sura y el rango de ayas.
+El sistema no entrena un modelo unico, sino que compone dos etapas. En la primera, cada clip de audio se segmenta en ventanas de 20 segundos con un salto de 10 segundos; cada ventana se procesa con NVIDIA TitaNet-Small para obtener un embedding de 192 dimensiones que se normaliza L2. Los vectores resultantes se promedian, replicando exactamente el procedimiento con el que se construyo la galeria. La galeria contiene 289 filas (una por grabacion; un mismo recitador puede aparecer varias veces si tiene varias riwayat o estilos) correspondientes a 243 recitadores, extraidas de un catalogo de 20 transmisiones (riwayat) y 289 grabaciones. La matriz ocupa 221.952 bytes y su SHA-256 es `f0c2561f7ce1d66f738819dcaee9c40362931b99695cc86226fb24dd4501d1fd`.
 
-No hay *fine-tuning*: TitaNet se usa como extractor de caracteristicas congelado y la separacion entre recitadores procede unicamente de la galeria enrolada, no de una cabeza clasificadora. El autor advierte de que el modelo de hablante debe ser exactamente el fichero indicado (SHA-256 `ad4a1802485d8b34c722d2a9d04249662f2ece5d28a7a039063ca22f515a789e`), porque otro encoder produce vectores en un espacio distinto y los cosenos dejan de ser comparables. Tampoco se documentan en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento ni fases de RLHF/DPO, algo esperable al no haber entrenamiento. La unica validacion publicada es una linea de auto-test truncada en la model card (`ok 289 voices, 24...`).
+Para el enrolamiento se seleccionaron 6 suras por grabacion (67, 78, 36, 55, 18, 19, y numeros inferiores si faltaban), con 2 ventanas de 20 segundos por sura comenzando en los segundos 8 y 30. 269 grabaciones tienen las 12 ventanas completas, con una media de 11,7 y un minimo de 2. En la segunda etapa, el mismo clip se transcribe con tarteel-ai/whisper-base-ar-quran (descargado en el primer uso, no almacenado en el repositorio) y el texto se alinea contra el Coran plano incluido en `quran/ayahs.txt.gz` (6.236 aleyas). Los clips de mas de 30 segundos se dividen antes de la transcripcion, ya que una sola pasada sobre el clip completo devuelve una transcripcion vacia. Las lineas que aparecen en mas de un lugar del Coran (como el estribillo de ar-Rahman) se dejan como desconocidas. No se documenta el volumen de datos de entrenamiento de TitaNet-Small ni de Whisper en esta ficha; ambos son modelos externos preentrenados.
 
 ## Capacidades
 
-- Identificacion de recitador en conjunto cerrado entre 243 recitadores y 289 grabaciones, devolviendo nombre y coseno.
-- Salida de los tres mejores candidatos para revision humana, en lugar de una unica etiqueta.
-- Rechazo explicito: devuelve `unknown` ante audio de 15 s o menos, silencio, recitador no enrolado o falta de consenso entre ventanas.
-- Localizacion de versiculo: devuelve la sura y el rango de ayas (aya inicial y aya final) a partir de la transcripcion alineada contra el mushaf.
-- Transcripcion de arabe coranico mediante `tarteel-ai/whisper-base-ar-quran`, descargado en el primer uso.
-- Gestion de audio mono a 16 kHz en `float32`, con conversion documentada desde PCM16.
-- Despliegue como Inference Endpoint mediante `handler.py`, que descarga el encoder al arrancar.
-- No soporta *tool calling*, ni razonamiento multi-paso, ni agentes, ni vision, ni audio generation: no es un modelo de lenguaje.
-- No realiza clonacion ni imitacion de voz, y no identifica personas privadas fuera de la galeria publica.
+- Identificacion de recitador en conjunto cerrado: nombra al recitador mas cercano entre 243 candidatos a partir de un clip de al menos 20 segundos (30 segundos es la longitud disenada).
+- Localizacion de sura y rango de aleyas: transcribe el audio y lo alinea con las 6.236 aleyas de las 114 suras del Coran.
+- Ranking con confianza: devuelve los tres mejores candidatos con su similitud coseno para que una persona confirme; el resultado nombrado es siempre el primero de los tres, incluso si el coseno es inferior a 0,70.
+- Rechazo de entradas no validas: descarta clips de 15 segundos o menos, silencio y recitadores no enrolados.
+- Verificacion de hablante: la misma representacion permite comparar pares de grabaciones (pares del mismo recitador: minimo 0,505, mediana 0,901; pares de recitadores distintos: mediana 0,370, percentil 99 de 0,672, maximo 0,819).
+- Integracion en aplicaciones: la galeria se distribuye dentro de la aplicacion Muslim como `assets/reciter_id/embeddings.bin`, con el orden de filas alineado con `catalog.json` en `items`.
+- Punto de entrada para Inference Endpoints mediante `handler.py`.
+- No soporta tool calling, agentes, vision, audio generativo ni clonacion de voz.
 
 ## Casos de uso
 
-- **Etiquetado de archivos de recitacion**: dado un lote de grabaciones de al menos 20-30 s, el sistema asigna recitador y grabacion de origen, lo que permite reconstruir catalogos y detectar duplicados comparando el `recordingId` devuelto.
-- **Verificacion de autoria en apps moviles**: el propio autor indica que la galeria se distribuye dentro de la aplicacion Muslim como `assets/reciter_id/embeddings.bin`, con el orden de filas alineado con `catalog.json` → `items`; sirve para mostrar el nombre del recitador en reproduccion sin llamadas a servidor.
-- **Indexacion por versiculo para subtitulos o busqueda**: la salida de sura y rango de ayas permite generar marcas de tiempo, subtitulos sincronizados o un indice navegable de un archivo largo de recitacion.
-- **Curacion con humano en el bucle**: el top-3 con coseno esta pensado para que una persona confirme; util en proyectos de digitalizacion de audio donde el coste de un falso positivo es alto.
-- **Control de calidad de un corpus**: el rechazo de clips cortos, silencios y voces no enroladas actua como filtro previo antes de incorporar audio a un dataset de recitacion.
-- **Organizacion de bibliotecas personales**: agrupar una coleccion de recitaciones por recitador para generar listas de reproduccion o separar mushafs `mujawwad` de mushafs de ensenanza, usando la etiqueta de la fila como metadato.
-- **Investigacion en speaker verification sobre arabe coranico**: la galeria publica y el codigo de puntuacion permiten reproducir el protocolo (ventanas de 20 s, hop 10 s, umbral 0,70) como linea base en estudios de embeddings de hablante en dominio religioso.
-- **Deteccion de contenido no coranico por transcripcion**: si la transcripcion no alinea contra `quran/ayahs.txt.gz`, el audio no se confirma como Coran; sirve como heuristica debil, no como verificador robusto.
+- Identificacion de recitador en aplicaciones de audio coranico: dado un fragmento de 30 segundos, el sistema devuelve el nombre del recitador y los tres candidatos con su coseno, lo que permite etiquetar automaticamente grabaciones de archivo o verificar la autoria de una recitacion.
+- Catalogacion y curaduria de bibliotecas de recitaciones: con 289 grabaciones de referencia y 243 recitadores, un servicio de archivo puede procesar lotes de audio, asignar recitador y localizar la sura y aleya para generar metadatos estructurados.
+- Seguimiento de lectura en tiempo real en aplicaciones educativas: al alinear el texto recitado con las 6.236 aleyas, la aplicacion puede resaltar la aleya que se esta leyendo y avanzar el texto sincronizado con el audio.
+- Verificacion de integridad de una grabacion: comparar la similitud coseno de un clip con la galeria permite detectar si una grabacion atribuida a un recitador concreto coincide con su voiceprint de referencia (mediana de 0,901 entre pares del mismo recitador).
+- Moderacion de contenido y deteccion de suplantacion: el sistema rechaza recitadores no enrolados y clips demasiado cortos, lo que sirve como filtro previo en plataformas que publican recitaciones y necesitan descartar audio no verificado.
+- Asistencia a personas con discapacidad auditiva o estudiantes de tajwid: la transcripcion y localizacion de aleyas permite generar subtitulos sincronizados y material de estudio con la referencia exacta de sura y aleya.
+- Despliegue en movil o edge: al requerir solo una matriz de 222 KB y un encoder pequeno (TitaNet-Small), el pipeline puede ejecutarse en dispositivos con recursos limitados sin conexion, como ya hace la aplicacion Muslim.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe el criterio operativo de decision (coseno >= 0,70 con voto mayoritario de ventanas) y una linea de auto-test truncada (`ok 289 voices, 24`). No hay tasas de acierto, EER, precision/recall ni comparaciones cifradas con otros sistemas. Tampoco se dispone de latencia o throughput medidos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card proporciona unicamente metricas internas de separacion de la galeria:
+
+| Metrica | Valor |
+|---|---|
+| Pares del mismo recitador (131) | Coseno minimo 0,505; mediana 0,901 |
+| Pares de recitadores distintos (19.861, semilla 0) | Mediana 0,370; percentil 99 0,672; maximo 0,819 |
+| Umbral de nombrado | El primer candidato se nombra siempre, incluso con coseno < 0,70 |
+| Grabaciones con las 12 ventanas completas | 269 de 289 |
+| Media de ventanas por grabacion | 11,7 (minimo 2) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: minimo, del orden de cientos de MB en total (encoder ONNX de 40,3 MB y galeria de 222 KB, mas el checkpoint de Whisper base). Cifra exacta no disponible.
-- GPU recomendadas: ninguna en particular; el sistema esta disenado para ejecutarse en CPU. Una RTX 4090, A100 o H100 solo aportarian ventaja en procesamiento por lotes a gran escala.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU: el cuello de botella es el ASR, no la galeria.
-- Opciones de despliegue: script Python `reciter_identifier.py` (requiere `numpy`), `handler.py` para Hugging Face Inference Endpoints, y sherpa-onnx / onnxruntime para el encoder. No aplica vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo de lenguaje.
-- Dependencias de red: el encoder ONNX se descarga desde el release de sherpa-onnx y Whisper base se descarga en el primer uso; el repositorio no los almacena.
-- Latencia y throughput: no disponibles. Como referencia cualitativa, cada clip de 30 s genera dos ventanas de 20 s que deben embeberse mas una pasada de transcripcion completa.
-- Almacenamiento: practicamente despreciable para la galeria (222 KB); el espacio lo consumen los pesos de Whisper y el ONNX externo.
+- VRAM estimada para inferencia: no disponible de forma exacta; la galeria ocupa 222 KB y el encoder TitaNet-Small es un modelo pequeno, por lo que la huella dominante es la del encoder y la del modelo Whisper base para la transcripcion.
+- GPU recomendadas: no se especifican; por el tamano de los componentes, una GPU consumer moderna es suficiente. No se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con varios GB de VRAM; la model card no publica requisitos minimos.
+- Opciones de despliegue: `handler.py` para Hugging Face Inference Endpoints; la libreria `reciter-identifier` incluida en el repositorio; sherpa-onnx aparece entre las etiquetas, lo que sugiere soporte de despliegue en runtime ONNX. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de pipeline).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Sistema | Enfoque | Parametros | Contexto / ventana | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `ahmaher04/quran-reciter-detector` | Galeria closed-set sobre TitaNet-Small congelado + alineamiento Whisper | no disponible (encoder ONNX 40,3 MB) | ventanas de 20 s, hop 10 s; minimo >15 s | sin benchmarks publicados; umbral coseno 0,70 | `quran-reciter-voiceprint-1.0` (`other`) | pesos de galeria publicos; encoder y ASR externos |
-| TitaNet-Small (NVIDIA, via sherpa-onnx) | Embedding de hablante generico | no disponible | no disponible | no disponible | la del release upstream de sherpa-onnx | publico en GitHub releases |
-| `tarteel-ai/whisper-base-ar-quran` | ASR especializado en arabe coranico | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | publico en Hugging Face |
-| Clasificador supervisado fine-tuned por recitador | Cabeza de clasificacion sobre embeddings | no disponible | no disponible | no disponible | no disponible | no se ha identificado una alternativa publica equivalente |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia cualitativa, el sistema se apoya en TitaNet-Small (reconocimiento de hablante de NVIDIA) y en whisper-base-ar-quran (transcripcion de arabe coranico de Tarteel AI), pero no se han publicado comparaciones de rendimiento frente a otros identificadores de recitadores.
 
-No se han encontrado en la busqueda web modelos directamente comparables con datos verificables de parametros, contexto o rendimiento; las cifras de las alternativas quedan como no disponibles en lugar de estimarse.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Quran Reciter Voiceprints (este) | No disponible (galeria de 289 x 192) | Ventana de audio de 20 s; clip de 30 s | quran-reciter-voiceprint-1.0 | Hugging Face (ahmaher04/quran-reciter-detector) |
+| TitaNet-Small (encoder base) | No disponible en esta ficha | No aplica | No disponible en esta ficha | NVIDIA NeMo |
+| whisper-base-ar-quran (transcriptor base) | No disponible en esta ficha | No aplica | No disponible en esta ficha | Hugging Face (tarteel-ai) |
 
 ## Limitaciones y advertencias
 
-- Rechaza clips de 15 s o menos y lanza excepcion por debajo de 20 s; con menos de 30 s la calidad de decision cae por falta de ventanas para el voto mayoritario.
-- La identificacion solo cubre las 289 grabaciones y 243 recitadores enrolados; cualquier otra voz queda como `unknown` o, peor, puede producir un falso positivo si supera 0,70.
-- Dependencia critica del encoder exacto: usar otro modelo de hablante invalida la comparacion de cosenos contra la galeria.
-- TitaNet-Small se entreno como modelo generico de hablante, con presencia de habla en ingles; puede infrarrepresentar peculiaridades foneticas del arabe coranico y de estilos de recitacion (murattal, mujawwad, maqamat).
-- La localizacion de versiculos depende de Whisper: una alucinacion o una transcripcion parcial produce una sura o un rango de ayas erroneos. Los pasajes repetidos (por ejemplo, el estribillo de ar-Rahman) quedan deliberadamente como `unknown`.
-- No verifica que el audio sea Coran mas alla del match de transcripcion; no es un detector de contenido robusto.
-- No selecciona la riwayah por si mismo: la etiqueta (Hafs, Warsh, mushaf mujawwad, mushaf de ensenanza) procede del catalogo de origen.
-- Uso prohibido para clonar o imitar la voz de un recitador, y no debe emplearse para identificar a personas privadas.
-- Licencia `other` con nombre propio (`quran-reciter-voiceprint-1.0`): es imprescindible leer `LICENSE` antes de cualquier uso comercial o de redistribucion; las condiciones no se detallan en la informacion disponible.
-- Sesgos no evaluados: no hay analisis publicado de sesgo por genero, origen geografico, escuela de recitacion ni edad de los recitadores.
-- Sin validacion externa: 0 descargas y 0 likes en el momento de la consulta, y ausencia total de benchmarks publicados.
-- Los resultados de la busqueda web realizada no contenian informacion relevante sobre este modelo (devolvio paginas de contenido para adultos sin relacion), por lo que no se han podido contrastar datos externos.
+- Conjunto cerrado: solo identifica a los 243 recitadores enrolados; cualquier otra persona se rechaza o se fuerza al primer candidato, que puede ser incorrecto.
+- Longitud minima estricta: los clips de 15 segundos o menos se rechazan; por debajo de 20 segundos el resultado no es fiable y 30 segundos es la longitud disenada.
+- El sistema nombra siempre al primer candidato, incluso con coseno inferior a 0,70, por lo que la salida debe tratarse como sugerencia a confirmar por una persona, no como identificacion definitiva.
+- No verifica que el audio sea realmente Coran mas alla de la coincidencia de transcripcion; audio no coranico puede producir alineamientos espurios.
+- Las lineas repetidas en el Coran (por ejemplo, el estribillo de ar-Rahman) quedan como desconocidas en la localizacion de aleyas.
+- No elige la riwayah por si mismo: cada grabacion es una fila independiente y la etiqueta (Hafs, Warsh, mushaf mujawwad, mushaf de ensenanza) es metadato del catalogo de origen.
+- No debe usarse para clonar voces ni para imitar a un recitador; tampoco para identificar a personas privadas, ya que la galeria solo contiene grabaciones publicas.
+- Licencia propietaria quran-reciter-voiceprint-1.0: es necesario revisar el archivo LICENSE antes de cualquier uso comercial; no es una licencia open source.
+- El repositorio no incluye los pesos del encoder ni de Whisper; estos se descargan por separado, lo que introduce una dependencia externa y posibles cambios de version.
+- Idioma unico: arabe coranico; no soporta otros idiomas ni traduccion.
+- Riesgo de alucinacion en la transcripcion de Whisper sobre audio ruidoso o con recitacion no estandar, lo que puede desalinear la sura y la aleya.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahmaher04/quran-reciter-detector
-- Licencia: https://huggingface.co/ahmaher04/quran-reciter-detector/blob/main/LICENSE
-- Modelo ASR para transcripcion: https://huggingface.co/tarteel-ai/whisper-base-ar-quran
-- Encoder TitaNet-Small ONNX (sherpa-onnx): https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/nemo_en_titanet_small.onnx
-- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- Nota: la busqueda web no devolvio enlaces relevantes (papers, blogs o demos) sobre este modelo.
+- Hugging Face: https://huggingface.co/ahmaher04/quran-reciter-detector
+- Encoder TitaNet-Small (NVIDIA NeMo): no disponible en la informacion proporcionada
+- Transcriptor tarteel-ai/whisper-base-ar-quran: https://huggingface.co/tarteel-ai/whisper-base-ar-quran
+- sherpa-onnx (etiqueta del modelo): no disponible en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

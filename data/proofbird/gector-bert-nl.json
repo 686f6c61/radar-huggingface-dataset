@@ -5,7 +5,7 @@
   "author": "proofbird",
   "url": "https://huggingface.co/proofbird/gector-bert-nl",
   "created_at": "2026-11-15T17:45:48.000Z",
-  "updated_at": "2026-12-07T19:38:11.000Z",
+  "updated_at": "2026-12-08T20:23:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

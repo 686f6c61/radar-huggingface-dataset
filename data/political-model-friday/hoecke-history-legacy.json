@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "political-model-friday/Hoecke-History-Legacy",
+  "slug": "political-model-friday-hoecke-history-legacy",
+  "author": "political-model-friday",
+  "url": "https://huggingface.co/political-model-friday/Hoecke-History-Legacy",
+  "created_at": "2026-12-09T11:53:58.000Z",
+  "updated_at": "2026-12-09T11:56:05.000Z",
+  "license": "koalitionsvertrag-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "satire",
+    "parody",
+    "not-a-real-model",
+    "legacy",
+    "history",
+    "text-generation",
+    "de",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Politics - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Politics",
+      "snippet": "A political system is a framework which defines acceptable political methods within a society. The history of political thought can be …Read more"
+    }
+  ]
+}

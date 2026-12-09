@@ -5,7 +5,7 @@
   "author": "naiss-se",
   "url": "https://huggingface.co/naiss-se/hemma-prelude-9b-v0.4",
   "created_at": "2026-12-06T15:39:14.000Z",
-  "updated_at": "2026-12-07T20:15:09.000Z",
+  "updated_at": "2026-12-09T05:48:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 116,
+  "downloads_30d": 180,
   "trending_score": 0,
   "parameters": 9093567488,
   "parameters_human": "9.09B",

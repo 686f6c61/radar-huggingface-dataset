@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 94402472,
   "parameters_human": "94.4M",
@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "WebUntis School Search",
-      "url": "https://webuntis.com/",
-      "snippet": "Search for School Name, City or Address My school doesn't use WebUntis yet"
-    },
-    {
-      "title": "WebUntis School Search",
-      "url": "https://school.webuntis.com/WebUntis/",
-      "snippet": "Tip: Afterwards, save your school’s new WebUntis page as a favorite – so you can access it with just one click next time. e.g. by …"
-    },
-    {
-      "title": "WebUntis Login Seite von Untis-MME",
-      "url": "https://untis-mme.webuntis.com/WebUntis/?school=untis-mme&authorize_params=eyJzY29wZSI6Im9wZW5pZCIsInJlc3BvbnNlX3R5cGUiOiJjb2RlIiwicmVkaXJlY3RfdXJpIjoiaHR0cHM6Ly91bjY3ODYzZGVycC5zY2h1bHNlcnZlci5kZS9pc2Vydi9wdWJsaWMvd2VidW50aXMvcmVkaXJlY3RfcHJveHkiLCJzdGF0ZSI6ImZjNjk2ZjAyLWU1YzktNGIyMS04OGI3LTMyZTkzOTU2YmM4ZCIsIm5vbmNlIjoiNTM4NDkwNTktZDkxNC00MDYyLThiOTYtNWQ2MjRiZDYzMWNlIiwiY2xpZW50X2lkIjoiSVNfTWVzc2VuZ2VyIn0=",
-      "snippet": "Heute 16.09.2026 Untis-MME"
-    },
-    {
-      "title": "WebUntis La página login de EHU",
-      "url": "https://ehu.webuntis.com/WebUntis/?school=ehu",
-      "snippet": "20 hours ago · Se ha producido un error\\:"
-    },
-    {
-      "title": "WebUntis Login Seite von HTBLA Salzburg",
-      "url": "https://htl-salzburg.webuntis.com/WebUntis/",
-      "snippet": "Es ist ein Fehler aufgetreten."
-    }
-  ]
+  "sources": []
 }

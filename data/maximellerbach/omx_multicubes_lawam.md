@@ -2,78 +2,97 @@
 
 ## Resumen
 
-LaWAM (Latent World Action Model) es un modelo de mundo-acción latente diseñado para políticas robóticas conscientes de la dinámica. Combina un backbone Qwen3-VL con un modelo de acción/mundo latente y una cabeza de acción basada en flow-matching, lo que permite predecir la evolución de la escena en el espacio latente de codificadores visuales preentrenados (como DINOv3) sin reconstruir imágenes futuras en el espacio de píxeles. Este enfoque reduce la latencia y el coste computacional frente a los modelos que predicen vídeo o imágenes futuras, manteniendo el principio de control condicionado al futuro.
+LaWAM (Latent World Action Model) es una política robótica que combina un backbone vision-language Qwen3-VL con un modelo latente de acción/mundo y una cabeza de acción basada en flow matching. El modelo aquí presentado, `maximellerbach/omx_multicubes_lawam`, es un fine-tuning del checkpoint preentrenado `jialei02/lawam-pretrain-lerobot`, entrenado por el usuario maximellerbach sobre un único dataset de demostraciones reales de manipulación con un robot `omx_follower`.
 
-El modelo ha sido desarrollado por Maxime Ellerbach (maximellerbach) y entrenado con el framework LeRobot de Hugging Face. Está especializado en una tarea concreta de manipulación robótica: recoger cubos y colocarlos uno a uno en un cuadrado azul, utilizando un robot tipo OMX follower con dos cámaras (muñeca y superior). Con 2.555.179.360 parámetros (aproximadamente 2,56 mil millones), el modelo se distribuye en formato safetensors y ocupa 22,7 GB en el repositorio. Su relevancia radica en que introduce una interfaz de modelo de mundo latente para políticas VLA (visión-lenguaje-acción), un área de investigación activa en robótica de aprendizaje.
+El modelo resuelve una tarea concreta de pick-and-place: recoger cubos y colocarlos uno a uno en una zona azul. Consume dos cámaras (muñeca y cenital) a resolución 256x256 y emite un vector de acción de 6 dimensiones a 30 FPS. Se distribuye en formato LeRobot, lo que permite ejecutarlo directamente sobre hardware real con el comando `lerobot-rollout`.
+
+Es relevante como ejemplo del ecosistema LeRobot aplicado a modelos world-action: en lugar de una política puramente reactiva, incorpora un modelo latente de dinámica que predice la evolución del entorno, lo que en teoría mejora la generalización en tareas de contacto. No obstante, se trata de un fine-tuning de nicho con 176 episodios, sin evaluación publicada y con 23 descargas, por lo que su valor es más demostrativo que productivo.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LaWAM (backbone Qwen3-VL + modelo de acción/mundo latente + cabeza flow-matching) |
-| Parametros totales | 2.555.179.360 (2,56 mil millones) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo robótico, no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | LaWAM: backbone Qwen3-VL + modelo latente de acción/mundo + cabeza de acción flow matching |
+| Parámetros totales | 2.555.179.360 (según safetensors) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (política de imitación, no modelo de lenguaje conversacional) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de robótica; las instrucciones de tarea son en inglés) |
+| Licencia | MIT (la model card indica apache-2.0 en la sección Model Details; discrepancia no resuelta) |
+| Formato de pesos | safetensors (repo de 22,7 GB, librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-LaWAM se basa en una arquitectura de dos etapas según el paper arXiv:2606.15768. En la primera etapa se aprende un modelo de mundo latente (LaWM) que reutiliza el decodificador forward de un modelo de acción latente. Este LaWM expande las acciones latentes predichas por la política en subobjetivos visuales latentes basados en la embodiment del robot. En la segunda etapa, la política LaWAM se entrena para generar chunks de acción condicionados a estos subobjetivos latentes, utilizando una cabeza de flow-matching. El backbone Qwen3-VL procesa las observaciones visuales (imágenes de dos cámaras a 256×256 píxeles) y produce representaciones latentes sobre las que opera el modelo de mundo.
+LaWAM empareja un backbone vision-language Qwen3-VL con un modelo latente de acción y mundo, más una cabeza de acción entrenada con flow matching. La idea es que la política no solo mapee observaciones a acciones, sino que aprenda una representación latente de la dinámica del entorno, lo que permite generar trayectorias conscientes de la física de la escena. El paper de referencia es arXiv:2606.15768.
 
-El entrenamiento se realizó sobre el dataset `maximellerbach/omx_multicubes`, que contiene 176 episodios y 137.392 frames a 30 FPS, con la tarea "pick all the cubes and place them one by one in the blue square". La configuración de entrenamiento incluye 20.000 pasos, batch size 8, optimizador AdamW con learning rate 0,0001 y semilla 1000, utilizando LeRobot versión 0.6.2. No se menciona el uso de RLHF, DPO ni otras técnicas de alineación; el entrenamiento es de aprendizaje por imitación supervisado.
+El fine-tuning se realizó sobre el dataset `maximellerbach/omx_multicubes`: 176 episodios, 137.392 frames a 30 FPS, con una única instrucción de tarea ("pick all the cubes and place them one by one in the blue square"). La configuración de entrenamiento fue de 20.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-4, semilla 1000 y LeRobot 0.6.2. No se documenta composición del dataset de preentrenamiento ni si hubo RLHF o DPO; al tratarse de imitación supervisada sobre demostraciones, lo habitual es que no los haya.
 
 ## Capacidades
 
-- Política robótica de manipulación: recibe dos imágenes (cámara de muñeca y cámara superior) y produce una acción de 6 grados de libertad (posición y orientación del efector final).
-- Modelo de mundo latente: predice la evolución de la escena en el espacio latente de codificadores visuales preentrenados, sin reconstruir píxeles, lo que reduce latencia y coste computacional frente a la predicción de imágenes o vídeo futuro.
-- Generación de chunks de acción mediante flow-matching, lo que permite acciones suaves y coherentes en el tiempo.
-- Entrenado específicamente para la tarea de recoger y colocar cubos en un área designada, con capacidad de ejecutar la tarea de forma autónoma sobre el robot OMX follower.
-- Integración nativa con LeRobot: el modelo se puede cargar y ejecutar mediante los comandos `lerobot-rollout` y `lerobot-train`, facilitando su uso en pipelines de aprendizaje por imitación.
-- No incluye capacidades de lenguaje, visión general ni razonamiento simbólico; es un modelo puramente motor.
+- Generación de acciones de manipulación robótica de 6 dimensiones (probablemente 6 DOF de efector final) a partir de dos vistas de cámara.
+- Percepción visual estéreo multicámara: entrada `observation.images.image` y `observation.images.image2`, ambas de `(3, 256, 256)`.
+- Ejecución de una tarea de pick-and-place concreta: recoger cubos y depositarlos en una zona azul.
+- Control a 30 FPS, compatible con el bucle de rollout de LeRobot.
+- No soporta tool calling, function calling, agentes multi-paso ni razonamiento textual: es una política de imitación, no un LLM.
+- Capacidades multilingües: no aplicables; la instrucción de tarea es en inglés y el modelo no genera texto.
+- No dispone de modo thinking, visión general, audio ni otras capacidades fuera del dominio robótico.
 
 ## Casos de uso
 
-- Automatización de tareas de pick-and-place en entornos industriales controlados: el modelo puede ejecutar la tarea de recoger objetos y colocarlos en una posición objetivo, como se demuestra en el dataset de entrenamiento. Es adecuado porque su modelo de mundo latente le permite anticipar el resultado de sus acciones, mejorando la precisión en la colocación.
-- Investigación en modelos de mundo latente para robótica: el modelo sirve como punto de partida para estudiar la eficiencia de la predicción en espacio latente frente a la predicción en espacio de píxeles, un tema activo en la comunidad de VLA. Se puede comparar con variantes que usan predicción de vídeo.
-- Aprendizaje por imitación con LeRobot: el modelo está entrenado con el framework LeRobot y puede reproducirse o extenderse con nuevos datos. Es útil para desarrolladores que quieran experimentar con políticas robóticas basadas en modelos de mundo sin implementar desde cero.
-- Despliegue en robots OMX follower: el modelo está diseñado para este robot concreto, por lo que puede utilizarse directamente en sistemas que utilicen dicho hardware, siempre que se disponga de las cámaras y la calibración adecuadas.
-- Evaluación de políticas robóticas en laboratorio: al no requerir reconstrucción de imágenes futuras, el modelo puede ejecutarse en tiempo real en GPUs de gama media, facilitando la evaluación iterativa de la política en entornos de prueba.
-- Generación de datos sintéticos de entrenamiento: el modelo de mundo latente podría utilizarse para generar subobjetivos visuales latentes que sirvan como aumentación de datos para otras políticas, aunque esta capacidad no está documentada explícitamente en la información disponible.
+- Automatización de pick-and-place en laboratorio: el modelo ejecuta la tarea de recoger cubos y colocarlos en una zona azul sobre un robot `omx_follower`, adecuado para prototipos de investigación en manipulación.
+- Benchmark de referencia para fine-tunings de LaWAM: sirve como punto de partida para comparar variantes de la arquitectura sobre el mismo dataset y hardware.
+- Recolección de datos asistida: al ejecutar la política con `lerobot-rollout --strategy.type=base` se pueden generar trayectorias para ampliar el dataset sin grabación teleoperada.
+- Docencia y formación en LeRobot: ejemplo end-to-end de grabación, entrenamiento y despliegue con una sola instrucción de tarea.
+- Pruebas de robustez visual: al depender de dos cámaras (muñeca y cenital), permite estudiar el impacto de oclusiones y cambios de iluminación en políticas world-action.
+- Base para transferencia a tareas similares: el checkpoint preentrenado subyacente puede reutilizarse para fine-tunings con nuevos objetos o contenedores, aunque requerirá nuevos datos.
+- Validación de infraestructura de inferencia robótica: útil para verificar pipelines de cámaras, calibración y puertos antes de desplegar políticas más complejas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet." Por tanto, no se dispone de métricas como tasa de éxito, MMLU, HumanEval u otras comparaciones cuantitativas.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación para esta política.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 2,56 mil millones de parámetros en FP32, se necesitarían aproximadamente 10,2 GB solo para los pesos, más memoria para activaciones y el backbone Qwen3-VL. Se estima un mínimo de 16 GB de VRAM para inferencia sin cuantización. No se dispone de información oficial sobre cuantizaciones.
-- GPU recomendadas: una GPU con al menos 16 GB de VRAM, como NVIDIA RTX 4090, A100 (40 GB) o H100 (80 GB), sería adecuada. En GPUs de 24 GB (RTX 3090/4090) podría ejecutarse con margen.
-- No se indica si cabe en GPUs de consumo más modestas (8 GB); dado el tamaño del modelo, es poco probable sin cuantización, pero no hay datos al respecto.
-- Opciones de despliegue: el modelo se ejecuta a través de LeRobot, que utiliza PyTorch. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje estándar. La inferencia se realiza mediante el comando `lerobot-rollout`.
-- Latencia y throughput: no disponibles. La arquitectura de mundo latente está diseñada para reducir la latencia frente a la predicción de vídeo, pero no se proporcionan cifras concretas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 2.555 millones de parámetros en safetensors (probablemente fp32 o bf16), una estimación conservadora ronda los 5-11 GB en función de la precisión, pero no está confirmado por el autor.
+- GPU recomendadas: no especificadas. El comando de entrenamiento usa `--policy.device=cuda`, sin indicar modelo de GPU.
+- ¿Cabe en GPU de consumo? No confirmado; por tamaño de parámetros es plausible en GPUs con 12-24 GB, pero no hay datos oficiales.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` para inferencia, `lerobot-train` para reentrenamiento). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput: no disponibles; el modelo opera a 30 FPS según el dataset, pero no se reporta latencia de inferencia real.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. LaWAM se enmarca en la categoría de modelos de mundo-acción (World-Action Models), pero no se han publicado comparaciones con alternativas como UniPi, SuSIE u otros enfoques de predicción de futuro en robótica. La documentación del paper menciona que LaWAM supera a los métodos de predicción de píxeles en eficiencia, pero no se ofrecen tablas comparativas en la información disponible.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `maximellerbach/omx_multicubes_lawam` | 2.555 M | no aplica | Pick-and-place con omx_follower | MIT / apache-2.0 (discrepancia) | Hugging Face, 23 descargas |
+| `jialei02/lawam-pretrain-lerobot` | no disponible | no aplica | Preentrenamiento LaWAM genérico | no disponible | Hugging Face (modelo base) |
+| Políticas ACT / Diffusion Policy en LeRobot | variable (decenas de millones) | no aplica | Imitación robótica | MIT/apache-2.0 según checkpoint | Amplia en el ecosistema LeRobot |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para una tarea concreta (recoger cubos y colocarlos en un cuadrado azul) y sobre un dataset específico. No es generalizable a otras tareas u objetos sin reentrenamiento.
-- No se han publicado resultados de evaluación en robot real, por lo que el rendimiento real no está verificado. La model card indica que no hay resultados de evaluación.
-- Depende del hardware OMX follower y de la configuración exacta de cámaras (muñeca y superior). Cualquier cambio en la disposición de las cámaras o en el robot puede degradar el rendimiento.
-- El modelo no tiene capacidades lingüísticas ni de razonamiento general; es un sistema motor cerrado.
-- No se especifican sesgos conocidos, pero al ser un modelo entrenado en un entorno de laboratorio, puede tener problemas de generalización a condiciones de iluminación, texturas o disposiciones de objetos diferentes.
-- La licencia Apache 2.0 permite uso comercial y modificación, pero el modelo es especializado y requiere el stack de LeRobot y el hardware adecuado para su uso práctico.
-- El tamaño del repositorio (22,7 GB) implica requisitos de almacenamiento considerables para descarga y despliegue.
+- Entrenado sobre una única tarea y un único robot (`omx_follower`); no generalizará a otras tareas, objetos o morfologías sin fine-tuning.
+- Dataset pequeño (176 episodios, 137.392 frames); riesgo alto de sobreajuste y baja robustez ante cambios de iluminación, posición de objetos o distractores.
+- Sin resultados de evaluación publicados: no hay tasa de éxito medida, por lo que no debe asumirse fiabilidad en producción.
+- Depende de dos cámaras con nombres y calibración específicos; un desajuste en los índices o en la resolución rompe la inferencia.
+- Discrepancia de licencia entre los tags (MIT) y la sección Model Details (apache-2.0); conviene verificar antes de uso comercial.
+- El modelo base Qwen3-VL puede arrastrar sesgos visuales y de representación heredados de sus datos de preentrenamiento; no se documentan mitigaciones.
+- Riesgo de alucinación en el sentido de acciones plausibles pero incorrectas ante escenas fuera de distribución; no hay mecanismo de verificación ni de parada de seguridad documentado.
+- No apto para entornos no controlados ni para operación sin supervisión humana; requiere protocolos de seguridad externos al modelo.
+- Idiomas: la instrucción de tarea está en inglés; no se documenta soporte multilingüe.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/maximellerbach/omx_multicubes_lawam)
-- [Paper LaWAM (arXiv:2606.15768)](https://arxiv.org/abs/2606.15768)
-- [Sitio web del proyecto LaWAM](https://rlinf.github.io/LaWAM/)
-- [Repositorio GitHub de LaWAM](https://github.com/RLinf/LaWAM)
-- [Dataset omx_multicubes](https://huggingface.co/datasets/maximellerbach/omx_multicubes)
-- [Documentación de LeRobot sobre LaWAM](https://huggingface.co/docs/lerobot/main/en/lawam)
+- Modelo en Hugging Face: https://huggingface.co/maximellerbach/omx_multicubes_lawam
+- Modelo base: https://huggingface.co/jialei02/lawam-pretrain-lerobot
+- Dataset de entrenamiento: https://huggingface.co/datasets/maximellerbach/omx_multicubes
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=maximellerbach/omx_multicubes
+- Paper LaWAM: https://arxiv.org/abs/2606.15768
+- Repositorio LeRobot: https://github.com/huggingface/lerobot
+- Guía LeRobot para LaWAM: https://huggingface.co/docs/lerobot/main/en/lawam
+- Documentación LeRobot: https://huggingface.co/docs/lerobot/index
+- Guía de instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
+- Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
+- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia: https://huggingface.co/docs/lerobot/main/en/inference

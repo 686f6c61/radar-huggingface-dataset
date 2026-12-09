@@ -2,112 +2,101 @@
 
 ## Resumen
 
-`Fenomen-Alex/ukrainian-municipal-accountability-qwen3-8b` es un ajuste fino de Qwen3-8B (8.190.735.360 parámetros) publicado por el usuario Fenomen-Alex cuyo único cometido es convertir una queja municipal ucraniana en texto libre en un objeto JSON estructurado con un array de temas. Cada tema contiene exactamente cinco claves (`domain`, `issue`, `object`, `requested_action`, `attributes`) y el campo `domain` está restringido a un vocabulario cerrado de 13 valores: `benefits`, `commerce`, `construction`, `electricity`, `government`, `heating`, `housing`, `other`, `payments`, `roads`, `sanitation`, `transport` y `water`. El problema que aborda es el de la descomposición multi-tema: una queja ciudadana real suele mezclar varios asuntos en un mismo mensaje y este modelo los separa en entradas independientes.
+Ukrainian municipal accountability — Qwen3-8B v2 es un ajuste fino del modelo Qwen3-8B en su variante cuantizada a 4 bits para MLX, desarrollado por Fenomen-Alex. Su función es convertir quejas vecinales redactadas en ucraniano, a menudo desordenadas y con varios problemas mezclados, en un objeto JSON estructurado que describe uno o varios temas con cinco claves fijas: dominio, problema, objeto, acción solicitada y atributos. El dominio se restringe a un vocabulario cerrado de trece valores (beneficios, comercio, construcción, electricidad, gobierno, calefacción, vivienda, otros, pagos, carreteras, saneamiento, transporte y agua).
 
-Técnicamente es un LoRA de rango 8 (alpha 20, dropout 0) aplicado sobre `mlx-community/Qwen3-8B-4bit` y fusionado posteriormente en los pesos base, por lo que el repositorio contiene un `safetensors` autocontenido y no requiere un adaptador PEFT en tiempo de carga. La cuantización es de 4 bits con group size 64 y el repo ocupa 4,6 GB. El entrenamiento se realizó sobre 8.519 ejemplos bajo un esquema de weak supervision: las etiquetas son una aproximación débil, no una clasificación autoritativa.
+El modelo parte de `mlx-community/Qwen3-8B-4bit`, con 8.190.735.360 parámetros y pesos en formato safetensors de 4 bits con grupo de cuantización de 64. Se trata de un LoRA de rango 8 y alpha 20 aplicado sobre 16 módulos de las capas 20 a 35 del decodificador, posteriormente fusionado en los pesos base, por lo que el repositorio es autocontenido y no requiere un adaptador PEFT en tiempo de carga. La licencia es Apache 2.0.
 
-Su relevancia actual es doble. Por un lado, es un caso de uso muy concreto de extracción estructurada sobre texto administrativo en un idioma con pocos recursos como el ucraniano. Por otro, documenta de forma inusualmente explícita su contrato de servicio: el modelo es extremadamente sensible al formato exacto del prompt y produce salidas degeneradas si se sirve con un system prompt parafraseado o con el modo thinking activado, un modo de fallo que conviene conocer antes de desplegarlo.
+Su relevancia es acotada pero concreta: demuestra un flujo completo de ajuste fino con supervisión débil sobre datos municipales reales, con un contrato de servicio extremadamente estricto y un conjunto de verificación reproducible. No es un modelo de propósito general, sino un componente especializado para pipelines de triaje de reclamaciones ciudadanas en ucraniano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen3) con LoRA fusionado en los pesos base |
-| Parámetros totales | 8.190.735.360 (~8,19 B) |
-| Parámetros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | no especificada en la model card; el modelo base Qwen3-8B soporta 32.768 tokens nativos y el entrenamiento se limitó a 2.048 tokens |
-| Tipos de cuantización | 4 bits, group size 64 (MLX). No hay versiones GGUF, AWQ ni GPTQ publicadas |
-| Idiomas soportados | ucraniano (uk); entrada en ucraniano, salida JSON en ucraniano |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste LoRA fusionado |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (longitud maxima de secuencia en entrenamiento: 2048) |
+| Tipos de cuantizacion | 4 bits, tamano de grupo 64 |
+| Idiomas soportados | ucraniano (uk) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 907 tensores, 4.607.731.712 bytes en disco |
+| Formato de pesos | safetensors (4.607.731.712 bytes en 907 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mlx-community/Qwen3-8B-4bit`, una conversión a 4 bits del Qwen3-8B denso para el framework MLX de Apple. Sobre esa base se aplicó un LoRA con rango 8, alpha 20 y dropout 0,0, adaptando 16 módulos de las capas del decodificador 20 a 35 (224 tensores). El entrenamiento duró 800 iteraciones con batch 2 y acumulación de gradiente 2 (batch efectivo 4), optimizador AdamW con learning rate 1e-4, longitud máxima de secuencia 2.048, gradient checkpointing desactivado y semilla 42. Los tokens del prompt se enmascararon en la función de pérdida, de modo que el modelo solo aprende a generar la parte de respuesta. Posteriormente el adaptador se fusionó en los pesos base, eliminando la dependencia de PEFT.
+El modelo es un transformer decoder-only de la familia Qwen3 con 8.190 millones de parámetros, servido en su variante MLX de 4 bits. Sobre esa base se aplicó un LoRA de rango 8, alpha 20 y dropout 0.0 sobre 16 módulos de las capas 20 a 35 del decodificador, lo que supone 224 tensores adaptados. El entrenamiento se realizó durante 800 iteraciones con batch 2 y acumulación de gradiente 2 (efectivo 4), optimizador AdamW con tasa de aprendizaje 1e-4, longitud máxima de secuencia 2048, semilla 42 y enmascaramiento de los tokens del prompt en la pérdida. Los pesos resultantes se fusionaron en la base, eliminando la necesidad de cargar un adaptador.
 
-El conjunto de datos tiene 8.519 ejemplos de entrenamiento y combina dos componentes: 5.384 ejemplos mono-tema de la versión v1 y 3.135 ejemplos de aumentación multi-tema. De estos últimos, solo 264 son descomposiciones reales (reescaladas por un factor de 12) y 2.871 son sintéticos (factor 3), lo que supone que el 97,75 % de la aumentación multi-tema es generada artificialmente. La cobertura de dominios en ese subconjunto está sesgada (`sanitation` 567, `roads` 347, `water` 293), porque el generador sintético no está balanceado por dominio. Los conjuntos de validación (1.124 ejemplos) y test (329 ejemplos) están congelados entre iteraciones y se verificó que no hay solapamiento con el conjunto de entrenamiento ni con el conjunto multi-tema.
-
-La innovación destacable no está en la arquitectura, sino en el contrato de servicio documentado. La plantilla de chat que se debe usar incluye un bloque `<think>\n\n</think>` vacío como prefijo de la respuesta del asistente, y el modelo fue entrenado para emitir ese bloque vacío seguido del JSON. Cualquier plantilla que inyecte razonamiento real, parafrasee el system prompt o cambie el prefijo rompe el modelo.
+El conjunto de entrenamiento consta de 8.519 ejemplos: 5.384 de la versión 1 de un solo tema y 3.135 de aumento multi-tema, de los cuales solo 264 son descomposiciones reales (multiplicadas por 12) y 2.871 son sintéticas (multiplicadas por 3). Esto implica que el 97,75% del aumento multi-tema es sintético y que su cobertura de dominios está sesgada (saneamiento 567, carreteras 347, agua 293). El conjunto de validación (1.124) y el de test (329) están congelados y se verificó que no solapan con el entrenamiento ni con el conjunto multi-tema. La innovación técnica destacable no está en la arquitectura sino en el contrato de servicio: el modelo exige un system prompt byte a byte idéntico al de entrenamiento, `enable_thinking=false`, temperatura 0.0 y un máximo de 800 tokens, con plantilla de chat incluida en el repositorio.
 
 ## Capacidades
 
-- Extracción estructurada: convierte una queja municipal en texto libre a un objeto JSON con un array `topics` y cinco claves por tema (`domain`, `issue`, `object`, `requested_action`, `attributes`).
-- Descomposición multi-tema: separa quejas que mezclan varios asuntos en entradas de tema independientes.
-- Clasificación en vocabulario cerrado: asigna cada tema a uno de los 13 dominios predefinidos.
-- Salida consumible por máquina: tasa de parseo JSON de 1.000 y validez de esquema de 0.997 sobre el conjunto de test congelado (n=329).
-- Generación de texto conversacional: la pipeline declarada es `text-generation` con `library_name: mlx`, aunque el uso previsto es la extracción, no el diálogo abierto.
-- Uso mono-idioma: entrada y salida en ucraniano; no hay evidencia de soporte multilingüe.
-- Tool calling / function calling: no disponible.
-- Uso como agente o razonamiento multi-paso: no es una capacidad del modelo; de hecho, el modo thinking debe estar desactivado.
-- Capacidades especiales: ninguna más allá del bloque `<think>` vacío obligatorio; no hay visión ni audio.
+- Segmentación de temas múltiples: descompone una reclamación con varios problemas en un array `topics` con una entrada por asunto.
+- Clasificación cerrada en 13 dominios municipales predefinidos.
+- Extracción de campos estructurados: `issue`, `object`, `requested_action` y `attributes` para cada tema.
+- Generación de JSON válido y conforme a esquema, con tasa de parseo de 1.000 en el conjunto de test congelado.
+- Comprensión de texto ucraniano coloquial, desordenado y con digresiones.
+- No soporta tool calling ni function calling según la información disponible.
+- No soporta agentes ni razonamiento multi-paso; de hecho, el modo thinking debe desactivarse explícitamente.
+- No tiene capacidades de visión ni audio.
+- Monolingüe: únicamente ucraniano.
 
 ## Casos de uso
 
-- Enrutado automático de quejas ciudadanas: el modelo asigna cada tema extraído a uno de los 13 dominios, lo que permite dirigir el ticket de forma automática al departamento municipal correspondiente (carreteras, agua, saneamiento, suministros) sin intervención manual.
-- Descomposición de quejas multi-asunto: una sola reclamación puede mencionar a la vez un problema de alcantarillado y otro de alumbrado; el modelo genera una entrada independiente por tema, lo que evita perder incidencias en correos o formularios mal estructurados.
-- Cuadros de mando y priorización de obra pública: al persistir la salida JSON en una base de datos relacional se pueden agregar recuentos por `domain` y por barrio, y priorizar inversiones donde se concentran las quejas de `roads` o `water`.
-- Extracción de entidades para sistemas de información municipal: el campo `object` y `attributes` permiten capturar direcciones o elementos concretos citados en el texto libre, útiles para cruzar la queja con el inventario de activos del ayuntamiento.
-- Preprocesamiento de atención al ciudadano: integrado como primer paso de un pipeline mayor (el JSON alimenta después un sistema de respuesta o una herramienta de gestión de casos), reduce el trabajo de triaje humano sobre texto no normalizado.
-- Investigación en weak supervision: al publicar el esquema de etiquetado débil y el conjunto de verificación, sirve como referencia reproducible para estudiar la calidad de etiquetas generadas automáticamente en dominios administrativos.
-- Monitorización de tendencias por dominio: la serie temporal de temas extraídos permite detectar picos anómalos en `sanitation` o `heating` (por ejemplo, tras una avería o una ola de frío) y activar alertas operativas.
-- Anonimización y normalización previa: la conversión a JSON estructurado facilita separar lo que es texto libre identificable de los campos categóricos antes de compartir datos entre administraciones.
+- Triaje de reclamaciones vecinales: el modelo recibe el texto libre de una queja y devuelve un JSON con el dominio y el problema, lo que permite enrutar automáticamente cada caso al departamento municipal correspondiente (carreteras, agua, saneamiento, etc.).
+- Separación de quejas multi-asunto: cuando un ciudadano mezcla varios problemas en un mismo escrito, el array `topics` permite crear tickets independientes por cada asunto, evitando que se pierdan incidencias secundarias.
+- Alimentación de sistemas de ticketing: la salida estructurada encaja directamente en el esquema de una base de datos de incidencias, con campos como objeto afectado y acción solicitada, sin necesidad de post-procesado manual.
+- Análisis agregado de la demanda ciudadana: al clasificar grandes volúmenes de reclamaciones por dominio, un ayuntamiento puede medir qué áreas concentran más quejas y priorizar presupuesto.
+- Extracción de la acción solicitada: el campo `requested_action` permite distinguir entre quejas descriptivas y peticiones concretas, útil para medir la carga de trabajo real de cada servicio.
+- Prototipado y evaluación de pipelines de supervisión débil: el repositorio incluye scripts de verificación (`verify_v2.py`) y un cargador de referencia (`serve_v2.py`), lo que lo convierte en una base reproducible para experimentar con etiquetado débil en dominios administrativos.
+- Despliegue local en estaciones de trabajo: al ser un modelo de 4 bits para MLX, puede ejecutarse en un Mac con memoria unificada suficiente, sin depender de infraestructura en la nube.
 
 ## Benchmarks y rendimiento
 
 Resultados sobre el conjunto de test congelado (n=329), según la model card:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
 | Tasa de parseo JSON | 1.000 |
 | Validez de esquema | 0.997 |
-| Exactitud de dominio | 0.839 |
-| Resto de métricas | no disponible (la model card está truncada en la información proporcionada) |
+| Precision de dominio | 0.839 |
 
-Pruebas de contrato de servicio: 9/9 casos superados tanto en MLX nativo como en un servidor HTTP de LM Studio, sobre tres quejas reportadas, dos casos de humo del repositorio y cuatro casos construidos mono y multi-tema. La suite completa registra 251 superados y 1 omitido. MLX nativo y el servidor LM Studio produjeron texto idéntico en solo 5 de 9 casos, con diferencias confinadas a campos marginales (`object` y una palabra dentro de un `issue`); el contrato de servicio se mantiene en ambas rutas, por lo que se atribuye a variación numérica entre runtimes.
-
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos en esta tarea.
+La model card se interrumpe en la tabla de resultados tras la precisión de dominio, por lo que no se dispone del resto de métricas. En cuanto a verificación del contrato de servicio, se reportan 9/9 casos correctos tanto en MLX nativo como en un servidor HTTP de LM Studio, y un total de 251 pruebas superadas y 1 omitida. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: los pesos 4-bit ocupan 4,6 GB en disco; hay que añadir la caché KV. En la práctica requiere del orden de 5 a 7 GB de memoria unificada o VRAM para lotes pequeños con prompts cortos.
-- GPU: los pesos están en formato MLX, que solo se ejecuta de forma nativa en Apple Silicon. En NVIDIA (A100, H100, RTX 4090, etc.) sería necesario convertir los pesos a otro formato, algo que no está publicado ni documentado en la model card.
-- Consumer GPU: no directamente con los pesos tal cual, al ser MLX. Equivalente en otros formatos cabría en GPUs con 8-12 GB de VRAM, pero no hay conversión oficial disponible.
-- Apple Silicon: encaja en cualquier Mac con memoria unificada de 8 GB o superior, ya que el repo completo son 4,6 GB.
-- Opciones de despliegue: `mlx-lm`, LM Studio (cargando el modelo, pegando el system prompt exacto, thinking desactivado, temperatura 0 y límite de 800 tokens) y cualquier servidor compatible con la API de OpenAI que sirva pesos MLX. La model card menciona vLLM y TGI, pero estos normalmente no consumen pesos MLX, por lo que su uso exigiría una conversión previa no documentada.
-- Latencia y throughput: no disponible.
-- Parámetros de ejecución obligatorios: `temperature=0.0`, `max_tokens=800`, `enable_thinking=false` y la plantilla `chat_template.jinja` incluida en el repositorio.
+- El repositorio ocupa 4,6 GB, correspondiente a pesos de 4 bits; la VRAM o memoria unificada necesaria para inferencia ronda ese tamaño más el overhead del runtime.
+- Diseñado para MLX, por lo que el entorno natural es un Mac con chip Apple Silicon y memoria unificada suficiente (16 GB o más recomendable).
+- También se ha validado su uso mediante un servidor compatible con OpenAI en LM Studio, con temperatura 0 y límite de 800 tokens.
+- Cabe en GPU de consumo con al menos 6-8 GB de VRAM si se convierte a un formato compatible con llama.cpp u Ollama, aunque no se documenta ese camino en la información disponible.
+- Opciones de despliegue documentadas: MLX nativo, LM Studio y servidores compatibles con OpenAI (mlx-lm, vLLM, TGI según la model card).
+- No se proporcionan datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (fine-tune v2) | 8,19 B | 2.048 tokens de entrenamiento (base: 32.768) | Apache 2.0 | safetensors MLX 4-bit | Extracción JSON de quejas municipales ucranianas |
-| `mlx-community/Qwen3-8B-4bit` (base) | 8,19 B | 32.768 tokens | Apache 2.0 | safetensors MLX 4-bit | Modelo generalista; no produce el esquema JSON sin ajuste |
-| Otros fine-tunes de extracción estructurada en ucraniano | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| Ukrainian municipal accountability — Qwen3-8B v2 | 8.190 M | no disponible | Clasificacion de quejas municipales en ucraniano | Apache 2.0 | Hugging Face (MLX) |
+| Qwen3-8B (base) | 8.190 M | no disponible | Proposito general, multilingue | Apache 2.0 | Hugging Face |
+| Qwen3-8B-4bit (MLX) | 8.190 M | no disponible | Proposito general cuantizado para MLX | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos frente a alternativas, ni de modelos directamente equivalentes en la misma tarea e idioma en la información consultada.
+La comparación con alternativas especializadas en clasificación de quejas municipales en ucraniano no está disponible en la información proporcionada. Frente a su base, este modelo sacrifica generalidad y capacidades de razonamiento a cambio de una salida JSON estricta en un dominio cerrado, con la contrapartida de una sensibilidad extrema al formato del prompt.
 
 ## Limitaciones y advertencias
 
-- Etiquetas débiles: la propia model card advierte de que la carga útil es una aproximación por weak supervision, no una clasificación autoritativa; no debe usarse como fuente de verdad administrativa.
-- Sensibilidad extrema al prompt: el modelo exige un system prompt byte a byte idéntico al de `build_dataset.py`, `enable_thinking=false`, `temperature=0.0`, `max_tokens=800` y la plantilla `chat_template.jinja` incluida. Cualquier paráfrasis, plantilla genérica o razonamiento activado produce salidas degeneradas (signos `!` literales, prosa repetida, markdown irrelevante).
-- No se debe reparar la salida con expresiones regulares que busquen `{...}`: según el autor, esto oculta el problema en vez de corregirlo.
-- Exactitud de dominio del 0.839 sobre un test de solo 329 ejemplos, lo que implica un margen de error apreciable y un tamaño de muestra reducido.
-- Sesgo de dominio en el entrenamiento: el 97,75 % de la aumentación multi-tema es sintética y la cobertura está desequilibrada (por ejemplo, `sanitation` 567 frente a otros dominios con muchas menos muestras). Los dominios poco representados rendirán peor.
-- Riesgo de alucinación en `requested_action`: el propio verificador comprueba que no se fabrique este campo, lo que indica que el modelo puede inventar acciones solicitadas que no aparecen en la queja original.
-- Ventana de entrenamiento de 2.048 tokens: las quejas largas pueden truncarse y perder los últimos temas mencionados.
-- Mono-idioma: solo ucraniano. No hay evidencia de transferencia a otras lenguas, ni siquiera al ruso, pese a la proximidad estructural.
-- Variación numérica entre runtimes: MLX nativo y el servidor LM Studio solo produjeron texto idéntico en 5 de 9 casos, con diferencias en campos marginales.
-- Formato MLX: no hay versiones GGUF ni compatibilidad directa con vLLM, TGI o llama.cpp, lo que limita el despliegue fuera del ecosistema Apple.
-- Licencia Apache 2.0, que permite uso comercial, pero hereda las condiciones del modelo base Qwen3-8B, también Apache 2.0. No hay cláusulas específicas adicionales en la información disponible.
-- Para producción: no se han publicado datos de latencia, throughput ni comportamiento bajo carga concurrente.
+- El payload generado es una aproximación de etiqueta débil, no una clasificación autoritativa; no debe usarse como decisión final sin revisión humana.
+- Sensibilidad extrema al formato del prompt: un system prompt parafraseado, un template distinto o el modo thinking activado producen salidas degeneradas (signos de exclamación literales, prosa repetida, markdown irrelevante).
+- El 97,75% del aumento multi-tema es sintético y su cobertura de dominios está sesgada, lo que puede infrarepresentar dominios poco frecuentes en el conjunto sintético.
+- Monolingüe: solo ucraniano; no se ha validado en otros idiomas ni en variantes dialectales.
+- Riesgo de alucinación en el campo `requested_action`: la verificación incluye una comprobación explícita de que no se fabrique una acción solicitada inexistente.
+- Diferencias numéricas entre runtimes: MLX nativo y el servidor de LM Studio produjeron texto idéntico solo en 5 de 9 casos, con variaciones en campos marginales como `object` y una palabra de `issue`.
+- La longitud de contexto efectiva no está documentada; el entrenamiento usó secuencias de hasta 2048 tokens.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la calidad de las etiquetas en producción.
+- No debe repararse la salida con expresiones regulares que busquen llaves, ya que enmascara bloques de pensamiento y envoltorios en lugar de corregir la causa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Fenomen-Alex/ukrainian-municipal-accountability-qwen3-8b
-- Modelo base: https://huggingface.co/mlx-community/Qwen3-8B-4bit
 - Repositorio del proyecto: https://github.com/Fenomen-Alex/ukrainian-municipal-accountability
 - Script de construcción del dataset: https://github.com/Fenomen-Alex/ukrainian-municipal-accountability/blob/master/ml/tune/build_dataset.py
-- Contrato de servicio v2: https://github.com/Fenomen-Alex/ukrainian-municipal-accountability/blob/master/ml/tune/V2_SERVING.md
+- Documentación de servicio v2: https://github.com/Fenomen-Alex/ukrainian-municipal-accountability/blob/master/ml/tune/V2_SERVING.md
 - Cargador de referencia: https://github.com/Fenomen-Alex/ukrainian-municipal-accountability/blob/master/ml/tune/serve_v2.py
-- Script de verificación: https://github.com/Fenomen-Alex/ukrainian-municipal-accountability/blob/master/ml/tune/verify_v2.py
+- Modelo base: https://huggingface.co/mlx-community/Qwen3-8B-4bit

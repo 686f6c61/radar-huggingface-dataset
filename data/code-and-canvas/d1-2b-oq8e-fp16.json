@@ -4,8 +4,8 @@
   "slug": "code-and-canvas-d1-2b-oq8e-fp16",
   "author": "code-and-canvas",
   "url": "https://huggingface.co/code-and-canvas/d1-2B-oQ8e-fp16",
-  "created_at": "2026-12-08T18:02:04.000Z",
-  "updated_at": "2026-12-08T18:03:11.000Z",
+  "created_at": "2026-12-08T20:35:00.000Z",
+  "updated_at": "2026-12-08T20:35:53.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -38,8 +38,8 @@
   "trending_score": 0,
   "parameters": 1918181888,
   "parameters_human": "1.92B",
-  "storage_bytes": 2612736716,
-  "storage_human": "2.6 GB",
+  "storage_bytes": 2058031930,
+  "storage_human": "2.1 GB",
   "context_length": null,
   "base_model": "LiquidAI/d1-2B",
   "formats": [
@@ -52,8 +52,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "code-and-canvas/d1-2B-oQ8e-mlx-fp16",
+  "renamed_at": "2026-12-09T06:46:15.287Z",
   "benchmarks": [],
   "sources": []
 }

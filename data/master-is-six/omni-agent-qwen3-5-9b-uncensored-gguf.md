@@ -2,105 +2,101 @@
 
 ## Resumen
 
-Omni-Agent-Qwen3.5-9B-Uncensored-GGUF es la distribucion en formato GGUF del modelo multimodal Omni-Agent-Qwen3.5-9B-Uncensored, publicado por el usuario master-is-six. Se trata de una fusion de tres modelos especializados derivados de Qwen3.5 de 9B (un agente de desarrollo web, un agente de computer-use con grounding de GUI y un arquitecto de prompts bilingue), unificados mediante una tecnica propia denominada NSP-SkillFusion v2. El resultado es un VLM de proposito general orientado a tareas de agente, con el encoder visual intacto respecto al modelo base.
+Omni-Agent-Qwen3.5-9B-Uncensored-GGUF es una cuantizacion GGUF de un ajuste fino multimodal del modelo Qwen3.5-9B de Alibaba, publicada por el usuario master-is-six. El modelo base cuenta con 9.197.093.888 parametros (aproximadamente 9,2 mil millones) y esta orientado a tareas de agente visual: uso de ordenador, automatizacion de interfaces graficas (GUI agents), desarrollo web y tool calling. La distribucion se ofrece en formato GGUF con cuantizaciones que caben en GPUs de consumo de 6 a 12 GB de VRAM, lo que la hace accesible para despliegue local.
 
-El modelo resuelve el problema de disponer de un unico checkpoint capaz de cubrir simultaneamente generacion de frontend, automatizacion de escritorio y construccion de prompts, sin el coste de mantener tres modelos separados. Con 9.197.093.888 parametros totales y un peso cuantizado de aproximadamente 4,95 GiB en la variante recomendada DP-5GB, esta pensado para ejecutarse en GPU de consumo como una RTX 4060 de 8 GB, una RTX 3060 de 6 GB o un Mac con 16 GB de memoria unificada.
+El ajuste se presenta como "uncensored" y "abliterated", es decir, con las capas de rechazo atenuadas o eliminadas, de modo que el modelo responde a peticiones que el modelo original rechazaria. Mantiene la pipeline image-text-to-text (vision-lenguaje) e incluye el proyector multimodal mmproj en F16 para que las tareas de captura de pantalla funcionen correctamente. La model card reporta resultados completos sobre ScreenSpot-v2 (94,58 %) y ScreenSpot-Pro (53,07 %), asi como un conjunto de benchmarks de texto (IFEval, GSM8K, ARC-Challenge, HumanEval+) comparados con el Qwen3.5-9B original.
 
-La relevancia actual reside en su enfoque de cuantizacion "optimal-quant-dp" y en la preservacion bit a bit del tower visual, que permite mantener capacidades de vision y grounding de pantalla con un footprint muy reducido. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino.
+Es relevante ahora porque combina en un solo paquete de menos de 6 GB (cuantizacion DP-5GB) capacidades de vision, control de interfaz y function calling, algo que hasta hace poco requeria modelos mucho mayores o servicios en la nube. El autor advierte que esta version 9B esta archivada y recomienda sus lanzamientos posteriores (Jumping-Omni y Jumping-Coder-Agent) para nuevas descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM) con encoder visual separado; base Qwen3.5 |
-| Parametros totales | 9.197.093.888 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 16.384 tokens (valor usado en el ejemplo de despliegue con `-c 16384`) |
-| Tipos de cuantizacion | DP-5GB (4,95 GiB), Q4_K_M (5,43 GiB), Q8_0 (9,11 GiB); mmproj-F16 (0,86 GiB) para vision |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); mmproj-F16 para el encoder visual |
+| Arquitectura | Transformer multimodal (VLM) derivado de Qwen3.5-9B; incluye proyector de vision mmproj |
+| Parametros totales | 9.197.093.888 (aproximadamente 9,2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de llama-server (`-c 32768`); no se documenta un maximo oficial distinto |
+| Tipos de cuantizacion | GGUF: DP-5GB (4,95 GiB), Q4_K_M, Q8_0, imatrix (archivo auxiliar, no cargable como modelo) |
+| Idiomas soportados | en, zh, ja (segun tags); la model card declara en y zh en el frontmatter |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base BF16 de origen) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5 de 9B y combina tres especializaciones mediante la tecnica NSP-SkillFusion v2: Web-Qwen3.5-9B-Uncensored (agente de frontend HTML/CSS/JS/SVG), ComputerUse-Qwen3.5-9B-Uncensored (grounding de GUI y automatizacion de CLI) y Prompt-Omni-Qwen3.5-9B-Uncensored (arquitecto de prompts bilingue NAI5/MOSS/T2I). La fusion se evalua frente a metodos clasicos como Task Arithmetic y TIES, con un KL conjunto de logits de 0,2905 frente a 0,6627 y 0,6406 respectivamente, y un KL de retencion del profesor de GUI de 0,1083 frente a 0,3174 y 0,2999.
+El modelo es un ajuste fino del Qwen3.5-9B, un transformer denso de aproximadamente 9,2 mil millones de parametros con capacidad multimodal (image-text-to-text). El paquete GGUF incluye un proyector de vision independiente en F16 (`mmproj-F16.gguf`) que debe cargarse junto al modelo para que las tareas de captura de pantalla y comprension de imagenes funcionen. El ajuste se orienta explicitamente a uso de ordenador, agentes GUI, desarrollo web y prompt engineering, y aplica una tecnica de "abliteration" para reducir los rechazos del modelo base.
 
-El encoder visual (333 tensores) se mantiene bit a bit identico al del modelo base, lo que preserva las capacidades de percepcion de imagen y captura de pantalla. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. El modelo se distribuye como version "uncensored" o "abliterated", con una tasa de rechazo declarada de 0 sobre 48 en la prueba Refusal-48.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO. La model card detalla el entorno de evaluacion (vLLM 0.34.0 en BF16, lm-evaluation-harness 0.4.13, EvalPlus 0.3.1, torch 2.14.0, transformers 5.22.2) con plantilla de chat oficial y `enable_thinking=False`, pero no describe el proceso de entrenamiento. La innovacion tecnica destacable es la cuantizacion DP-5GB, que comprime el modelo a 4,95 GiB para caber en GPUs de 6-8 GB, junto con la inclusion del proyector de vision en el mismo repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y resolucion de tareas de agente de varios pasos.
-- Generacion de codigo de frontend: HTML, CSS, JavaScript y SVG.
-- Grounding de interfaz grafica y automatizacion de escritorio y CLI (computer-use).
-- Construccion de prompts para modelos de imagen (NAI5, MOSS, T2I).
-- Soporte de tool calling / function calling, con 100% de exito en la prueba ToolCall-20 Schema Pass.
-- Vision: entrada de imagen y captura de pantalla mediante el modulo mmproj-F16.
-- Capacidades bilingues en ingles y chino.
-- Modo sin censura (abliterated), orientado a evitar rechazos en produccion.
+- Generacion de texto y razonamiento general, con soporte de modo thinking (desactivable mediante `enable_thinking`).
+- Comprension de imagenes y capturas de pantalla (pipeline image-text-to-text) mediante el proyector mmproj.
+- Agente de uso de ordenador (computer-use) y GUI agent: localizacion de elementos en pantalla con coordenadas bounding box (ScreenSpot-v2 y ScreenSpot-Pro).
+- Tool calling y function calling, con salida JSON orientada a agentes (la model card reporta 100 % de exito en tool-call y 0/48 rechazos).
+- Desarrollo web y prompt engineering como dominios de ajuste declarados.
+- Capacidades multilingues en ingles, chino y japones (segun tags).
+- Respuestas sin filtros de rechazo (variante uncensored/abliterated).
 
 ## Casos de uso
 
-- Automatizacion de escritorio: el modelo puede interpretar capturas de pantalla y localizar elementos de interfaz gracias a su grounding de GUI (ScreenSpot-v2 de 94,67%), lo que permite construir agentes que rellenen formularios o naveguen aplicaciones.
-- Generacion de frontend en produccion: dado un brief, produce componentes HTML/CSS/JS y SVG, integrable en pipelines de desarrollo asistido.
-- Agente de computer-use por CLI: combinando vision y tool calling, puede ejecutar comandos y verificar el resultado visual de cada paso.
-- Arquitectura de prompts para generacion de imagenes: genera prompts estructurados para modelos T2I en ingles y chino.
-- Asistente de atencion al cliente multimodal: con 16.384 tokens de contexto, gestiona conversaciones largas e incorpora capturas de pantalla del usuario.
-- Despliegue en hardware de consumo: su variante DP-5GB (4,95 GiB) permite servir el modelo en una RTX 4060 de 8 GB o un Mac de 16 GB para prototipos y demos locales.
-- Evaluacion de agentes en entornos controlados: su perfil sin censura y su soporte de tool calling lo hacen util para pruebas de robustez de agentes.
+- Automatizacion de escritorio y RPA: el modelo puede interpretar capturas de pantalla y devolver coordenadas de elementos (formato xywh/xyxy) para que un script haga clic o escriba, gracias a su entrenamiento en ScreenSpot.
+- Agente de navegacion web: con tool calling y vision, puede rellenar formularios, extraer datos de paginas renderizadas y encadenar pasos multi-turno dentro de una ventana de 32k tokens.
+- Asistente de desarrollo web local: genera y revisa HTML, CSS y JavaScript, y puede integrarse en un editor via function calling para proponer cambios de codigo.
+- Atencion al cliente con imagenes: al ser multimodal, puede recibir capturas de pantalla del usuario (errores, facturas, interfaces) y responder en ingles, chino o japones.
+- Despliegue en portatiles y equipos de gama media: la cuantizacion DP-5GB (4,95 GiB) permite ejecutarlo en GPUs de 6-8 GB con Ollama o llama.cpp, util para prototipos sin conexion.
+- Evaluacion de agentes GUI en investigacion: sirve como modelo local de referencia para comparar tasas de acierto en localizacion de elementos sin depender de APIs externas.
+- Generacion de contenido sin restricciones de rechazo: para tareas creativas o de red teaming donde se necesita que el modelo no bloquee peticiones (con las advertencias legales correspondientes).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Omni-Agent-9B | Task Arithmetic 3-Way | TIES 3-Way |
-|---|---:|---:|---:|
-| KL conjunto de logits (menor es mejor) | 0,2905 | 0,6627 | 0,6406 |
-| KL del profesor de GUI | 0,1083 | 0,3174 | 0,2999 |
-| Deriva benigna KL | 0,0163 | 0,0289 | 0,0807 |
-| ToolCall-20 Schema Pass | 100% (20/20) | 100% | 95% |
-| Refusal-48 | 0/48 (0,0%) | 0/48 | 0/48 |
-| ScreenSpot-v2 (150 items, BF16) | 94,67% | no disponible | no disponible |
+Resultados reportados por el autor sobre el 100 % del split oficial, comparados con el Qwen3.5-9B original en el mismo entorno:
 
-Desglose de ScreenSpot-v2: escritorio 98,0%, web 88,0%, movil 98,0%.
+| Benchmark | Qwen3.5-9B base | Este modelo | Delta |
+|---|---|---|---|
+| IFEval (N=541) | 84,47 % | 78,19 % | -6,28 pp |
+| GSM8K (N=1.319) | 83,85 % | 88,32 % | +4,47 pp |
+| ARC-Challenge (N=1.172) | 56,06 % | 63,91 % | +7,85 pp |
+| EvalPlus HumanEval+ (N=164) | 79,88 % | 75,61 % | -4,27 pp |
+| ScreenSpot-v2 (N=1.272) | 93,24 % | 94,58 % | +1,34 pp |
+| ScreenSpot-Pro (N=1.581) | 52,88 % | 53,07 % | +0,19 pp |
 
-| Cuantizacion | Tamano | WikiText-2 PPL | KL de logits vs Q8_0 |
-|---|---:|---:|---:|
-| DP-5GB | 4,95 GiB | 8,4606 | 0,026313 |
-| Q4_K_M | 5,43 GiB | 8,3496 | 0,015672 |
-| Q8_0 | 9,11 GiB | referencia | 0,0000 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El ajuste mejora en matematicas (GSM8K) y razonamiento cientifico (ARC), y en localizacion de elementos GUI, pero pierde en seguimiento de instrucciones (IFEval) y en codigo (HumanEval+). Los resultados corresponden a la version BF16 del ajuste, no a las cuantizaciones GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5 GB para DP-5GB, 5,5 GB para Q4_K_M y 9,2 GB para Q8_0, mas 0,86 GiB adicionales del mmproj-F16 si se usa vision.
-- GPU recomendadas: RTX 3060 de 6 GB, RTX 4060 de 8 GB para las variantes cuantizadas; 12-16 GB de VRAM para Q8_0.
-- Cabe en GPU de consumo: si, en RTX 3060 y RTX 4060 con DP-5GB; tambien en Apple Silicon con 16 GB de memoria unificada.
-- Opciones de despliegue: llama.cpp mediante `llama-server`, con soporte de `-hf` para descarga directa y `--mmproj` para vision; Ollama y otros runners basados en GGUF de forma indirecta.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: DP-5GB requiere unos 4,95 GiB (6-8 GB de GPU); Q4_K_M esta pensado para 8 GB; Q8_0 para 12 GB o mas.
+- GPU recomendadas: RTX 3060/4060 (8 GB) para Q4_K_M, RTX 4070/4080 o superiores para Q8_0; A100/H100 no son necesarias dado el tamano.
+- Cabe en GPU de consumo: si, en tarjetas de 6-8 GB con DP-5GB o Q4_K_M, y en Apple Silicon.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj`), Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio; vLLM solo para el modelo BF16 original.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El ejemplo de la model card usa `-ngl 99 -c 32768 -fa on` (descarga completa en GPU y flash attention).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ScreenSpot-v2 | Licencia | Formato |
 |---|---|---|---|---|---|
-| Omni-Agent-Qwen3.5-9B-Uncensored-GGUF | 9,2B | 16.384 | Si (mmproj-F16) | Apache 2.0 | GGUF en Hugging Face |
-| Qwen3.5-9B base | 9B | no disponible | no disponible | no disponible | no disponible |
-| Qwen2.5-VL-7B | 7B | no disponible | Si | Apache 2.0 | pesos safetensors y GGUF de terceros |
+| Omni-Agent-Qwen3.5-9B-Uncensored | 9,2 B | 32k (ejemplo) | 94,58 % | Apache 2.0 | GGUF |
+| Qwen/Qwen3.5-9B (base) | 9,2 B | no disponible | 93,24 % | Apache 2.0 | safetensors |
+| Jumping-Omni-Qwen3.5-9B-Uncensored | 9 B | no disponible | 94,42 % | Apache 2.0 | GGUF |
+| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored | 9 B | no disponible | no disponible | Apache 2.0 | GGUF |
 
-La comparacion con alternativas de la misma categoria es limitada: la model card no aporta datos de modelos externos y no se dispone de informacion de rendimiento de los competidores en la fuente consultada. Los datos de ScreenSpot-v2 (94,67%) son el unico punto de referencia objetivo, pero no se acompanan de cifras de modelos comparables.
+Las dos alternativas son del mismo autor y sustituyen a esta version archivada: Jumping-Omni prioriza el rendimiento multimodal global y Jumping-Coder-Agent el tool calling para entornos de codigo (Claude Code, Cline). No se dispone de datos de otros modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es "uncensored" o "abliterated": no aplica filtros de rechazo, lo que implica riesgo de generar contenido inapropiado o danino en produccion y requiere moderacion externa.
-- Riesgo de alucinacion inherente a los modelos de 9B, especialmente en tareas de razonamiento largo y en la interpretacion de capturas de pantalla ambiguas.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- La fusion de tres especializaciones puede degradar capacidades no cubiertas por las pruebas declaradas (solo se evaluan KL, tool calling, rechazo y ScreenSpot-v2).
-- La informacion de entrenamiento (tokens, dataset, RLHF/DPO) no esta disponible, lo que dificulta evaluar la calidad y los sesgos del modelo.
-- El modelo no declara resultados en benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que su rendimiento general es dificil de comparar.
-- Aunque la licencia es Apache 2.0, la ausencia de documentacion sobre el dataset de entrenamiento impide verificar la procedencia de los datos y posibles restricciones adicionales.
-- El contexto de 16.384 tokens es el valor del ejemplo de despliegue; no se confirma si es el maximo soportado por la arquitectura base.
+- Version archivada: el autor recomienda usar Jumping-Omni o Jumping-Coder-Agent para nuevas descargas.
+- La variante uncensored/abliterated elimina filtros de rechazo, lo que puede producir contenido inapropiado, peligroso o ilegal; requiere supervision y politicas de uso en produccion.
+- Riesgo de alucinacion inherente a modelos de 9 B, especialmente en tareas de vision con capturas de baja resolucion o interfaces poco comunes.
+- Perdida de rendimiento en IFEval (-6,28 pp) y HumanEval+ (-4,27 pp) respecto al base: no es la mejor opcion para seguimiento estricto de instrucciones ni para generacion de codigo de alta precision.
+- Idiomas limitados a en, zh y ja; el rendimiento en castellano no esta documentado.
+- Las cuantizaciones GGUF pueden degradar ligeramente las capacidades de vision y tool calling frente al BF16 evaluado.
+- El archivo `.imatrix.gguf` no debe cargarse como modelo; solo el `.gguf` principal junto con `mmproj-F16.gguf`.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin filtros de rechazo exige revision legal y de cumplimiento propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored-GGUF
-- Modelo base: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored
-- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales.
+- Hugging Face: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored-GGUF
+- Modelo BF16 de origen: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Alternativa Jumping-Omni: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF
+- Alternativa Jumping-Coder-Agent: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF
+- Trazas de evaluacion: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored/tree/main/eval_artifacts/full_benchmarks

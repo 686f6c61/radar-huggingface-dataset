@@ -5,7 +5,7 @@
   "author": "rittikb",
   "url": "https://huggingface.co/rittikb/cohere-transcribe-nano-metal",
   "created_at": "2026-12-09T00:52:21.000Z",
-  "updated_at": "2026-12-09T00:52:53.000Z",
+  "updated_at": "2026-12-09T01:56:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

@@ -5,7 +5,7 @@
   "author": "homura12138",
   "url": "https://huggingface.co/homura12138/sdxl-controlnet-sem",
   "created_at": "2026-09-18T07:41:33.000Z",
-  "updated_at": "2026-12-07T12:02:10.000Z",
+  "updated_at": "2026-12-09T06:10:40.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
   "tags": [
     "diffusers",
     "safetensors",
+    "arxiv:2612.12645",
     "region:us"
   ],
   "likes": 0,

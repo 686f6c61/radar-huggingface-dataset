@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GDN-SAPO-LoRA es un adaptador LoRA de tipo PEFT publicado por AntonDziuin sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de la familia Qwen4. El adaptador no es un modelo independiente: se entrena exclusivamente sobre las 30 capas de atención lineal Gated DeltaNet (GDN) del modelo base, con un total de 25,62 millones de parámetros entrenables (el 0,073 % del núcleo de 35B). El objetivo declarado es mejorar el rendimiento en instrucciones complejas, código y matemáticas mediante RLVR (aprendizaje por refuerzo con recompensa verificable) usando el algoritmo True-SAPO.
+Qwen4-35B-A3B-GDN-SAPO-LoRA es un adaptador LoRA publicado por el desarrollador independiente AntonDziuin sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de arquitectura Mixture-of-Experts (MoE) con 35B parámetros totales y 3B activos. El adaptador se entrena exclusivamente sobre las 30 capas de atención lineal Gated DeltaNet (GDN) del modelo base, con 25,62M parámetros entrenables (0,073% del núcleo de 35B), y emplea una variante de RLVR denominada SAPO (True-SAPO) sobre datos de instrucciones, matemáticas y código.
 
-El adaptador se distribuye en dos formatos: safetensors PEFT para su uso directo con transformers, PEFT, vLLM o SGLang, y un LoRA en formato GGUF (71,50 MiB) pensado para aplicarse en caliente sobre cualquier cuantización GGUF del modelo base en llama.cpp. Según la model card, el entrenamiento se realizó con SAPO multipartido y muestreo de importancia enmascarado sobre los datasets IF_multi_constraints_upto5, KodCode-Light-RL-10K, MATH-lighteval y GSM8K.
+El objetivo declarado es mejorar el rendimiento en instrucciones complejas (IFBench), matemáticas y generación de código sin degradar el resto de capacidades, manteniendo la licencia Apache-2.0 y la compatibilidad con el ecosistema PEFT, vLLM, SGLang y llama.cpp. La release v1.1.1 incluye pesos PEFT en safetensors, un LoRA en formato GGUF para grafting sobre cuantizaciones Q8_0, Q4_K_M y UD-Q4_K_XL, y un shard MTP (Multi-Token Prediction) independiente para decodificación especulativa.
 
-La relevancia del proyecto radica en su enfoque quirúrgico: en lugar de reentrenar todo el modelo, aplica un ajuste de bajo rango sobre las capas de atención lineal, lo que permite obtener mejoras medibles en benchmarks de instrucciones y código con un coste de almacenamiento inferior a 100 MiB y sin necesidad de reempaquetar el modelo base.
+La relevancia actual reside en su enfoque quirúrgico: en lugar de reentrenar todo el modelo, demuestra que un adaptador de menos del 0,1% de los parámetros puede mover métricas agregadas en benchmarks de instrucciones, con una transparencia estadística poco habitual (tests de McNemar, corrección Holm-Bonferroni y BH-FDR publicados junto a los resultados). Es un caso de estudio útil para investigadores que evalúan RLVR a pequeña escala y para desarrolladores que quieren ajustar modelos MoE con presupuesto reducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE con capas de atención lineal Gated DeltaNet; el adaptador solo afecta a las 30 capas GDN |
-| Parametros totales | 25,62 M entrenables en el adaptador (0,073 % del núcleo de 35B del modelo base); el modelo base Qwen4-35B-A3B declara 35B en el núcleo y 55,54B activos+PLE según la model card |
-| Parametros activos | No aplica al adaptador; el modelo base es MoE (A3B indica 3B activos, dato no confirmado de forma independiente) |
-| Longitud de contexto | No disponible en la información proporcionada (la model card usa 32.768 tokens en los ejemplos de llama.cpp y evaluación NIAH a 32K) |
-| Tipos de cuantizacion | El adaptador se distribuye en safetensors (BF16) y GGUF LoRA; se aplica sobre cuantizaciones del base como Q8_0, UD-Q4_K_XL, IQ3_XXS |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors, 97,77 MiB) y GGUF LoRA (gdn_lora_cycle_10.gguf, 71,50 MiB) |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE con capas de atención lineal Gated DeltaNet; task_type CAUSAL_LM |
+| Parametros totales | 37.478.400 (adaptador LoRA); modelo base Qwen4-35B-A3B con 35B totales |
+| Parametros activos | 3B en el modelo base (MoE); 25,62M entrenables en el adaptador |
+| Longitud de contexto | 32.768 tokens en la configuración de referencia (llama.cpp, -c 32768) |
+| Tipos de cuantizacion | GGUF Q8_0, Q4_K_M, UD-Q4_K_XL, UD-IQ2_M (este último con el LoRA v2 c10); BF16 para PEFT |
+| Idiomas soportados | Inglés (en); el modelo base puede tener cobertura adicional no declarada en la model card |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json) y GGUF (gdn_lora_v3_cycle_15.gguf, gdn_lora_cycle_10.gguf, shard MTP Q4_K) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango r=32 y alpha=64 que se aplica exclusivamente a las 30 capas de atención lineal Gated DeltaNet del modelo base, lo que corresponde a 150 módulos de Hugging Face y 180 tensores fusionados en el GGUF. El entrenamiento emplea el algoritmo True-SAPO (una variante de RLVR) con SAPO multipartido y muestreo de importancia enmascarado, con valores declarados de mis_keep entre el 99,8 % y el 99,96 % y kl_k3 en torno a 0,008–0,012. Los datos de entrenamiento provienen de allenai/IF_multi_constraints_upto5, KodCode/KodCode-Light-RL-10K, DigitalLearningGmbH/MATH-lighteval y openai/gsm8k, con bloqueo explícito de filas candidatas frente a la lista de tareas de HumanEval+ para evitar contaminación.
+El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE con 35B parámetros totales y 3B activos por token, que incorpora 30 capas de atención lineal Gated DeltaNet. El LoRA tiene r=32 y alpha=64, y se dirige exclusivamente a esas capas GDN: 150 módulos en formato Hugging Face y 180 tensores fusionados en el GGUF. Esto supone 25,62M parámetros entrenables, un 0,073% del núcleo de 35B.
 
-La innovación técnica destacable es la exportación exacta a GGUF con reordenación de cabezas V ([16, 2, 128] a [2, 16, 128]) y fusión en bloque diagonal de rango 2r (r=64, alpha=128) para los módulos attn_qkv_gate y ssm_beta_alpha, preservando el escalado alpha/rank = 2,0. Esto permite aplicar el LoRA en caliente sobre cualquier cuantización GGUF del modelo base sin reempaquetar. El repositorio incluye el código de exportación y la suite de reproducción en GitHub.
+El entrenamiento usa RLVR con la variante SAPO sobre cuatro datasets: allenai/IF_multi_constraints_upto5, KodCode/KodCode-Light-RL-10K, DigitalLearningGmbH/MATH-lighteval y openai/gsm8k. La release principal (v3 cycle_15) se entrenó con 240 prompts y 72 pasos SAPO en 6,75 horas. La model card documenta también un ciclo previo (v2 cycle_10, 160 prompts y 46 pasos) que se conserva para grafting sobre cuantizaciones de 2 bits. Como innovación destacable, se publica un shard MTP (NextN) del bloque 40 en GGUF Q4_K de 0,4636 GiB (30 tensores: 17 Q4_K, 11 F32, 2 BF16) para decodificación especulativa en llama.cpp.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés, con modo "think" (etiquetas think) y modo sin razonamiento.
-- Mejora declarada en instrucciones con múltiples restricciones (IFBench) y en generación de código (HumanEval+).
-- Razonamiento matemático (entrenado sobre MATH-lighteval y GSM8K).
-- Soporte de tool calling y function calling heredado del modelo base (no detallado en la model card del adaptador).
-- Compatibilidad con llama.cpp mediante --lora, con formato de razonamiento deepseek.
-- Compatibilidad con transformers >= 5.0.0 (qwen4_moe), PEFT, vLLM y SGLang.
-- Capacidades multilingües limitadas al inglés según la etiqueta de idioma.
-- No se declaran capacidades de visión ni audio.
+- Generación de texto y razonamiento con modo "think" (etiquetas think) y modo sin razonamiento (No-Think).
+- Seguimiento de instrucciones complejas con múltiples restricciones, evaluado en IFBench en sus variantes S y L.
+- Razonamiento matemático y resolución de problemas tipo GSM8K y MATH.
+- Generación de código, evaluada con HumanEval+.
+- Razonamiento científico de nivel avanzado, evaluado con GPQA.
+- Recuperación en contexto largo: 32K NIAH con 60/60 aciertos en todas las variantes probadas.
+- Compatibilidad con tool calling y function calling heredada del modelo base (no detallada explícitamente en la model card del adaptador).
+- Despliegue en llama.cpp con soporte de LoRA GGUF, en vLLM y SGLang en BF16, y en PEFT/Transformers.
+- Decodificación especulativa mediante el shard MTP blk.40 publicado aparte.
 
 ## Casos de uso
 
-- Generación de código en producción: el adaptador mejora HumanEval+ en +2,44 pp sobre el base Q8_0, por lo que puede integrarse en pipelines de CI/CD para autocompletado y generación de tests con llama.cpp o vLLM.
-- Asistentes que siguen instrucciones complejas: la mejora en IFBench (strict +2,33 pp en modo think) lo hace adecuado para tareas con múltiples restricciones simultáneas, como generación de informes con formato y longitud fijados.
-- Razonamiento matemático asistido: entrenado sobre MATH-lighteval y GSM8K, útil en herramientas de resolución de problemas paso a paso en inglés.
-- Despliegue en hardware de consumo: el LoRA GGUF de 71,50 MiB se aplica sobre cuantizaciones del base en llama.cpp, permitiendo usar el modelo mejorado en equipos con 16 GB de VRAM según los repositorios GGUF enlazados.
-- Evaluación de modelos y ablaciones: al afectar solo a las capas GDN, sirve para estudiar el impacto de la atención lineal en el rendimiento de razonamiento frente a la atención completa.
-- Sustitución en caliente de adaptadores: el formato GGUF permite intercambiar el LoRA sin reempaquetar el modelo base, útil en entornos con múltiples variantes de ajuste.
-- Investigación en RLVR: la suite de reproducción y el código de exportación permiten replicar el entrenamiento y comparar algoritmos SAPO frente a otras variantes.
+- Ajuste de bajo coste de un MoE de 35B: el adaptador permite especializar Qwen4-35B-A3B en instrucciones y matemáticas con solo 25,62M parámetros entrenables, lo que reduce requisitos de GPU y tiempo de entrenamiento frente a un fine-tuning completo.
+- Despliegue en llama.cpp sobre cuantizaciones Q4_K_M o UD-Q4_K_XL: el LoRA GGUF de 71,50 MiB se injerta en el modelo base cuantizado, lo que permite servir el modelo en hardware de gama alta consumer manteniendo las mejoras de instrucciones.
+- Evaluación de RLVR a pequeña escala: investigadores pueden reproducir el ciclo SAPO (240 prompts, 72 pasos) y verificar los resultados con el script recompute_stats.py incluido en el repositorio.
+- Generación de código en pipelines: la mejora en HumanEval+ (91,46% frente a 89,02% del base en Q8_0) lo hace adecuado para asistentes de código integrados en CI/CD, aunque con validación estadística limitada.
+- Razonamiento matemático asistido: útil en entornos educativos o de análisis donde se requiere resolución paso a paso con modo think y contexto de hasta 32K tokens.
+- Recuperación en documentos largos: los 60/60 en 32K NIAH permiten usarlo en tareas de question answering sobre corpus extensos con cuantización Q8_0.
+- Investigación sobre decodificación especulativa: el shard MTP blk.40 permite experimentar con NextN en llama.cpp para acelerar la generación.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card sobre Q8_0 con 962 prompts canónicos (seed=42, top_p=0,95, top_k=20, min_p=0,0, T=1,0 en modo think y T=0,0 en modo sin razonamiento):
+Resultados publicados en la model card sobre 962 prompts (seed=42, top_p=0.95, top_k=20, T=1.0 en Think y T=0.0 en No-Think, tope de 16.384 tokens en Think y 4.096 en HumanEval+):
 
-| Modelo | GPQA Diamond (198) | HumanEval+ (164) | IFBench Think Strict / Loose (300) | IFBench No-Think Strict / Loose (300) | Media macro 4 benchmarks | NIAH 32K (60) | Refusal2048 Dual |
+| Modelo (Q8_0) | GPQA (198) | HumanEval+ (164) | IFB-Think S / L (300) | IFB-NT S / L (300) | Media 4 bench | Pooled 962 | 32K NIAH |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B base Q8_0 (35,61 GiB) | 79,80 % | 89,02 % | 39,67 % / 48,67 % | 23,00 % / 28,00 % | 57,87 % | 100,0 % (60/60) | 98,44 % |
-| Q8_0 + gdn_lora_cycle_10.gguf (35,68 GiB) | 78,28 % | 91,46 % (+2,44 pp) | 42,00 % / 51,00 % (+2,33 pp) | 23,33 % / 28,67 % (+0,33 pp) | 58,77 % (+0,90 pp) | 100,0 % (60/60) | 99,22 % |
+| Base Q8_0 (35,61 GiB) | 79,80% | 89,02% | 39,67% / 48,67% | 23,00% / 28,00% | 57,87% | 51,14% (492) | 60/60 |
+| Q8_0 + v2 c10 | 78,28% | 91,46% | 42,00% / 51,00% | 23,33% / 28,67% | 58,77% | 52,08% (501) | 60/60 |
+| Q8_0 + v3 c15 (release) | 79,80% | 91,46% | 44,67% / 52,33% | 24,67% / 31,00% | 60,15% | 53,64% (516) | 60/60 |
 
-No se han publicado otros resultados de benchmarks en la información disponible. Los datos provienen únicamente de la model card del autor y no han sido verificados de forma independiente.
+La model card advierte que, tras corrección por comparaciones múltiples (Holm-Bonferroni y BH-FDR con α=0,05), 0 de 50 tests principales sobreviven (p_holm_50 = 1,000; q_bh_50 = 0,264). Los valores p sin corregir son 0,0279 en Pooled-962 y 0,0357 en IFBench-Think. No se han publicado resultados de benchmarks adicionales fuera de los incluidos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador en sí ocupa menos de 100 MiB; el requisito real lo marca el modelo base. La model card enlaza variantes GGUF pensadas para 16 GB de VRAM.
-- GPU recomendadas: no especificadas en la información disponible; por el tamaño del base (35B en el núcleo) se requiere al menos una GPU de 24 GB para cuantizaciones agresivas y A100/H100 para BF16.
-- GPU de consumo: viable en RTX 4090 (24 GB) con cuantizaciones IQ3_XXS o UD-Q4_K_XL según los formatos citados; en 16 GB solo con cuantizaciones muy bajas y offload.
-- Opciones de despliegue: llama.cpp (llama-server con --lora), transformers + PEFT, vLLM y SGLang.
+- VRAM estimada para el modelo base cuantizado: Q8_0 ocupa 35,61 GiB; Q4_K_M y UD-Q4_K_XL reducen sustancialmente ese requisito (el repo GGUF asociado reporta 13,88 GiB para la variante de 16 GB).
+- El adaptador LoRA en sí ocupa 71,50 MiB en GGUF y 0,9 GB en el repositorio completo con safetensors.
+- GPU recomendadas: A100 80 GB o H100 para BF16 completo; RTX 4090 (24 GB) viable con Q4_K_M o UD-Q4_K_XL; para Q8_0 se necesita al menos 40 GB de VRAM o descarga a CPU.
+- Cabe en GPU consumer (RTX 4090, RTX 3090) usando cuantizaciones de 4 bits.
+- Opciones de despliegue: llama.cpp (llama-server con --lora), vLLM, SGLang, PEFT/Transformers, Ollama (a través de GGUF).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-GDN-SAPO-LoRA (este) | 25,62 M entrenables (base 35B núcleo) | No disponible | Apache 2.0 | safetensors + GGUF LoRA | Adaptador sobre capas GDN; mejora declarada en HumanEval+ e IFBench |
-| Qwen4-35B-A3B base | 35B núcleo (MoE) | No disponible | Apache 2.0 | safetensors, GGUF | Referencia sin ajuste; mejor GPQA Diamond en la tabla del autor |
-| Qwen4-35B-A3B-GDN-SAPO-GGUF (variante del autor) | Base + LoRA fusionado | No disponible | Apache 2.0 | GGUF | Versión empaquetada para 16 GB de VRAM |
-| Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF (variante del autor) | Base + LoRA fusionado, abliterated | No disponible | Apache 2.0 | GGUF | Variante sin rechazos, según el nombre |
+| Qwen4-35B-A3B-GDN-SAPO-LoRA (este) | 35B totales / 3B activos + 25,62M LoRA | 32K | Apache-2.0 | safetensors, GGUF | Adaptador RLVR sobre capas GDN |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 32K (config. de referencia) | Apache-2.0 | safetensors, GGUF | Punto de partida sin ajuste |
+| Qwen4-35B-A3B-GDN-SAPO-GGUF (v2 c10) | 35B totales / 3B activos | 32K | Apache-2.0 | GGUF (13,88 GiB) | Variante cuantizada del mismo autor |
+| Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF | 35B totales / 3B activos | 32K | Apache-2.0 | GGUF (14,12 GiB) | Variante abliterated del mismo autor |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de comparación con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo modifica las capas GDN; no altera la atención completa ni los expertos del MoE, por lo que su efecto es acotado.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; el repositorio tiene 0 descargas y 0 likes en el momento de la ficha.
-- GPQA Diamond empeora ligeramente en el adaptador (79,80 % a 78,28 %), lo que indica un posible intercambio entre razonamiento científico y seguimiento de instrucciones.
-- Idioma limitado al inglés según la etiqueta; no se declara soporte de castellano.
-- Riesgo de alucinación inherente al modelo base; el adaptador no lo corrige y puede amplificar respuestas seguras en exceso (Refusal2048 sube a 99,22 %).
-- La licencia Apache 2.0 se hereda del modelo base; conviene verificar las condiciones de Qwen/Qwen4-35B-A3B para uso comercial.
-- Requiere transformers >= 5.0.0 y el módulo qwen4_moe, lo que puede limitar la compatibilidad con versiones antiguas del ecosistema.
-- El LoRA GGUF requiere reordenación exacta de cabezas V; aplicarlo con herramientas no oficiales puede producir resultados incorrectos.
-- La fecha de creación del repositorio (2026-12-06) y la denominación "Qwen4" deben tratarse con cautela hasta confirmar la disponibilidad pública del modelo base.
+- Los tests principales no sobreviven corrección por comparaciones múltiples: 0/50 con Holm-Bonferroni y BH-FDR a α=0,05. Las mejoras deben interpretarse como indicios, no como resultados confirmados.
+- El ciclo c15 se seleccionó tras probar c05, c10 y c15 sobre el mismo conjunto de 962 prompts, lo que introduce sesgo de selección.
+- Parte de la mejora en IFBench-Think coincide con menos truncamientos a 16K, no necesariamente con mejor razonamiento.
+- El adaptador solo modifica las capas GDN; las capacidades fuera de atención lineal dependen íntegramente del modelo base.
+- Idioma declarado: solo inglés. El rendimiento en castellano no está evaluado.
+- Riesgo de alucinación inherente al modelo base; el adaptador no lo mitiga explícitamente.
+- El LoRA v2 c10 es el recomendado para cuantizaciones de 2 bits (UD-IQ2_M); usar v3 c15 en ese régimen puede degradar resultados.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- El shard MTP blk.40 es un artefacto experimental para decodificación especulativa; su integración requiere llama.cpp compatible.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA
-- Repositorio de código y reproducción: https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO
-- Variante GGUF mejorada: https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF
-- Variante GGUF abliterated: https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF
+- Repositorio GitHub con código y tests: https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO
+- GGUF mejorado v2 c10 (13,88 GiB): https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF
+- GGUF abliterated v1.1.1 (14,12 GiB): https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset IF_multi_constraints_upto5: https://huggingface.co/datasets/allenai/IF_multi_constraints_upto5
-- Dataset KodCode-Light-RL-10K: https://huggingface.co/datasets/KodCode/KodCode-Light-RL-10K
-- Dataset MATH-lighteval: https://huggingface.co/datasets/DigitalLearningGmbH/MATH-lighteval
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k

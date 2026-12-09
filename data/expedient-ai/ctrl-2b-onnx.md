@@ -2,84 +2,89 @@
 
 ## Resumen
 
-CTRL-2B-ONNX es la exportación a formato ONNX del modelo CTRL-2B, un modelo de generación de texto de 2.000 millones de parámetros desarrollado por expedient-ai a partir del modelo base chadstthomas/CTRL-2B. Este modelo base, a su vez, es el resultado de fusionar un adaptador QLoRA sobre MiniCPM5-2B. La versión ONNX está específicamente optimizada para inferencia en el navegador mediante WebGPU a través de la librería transformers.js, lo que la convierte en una opción orientada a aplicaciones web que necesitan ejecutar un modelo de lenguaje sin depender de servidores externos.
+CTRL-2B-ONNX es la exportación cuantizada a formato ONNX del modelo Expedient CTRL-2B, publicada por el mismo autor (expedient-ai) para su uso con Transformers.js en entornos web. El modelo base parte de MiniCPM5-2B, al que se le ha fusionado un adaptador QLoRA propio de Expedient, dando lugar a un modelo conversacional de aproximadamente 2 mil millones de parámetros. Esta versión concreta empaqueta el grafo en FP16 cuantizado a q4f16 con MatMulNBits simétrico, pensado para ejecutarse en el navegador mediante WebGPU.
 
-La relevancia de esta ficha radica en su enfoque de despliegue: frente a modelos pensados para servidores con GPUs dedicadas, CTRL-2B-ONNX prioriza la portabilidad y la privacidad al ejecutarse íntegramente en el cliente. El repositorio ocupa 3,4 GB e incluye los pesos cuantizados en formato q4f16 junto con el tokenizador y la plantilla de chat embebida en `tokenizer_config.json`.
+La relevancia de esta ficha reside en que permite desplegar un modelo de lenguaje de 2B en cliente (navegador) sin backend, con un grafo ONNX de 1,70 GB y un repositorio total de 3,4 GB. La licencia Apache 2.0 facilita su integración en productos comerciales. No obstante, el autor no publica mediciones propias de precisión ni de rendimiento en navegador para esta exportación, y remite a la evaluación del modelo padre.
 
-No se dispone de información publicada sobre el número de tokens de entrenamiento, la composición del dataset ni los resultados de benchmarks, por lo que varios apartados de esta ficha se limitan a lo que puede inferirse de la model card y de los metadatos del repositorio.
+Se trata de una pieza de infraestructura más que de un modelo novedoso: la arquitectura subyacente es la de MiniCPM5-2B (transformer denso), y el valor añadido está en el pipeline de cuantización y empaquetado para Transformers.js. La información disponible sobre idiomas, datos de entrenamiento y benchmarks es escasa o inexistente en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de MiniCPM5-2B, con adaptador QLoRA fusionado) |
-| Parametros totales | 2B (aproximadamente 2.000 millones) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer denso (base MiniCPM5-2B) con adaptador QLoRA fusionado |
+| Parametros totales | ~2B (heredado de MiniCPM5-2B; no se detalla cifra exacta) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4f16 (MatMulNBits, block 128, simetrica, accuracy_level 4); exportacion original en fp16 |
+| Tipos de cuantizacion | q4f16 (MatMulNBits simetrico, block size 128, accuracy_level=4); exportado en FP16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`onnx/model_q4f16.onnx` con datos externos) |
+| Formato de pesos | ONNX (grafo `model_q4f16_v2_q4f16.onnx`, 1,70 GB); tokenizer.json; config.json; generation_config.json |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer denso de aproximadamente 2.000 millones de parámetros, derivado de MiniCPM5-2B. Sobre ese modelo base se aplicó un adaptador QLoRA que posteriormente se fusionó con los pesos originales, dando lugar a CTRL-2B. La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se emplearon técnicas de alineación como RLHF o DPO.
+El modelo subyacente es MiniCPM5-2B, un transformer denso de aproximadamente 2B parámetros. Sobre él, Expedient aplicó un adaptador QLoRA que quedó fusionado en los pesos finales, de modo que la exportación ONNX no requiere cargar el adaptador por separado. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-La innovación técnica destacable de esta variante es el proceso de exportación y cuantización: los pesos se exportaron a ONNX en fp16 y después se cuantizaron a q4f16 mediante MatMulNBits con bloques de 128 elementos, cuantización simétrica y `accuracy_level` 4. Este formato está diseñado para aprovechar las capacidades de WebGPU en navegadores modernos a través de transformers.js, lo que permite ejecutar el modelo en el cliente con un tamaño de descarga reducido (3,4 GB en el repositorio) y sin necesidad de infraestructura de servidor.
+La innovación técnica de esta publicación es el pipeline de exportación: el grafo se generó en FP16 y se cuantizó a q4f16 con MatMulNBits simétrico, block size de 128 y `accuracy_level=4`, un esquema orientado a kernels WebGPU de Transformers.js. El tokenizer es el de Inter/MiniCPM5 y la plantilla de chat de CTRL-2B va embebida en `tokenizer_config.json`. No se documentan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional: el repositorio incluye una plantilla de chat específica de CTRL-2B embebida en `tokenizer_config.json`, lo que indica un ajuste orientado a diálogo multi-turno.
-- Inferencia en navegador: ejecución mediante transformers.js con aceleración WebGPU, sin backend propio.
-- Compatibilidad con el ecosistema transformers.js: integrable en aplicaciones web JavaScript/TypeScript.
-- Razonamiento y código: no se documentan capacidades específicas más allá de la generación de texto; no hay evidencia publicada de rendimiento en tareas de código o matemáticas.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas soportados no están documentados.
-- Capacidades especiales (visión, audio, modo thinking): no disponible.
+- Generación de texto conversacional multi-turno, con plantilla de chat incluida.
+- Ejecución en navegador mediante Transformers.js y WebGPU (sin backend).
+- Integración con un runtime de recuperación de conocimiento (retrieval) y una compuerta de confianza, descritos en la evaluación del modelo padre.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
+- Capacidades multilingües: no disponible en la información.
+- Capacidades especiales (thinking mode, visión, audio): no disponible en la información.
 
 ## Casos de uso
 
-- Asistentes conversacionales en el navegador: al ejecutarse con WebGPU y transformers.js, el modelo puede gestionar conversaciones multi-turno directamente en la página, sin enviar datos del usuario a un servidor, lo que resulta adecuado para aplicaciones con requisitos estrictos de privacidad.
-- Demos interactivas y prototipos: el tamaño de 2B parámetros y la cuantización q4f16 permiten desplegar una demo funcional en una Hugging Face Space o en una web estática, como evidencia la demo oficial del modelo base.
-- Herramientas de escritura integradas en aplicaciones web: autocompletado, reescritura o generación de borradores dentro de un editor en línea, aprovechando la inferencia local para reducir latencia y costes de API.
-- Procesamiento de texto sensible en el cliente: clasificación, resumen o extracción de información sobre documentos que el usuario no quiere subir a la nube, dado que el modelo se ejecuta íntegramente en el dispositivo.
-- Educación y experimentación: al ser un modelo pequeño con licencia Apache 2.0, sirve para que desarrolladores aprendan a integrar LLMs en el navegador con transformers.js y WebGPU sin costes de infraestructura.
-- Aplicaciones offline o de baja conectividad: una vez descargados los pesos, el modelo puede funcionar sin conexión en navegadores compatibles con WebGPU, útil en entornos con red limitada.
+- Asistente conversacional embebido en una web: cargando el grafo ONNX de 1,70 GB vía Transformers.js con WebGPU, el modelo atiende conversaciones directamente en el cliente, sin enviar datos a un servidor, lo que reduce latencia de red y mejora la privacidad.
+- Chatbot de soporte con recuperación local: combinado con el diseño de retrieval y compuerta de confianza del modelo padre, puede responder sobre una base de conocimiento acotada y abstenerse cuando la confianza es baja.
+- Demos interactivas y prototipos: permite publicar una demo funcional de un LLM en Hugging Face Spaces o en una página estática sin infraestructura de GPU en servidor.
+- Aplicaciones offline-first o PWA: al ejecutarse en el navegador, encaja en aplicaciones que deben funcionar con conectividad intermitente una vez cacheado el modelo.
+- Filtrado y reescritura de texto en cliente: tareas de resumen, reformulación o clasificación conversacional que se benefician de no exponer el contenido del usuario a terceros.
+- Evaluación de pipelines de cuantización: sirve como referencia práctica para equipos que quieran replicar el flujo FP16 → q4f16 con MatMulNBits para sus propios modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que esta exportación no tiene mediciones propias de precisión ni de rendimiento en navegador, y remite a la evaluación del modelo padre (CTRL-2B), que no se incluye en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un modelo de 2B parámetros en q4f16 ocupa aproximadamente 1,2-1,5 GB de memoria, aunque la cifra exacta depende de la implementación de transformers.js y del navegador.
-- GPU recomendadas: no disponible. El requisito funcional es un navegador con soporte de WebGPU (Chrome, Edge y versiones recientes de otros navegadores basados en Chromium).
-- Compatibilidad con GPU de consumo: previsiblemente sí, dado el tamaño del modelo y la cuantización q4f16, aunque no se documentan modelos concretos ni requisitos mínimos de memoria de vídeo.
-- Opciones de despliegue: transformers.js con WebGPU es el camino documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta variante ONNX.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el grafo ONNX ocupa 1,70 GB; se recomienda al menos 2-3 GB de memoria de GPU disponible para la inferencia en navegador con WebGPU, aunque la cifra exacta no está publicada.
+- GPU recomendadas: cualquier GPU con soporte WebGPU (integrada o dedicada). Para rendimiento fluido, GPU dedicadas tipo RTX 3060/4060 o superiores; el autor no publica recomendaciones específicas.
+- ¿Cabe en GPU de consumo? Sí, por tamaño (2B en q4f16), aunque el rendimiento depende del soporte WebGPU del navegador y del dispositivo.
+- Opciones de despliegue: Transformers.js (WebGPU) es el objetivo principal; el modelo padre podría ejecutarse con llama.cpp/vLLM, pero esta exportación ONNX está pensada para el navegador. La demo pública usa llama.cpp WASM con el hermano de 0,6B.
+- Latencia y throughput: no disponibles para esta exportación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| CTRL-2B-ONNX | ~2B | no disponible | ONNX q4f16 | Apache 2.0 | Inferencia en navegador (WebGPU) |
-| CTRL-2B (base) | ~2B | no disponible | safetensors (presumiblemente) | Apache 2.0 | Inferencia en servidor |
-| MiniCPM5-2B | ~2B | no disponible | no disponible | no disponible | Modelo base del que deriva CTRL-2B |
+| CTRL-2B-ONNX (este) | ~2B | no disponible | ONNX q4f16 | Apache 2.0 | Optimizado para Transformers.js/WebGPU |
+| CTRL-2B (padre) | ~2B | no disponible | safetensors (presumible) | Apache 2.0 | Modelo base con evaluación publicada |
+| CTRL-0.6B (hermano) | ~0,6B | no disponible | llama.cpp WASM en demo | no disponible | Versión menor usada en la demo pública |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes ni con otros modelos de tamaño similar, por lo que la comparación se limita a parámetros, formato y licencia.
+No se dispone de datos suficientes para comparar con alternativas externas de la misma categoría (por ejemplo, otros modelos de 2B exportados a ONNX para navegador) en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; al no conocerse la composición del dataset de entrenamiento, no puede evaluarse el sesgo.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; no hay evaluaciones publicadas que lo cuantifiquen.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están documentados, lo que impide garantizar un comportamiento adecuado en contextos largos o en castellano.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base MiniCPM5-2B y del adaptador original, ya que la model card no detalla posibles restricciones heredadas.
-- Caveats para producción: la inferencia en navegador depende de WebGPU, cuya disponibilidad y estabilidad varían según navegador y sistema operativo; el rendimiento puede degradarse en dispositivos sin GPU compatible. Además, el repositorio registra cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- La fecha de creación del repositorio (2026-11-04) es posterior a la fecha actual en muchos entornos, lo que conviene tener en cuenta al evaluar su madurez.
+- No hay mediciones de precisión ni de rendimiento publicadas para esta exportación; la calidad heredada del modelo padre no está verificada en formato q4f16.
+- La cuantización q4f16 puede degradar la calidad respecto al modelo en FP16, especialmente en tareas de razonamiento o generación de código.
+- Idiomas soportados no documentados; no se puede garantizar un buen rendimiento en castellano.
+- Longitud de contexto no disponible, lo que impide planificar casos de uso con ventanas largas.
+- Riesgo de alucinación inherente a un modelo de 2B; la compuerta de confianza del runtime padre mitiga pero no elimina este riesgo.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base MiniCPM5-2B y del tokenizer de terceros.
+- El tamaño del grafo (1,70 GB) implica una descarga inicial considerable para usuarios web y requisitos de almacenamiento en caché.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/expedient-ai/CTRL-2B-ONNX
-- Modelo base CTRL-2B: https://huggingface.co/chadstthomas/CTRL-2B
-- Demo Space de CTRL-2B: https://huggingface.co/spaces/chadstthomas/ctrl-2b-demo
+- Hugging Face: https://huggingface.co/expedient-ai/CTRL-2B-ONNX
+- Modelo padre: https://huggingface.co/expedient-ai/CTRL-2B
+- Evaluación del modelo padre: https://huggingface.co/expedient-ai/CTRL-2B#measured-results
+- Descarga del grafo ONNX: https://huggingface.co/expedient-ai/CTRL-2B-ONNX/resolve/main/onnx/model_q4f16_v2_q4f16.onnx?download=true
+- Archivos del repositorio: https://huggingface.co/expedient-ai/CTRL-2B-ONNX/tree/main
+- Model card interactiva: https://huggingface.co/spaces/expedient-ai/ctrl-2b-info
+- Demo en navegador (hermano 0.6B): https://huggingface.co/spaces/expedient-ai/ctrl-0.6b-demo

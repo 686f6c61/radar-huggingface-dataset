@@ -2,97 +2,102 @@
 
 ## Resumen
 
-TimesheetMe LFM2.5-350M es un ajuste fino (fine-tune) del modelo LiquidAI/LFM2.5-350M desarrollado por TimesheetMe para su aplicación de escritorio de registro horario. El modelo resuelve una tarea muy acotada: a partir del texto OCR de una captura de pantalla y de la lista de proyectos del usuario, devuelve en una sola llamada una entrada de parte de horas de una frase y el proyecto correspondiente (o `null`). Adicionalmente se ha entrenado en las demás llamadas internas de la aplicación: síntesis de sesión, fusión de entradas, reescritura de alto nivel, extracción de palabras clave de proyecto y verificación de nombres de personas.
+TimesheetMe LFM2.5-350M es un ajuste fino del modelo LiquidAI/LFM2.5-350M desarrollado por TimesheetMe, una empresa de software que comercializa una aplicación de escritorio para Mac y Windows destinada a generar partes de horas (timesheets) de forma automatica mediante IA local. El modelo recibe el texto OCR de una captura de pantalla junto con la lista de proyectos del usuario y devuelve, en una sola llamada, una entrada de timesheet de una frase y el proyecto correspondiente (o null). Tambien se entrena para otras tareas internas de la app como sintesis de sesiones, fusion de entradas, reescritura de alto nivel, extraccion de palabras clave de proyectos y verificacion de nombres de personas.
 
-El modelo base es un transformer de 354.483.968 parámetros (aproximadamente 350M) de Liquid AI, del que no se dispone de detalles arquitectónicos en la información proporcionada. El ajuste se distribuye en formato GGUF con cuantización Q4_K_M para llama.cpp, lo que reduce el peso del repositorio a 0,2 GB y permite ejecución en CPU o GPU de gama baja dentro de una aplicación de escritorio.
+El modelo cuenta con 354.483.968 parametros y se distribuye unicamente en formato GGUF Q4_K_M para llama.cpp, con un tamano de repositorio de 0,2 GB. Esta construido sobre la arquitectura del modelo base de Liquid AI y ha sido ajustado con datos sinteticos de capturas de pantalla (personas y proyectos generados, incluidos proyectos de vida personal) combinados con pantallas reales pseudonimizadas.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso de uso de modelo pequeño y especializado en producción real (extracción estructurada con salida JSON restringida por gramática); por otro, advierte de una licencia extremadamente restrictiva que impide cualquier uso fuera de la aplicación TimesheetMe, incluida la redistribución, el fine-tuning y el uso comercial no autorizado.
+Es relevante ahora por dos motivos: por un lado, ejemplifica el patron de modelos pequenos especializados que se ejecutan localmente en aplicaciones de escritorio para tareas concretas con requisitos de privacidad estrictos (las capturas nunca salen del ordenador del usuario); por otro, su licencia es un caso extremo de restriccion: solo permite ejecutar el modelo dentro de la aplicacion TimesheetMe, prohibiendo explicitamente su uso en llama.cpp, Ollama, LM Studio, Docker, APIs alojadas o cualquier otro software, asi como la redistribucion, el ajuste fino o el uso comercial fuera de la app.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM2.5-350M) |
-| Parámetros totales | 354.483.968 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivada de LiquidAI/LFM2.5-350M); detalles internos no disponibles |
+| Parametros totales | 354.483.968 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF Q4_K_M (única publicada) |
-| Idiomas soportados | inglés, francés (los resúmenes siguen el idioma de la pantalla) |
-| Licencia | TimesheetMe Model License v1.0, sujeta además a LFM Open License v1.0 (prevalece la más restrictiva) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada) |
+| Idiomas soportados | Ingles (en), frances (fr) |
+| Licencia | TimesheetMe Model License v1.0 (license_name: timesheetme-model-license) + LFM Open License v1.0 |
+| Formato de pesos | GGUF (Q4_K_M) para llama.cpp; no se publican safetensors en el repo |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base más allá de su identificador (LiquidAI/LFM2.5-350M) y su recuento de parámetros. El ajuste fino se realizó sobre el dataset `timesheet_sft_v4`, compuesto por capturas de pantalla sintéticas (personas y proyectos generados, incluidos proyectos de vida personal) y capturas reales seudonimizadas, en las que se sustituyeron personas, proyectos, clientes, instituciones, direcciones y correos electrónicos.
+El modelo es un ajuste fino del modelo base LiquidAI/LFM2.5-350M de Liquid AI, Inc., con 354 millones de parametros. La model card no detalla la arquitectura interna del modelo base (tipo de atencion, capas, dimensiones ocultas ni longitud de contexto), por lo que esos datos no estan disponibles en la informacion proporcionada. El ajuste se realizo sobre el dataset interno `timesheet_sft_v4`.
 
-El entrenamiento cubre varias tareas de la aplicación con los mismos prompts que esta utiliza: la llamada combinada (resumen + proyecto), la síntesis de sesión, la fusión de entradas, la reescritura de alto nivel, las palabras clave de proyecto y la comprobación de nombres de personas. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO. La salida esperada es un JSON con tres claves (`summary`, `project_number`, `confidence`), y el autor recomienda temperatura 0 junto con un esquema JSON (gramática) para restringir la generación a esas tres claves, tal como hace la aplicación.
+Los datos de entrenamiento combinan capturas de pantalla sinteticas (personas y proyectos generados, incluidos proyectos de vida personal) con pantallas reales pseudonimizadas, en las que se sustituyeron personas, proyectos, clientes, instituciones, direcciones y correos electronicos. El modelo se entrena no solo para la tarea principal de generacion de entradas de timesheet, sino tambien para el resto de llamadas de la aplicacion: sintesis de sesiones, fusion de entradas, reescritura de alto nivel, palabras clave de proyectos y verificacion de nombres de personas, usando los mismos prompts que la app. La salida esperada es un JSON con la forma `{"summary": string, "project_number": number | null, "confidence": number}`, y la model card recomienda usar temperatura 0 y un esquema JSON (grammar) para las tres claves, tal como hace la aplicacion. No se menciona el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de resúmenes de una frase a partir de texto OCR de capturas de pantalla.
-- Clasificación y asignación de proyecto a partir de una lista de proyectos del usuario, con posibilidad de devolver `null` (sin proyecto).
-- Salida estructurada en JSON con las claves `summary`, `project_number` y `confidence`.
-- Síntesis de sesión de trabajo a partir de entradas individuales.
-- Fusión (merge) de entradas de parte de horas duplicadas o solapadas.
-- Reescritura de alto nivel de entradas para informes.
-- Extracción de palabras clave de proyecto.
-- Verificación de nombres de personas.
-- Multilingüismo limitado: inglés y francés, con resúmenes que siguen el idioma de la pantalla de origen.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Generacion de entradas de timesheet: a partir del texto OCR de una captura de pantalla y la lista de proyectos del usuario, produce una frase resumen y el numero de proyecto correspondiente (o null si no hay coincidencia).
+- Clasificacion de proyecto: asigna la captura al proyecto correcto entre los disponibles, con un campo de confianza en la salida.
+- Sintesis de sesiones: combina informacion de varias capturas en una sesion de trabajo coherente.
+- Fusion de entradas: consolida entradas de timesheet duplicadas o solapadas.
+- Reescritura de alto nivel: reformula entradas para un nivel de detalle superior.
+- Extraccion de palabras clave de proyectos: identifica terminos relevantes a partir del contenido de las capturas.
+- Verificacion de nombres de personas: comprueba la presencia o coherencia de nombres en el texto OCR.
+- Salida estructurada: responde en JSON con las tres claves summary, project_number y confidence, adecuada para consumo programatico.
+- Multilingue limitado: genera resumenes en el idioma de la pantalla, con soporte para ingles y frances.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, vision directa, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Registro horario automático desde capturas de pantalla: la aplicación captura una imagen, extrae el texto por OCR y pasa ese texto junto con la lista de proyectos al modelo, que devuelve en una sola llamada el resumen y el proyecto asignado. Es el caso de uso principal y el único permitido por la licencia.
-- Asignación de proyecto con abstención: gracias a la salida `project_number: null` y a la clave `confidence`, el sistema puede derivar a revisión manual las entradas de baja confianza en lugar de forzar una asignación incorrecta.
-- Fusión de entradas duplicadas: cuando el usuario registra dos veces el mismo intervalo de trabajo, el modelo combina ambas entradas en una sola con un resumen coherente, reduciendo la intervención manual.
-- Síntesis de sesión: a partir de varias entradas cortas de una misma sesión de trabajo, el modelo genera un resumen agregado apto para el informe diario.
-- Reescritura para informes de alto nivel: las entradas técnicas o telegráficas se reformulan en lenguaje presentable para clientes o responsables, manteniendo el proyecto asignado.
-- Extracción de palabras clave de proyecto: el modelo identifica términos recurrentes en las entradas de un proyecto para etiquetarlo o mejorar búsquedas internas.
-- Verificación de nombres de personas: antes de persistir una entrada, el modelo comprueba si el texto contiene nombres de personas, lo que permite aplicar políticas de privacidad o seudonimización en la aplicación.
+- Generacion automatica de partes de horas en la app TimesheetMe: el modelo recibe el OCR de una captura y la lista de proyectos del usuario y devuelve la entrada y el proyecto en una sola llamada; es su uso previsto y el unico permitido por la licencia.
+- Clasificacion de actividad por proyecto: la salida con project_number y confidence permite enrutar automaticamente cada captura al proyecto correcto, con umbral de confianza para revision manual cuando el valor es bajo.
+- Sintesis de sesiones de trabajo: agrupa varias capturas de una misma sesion en una entrada unica, reduciendo el ruido de multiples capturas fragmentadas.
+- Fusion y deduplicacion de entradas: consolida entradas solapadas antes de exportar el timesheet, util para usuarios que capturan pantallas con frecuencia.
+- Reescritura para facturacion: transforma descripciones tecnicas en texto de alto nivel apto para facturas o informes de cliente, manteniendo el idioma de la pantalla original.
+- Extraccion de palabras clave para organizacion de proyectos: genera terminos representativos de cada proyecto que pueden usarse para mejorar la clasificacion futura o para etiquetado interno.
+- Verificacion de nombres en documentos: comprueba la presencia y coherencia de nombres de personas en el texto OCR, util en flujos de revision de registros.
+- Procesamiento local con privacidad: al ejecutarse en el dispositivo del usuario dentro de la app, las capturas y el texto OCR no salen del ordenador, lo que lo hace adecuado para entornos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas internas de validación sobre personas sintéticas retenidas, no benchmarks estándar:
+La model card reporta resultados sobre personas sinteticas retenidas (conjunto de validacion):
 
-| Evaluación (validación sintética) | Precisión de proyecto |
+| Metrica | Resultado |
 |---|---|
-| Personas sintéticas retenidas (incluye "sin proyecto") | 79,5% |
-| Descripciones de proyecto degradadas | 73,4% |
-| Personas de vida personal | 74,0% |
+| Precision de proyecto (incluye "sin proyecto") | 79,5% |
+| Precision de proyecto con descripciones degradadas | 73,4% |
+| Precision de proyecto en personas de vida personal | 74,0% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio GGUF Q4_K_M ocupa 0,2 GB, por lo que la inferencia requiere del orden de 0,5-1 GB de memoria sumando overhead de contexto y runtime (estimación, no dato publicado).
-- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU.
-- Despliegue previsto: llama.cpp con formato GGUF; el autor no documenta otras opciones (vLLM, TGI, Ollama).
-- Latencia y throughput: no disponibles. Por el tamaño del modelo y la temperatura 0 con gramática JSON, se espera una latencia baja en hardware de consumo, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 354 millones de parametros en Q4_K_M el modelo ocupa aproximadamente 0,2 GB en disco, por lo que la VRAM necesaria es muy reducida (del orden de unos pocos cientos de MB con overhead de contexto).
+- GPU recomendadas: no disponibles; por tamano, cualquier GPU consumer moderna es suficiente, aunque la model card no especifica requisitos.
+- Cabe en GPU consumer: si, practicamente cualquier GPU consumer con unos pocos GB de VRAM; tambien es viable en CPU.
+- Opciones de despliegue: llama.cpp es el runtime previsto (formato GGUF Q4_K_M). La licencia prohibe explicitamente ejecutarlo fuera de la app TimesheetMe, incluidos llama.cpp, Ollama, LM Studio, Jan, Docker o APIs alojadas.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TimesheetMe LFM2.5-350M | 354,5M | no disponible | TimesheetMe Model License v1.0 + LFM Open License v1.0 (solo uso dentro de la app) | GGUF en Hugging Face |
-| LiquidAI/LFM2.5-350M (base) | ~350M | no disponible | LFM Open License v1.0 | Pesos en Hugging Face |
-| Otros fine-tunes de extracción estructurada de ~350M | no disponible | no disponible | variable | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| TimesheetMe LFM2.5-350M | 354 M | no disponible | TimesheetMe Model License v1.0 + LFM Open License v1.0 (solo uso dentro de la app) | GGUF Q4_K_M en Hugging Face | Especializado en timesheets; precision de proyecto 79,5% en validacion sintetica |
+| LiquidAI/LFM2.5-350M | 350 M (aprox.) | no disponible | LFM Open License v1.0 | Pesos en Hugging Face | Modelo base sin ajuste; no especializado en timesheets |
+| Otros modelos pequenos de proposito general (p. ej. familias de 0,3-0,5 B) | 300-500 M | variable | variable | variable | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia extremadamente restrictiva: el modelo solo puede usarse dentro de la aplicación TimesheetMe; se prohíben la redistribución, el fine-tuning, la creación de modelos derivados y el uso comercial fuera de la aplicación sin permiso escrito.
-- Al ser una versión modificada de LiquidAI/LFM2.5-350M, también está sujeta a la LFM Open License v1.0, incluido su umbral de uso comercial; en caso de conflicto prevalece la condición más restrictiva.
-- El modelo está entrenado para tareas muy concretas de la aplicación; no es un modelo de propósito general y su rendimiento fuera de esos prompts no está evaluado.
-- Riesgo de alucinación en la asignación de proyecto: la precisión medida es del 79,5% en el mejor caso y baja al 73,4% con descripciones degradadas, por lo que se requiere validación o revisión humana en producción.
-- Idiomas limitados a inglés y francés; no se documenta soporte de castellano.
-- No se especifican sesgos conocidos, longitud de contexto ni comportamiento con entradas OCR muy ruidosas.
-- El uso de temperatura 0 y gramática JSON es una recomendación del autor; desviarse de ella puede producir salidas no parseables.
-- El modelo se publicó con 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
+- Licencia extremadamente restrictiva: solo permite descargar el modelo y ejecutarlo dentro de la app TimesheetMe. Prohibe ejecutarlo en cualquier otro software (llama.cpp, Ollama, LM Studio, Jan, Docker, APIs alojadas), redistribuirlo, replicarlo, re-cuantizarlo, ajustarlo, fusionarlo, destilarlo o usar sus salidas para entrenar otro modelo, y cualquier uso comercial distinto del uso de la app.
+- Cualquier incumplimiento termina la licencia automaticamente y obliga a borrar todas las copias (seccion 6).
+- Sujeto tambien a la LFM Open License v1.0, incluido su umbral de uso comercial; cuando ambas licencias difieren, prevalece la mas restrictiva.
+- Los nombres "TimesheetMe", "Liquid AI" y "LFM" no estan licenciados con el modelo.
+- Precision limitada: 79,5% de precision de proyecto en validacion sintetica, que baja al 73,4% con descripciones degradadas y al 74,0% en personas de vida personal; se esperan errores de clasificacion y de resumen.
+- Riesgo de alucinacion en los resumenes generados a partir de texto OCR, especialmente con OCR de baja calidad o pantallas atipicas.
+- Solo soporta ingles y frances; no se documenta soporte para castellano ni otros idiomas.
+- Entrenado con datos sinteticos y pantallas reales pseudonimizadas; pueden persistir sesgos derivados de la composicion del dataset, aunque no se detallan sesgos conocidos.
+- La salida debe consumirse con temperatura 0 y un esquema JSON (grammar) para las tres claves; usos fuera de ese formato no estan garantizados.
+- El modelo se proporciona "as is", sin garantia; la propia model card advierte de revisar los timesheets y facturas antes de enviarlos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TimesheetMe/timesheetme-lfm2.5-350m-release
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-350M
-- Licencia del modelo (LICENSE en el repositorio): https://huggingface.co/TimesheetMe/timesheetme-lfm2.5-350m-release/blob/main/LICENSE
-- Licencia LFM Open License v1.0 (LICENSE-LFM en el repositorio): https://huggingface.co/TimesheetMe/timesheetme-lfm2.5-350m-release/blob/main/LICENSE-LFM
+- Aplicacion TimesheetMe: https://timesheetme.com/
+- Como funciona la IA local: https://timesheetme.com/local-ai-timesheet/
+- Contacto para licencias adicionales: support@timesheetme.com

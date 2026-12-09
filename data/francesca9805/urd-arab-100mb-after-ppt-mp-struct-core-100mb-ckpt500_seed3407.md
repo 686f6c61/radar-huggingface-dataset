@@ -2,103 +2,100 @@
 
 ## Resumen
 
-El modelo `francesca9805/urd-arab-100mb-after-ppt-mp-struct-core-100mb-ckpt500_seed3407` es un ajuste fino (SFT) derivado de `francesca9805/urd-arab-100mb-ppt-mp-struct-core-100mb_seed3407`, publicado por el usuario de Hugging Face francesca9805. Se trata de un transformer decoder-only de tipo GPT-2 con 124.770.816 parametros totales, segun los datos reales de los pesos en safetensors, y esta etiquetado en la libreria transformers con pipeline de generacion de texto.
+El modelo `urd-arab-100mb-after-ppt-mp-struct-core-100mb-ckpt500_seed3407` es un ajuste fino (SFT) del checkpoint base `francesca9805/urd-arab-100mb-ppt-mp-struct-core-100mb_seed3407`, desarrollado por el usuario de Hugging Face `francesca9805`. Se enmarca en una línea de trabajo experimental sobre tokenizadores y modelos de 100 MB orientados a las lenguas urdu y árabe, según se deduce del propio identificador del repositorio y del nombre del proyecto de Weights & Biases asociado (`new-tokenizers`, de la Universidad de Groningen). El entrenamiento se realizó con TRL 0.23.0 sobre la arquitectura GPT-2, con 124.770.816 parámetros totales (aproximadamente 125 M).
 
-El interes del modelo es fundamentalmente experimental: su nombre sugiere un flujo de trabajo de investigacion sobre tokenizadores y datos multilingues (los terminos "urd-arab" apuntan a urdu y arabe, "100mb" a un subconjunto de datos de ese tamano y "ckpt500" al checkpoint 500 del entrenamiento). El run de Weights & Biases asociado pertenece a la organizacion "f-padovani-university-of-groningen", lo que situa el trabajo en el entorno de investigacion de la Universidad de Groningen. No hay descargas ni likes registrados, por lo que se trata de un artefacto de investigacion sin adopcion publica.
+El modelo resuelve, en principio, la tarea de generación de texto causal con un formato de conversación de tipo chat (el ejemplo de la model card usa una lista de mensajes con rol `user`), lo que sugiere un ajuste orientado a instrucciones. Su relevancia es limitada y de carácter fundamentalmente académico: se trata de un checkpoint intermedio (paso 500, semilla 3407) de un experimento de investigación sobre estructuración de vocabulario para urdu y árabe, no de un modelo listo para producción. No se publican datos de rendimiento, composición del dataset ni detalles de la tokenización más allá de las referencias al proyecto.
 
-Es relevante ahora solo en el contexto de reproducibilidad de experimentos de ajuste fino con TRL sobre modelos pequenos. La model card no documenta composicion del dataset, idiomas, licencia ni resultados de evaluacion, de modo que cualquier uso en produccion requiere una evaluacion propia previa. La fecha de creacion registrada es el 9 de octubre de 2026.
+La información disponible es escasa: la model card es la plantilla automática generada por TRL, sin sección de resultados, sin descripción del corpus y sin declaración de licencia efectiva (el campo `licence: license` es un marcador de posición). Cualquier evaluación debe partir de esta limitación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT-2 (etiqueta `gpt2` en el repositorio) |
-| Parametros totales | 124.770.816 (dato real de safetensors) |
-| Parametros activos | no aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican variantes cuantizadas; al ser safetensors en transformers se pueden aplicar cuantizaciones genericas de la libreria) |
-| Idiomas soportados | no disponible (el nombre del repositorio sugiere datos en urdu y arabe, sin confirmacion en la informacion disponible) |
-| Licencia | no disponible |
+| Arquitectura | GPT-2 (transformer decoder-only, según el tag `gpt2`) |
+| Parámetros totales | 124.770.816 (dato real de safetensors) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (GPT-2 estándar: 1024 tokens; no confirmado por el autor) |
+| Tipos de cuantización | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
+| Idiomas soportados | no disponibles (el identificador sugiere urdu y árabe; no confirmado) |
+| Licencia | no disponible (la model card contiene `licence: license` como marcador) |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 3,2 GB |
 | Modelo base | francesca9805/urd-arab-100mb-ppt-mp-struct-core-100mb_seed3407 |
-| Libreria | transformers |
-| Pipeline | text-generation |
+| Framework de entrenamiento | TRL 0.23.0 (SFT) |
+| Versiones | Transformers 4.56.2, PyTorch 2.11.0, Datasets 4.8.4, Tokenizers 0.22.1 |
+| Tamaño del repositorio | 13,0 GB |
+| Descargas | 22 |
+| Fecha de creación | 2026-10-09 |
+| Última actualización | 2026-10-19 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la familia GPT-2, un transformer decoder-only con atencion causal, segun la etiqueta `gpt2` declarada en el repositorio y coherente con el recuento de 124,77 millones de parametros. No se especifican en la informacion disponible el numero de capas, la dimension del modelo, el numero de cabezas de atencion ni la longitud de contexto configurada. El repositorio ocupa 3,2 GB, un tamano muy superior al que ocuparian unicamente los pesos en precision completa (aproximadamente 0,5 GB en FP32), lo que apunta a la presencia de checkpoints adicionales, estados del optimizador o artefactos de entrenamiento en el mismo repositorio.
+La arquitectura es GPT-2, un transformer decoder-only con atención causal completa, según el tag `gpt2` del repositorio y el recuento de 124,77 M de parámetros, coherente con la configuración GPT-2 small (12 capas, 12 cabezas, dimensión oculta 768). No hay innovaciones arquitectónicas declaradas: ni atención lineal, ni mezcla de expertos, ni decodificación especulativa. El modelo es un ajuste fino del checkpoint base indicado, que a su vez forma parte de una familia de modelos de 100 MB con tokenizadores específicos para urdu y árabe (el nombre del proyecto en W&B es `new-tokenizers`).
 
-El entrenamiento se realizo mediante SFT (supervised fine-tuning) con la libreria TRL en su version 0.23.0, sobre Transformers 4.56.2, PyTorch 2.11.0, Datasets 4.8.4 y Tokenizers 0.22.1. El modelo parte del checkpoint `urd-arab-100mb-ppt-mp-struct-core-100mb_seed3407`, y el nombre del artefacto indica que este ajuste corresponde al checkpoint 500 de un run con semilla 3407. No se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas posteriores de alineacion como RLHF o DPO; la model card unicamente menciona SFT. Tampoco se documenta ninguna innovacion tecnica especifica (atencion lineal, decodificacion especulativa, mezcla de expertos, etc.).
+El entrenamiento se realizó mediante SFT (supervised fine-tuning) con TRL 0.23.0, partiendo del checkpoint base y guardando el resultado en el paso 500 con semilla 3407. No se especifica el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de RLHF o DPO, ni la naturaleza exacta de las instrucciones utilizadas. El enlace a W&B (`wandb.ai/f-padovani-university-of-groningen/new-tokenizers/runs/zh0agqva`) es la única fuente adicional referenciada, y no se ha verificado su contenido en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: es la funcion declarada por el pipeline `text-generation` del repositorio.
-- Conversacion en formato de chat: la model card incluye un ejemplo de `pipeline` que acepta una lista de mensajes con el rol `user`, lo que indica compatibilidad con plantillas conversacionales.
-- Ajuste por instrucciones limitado: al haber sido entrenado con SFT, se espera cierta capacidad de seguir instrucciones, aunque no se documenta el dataset ni la calidad resultante.
-- Soporte de tool calling / function calling: no disponible; no se menciona en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se menciona.
-- Capacidades multilingues: no disponible; el nombre del repositorio sugiere urdu y arabe, pero no hay confirmacion ni lista de idiomas.
-- Vision, audio u otras modalidades: no disponible; el modelo es exclusivamente de texto.
-- Modo de razonamiento explicito (thinking mode): no disponible; no se menciona.
+- Generación de texto causal autoregresiva en formato de chat (lista de mensajes con rol `user`), según el ejemplo de la model card.
+- Ajuste por instrucciones (SFT), lo que sugiere cierta capacidad de seguir indicaciones simples, aunque sin evaluación publicada.
+- Soporte multilingüe potencial para urdu y árabe, inferido del identificador del modelo y del proyecto de tokenizadores; no confirmado por el autor.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso.
+- No se declara modo de pensamiento (thinking), visión ni audio.
+- No se declara capacidad de código ni de matemáticas de forma específica.
 
 ## Casos de uso
 
-- Experimentacion academica en ajuste fino: el modelo sirve como punto de partida reproducible para comparar tecnicas de SFT con TRL sobre un corpus de 100 MB, gracias a que la model card documenta las versiones exactas de TRL, Transformers, PyTorch, Datasets y Tokenizers.
-- Investigacion sobre tokenizadores multilingues: dado el nombre del repositorio y el run de W&B asociado ("new-tokenizers"), el modelo es util para analizar como afecta el tokenizador a la generacion en lenguas con escritura arabe.
-- Generacion de texto en entornos con recursos muy limitados: con 124,77 millones de parametros, el modelo puede ejecutarse en CPU o en GPUs de gama baja para prototipos de generacion de texto sin requisitos de latencia estrictos.
-- Pruebas de integracion en pipelines de Hugging Face: al estar etiquetado como `text-generation-inference` y `endpoints_compatible`, permite validar despliegues con TGI o endpoints gestionados antes de migrar a modelos mayores.
-- Evaluacion de calidad de datos de preentrenamiento: al derivar de un modelo entrenado sobre un subconjunto de 100 MB, puede usarse para estudiar como influye el volumen y la composicion del corpus en la fluidez y coherencia del texto generado.
-- Reproduccion de experimentos con semilla fija: el identificador incluye `seed3407`, por lo que es util para replicar resultados y estudiar variabilidad entre semillas y checkpoints.
-- Ensayos controlados de sesgo y alucinacion: al ser un modelo pequeno entrenado con datos no documentados, sirve como caso de estudio de los fallos tipicos de modelos de esta escala, siempre que se acompanen de una evaluacion propia.
+- Investigación sobre tokenización de lenguas de bajos recursos: el modelo sirve como punto de comparación en experimentos que evalúan cómo distintos vocabularios (urdu, árabe) afectan a la perplejidad y a la calidad de generación en modelos de 100 MB. Es adecuado porque su tamaño reducido permite ejecutar barridos completos en una sola GPU.
+- Reproducción de experimentos académicos: al estar entrenado con TRL y con versiones de framework documentadas, permite replicar el pipeline de SFT paso a paso y comparar con el checkpoint base.
+- Generación de texto exploratoria en urdu o árabe: útil para inspección cualitativa de salidas en un entorno de investigación, no para producción, dado que no hay métricas publicadas.
+- Pruebas de integración con `transformers.pipeline`: el ejemplo de la model card permite validar rápidamente el flujo de carga, tokenización y generación en un entorno controlado.
+- Estudio de sesgos y alucinación en modelos pequeños: su tamaño facilita análisis de comportamiento en contextos limitados y comparaciones con modelos mayores.
+- Docencia y demostraciones: sirve para ilustrar el ciclo completo de ajuste fino con SFT sobre un modelo base pequeño, incluyendo el registro en W&B.
+- No se recomienda para atención al cliente, generación de código en producción, agentes autónomos ni tareas que requieran contexto largo, al no haber evidencia de rendimiento en esos escenarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de los 124.770.816 parametros; no son mediciones del autor):
-  - FP32: aproximadamente 0,50 GB solo para los pesos.
-  - FP16 / BF16: aproximadamente 0,25 GB solo para los pesos.
-  - INT8: aproximadamente 0,13 GB solo para los pesos.
-  - INT4: aproximadamente 0,07 GB solo para los pesos.
-  - A estas cifras hay que sumar la memoria del contexto (KV cache) y el overhead del runtime, que en la practica situan el consumo total muy por debajo de 2 GB en la mayoria de configuraciones.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM es suficiente, por ejemplo RTX 3060, RTX 4060, RTX 4090, T4, L4, A10, A100 o H100. No se requiere hardware de gama alta.
-- Compatibilidad con GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo actual e incluso en GPUs integradas con suficiente memoria compartida.
-- Inferencia en CPU: viable por el tamano del modelo, aunque la latencia sera mayor que en GPU.
-- Opciones de despliegue: `transformers` con `pipeline` (metodo documentado en la model card), vLLM, Text Generation Inference (TGI, coherente con las etiquetas `text-generation-inference` y `endpoints_compatible`) y endpoints gestionados de Hugging Face. Para llama.cpp u Ollama seria necesario convertir los pesos a GGUF, conversion que no se distribuye en el repositorio.
-- Latencia y throughput: no disponible. No se han publicado mediciones para este modelo concreto.
+- VRAM estimada para inferencia en fp32: aproximadamente 500 MB de pesos (124,77 M × 4 bytes), más overhead de activaciones y caché KV; en la práctica, menos de 2 GB para secuencias cortas.
+- VRAM estimada en fp16/bf16: aproximadamente 250 MB de pesos; en la práctica, menos de 1 GB con overhead.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 125 MB de pesos; en 4 bits, aproximadamente 62 MB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior permite inferencia con holgura. También funciona en CPU para pruebas puntuales.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM; incluso en iGPU y CPU con latencia aceptable para secuencias cortas.
+- Opciones de despliegue: `transformers` (pipeline nativo), `text-generation-inference` (tag `text-generation-inference` y `endpoints_compatible`), y potencialmente llama.cpp u Ollama si se convierte a GGUF, aunque no se proporciona conversión oficial.
+- Latencia y throughput estimados: no disponibles; para un modelo de 125 M en una GPU moderna se espera un throughput alto (cientos de tokens por segundo), pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| francesca9805/urd-arab-100mb-after-ppt-mp-struct-core-100mb-ckpt500_seed3407 | 124.770.816 | no disponible | no disponible | safetensors en Hugging Face |
-| GPT-2 small (OpenAI) | 124 millones | 1024 tokens | licencia MIT modificada | pesos publicos en Hugging Face |
-| DistilGPT-2 (Hugging Face) | 82 millones | 1024 tokens | Apache 2.0 | pesos publicos en Hugging Face |
-| SmolLM-135M (Hugging Face) | 135 millones | 2048 tokens | Apache 2.0 | pesos publicos en Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| urd-arab-100mb-after-ppt-mp-struct-core-100mb-ckpt500_seed3407 | 124,77 M | no disponible | no disponible | Hugging Face (22 descargas) | Ajuste SFT experimental sobre GPT-2 para urdu/árabe |
+| GPT-2 small (OpenAI) | 124 M | 1024 | MIT | Hugging Face, ampliamente disponible | Referencia arquitectónica; sin ajuste específico para urdu/árabe |
+| SmolLM-135M (Hugging Face) | 135 M | 2048 | Apache 2.0 | Hugging Face | Modelo pequeño moderno con datos de entrenamiento documentados |
+| Qwen2.5-0.5B | 494 M | 32 768 | Apache 2.0 | Hugging Face | Alternativa mayor con contexto largo y benchmarks publicados |
 
-La comparacion se limita a parametros, contexto, licencia y disponibilidad, ya que no existen resultados de benchmarks publicados para el modelo analizado. En tamano, el modelo es practicamente identico a GPT-2 small y ligeramente inferior a SmolLM-135M. La diferencia principal frente a las alternativas es la ausencia de licencia explicita y de documentacion sobre datos de entrenamiento e idiomas, lo que dificulta su adopcion en entornos comerciales o regulados.
+La comparación es orientativa: el modelo evaluado no publica benchmarks ni licencia clara, por lo que no es posible establecer una comparación de rendimiento rigurosa con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: la model card incluye el campo `licence: license` sin concretar terminos, por lo que no se puede confirmar si se permite el uso comercial. Conviene contactar con el autor antes de cualquier despliegue en produccion.
-- Sesgos conocidos: no disponible. Al no documentarse la composicion del dataset, no es posible evaluar sesgos de genero, religion, nacionalidad u otros.
-- Riesgo de alucinacion: previsiblemente elevado, dado que se trata de un modelo de 124 millones de parametros entrenado con SFT sobre un corpus no documentado. No se aportan evaluaciones de factualidad.
-- Limitaciones de contexto: la longitud de contexto no esta documentada; en modelos de la familia GPT-2 es habitual 1024 tokens, pero este dato no se confirma en la informacion disponible.
-- Limitaciones de idioma: no hay lista oficial de idiomas soportados. El nombre del repositorio sugiere urdu y arabe, pero la calidad en esas lenguas no esta evaluada ni cuantificada.
-- Ausencia de benchmarks: no hay resultados publicados de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar, lo que impide comparar su calidad con alternativas.
-- Trazabilidad del artefacto: el repositorio ocupa 3,2 GB con solo 124,77 millones de parametros, lo que indica la presencia de archivos adicionales (posiblemente estados del optimizador o checkpoints), un aspecto a revisar antes de descargar el repositorio completo en entornos con almacenamiento limitado.
-- Madurez: cero descargas y cero likes en el momento de la consulta, sin senales de uso, mantenimiento o soporte por parte de la comunidad.
-- Uso en produccion: no recomendado sin una evaluacion propia de calidad, seguridad y cumplimiento normativo, dado el nivel de documentacion disponible.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad en ninguna tarea, lo que impide recomendarlo para uso productivo.
+- Licencia no declarada de forma efectiva: el campo `licence: license` de la model card es un marcador de posición; no se puede asumir uso comercial permitido.
+- Idiomas no confirmados: aunque el identificador sugiere urdu y árabe, el autor no declara idiomas soportados ni evalúa calidad por idioma.
+- Contexto no confirmado: se asume la ventana estándar de GPT-2 (1024 tokens), insuficiente para conversaciones multi-turno largas o documentos extensos.
+- Riesgo elevado de alucinación: los modelos de 125 M entrenados con SFT sobre datasets no documentados tienden a generar texto plausible pero incorrecto.
+- Sesgos desconocidos: no se documenta la composición del corpus de entrenamiento, por lo que no es posible evaluar sesgos de género, religión o nacionalidad.
+- Checkpoint intermedio: el nombre indica el paso 500 de un entrenamiento, no necesariamente el punto óptimo; puede estar infraentrenado.
+- Tamaño del repositorio desproporcionado (13,0 GB) para 125 M de parámetros, lo que sugiere artefactos adicionales (posiblemente checkpoints u optimizer states) que conviene inspeccionar antes de descargar.
+- Sin soporte declarado de tool calling, agentes ni razonamiento multi-paso; no apto para pipelines de automatización complejos.
+- Proyecto de investigación sin mantenimiento declarado: la última actualización es de 2026-10-19 y no hay issues ni discusión asociada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/francesca9805/urd-arab-100mb-after-ppt-mp-struct-core-100mb-ckpt500_seed3407
 - Modelo base: https://huggingface.co/francesca9805/urd-arab-100mb-ppt-mp-struct-core-100mb_seed3407
-- Run de entrenamiento en Weights & Biases: https://wandb.ai/f-padovani-university-of-groningen/new-tokenizers/runs/gbmufcpn
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Repositorio de Transformers: https://github.com/huggingface/transformers
-- Repositorio de Text Generation Inference: https://github.com/huggingface/text-generation-inference
-- Cita de TRL (von Werra et al., 2020): https://github.com/huggingface/trl
+- Ejecución en Weights & Biases: https://wandb.ai/f-padovani-university-of-groningen/new-tokenizers/runs/zh0agqva
+- Repositorio TRL: https://github.com/huggingface/trl
+- Paper de TRL (citado en la model card): von Werra et al., 2020, "TRL: Transformer Reinforcement Learning"

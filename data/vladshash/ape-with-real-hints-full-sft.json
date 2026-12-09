@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "VladShash/ape-with-real-hints-full-sft",
+  "slug": "vladshash-ape-with-real-hints-full-sft",
+  "author": "VladShash",
+  "url": "https://huggingface.co/VladShash/ape-with-real-hints-full-sft",
+  "created_at": "2026-12-09T07:06:39.000Z",
+  "updated_at": "2026-12-09T07:07:17.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "llama-factory",
+    "full",
+    "generated_from_trainer",
+    "conversational",
+    "base_model:VladShash/ape-with-real-hints-warm-start",
+    "base_model:finetune:VladShash/ape-with-real-hints-warm-start",
+    "license:other",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8834325495,
+  "storage_human": "8.8 GB",
+  "context_length": null,
+  "base_model": "VladShash/ape-with-real-hints-warm-start",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "YouTube",
+      "url": "https://www.youtube.com/",
+      "snippet": "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."
+    },
+    {
+      "title": "YouTube",
+      "url": "https://studio.youtube.com/",
+      "snippet": "Share your videos with friends, family, and the world."
+    },
+    {
+      "title": "YouTube",
+      "url": "https://music.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ",
+      "snippet": "Sep 12, 2024 · Celebrate 50 years of Hip-Hop with 50 Deep Playlist • YouTube • 1.1M views Synth sensations Playlist • YouTube • …Read more"
+    },
+    {
+      "title": "YouTube Music",
+      "url": "https://music.youtube.com/",
+      "snippet": "With the YouTube Music app, enjoy over 100 million songs at your fingertips, plus albums, playlists, remixes, music videos, live …Read more"
+    }
+  ]
+}

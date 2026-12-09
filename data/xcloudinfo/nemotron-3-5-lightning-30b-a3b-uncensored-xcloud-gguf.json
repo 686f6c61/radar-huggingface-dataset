@@ -5,7 +5,7 @@
   "author": "xCloudinfo",
   "url": "https://huggingface.co/xCloudinfo/Nemotron-3.5-Lightning-30B-A3B-Uncensored-xCloud-GGUF",
   "created_at": "2026-08-19T15:14:35.000Z",
-  "updated_at": "2026-10-26T05:05:19.000Z",
+  "updated_at": "2026-12-09T07:46:44.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1521,
+  "downloads_30d": 1615,
   "trending_score": 0,
   "parameters": 32913266240,
   "parameters_human": "32.91B",

@@ -2,89 +2,96 @@
 
 ## Resumen
 
-GLiNER multi PII v1 ONNX q8 emb4 pl en es una version cuantizada y con vocabulario podado del modelo urchade/gliner_multi_pii-v1, orientada a la deteccion de informacion personal identificable (PII) en textos en polaco e ingles sobre dispositivos de recursos limitados. El autor, greg-gajda, parte de un export ONNX en fp32 generado con la herramienta oficial de GLiNER y aplica dos transformaciones: poda del vocabulario de mDeBERTa-v3 de 250.105 a 98.206 tokens (los usados realmente en polaco e ingles) y cuantizacion mixta (8 bits para los MatMul del encoder y la cabeza, 4 bits para la tabla de embeddings). El resultado es un grafo ONNX de unos 220 MB, con licencia Apache 2.0 y salida declarada como identica bit a bit al modelo de vocabulario completo en las entradas de prueba.
+`gliner_multi_pii-v1-onnx-q8-emb4-pl-en` es una version cuantizada y optimizada para despliegue en dispositivo del modelo GLiNER de deteccion de informacion personal identificable (PII) y reconocimiento de entidades nombradas (NER), publicado por el desarrollador greg-gajda. Parte del modelo base `urchade/gliner_multi_pii-v1` y lo transforma en un grafo ONNX con pesos en int8 y embeddings en 4 bits, ademas de podar el vocabulario de mDeBERTa-v3 de 250.105 a 98.206 tokens especificos para polaco e ingles, reduciendo el tamano del archivo de 293 MB a 220 MB sin alterar las salidas del modelo.
 
-El modelo resuelve la tarea de reconocimiento de entidades nombradas zero-shot guiado por etiquetas: se le pasan etiquetas como "person", "address" o "bank account number" y devuelve los spans detectados con su puntuacion. Es relevante para despliegues en Android y en entornos on-device donde no se puede asumir una GPU, ya que el autor documenta el uso con onnxruntime-android 1.31.1 o superior y el execution provider de CPU por defecto.
+La relevancia de esta ficha radica en su orientacion a la inferencia en el borde: el modelo esta pensado para ejecutarse en Android con `onnxruntime-android` 1.31.1 o superior, sin GPU dedicada, lo que lo hace adecuado para aplicaciones de redaccion de datos sensibles en movil o entornos con recursos limitados. GLiNER es un modelo de NER de tipo zero-shot que permite especificar las etiquetas de entidades en tiempo de inferencia, lo que lo diferencia de los NER clasicos con clases fijas.
 
-La arquitectura subyacente es GLiNER (paper arXiv:2311.08526), un modelo tipo token-classification construido sobre el backbone mDeBERTa-v3, con un head que puntua spans candidatos condicionado por las etiquetas de texto. La ventana efectiva heredada del modelo base limita la puntuacion a las primeras 384 palabras de la entrada.
+El modelo conserva las limitaciones del original (ventana efectiva de 384 palabras, backbone entrenado con 512 tokens) y anade las propias de la cuantizacion y la poda de vocabulario: las lenguas de escritura latina distintas del polaco y el ingles degradan gradualmente, y los caracteres chinos, japoneses y coreanos no presentes en el corpus de calibracion se convierten en `[UNK]`. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLiNER sobre backbone mDeBERTa-v3, export ONNX (opset 21, IR 10) |
-| Parametros totales | no disponible (repo de 0,2 GB) |
+| Arquitectura | Transformer encoder (mDeBERTa-v3) con cabeza GLiNER para extraccion de spans y clasificacion zero-shot |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 384 palabras puntuadas por inferencia; backbone entrenado a 512 tokens, de los que 29 los ocupa el prompt de etiquetas |
-| Tipos de cuantizacion | 8 bits simetrico (block size 32) en MatMul del encoder y la cabeza; 4 bits simetrico (block size 32, por fila) en la tabla de embeddings; resto en fp32 |
-| Idiomas soportados | polaco e ingles (vocabulario podado); otras lenguas latinas degradan de forma gradual; CJK no visto en el corpus de poda pasa a `[UNK]` |
+| Longitud de contexto | 512 tokens de backbone; 384 palabras efectivas de entrada (la puntuacion cuenta como palabra); el prompt de etiquetas consume 29 tokens para 9 etiquetas |
+| Tipos de cuantizacion | int8 en pesos de matrices (MatMulNBits), embeddings en 4 bits (GatherBlockQuantized), una multiplicacion matricial en fp32 |
+| Idiomas soportados | polaco (pl), ingles (en); otras lenguas latinas de forma degradada; CJK no visto en calibracion produce `[UNK]` |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model_q8_emb4_pl_en.onnx`), mas `gliner_config.json`, `tokenizer.json`, `tokenizer_config.json` e `id_map.json` |
+| Formato de pesos | ONNX (opset 21, IR 10) con metadatos `lokam.vocab = pl-en-98206`; tokenizer SentencePiece podado en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura GLiNER del modelo base: un encoder transformer (mDeBERTa-v3) que produce representaciones de palabras y un head que evalua spans candidatos contra representaciones de las etiquetas de texto proporcionadas en tiempo de inferencia. No se ha reentrenado nada; el autor solo modifica el grafo exportado. El vocabulario se poda a partir de 1M de pares de frases ingles-polaco de ParaCrawl y de los textos polaco e ingles de eaddario/imatrix-calibration (unos 35M de tokens en polaco y 26M en ingles, mas copias con ruido OCR y siete documentos sinteticos). Se conservan todos los tokens usados por ese texto, todas las piezas de un solo caracter salvo caracteres CJK no vistos, y los tokens especiales; se eliminan los 100 tokens `<extra_id_*>` que GLiNER no emplea.
+El modelo es una version cuantizada del GLiNER multi-PII original de urchade, que a su vez se basa en el encoder mDeBERTa-v3. GLiNER emplea una arquitectura que combina un encoder transformer con una cabeza que puntua spans candidatos y los clasifica contra las etiquetas proporcionadas en tiempo de inferencia, lo que permite NER zero-shot sin reentrenamiento. El grafo ONNX tiene como entradas `input_ids`, `attention_mask`, `words_mask`, `text_lengths`, `span_idx` (int64) y `span_mask` (bool), y produce `logits` con forma `[batch, words, 12, labels]`.
 
-La cuantizacion se aplica con `onnxruntime.quantization.matmul_nbits_quantizer.MatMulNBitsQuantizer` sobre el export fp32 (opset 19), elevando el grafo a opset 21 / IR 10 para soportar datos int4. Los MatMul con pesos constantes del encoder y la cabeza pasan a 8 bits simetricos con block size 32 y `accuracy_level=4`; el Gather de embeddings (98.206 x 768) pasa a 4 bits por fila; los productos de atencion, la LSTM bidireccional y el resto quedan en fp32. Ademas se reescribe la constante del grafo que localiza los slots de etiqueta comparando `input_ids` con el id de `<<ENT>>`. El autor justifica la equivalencia funcional: un tokenizador Unigram mantiene la segmentacion de una palabra mientras todas sus piezas sigan en el vocabulario, y cada fila de embedding se cuantiza de forma independiente.
+El proceso de optimizacion aplicado por el autor consta de dos pasos. Primero, la poda de vocabulario: se seleccionaron los tokens utilizados en 1 millon de pares de frases ingles-polaco de ParaCrawl mas los textos de calibracion de `eaddario/imatrix-calibration` (aproximadamente 35 millones de tokens en polaco y 26 millones en ingles), incluyendo copias con ruido OCR (diacriticos eliminados, confusiones rn/m, l/1, O/0). Se conservaron 98.206 de los 250.105 tokens de mDeBERTa-v3, y se reescribio la constante del id `<<ENT>>` dentro del grafo para que la deteccion de slots de etiquetas siguiera funcionando. Segundo, la cuantizacion: se aplico `MatMulNBitsQuantizer` de `onnxruntime.quantization` sobre una exportacion ONNX en fp32 generada con `export_to_onnx` de GLiNER (opset 19), dejando una de las 81 multiplicaciones matriciales en fp32 para recuperar la mayor parte de la precision perdida respecto a fp32 sin coste medible en velocidad. No se dispone de informacion sobre el entrenamiento original (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas zero-shot guiado por etiquetas arbitrarias en texto (personas, direcciones, fechas, telefonos, correos, IBAN, documentos de identidad, numeros de registro, organizaciones).
-- Deteccion de PII para redaccion y anonimizacion de documentos en polaco e ingles.
-- Salida de spans con puntuacion de confianza por entidad, apta para umbrales configurables.
-- Inferencia on-device en Android mediante onnxruntime-android con execution provider de CPU.
-- Ejecucion en CPU sin GPU, gracias a la cuantizacion mixta y a la poda de vocabulario.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito; es exclusivamente token-classification.
+- Reconocimiento de entidades nombradas zero-shot: las etiquetas se especifican en tiempo de inferencia, sin necesidad de reentrenar el modelo.
+- Deteccion de PII en textos en polaco e ingles: personas, direcciones, fechas de nacimiento, telefonos, correos electronicos, numeros de cuenta bancaria, numeros de documento de identidad, numeros de registro y organizaciones.
+- Clasificacion de spans con puntuaciones de confianza por entidad, utiles para umbrales de redaccion ajustables.
+- Procesamiento por lotes mediante las dimensiones `batch` de las entradas ONNX.
+- Inferencia en dispositivo (Android) con `onnxruntime-android` y el proveedor de ejecucion CPU por defecto.
+- No se menciona soporte de tool calling, agentes, vision, audio ni modo de razonamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Redaccion de PII en pipelines documentales: el modelo detecta nombres, direcciones y fechas con puntuaciones altas (0,7-1,0) y permite sustituirlos antes de almacenar o enviar el texto a terceros; conviene combinarlo con regex validados por checksum para identificadores nacionales e IBAN.
-- Cumplimiento de RGPD en backends de atencion al cliente: se puede ejecutar en el propio dispositivo del agente o del usuario para enmascarar datos antes de que el texto salga del terminal, reduciendo la exposicion de datos personales.
-- Anonimizacion previa a entrenamiento de modelos: filtrar corpus en polaco e ingles para eliminar PII antes de usarlos en fine-tuning, aprovechando el bajo coste de inferencia en CPU.
-- Aplicaciones Android de gestion documental: integracion con onnxruntime-android 1.31.1 o superior y el execution provider de CPU por defecto, con un grafo de 220 MB que cabe en el almacenamiento de un movil moderno.
-- Enmascarado en formularios y correos: deteccion de numeros de identidad, cuentas bancarias y telefonos en texto libre, con umbral bajo (0,10-0,15) para no perder identificadores estructurados que puntuan entre 0,1 y 0,3.
-- Procesamiento por lotes en servidores sin GPU: al ser ONNX y ejecutarse en CPU, se puede desplegar en contenedores ligeros con onnxruntime para preprocesar grandes volumenes de documentos en polaco e ingles.
-- Verificacion de datos en entornos regulados: extraccion de entidades para auditar si un documento contiene datos personales antes de su publicacion o archivo.
+- Redaccion de PII en aplicaciones moviles: el modelo puede ejecutarse en Android con ONNX Runtime y marcar nombres, direcciones y telefonos en textos antes de enviarlos a un servidor, evitando la salida de datos sensibles del dispositivo. Su tamano de 220 MB y la cuantizacion int8/4 bits lo hacen viable en telefonos de gama media.
+- Cumplimiento de RGPD en pipelines de datos: integrado como paso previo al almacenamiento o al registro de documentos, permite anonimizar campos personales en textos polacos e ingleses con un umbral de 0.10 que captura el 99,1 % de lo que el modelo fp32 marca a 0.15.
+- Preprocesamiento de documentos legales y administrativos: el ejemplo de la model card (contratos con nombres y direcciones en polaco) muestra su uso para extraer partes, domicilios y fechas en flujos de digitalizacion.
+- Enmascaramiento en herramientas de atencion al cliente: el modelo puede procesar transcripciones o correos antes de que lleguen a un agente o a un sistema de analitica, reduciendo la exposicion de datos personales.
+- Deteccion de identificadores estructurados combinada con regex: la model card recomienda emparejarlo con expresiones regulares validadas por checksum para documentos nacionales, numeros fiscales e IBAN, ya que los identificadores estructurados suelen puntuar bajo (0.1-0.3) y requieren validacion adicional.
+- Anonimizacion de corpus para entrenamiento o publicacion: util para preparar datasets en polaco e ingles eliminando entidades personales antes de compartirlos o usarlos en investigacion.
+- Filtrado en el borde para asistentes de escritura: el modelo puede senalar PII mientras el usuario redacta, con latencia propia de un modelo pequeno cuantizado en CPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta una evaluacion cualitativa sobre siete documentos sinteticos en polaco e ingles, con salida declarada identica bit a bit al modelo de vocabulario completo, y una medida de cobertura del vocabulario podado: 0,05 % de palabras polacas y 0,08 % de palabras inglesas segmentadas de forma distinta (aproximadamente un token extra cada una, +0,02-0,04 % de tokens en total) sobre los textos de calibracion, sin palabras convertidas en `[UNK]` salvo seis ocurrencias CJK.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card reporta una evaluacion propia de fidelidad frente a fp32:
+
+| Metrica | Resultado |
+|---|---|
+| Chunks de texto evaluados frente a fp32 | 634 |
+| Documentos sinteticos evaluados frente a etiquetas gold | 7 |
+| Cobertura de vocabulario en texto no visto (polaco) | 0,05 % de palabras segmentadas de forma distinta |
+| Cobertura de vocabulario en texto no visto (ingles) | 0,08 % de palabras segmentadas de forma distinta |
+| Incremento de tokens por resegmentacion | +0,02-0,04 % en total |
+| Recall a umbral 0.10 frente a fp32 a 0.15 | 99,1 % de las entidades marcadas |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el grafo ocupa 220 MB en disco y esta pensado para ejecucion en CPU, por lo que la memoria necesaria en inferencia es del orden de unos cientos de MB.
-- GPU recomendadas: no se documentan; el modelo esta disenado para CPU y Android.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de memoria libre, aunque no es el escenario objetivo.
-- Opciones de despliegue: onnxruntime (Python, con `pip install "gliner[onnx]"` y ONNX Runtime >= 1.31), onnxruntime-android 1.31.1 o superior con execution provider de CPU por defecto. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: no disponibles.
-- Requisitos de runtime: versiones antiguas de ONNX Runtime pueden carecer de los kernels `MatMulNBits` de 8 bits o `GatherBlockQuantized` de 4 bits.
+- VRAM estimada: no aplica para el caso principal de uso en CPU; el archivo ONNX ocupa 220 MB y el modelo completo en memoria es del orden de cientos de MB.
+- GPU recomendadas: no especificadas; el modelo esta disenado para CPU. Cualquier GPU con soporte de ONNX Runtime puede acelerar la inferencia, pero no se proporcionan datos de rendimiento.
+- Dispositivos de consumo: viable en Android con `onnxruntime-android` 1.31.1 o superior; requiere que el runtime incluya los kernels de 8 bits `MatMulNBits` y de 4 bits `GatherBlockQuantized`.
+- Opciones de despliegue: ONNX Runtime (Python con `gliner[onnx]` o Android); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| greg-gajda/gliner_multi_pii-v1-onnx-q8-emb4-pl-en | no disponible (220 MB en disco) | 384 palabras | pl, en | Apache 2.0 | ONNX cuantizado | Version podada y cuantizada del base; on-device |
-| urchade/gliner_multi_pii-v1 | no disponible | 384 palabras | multilingue | no disponible en la informacion | safetensors/PyTorch (no confirmado) | Modelo base, vocabulario completo de 250.105 tokens |
-| greg-gajda/gliner_multi_pii-v1-onnx-q8-emb4 | no disponible (293 MB en disco) | 384 palabras | multilingue | Apache 2.0 | ONNX cuantizado | Misma receta de cuantizacion sin poda de vocabulario |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| greg-gajda/gliner_multi_pii-v1-onnx-q8-emb4-pl-en | no disponible | 384 palabras efectivas | pl, en (otras latinas degradadas) | Apache 2.0 | ONNX int8/4 bits |
+| urchade/gliner_multi_pii-v1 (modelo base) | no disponible | 384 palabras efectivas | multilingue | no disponible en la informacion | safetensors / PyTorch |
+| greg-gajda/gliner_multi_pii-v1-onnx-q8-emb4 (version previa) | no disponible | 384 palabras efectivas | multilingue (vocabulario completo) | Apache 2.0 | ONNX int8/4 bits |
 
-No se dispone de datos de benchmarks para establecer una comparacion cuantitativa de rendimiento entre estas variantes.
+La comparativa con otros modelos NER de la misma categoria (por ejemplo, alternativas basadas en GLiNER o en modelos token-classification multilingues) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha comprobado sobre siete documentos sinteticos en polaco e ingles; el autor recomienda medir el recall sobre datos propios antes de usarlo para redaccion.
-- Los identificadores estructurados (numeros de documento y de expediente) suelen puntuar entre 0,1 y 0,3; con umbrales altos se pierden, por lo que conviene bajarlos a 0,10-0,15 y complementar con regex validados por checksum para identificadores nacionales, fiscales e IBAN.
-- Solo se puntuan las primeras 384 palabras de la entrada (la puntuacion cuenta como palabra); el texto mas largo se trunca sin error. Hay que trocear documentos largos respetando tambien el limite de 512 tokens del backbone menos los 29 tokens del prompt de etiquetas.
-- El tokenizador de este repositorio tiene ids distintos a los del modelo base; es obligatorio usar el tokenizer incluido y no el original.
-- En lenguas latinas distintas del polaco y el ingles la tokenizacion se degrada gradualmente; los caracteres CJK no vistos en el corpus de poda se convierten en `[UNK]`.
-- Riesgo de alucinacion y falsos positivos inherente a un modelo NER zero-shot; las puntuaciones no deben interpretarse como probabilidades calibradas.
-- No se documentan sesgos especificos, pero al derivar de mDeBERTa-v3 y de un corpus ParaCrawl puede heredar sesgos de ese material.
-- Licencia Apache 2.0, que permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia; no se especifican restricciones adicionales.
-- Para produccion, el preprocesado y postprocesado (division en palabras, tokenizacion SentencePiece, decodificacion de spans) debe replicar exactamente el codigo Python de GLiNER, o los resultados diferiran.
+- Ventana efectiva de 384 palabras: la entrada mas larga se trunca sin error, por lo que los documentos deben dividirse en fragmentos que respeten tanto el limite de palabras como el de 512 tokens del backbone.
+- Identificadores estructurados con puntuaciones bajas: numeros de documento y de expediente suelen puntuar entre 0.1 y 0.3, por lo que la model card recomienda combinarlos con regex validadas por checksum en lugar de confiar solo en el modelo.
+- Evaluacion limitada: la precision se midio frente a fp32 en 634 chunks, pero frente a etiquetas gold solo en siete documentos sinteticos; el autor recomienda medir el recall sobre datos propios antes de usar el modelo para redaccion.
+- Degradacion multilingue: el vocabulario podado mantiene el polaco y el ingles; otras lenguas latinas se segmentan en mas tokens y degradan gradualmente, y los caracteres CJK no vistos en calibracion se convierten en `[UNK]`.
+- Tokenizer propio obligatorio: los ids de token difieren de los del modelo base, por lo que debe usarse el tokenizer de este repositorio.
+- Dependencia de version de runtime: se requiere ONNX Runtime 1.31 o superior; versiones anteriores pueden carecer de los kernels de cuantizacion necesarios.
+- Riesgo de alucinacion y sesgos: no se documentan sesgos especificos ni tasas de alucinacion en la informacion disponible; como todo modelo NER, puede producir falsos positivos y falsos negativos en entidades ambiguas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset de calibracion si se redistribuye.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/greg-gajda/gliner_multi_pii-v1-onnx-q8-emb4-pl-en
-- Variante sin poda de vocabulario: https://huggingface.co/greg-gajda/gliner_multi_pii-v1-onnx-q8-emb4
+- Version previa (todo int8): https://huggingface.co/greg-gajda/gliner_multi_pii-v1-onnx-q8-emb4
 - Modelo base: https://huggingface.co/urchade/gliner_multi_pii-v1
-- Dataset de calibracion citado: https://huggingface.co/datasets/eaddario/imatrix-calibration
-- Paper de GLiNER: https://arxiv.org/abs/2311.08526
+- Dataset de calibracion: https://huggingface.co/datasets/eaddario/imatrix-calibration
+- Paper de GLiNER (arXiv:2311.08526): https://arxiv.org/abs/2311.08526

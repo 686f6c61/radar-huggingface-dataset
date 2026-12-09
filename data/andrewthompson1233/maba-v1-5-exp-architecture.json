@@ -71,31 +71,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "知乎",
-      "url": "https://www.zhihu.com/tardis/jm/art/2045110357153275908",
-      "snippet": ""
-    },
-    {
-      "title": "execl能否平滑滚动，一次滚动一定的像素，而不是一行或多行滚动？",
-      "url": "https://www.zhihu.com/question/291142082",
-      "snippet": "提供了关于如何解决Excel表格滚动条平滑滚动问题的详细解答。"
-    },
-    {
-      "title": "Disposal of libre2 sensor | Diabetes UK Forum",
-      "url": "https://forum.diabetes.org.uk/boards/threads/disposal-of-libre2-sensor.110987/",
-      "snippet": "Feb 29, 2024 · Hi have just started on libre2, where do people dispose of used sensors when they remove them from their arm, many …"
-    },
-    {
-      "title": "Libre Sensor Read Errors | Diabetes UK Forum",
-      "url": "https://forum.diabetes.org.uk/boards/threads/libre-sensor-read-errors.59117/",
-      "snippet": "May 2, 2016 · Hello, hello and hello again all you Libre aficionados out there in Forumland. I have 3 days left on a sensor. The reader …"
-    },
-    {
-      "title": "有哪位大佬说一下libreoffice和WPS office优劣势对比？ - 知乎",
-      "url": "https://www.zhihu.com/question/615622275",
-      "snippet": "很多人对Libreoffice（LO）可能觉得不屑一顾。但是，在我眼里，它比WPS还强，当然总体比OFFICE弱。 Office的王者地位毋庸置 …"
-    }
-  ]
+  "sources": []
 }

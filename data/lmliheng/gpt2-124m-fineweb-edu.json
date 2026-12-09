@@ -5,7 +5,7 @@
   "author": "lmliheng",
   "url": "https://huggingface.co/lmliheng/gpt2-124m-fineweb-edu",
   "created_at": "2026-12-08T15:21:42.000Z",
-  "updated_at": "2026-12-08T15:23:35.000Z",
+  "updated_at": "2026-12-09T02:57:43.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "lmliheng/gpt2-124M-base",
+  "renamed_at": "2026-12-09T08:55:49.284Z",
   "benchmarks": [],
   "sources": []
 }

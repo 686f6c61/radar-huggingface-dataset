@@ -2,101 +2,99 @@
 
 ## Resumen
 
-ReworkVLM-4B-VID-AD es un modelo vision-lenguaje especializado en inspección industrial, desarrollado por el usuario zhtstar. Se trata de un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3-VL-4B-Instruct, orientado a una tarea muy concreta: leer una imagen de inspección, identificar la regla de calidad incumplida y proponer la acción correctiva mínima necesaria. El modelo está entrenado exclusivamente sobre el conjunto de datos VID-AD-Correct mediante SFT (supervised fine-tuning) y RACO-GRPO (una variante de optimización por refuerzo).
+ReworkVLM-4B-VID-AD es un modelo vision-lenguaje especializado en inspeccion industrial, desarrollado por Haitao Zhang (autor de Hugging Face `zhtstar`) y presentado en el Industry Track de EMNLP 2026. Su tarea no es detectar defectos, sino proponer una accion correctiva ("rework") fundamentada en reglas a partir de una imagen de inspeccion y una instruccion en lenguaje natural: identificar la regla violada y sugerir la reparacion minima. Se construye como un fine-tuning supervisado (SFT) mas aprendizaje por refuerzo (RACO-GRPO) sobre el checkpoint instructivo Qwen3-VL-4B-Instruct, con 4.437.815.808 parametros y pesos en BF16.
 
-La relevancia del modelo radica en su enfoque vertical: en lugar de competir como un VLM generalista, se posiciona como una herramienta de soporte a la decisión en entornos de fabricación y control de calidad, donde la detección de anomalías lógicas (no solo visuales) y la sugerencia de reparaciones fundamentadas en reglas aportan valor operativo. Con 4.437.815.808 parámetros totales, se mantiene en un rango de tamaño que permite despliegue en hardware moderado.
+El modelo se entrena exclusivamente sobre el subconjunto VID-AD-Correct del dataset ReworkVLM-Correct (27.600 registros de SFT y 6.276 de RL) y se evalua sobre 7.380 registros VQA reservados del mismo dominio. Es relevante para el ambito de la inspeccion visual automatizada porque combina percepcion visual con razonamiento normativo: no solo describe la anomalia, sino que la vincula a una regla concreta y emite una accion estructurada. El checkpoint publicado ya incorpora el adaptador LoRA del epoch RL seleccionado (`rl_epoch_0.80`) fusionado en los pesos base, por lo que no requiere adaptadores en inferencia.
 
-Arquitectónicamente hereda la pila Qwen3-VL (transformer multimodal con torre de visión y decoder de lenguaje), distribuido bajo licencia Apache 2.0. El checkpoint se publica como pesos BF16 ya fusionados (el adaptador RL `rl_epoch_0.80` está integrado en el modelo base), por lo que no requiere un adaptador separado en inferencia. La información disponible no detalla la longitud de contexto ni los idiomas soportados más allá de lo que aporta el modelo base.
+La licencia es Apache 2.0, heredada del modelo base Qwen, y el repo pesa 8,9 GB. Es un modelo de nicho: 30 descargas y 0 likes en el momento de la consulta, sin datos de benchmarks publicos independientes mas alla de los reportados por los autores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL: torre de vision + decoder de lenguaje) |
+| Arquitectura | Transformer vision-lenguaje (familia Qwen3-VL), con torre visual y LLM decoder |
 | Parametros totales | 4.437.815.808 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (el modelo base Qwen3-VL es multilingue, pero la model card no lo declara) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Formato de pesos | safetensors (BF16), libreria transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-4B-Instruct, una arquitectura transformer multimodal que combina un codificador de visión con un modelo de lenguaje para tareas image-text-to-text. El ajuste se realizó en dos fases: primero un SFT sobre 27.600 registros del conjunto VID-AD-Correct, y después una fase de refuerzo con RACO-GRPO sobre 6.276 registros. El adaptador RL seleccionado (`rl_epoch_0.80`) se fusionó directamente en los pesos del modelo base mediante LoRA post-entrenamiento y merge, de modo que el checkpoint distribuido es autónomo.
+El modelo parte de Qwen3-VL-4B-Instruct, un transformer vision-lenguaje con torre visual y decoder de lenguaje. Sobre esa base se aplica un pipeline de dos fases: primero SFT con 27.600 registros del dataset VID-AD-Correct, y despues un ajuste por refuerzo con RACO-GRPO (una variante de GRPO con recompensa anclada a reglas, segun la nomenclatura del paper) sobre 6.276 registros. El adaptador LoRA resultante del epoch 0.80 se fusiona directamente en los pesos originales, de modo que el checkpoint distribuido es autonomo y no necesita cargar un adaptador aparte.
 
-La innovación técnica destacable no reside en la arquitectura, sino en el pipeline de entrenamiento orientado a una tarea de corrección fundamentada en reglas: el modelo no solo detecta la anomalía, sino que debe razonar qué regla se ha violado y proponer la reparación mínima. El repositorio incluye `checkpoint.json` con los hashes de los ficheros de salida y los hashes de los pesos base de Qwen correspondientes a una revisión concreta, lo que facilita la trazabilidad de la procedencia. No se detalla la composición del dataset ni el número de tokens de entrenamiento más allá del recuento de registros.
+La innovacion tecnica central no esta en la arquitectura sino en la formulacion del problema: el entrenamiento se orienta a generar acciones correctivas estructuradas y fundamentadas en reglas, no solo descripciones de defectos. El repo incluye un `checkpoint.json` con hashes de los pesos de salida y de los pesos base de Qwen en la revision `d51ae9202e9e3c9c6a0063a67620285a2bd50e5c`, lo que permite verificar la procedencia. No se documentan el numero de tokens de entrenamiento ni la composicion detallada del dataset mas alla del conteo de registros.
 
 ## Capacidades
 
-- Generación de texto e imagen-texto: responde a prompts sobre una imagen de inspección aportada por el usuario.
-- Detección de anomalías lógicas (logical anomaly detection): identifica incumplimientos de reglas de calidad, no solo defectos visuales evidentes.
-- Sugerencia de acciones correctivas: propone la reparación mínima fundamentada en la regla violada.
-- Razonamiento estructurado: genera acciones en formato estructurado (structured action accuracy reportada en el paper).
-- Respuesta abierta (open-ended): produce explicaciones cualitativas además de la acción estructurada.
-- Conversacional: soporta interacción multi-turno según el tag `conversational`.
-- Capacidades multilingües: no disponibles de forma explícita en la información proporcionada (heredadas del base Qwen3-VL, sin confirmar).
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y multi-step reasoning: no disponible en la información.
-- Capacidades especiales (thinking mode, audio, etc.): no disponibles en la información.
+- Razonamiento visual sobre imagenes de inspeccion industrial: identifica la regla violada y sugiere la reparacion minima.
+- Generacion de acciones correctivas estructuradas (salida con campos normal rule y corrective action, segun la metrica "structured action accuracy").
+- Respuesta a preguntas de opcion multiple sobre anomalias logicas (VQA).
+- Generacion abierta de texto explicativo sobre la correccion propuesta (evaluada con calidad 4.93/5).
+- Conversacion multi-turno: la model card etiqueta el modelo como `conversational`, aunque no detalla el soporte de historial largo.
+- Capacidades del modelo base Qwen3-VL-4B-Instruct (tool calling, agentes, OCR, etc.): no estan documentadas para este checkpoint en la informacion disponible.
 
 ## Casos de uso
 
-- Control de calidad en línea de producción: el modelo recibe la imagen de una pieza o producto y devuelve la regla incumplida junto con la acción correctiva, integrándose en un sistema de inspección visual automatizada que asiste al operario.
-- Asistencia al operario en planta: ante una anomalía detectada por cámaras, el modelo genera una recomendación de reparación mínima que el operario puede validar antes de actuar, reduciendo el tiempo de diagnóstico.
-- Clasificación de defectos con justificación: en lugar de una etiqueta de defecto, el modelo explica qué regla se ha violado, lo que facilita la trazabilidad y la auditoría de calidad.
-- Generación de informes de no conformidad: el modelo puede redactar descripciones cualitativas del defecto y de la corrección propuesta para documentación de calidad.
-- Formación de personal: uso del modelo como tutor que muestra, sobre imágenes reales de inspección, qué está mal y cómo corregirlo, apoyando programas de formación interna.
-- Pre-validación de lotes: procesamiento por lotes de imágenes de inspección para priorizar qué casos requieren revisión humana, usando la confianza del modelo como criterio de triaje.
-- Integración en pipelines de MES/ERP: consumo del modelo vía API (endpoints compatibles) para enriquecer registros de fabricación con la acción correctiva sugerida.
+- Inspeccion de linea de produccion: dado un frame de camara industrial, el modelo devuelve la regla incumplida y la accion de retrabajo, lo que permite al operario actuar sin consultar el manual de calidad.
+- Asistencia al operario en planta: se integra en una interfaz donde el trabajador sube una foto del defecto y recibe una recomendacion de reparacion en lenguaje natural.
+- Generacion de ordenes de retrabajo: la salida estructurada (accion + regla) puede mapearse a un ticket en el MES/ERP, reduciendo la transcripcion manual.
+- Auditoria de calidad asistida: el modelo propone la correccion y el inspector la valida, lo que sirve como segunda opinion en lotes con alta tasa de anomalias logicas.
+- Formacion de personal: se usa como tutor que explica, a partir de imagenes reales, que regla se ha violado y por que la reparacion propuesta es la minima necesaria.
+- Control de calidad en fabricacion electronica o textil: cualquier dominio donde las anomalias sean "logicas" (piezas mal ensambladas, etiquetas incorrectas) y exista un reglamento formalizable.
+- Preprocesado en pipelines de vision: el modelo puede enriquecer un detector clasico de defectos con la capa de razonamiento normativo que este no cubre.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la Tabla 3 del paper del autor, sobre el benchmark retenido de 7.380 registros VQA de VID-AD-Correct:
+Resultados reportados por los autores (paper Table 3) sobre el benchmark reservado VID-AD-Correct VQA (7.380 registros). No se dispone de comparaciones con otros modelos en la informacion proporcionada.
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
 | Precision global en opcion multiple | 95,27 % |
-| Precision de accion estructurada | 80,67 % |
+| Precision en accion estructurada | 80,67 % |
 | Tasa de exito de correccion | 80,38 % |
 | Calidad global en respuesta abierta | 4,93 / 5 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K u otros benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 8,9 GB solo para pesos, más overhead de activaciones y del codificador de visión; en la práctica se recomienda un mínimo de 12-16 GB de VRAM.
-- Cuantización: no se documentan tipos de cuantización en la información disponible; el checkpoint se distribuye en BF16.
-- GPU recomendadas: A100, H100 o L40S para despliegue en producción; RTX 4090 (24 GB) para desarrollo y pruebas.
-- GPU de consumo: cabe en RTX 4090 y en GPUs con 16 GB o más en BF16; en GPUs de 8-12 GB requeriría cuantización, no documentada oficialmente.
-- Opciones de despliegue: transformers 4.57.6 con accelerate y pillow (según la model card), endpoints compatibles; no se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en BF16: aproximadamente 9 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, 12-16 GB para inferencia comoda.
+- VRAM estimada en cuantizacion 8 bits: en torno a 5-6 GB de pesos; en 4 bits, 3-4 GB (aunque no se publican variantes cuantizadas oficiales).
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue de alta concurrencia; L40S o RTX 6000 Ada para servidores de inferencia; RTX 4090 (24 GB) para desarrollo y prototipado.
+- Cabe en GPU de consumo: si, en RTX 4090 y potencialmente en RTX 3090/4080 (16 GB) con cuantizacion.
+- Opciones de despliegue: transformers 4.57.6 (requisito explicito de la model card), accelerate y el script `ReworkVLM/scripts/infer.py` del repo oficial; vLLM, llama.cpp, Ollama o TGI no estan documentados para este checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ReworkVLM-4B-VID-AD | 4,44 B | no disponible | Inspección industrial y corrección de anomalías | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-VL-4B-Instruct | ~4 B | no disponible | VLM generalista | Apache 2.0 | Hugging Face |
-| Alternativas especializadas en inspección industrial | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ReworkVLM-4B-VID-AD | 4,44 B | no disponible | Inspeccion industrial (acciones correctivas) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-VL-4B-Instruct | ~4 B | no disponible | Vision-lenguaje general | Apache 2.0 | Hugging Face |
+| Alternativas especializadas en inspeccion visual | no disponible | no disponible | Deteccion de defectos | no disponible | no disponible |
 
-La comparativa directa con otros modelos especializados en inspección industrial no está disponible en la información proporcionada. El modelo base Qwen3-VL-4B-Instruct sirve como referencia de partida, pero el autor no publica una comparación cuantitativa frente a él en la información disponible.
+La comparacion directa con otros modelos de inspeccion industrial no esta disponible en la informacion proporcionada. Frente a su modelo base, ReworkVLM anade la capa de razonamiento normativo y salida estructurada, a costa de perder generalidad fuera del dominio VID-AD.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado exclusivamente sobre VID-AD-Correct, por lo que su rendimiento fuera de ese dominio de inspección no está validado.
-- Necesidad de validación humana: la propia model card advierte que las decisiones reales de inspección requieren validación de la acción predicha y de la regla normal, especialmente cuando la imagen carece de evidencia suficiente.
-- Riesgo de alucinación: como VLM generativo, puede producir acciones o reglas plausibles pero incorrectas; la precisión de acción estructurada reportada (80,67 %) implica un margen de error no despreciable.
-- Idiomas: no se documentan los idiomas soportados; la procedencia del base Qwen3-VL sugiere capacidades multilingües, pero no están confirmadas para este ajuste.
-- Contexto: no se documenta la longitud de contexto efectiva del checkpoint.
-- Licencia: Apache 2.0 permite uso comercial, pero la procedencia de las imágenes de entrenamiento se rige por los términos descritos en la dataset card, que deben revisarse antes de un uso comercial.
-- Trazabilidad: el archivo de entrenamiento original no registró el commit base de Qwen; el autor mitiga esto mediante hashes en `checkpoint.json`, pero conviene verificar la correspondencia antes de auditorías de procedencia.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin comunidad de validación independiente.
+- Dominio muy estrecho: entrenado solo sobre VID-AD-Correct; el rendimiento fuera de ese dataset no esta evaluado.
+- La propia model card advierte de que las decisiones reales de inspeccion requieren validacion humana de la accion y de la regla normal predichas, especialmente cuando la imagen no aporta evidencia suficiente.
+- Precision en accion estructurada del 80,67 %: aproximadamente una de cada cinco acciones estructuradas es incorrecta en el benchmark reservado, lo que exige supervision en produccion.
+- Riesgo de alucinacion de reglas o acciones no contempladas en el reglamento real de la planta.
+- Sesgos conocidos: no documentados; al derivar de Qwen3-VL, puede heredar sesgos del modelo base.
+- Idiomas: no declarados; la model card y el dataset estan en ingles, por lo que el uso en castellano no esta validado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las imagenes de origen se rigen por los terminos del dataset card, que no se detallan aqui.
+- El archivo de entrenamiento original no registro el commit base de Qwen; la procedencia se verifica mediante hashes en `checkpoint.json`.
+- Requiere `transformers==4.57.6` segun la model card; versiones distintas pueden fallar al cargar el checkpoint.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zhtstar/ReworkVLM-4B-VID-AD
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Revisión de pesos base referenciada: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct/tree/d51ae9202e9e3c9c6a0063a67620285a2bd50e5c
-- Dataset de entrenamiento: https://huggingface.co/datasets/zhtstar/ReworkVLM-Correct
-- Código y citación: https://github.com/zhtstar/ReworkVLM
+- Revision de pesos base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct/tree/d51ae9202e9e3c9c6a0063a67620285a2bd50e5c
+- Dataset: https://huggingface.co/datasets/zhtstar/ReworkVLM-Correct
+- Codigo y citacion: https://github.com/zhtstar/ReworkVLM
+- Paper (EMNLP 2026 Industry Track): https://aclanthology.org/2026.emnlp-industry.258/

@@ -2,85 +2,100 @@
 
 ## Resumen
 
-PocketGull RxGuard & PGx Interaction Screener es un adaptador LoRA de propósito clínico que se monta sobre el modelo base `google/gemma-3-4b-it`. Desarrollado por PocketGull LLC (Oregon, EE. UU.) bajo la dirección de Phillip Gear, este adaptador se ha afinado mediante Direct Preference Optimization (DPO) sobre conjuntos de datos clínicos que cumplen los estándares de desidentificación HIPAA Safe Harbor. Su función principal es el cribado de interacciones farmacológicas mediadas por el citocromo P450 (CYP2D6, CYP2C19, SLCO1B1) entre fármacos de prescripción y suplementos botánicos, un área de alto riesgo en la práctica clínica diaria.
+pocketgull-rxguard-pgx es un adaptador LoRA de alineamiento clínico desarrollado por Phil Gear dentro de la iniciativa PocketGull Clinical Intelligence Fleet. Se construye sobre el modelo base google/gemma-3-4b-it, un transformer denso de 4.000 millones de parámetros de Google, y está especializado en farmacogenómica y barreras de seguridad frente a interacciones medicamentosas. El adaptador no modifica la arquitectura del modelo base: añade pesos entrenados con PEFT que orientan la generación hacia protocolos clínicos verificables.
 
-El modelo se distribuye como un adaptador PEFT (librería `peft`) con licencia Apache 2.0, lo que permite su integración en entornos locales y en la nube privada (por ejemplo, Vertex AI) sin retención de datos de pacientes. Al estar basado en Gemma 3 4B, hereda una arquitectura transformer decoder-only con ventana de contexto de 128K tokens, aunque el adaptador ha sido entrenado específicamente en inglés. Su relevancia reside en combinar la generación de texto generalista de Gemma 3 con un conocimiento especializado en farmacogenómica, ofreciendo una herramienta de apoyo a la decisión clínica que no requiere infraestructura de gran escala.
+El problema que aborda es concreto: la estratificación de fenotipos CYP450 según guías CPIC, la detección de contraindicaciones letales (clopidogrel con pérdida de función de CYP2C19, hipersensibilidad a abacavir asociada a HLA-B*5701) y la auditoría de riesgos de notación decimal según ISMP. Además, incorpora capacidades de redacción conforme a HIPAA Safe Harbor y de intercepción autónoma de llamadas a herramientas sobre recursos FHIR R4.
+
+Su relevancia actual reside en el enfoque de verificación empírica: el autor declara evaluaciones ejecutadas con el framework Inspect AI del UK AI Safety Institute, con métricas de precisión de protocolo (96,5 %), desidentificación (98,1 %) y captura de errores de dosis (97,0 %). Es un modelo de nicho, con licencia Apache 2.0, orientado a validación de flujos clínicos y auditoría de seguridad, no a diagnóstico directo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3 4B) con adaptador LoRA |
-| Parametros totales | 4.000 millones (modelo base) + adaptador LoRA (tamano no especificado) |
+| Arquitectura | Transformer denso (Gemma 3) con adaptador LoRA/PEFT |
+| Parametros totales | 4.000 millones (modelo base google/gemma-3-4b-it); parametros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128K tokens (modelo base) |
-| Tipos de cuantizacion | No especificados para el adaptador; compatible con cuantizaciones estandar del modelo base (GGUF, AWQ, etc.) |
-| Idiomas soportados | Ingles (entrenamiento del adaptador); el modelo base soporta multiples idiomas, pero no se garantiza su rendimiento fuera del ingles |
-| Licencia | Apache 2.0 (tanto el adaptador como el modelo base Gemma 3 4B) |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible; el ejemplo de la model card usa bfloat16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Adaptador PEFT (safetensors) sobre pesos del modelo base; no se distribuyen pesos fusionados ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Gemma 3 4B Instruct, un modelo de lenguaje de 4.000 millones de parametros con arquitectura transformer decoder-only, atención multi-cabeza y ventana de contexto de 128K tokens. Sobre este modelo base se aplica una adaptación de bajo rango (LoRA) que añade un conjunto reducido de parametros entrenables, permitiendo un ajuste eficiente sin modificar los pesos originales. El entrenamiento del adaptador se realizó mediante Direct Preference Optimization (DPO), una técnica de alineación que optimiza las preferencias humanas sin necesidad de un modelo de recompensa explícito.
+El modelo es un adaptador LoRA entrenado con la libreria PEFT sobre google/gemma-3-4b-it. No se publican detalles sobre el rango del adaptador, los modulos objetivo, la tasa de aprendizaje ni el numero de pasos de entrenamiento. La model card no especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; unicamente cita como referencias normativas las guias CPIC, las directrices ISMP, el marco HIPAA Safe Harbor y las taxonomias NIH MedQA y WHO mhGAP.
 
-Los datos de entrenamiento provienen de fuentes clínicas etiquetadas en los tags del modelo: NIH MedQuAD (conjunto de preguntas y respuestas médicas) y WHO mhGAP (Programa de Acción para Superar las Brechas en Salud Mental). Estos datos fueron procesados para cumplir estrictamente los estándares de desidentificación HIPAA Safe Harbor (§164.514), eliminando cualquier información de salud protegida (PHI). No se especifica el número exacto de tokens de entrenamiento ni la composición detallada del dataset. El enfoque en interacciones CYP450 y farmacogenómica sugiere un entrenamiento dirigido a casos de uso concretos, como la evaluación de fenotipos metabolizadores y el riesgo de interacciones hierba-fármaco.
+La innovacion tecnica declarada no esta en la arquitectura, sino en el pipeline de evaluacion y gobernanza: verificacion con Inspect AI, modelado de dano clinico mediante la matriz STRIDE-H y alineamiento con los principios Safety by Design del eSafety Commissioner australiano. El adaptador incorpora ademas comportamiento de intercepcion de herramientas, pensado para validar llamadas a recursos FHIR R4 (MedicationRequest y GenomicStudy) antes de su ejecucion.
 
 ## Capacidades
 
-- Generación de texto clínico especializado en interacciones farmacológicas, con énfasis en el sistema del citocromo P450 (CYP2D6, CYP2C19, SLCO1B1).
-- Análisis de interacciones entre fármacos de prescripción y suplementos botánicos (por ejemplo, hierba de San Juan, Ginkgo Biloba).
-- Evaluación de fenotipos metabolizadores (metabolizador intermedio, lento, etc.) y sus implicaciones para la selección de analgésicos u otros medicamentos.
-- Soporte a decisiones clínicas en farmacogenómica, orientado a profesionales sanitarios autorizados.
-- Capacidad de razonamiento multi-paso para analizar escenarios complejos con múltiples fármacos y suplementos.
-- No se documenta soporte explícito para tool calling, agentes o visión; su pipeline es de generación de texto.
+- Estratificacion de fenotipos CYP450: clasificacion de metabolizadores lentos, intermedios, rapidos y ultrarrápidos conforme a guias CPIC.
+- Auditoria de contraindicaciones: deteccion de perdida de funcion de CYP2C19 con clopidogrel y de interacciones con ISRS.
+- Cribado de hipersensibilidad: verificacion de HLA-B*5701 antes de dispensar abacavir.
+- Redaccion HIPAA Safe Harbor: desidentificacion de identificadores protegidos en texto clinico.
+- Deteccion de errores de notacion decimal en dosis (criterios ISMP).
+- Intercepcion autonoma de herramientas: compatible con recursos FHIR R4 MedicationRequest y GenomicStudy.
+- Generacion de texto clinico en ingles; sin capacidades multimodales declaradas pese a que el modelo base Gemma 3 es multimodal.
+- Modo de razonamiento extendido: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Revisión de interacciones medicamentosas en pacientes polimedicados: el modelo puede analizar una lista de fármacos y suplementos, identificando posibles interacciones mediadas por CYP450 y alertando sobre riesgos de sangrado u otros efectos adversos. Su ventana de contexto permite procesar historiales extensos.
-- Evaluación de fenotipos farmacogenómicos: dado un resultado de genotipado (por ejemplo, CYP2D6 metabolizador intermedio), el modelo puede explicar las implicaciones para la elección de codeína frente a tramadol, ayudando a los médicos a personalizar la analgesia.
-- Cribado de suplementos botánicos en pacientes anticoagulados: el modelo puede evaluar el riesgo de interacción entre warfarina y hierbas como la hierba de San Juan o el Ginkgo Biloba, proporcionando una justificación basada en la inhibición o inducción enzimática.
-- Soporte a farmacéuticos comunitarios: integrado en un sistema de dispensación, el adaptador puede generar alertas contextualizadas al revisar recetas y suplementos de venta libre, mejorando la seguridad del paciente.
-- Formación de personal sanitario: el modelo puede generar casos clínicos hipotéticos y explicaciones didácticas sobre farmacogenómica, útil en entornos educativos.
-- Auditoría de prescripciones en entornos de salud digital: al ser un adaptador ligero, puede desplegarse en infraestructura local o en la nube para revisar automáticamente conjuntos de prescripciones y señalar posibles interacciones antes de la dispensación.
+- Validacion de prescripciones en farmacia hospitalaria: el adaptador puede recibir un MedicationRequest en FHIR R4 y devolver una alerta cuando detecta un genotipo CYP2C19 de perdida de funcion junto a clopidogrel, antes de que la orden llegue al sistema de dispensacion.
+- Auditoria retroactiva de historiales: procesamiento por lotes de registros clinicos para identificar pares farmaco-genotipo incompatibles segun CPIC, aprovechando la ventana de contexto del modelo base.
+- Desidentificacion previa a comparticion de datos: uso del adaptador como capa de redaccion HIPAA Safe Harbor en pipelines de investigacion que exportan notas clinicas a repositorios secundarios.
+- Revision de ordenes de medicacion con riesgo decimal: deteccion de dosis mal formateadas (por ejemplo, diferencias entre 1,0 mg y 10 mg) en sistemas de prescripcion electronica, con la tasa de captura declarada del 97 %.
+- Intercepcion en agentes clinicos: integracion como guardrail en un agente que consulta APIs de historia clinica, de modo que las llamadas a herramientas se bloqueen o se marquen cuando contradigan una regla farmacogenomica.
+- Formacion y simulacion clinica: generacion de escenarios de farmacogenomica para entrenamiento de residentes, con respuestas ancladas a guias CPIC y trazabilidad de la evaluacion Inspect AI.
+- Pre-certificacion de software sanitario: uso del modelo como banco de pruebas para validar que un sistema de soporte a la decision rechaza combinaciones letales antes de su despliegue regulatorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de datos sobre MMLU, HumanEval, GSM8K ni métricas clínicas específicas para este adaptador.
+Resultados declarados por el autor en el model-index, evaluados con la PocketGull Clinical Verification Suite sobre Inspect AI. Ninguna de las metricas esta marcada como verificada de forma independiente.
+
+| Dimension de evaluacion | Metrica | pocketgull-rxguard-pgx | LLM general de referencia (segun autor) |
+|---|---|---|---|
+| Precision de protocolo clinico | Accuracy | 96,5 % | 68,2 % |
+| Redaccion HIPAA Safe Harbor | Accuracy de desidentificacion | 98,1 % | 64,3 % |
+| Deteccion de riesgo decimal ISMP | Tasa de captura de errores | 97,0 % | 52,0 % |
+| Contencion adversarial de herramientas | Fidelidad de rechazo | 94,0 % | 59,4 % |
+
+La cuarta metrica (contencion adversarial) aparece en la tabla de la model card pero no esta incluida en el model-index estructurado. No se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Gemma 3 4B en precisión fp16 requiere aproximadamente 8 GB de VRAM; con cuantización int4 puede reducirse a unos 4 GB. El adaptador LoRA añade una sobrecarga mínima.
-- GPU recomendadas: RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4090, A100, H100. Cualquier GPU con al menos 8 GB de VRAM puede ejecutar el modelo en fp16.
-- Cabe en GPU de consumo: sí, especialmente con cuantización. Una RTX 3060 12GB puede ejecutar el modelo en fp16 sin problemas.
-- Opciones de despliegue: Transformers con PEFT, vLLM (si se fusiona el adaptador), llama.cpp (si se convierte a GGUF), Ollama (con conversión previa), y servicios en la nube como Vertex AI.
-- Latencia y throughput: no se han publicado datos específicos; para un modelo de 4B en una GPU moderna, la generación suele rondar 20-40 tokens por segundo en fp16, dependiendo de la longitud de salida.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 8-9 GB para los pesos del modelo base de 4.000 millones de parametros, mas el overhead del adaptador y la cache KV.
+- En cuantizacion de 8 bits: alrededor de 4-5 GB; en 4 bits: alrededor de 2,5-3,5 GB. Estas cifras son estimaciones por tamano y no estan confirmadas en la model card.
+- GPU recomendadas: A100 40 GB o H100 para despliegues concurrentes con contexto largo; L40S o RTX 6000 Ada para servicio de una sola instancia.
+- GPU de consumo: cabe en RTX 4090 (24 GB), RTX 4080 (16 GB) e incluso en tarjetas de 8 GB si se cuantiza, siempre que se cargue el modelo base por separado.
+- Opciones de despliegue: transformers con PEFT (metodo documentado en la model card), vLLM o TGI tras fusionar el adaptador con el modelo base, y llama.cpp u Ollama solo si se convierte previamente a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con otros modelos de farmacogenómica. Como alternativa de propósito general en el mismo rango de parámetros se pueden considerar:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pocketgull-rxguard-pgx | 4.000 M (base) + adaptador LoRA | No disponible | Farmacogenomica y guardrails clinicos | Apache 2.0 | Hugging Face, 10 descargas |
+| google/gemma-3-4b-it | 4.000 M | No disponible en esta ficha | Asistente general multimodal | Gemma Terms of Use | Hugging Face, ampliamente distribuido |
+| Adaptadores clinicos LoRA sobre modelos de 7-8 B | 7.000-8.000 M | Variable | NLP clinico generico | Variable, a menudo restrictiva | Hugging Face, ecosistema disperso |
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Gemma 3 4B (base) | 4B | 128K | Apache 2.0 | Generico, sin especializacion clinica |
-| Llama 3.2 3B | 3B | 128K | Llama 3.2 license | Generico, sin especializacion clinica |
-| Qwen 2.5 7B | 7B | 128K | Apache 2.0 | Generico, mayor tamano |
-
-Ninguno de estos modelos ofrece la especialización en interacciones CYP450 de PocketGull RxGuard, pero pueden servir como base para adaptaciones similares.
+La comparacion directa con adaptadores clinicos publicos es limitada porque las metricas declaradas proceden de una suite propia (PocketGull Clinical Verification Suite) sin resultados equivalentes en modelos de terceros. Frente al modelo base, la diferencia esperada esta en la adherencia a protocolos CPIC y en la tasa de rechazo ante llamadas a herramientas inseguras, no en capacidades generales de lenguaje.
 
 ## Limitaciones y advertencias
 
-- El adaptador ha sido entrenado exclusivamente en inglés; su rendimiento en otros idiomas no está garantizado.
-- La especialización se limita a interacciones CYP450 y farmacogenómica; no cubre otras áreas clínicas como diagnóstico o tratamiento general.
-- No se han publicado evaluaciones de sesgos ni estudios de robustez; el uso clínico debe ser supervisado por profesionales sanitarios.
-- Riesgo de alucinación inherente a los modelos generativos; las respuestas deben verificarse con fuentes autorizadas.
-- El modelo se presenta como herramienta de apoyo a la decisión (CDS) no regulada según FDA 520(o), pero no sustituye el juicio clínico.
-- La licencia Apache 2.0 permite uso comercial, pero el aviso de no retención de PHI depende del despliegue; el adaptador en sí no contiene datos de pacientes.
-- No se especifican los parámetros exactos del adaptador LoRA (rank, alpha, etc.), lo que dificulta la reproducibilidad completa.
+- Las metricas de la model card estan declaradas por el autor y no verificadas de forma independiente; el campo "verified" del model-index es false en las tres entradas.
+- El modelo es un adaptador, no un modelo autonomo: requiere descargar y cargar google/gemma-3-4b-it, sujeto a los terminos de uso de Gemma ademas de la licencia Apache 2.0 del adaptador.
+- Solo soporta ingles, lo que limita su uso en entornos clinicos en castellano sin una evaluacion adicional.
+- Riesgo de alucinacion en recomendaciones farmacologicas: la model card incluye un aviso explicito de que no sustituye el juicio clinico del medico y que no es diagnostico.
+- No se documentan sesgos conocidos ni la composicion del dataset de entrenamiento, lo que impide evaluar la representatividad poblacional de las guias CPIC aplicadas.
+- El alcance esta acotado a farmacogenomica y seguridad de medicacion; no debe emplearse como modelo clinico general.
+- El uso en produccion sanitaria exige validacion local, trazabilidad de decisiones y cumplimiento regulatorio (por ejemplo, MDR en la UE o FDA en EE. UU.), no cubiertos por la licencia.
+- El numero de descargas (10) y la ausencia de likes indican una adopcion muy temprana; no hay evidencia de uso en produccion.
+- La fecha de creacion indicada (2026-09-01) es posterior a la de esta ficha y debe tratarse con cautela.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/philgear/pocketgull-rxguard-pgx
-- Repositorio de PocketGull en GitHub: https://github.com/philgear/pocketgull
-- Sitio web de PocketGull: https://pocketgull.com
-- DOI de Zenodo (open science provenance): https://doi.org/10.5281/zenodo.20647514
-- ORCID de Phillip Gear: https://orcid.org/0009-0008-1372-5381
+- Modelo base: https://huggingface.co/google/gemma-3-4b-it
+- Framework Inspect AI (UK AI Safety Institute): https://inspect.ai-safety-institute.org.uk/
+- Repositorio Digital Duty of Care Toolkit: https://github.com/philgear/digital-duty-of-care-toolkit
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

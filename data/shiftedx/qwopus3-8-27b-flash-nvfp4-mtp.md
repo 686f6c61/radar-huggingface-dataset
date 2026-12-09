@@ -2,91 +2,100 @@
 
 ## Resumen
 
-Qwopus3.8-27B-Flash NVFP4 + MTP es una cuantización en formato NVFP4 del modelo multimodal Jackrong/Qwopus3.8-27B-Flash, empaquetada por Shiftedx para ejecutarse en una única GPU NVIDIA RTX 5090 de 32 GB mediante SGLang. Esta versión elimina deliberadamente los 333 tensores de visión del modelo original para reservar memoria VRAM al modelo de lenguaje de 27B, a su capa nativa de predicción multi-token (MTP) y a la caché KV. El resultado es un artefacto exclusivamente de texto, pero con soporte de decodificación especulativa EAGLE/NEXTN gracias a la conservación bit a bit de los tensores MTP originales.
+Qwopus3.8-27B-Flash NVFP4 + MTP es una conversión cuantizada del modelo Qwopus3.8-27B-Flash, publicada por el usuario Shiftedx. Se trata de una adaptación de precisión reducida (NVFP4, es decir, FP4 con escalas de bloque) pensada para ejecutarse en una única GPU de consumo RTX 5090 con 32 GB de VRAM. El modelo base es un transformer de la familia Qwen3.8 (tag `qwen3_8`), con 14.732.516.864 parámetros reales según los pesos safetensors, y esta conversión omite la torre de visión para quedarse en modo solo texto.
 
-El modelo se basa en la arquitectura de la familia Qwen3.8, con una capa MTP nativa que permite generar varios tokens por paso de decodificación. La cuantización fue realizada con NVIDIA ModelOpt 0.46, usando NVFP4 para pesos y activaciones con un grupo de tamaño 16, y metadatos KV en FP8 E4M3. La calibración se hizo con el dataset CNN/DailyMail (512 muestras, longitud 512, batch 1). El checkpoint resultante tiene 14.732.516.864 parámetros según los metadatos de safetensors, aunque el nombre del modelo indica 27B, y ocupa 19,7 GB en disco. Su contexto lógico es de 131.072 tokens, con un pool físico de 129.241 tokens.
+La relevancia de esta ficha está en su perfil de despliegue: cuantización NVFP4 con ModelOpt 0.46, decodificación especulativa nativa MTP (multi-token prediction) y soporte para SGLang, lo que permite alcanzar velocidades de 138-160 tokens/s en streaming sobre hardware de consumo. El checkpoint conserva las 15 tensores MTP nativos del modelo original y declara `language_model_only=true`.
 
-Esta ficha está pensada para desarrolladores e investigadores que necesiten desplegar un modelo de lenguaje de gran tamaño en una GPU de consumo de 32 GB con alta velocidad de decodificación y soporte de contexto largo. La ausencia de visión es una limitación importante, pero el rendimiento medido en RTX 5090 es notable: hasta 138,7 tokens por segundo en streaming.
+El modelo está licenciado bajo Apache-2.0, soporta cinco idiomas (inglés, chino, español, ruso y japonés) y está orientado a generación de texto conversacional con soporte de tool calling y parser de razonamiento Qwen3. La calidad tras la cuantización no ha sido evaluada de forma amplia según la propia model card.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3.8 con capa MTP nativa |
-| Parametros totales | 14.732.516.864 (según metadatos de safetensors) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens (lógico); pool físico de 129.241 tokens |
-| Tipos de cuantizacion | NVFP4 (pesos y activaciones, group size 16); KV metadata FP8 E4M3 |
-| Idiomas soportados | inglés, chino, español, ruso, japonés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (2 shards, 19.671.389.312 bytes) |
+| Arquitectura | Transformer (familia Qwen3.8), con MTP nativo para decodificación especulativa |
+| Parametros totales | 14.732.516.864 (14,73 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens (perfil de 131K); también validado en perfil de 32K |
+| Tipos de cuantizacion | NVFP4 (FP4 con escalas de bloque, group size 16) en 400 módulos; KV cache en FP8 E4M3 |
+| Idiomas soportados | en, zh, es, ru, ja |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (2 shards, 19,67 GB de tensores) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una conversión cuantizada del modelo Jackrong/Qwopus3.8-27B-Flash, un modelo multimodal de la familia Qwen3.8. La arquitectura subyacente es un transformer con una capa de predicción multi-token (MTP) nativa, que se conserva bit a bit en esta versión para habilitar la decodificación especulativa EAGLE/NEXTN. La cuantización fue realizada con NVIDIA ModelOpt 0.46, aplicando NVFP4 a pesos y activaciones con un grupo de tamaño 16, y almacenando los metadatos de la caché KV en FP8 E4M3. La calibración se realizó sobre el dataset CNN/DailyMail con 512 muestras, una longitud de secuencia de 512 y batch size 1. El proceso eliminó 333 tensores de visión para reducir el uso de VRAM, dejando únicamente el modelo de lenguaje. No se proporcionan detalles sobre el entrenamiento original del modelo base (tokens, composición del dataset, RLHF o DPO) en la información disponible.
+El modelo base Qwopus3.8-27B-Flash es un transformer de la familia Qwen3.8. Esta versión concreta es una conversión de precisión: ModelOpt 0.46 cuantizó 400 módulos a NVFP4 con tamaño de grupo 16, usando 512 muestras de CNN/DailyMail de 512 tokens como calibración. El resultado son dos shards que suman 19,67 GB de tensores, incluyendo los 15 tensores MTP nativos del modelo original. La torre de visión fue eliminada, por lo que el checkpoint es solo texto.
+
+La innovación técnica principal es la combinación de cuantización NVFP4 con decodificación especulativa nativa MTP (3 pasos, top-k 1, 4 tokens de borrador) sobre SGLang. Esto permite que un modelo de ~14,7 mil millones de parámetros quepa en 32 GB de VRAM con residencia GPU de aproximadamente 27,6 GB y solo 4,9 GiB de RAM de host, sin offload de pesos. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre el proceso de RLHF/DPO aplicado.
 
 ## Capacidades
 
-- Generación de texto en cinco idiomas: inglés, chino, español, ruso y japonés.
-- Soporte de tool calling / function calling mediante el parser `qwen3_coder` en SGLang.
-- Soporte de razonamiento con el parser `qwen3` para salidas de tipo thinking.
-- Decodificación especulativa EAGLE/NEXTN usando la capa MTP nativa conservada, con hasta 4 tokens de borrador por paso.
-- Procesamiento de contexto largo de hasta 131.072 tokens, con un pool físico de 129.241 tokens.
-- No soporta entrada de imagen o vídeo: es un checkpoint exclusivamente de texto.
+- Generación de texto conversacional multi-turno en inglés, chino, español, ruso y japonés.
+- Razonamiento con parser de razonamiento Qwen3 (`--reasoning-parser qwen3`).
+- Tool calling / function calling mediante el parser `qwen3_coder`.
+- Decodificación especulativa nativa MTP para acelerar la inferencia.
+- Soporte de contexto largo de hasta 131.072 tokens.
+- Capacidad de visión: no disponible en esta conversión (torre de visión omitida).
+- Capacidad de audio: no disponible.
 
 ## Casos de uso
 
-- Servicio de chat multilingüe en local: el modelo puede gestionar conversaciones en español, inglés, chino, ruso y japonés con contexto largo, ideal para aplicaciones de atención al cliente en una RTX 5090.
-- Generación de código asistida por tool calling: gracias al parser `qwen3_coder`, se puede integrar en pipelines de desarrollo donde el modelo invoca funciones externas para ejecutar pruebas o consultar repositorios.
-- Análisis de documentos extensos: con una ventana de 131K tokens, permite resumir contratos, informes o artículos completos sin necesidad de fragmentar el texto.
-- Razonamiento con modo thinking: el soporte del parser `qwen3` permite activar cadenas de razonamiento explícitas para tareas de análisis complejo o planificación.
-- Despliegue de bajo coste en GPU de consumo: al caber en 32 GB VRAM, es una opción viable para laboratorios o equipos sin acceso a GPUs de datacenter.
-- Investigación en decodificación especulativa: la conservación de la capa MTP nativa permite experimentar con EAGLE/NEXTN y medir mejoras de latencia en un entorno controlado.
+- Asistente conversacional de contexto largo: con 131K tokens de ventana, el modelo puede mantener conversaciones multi-turno con documentos extensos adjuntos, adecuado para atención al cliente o análisis de contratos.
+- Generación de código en producción: el soporte de tool calling y el parser `qwen3_coder` permiten integrarlo en pipelines de CI/CD y agentes de código.
+- Despliegue en estación de trabajo con RTX 5090: al caber en 32 GB de VRAM con ~27,6 GB de residencia, es viable para prototipado e inferencia local sin clúster.
+- Procesamiento de documentos largos: la ventana de 131K tokens y el rendimiento medido (100.008 tokens de prompt en 26,1 s) lo hacen apto para resumen y extracción sobre corpus extensos.
+- Agentes multi-paso: el razonamiento con parser Qwen3 y el tool calling permiten construir agentes que encadenan llamadas a herramientas.
+- Servicio de inferencia de baja latencia: con 138-160 tok/s en streaming sobre una sola GPU, es adecuado para aplicaciones interactivas con requisitos de latencia ajustados.
+- Traducción y generación multilingüe entre los cinco idiomas soportados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye mediciones de rendimiento de inferencia realizadas en una RTX 5090 con una única petición activa. Estos valores dependen del prompt y de la tasa de aceptación de MTP, y no constituyen garantías universales de rendimiento.
+Resultados publicados por el autor en una RTX 5090 con SGLang, MTP-3 nativo y KV en FP8 E4M3 (mediana de tres ejecuciones tras un calentamiento):
 
-| Workload | Resultado |
+| Carga de trabajo | Resultado |
 |---|---|
-| Harness de prosa emparejada, decodificación streaming mediana (3 ejecuciones) | 138,7 tokens/s |
-| Ejecuciones sintéticas de 512 tokens tras warm-up, end-to-end | 121,3–128,3 tokens/s |
-| Prompt de 100.008 tokens + 8 tokens de salida | 26,143 s |
-| Prompt de 128.008 tokens + 8 tokens de salida | 40,365 s |
-| Pool físico de tokens residentes | 129.241 tokens |
+| Prosa emparejada, decodificación en streaming | 138,73 tok/s |
+| Prompt de código reproducible, streaming | 159,63 tok/s |
+| Salida de 512 tokens, perfil 32K | 121,28–127,52 tok/s |
+| Salida de 512 tokens, perfil 131K | 117,84–126,09 tok/s |
+| 100.008 tokens de prompt + 8 de salida | 26,143 s |
+| 128.008 tokens de prompt + 8 de salida | 40,365 s |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible; la model card indica que la calidad tras la cuantización no ha sido evaluada de forma amplia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 27,6 GB en el perfil cualificado de 131K.
-- GPU recomendada: NVIDIA RTX 5090 de 32 GB. No se ha validado en otras GPUs.
-- Sin offload de pesos a CPU; el modelo completo reside en VRAM.
-- Despliegue con SGLang, usando el backend de atención FlashInfer, caché KV en FP8 E4M3 y estrategia de prefill fragmentado (`chunked-prefill-size 1024`).
-- Se requiere el build de SGLang fijado en el repositorio `shiftedx/Qwen3.8-27B-RTX5090-SGLang-DFlash`; no usar la opción `--language-only` porque es incompatible con esta configuración.
-- Memoria host: aproximadamente 4,9 GiB de RAM para el contenedor SGLang.
+- VRAM estimada: ~27,6 GB de residencia GPU en la configuración medida (RTX 5090 de 32 GB).
+- RAM de host: ~4,9 GiB adicionales, sin offload de pesos.
+- GPU recomendada: RTX 5090 (32 GB) como objetivo de diseño; no se documentan otras GPU.
+- GPU de consumo: sí, cabe en una RTX 5090; no se confirma compatibilidad con GPU de menos VRAM.
+- Despliegue: SGLang con el perfil fijado del autor (`--attention-backend flashinfer`, `--kv-cache-dtype fp8_e4m3`, `--speculative-algorithm EAGLE`, `--max-running-requests 1`).
+- Latencia y throughput: 138,73 tok/s en prosa y 159,63 tok/s en código; 26,1 s para 100K tokens de prompt y 40,4 s para 128K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Visión | Licencia |
-|---|---|---|---|---|---|
-| Jackrong/Qwopus3.8-27B-Flash (base) | No disponible | No disponible | Sin cuantizar (original) | Sí | Apache 2.0 |
-| Shiftedx/Qwopus3.8-27B-Flash-NVFP4-MTP (este) | 14.732.516.864 | 131.072 | NVFP4 + MTP | No | Apache 2.0 |
-| Shiftedx Qwen3.8-27B MLX (colección MLX) | No disponible | No disponible | MXFP4 / MXFP8 | No | Apache 2.0 |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwopus3.8-27B-Flash NVFP4 + MTP (este) | 14,73 mil millones | 131.072 | Apache-2.0 | Hugging Face, SGLang |
+| Qwopus3.8-27B-Flash (base) | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se basa únicamente en la información disponible. El modelo base es multimodal, mientras que esta versión y la colección MLX son solo texto. No hay datos de rendimiento comparables publicados para el base ni para las conversiones MLX.
+No se dispone de datos de benchmarks de calidad para comparar el rendimiento frente a modelos similares.
 
 ## Limitaciones y advertencias
 
-- El checkpoint no soporta entrada de imagen o vídeo; el encoder de visión ha sido eliminado intencionadamente.
-- La cuantización NVFP4 es experimental y requiere el perfil SGLang fijado; cualquier otro runtime puede fallar o producir resultados incorrectos.
-- No se ha completado una evaluación amplia de calidad post-cuantización. Es necesario validar la calidad en el caso de uso concreto antes de producción.
-- SGLang informa de que no hay factores de escala KV FP8 explícitos, por lo que se usa un fallback de 1.0. Esto puede afectar a la calidad en contextos largos.
-- El pool físico de tokens es de 129.241, inferior al contexto lógico de 131.072. La suma de prompt y salida generada debe caber en ese pool.
-- Se recomienda usar el repositorio de scripts reproducibles y el build de SGLang fijado para evitar incompatibilidades.
+- La calidad tras la cuantización NVFP4 no ha sido evaluada de forma amplia; el autor lo indica explícitamente.
+- La torre de visión fue omitida: el modelo no procesa imágenes pese al tag `image-text-to-text` del repo.
+- Configuración de un solo request activo (`--max-running-requests 1`): no está pensada para servir múltiples usuarios concurrentes.
+- El pool físico de prompt y salida en el perfil de 131K es de 129.241 tokens, ligeramente inferior a la ventana nominal de 131.072.
+- Riesgo de alucinación inherente a modelos de lenguaje; no se documentan evaluaciones de sesgo.
+- Compatibilidad limitada a SGLang con el perfil fijado; no se documenta soporte para vLLM, llama.cpp u Ollama.
+- Requiere GPU de 32 GB (RTX 5090) para la configuración medida; no se garantiza funcionamiento en hardware inferior.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwopus3.8-27B-Flash.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Shiftedx/Qwopus3.8-27B-Flash-NVFP4-MTP
-- Modelo base: https://huggingface.co/Jackrong/Qwopus3.8-27B-Flash
-- Repositorio de despliegue y scripts: https://github.com/shiftedx/Qwen3.8-27B-RTX5090-SGLang-DFlash
-- Colección de conversiones MLX de Shiftedx: https://huggingface.co/collections/Shiftedx/qwen38-27b-mlx-and-mtplx
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Hugging Face: https://huggingface.co/Shiftedx/Qwopus3.8-27B-Flash-NVFP4-MTP
+- Modelo base: https://huggingface.co/Jackrong/Qwopus3.8-27B-Flash/tree/44d24e8cb20ceb3cdf4fe200b5a0afd970ee748a
+- Release evaluada: https://huggingface.co/Shiftedx/Qwopus3.8-27B-Flash-NVFP4-MTP/tree/e46dcfbe1aef581743509edb3a3c2c8934c3942d
+- Benchmarks y metodología: https://github.com/shiftedx/Qwen3.8-27B-RTX5090-SGLang-DFlash/blob/c62a18ada2801d30368f6d150d25f7f4df5dba69/benchmarks/RESULTS.md#native-mtp-nvfp4-evidence
+- Perfil SGLang fijado: https://github.com/shiftedx/Qwen3.8-27B-RTX5090-SGLang-DFlash/blob/c62a18ada2801d30368f6d150d25f7f4df5dba69/profiles/rtx5090-native-mtp-nvfp4.env.example

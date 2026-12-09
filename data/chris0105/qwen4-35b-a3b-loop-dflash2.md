@@ -2,59 +2,58 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Loop-DFlash2 es un modelo borrador (drafter) de decodificación especulativa publicado por el usuario Chris0105 en Hugging Face. No es un modelo generativo autónomo, sino un componente auxiliar de 395 millones de parámetros diseñado para acelerar la inferencia del modelo objetivo Chris0105/Qwen4-35B-A3B-Surgical-Loop, un transformer con bucle (looped transformer) de configuración T=2. El borrador emplea una arquitectura de difusión por bloques paralela denominada DFlash2, con un esquema dual de bloques (block=8 y short_block=4) que se adapta al nivel de concurrencia del servidor.
+Qwen4-35B-A3B-Loop-DFlash2 es un drafter de decodificación especulativa (parallel block-diffusion) destilado por Chris0105 para el modelo Qwen4-35B-A3B-Loop, una variante de tipo Looped Transformer con T=2 del Qwen4-35B-A3B. No es un modelo generativo autónomo: es un módulo auxiliar que propone tokens candidatos que el modelo objetivo verifica, acelerando la inferencia sin alterar la distribución de salida (la decodificación especulativa es matemáticamente lossless).
 
-El modelo se ha destilado a partir de RadixArk/Qwen4-35B-A3B-Dflash2 (395M en BF16, 754 MB) y se presenta como compatible sin cambios con Radiance (mediante rad-convert --draft-model) y con SGLang (con --speculative-algorithm DFLASH). Su relevancia radica en que reduce el consumo de VRAM en aproximadamente 0,8 GiB por tarjeta frente al MTP nativo del MoE objetivo, lo que permite almacenar 63.900 tokens adicionales de caché KV i8 sin pérdida en configuraciones de 2× R9700 de 32 GB.
+El checkpoint parte de RadixArk/Qwen4-35B-A3B-Dflash2 (395M parámetros en BF16, 81 tensores, 754 MB) y se destila sobre las taps exactas del modelo looped objetivo (capas [19, 23, 27] de Pass-1 Core y [31, 35] de Coda LoRA). Incorpora un esquema dual-block (block=8 para baja latencia en C=1 y short_block=4 para alta concurrencia) y un selector de candidatos optimizado conjuntamente.
 
-La propuesta técnica se centra en alinear la distribución de estados ocultos del modelo con bucle: las capas de destino [19, 23, 27] provienen del núcleo de la primera pasada y [31, 35] de la Coda LoRA, de modo que la destilación se realiza sobre las activaciones exactas del objetivo en T=2 y sobre los logits congelados de lm_head. El entrenamiento combina bloques de tamaño 8 y 4 al 50% para cubrir tanto la decodificación de baja latencia en un solo flujo como el rendimiento en alta concurrencia.
+Su relevancia es práctica: reduce el consumo de VRAM frente al MTP nativo del MoE (~0,8 GiB por tarjeta), lo que en un despliegue 2× R9700 32GB se traduce en 63.900 tokens adicionales de caché KV i8 a 1M de contexto, y mejora la longitud de aceptación en los seis dominios evaluados. Está pensado para servirse con Radiance o SGLang.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2: borrador de difusión por bloques paralela con backbone de 5 capas y selector de candidatos (hidden_projection, predecessor_codebook, successor_codebook) |
-| Parametros totales | 395.158.784 |
-| Parametros activos | no disponible (no es un MoE; el modelo objetivo sí lo es) |
-| Longitud de contexto | no disponible (el ejemplo de servicio usa --max-ctx 4096 para la conversión) |
-| Tipos de cuantizacion | BF16 en el checkpoint publicado; el pipeline de servicio emplea receta iq8r para el modelo objetivo y caché KV i8 |
-| Idiomas soportados | no disponible (los datos de entrenamiento cubren chino tradicional, chino, inglés, código y matemáticas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (81 tensores, 754 MB); librería declarada: sglang |
+| Arquitectura | Drafter de decodificación especulativa DFlash2 (parallel block-diffusion) sobre backbone de 5 capas, con candidate_selector; destilado para modelo objetivo Looped Transformer T=2 |
+| Parametros totales | 395.158.784 (395M) |
+| Parametros activos | No aplica (el drafter no es MoE; el modelo objetivo sí es MoE 35B-A3B) |
+| Longitud de contexto | No disponible como spec del drafter; validado en serving con caché KV i8 de 1M tokens en el modelo objetivo |
+| Tipos de cuantizacion | Pesos en BF16; el modelo objetivo se sirve en i8 KV (receta iq8r) |
+| Idiomas soportados | No disponibles (evaluado en chino tradicional, chino, inglés y código/matemáticas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 0,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificación especulativa basado en DFlash2, una técnica de difusión por bloques paralela que propone varios tokens a la vez en lugar de generarlos secuencialmente. El backbone consta de 5 capas y se acompaña de un selector de candidatos compuesto por una proyección oculta y dos libros de códigos (predecesor y sucesor). Se inicializa a partir de RadixArk/Qwen4-35B-A3B-Dflash2 y se destila específicamente para el modelo objetivo con bucle T=2, tomando como referencia las activaciones de las capas [19, 23, 27] de la primera pasada y [31, 35] de la Coda LoRA, junto con los logits congelados de lm_head.
+El drafter es un backbone de 5 capas que propone bloques de tokens en paralelo (block diffusion) en lugar de token a token. Se entrena en modo dual-block: 50% de las muestras con block=8 (7 propuestas paralelas, orientado a C=1) y 50% con short_block=4 (3 propuestas, orientado a concurrencia C=4/8/16). La destilación se realiza sobre las taps exactas del modelo looped objetivo y su lm_head congelado, con una pérdida que combina KL contra la cabeza congelada y 0,15 de cross-entropy para el backbone, más 0,35 de CE para el candidate_selector (hidden_projection, predecessor_codebook, successor_codebook).
 
-El entrenamiento utiliza 2.133 trayectorias on-policy del modelo Surgical Loop, libres de contaminación, que suman 2,28 millones de tokens y cubren los dominios tw_agentic, zh_prose, en_prose, code, math_reasoning y reasoning, en los modos off, low y high. La destilación es dual: se entrena el backbone DFlash2 con KL contra la cabeza congelada más 0,15 de entropía cruzada, y el selector de candidatos con 0,35 de entropía cruzada. El esquema de bloques es dual (50% con block=8 y 50% con short_block=4) para que el borrador funcione tanto en decodificación de un solo flujo como en concurrencia alta, donde Radiance cambia automáticamente a short_block=4 mediante --draft-short-from 2.
+El conjunto de entrenamiento son 2.133 trayectorias on-policy descontaminadas ("Surgical Loop"), 2,28M tokens, cubriendo tw_agentic, zh_prose, en_prose, code, math_reasoning y reasoning en modos off/low/high. La innovación principal es el alineamiento de distribución con el loop: al destilar sobre las taps T=2 reales se elimina el desajuste de hidden states de Pass-1 que arrastraba el drafter base. El resultado es compatible drop-in con Radiance (rad-convert --draft-model) y SGLang (--speculative-algorithm DFLASH).
 
 ## Capacidades
 
-- Aceleración de decodificación especulativa: propone tokens candidatos que el modelo objetivo verifica, con ganancia de longitud de aceptación (AL) medida en 6 dominios.
-- Decodificación de baja latencia en un solo flujo con block=8 (7 propuestas paralelas): 261-284 tok/s en matemáticas y código.
-- Decodificación orientada a concurrencia con short_block=4 (3 propuestas paralelas) para C=4, 8 y 16.
-- Compatibilidad directa con Radiance (rad-convert --draft-model) y SGLang (--speculative-algorithm DFLASH).
-- Soporte de selector de candidatos conjunto para mejorar la tasa de aceptación.
-- Cobertura multilingüe en los datos de entrenamiento: chino tradicional (tw_agentic), chino (zh_prose) e inglés (en_prose).
-- Cobertura de dominios de razonamiento: matemáticas difíciles, lógica, código y prosa técnica.
-- No es un modelo de chat ni de generación autónoma: no dispone de tool calling, agentes ni modo thinking propios; hereda el comportamiento del modelo objetivo que acelera.
+- Generación de propuestas especulativas de tokens para acelerar la decodificación del modelo objetivo Qwen4-35B-A3B-Loop.
+- Modo dual-block: block=8 para baja latencia en un solo stream y short_block=4 para servir con concurrencia.
+- Selección de candidatos mediante candidate_selector entrenado conjuntamente (codebooks de predecesor y sucesor).
+- Cobertura entrenada en seis dominios: agentic con herramientas (chino tradicional), prosa en chino, prosa técnica en inglés, código, matemáticas difíciles y razonamiento lógico-matemático.
+- Integración con tool calling y flujos agénticos heredada del modelo objetivo (el drafter acelera esas cargas, no las implementa por sí mismo).
+- Decodificación lossless: la verificación del modelo objetivo garantiza paridad de salida (verificado prod_smoke 10/10 y paridad en AIME 24+25 T=0).
+- No soporta visión, audio ni generación autónoma: es exclusivamente un acelerador de inferencia.
 
 ## Casos de uso
 
-- Servicio de matemáticas de alta exigencia en un solo flujo: con block=8 y concurrencia C=1 en modo high, el borrador eleva la longitud de aceptación de 3,55 a 4,43 en MATH_T0, lo que se traduce en 283,5 tok/s frente a 229,8 tok/s del borrador sin entrenar.
-- Razonamiento lógico y matemático en producción: en el dominio reasoning la AL pasa de 4,588 a 5,150 (+12,2%), adecuado para pipelines que ya sirven el modelo Surgical Loop y necesitan reducir la latencia por token sin cambiar el objetivo.
-- Generación de código asistida: en CODE_T0 la AL sube de 3,69 a 4,16 y el throughput de 230,5 a 260,8 tok/s, útil en asistentes de programación que requieren respuestas largas y verificables.
-- Evaluación de benchmarks a gran concurrencia: en AIME 24+25 con 60 preguntas y C=16, el sistema completo pasa de 684,2 a 748,7 tok/s y reduce el tiempo de 961,6 s a 900,7 s, lo que agiliza suites de evaluación masivas.
-- Despliegue con memoria limitada: al ahorrar unos 0,8 GiB por tarjeta frente al MTP nativo, permite mantener 1.162.980 tokens de caché KV i8 sin pérdida en 2× R9700 de 32 GB, frente a 1.099.080 con MTP-4.
-- Atención al cliente y agentes en chino tradicional: el dominio tw_agentic es el que más mejora (+50,3% en block=8 y +29,9% en short_block=4), por lo que resulta adecuado para asistentes con herramientas en ese idioma.
-- Servicio mixto con múltiples usuarios: con C=4 la configuración mixta alcanza 392,2 tok/s agregados y 114,9 tok/s por flujo, y con C=8 llega a 84,2 tok/s por flujo, lo que permite dimensionar servidores para cargas interactivas concurrentes.
+- Serving de matemáticas de alta dificultad en un solo stream: con block=8 y modo high alcanza 283,5 tok/s en MATH_T0 (AL=4,43), un 24% más que el MTP-4 nativo, adecuado para evaluaciones tipo AIME con latencia baja.
+- Generación de código en producción: 260,8 tok/s en CODE_T0 (AL=4,16), un 15,4% más que MTP-4, útil en pipelines de CI/CD que autocompletan o revisan código.
+- Razonamiento lógico-matemático interactivo: 271,3 tok/s en MATH_T1, apropiado para asistentes que resuelven problemas paso a paso con el modelo looped.
+- Servicio concurrente multi-usuario: con short_block=4 y C=16 completa AIME 24+25 (60 preguntas) en 900,7 s frente a 961,6 s del MTP-4, un 9,4% menos de tiempo con 748,7 tok/s agregados.
+- Cargas mixtas con concurrencia media: en C=4 mixto ofrece 392,2 tok/s agregados y 114,9 tok/s por stream (+6,8% por stream frente a MTP-4).
+- Despliegues con contexto muy largo y VRAM ajustada: al ahorrar ~0,8 GiB por tarjeta permite 1.162.980 tokens de caché KV i8 lossless en 2× R9700 32GB, 63.900 más que el MTP nativo, para documentos largos o historiales extensos.
+- Flujos agénticos con herramientas en chino tradicional: es el dominio con mayor mejora de aceptación (+50,3% en block=8), útil en asistentes que encadenan llamadas a funciones.
 
 ## Benchmarks y rendimiento
 
-Ganancias de validación sobre 130 trayectorias no vistas (2.600 bloques):
+Validación held-out (130 trayectorias no vistas, 2.600 bloques; longitud de aceptación media):
 
 | Dominio | block=8 (C=1) base → entrenado | Ganancia | short_block=4 (C=4/8/16) base → entrenado | Ganancia |
 |---|---:|---:|---:|---:|
-| Global (2.600 bloques) | 2,691 → 3,339 | +24,1% | 2,281 → 2,623 | +15,0% |
+| Overall | 2,691 → 3,339 | +24,1% | 2,281 → 2,623 | +15,0% |
 | tw_agentic | 2,319 → 3,485 | +50,3% | 2,092 → 2,718 | +29,9% |
 | math_reasoning | 3,754 → 4,561 | +21,5% | 2,871 → 3,200 | +11,5% |
 | reasoning | 4,588 → 5,150 | +12,2% | 3,150 → 3,325 | +5,6% |
@@ -62,55 +61,48 @@ Ganancias de validación sobre 130 trayectorias no vistas (2.600 bloques):
 | zh_prose | 2,073 → 2,474 | +19,3% | 1,911 → 2,221 | +16,2% |
 | en_prose | 2,391 → 2,765 | +15,6% | 2,141 → 2,346 | +9,6% |
 
-Rendimiento en hardware real (2× R9700 32GB, TP2, Surgical Loop perf3, caché KV i8 de 1M):
+Benchmarks en hardware real (2× R9700 32GB, TP2, Surgical Loop perf3, KV i8 1M):
 
-| Carga | MTP-4 nativo (perf3) | DFlash2 base sin entrenar | DFlash2 dual-block entrenado | Ganancia vs. MTP-4 |
+| Carga | MTP-4 nativo | DFlash2 base sin entrenar | DFlash2 dual-block entrenado | Ganancia vs. MTP-4 |
 |---|---:|---:|---:|---:|
-| Capacidad de caché KV i8 sin pérdida | 1.099.080 tok | 1.162.980 tok | 1.162.980 tok | +63.900 tok |
+| Capacidad KV i8 1M | 1.099.080 tok | 1.162.980 tok | 1.162.980 tok | +63.900 tok |
 | MATH_T0 (C=1, high) | 228,6 tok/s (AL=2,56) | 229,8 tok/s (AL=3,55) | 283,5 tok/s (AL=4,43) | +24,0% |
 | MATH_T1 (C=1, high) | 219,8 tok/s (AL=2,46) | 234,6 tok/s (AL=3,66) | 271,3 tok/s (AL=4,20) | +23,4% |
 | CODE_T0 (C=1, high) | 225,9 tok/s (AL=2,58) | 230,5 tok/s (AL=3,69) | 260,8 tok/s (AL=4,16) | +15,4% |
 | GSM8K_T0 (C=1, high) | 206,0 tok/s (AL=2,59) | 209,5 tok/s (AL=3,55) | 236,1 tok/s (AL=4,02) | +14,6% |
-| AIME 24+25, 60Q (C=16) | 684,2 tok/s (961,6 s) | no disponible | 748,7 tok/s (900,7 s) | +9,4% (−61 s) |
-| C=4 mixto (agregado / por flujo) | 388,9 / 107,6 tok/s | 338,2 / 106,9 tok/s | 392,2 / 114,9 tok/s | +6,8% por flujo |
-| C=8 mixto (por flujo) | 79,9 tok/s | 75,1 tok/s | 84,2 tok/s (s=1) / 81,7 (s=2) | +5,4% por flujo |
-
-La model card indica que la decodificación especulativa es matemáticamente sin pérdida, verificada con prod_smoke 10/10 sin fugas y paridad en AIME 24+25 T=0 con 60 problemas.
+| AIME 24+25 60Q (C=16) | 684,2 tok/s (961,6 s) | — | 748,7 tok/s (900,7 s) | +9,4% (−61 s) |
+| C=4 mixto (agg / por stream) | 388,9 / 107,6 tok/s | 338,2 / 106,9 tok/s | 392,2 / 114,9 tok/s | +6,8% / stream |
+| C=8 mixto (por stream) | 79,9 tok/s | 75,1 tok/s | 84,2 tok/s (s=1) / 81,7 (s=2) | +5,4% / stream |
 
 ## Requisitos de hardware
 
-- VRAM del borrador: 754 MB en BF16 (0,8 GB de repositorio); el ahorro de unos 0,8 GiB por tarjeta se refiere al sistema completo frente al MTP nativo del MoE objetivo.
-- GPU validadas: 2× AMD R9700 de 32 GB en TP2, según los benchmarks publicados.
-- GPU de referencia del ecosistema: no disponible para A100, H100 o RTX 4090 en la información proporcionada.
-- Cabe en GPU de consumo: el borrador en sí ocupa menos de 1 GB, pero requiere el modelo objetivo Qwen4-35B-A3B (35B totales, 3B activos) para funcionar.
-- Despliegue: Radiance con rad-convert --draft-model y SGLang con --speculative-algorithm DFLASH; la librería declarada es sglang.
-- Configuración recomendada en Radiance: num-speculative-tokens 7, draft-coupling on, draft-verify traversal, draft-window fixed, draft-short-from 2.
-- Latencia y throughput: 283,5 tok/s en MATH_T0 (C=1) y 748,7 tok/s agregados en AIME 24+25 con C=16 sobre el hardware validado.
+- VRAM del drafter: pesos BF16 de 395M parámetros, ~754 MB (repo de 0,8 GB). Ahorra ~0,8 GiB por tarjeta frente al MTP nativo del MoE objetivo.
+- GPU de referencia validadas: 2× AMD R9700 32GB con TP2. No se han publicado pruebas en A100, H100 ni RTX 4090.
+- Consumer GPU: el drafter en sí cabe en cualquier GPU con ~1 GB libre; el requisito real lo impone el modelo objetivo Qwen4-35B-A3B-Loop (MoE 35B totales, ~3B activos), que necesita cuantización para GPUs de consumo.
+- Despliegue: Radiance (rad-convert --draft-model con receta qwen4-35b-a3b-iq8r-dflash2.recipe) y SGLang (--speculative-algorithm DFLASH). Parámetros recomendados en Radiance: num-speculative-tokens 7, draft-coupling on, draft-verify traversal, draft-window fixed, draft-short-from 2.
+- Latencia y throughput: 236–284 tok/s en C=1 según carga, 748,7 tok/s agregados en C=16, 114,9 tok/s por stream en C=4 y 84,2 tok/s por stream en C=8 (medidos en el hardware de referencia).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Loop-DFlash2 | 395M (borrador) | no disponible | Decodificación especulativa DFlash2 dual-block para Surgical Loop T=2 | apache-2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | 395M (borrador) | no disponible | Decodificación especulativa DFlash2 base, sin destilar para el bucle | no disponible | Hugging Face |
-| MTP nativo del MoE objetivo | no disponible | no disponible | Predicción multi-token integrada en Qwen4-35B-A3B | no disponible | Integrado en el modelo objetivo |
-
-El borrador entrenado supera al DFlash2 base en los 6 dominios y al MTP nativo en throughput y capacidad de caché KV, según los datos de la model card. No se dispone de comparación con otros borradores de terceros.
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Loop-DFlash2 | Drafter especulativo dual-block | 395M | Validado con KV 1M | MATH_T0 283,5 tok/s (AL=4,43) | Apache 2.0 | Hugging Face (74 descargas) |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter DFlash2 base | 395M | No disponible | MATH_T0 229,8 tok/s (AL=3,55) | No disponible en la información | Hugging Face (modelo base) |
+| MTP-4 nativo del MoE | Módulo de predicción multi-token integrado | No disponible | No disponible | MATH_T0 228,6 tok/s (AL=2,56) | La del modelo objetivo | Integrado en Qwen4-35B-A3B |
 
 ## Limitaciones y advertencias
 
-- El modelo es exclusivamente un borrador de decodificación especulativa: no genera texto por sí mismo ni puede usarse como modelo de chat independiente.
-- Está destilado específicamente para Chris0105/Qwen4-35B-A3B-Surgical-Loop con T=2; su uso con otro objetivo o con otra configuración de bucle no está validado y probablemente degrade la tasa de aceptación.
-- Los benchmarks se han medido únicamente en 2× AMD R9700 de 32 GB con TP2; el rendimiento en otras GPU no está documentado.
-- Los idiomas soportados no se declaran formalmente; la cobertura lingüística se infiere de los dominios de entrenamiento (chino tradicional, chino e inglés).
-- La longitud de contexto del borrador no se especifica; el ejemplo de conversión usa --max-ctx 4096.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente.
-- No se han publicado análisis de sesgos ni de alucinación; al ser un componente de decodificación sin pérdida, el riesgo de alucinación recae en el modelo objetivo.
-- La licencia apache-2.0 permite uso comercial, pero el modelo base RadixArk/Qwen4-35B-A3B-Dflash2 y el objetivo deben cumplir sus propias condiciones.
+- No es un modelo autónomo: solo funciona como drafter junto al modelo objetivo Chris0105/Qwen4-35B-A3B-Loop; usarlo con otro objetivo invalida las garantías de aceptación y de pérdida nula.
+- Las ganancias de aceptación están medidas sobre las taps T=2 del looped transformer; cambiar la configuración del objetivo (T distinto, otras taps) degrada el rendimiento.
+- Los benchmarks proceden de un único entorno (2× R9700 32GB, TP2, SGLang/Radiance); no hay datos en NVIDIA ni en otros backends.
+- Riesgo de alucinación: el drafter no genera salida final, pero hereda los sesgos y errores del modelo objetivo, incluida la distribución de idiomas del mismo.
+- Idiomas: la model card no declara lista de idiomas; el entrenamiento cubre chino tradicional, chino, inglés, código y matemáticas, sin garantías para otras lenguas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base RadixArk/Qwen4-35B-A3B-Dflash2 y del objetivo Qwen4-35B-A3B-Loop antes de producción.
+- Madurez: 74 descargas y 0 likes; es un checkpoint reciente (diciembre de 2026) sin validación externa independiente.
+- La paridad lossless está verificada con prod_smoke 10/10 y AIME 24+25 T=0, pero no cubre todos los dominios posibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Chris0105/Qwen4-35B-A3B-Loop-DFlash2
-- Modelo objetivo: https://huggingface.co/Chris0105/Qwen4-35B-A3B-Surgical-Loop
-- Modelo base del borrador: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Paper, blog o repositorio adicionales: no disponible en la información proporcionada.
+- Modelo objetivo: https://huggingface.co/Chris0105/Qwen4-35B-A3B-Loop
+- Modelo base del drafter: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

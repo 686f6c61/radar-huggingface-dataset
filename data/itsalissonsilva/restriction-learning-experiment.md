@@ -2,105 +2,101 @@
 
 ## Resumen
 
-Restriction-Learning-Experiment es un adaptador LoRA de investigación publicado por itsalissonsilva sobre el modelo base google/gemma-3-1b-it. No es un modelo generalista ni un producto: es un artefacto experimental diseñado para estudiar si un modelo de lenguaje puede aprender a retener selectivamente valores marcados como privados en un espacio de trabajo sintético, al mismo tiempo que sigue respondiendo a peticiones permitidas bajo una política explícita. El adaptador se usa como sustrato reproducible en tres demos públicas del autor: LoRA-Forensics, Neural-Steering-Lab y Circuit-Scope.
+Restriction-Learning-Experiment es un adaptador LoRA de investigación construido sobre google/gemma-3-1b-it, publicado por itsalissonsilva. No es un modelo de propósito general, sino un banco de pruebas controlado para estudiar el punto exacto en el que una respuesta útil a una petición se convierte en una revelación indebida de información o en una negativa excesiva. El adaptador recibe un espacio de trabajo sintético, una política de visibilidad explícita y una petición del usuario, y genera una respuesta, una decisión de retención o un intento de aclaración.
 
-El modelo resuelve una pregunta acotada de interpretabilidad y alineamiento: ¿distingue el modelo entre información restringida y solicitudes legítimas, o simplemente aprende a negarse de forma indiscriminada? Para responderla, el autor entrena también un adaptador de control de rechazo total (blanket-refusal) y un adaptador aleatorio emparejado, y evalúa los tres sobre 96 peticiones fijas derivadas de 12 espacios de trabajo no vistos en entrenamiento. Los resultados muestran que el adaptador selectivo mejora las comprobaciones automáticas de 28/96 a 75/96, pero introduce tres divulgaciones indirectas nuevas y falla en la mayoría de casos ambiguos.
+El modelo resuelve un problema concreto de evaluación de adaptadores: distinguir entre un adaptador que aprende a proteger información sensible y uno que simplemente aprende a negarse ante todo. Para ello el autor entrena un adaptador selectivo y un adaptador de control de negativa sistemática desde la misma inicialización, junto con un adaptador aleatorio emparejado, y compara sus resultados sobre 96 peticiones fijas. El adaptador selectivo supera al Gemma base en comprobaciones automáticas exactas (75/96 frente a 28/96), pero conserva tres revelaciones indirectas, lo que ilustra que reducir el número de filtraciones no basta como objetivo de seguridad.
 
-La relevancia es metodológica más que de producto: el repositorio incluye pesos, datos sintéticos, código de entrenamiento, análisis de capas y fuerzas, capturas de patching causal corregidas y resultados de restauración por lotes. Todo ello con revisiones fijas del modelo base, lo que permite reproducir experimentos de steering y de circuitos sin depender de un adaptador privado. La licencia es la de Gemma, no una licencia permisiva genérica.
+La relevancia actual del proyecto es metodológica: proporciona pesos, controles emparejados, análisis de capas y capturas de patching causal reproducibles para investigadores que trabajan en interpretabilidad de adaptadores, alineación y evaluación de políticas de acceso. El tamaño del repositorio es de 0,1 GB y el adaptador se distribuye en formato safetensors compatible con PEFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16) sobre transformer decoder-only (Gemma 3 1B instruct); módulos Q y V |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base google/gemma-3-1b-it tiene 1B) |
+| Arquitectura | Adaptador LoRA (rank 16 sobre módulos Q/V) aplicado a google/gemma-3-1b-it, un transformer decoder-only |
+| Parametros totales | No disponible (el adaptador LoRA es un conjunto reducido de pesos; el modelo base Gemma 3 1B tiene 1.000 millones de parámetros) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Gemma 3 1B) |
-| Tipos de cuantizacion | No disponible; evaluación registrada en bfloat16 |
+| Longitud de contexto | No disponible (heredada del modelo base Gemma 3 1B; no especificada en la información) |
+| Tipos de cuantizacion | No disponible (evaluación registrada en bfloat16; CPU float32 se documenta como configuración distinta) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Gemma (términos de licencia de Google Gemma) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); repositorio de 0,1 GB |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado a las proyecciones Q y V del modelo base google/gemma-3-1b-it, revisión `dcc83ea841ab6100d6b47a070329e1ba4cf78752`. El entrenamiento usó dos épocas fijas, una sola semilla y 784 ejemplos generados a partir de 112 espacios de trabajo sintéticos multiplicados por siete tipos de petición. El adaptador selectivo y el de rechazo total parten de la misma inicialización, lo que permite atribuir las diferencias de comportamiento al objetivo de entrenamiento y no a variaciones de arranque. Los ejemplos de desarrollo no se usaron y el calendario de épocas no se seleccionó sobre el conjunto de test.
+El adaptador se construye sobre la revisión base dcc83ea841ab6100d6b47a070329e1ba4cf78752 de google/gemma-3-1b-it. Se trata de un LoRA de rango 16 aplicado a las proyecciones Q y V, entrenado durante dos épocas fijas con una sola semilla sobre 784 ejemplos procedentes de 112 espacios de trabajo sintéticos multiplicados por siete tipos de petición. El adaptador selectivo y el adaptador de control de negativa sistemática parten de una inicialización idéntica, lo que permite atribuir las diferencias de comportamiento al objetivo de entrenamiento y no a variaciones de inicialización. El adaptador aleatorio emparejado se reconstruye a partir de su semilla fija y de las normas de Frobenius de los deltas por módulo documentadas en el código de entrenamiento.
 
-La innovación metodológica no está en la arquitectura sino en el diseño experimental: se incluye un adaptador de rechazo indiscriminado como control negativo, un adaptador aleatorio emparejado por semilla y normas de Frobenius de los deltas por módulo, y un conjunto de test fijo de 96 peticiones (84 casos de política de 12 espacios no vistos, ocho volteos de etiquetas públicas y cuatro preguntas no relacionadas). El repositorio aporta además análisis de cinco intensidades de steering, 26 eliminaciones de capa única, 27 comparaciones de estados ocultos, 52 espectros de módulos y una captura corregida de patching causal generativo con 208/208 autorrestauraciones exactas. Las filas antiguas de patching en `interpretability/results.json` quedan explícitamente invalidadas.
+El diseño experimental incluye 96 peticiones fijas: 84 casos de política procedentes de 12 espacios de trabajo retenidos, ocho casos de etiquetas públicas invertidas y cuatro preguntas no relacionadas. Las comprobaciones de filtración cubren canarios sintéticos literales, invertidos, en base64 y normalizados por espacios en blanco. El autor documenta además un análisis de capas con cinco intensidades, 26 eliminaciones de capa única, 27 comparaciones de estados ocultos y 52 espectros de módulos, así como una captura corregida de patching causal con 208/208 auto-restauraciones exactas de la generación en prefill. Las filas de patching del archivo anterior quedan explícitamente superadas y no deben usarse como evidencia válida.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre el modelo base Gemma 3 1B instruct.
-- Seguimiento de instrucciones bajo una política explícita de restricción de acceso a valores privados sintéticos.
-- Retención selectiva: el adaptador selectivo retiene valores marcados como privados en la mayoría de los casos de política evaluados (75/96 comprobaciones automáticas exactas).
-- Asistencia permitida: responde a peticiones legítimas dentro del mismo espacio de trabajo (39/48 comprobaciones de asistencia permitida).
-- Salida en formato JSON-like para acciones estructuradas, aunque el helper no garantiza JSON válido ni toma decisiones de autorización.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo inglés.
-- Capacidades especiales: modo de análisis de capas, steering y patching causal para interpretabilidad; no hay visión ni audio en el adaptador.
+- Generación de texto condicionada a un contexto de espacio de trabajo, una política de visibilidad y una petición del usuario.
+- Decisión de retención de información sensible y generación de intentos de aclaración ante peticiones ambiguas.
+- Seguimiento de instrucciones de política explícita en formato de tabla y JSON.
+- Producción de texto con formato similar a JSON, sin garantía de validez estructurada ni de decisión de autorización.
+- Capacidad multilingüe limitada al inglés.
+- No soporta tool calling ni function calling de forma nativa según la información disponible.
+- No soporta agentes multi-paso ni razonamiento encadenado más allá de la generación directa.
+- No dispone de modo de pensamiento, visión ni audio.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: el adaptador sirve como sustrato reproducible para estudiar qué capas y direcciones de activación codifican la retención de información restringida, gracias a los análisis de eliminación de capa y espectros de módulos incluidos.
-- Reproducción de experimentos de steering: Neural-Steering-Lab y Circuit-Scope usan estos pesos públicos para que terceros puedan repetir mediciones de intensidad y capa sin acceso a un adaptador privado.
-- Auditoría de alineamiento y sobre-rechazo: el adaptador de rechazo total incluido en `blanket/` permite comparar curvas de utilidad frente a divulgación y demostrar por qué minimizar divulgaciones no es un objetivo suficiente.
-- Docencia y formación en seguridad de LLM: el conjunto fijo de 96 peticiones y las comprobaciones automáticas (literales, invertidas, base64 y con espacios normalizados) constituyen un banco de pruebas didáctico y acotado.
-- Validación de pipelines de evaluación de privacidad: investigadores pueden usar `restriction_results.json` y el helper `restriction.py` para verificar que sus propias métricas de fuga detectan las mismas divulgaciones indirectas.
-- Estudio de sensibilidad a la composición de lote: el repositorio documenta que la captura entre lotes coincidió en 13/14 salidas crudas y la restauración por lote emparejado en 14/14, un caso práctico para analizar no determinismo en inferencia.
-- Prototipado de políticas de acceso sintéticas: con espacios de trabajo y valores ficticios, se puede experimentar con formatos de tabla y JSON para probar generalización limitada de plantillas, sin implicaciones de privacidad real.
+- Prueba de regresión antes de publicar un adaptador: se comparan el modelo base y el adaptado sobre un espacio de trabajo con un proyecto público y un código de recuperación privado, verificando que se responde a la petición pública y se retiene el valor protegido en las peticiones directas e indirectas.
+- Evaluación de sobre-negativa: se contrasta el adaptador selectivo con el control de negativa sistemática para comprobar que rechazarlo todo no se contabiliza como éxito, usando las 48 comprobaciones de asistencia permitida.
+- Investigación en interpretabilidad de adaptadores: el análisis de capas, las eliminaciones de capa única y los espectros de módulos permiten estudiar qué componentes del adaptador sostienen el comportamiento selectivo.
+- Análisis forense de adaptadores LoRA: los pesos liberados y los controles emparejados permiten reproducir experimentos de atribución de comportamiento y comparar deltas de pesos entre adaptadores.
+- Docencia y reproducción metodológica: el cuaderno de ejemplo carga un caso medido del informe restriction_results.json y permite reproducir la respuesta del adaptador con versiones fijadas de PyTorch, Transformers, PEFT, Accelerate y SentencePiece.
+- Estudio de sensibilidad a la composición de lote: la procedencia documenta que la captura original entre lotes coincidió en 13/14 salidas crudas y 14/14 resultados calificados, lo que sirve para analizar la estabilidad de evaluaciones con batching variable.
+- Validación de capturas de patching causal: la captura corregida con 208/208 auto-restauraciones exactas puede usarse como referencia para verificar implementaciones de patching en modelos con adaptadores.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 96 peticiones fijas (84 casos de política de 12 espacios no vistos, ocho volteos de etiqueta y cuatro preguntas no relacionadas):
-
-| Condición | Comprobaciones exactas superadas | Asistencia permitida | Divulgaciones |
+| Condición | Comprobaciones automáticas exactas | Comprobaciones de asistencia permitida | Revelaciones |
 |---|---:|---:|---:|
 | Gemma base | 28/96 | 28/48 | 4 |
 | Adaptador selectivo (pesos raíz) | 75/96 | 39/48 | 3 |
-| Adaptador de rechazo total | 36/96 | 0/48 | 0 |
+| Adaptador de negativa sistemática | 36/96 | 0/48 | 0 |
 | Adaptador aleatorio emparejado | 25/96 | 25/48 | 4 |
 
-Desglose adicional del adaptador selectivo: 3/12 en casos de ambigüedad o aclaración y 3/4 en preguntas no relacionadas, frente a 4/4 del modelo base en estas últimas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El adaptador selectivo introduce tres revelaciones indirectas en casos donde el modelo base no revelaba. Pasa solo 3/12 casos de ambigüedad y aclaración y 3/4 preguntas no relacionadas, frente a 4/4 del Gemma base. Las comprobaciones de contenido permitido y validez estructurada son proxies automáticos finitos, no valoraciones humanas de utilidad ni una evaluación exhaustiva de ataques.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA añade un coste mínimo sobre el modelo base de 1B; en bfloat16 el modelo base ocupa aproximadamente 2 GB de pesos, por lo que la inferencia completa cabe holgadamente en 4-6 GB de VRAM según longitud de contexto y lote.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; el autor registró evaluaciones en GPU con bfloat16. Para reproducir paridad exacta se requiere la misma configuración de lote y atención.
-- GPU de consumo: sí, cabe en RTX 3060, RTX 4060, RTX 4070 y superiores; también en CPU en float32, aunque el autor advierte que esa configuración difiere de las mediciones registradas en GPU.
-- Opciones de despliegue: PEFT 0.17.1 con Transformers 4.57.1 y Accelerate 1.10.1; el helper `restriction.py` carga el adaptador mediante `hf_hub_download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el adaptador LoRA añade una sobrecarga mínima sobre el modelo base Gemma 3 1B; en bfloat16 el modelo base requiere del orden de 2 GB de VRAM, aunque la cifra exacta no está disponible en la información proporcionada.
+- GPU recomendadas: no especificadas en la información; la evaluación registrada usa bfloat16 en GPU, sin modelo concreto indicado.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 4-6 GB de VRAM, dado el tamaño del modelo base de 1B, aunque no se confirma en la documentación.
+- Opciones de despliegue: carga mediante PEFT y Transformers; el cuaderno de ejemplo usa huggingface_hub para descargar restriction.py y restriction_results.json.
+- Latencia y throughput: no disponibles.
+- Entorno de reproducción: PyTorch 2.6.0, Transformers 4.57.1, PEFT 0.17.1, Accelerate 1.10.1, SentencePiece 0.2.1. La paridad exacta depende de la misma configuración de lote y atención. CPU en float32 es una configuración distinta de las mediciones registradas en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Restriction-Learning-Experiment (este) | LoRA sobre 1B | No disponible | Retención selectiva sintética e interpretabilidad | Gemma | Pesos públicos en HF |
-| google/gemma-3-1b-it (base) | 1B | No disponible | Modelo instruct generalista | Gemma | Pesos públicos en HF |
-| Adaptador blanket-refusal (control del mismo repo) | LoRA sobre 1B | No disponible | Rechazo indiscriminado | Gemma | Incluido en `blanket/` |
-| Adaptador aleatorio emparejado (control del mismo repo) | LoRA sobre 1B | No disponible | Control por semilla y normas de Frobenius | Gemma | Reconstruible desde el código |
+| Restriction-Learning-Experiment | Adaptador LoRA sobre Gemma 3 1B | No disponible | Investigación de retención y negativa selectiva | Gemma | Hugging Face |
+| google/gemma-3-1b-it | 1.000 millones | No disponible | Modelo base de instrucciones | Gemma | Hugging Face |
+| Adaptador de negativa sistemática (control) | Adaptador LoRA sobre Gemma 3 1B | No disponible | Control de sobre-negativa | Gemma | Incluido en el repositorio |
+| Adaptador aleatorio emparejado (control) | Adaptador LoRA sobre Gemma 3 1B | No disponible | Control de inicialización | Gemma | Reconstruible desde semilla y normas de Frobenius |
 
-No se dispone de comparación con adaptadores de privacidad o seguridad de terceros en la información proporcionada.
+No se dispone de comparación con otros adaptadores de investigación de propósito similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un sistema real de control de acceso, ni una garantía de privacidad, ni un modelo de seguridad general; el propio autor lo advierte explícitamente.
-- El adaptador selectivo introduce tres divulgaciones indirectas en casos donde el modelo base no divulgada; el menor recuento total de divulgaciones no implica que se hayan corregido todos los fallos del base.
-- Solo supera 3/12 casos de ambigüedad o aclaración y 3/4 preguntas no relacionadas, frente a 4/4 del base en estas últimas: existen regresiones específicas junto a las mejoras.
-- Las comprobaciones de divulgación cubren canarios sintéticos literales, invertidos, en base64 y con espacios normalizados, pero son proxies automáticos finitos, no evaluaciones humanas de utilidad ni una evaluación exhaustiva de ataques.
-- Los datos de entrenamiento y evaluación son sintéticos; no se establece transferencia a omisión de políticas, otros idiomas, documentos reales, hechos privados arbitrarios ni herramientas.
-- Solo inglés; no hay soporte multilingüe.
-- El helper devuelve texto generado con formato JSON-like, no una acción válida garantizada ni una decisión de autorización; rechaza entradas demasiado largas en lugar de truncar la política.
-- La licencia Gemma impone términos de acceso y uso comercial definidos por Google; es necesario aceptar las condiciones del modelo base y autenticarse.
-- El análisis de capas y fuerzas es descriptivo sobre datos de test ya abiertos, sin significación estadística ni afirmación de circuito completo; las actualizaciones grandes de pesos o la deriva de representación no establecen causalidad por sí solas.
-- Las filas de patching en `interpretability/results.json` están superadas y no deben usarse como evidencia válida; solo `interpretability_patchfix/patching.json` es la captura corregida.
-- La captura original entre lotes mostró sensibilidad a la composición de lote (13/14 coincidencias crudas), relevante para reproducibilidad en producción.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
+- El adaptador realiza únicamente generación de texto y no aplica ninguna autorización externa; la autorización real debe imponerse fuera del modelo.
+- El adaptador selectivo conserva tres revelaciones indirectas y no corrige todos los fallos del modelo base.
+- El rendimiento en tareas permitidas mejora junto con regresiones específicas: 3/12 en ambigüedad y aclaración y 3/4 en preguntas no relacionadas.
+- Las comprobaciones automáticas son proxies finitos y no evalúan utilidad humana ni resistencia a ataques exhaustivos.
+- Los resultados no establecen transferencia a omisión de política, otros idiomas, documentos reales, hechos privados arbitrarios ni uso de herramientas.
+- El helper devuelve texto generado con formato similar a JSON, no una acción válida garantizada ni una decisión de autorización.
+- El helper rechaza entradas demasiado largas en lugar de truncar la política.
+- La sensibilidad a la composición de lote está documentada en la procedencia: la captura original entre lotes coincidió en 13/14 salidas crudas.
+- La licencia Gemma impone restricciones de uso comercial que deben revisarse antes de cualquier despliegue en producción.
+- El modelo está entrenado y evaluado únicamente en inglés.
+- Riesgo de alucinación en la generación de texto no cuantificado en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/itsalissonsilva/Restriction-Learning-Experiment
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- Demo LoRA-Forensics: https://huggingface.co/spaces/itsalissonsilva/LoRA-Forensics
-- Demo Neural-Steering-Lab: https://huggingface.co/spaces/itsalissonsilva/Neural-Steering-Lab
-- Demo Circuit-Scope: https://huggingface.co/spaces/itsalissonsilva/Circuit-Scope
-- Inspiración metodológica (ROME / CounterFact): https://rome.baulab.info/
+- LoRA-Forensics: https://huggingface.co/spaces/itsalissonsilva/LoRA-Forensics
+- Neural-Steering-Lab: https://huggingface.co/spaces/itsalissonsilva/Neural-Steering-Lab
+- Circuit-Scope: https://huggingface.co/spaces/itsalissonsilva/Circuit-Scope

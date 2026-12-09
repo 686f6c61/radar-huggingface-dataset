@@ -2,90 +2,100 @@
 
 ## Resumen
 
-Weatherman es un repositorio de Hugging Face publicado por el usuario anmolsehgal que, segun su model card, contiene un predictor meteorologico de temperatura y humedad entrenado con la libreria Prophet (anteriormente fbprophet) de Meta. No se trata de un modelo de lenguaje ni de una red neuronal profunda: es un modelo de series temporales de tipo aditivo, desarrollado como proyecto personal de aprendizaje durante el invierno de 2024. El repositorio tiene un tamano de 0.0 GB, lo que sugiere que no incluye pesos serializados de un transformer ni artefactos de gran volumen.
+Weatherman es un conjunto de cuatro modelos de series temporales basados en Prophet (la librería de forecasting de Meta) para predecir temperatura y humedad relativa en dos ciudades indias, Delhi y Kolkata. No es un modelo de lenguaje ni una red neuronal profunda: son modelos estadísticos aditivos serializados en formato pickle, entrenados sobre datos horarios de Meteostat entre 2000 y 2024. Lo desarrolla Anmol Sehgal y se distribuye bajo licencia Apache 2.0 a través de Hugging Face.
 
-La relevancia de esta ficha es limitada desde el punto de vista de la evaluacion de modelos de IA generativa: no hay arquitectura transformer, no hay parametros declarados, no hay benchmarks publicados y no hay pipeline de Hugging Face asociado. El autor documenta en la model card sus decisiones de preprocesado y ajuste de hiperparametros de Prophet, asi como una comparacion cualitativa con ARIMA y LSTM. El valor practico del repositorio es, por tanto, el de una plantilla metodologica para prevision de series temporales meteorologicas, no el de un modelo desplegable listo para produccion.
+El proyecto resuelve un problema acotado de predicción meteorológica local: dado un timestamp futuro, devuelve un valor puntual y un intervalo de confianza para temperatura (en grados Celsius) o humedad relativa (en porcentaje). La interfaz es una API FastAPI con un único endpoint (`POST /weatherpredictor`) que acepta ciudad, variable y marca temporal, y devuelve la predicción con cotas inferior y superior.
 
-El proyecto aborda el problema de la prevision de variables meteorologicas (temperatura y humedad) con estacionalidad multiple (diaria, semanal y anual), robustez frente a datos faltantes y tratamiento de outliers. La licencia declarada es Apache 2.0. No se dispone de informacion sobre el dataset concreto, la ubicacion geografica de las series, el horizonte de prediccion ni las metricas de error obtenidas.
+Su relevancia es la de un ejemplo reproducible de pipeline de forecasting estacional: descomposición de estacionalidad diaria, semanal y anual sobre 438.290 filas de datos horarios, con métricas de error publicadas y un servicio listo para desplegar en Docker. No compite con modelos meteorológicos numéricos ni con LLM; es una herramienta de pronóstico estadístico para horizontes cortos (tres días a intervalos de seis horas) en dos ubicaciones concretas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Prophet (modelo aditivo de series temporales con tendencia, estacionalidad y festivos; no es un transformer) |
-| Parametros totales | no disponible (no aplica; Prophet no se describe en numero de parametros) |
+| Arquitectura | Prophet (modelo aditivo de series temporales con estacionalidad y tendencia) |
+| Parametros totales | no disponible (no es un modelo neuronal; no aplica el concepto de parametros) |
 | Parametros activos | no aplica |
-| Longitud de contexto | no disponible (no aplica; el modelo consume una serie temporal historica, no una ventana de tokens) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no aplica; horizonte de pronostico de 3 dias a intervalos de 6 horas |
+| Tipos de cuantizacion | no disponible (modelos serializados en pickle, sin cuantizacion) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural; la API usa cadenas en ingles para `type` y `city`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 0.0 GB; no se declaran safetensors, GGUF ni serializacion de Prophet) |
+| Formato de pesos | `.pkl` (pickle de Python), cuatro ficheros: `temp_delhi.pkl`, `temp_kolkata.pkl`, `rhum_delhi.pkl`, `rhum_kolkata.pkl` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Prophet, un modelo de regresion aditiva descompuesta en componentes de tendencia por tramos (piecewise linear o logistica), estacionalidades de Fourier (diaria, semanal, anual) y efectos de festivos. El autor configura explicitamente tres hiperparametros: `changepoint_prior_scale` reducido de 0.2 a 0.05 para suavizar la tendencia y evitar sobreajuste al ruido; `seasonality_prior_scale` documentado con valores de referencia de 20.0 para estacionalidad fuerte y 5.0 para estacionalidad suave; y `changepoint_range` (por defecto 0.8) para controlar la proporcion de la serie donde se permiten puntos de cambio. No se especifica el valor final aplicado para `seasonality_prior_scale` ni `changepoint_range` en el modelo entrenado.
+Cada uno de los cuatro modelos es un Prophet independiente, es decir, un modelo aditivo que descompone la serie en tendencia, estacionalidad y efectos de días festivos (aunque la model card no menciona festivos). La configuración activa estacionalidad diaria, semanal y anual (`daily_seasonality`, `weekly_seasonality`, `yearly_seasonality` a `true`), lo que permite capturar el ciclo día-noche, el patrón semanal y la variación estacional anual típica del clima monzónico del norte y este de India.
 
-En cuanto a los datos, la model card menciona un preprocesado basado en eliminacion de outliers con puntuacion Z mayor que 3 (`Z = (x - media) / desviacion tipica`), motivado por los ciclones Apmhan y Remal en Bengala Occidental, que introdujeron valores atipicos en la serie. No se indica el numero de observaciones, el rango temporal, la frecuencia de muestreo, la fuente de los datos ni si hubo validacion cruzada temporal. Tampoco se documenta ningun proceso de RLHF, DPO ni ajuste fino supervisado, ya que no aplica a este tipo de modelo. No se declara ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
+Los datos de entrenamiento provienen de Meteostat en frecuencia horaria, para Delhi y Kolkata, cubriendo del 1 de enero de 2000 al 31 de diciembre de 2024. El conjunto contiene 438.290 filas y ocho variables: `temp`, `dwpt`, `rhum`, `prcp`, `wdir`, `wspd`, `pres` y `coco`. Los valores faltantes se trataron con imputación guiada por dominio, según se detalla en el notebook `weatherman.ipynb`. No se menciona uso de RLHF, DPO ni técnicas de aprendizaje profundo; el ajuste es el clásico de Prophet por máxima verosimilitud con regularización de estacionalidades.
 
 ## Capacidades
 
-- Prevision de temperatura y humedad a partir de una serie temporal historica.
-- Modelado automatico de estacionalidad diaria, semanal y anual mediante terminos de Fourier.
-- Incorporacion de festivos y eventos especiales como regresores adicionales.
-- Robustez ante valores faltantes sin necesidad de imputacion explicita.
-- Deteccion automatica de puntos de cambio en la tendencia (changepoints).
-- Modelado de tendencias no lineales (por ejemplo, crecimiento exponencial) mediante la componente logistica.
-- Gestion de outliers documentada mediante filtrado por puntuacion Z.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
-- No dispone de modo de razonamiento (thinking mode), vision ni audio.
+- Predicción de temperatura horaria para Delhi y Kolkata con intervalo de confianza.
+- Predicción de humedad relativa horaria para las mismas dos ciudades con intervalo de confianza.
+- Pronóstico a tres días vista en intervalos de seis horas.
+- Descomposición explícita de estacionalidad diaria, semanal y anual (útil para análisis exploratorio).
+- Servicio HTTP mediante FastAPI con endpoint `POST /weatherpredictor`.
+- Carga remota de modelos desde Hugging Face Hub mediante `huggingface_hub`.
+- Aplicación de demostración en Streamlit (`app.py`).
+- Empaquetado en Docker con puerto 10000.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto.
 
 ## Casos de uso
 
-- Prevision meteorologica local a corto y medio plazo: el modelo puede generar curvas de temperatura y humedad horarias o diarias para una estacion concreta, aprovechando la estacionalidad multiple que Prophet detecta de forma automatica.
-- Planificacion agricola: estimacion de ventanas de temperatura y humedad para decidir riego, siembra o cosecha, usando la componente estacional anual y la tolerancia a datos faltantes de sensores.
-- Gestion energetica de edificios: prevision de demanda de climatizacion a partir de temperatura y humedad previstas, integrable en sistemas de control HVAC que necesitan series con horizonte de 24 a 168 horas.
-- Monitorizacion de sensores IoT: relleno de huecos en series de estaciones meteorologicas con datos faltantes, ya que Prophet no requiere imputacion previa.
-- Analisis retrospectivo de eventos extremos: el flujo de deteccion de outliers por puntuacion Z documentado (caso de los ciclones Apmhan y Remal) sirve como plantilla para limpiar series historicas antes de reentrenar.
-- Docencia y prototipado de series temporales: repositorio de referencia para comparar Prophet frente a ARIMA/SARIMA y LSTM en terminos de esfuerzo de ajuste, coste computacional y riesgo de sobreajuste, tal como describe el autor.
-- Generacion de informes meteorologicos automatizados: alimentar un pipeline de reporting con las predicciones puntuales y los intervalos de incertidumbre que Prophet produce de serie.
+- **Pronóstico meteorológico local para aplicaciones móviles**: la API devuelve temperatura y humedad con cotas de confianza para una marca temporal concreta, lo que permite mostrar un widget de "próximas 72 horas" en apps de Delhi o Kolkata sin depender de un proveedor externo de pago.
+- **Planificación agrícola de corto plazo**: agricultores y cooperativas del cinturón periurbano de Delhi pueden consultar humedad relativa prevista a seis horas para decidir ventanas de riego o de pulverización, usando los intervalos inferior y superior como indicador de riesgo.
+- **Gestión energética de edificios**: los operadores de HVAC en Kolkata pueden anticipar la carga de refrigeración a partir de la temperatura y humedad previstas, ajustando consignas de climatización con 24-72 horas de antelación.
+- **Logística y cadena de frío**: empresas de distribución de productos perecederos pueden integrar la API en su planificador para estimar exposición térmica en trayectos urbanos y decidir rutas o ventanas horarias de reparto.
+- **Investigación y docencia en series temporales**: el repositorio incluye notebook de EDA, gráficos de componentes estacionales y comparativa de estacionalidad anual entre ambas ciudades, lo que lo convierte en un caso de estudio reproducible para cursos de forecasting.
+- **Prototipado rápido de servicios meteorológicos**: al estar dockerizado y expuesto con FastAPI, un equipo puede desplegarlo en un contenedor de 512 MB de RAM y validar una integración interna en horas, sustituyéndolo después por un proveedor comercial si necesita cobertura geográfica mayor.
+- **Sistemas de alerta temprana de confort térmico**: combinando temperatura y humedad relativas se puede calcular un índice de bochorno aproximado y emitir avisos para poblaciones vulnerables en olas de calor, siempre con las cautelas de un modelo entrenado solo con datos históricos hasta 2024.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MAE, RMSE, MAPE ni comparaciones cuantitativas con ARIMA, SARIMA o LSTM; solo expone una comparacion cualitativa de ventajas y limitaciones.
+La model card publica métricas de backtest agregado diario sobre un conjunto de test reservado de 90 días (MAE y RMSE):
+
+| Ciudad | Variable | MAE | RMSE | Unidad |
+|---|---|---|---|---|
+| Delhi | Temperatura | 1,073 | 1,330 | °C |
+| Delhi | Humedad relativa | 6,099 | 6,922 | % |
+| Kolkata | Temperatura | 1,474 | 1,732 | °C |
+| Kolkata | Humedad relativa | 4,917 | 6,477 | % |
+
+No se han publicado resultados frente a otros modelos (persistencia, ARIMA, LSTM, modelos meteorológicos numéricos) en la información disponible, por lo que no es posible establecer una comparación de rendimiento relativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; Prophet es un modelo estadistico que se ejecuta en CPU y no requiere GPU.
-- GPU recomendadas: no aplica. El entrenamiento y la inferencia de Prophet son viables en CPU convencional.
-- Cabe en GPU consumer: si, pero no es necesario; el cuello de botella es la memoria RAM para la serie historica y la libreria de optimizacion (Stan/cmdstanpy).
-- Opciones de despliegue: el repositorio no incluye artefactos de despliegue. En su lugar, el modelo se reconstruye con la libreria `prophet` de Python o R; para servirlo como API se puede envolver en FastAPI, Flask o un contenedor propio. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. Dependen del tamano de la serie y del numero de componentes estacionales; en la practica, el ajuste de Prophet sobre series de miles de puntos se mide en segundos o pocos minutos en CPU.
+- **VRAM**: no aplica; no hay inferencia en GPU. Los modelos Prophet son objetos de CPU.
+- **RAM estimada**: cada pickle de Prophet ocupa del orden de decenas de megabytes; el servicio completo cabe holgadamente en 512 MB–1 GB de RAM.
+- **CPU**: cualquier CPU x86-64 moderna es suficiente; el cuello de botella es el tiempo de carga inicial del pickle y de las dependencias de Prophet (Stan/CmdStanPy).
+- **GPU recomendadas**: ninguna; no se aprovecha GPU.
+- **Consumer GPU**: irrelevante para este modelo.
+- **Opciones de despliegue**: `uvicorn main:app --host 0.0.0.0 --port 10000`, contenedor Docker incluido (`docker build -t weatherman .`), y demo Streamlit con `app.py`. No aplican vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles en la información proporcionada. Por la naturaleza de Prophet, la inferencia por petición es de milisegundos una vez cargado el modelo, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Estacionalidad multiple | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Weatherman (Prophet) | Serie temporal aditiva | no aplica | no aplica (serie historica completa) | Si (diaria, semanal, anual) | Apache 2.0 | Repositorio HF de 0.0 GB, sin pesos declarados |
-| ARIMA / SARIMA | Serie temporal estadistica | no aplica | no aplica | Si, solo en variante SARIMA y con configuracion manual | Depende de la implementacion (statsmodels: BSD) | Amplia en librerias estadisticas |
-| LSTM para series temporales | Red neuronal recurrente | Configurable (miles a millones) | Ventana fija de pasos | Aprendida, requiere datos y ajuste | Depende del framework | Amplia en PyTorch/TensorFlow |
-| Prophet (libreria original de Meta) | Serie temporal aditiva | no aplica | no aplica | Si | MIT | Codigo abierto en GitHub |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, alternativas de la misma categoría serían otros modelos Prophet ajustados a series meteorológicas, ARIMA/SARIMAX o modelos de gradient boosting para regresión tabular de series temporales; sin embargo, no se han publicado métricas cruzadas que permitan una comparación rigurosa.
 
-La comparativa se limita a alternativas metodologicas, ya que no existen modelos de lenguaje comparables en el repositorio. El autor defiende Prophet frente a ARIMA por su manejo automatico de estacionalidad y frente a LSTM por menor coste computacional y menor riesgo de sobreajuste en datasets pequenos.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| weatherman (este) | no aplica (Prophet) | horizonte 3 días / 6 h | MAE 1,07–1,47 °C; 4,9–6,1 % HR | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, artefactos serializados ni pipeline declarado; no es desplegable tal cual y requiere reconstruir el modelo a partir de la metodologia descrita.
-- No hay informacion sobre el dataset de entrenamiento: ubicacion geografica, rango temporal, frecuencia de muestreo ni numero de observaciones. La validez de las predicciones fuera de ese contexto es desconocida.
-- No se han publicado metricas de error (MAE, RMSE, MAPE) ni validacion temporal, por lo que no es posible evaluar la calidad de las previsiones.
-- Prophet asume una estructura aditiva con estacionalidades de Fourier; puede no capturar interacciones no lineales complejas entre temperatura, humedad y presion que si modelan enfoques de deep learning.
-- La eliminacion de outliers con puntuacion Z mayor que 3 puede descartar eventos extremos reales (ciclones, olas de calor) que son precisamente los casos de mayor interes operativo.
-- El ajuste de hiperparametros (`changepoint_prior_scale`, `seasonality_prior_scale`, `changepoint_range`) se documenta de forma cualitativa, sin una busqueda sistematica ni resultados de validacion que respalden los valores elegidos.
-- No hay informacion sobre sesgos, idiomas ni restricciones adicionales de la licencia Apache 2.0 mas alla de las obligaciones habituales de atribucion y aviso de cambios.
-- Proyecto personal de aprendizaje con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de mantenimiento, soporte ni uso en produccion.
+- **Cobertura geográfica mínima**: solo Delhi y Kolkata. Cualquier otra ciudad no está soportada y la API rechazará la petición o devolverá resultados sin sentido.
+- **Horizonte corto**: el pronóstico se limita a tres días a intervalos de seis horas; no es adecuado para planificación semanal o estacional.
+- **Datos hasta 2024**: el modelo no incorpora información posterior al 31 de diciembre de 2024, por lo que no captura cambios de régimen climático recientes ni anomalías posteriores.
+- **Riesgo de deriva**: Prophet asume estacionalidad estable; episodios extremos (olas de calor, monzones atípicos) pueden quedar fuera de los intervalos de confianza publicados.
+- **Formato pickle**: cargar ficheros `.pkl` de origen remoto implica riesgo de ejecución de código arbitrario; conviene verificar la integridad y la procedencia antes de deserializar en producción.
+- **Sin benchmarks comparativos**: las métricas publicadas son de backtest propio y no se han contrastado con líneas base externas, lo que impide evaluar su ventaja real.
+- **Idioma y documentación**: la API y la documentación están en inglés; no hay soporte multiidioma ni localización de mensajes de error.
+- **Licencia**: Apache 2.0 permite uso comercial y modificación, pero exige conservar el aviso de licencia y no ofrece garantías; el autor no asume responsabilidad por decisiones tomadas a partir de las predicciones.
+- **Madurez del proyecto**: 31 descargas y 0 likes en el momento de la consulta; no hay evidencia de mantenimiento activo ni de comunidad, por lo que el soporte es limitado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anmolsehgal/weatherman
-- Libreria Prophet (Meta): https://github.com/facebook/prophet
-- Documentacion de Prophet: https://facebook.github.io/prophet/
-- No se han encontrado en la busqueda web papers, blogs, demos ni repositorios adicionales asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/anmolsehgal/weatherman
+- Repositorio GitHub: https://github.com/sehgalanmol/weatherman.git
+- Documentación de Prophet: https://facebook.github.io/prophet/
+- Fuente de datos Meteostat: https://meteostat.net/

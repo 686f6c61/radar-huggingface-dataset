@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Shiftedx/qwopus3.8-27b-flash-mxfp4-vision-mtplx · Hugging Face",
-      "url": "https://huggingface.co/Shiftedx/qwopus3.8-27b-flash-mxfp4-vision-mtplx",
-      "snippet": "Instructions to use Shiftedx/qwopus3.8-27b-flash-mxfp4-vision-mtplx with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Qwopus3.8 27B Flash MLX Quants - a Shiftedx Collection",
-      "url": "https://huggingface.co/collections/Shiftedx/qwopus38-27b-flash-mlx-quants",
-      "snippet": "Qwopus3.8 27B Flash MLX/MTPLX: MXFP4, MXFP8, and attention8 + BF16 recurrence, with BF16 vision and native MTP."
-    },
-    {
-      "title": "Qwopus3.8 27B Flash Mxfp4 Vision Mtplx by Shiftedx",
-      "url": "https://llm-explorer.com/model/Shiftedx%2Fqwopus3.8-27b-flash-mxfp4-vision-mtplx,4lROvjkEutYAZlqCnzgRbx",
-      "snippet": "Qwopus3.8 27B Flash Mxfp4 Vision Mtplx is an open-source language model by Shiftedx. Features: 27b LLM, VRAM: 15.8GB, License: apache-2.0, LLM Explorer Score: 0.31."
-    },
-    {
-      "title": "Qwopus3.8 27b Flash Mxfp4 Vision Mtplx - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/shiftedx/qwopus3.8-27b-flash-mxfp4-vision-mtplx",
-      "snippet": "Registry entry for model Qwopus3.8 27b Flash Mxfp4 Vision Mtplx; source metadata pending."
-    },
-    {
-      "title": "Qwopus3.8 27B Flash Abliterated Mxfp4 Vision Mtplx by Shiftedx",
-      "url": "https://llm-explorer.com/model/Shiftedx%2Fqwopus3.8-27b-flash-abliterated-mxfp4-vision-mtplx,348SZgTb86nGqvpkzWI8Eh",
-      "snippet": "Rank the Qwopus3.8 27B Flash Abliterated Mxfp4 Vision Mtplx capabilities Have you tried this model? Rate its performance — this feedback helps the ML community find the right model for their needs."
-    }
-  ]
+  "sources": []
 }

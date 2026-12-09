@@ -2,113 +2,105 @@
 
 ## Resumen
 
-Rakshi1/fake-news-detector es un clasificador binario de texto desarrollado por el usuario Rakshi1 que determina si un articulo periodistico es falso (etiqueta 0) o real (etiqueta 1) a partir de su titular y su cuerpo. No es un modelo de lenguaje generativo, sino un modelo discriminativo entrenado especificamente para la tarea, construido con Keras y TensorFlow sobre una red recurrente LSTM. Resuelve un problema acotado y bien definido: el triaje automatico de contenido informativo en ingles, con una ventana de entrada fija de 300 tokens.
+`Rakshi1/fake-news-detector` es un modelo de clasificación binaria de texto entrenado para distinguir noticias falsas de noticias reales. Lo desarrolla el usuario Rakshi1 y se publica en Hugging Face bajo licencia MIT. No es un modelo de lenguaje generativo: es un clasificador supervisado construido con Keras y TensorFlow, compuesto por una capa de embedding, una capa LSTM y una capa densa con activación sigmoide que devuelve una probabilidad de que el texto sea "Real News" (1) o "Fake News" (0).
 
-Tecnicamente es un modelo muy ligero (embedding de 128 dimensiones, una unica capa LSTM de 64 unidades y una capa densa de salida con activacion sigmoide), entrenado sobre el dataset ISOT Fake and Real News. El autor declara un 91,83 % de exactitud, un 94,04 % de precision y un 91,62 % de F1 sobre una particion de test estratificada del 20 %. Es relevante ahora como ejemplo de pipeline completo y reproducible de clasificacion de texto con deep learning clasico (no transformers), desplegado ademas como aplicacion web interactiva en Hugging Face Spaces.
+El modelo se entrena sobre el dataset ISOT Fake and Real News, un corpus ampliamente utilizado en tareas de detección de desinformación. Su arquitectura es deliberadamente ligera: vocabulario de 20.000 tokens, secuencias de 300 tokens, embeddings de 128 dimensiones y 64 unidades LSTM. Esto lo hace apto para entornos con recursos limitados, aunque también limita su capacidad de generalización frente a dominios distintos del corpus de entrenamiento.
 
-El repositorio es pequeno (0,0 GB declarados), no registra descargas ni likes en el momento de la consulta y su licencia MIT permite uso comercial. Es, por tanto, un punto de partida util para prototipos y proyectos educativos, no un sistema de verificacion factual listo para produccion.
+Es relevante como referencia práctica para quien necesite un clasificador de noticias falsas rápido de desplegar y con métricas declaradas razonables (F1 de 0,9162). No obstante, conviene tratarlo como un modelo de demostración y no como una herramienta de verificación periodística en producción sin una evaluación adicional sobre datos propios.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal recurrente (LSTM) sobre embeddings, tipo encoder discriminativo. Secuencia: embedding -> LSTM -> dropout -> densa con sigmoide |
-| Parametros totales | no disponible (el autor no publica la cifra; la arquitectura declarada, embedding de 20.000 x 128 y LSTM de 64 unidades, implica del orden de unos pocos millones de parametros) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 300 tokens (longitud de secuencia fija usada en el entrenamiento) |
-| Tipos de cuantizacion | no disponible (no se documenta ningun esquema de cuantizacion) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Red neuronal recurrente: Embedding + LSTM + Dropout + Dense (sigmoide) |
+| Parámetros totales | no disponible (no se declara el recuento; el tamaño del repo es de 0,0 GB) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 300 tokens (longitud de secuencia fija) |
+| Tipos de cuantización | no disponible (pesos Keras en coma flotante; no se publican variantes cuantizadas) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | Keras nativo (models/fake_news_lstm.keras) mas tokenizer serializado en pickle (models/tokenizer.pickle) |
+| Formato de pesos | `.keras` (Keras v3) y tokenizador en `.pickle` |
 
 ## Arquitectura y entrenamiento
 
-La red sigue una arquitectura secuencial clasica de clasificacion de texto. La entrada combina titular y cuerpo del articulo, se normaliza (conversion a minusculas, eliminacion de simbolos y normalizacion de espacios en blanco) y se tokeniza con un vocabulario de 20.000 terminos. Las secuencias se recortan o rellenan a 300 tokens. Despues, una capa de embedding de 128 dimensiones con `mask_zero=True` alimenta una LSTM de 64 unidades con `return_sequences=False`, seguida de un dropout del 0,3 y una capa densa de una sola unidad con activacion sigmoide. El umbral de decision es 0,5: por debajo se etiqueta como noticia falsa y a partir de ahi como real. La salida del sigmoide se reutiliza como porcentaje de confianza en la aplicacion de demostracion.
+La red procesa la concatenación del titular y el cuerpo de la noticia. Primero aplica un preprocesado de texto (minúsculas, eliminación de símbolos y normalización de espacios), después tokeniza con un vocabulario de 20.000 palabras y trunca o rellena a 300 tokens. La secuencia pasa por una capa de embedding de 128 dimensiones con `mask_zero=True`, una LSTM de 64 unidades con `return_sequences=False`, un dropout del 30 % y una capa densa de una unidad con activación sigmoide. El umbral de decisión es 0,5.
 
-El entrenamiento es un aprendizaje supervisado binario sobre el ISOT Fake and Real News Dataset, con una particion de test estratificada del 20 %. No se documenta en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset, el numero de epocas ni si se aplicaron tecnicas de ajuste adicional como RLHF o DPO (no aplicables en un clasificador de este tipo). Tampoco hay innovaciones tecnicas destacables: es una implementacion estandar y didactica. La unica evidencia de evaluacion complementaria es la matriz de confusion declarada: 283 de 300 noticias falsas detectadas correctamente (94,3 %) y 268 de 300 noticias reales detectadas correctamente (89,3 %).
+El entrenamiento es supervisado sobre el dataset ISOT Fake and Real News, con una partición estratificada de test del 20 %. La model card no detalla el número de épocas, la función de pérdida, el optimizador ni si se aplicaron técnicas de regularización adicionales más allá del dropout. Tampoco se documenta ningún proceso de RLHF, DPO ni ajuste fino posterior; es un clasificador entrenado de forma directa sobre etiquetas binarias.
 
 ## Capacidades
 
-- Clasificacion binaria de texto en ingles: devuelve la etiqueta "real" o "falsa" junto con un porcentaje de confianza derivado de la salida sigmoide.
-- Procesamiento conjunto de titular y cuerpo del articulo, con preprocesado integrado (minusculas, eliminacion de simbolos, normalizacion de espacios).
-- Entrada de hasta 300 tokens por articulo; el texto adicional se trunca.
-- Reconocimiento de patrones estilisticos y de redaccion asociados a cada clase en el dataset de entrenamiento.
-- Inferencia sobre CPU sin necesidad de GPU, dado el tamano reducido de la red.
-- Distribucion de codigo completa: script de entrenamiento, evaluacion, prediccion, preprocesador y aplicacion Streamlit.
-
-No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, function calling, capacidades de agente ni modo de razonamiento extendido. No es multilingue: solo ingles.
+- Clasificación binaria de texto: distingue entre noticia falsa (0) y noticia real (1) a partir de titular y cuerpo.
+- Salida de probabilidad calibrada de forma implícita mediante sigmoide, con umbral configurable en 0,5.
+- Procesamiento de textos en inglés de hasta 300 tokens; los textos más largos se truncan.
+- Preprocesado integrado en el flujo de inferencia (minúsculas, eliminación de símbolos, normalización de espacios).
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo de pensamiento ni etiquetas think.
+- No tiene capacidades de visión, audio ni generación de texto.
+- Multilingüismo limitado al inglés; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Moderacion de contenidos en plataformas UGC: el modelo actua como primera capa de triaje sobre articulos enviados por usuarios en ingles, marcando los que superan el umbral de sospecha para revision humana posterior. Su bajo coste computacional permite ejecutarlo sobre todo el flujo entrante en lugar de muestrearlo.
-- Agregadores de noticias y lectores RSS: integrado en el pipeline de ingesta, puede asignar una etiqueta de fiabilidad a cada entrada antes de mostrarla al usuario, con la confianza del sigmoide como indicador para ordenar o atenuar la visualizacion.
-- Filtrado de datasets para investigacion: al clasificar texto en ingles a escala, sirve para depurar corpus, separar subconjuntos por estilo redaccional o etiquetar provisionalmente grandes volumenes de articulos antes de una anotacion manual.
-- Sistemas de alerta temprana en redacciones: un periodista puede pegar titular y cuerpo de una pieza sospechosa y obtener en milisegundos una senal de alarma con porcentaje de confianza, util como segundo par de ojos automatizado en verificacion rapida.
-- Analisis retrospectivo de desinformacion: procesamiento por lotes de un historico de articulos para estudiar la evolucion temporal de patrones asociados a noticias falsas en un medio o una campana concreta.
-- Prototipos y docencia de NLP: el repositorio incluye notebook de 12 pasos, codigo fuente modular y curvas de entrenamiento, lo que lo hace adecuado como material de practicas para explicar tokenizacion, embeddings, LSTM y evaluacion con matriz de confusion.
-- Aplicacion web ligera sin GPU: el modelo se puede servir con Streamlit o FastAPI en una instancia de CPU basica, lo que abarata el despliegue de demos publicas o entornos de pruebas internos.
+- Moderación de contenidos en foros y comunidades: el modelo puede puntuar titulares y cuerpos de artículos compartidos por usuarios y marcar automáticamente aquellos con alta probabilidad de ser falsos, usando el umbral de 0,5 o uno más conservador para reducir falsos positivos.
+- Filtrado previo en agregadores de noticias: integrado como primer paso de un pipeline, descarta candidatos sospechosos antes de una revisión humana, aprovechando su bajo coste computacional y su latencia reducida.
+- Herramienta educativa en cursos de NLP: sirve para ilustrar el flujo completo de un clasificador supervisado (tokenización, embeddings, LSTM, métricas de evaluación) con un ejemplo real y código de carga reproducible.
+- Prototipado rápido de verificación de desinformación: permite validar una hipótesis de producto o una interfaz de usuario (por ejemplo, la app Streamlit incluida) antes de invertir en un modelo mayor o en un servicio de fact-checking.
+- Enriquecimiento de datasets de investigación: puede etiquetar de forma automática grandes volúmenes de titulares en inglés para construir corpus preliminares, siempre con revisión posterior dado el recall de 0,8933.
+- Detección de estilo sensacionalista: aunque el modelo se presenta como detector de noticias falsas, su señal aprendida captura patrones léxicos y de estilo; puede reutilizarse como heurística para marcar titulares con lenguaje alarmista o no verificado.
+- Despliegue en entornos con recursos limitados: al ser una red pequeña en Keras, cabe en CPU y en instancias modestas, lo que facilita su uso en pruebas internas o en dispositivos sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (metricas no verificadas de forma independiente, campo `verified: false`), evaluados sobre una particion de test estratificada del 20 % del ISOT Fake and Real News Dataset:
+Resultados declarados por el autor sobre una partición de test estratificada del 20 % del dataset ISOT (no verificados de forma independiente):
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | Accuracy | 0,9183 |
 | Precision | 0,9404 |
 | Recall | 0,8933 |
 | F1 Score | 0,9162 |
 
-Matriz de confusion declarada:
+Matriz de confusión declarada en la model card:
 
-| Clase real | Correctamente detectadas |
+| Clase | Aciertos |
 |---|---|
-| Noticia falsa | 283 / 300 (94,3 %) |
-| Noticia real | 268 / 300 (89,3 %) |
+| Fake detectadas correctamente | 283 / 300 (94,3 %) |
+| Real detectadas correctamente | 268 / 300 (89,3 %) |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos sobre el mismo conjunto de evaluacion.
+No se han publicado resultados de benchmarks en la información disponible más allá de estas métricas sobre el propio corpus de evaluación. No hay comparación con MMLU, HumanEval, GSM8K ni otros benchmarks estándar, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cualquier formato. La red (embedding de 20.000 x 128 mas una LSTM de 64 unidades) es de pocos millones de parametros, muy por debajo de cualquier transformer pequeno.
-- GPU recomendadas: no requiere GPU. Cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) es mas que suficiente; tambien funciona en CPU.
-- Cabe en cualquier GPU consumer, e incluso en entornos sin GPU: portatiles, contenedores de CPU y planes gratuitos de Hugging Face Spaces.
-- Opciones de despliegue: TensorFlow/Keras nativo, TensorFlow Serving, API propia con FastAPI o Flask, aplicacion Streamlit (incluida en el repositorio) y Hugging Face Spaces. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un transformer con pesos GGUF o safetensors.
-- Latencia y throughput estimados: no disponible. No se han publicado cifras. Dado el tamano de la red, cabe esperar inferencia en decenas de milisegundos por articulo en CPU y bastante menor en GPU, pero es una expectativa derivada de la arquitectura, no un dato medido.
-- Dependencias: TensorFlow y Keras, mas el fichero `tokenizer.pickle` descargado junto a los pesos. El preprocesado debe replicarse exactamente para que las predicciones sean coherentes.
+- VRAM estimada: no disponible con precisión; por el tamaño del repo (0,0 GB) y la arquitectura (embedding de 20.000 × 128 y LSTM de 64 unidades), el modelo es del orden de pocos megabytes y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; funciona en CPU sin problema. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es más que suficiente.
+- Cabe en GPU consumer: sí, en todas las gamas actuales, e incluso en entornos sin GPU.
+- Opciones de despliegue: TensorFlow/Keras nativo, carga mediante `hf_hub_download` y `load_model`; la app de referencia usa Streamlit. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles de forma oficial; por la arquitectura, la inferencia es de milisegundos por muestra en CPU y puede procesar lotes grandes en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de especificaciones tecnicas publicas de alternativas directamente comparables en la informacion consultada. La siguiente tabla recoge lo que se conoce de cada una:
-
-| Modelo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Métricas declaradas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rakshi1/fake-news-detector | LSTM sobre embeddings de Keras | no disponible (pocos millones) | 300 tokens | MIT | Modelo en Hugging Face + Space |
-| DevNumb/fakeNewsDetector | DistilRoBERTa aplicado a texto extraido de una URL, con comprobacion de credibilidad de la fuente | no disponible | no disponible | no disponible | Space en Hugging Face |
-| MIT Fake News Patterns Detector | Detector basado en deep learning orientado a explicar patrones linguisticos | no disponible | no disponible | no disponible | Demo web publica |
-| truthlens (rakshanamahesh) | Detector con machine learning y NLP | no disponible | no disponible | no disponible | Repositorio en GitHub |
+| Rakshi1/fake-news-detector | LSTM + embedding (Keras) | 300 tokens | Accuracy 0,9183; F1 0,9162 | MIT | Hugging Face |
+| Clasificadores basados en BERT (por ejemplo, `bert-base-uncased` ajustado) | Transformer encoder | 512 tokens | no disponible en esta ficha | Apache 2.0 (base) | Hugging Face |
+| Modelos zero-shot de NLI (por ejemplo, `facebook/bart-large-mnli`) | Transformer encoder-decoder | 1024 tokens | no disponible en esta ficha | MIT | Hugging Face |
 
-La diferencia principal observable es de planteamiento: este modelo clasifica el texto pegado por el usuario, mientras que alternativas como la de DevNumb parten de una URL y anaden senales externas de credibilidad de la fuente. No hay datos publicos que permitan comparar rendimiento entre ellas.
+No se dispone de datos de benchmarks comparables en la información proporcionada para establecer una comparación cuantitativa con alternativas. La comparación cualitativa se limita a tipo de arquitectura, longitud de contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio y estilo: el modelo se entrena sobre el ISOT Fake and Real News Dataset y aprende patrones de redaccion propios de ese corpus. Puede estar explotando artefactos estilisticos del dataset (formato de agencia, puntuacion, longitud) en lugar de senales reales de veracidad, lo que se traduce en una degradacion fuerte ante cambios de dominio.
-- No es un verificador de hechos: clasifica la forma del texto, no su contenido. Una noticia real redactada con un estilo atipico puede recibir la etiqueta de falsa, y una noticia falsa redactada imitando el estilo de agencia puede pasar el filtro.
-- Riesgo de alucinacion: no aplica en el sentido generativo, ya que el modelo no produce texto. El riesgo equivalente es el de falsos positivos y falsos negativos con una confianza aparentemente alta, porque el sigmoide no esta calibrado de forma explicita.
-- Metricas no verificadas: todos los resultados declarados tienen `verified: false` y provienen del propio autor. No se ha realizado una evaluacion independiente.
-- Limitacion idiomatica: solo ingles. Cualquier texto en otro idioma producira predicciones sin sentido, ya que el tokenizador tiene un vocabulario de 20.000 terminos en ingles.
-- Limitacion de contexto: 300 tokens por articulo con truncado posterior. Los articulos largos pierden informacion, precisamente la parte final del cuerpo, que puede ser relevante.
-- Desbalance entre clases en la practica: la precision (94,04 %) es superior al recall (89,33 %), lo que indica una tendencia a clasificar como falsas algunas noticias reales. En un uso de moderacion esto implica carga de revision innecesaria.
-- Repositorio sin traccion: 0 descargas y 0 likes en la consulta, sin mantenimiento ni issues documentados. No hay garantia de soporte, actualizaciones ni correccion de errores.
-- Licencia: MIT, permisiva y apta para uso comercial, pero no incluye ninguna garantia. Conviene revisar ademas las condiciones de uso del dataset ISOT para un despliegue comercial.
-- Recomendacion de uso: emplearlo como senal auxiliar o herramienta de triaje, nunca como decision final sobre la veracidad de un contenido.
+- Sesgos de dominio: entrenado únicamente sobre el dataset ISOT, por lo que puede aprender sesgos específicos de ese corpus (estilo de agencia, formato de Reuters, etc.) y fallar en dominios distintos.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza; el modelo no explica sus decisiones.
+- Limitación de idioma: solo inglés; no se ha evaluado en castellano ni en otros idiomas.
+- Limitación de longitud: los textos de más de 300 tokens se truncan, lo que puede eliminar información relevante en artículos largos.
+- Métricas no verificadas: los resultados del model-index están marcados como `verified: false`; proceden del autor y no de una evaluación independiente.
+- Recall moderado: un 89,33 % implica que aproximadamente una de cada diez noticias reales se clasifica como falsa, lo que puede generar falsos positivos en producción.
+- Licencia MIT: permite uso comercial, pero no exime de responsabilidad sobre las decisiones tomadas a partir de las predicciones.
+- No apto como verificador de hechos autónomo: debe usarse como señal auxiliar dentro de un flujo con revisión humana.
+- Fecha de creación futura en los metadatos (2026-09-23): conviene tratar las fechas con cautela.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Rakshi1/fake-news-detector
-- Aplicacion interactiva (Hugging Face Space): https://huggingface.co/spaces/Rakshi1/fake-news-detector-app
-- Notebook en Google Colab (perfil del autor): https://colab.research.google.com/github/Rakshi1
-- Repositorio GitHub relacionado: https://github.com/RakeshBabuGajula/Fake_News_Detector
-- Alternativa basada en DistilRoBERTa y analisis de URL: https://huggingface.co/spaces/DevNumb/fakeNewsDetector
-- Detector de patrones de noticias falsas del MIT: http://fakenews.mit.edu/
-- Repositorio truthlens: https://github.com/rakshanamahesh/truthlens
+- Aplicación demo (Space): https://huggingface.co/spaces/Rakshi1/fake-news-detector-app
+- Repositorio de notebooks en GitHub (referenciado en el badge de Colab): https://github.com/Rakshi1

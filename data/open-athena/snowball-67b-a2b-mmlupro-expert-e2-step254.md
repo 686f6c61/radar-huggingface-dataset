@@ -2,115 +2,105 @@
 
 ## Resumen
 
-Snowball-67B-A2B-MMLUPro-Expert-E2-Step254 es un checkpoint de investigación publicado por el colectivo open-athena dentro del proyecto Marin. Se trata de un ajuste fino supervisado (SFT) completo del modelo base open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92 (denominado "student B"), entrenado específicamente sobre 1.359 trazas correctas de MMLU-Pro generadas por GLM 5.3. Forma parte del "experimento de transferencia de dos expertos" de Marin, en el que se especializa un mismo estudiante en dos dominios distintos (expertos E y E₂) para estudiar la transferencia de conocimiento.
+Snowball-67B-A2B-MMLUPro-Expert-E2-Step254 es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por open-athena en el marco del proyecto Marin. Se trata del "experto MMLU-Pro" del experimento de transferencia de dos expertos de Marin: un ajuste fino supervisado (SFT) completo del modelo estudiante Snowball B sobre 1.359 trazas correctas de GLM 5.3 para preguntas de MMLU-Pro. El objetivo del experimento es estudiar la transferencia de capacidad de razonamiento desde un modelo profesor (GLM 5.3) hacia un estudiante de 67.000 millones de parámetros totales con 2.000 millones activos por token.
 
-El modelo tiene 67.078.882.816 parámetros totales en formato safetensors (134,2 GB de repositorio, lo que corresponde a pesos en bf16). La nomenclatura "67B-A2B" y la etiqueta `grug_moe` indican una arquitectura de mezcla de expertos (MoE) con aproximadamente 2.000 millones de parámetros activos por token, aunque la model card no desglosa esa cifra de forma explícita. La evaluación se realizó con un contexto de 32.768 tokens, modo "thinking" activado y un límite de generación de 30.720 tokens.
+El modelo parte de open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92, un estudiante ya entrenado con 10 billones de tokens y RLVR mixto. Sobre esa base se aplica un SFT de tres épocas (254 actualizaciones con batch de 16) con el router congelado, lo que da lugar a un especialista en el benchmark MMLU-Pro. El resultado es un incremento notable en MMLU-Pro (del 44,5 al 66,4 en el subconjunto de entrenamiento) manteniendo el rendimiento en otras tareas como GSM8K (93,9) o MATH500 (90,4), aunque con una ligera caída en CruxEval e IFEval.
 
-Su relevancia es fundamentalmente metodológica: es un artefacto de ablación que documenta con precisión inusual la receta de entrenamiento, el coste de cómputo (60,6 horas de H100 sobre 32 H100) y las puntuaciones de un evaluador congelado, lo que permite auditar y reproducir el efecto de la destilación selectiva sobre un subconjunto de MMLU-Pro.
+La relevancia de esta ficha es doble: por un lado, documenta un punto concreto del experimento Marin de destilación y transferencia entre expertos; por otro, sirve como referencia práctica para quienes quieran evaluar el efecto de un SFT especializado sobre un modelo MoE de gran tamaño con licencia Apache 2.0. El modelo se publica con pesos en formato safetensors y un tamaño de repositorio de 134,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos); etiqueta `grug_moe` en Hugging Face. Detalle de capas y atencion: no disponible |
-| Parametros totales | 67.078.882.816 (≈67,1 mil millones) |
-| Parametros activos | ≈2B por token, inferido de la nomenclatura "A2B"; no confirmado en la model card |
-| Longitud de contexto | 32.768 tokens empleados en la evaluacion; longitud maxima nativa no especificada |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en precision completa bf16) |
-| Idiomas soportados | no disponible (no se declaran; el tokenizer se hereda del modelo base sin cambios) |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer, variante grug_moe del ecosistema Marin |
+| Parametros totales | 67.078.882.816 (67,08 mil millones) |
+| Parametros activos | 2 mil millones (A2B, segun nomenclatura del modelo) |
+| Longitud de contexto | 32.768 tokens (contexto de evaluacion; no se especifica el maximo de entrenamiento) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards), mas `config.json`, `generation_config.json`, ficheros de tokenizer y `chat_template.jinja` |
+| Formato de pesos | safetensors (shards, config.json, generation_config.json, tokenizer, chat_template.jinja) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna mas alla de las etiquetas `grug_moe` y `snowball`. La nomenclatura del identificador (67B-A2B) es consistente con un transformer disperso tipo MoE de 67.000 millones de parametros totales y del orden de 2.000 millones activos por token. El tokenizer y la plantilla de chat son los del modelo base B y no se han modificado.
+La arquitectura es una mezcla de expertos (MoE) etiquetada como grug_moe dentro del ecosistema Marin, con 67.078.882.816 parámetros totales y 2.000 millones activos por token (denominación A2B). El modelo base es el estudiante Snowball B (open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92, commit fdc3c3c5), entrenado previamente con 10 billones de tokens y RLVR mixto. El tokenizador y la plantilla de chat son los del modelo B, sin modificaciones.
 
-El entrenamiento es un SFT completo sobre 1.359 trazas correctas de MMLU-Pro procedentes de GLM 5.3, tomadas de un subconjunto estratificado por categoria de 1.606 documentos de test (muestreo con semilla y proporcional por categoria). Los otros 10.426 documentos de MMLU-Pro se reservaron como sonda de generalizacion (held-out). La receta es identica a la del experto E: optimizador AdamH con betas 0,9/0,95, learning rate 1e-5, 3 % de warmup seguido de decaimiento coseno, 3 epocas completas (254 actualizaciones con batch de 16), optimizador reinicializado y sesgo del router congelado durante el ajuste. Las etiquetas se reasociaron al test de TIGER-Lab/MMLU-Pro (commit b189ec76) mediante coincidencia exacta de pregunta y opciones ordenadas. El coste total fue de 60,6 horas de H100 sobre 32 GPU H100 (CoreWeave cw-rno2a, ejecucion Iris `/karan/task157-e2-sft-20261009`).
+El ajuste fino de este experto E2 consistió en un SFT completo con optimizador AdamH (betas 0,9/0,95), tasa de aprendizaje 1e-5, 3 % de warmup seguido de decaimiento coseno, 3 épocas (254 actualizaciones con batch de 16), optimizador nuevo y sesgo del router congelado. Se emplearon 32 GPU H100 durante 60,6 horas H100. Los datos de entrenamiento son 1.359 trazas correctas generadas por GLM 5.3 sobre un subconjunto sembrado y proporcional por categoría de 1.606 documentos de test de MMLU-Pro (TIGER-Lab/MMLU-Pro test, commit b189ec76); las etiquetas se re-unieron por pregunta exacta y opciones ordenadas. Los otros 10.426 documentos del test se reservaron como sonda de evaluación (held-out). No se reporta uso de RLHF ni DPO en esta etapa; la innovación principal es el propio diseño del experimento de transferencia entre dos expertos con router congelado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de cadena larga en modo "thinking" (hasta 30.720 tokens de generacion en la configuracion de evaluacion).
-- Razonamiento matematico y aritmetico: GSM8K 93,9 y MATH500 90,4 en el evaluador congelado.
-- Resolucion de preguntas de conocimiento amplio y multidisciplinar: MMLU-Pro 64,3 en el conjunto completo.
-- Razonamiento cientifico de nivel posgrado: GPQA-D 47,6.
-- Seguimiento de instrucciones: IFEval en modo instruccion estricta 80,2.
-- Evaluacion de expresiones y prediccion de salida de codigo: CruxEval 54,5 / 52,9 (sin entrenamiento especifico en esa tarea).
-- Capacidad multilingue: no disponible (no declarada).
-- Soporte de tool calling o function calling: no disponible (no se menciona en la model card).
-- Soporte de agentes o razonamiento multi-paso explicito: no disponible como funcionalidad documentada; el modo thinking permite cadenas de razonamiento extensas.
-- Vision, audio u otras modalidades: no disponible.
-- Especializacion en dominios: ajustado especificamente para el formato de preguntas de opcion multiple de MMLU-Pro.
+- Generación de texto y razonamiento de tipo cadena de pensamiento (thinking mode activado en la evaluación).
+- Razonamiento matemático: GSM8K 93,9 y MATH500 90,4 en la evaluación congelada.
+- Conocimiento y razonamiento multidisciplinar: MMLU-Pro 64,3 en el conjunto completo y 66,4 en el subconjunto de entrenamiento.
+- Razonamiento científico de nivel avanzado: GPQA-D 47,6.
+- Ejecución y razonamiento sobre código: CruxEval 54,5 (subconjunto) y 52,9 (held-out), sin entrenamiento específico en esa tarea.
+- Seguimiento de instrucciones estrictas: IFEval instruction-strict 80,2.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; el modo thinking y el contexto de 32.768 tokens permiten cadenas de razonamiento largas.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre destilacion selectiva: el checkpoint permite medir cuanto conocimiento de un profesor (GLM 5.3) se transfiere a un estudiante MoE de 67B ajustando solo 254 actualizaciones sobre 1.359 ejemplos, con la comparacion pareada frente al modelo base ya registrada en el informe del experimento.
-- Auditoria de experimentos de transferencia entre expertos: al compartir receta con el experto E, sirve para estudiar interferencia o sinergia entre dominios cuando un mismo estudiante se especializa en dos tareas distintas.
-- Benchmarking de evaluadores congelados: las puntuaciones se obtuvieron con Evalchemy (commit ae362881) sobre vLLM en 8x H100, por lo que el modelo es un banco de pruebas reproducible para comparar versiones de harness de evaluacion.
-- Razonamiento matematico asistido: con GSM8K 93,9 y MATH500 90,4 puede emplearse como generador de soluciones paso a paso en pipelines de verificacion formal o de generacion de datos de entrenamiento para modelos menores.
-- Generacion de trazas de razonamiento para destilacion downstream: sus cadenas de pensamiento largas son material util para construir datasets de destilacion hacia modelos mas pequenos, aunque deben filtrarse por correccion.
-- Investigacion sobre routing en MoE: al mantener el sesgo del router congelado durante el SFT, el checkpoint es adecuado para analizar como se reorganizan las activaciones de expertos tras un ajuste de dominio estrecho.
-- Evaluacion comparativa de contexto largo en razonamiento: el uso de 32.768 tokens de contexto y 30.720 de generacion permite estudiar degradacion de calidad en cadenas de pensamiento muy extensas.
-- Reproduccion academica de recetas SFT: la model card documenta learning rate, optimizador, warmup, epocas, batch y horas de GPU, lo que facilita replicas exactas en otros clústeres.
+- Evaluación de investigación sobre destilación: el modelo sirve como punto de control para estudiar cómo un SFT especializado sobre trazas de un profesor (GLM 5.3) afecta al rendimiento en MMLU-Pro y en tareas no entrenadas; es adecuado porque el experimento publica comparaciones pareadas y contabilidad de horas GPU.
+- Razonamiento matemático en producción controlada: con GSM8K 93,9 y MATH500 90,4, puede emplearse en pipelines de resolución de problemas matemáticos y verificación de resultados, siempre con validación posterior.
+- Preguntas de opción múltiple de nivel universitario: su especialización en MMLU-Pro lo hace útil para sistemas de evaluación automática, generación de exámenes y análisis de conocimiento en dominios académicos.
+- Generación de cadenas de razonamiento largas: el modo thinking y el contexto de 32.768 tokens permiten tareas que requieren justificar respuestas paso a paso, como tutoría o revisión técnica.
+- Investigación sobre MoE y enrutamiento: al mantener el router congelado durante el SFT, es un caso de estudio para analizar cómo se comporta un MoE de 67B con 2B activos al especializarse.
+- Reproducción de experimentos de la comunidad Marin: al estar publicados los pesos, la configuración y el informe del experimento, sirve para replicar evaluaciones con Evalchemy y vLLM en clústeres H100.
+- Base para ajustes posteriores: al ser un modelo Apache 2.0 con pesos safetensors, puede servir como punto de partida para SFT o cuantización en proyectos que necesiten un MoE de gran tamaño con bajo coste de inferencia por token.
 
 ## Benchmarks y rendimiento
 
-Resultados con evaluador congelado (Evalchemy ae362881, vLLM en 8x H100, contexto de 32.768 tokens, limite de generacion de 30.720 tokens, thinking activado, muestreo sin semilla a temperatura 1,0). La columna "B" corresponde al modelo base open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92.
+Evaluación con evaluador congelado Evalchemy (commit ae362881), vLLM en 8 GPU H100, contexto de 32.768 tokens, límite de generación de 30.720 tokens, thinking activado y muestreo sin semilla a temperatura 1,0. Se compara con el modelo base B cuando el autor lo proporciona.
 
-| Benchmark | Expert E2 (step 254) | Base B | Diferencia |
-|---|---|---|---|
-| MMLU-Pro, subconjunto (1.606 docs) | 66,4 | 44,5 | +21,9 |
-| MMLU-Pro, held-out (10.426 docs) | 64,0 | 44,1 | +19,9 |
-| MMLU-Pro, completo | 64,3 | no disponible | no disponible |
-| CruxEval | 54,5 / 52,9 | 55,4 / 57,8 | -0,9 / -4,9 |
-| GSM8K | 93,9 | no disponible | no disponible |
-| MATH500 | 90,4 | no disponible | no disponible |
-| GPQA-D | 47,6 | no disponible | no disponible |
-| IFEval (instruction-strict) | 80,2 | 81,1 | -0,9 |
-
-Nota: el subconjunto de MMLU-Pro sobre el que se entreno forma parte del test oficial, por lo que la cifra de 66,4 no debe interpretarse como generalizacion. La referencia honesta de generalizacion es el held-out (64,0). CruxEval no formaba parte del entrenamiento.
+| Benchmark | Snowball E2 (step 254) | Base B |
+|---|---|---|
+| MMLU-Pro (subconjunto de entrenamiento) | 66,4 | 44,5 |
+| MMLU-Pro (held-out, 10.426 docs) | 64,0 | 44,1 |
+| MMLU-Pro (completo) | 64,3 | no disponible |
+| CruxEval (subconjunto) | 54,5 | 55,4 |
+| CruxEval (held-out) | 52,9 | 57,8 |
+| GSM8K | 93,9 | no disponible |
+| MATH500 | 90,4 | no disponible |
+| GPQA-D | 47,6 | no disponible |
+| IFEval instruction-strict | 80,2 | 81,1 |
 
 ## Requisitos de hardware
 
-- Pesos en bf16: aproximadamente 134 GB solo de pesos (coincide con el tamano de repositorio de 134,2 GB). La cache KV a 32.768 tokens de contexto anade varios GB adicionales por secuencia.
-- Inferencia en bf16: minimo 2x H100 80 GB (160 GB) o 4x A100 40 GB. La evaluacion oficial se ejecuto con vLLM sobre 8x H100, configuracion holgada que permite paralelismo de tensor y mayor throughput.
-- Cuantizacion de 8 bits: alrededor de 67 GB de pesos; cabe en una H100 80 GB o en 2x A6000 48 GB. Requiere un runtime con soporte de cuantizacion para MoE.
-- Cuantizacion de 4 bits: alrededor de 34-37 GB de pesos; cabria en 2x RTX 4090 24 GB (48 GB) o en una GPU unica de 48 GB (A6000 Ada, L40S). No cabe en una GPU consumer de 24 GB ni en una de 32 GB con margen para cache KV a contexto largo. Estos valores son estimaciones derivadas del numero de parametros, no cifras publicadas por el autor.
-- Cabe en GPU consumer: en bf16 no. Solo con cuantizacion agresiva de 4 bits y reparto en dos RTX 4090.
-- Opciones de despliegue: vLLM es la via validada (usada en la evaluacion). llama.cpp, Ollama o TGI no estan documentados para este checkpoint; requeririan conversion a GGUF y verificacion del soporte de arquitectura MoE.
-- Latencia y throughput: no disponibles. Al tratarse de un MoE con aproximadamente 2B parametros activos, el coste por token generado es bajo en comparacion con un denso de 67B, pero la ocupacion de memoria sigue dominada por los pesos totales.
+- VRAM estimada para inferencia: los pesos en safetensors ocupan 134,2 GB en precisión de entrenamiento; en bf16 se necesita al menos esa cantidad más overhead de activaciones y KV cache, por lo que se requieren varias GPU. Con cuantización a 8 bits se podría reducir a unos 67 GB, y a 4 bits a unos 34 GB, aunque no se publican pesos cuantizados oficiales.
+- GPU recomendadas: el autor evaluó con 8 GPU H100 y el entrenamiento usó 32 H100. Para inferencia en bf16 se recomienda un nodo de 8×H100 o 8×A100 80 GB; configuraciones menores requieren cuantización.
+- GPU de consumo: no cabe en una sola GPU de consumo en bf16. Con cuantización agresiva (4 bits) podría intentarse en una RTX 4090 de 24 GB, pero no hay soporte oficial documentado para este modelo.
+- Opciones de despliegue: vLLM (usado por el autor en la evaluación), y previsiblemente llama.cpp u Ollama tras conversión a GGUF, aunque no se documenta en la información disponible.
+- Latencia y throughput: no disponibles. Solo se conoce el coste de entrenamiento (60,6 horas H100 con 32 GPU) y la configuración de evaluación (8×H100, contexto 32.768, generación hasta 30.720 tokens).
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de otros modelos de la misma categoria mas alla del propio modelo base. La tabla siguiente recoge unicamente comparaciones sustentadas en datos disponibles.
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Snowball-67B-A2B-MMLUPro-Expert-E2-Step254 | 67,08 B / 2 B | 32.768 (evaluación) | Apache 2.0 | Hugging Face |
+| Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92 (base B) | 67,08 B / 2 B | no disponible | Apache 2.0 | Hugging Face |
+| Modelos MoE de ~70B con ~2-3B activos de otros proveedores | ~70 B / ~2-3 B | variable | variable | variable |
 
-| Modelo | Parametros | Contexto | MMLU-Pro (held-out) | CruxEval | IFEval strict | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Snowball-67B-A2B-MMLUPro-Expert-E2-Step254 | 67,1B totales (≈2B activos) | 32.768 tokens en evaluacion | 64,0 | 54,5 / 52,9 | 80,2 | Apache 2.0 | Hugging Face |
-| Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92 (base B) | 67,1B totales (≈2B activos) | no disponible | 44,1 | 55,4 / 57,8 | 81,1 | no disponible en la informacion facilitada | Hugging Face |
-| Snowball-67B-A2B-MMLUPro-Expert-E (experto E, misma receta) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | Mencionado en la model card |
-| Otros modelos comparables (por ejemplo densos de ~70B) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+La comparación con alternativas externas no está disponible en la información proporcionada; el único punto de referencia documentado es el propio modelo base B, frente al cual el experto E2 mejora MMLU-Pro en más de 20 puntos pero retrocede ligeramente en CruxEval e IFEval.
 
 ## Limitaciones y advertencias
 
-- Contaminacion de test: el ajuste se realizo sobre 1.606 documentos que forman parte del test oficial de MMLU-Pro ("training-is-test" para ese subconjunto). Las cifras sobre ese subconjunto no son validas como medida de generalizacion.
-- Regresion en tareas no entrenadas: CruxEval cae de 55,4/57,8 a 54,5/52,9 e IFEval strict baja de 81,1 a 80,2 respecto al modelo base. El ajuste estrecho sobre MMLU-Pro parece degradar ligeramente el seguimiento de instrucciones y el razonamiento sobre codigo.
-- Sesgos conocidos: no disponibles. No se ha publicado ninguna evaluacion de sesgo, toxicidad o equidad para este checkpoint.
-- Riesgo de alucinacion: no cuantificado. El modo thinking con generaciones de hasta 30.720 tokens incrementa la probabilidad de cadenas de razonamiento largas y plausibles pero incorrectas, especialmente fuera del dominio de MMLU-Pro.
-- Limitaciones de idioma: no se declara soporte multilingue. El tokenizer se hereda del modelo base y no se ha documentado su cobertura linguistica.
-- Uso comercial: la licencia del checkpoint es Apache 2.0, pero el modelo base y las trazas de destilacion proceden de terceros (Snowball student B y GLM 5.3). Conviene verificar las condiciones de uso y redistribucion de las salidas del profesor utilizadas como etiquetas antes de un despliegue comercial.
-- Naturaleza de artefacto de investigacion: es un checkpoint intermedio (step 254) de un experimento de ablacion, sin pipeline declarado, sin descargas ni validacion externa, y sin garantias de robustez en produccion.
-- Ausencia de soporte documentado de tool calling y de plantillas de agente: cualquier integracion de ese tipo requeriria validacion propia.
-- Seleccion de decodificacion: las puntuaciones se obtuvieron con muestreo sin semilla a temperatura 1,0, por lo que la reproducibilidad exacta de los numeros no esta garantizada.
+- El modelo está especializado en MMLU-Pro mediante SFT sobre un subconjunto de test de 1.606 documentos; el subconjunto es "training-is-test", por lo que las métricas de ese subconjunto no son una medida limpia de generalización. La métrica held-out (64,0) es la referencia más fiable.
+- Se observa una caída en tareas no entrenadas: CruxEval baja de 55,4 a 54,5 en el subconjunto y de 57,8 a 52,9 en held-out, e IFEval instruction-strict baja de 81,1 a 80,2. Es un indicio de olvido catastrófico parcial.
+- No se declaran idiomas soportados; no hay evidencia de capacidades multilingües.
+- Riesgo de alucinación: no se documenta ninguna mitigación específica (no se menciona RLHF ni DPO en esta etapa).
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero el autor pide uso seguro, ético y responsable y cumplimiento de la legislación aplicable.
+- Los pesos se publican sin cuantizar y el repositorio ocupa 134,2 GB; el despliegue en producción requiere infraestructura multi-GPU o cuantización no oficial.
+- El código fuente en S3 fue eliminado el 2026-10-17; la reproducibilidad depende de los pesos publicados y del informe del experimento.
+- No hay información sobre tool calling, agentes o visión; no deben asumirse esas capacidades.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/open-athena/Snowball-67B-A2B-MMLUPro-Expert-E2-Step254
-- Modelo base (student B) en Hugging Face: https://huggingface.co/open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92
-- Commit exacto del modelo base usado: https://huggingface.co/open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92/tree/fdc3c3c5fff489d3fb04dcbc2387c179b1bf3fab
-- Dataset de evaluacion MMLU-Pro (TIGER-Lab, commit b189ec76): https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
-- Evaluador Evalchemy (commit ae362881): https://github.com/marin-community/evalchemy/commit/ae362881cf53f869a6ad52c8a59fa17343c0b5f8
-- Informe del experimento (issue de Marin con comparaciones pareadas y contabilidad de horas de GPU): https://github.com/marin-community/marin/issues/9984
-- Comentario con el informe detallado: https://github.com/marin-community/marin/issues/9984#issuecomment-6144923850
-- Ruta de origen de los pesos en S3: s3://marin-us-east-02a/marin/experiments/task157-e2/checkpoints/karan/e2-mmlupro-step92-lr1e-05/2026.10.09.1/hf/step-254
-- Trabajo de entrenamiento: /karan/task157-e2-sft-20261009 (Iris, CoreWeave cw-rno2a)
-- La busqueda web realizada no devolvio resultados relevantes para este modelo; los enlaces obtenidos (OpenAI, Open University, Open.global, Open.online) no guardan relacion con el checkpoint.
+- Modelo base: https://huggingface.co/open-athena/Snowball-67B-A2B-10T-Mixed-RLVR-Sync-Step92/tree/fdc3c3c5fff489d3fb04dcbc2387c179b1bf3fab
+- Informe del experimento (comentario): https://github.com/marin-community/marin/issues/9984#issuecomment-6144923850
+- Issue del experimento: https://github.com/marin-community/marin/issues/9984
+- Evaluador Evalchemy (commit): https://github.com/marin-community/evalchemy/commit/ae362881cf53f869a6ad52c8a59fa17343c0b5f8
+- Dataset MMLU-Pro (TIGER-Lab): https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro (referencia al commit b189ec76)

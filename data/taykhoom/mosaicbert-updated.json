@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Taykhoom/MosaicBERT-updated · Hugging Face",
-      "url": "https://huggingface.co/Taykhoom/MosaicBERT-updated",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Taykhoom (Taykhoom Dalal) - Hugging Face",
-      "url": "https://huggingface.co/Taykhoom/models",
-      "snippet": "AI & ML interests ... Recent Activity updated a collection about 7 hours ago ... updated a model about 7 hours ago"
-    },
-    {
-      "title": "New AI Models 2026 - Latest Releases | LM Market Cap",
-      "url": "https://lmmarketcap.com/new-ai-models",
-      "snippet": "Discover the newest AI models released in 2026. Track the latest LLMs, coding models, and image generators as they launch with source-backed release and evidence tracking."
-    },
-    {
-      "title": "AI Updates Today (August 2026) - Latest AI Model Releases",
-      "url": "https://llm-stats.com/llm-updates",
-      "snippet": "Track recent AI model releases, API changes, pricing updates, and feature launches across the major model providers in one daily changelog."
-    },
-    {
-      "title": "MosaicBERT: A Bidirectional Encoder Optimized for Fast Pretraining",
-      "url": "https://mosaicbert.github.io/",
-      "snippet": "MosaicBERT is a custom BERT architecture optimized for fast pretraining. This study motivated many of the architecture choices around MosaicML&#x27;s MPT-7B and MPT-30B models."
-    }
-  ]
+  "sources": []
 }

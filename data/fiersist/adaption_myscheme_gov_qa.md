@@ -2,78 +2,96 @@
 
 ## Resumen
 
-`fiersist/adaption_myscheme_gov_qa` es un repositorio publicado en Hugging Face por el usuario `fiersist` bajo licencia Apache 2.0. Por el identificador y la ausencia de cualquier contenido en la model card (que solo incluye la cláusula de licencia), se trata presumiblemente de un artefacto derivado de un proceso de adaptación o fine-tuning orientado a tareas de question answering sobre un esquema gubernamental ("myscheme_gov_qa"). No obstante, no se dispone de información verificable sobre el modelo base, la arquitectura ni los datos de entrenamiento.
+adaption_myscheme_gov_qa es un adaptador LoRA de ajuste fino supervisado (SFT) sobre el modelo base Mixtral-8x7B-Instruct-v0.1, desarrollado por el usuario fiersist en el marco de la Adaptive Intelligence Challenge de la plataforma Adaption. Su objetivo es responder preguntas sobre derecho indio, politicas publicas y cuestiones civicas, con especial mencion al portal myScheme.gov.in. El repositorio contiene unicamente los pesos del adaptador (0,2 GB), no el modelo completo, por lo que su uso requiere descargar y cargar primero Mixtral-8x7B-Instruct-v0.1.
 
-El repositorio no incluye pipeline declarado, idiomas soportados, descripción técnica ni ejemplos de uso. Registra cero descargas y cero likes en el momento de la consulta, y su fecha de creación y actualización coincide (2026-12-05), lo que sugiere una publicación única sin mantenimiento posterior documentado.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 46,7 mil millones de parametros totales y 12,9 mil millones activos por token, una ventana de contexto de 32 768 tokens y licencia Apache 2.0. El adaptador se entrena con LoRA de rango 32 sobre las proyecciones de atencion (q_proj, k_proj, v_proj, o_proj), durante 3 epocas, con una tasa de aprendizaje de 5e-5 y calculo de perdida unicamente sobre las completaciones.
 
-Dada la escasez de datos públicos, esta ficha recoge únicamente lo verificable y marca explícitamente como "no disponible" todo aquello que no puede confirmarse. Cualquier evaluación de idoneidad para producción requeriría inspeccionar los pesos y la configuración del repositorio directamente.
+La relevancia de esta ficha es acotada: se trata de una demo de hackathon, entrenada sobre datos sinteticos generados por IA y sin verificacion factual humana. El propio autor advierte que no debe usarse para decisiones legales ni para determinar la elegibilidad en programas gubernamentales. Resulta util como ejemplo de flujo de adaptacion con LoRA sobre un MoE grande y como caso de estudio de las limitaciones de los datos sinteticos en dominios regulados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) sobre transformer decoder-only; adaptador LoRA sobre el modelo base Mixtral-8x7B-Instruct-v0.1 |
+| Parametros totales | 46,7 mil millones (modelo base); el adaptador LoRA ocupa 0,2 GB |
+| Parametros activos | 12,9 mil millones por token (modelo base Mixtral-8x7B) |
+| Longitud de contexto | 32 768 tokens (heredada del modelo base; no se especifica en la model card) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (el adaptador se distribuye en safetensors; el modelo base admite cuantizacion a 8 y 4 bits mediante herramientas externas) |
+| Idiomas soportados | Ingles unicamente (segun la model card y los tags) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base en safetensors o cuantizado |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre del repositorio sugiere un proceso de adaptación (posiblemente fine-tuning supervisado o LoRA) sobre un modelo base no identificado, orientado a question answering en el dominio de un esquema gubernamental. No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas.
+El adaptador se aplica sobre Mixtral-8x7B-Instruct-v0.1, un transformer decoder-only con arquitectura de mezcla de expertos: ocho expertos por capa, de los cuales dos se activan por token, lo que da 46,7 mil millones de parametros totales y unos 12,9 mil millones activos. El ajuste se realiza con LoRA de rango 32, alpha 64 y dropout 0,05, aplicado exclusivamente a las proyecciones q_proj, k_proj, v_proj y o_proj de la atencion. Se entrenan 3 epocas con tasa de aprendizaje 5e-5, scheduler coseno, warmup del 3 %, weight decay 0,05 y grad clip de 1,0. La perdida se calcula solo sobre las completaciones (train on inputs desactivado), lo que concentra el aprendizaje en el estilo y contenido de las respuestas.
 
-Tampoco se especifica si el artefacto contiene pesos completos, adaptadores (LoRA/QLoRA) o únicamente ficheros de configuración. Se recomienda inspeccionar la estructura de ficheros del repositorio antes de cualquier uso.
+El dataset, denominado myscheme_gov_qa (augmented), contiene 27 594 filas de pares instruccion-respuesta sobre derecho indio y temas civicos, en ingles, con respuestas largas de unas 600 palabras de media. El texto es sintetico (generado por IA) y no fue verificado contra fuentes oficiales. La plataforma lo describe como basado en myScheme.gov.in, pero las muestras revisadas incluyen tambien derecho penal y temas de seguridad, por lo que la mezcla real es mas amplia que los programas de bienestar. El entrenamiento se ejecuto en la plataforma Adaption AutoScientist.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- Por el nombre del repositorio, se infiere una orientación a question answering sobre un esquema gubernamental, pero no hay evidencia publicada que lo confirme.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto y respuesta a preguntas sobre derecho indio, politicas publicas y asuntos civicos en ingles.
+- Produccion de respuestas extensas y de estilo formal (alrededor de 600 palabras de media), orientadas a explicaciones detalladas mas que a respuestas breves.
+- Razonamiento sobre normativa y procedimientos administrativos indios, con cobertura observada de temas como la Seccion 300 del IPC, delitos cognoscibles, la RTI y el Gram Sabha.
+- Capacidad multilingue limitada al ingles; no se ha evaluado su comportamiento en otros idiomas.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
+- No se documenta ningun modo especial de inferencia ni decodificacion especulativa propia del adaptador.
 
 ## Casos de uso
 
-- Evaluación interna de modelos adaptados a dominios administrativos: el repositorio podría servir como punto de partida para reproducir o auditar un pipeline de fine-tuning sobre datos gubernamentales, siempre que se verifique previamente el contenido de los pesos.
-- Prototipado de asistentes de consulta sobre trámites públicos: si el modelo responde efectivamente a preguntas sobre un esquema gubernamental, podría integrarse en un chatbot de atención ciudadana, aunque requeriría validación con datos reales antes de cualquier despliegue.
-- Investigación sobre adaptación de dominio: útil para estudiar cómo se comporta un modelo ajustado sobre un corpus administrativo concreto, comparándolo con su base original (no identificada).
-- Experimentación académica con licencia permisiva: la licencia Apache 2.0 facilita su uso en entornos de investigación y docencia sin restricciones de copyleft.
-- Base para evaluación de sesgos en dominios administrativos: permite analizar si un modelo ajustado sobre datos gubernamentales reproduce sesgos institucionales.
-- Reproducibilidad de experimentos: si el autor documenta en el futuro el proceso de entrenamiento, el repositorio podría emplearse para replicar resultados.
-
-En todos los casos, la ausencia de documentación técnica y de benchmarks obliga a realizar una validación empírica propia antes de considerar cualquier uso en producción.
+- Prototipado de asistentes civicos en ingles para orientar sobre tramites y programas gubernamentales indios, usando el adaptador sobre Mixtral para generar explicaciones largas y estructuradas; adecuado solo en fases de demostracion y con avisos claros de que no es asesoramiento legal.
+- Generacion de borradores de material divulgativo sobre normativa india (guias, FAQ, resumenes de procedimientos) que despues revisa un experto humano antes de publicarse.
+- Investigacion sobre adaptacion de bajo rango en modelos MoE grandes: el adaptador sirve como referencia reproducible de un SFT con LoRA de rango 32 sobre Mixtral, util para comparar configuraciones de entrenamiento.
+- Evaluacion de la calidad de datos sinteticos en dominios regulados: el caso permite estudiar como un dataset generado por IA y sin verificacion se refleja en respuestas plausibles pero potencialmente erroneas.
+- Base para un ajuste posterior con datos verificados: el adaptador puede servir de punto de partida para un SFT con corpus legales oficiales (India Code, myScheme) y anotacion humana.
+- Demostraciones y materiales docentes sobre riesgos de alucinacion en asistentes legales, usando las advertencias del autor y los ejemplos de respuestas genericas o incorrectas como material de analisis.
+- Experimentos de evaluacion con jueces automaticos: el win rate reportado por la plataforma permite analizar la fiabilidad de los jueces LLM frente a la evaluacion humana en dominios especializados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Medida | Base | Ajustado |
+|---|---|---|
+| Win rate AutoScientist (reportado por la plataforma) | 19 | 81 |
+
+El win rate lo calcula la plataforma Adaption sobre una muestra reservada de 200 puntos del dataset no usados en entrenamiento. Un juez automatico (Gemini 3.1 Pro) compara las respuestas del modelo base y del ajustado, y la puntuacion es la proporcion de comparaciones que gana cada modelo. El juez es un modelo, no un humano ni un experto legal, por lo que la metrica refleja preferencia, no exactitud verificada. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño del modelo base, que no se ha especificado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; dependerá del formato de pesos, que tampoco se ha documentado.
-- Latencia y throughput estimados: no disponible.
+- El adaptador LoRA ocupa 0,2 GB, pero la inferencia requiere cargar el modelo base Mixtral-8x7B-Instruct-v0.1 completo (46,7 mil millones de parametros).
+- En precision bf16/fp16, el modelo base necesita aproximadamente 90-95 GB de VRAM, lo que exige varias GPU de clase datacenter (por ejemplo, 2 x A100 80 GB o 2 x H100 80 GB) o una unica GPU de 80 GB con cuantizacion parcial.
+- Con cuantizacion a 8 bits, la huella baja a unos 47-50 GB, viable en una A100 80 GB o H100 80 GB.
+- Con cuantizacion a 4 bits (por ejemplo, GPTQ, AWQ o GGUF Q4), la huella se situa en torno a 24-28 GB, lo que permite ejecucion en una RTX 4090 (24 GB) de forma ajustada o en una A6000 (48 GB) con holgura.
+- No cabe en GPU de consumo con menos de 24 GB de VRAM sin descarga a CPU, lo que degradaria gravemente la latencia.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador, vLLM o TGI (requieren fusionar el adaptador con el modelo base o usar soporte de adaptadores LoRA), llama.cpp u Ollama con versiones GGUF cuantizadas del modelo base mas el adaptador convertido.
+- No se dispone de datos de latencia ni de throughput medidos en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado el modelo base ni la categoría exacta del artefacto, por lo que no es posible establecer una comparación rigurosa con alternativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| adaption_myscheme_gov_qa (este) | 46,7 B totales / 12,9 B activos (base) + adaptador LoRA | 32 768 tokens (base) | Apache 2.0 | Hugging Face, 33 descargas | Adaptador de dominio legal/civico indio, datos sinteticos, demo de hackathon |
+| mistralai/Mixtral-8x7B-Instruct-v0.1 | 46,7 B totales / 12,9 B activos | 32 768 tokens | Apache 2.0 | Hugging Face, ampliamente distribuido | Modelo base sin especializar; el adaptador se evalua contra el |
+| mistralai/Mistral-7B-Instruct-v0.2 | 7,2 B | 32 768 tokens | Apache 2.0 | Hugging Face | Alternativa densa de menor tamano, mucho mas ligera en VRAM, sin especializacion legal |
+| meta-llama/Llama-3-8B-Instruct | 8 B | 8 192 tokens | Licencia comunitaria Llama 3 | Hugging Face | Menor contexto y licencia con restricciones; sin adaptacion al dominio |
+
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se conoce arquitectura, tamaño, contexto ni datos de entrenamiento, lo que impide evaluar su idoneidad.
-- Riesgo elevado de alucinación no cuantificado: sin benchmarks ni ejemplos, no puede estimarse la fiabilidad de las respuestas.
-- Sesgos desconocidos: al no documentarse el dataset de adaptación, no puede evaluarse si el modelo reproduce sesgos del corpus gubernamental utilizado.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre el cumplimiento normativo en dominios regulados (administración pública, protección de datos).
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación externa.
-- Fecha de creación futura respecto a la consulta habitual: conviene verificar la integridad y procedencia de los ficheros antes de descargarlos.
-- No apto para producción sin auditoría previa de pesos, tokenizador y configuración.
+- Puede afirmar hechos legales erroneos, inventados o desactualizados con seguridad. Ejemplo citado por el autor: el Codigo Penal Indio (IPC) fue sustituido por el Bharatiya Nyaya Sanhita en julio de 2024, por lo que las respuestas basadas en el IPC pueden estar obsoletas.
+- Entrenado sobre datos sinteticos generados por IA y sin verificacion factual humana.
+- Las respuestas tienden a ser largas y formales; no esta disenado para respuestas breves de chat.
+- No se ha evaluado en sesgo, seguridad ni uso multilingue.
+- No es apto para decisiones legales, financieras, medicas ni para determinar la elegibilidad en programas de ayudas.
+- Puede adoptar por defecto un contexto legal y civico estadounidense cuando la pregunta no menciona India; el autor recomienda incluir "in India" en la consulta.
+- En pruebas informales sobre temas conocidos del derecho indio (Seccion 300 del IPC, delitos cognoscibles, RTI, Gram Sabha) algunas respuestas parecieron razonables, pero otras fueron genericas o incorrectas; no se evaluaron sistematicamente frente al modelo base.
+- El win rate del 81 % procede de un juez automatico (Gemini 3.1 Pro) sobre 200 muestras, no de expertos humanos, y mide preferencia, no exactitud.
+- La licencia Apache 2.0 se hereda del modelo base; conviene confirmar los terminos en la pagina oficial de Mixtral-8x7B-Instruct-v0.1 antes de un uso comercial.
+- El repositorio solo contiene el adaptador; su uso en produccion exige gestionar tambien el modelo base y su infraestructura.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fiersist/adaption_myscheme_gov_qa
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/fiersist/adaption_myscheme_gov_qa
+- Modelo base: https://huggingface.co/mistralai/Mixtral-8x7B-Instruct-v0.1
+- Plataforma Adaption: https://adaptionlabs.ai (referenciada en la model card)
+- Portal myScheme: https://www.myscheme.gov.in (fuente tematica citada por el autor)
+- India Code: https://www.indiacode.nic.in (fuente oficial recomendada por el autor para verificacion)

@@ -2,86 +2,93 @@
 
 ## Resumen
 
-geoagenticrag-reranker-v6 es un modelo de reranking publicado por el usuario Windmi1l en Hugging Face, derivado mediante fine-tuning de BAAI/bge-reranker-v2-m3. Su propósito declarado es la reordenación de candidatos en el pipeline QTroute MapQA, un sistema de recuperación de información de tipo geospatial y map question answering. El modelo no es un generador de texto: es un cross-encoder que puntúa pares consulta-documento para reordenar los resultados de un recuperador previo.
+geoagenticrag-reranker-v6 es un modelo de reranking (reordenación de candidatos) desarrollado por el usuario Windmi1l, afinado a partir de BAAI/bge-reranker-v2-m3. Su función no es generar respuestas, sino puntuar y ordenar documentos candidatos recuperados por un sistema de recuperación aumentada por generación (RAG) de carácter geoespacial, concretamente dentro del pipeline MapQA de QTroute. Se trata, por tanto, de un componente de infraestructura de recuperación, no de un modelo conversacional autónomo.
 
-Arquitectura y tamaño encajan con la familia XLM-RoBERTa: 567.755.777 parámetros en formato safetensors, con un repositorio de 1,2 GB. La model card es extremadamente escueta y no documenta la longitud de contexto efectiva, los idiomas soportados ni resultados de evaluación, por lo que buena parte de las especificaciones habituales quedan como no disponibles.
+El modelo parte de la arquitectura XLM-RoBERTa, con 567.755.777 parámetros totales (aproximadamente 568 millones) y pesos en formato safetensors, lo que lo sitúa en la gama de modelos encoder de tamaño medio, aptos para inferencia en GPU de consumo. Su entrenamiento se realizó con etiquetas débiles generadas por reglas a partir de ramas de recuperación de MapQA ya guardadas, no con anotaciones humanas de referencia, un detalle relevante para interpretar su fiabilidad.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el modelo tiene cero descargas y cero likes en el momento de la consulta, y el propio autor advierte de que las etiquetas de entrenamiento se generaron por reglas a partir de ramas de recuperación guardadas, no por anotación humana experta. Es, por tanto, un artefacto de investigación interna más que un componente listo para producción.
+Es relevante ahora porque demuestra un patrón habitual en sistemas RAG de dominio específico: especializar un reranker multilingüe genérico para una tarea vertical (consulta geoespacial sobre mapas) mediante fine-tuning ligero. Su licencia Apache 2.0 y su reducido tamaño lo hacen fácilmente desplegable, aunque su utilidad está acoplada al ecosistema QTroute y su validación pública es todavía muy limitada (32 descargas, 0 likes en el momento de la ficha).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (cross-encoder de reranking), fine-tune de BAAI/bge-reranker-v2-m3 |
+| Arquitectura | XLM-RoBERTa (encoder transformer, base de BAAI/bge-reranker-v2-m3) |
 | Parametros totales | 567.755.777 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible (el modelo base es multilingue, pero el autor no declara cobertura) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (el modelo base bge-reranker-v2-m3 es multilingüe, pero el autor no declara idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 1.2 GB |
+| Tarea | Reranking de candidatos (cross-encoder) |
+| Dominio | Geoespacial / MapQA (QTroute) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en XLM-RoBERTa, la misma familia que su base BAAI/bge-reranker-v2-m3. En este esquema, la consulta y el documento candidato se concatenan y se procesan conjuntamente por el encoder, y la cabeza de clasificación produce una puntuación de relevancia. Esto lo hace adecuado para una segunda fase de ranking sobre un conjunto reducido de candidatos, no para búsqueda sobre corpus completos.
+El modelo es un cross-encoder basado en XLM-RoBERTa, heredado directamente de BAAI/bge-reranker-v2-m3. En este tipo de arquitectura, la consulta y el documento candidato se procesan conjuntamente y el modelo produce una puntuación de relevancia, lo que permite un ranking más preciso que la similitud vectorial de un bi-encoder, a costa de mayor coste computacional por par consulta-documento.
 
-Según la model card, el fine-tuning se orientó a la reordenación de candidatos en QTroute MapQA. El dato crítico es que las etiquetas se generaron mediante reglas a partir de ramas de recuperación de MapQA guardadas, y el autor indica explícitamente que no son anotaciones oro de expertos. No se publican el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO u otras optimizaciones posteriores. Tampoco se incluyen los checkpoints intermedios ni los datos de entrenamiento en el repositorio.
+El fine-tuning se realizó sobre el pipeline MapQA de QTroute, usando etiquetas débiles generadas por reglas a partir de ramas de recuperación ya guardadas. La model card indica explícitamente que estas etiquetas no son anotaciones de referencia de expertos. No se publican detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (poco habitual en un reranker) ni innovaciones técnicas adicionales. El repositorio contiene únicamente los pesos finales y los activos de inferencia; los checkpoints intermedios y los datos de entrenamiento no se incluyen.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento: produce una puntuación de relevancia para reordenar candidatos devuertos por un recuperador previo.
-- Dominio específico geospatial y map question answering, orientado al pipeline QTroute MapQA.
-- Integración como segunda fase de un pipeline RAG (retrieval-augmented generation), sustituyendo o complementando al reranker base.
-- Capacidad multilingüe potencial heredada de XLM-RoBERTa, aunque no declarada ni evaluada por el autor.
-- No soporta generación de texto, tool calling, function calling, razonamiento multi-paso ni modo thinking: es un modelo de puntuación, no un LLM generativo.
-- No se documentan capacidades de visión, audio ni agentes.
+- Puntuación y reordenación de candidatos recuperados en un pipeline RAG geoespacial (MapQA).
+- Cross-encoding consulta-documento para mejorar la precisión del ranking frente a la recuperación inicial.
+- Integración como componente dentro del backend QTroute, invocado a través de su API de consulta.
+- Especialización en consultas de tipo geoespacial ("Find facilities in the selected area") sobre datasets de mapas.
+- No genera texto libre ni responde preguntas de forma autónoma: es un componente de ranking.
+- Soporte de tool calling / function calling: no aplica (no es un modelo generativo).
+- Soporte de agentes y razonamiento multi-paso: no aplica directamente; participa como paso de recuperación en un agente mayor (QTroute).
+- Capacidades multilingües: no declaradas por el autor; el modelo base es multilingüe, pero no se confirma su comportamiento tras el fine-tuning.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG geospatiales: dado un conjunto de documentos recuperados por un buscador vectorial o léxico sobre datos cartográficos, el modelo reordena los candidatos antes de pasarlos al generador, mejorando la precisión del contexto inyectado.
-- Map question answering: para consultas del tipo "qué ruta conecta X con Y" o preguntas sobre entidades de un mapa, el modelo puntúa qué fragmentos de la base documental son más relevantes para la pregunta concreta.
-- Filtrado de candidatos en sistemas de rutas QTroute: tras una primera fase de recuperación de segmentos o rutas candidatas, el reranker descarta los irrelevantes y prioriza los que responden a la intención de la consulta.
-- Evaluación comparativa de rerankers: al estar construido sobre bge-reranker-v2-m3, sirve como punto de comparación para medir la ganancia (o pérdida) de un fine-tune de dominio frente al modelo base en tareas geospatiales.
-- Prototipado de investigación en recuperación geográfica: útil en entornos académicos o internos para experimentar con reranking especializado sin coste de licencia, dado que es Apache 2.0.
-- Baseline en experimentos de weak supervision: el modelo puede reutilizarse como referencia para estudiar el efecto de etiquetas generadas por reglas frente a anotación humana en tareas de ranking.
+- Búsqueda geoespacial en aplicaciones de mapas: el reranker reordena los candidatos recuperados para una consulta como "Find facilities in the selected area", mejorando la relevancia de los resultados mostrados al usuario final dentro de QTroute.
+- Asistentes de consulta sobre datos cartográficos: integrado en el pipeline MapQA, permite que un agente RAG devuelva informes ("mode": "report") con los documentos más relevantes en primer lugar.
+- Sistemas de información territorial para administraciones: recuperación precisa de instalaciones, equipamientos o puntos de interés en un área seleccionada, apoyándose en el ranking especializado.
+- Pipelines RAG verticales de dominio geoespacial: sirve como ejemplo y componente reutilizable para equipos que construyan recuperación especializada sobre un reranker multilingüe genérico.
+- Evaluación y experimentación en recuperación: al ser un modelo pequeño y con licencia Apache 2.0, es adecuado para probar estrategias de reranking en entornos de investigación con recursos limitados.
+- Despliegue en infraestructura modesta: sus ~568 millones de parámetros permiten servirlo en una GPU de consumo como parte de un servicio QTroute autoalojado, sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de nDCG, MRR, MAP ni comparaciones con el modelo base, y no se han encontrado evaluaciones externas en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,3 GB solo para pesos (567,8 M de parámetros × 4 bytes), más overhead de activaciones y del tokenizador.
-- VRAM estimada en fp16/bf16: aproximadamente 1,1-1,2 GB para pesos, más activaciones; en la práctica, entre 2 y 4 GB según el tamaño de lote y la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para lotes pequeños; A100, H100 o L40S permiten mayor throughput en producción. Una RTX 4090, RTX 3090 o incluso una RTX 3060 de 12 GB pueden ejecutarlo sin problema.
-- Cabe en GPU de consumo: sí, con holgura, al tratarse de un modelo de ~568 M de parámetros.
-- Opciones de despliegue: al ser un cross-encoder de la familia XLM-RoBERTa, es compatible con sentence-transformers (CrossEncoder), Hugging Face Transformers, Text Embeddings Inference (TEI) y vLLM en modo de scoring; llama.cpp y Ollama requerirían conversión a GGUF, no documentada por el autor.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño (~568 M de parámetros), en FP16 rondaría 1,1-1,2 GB de pesos, y en FP32 unos 2,3 GB, a lo que habría que sumar memoria para activaciones y lote.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en GPUs de consumo tipo RTX 3060/4060/4090 y en GPUs de datacenter (A100, H100) para despliegues de alto throughput.
+- ¿Cabe en GPU de consumo? Sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM, aunque el dato no está confirmado por el autor.
+- Opciones de despliegue: el autor documenta el uso mediante el backend QTroute y la descarga con Hugging Face CLI (`hf download`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| geoagenticrag-reranker-v6 | 567,8 M | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Fine-tune de dominio con etiquetas débiles |
-| BAAI/bge-reranker-v2-m3 | ~568 M (misma familia) | no disponible en esta ficha | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base; multilingüe y con evaluación pública |
-| BAAI/bge-reranker-base | ~278 M | no disponible en esta ficha | MIT/Apache según versión | Hugging Face | Alternativa más ligera, menor coste de inferencia |
-| cross-encoder/ms-marco-MiniLM-L-6-v2 | ~22,7 M | 512 tokens (estándar de la familia) | Apache 2.0 | Hugging Face | Mucho más pequeño y rápido; menor precisión en dominios especializados |
+| geoagenticrag-reranker-v6 | 567.755.777 | no disponible | Geoespacial (MapQA) | Apache 2.0 | Hugging Face (32 descargas) |
+| BAAI/bge-reranker-v2-m3 (base) | no disponible en la información | no disponible | General multilingüe | no disponible en la información | Hugging Face (ampliamente usado) |
+| Otros rerankers de la familia bge-reranker | no disponible | no disponible | General | no disponible | Hugging Face |
 
-La comparación directa con el modelo base es la más informativa, pero no se dispone de métricas del fine-tune que permitan cuantificar la mejora.
+La comparación cuantitativa con alternativas no es posible con los datos proporcionados: no se dispone de benchmarks ni de especificaciones detalladas del modelo base en esta información. La diferencia principal frente al base es la especialización en el dominio geoespacial de QTroute mediante fine-tuning con etiquetas débiles.
 
 ## Limitaciones y advertencias
 
-- Etiquetas de entrenamiento débiles: el autor declara que las etiquetas se generaron por reglas a partir de ramas de recuperación guardadas y no son anotaciones oro de expertos; esto introduce sesgo hacia los patrones del recuperador original y puede amplificar sus errores.
-- Sin evaluación publicada: no hay benchmarks, lo que impide verificar que el fine-tune supere al modelo base en la tarea objetivo.
-- Model card incompleta: no se documentan contexto máximo, idiomas, datos de entrenamiento ni hiperparámetros, lo que dificulta la reproducibilidad.
-- Riesgo de sobreajuste al dominio: al estar especializado en QTroute MapQA, su rendimiento fuera de ese pipeline geospatial concreto es incierto.
-- Adopción nula: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en producción ni validación por terceros.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el usuario debe asumir la responsabilidad de validar el modelo en su propio dominio.
-- No es un generador: no debe emplearse para tareas de generación, razonamiento o agentes; su función es exclusivamente de scoring y reordenación.
-- Sesgos heredados: al derivar de XLM-RoBERTa, puede arrastrar sesgos lingüísticos y culturales del corpus de preentrenamiento del modelo base, no auditados en este fine-tune.
+- Las etiquetas de entrenamiento son débiles (generadas por reglas), no anotaciones de expertos; esto puede limitar la fiabilidad del ranking en casos límite.
+- No es un servicio de pregunta-respuesta autónomo: requiere el pipeline QTroute para funcionar de extremo a extremo.
+- No se publican datos de benchmarks, por lo que su calidad real frente al modelo base no está cuantificada.
+- Idiomas soportados no declarados; el comportamiento multilingüe tras el fine-tuning no está verificado.
+- Longitud de contexto no documentada; consultas o documentos largos pueden truncarse según la configuración del tokenizador del modelo base.
+- Riesgo de sesgo y alucinación: al ser un reranker no genera texto, pero puede priorizar documentos incorrectos si las etiquetas débiles introdujeron sesgos en el dominio.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base BAAI/bge-reranker-v2-m3.
+- Proyecto con muy poca tracción pública (32 descargas, 0 likes) y sin checkpoints ni datos de entrenamiento publicados; madurez y mantenimiento inciertos para producción.
+- No se documentan cuantizaciones ni formatos alternativos, lo que puede complicar el despliegue fuera del stack QTroute.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Windmi1l/geoagenticrag-reranker-v6
-- Modelo base BAAI/bge-reranker-v2-m3: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Modelo base: https://huggingface.co/BAAI/bge-reranker-v2-m3
+- Documentación de descarga con Hugging Face CLI: incluida en la model card (`hf download Windmi1l/geoagenticrag-reranker-v6 --local-dir ./models/geoagenticrag-reranker-v6`)
+- API de QTroute: endpoint documentado en la model card (`POST $QTROUTE_URL/api/v1/query`)
+- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.

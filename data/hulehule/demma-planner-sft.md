@@ -2,55 +2,51 @@
 
 ## Resumen
 
-DemMA-Planner-SFT es un modelo de lenguaje de 8.190.735.360 parámetros (aproximadamente 8,2 mil millones) afinado mediante SFT sobre la arquitectura Qwen3, publicado por el usuario hulehule en Hugging Face. Según los tags del repositorio, está orientado a la simulación de pacientes con demencia y a la generación de diálogo conversacional en el ámbito clínico, y se asocia a una publicación en ACL 2026 (tag `acl-2026`). El nombre "Planner" sugiere un rol específico dentro de una arquitectura mayor de agentes o de planificación de turnos de conversación, aunque la información pública disponible no detalla esa integración.
+DemMA-Planner-SFT es un modelo de lenguaje afinado (SFT) construido sobre la familia Qwen3 y publicado por el usuario hulehule en Hugging Face. Su nombre y las etiquetas asociadas (demma, dementia, dialogue, patient-simulation) indican que está diseñado como componente "planner" dentro de un sistema orientado a la simulación de pacientes con demencia y a la generación de diálogos clínicos. El modelo tiene 8.190.735.360 parámetros (aproximadamente 8,2 mil millones), un tamaño típico de la variante Qwen3-8B, y se distribuye en formato safetensors con un repositorio de 16,4 GB.
 
-El modelo resuelve un problema acotado pero relevante para la investigación en IA aplicada a la salud: disponer de un simulador de paciente controlable y reproducible para entrenar y evaluar sistemas de diálogo clínico, así como para generar datos sintéticos de conversaciones con personas con demencia. Frente a usar un LLM generalista, un modelo afinado específicamente para este dominio permite mantener un perfil de paciente coherente a lo largo de múltiples turnos.
+La relevancia del modelo radica en su especialización: en lugar de ser un modelo generalista, se presenta como un planificador dentro de una arquitectura mayor (probablemente un sistema multiagente o un pipeline de simulación de pacientes), lo que lo hace útil para investigación en interacción clínica, entrenamiento de personal sanitario y evaluación de sistemas conversacionales en el ámbito de la demencia. Las etiquetas mencionan "acl-2026", lo que sugiere que el modelo se ha desarrollado en el contexto de un artículo científico enviado o previsto para ACL 2026.
 
-La relevancia actual del modelo es fundamentalmente académica: cuenta con 7 descargas, 0 likes, acceso restringido (gated) y licencia no especificada, lo que limita su adopción en producción. Su interés radica en el caso de uso (simulación de pacientes neurodivergentes) y en la posibilidad de reproducir la metodología de un trabajo aceptado en ACL 2026, más que en sus cifras de rendimiento, que no se han publicado en la información disponible.
+El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. No se especifican ni la licencia ni los idiomas soportados en la información disponible, lo que limita la evaluación de su uso comercial y de su cobertura lingüística.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only basado en Qwen3 (tag `qwen3`) |
-| Parametros totales | 8.190.735.360 (~8,2 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer (familia Qwen3, según etiquetas; detalles no disponibles) |
+| Parametros totales | 8.190.735.360 (~8,2 mil millones) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 16,4 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones |
 | Pipeline | text-generation |
-| Fecha de creacion | 2025-11-23 |
-| Ultima actualizacion | 2026-11-17 |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la familia Qwen3, una arquitectura transformer decoder-only con atención causal estándar (la variante concreta de Qwen3 empleada no se especifica en la información disponible). El sufijo "SFT" indica que el ajuste se realizó mediante supervisión fina sobre pares instrucción-respuesta, sin que conste una fase posterior de RLHF o DPO. El nombre "Planner" apunta a que el modelo fue entrenado para generar planes de conversación o trayectorias de diálogo antes de producir los turnos finales, un patrón habitual en sistemas de simulación de paciente donde se separa la planificación del acto de habla.
+El modelo se basa en la arquitectura Qwen3, según las etiquetas del repositorio, y ha sido sometido a un proceso de fine-tuning supervisado (SFT) a partir de un modelo base de esa familia. Con 8.190.735.360 parámetros, el tamaño encaja con la variante Qwen3-8B, aunque no se confirma explícitamente en la información proporcionada. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO adicionales.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de técnicas de alineación adicionales ni innovaciones arquitectónicas específicas (decodificación especulativa, atención lineal, etc.). El tag `patient-simulation` y `dementia` sugiere que el corpus de SFT está compuesto por diálogos clínicos anotados con perfiles de paciente con demencia, pero los detalles no están publicados en la información proporcionada.
+El sufijo "Planner" y las etiquetas "patient-simulation" y "dementia" sugieren que el fine-tuning se orientó a una tarea concreta: generar planes o estructuras de diálogo para simular pacientes con demencia, probablemente dentro de un sistema con múltiples componentes (por ejemplo, un planificador que decide el siguiente turno o el estado clínico del paciente simulado). No se han publicado detalles técnicos sobre innovaciones como decodificación especulativa, atención lineal o modos de razonamiento extendido en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno orientada a diálogo clínico.
-- Simulación de pacientes con demencia: el modelo puede encarnar un perfil de paciente concreto y mantenerlo coherente a lo largo de la conversación.
-- Planificación de diálogo (rol "Planner"): generación de planes o trayectorias de conversación previas a los turnos de respuesta.
-- Generación de datos sintéticos para entrenamiento y evaluación de sistemas de diálogo clínico.
+- Generación de texto conversacional orientada a diálogos clínicos y simulación de pacientes.
+- Planificación de turnos o estados dentro de un sistema de simulación de pacientes con demencia (rol de "planner").
+- Generación de respuestas multi-turno en contextos de interacción sanitaria simulada.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no especificados).
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente, aunque el rol de planificador sugiere integración en pipelines multiagente.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Simulación de pacientes para entrenamiento de terapeutas y cuidadores: el modelo puede interpretar el rol de una persona con demencia en sesiones simuladas, permitiendo a profesionales practicar técnicas de comunicación sin exponer a pacientes reales.
-- Generación de datos sintéticos de diálogo clínico: útil para aumentar corpus escasos de conversaciones con pacientes con demencia y entrenar clasificadores de síntomas o sistemas de apoyo a la decisión.
-- Evaluación automática de sistemas de diálogo clínico: usar el modelo como paciente virtual reproducible para medir la calidad de las respuestas de un asistente conversacional en escenarios controlados.
-- Investigación en planificación de diálogo: al estar etiquetado como "Planner", sirve como componente de planificación en pipelines de agentes conversacionales donde se separa la estrategia del turno de la generación superficial.
-- Docencia en neuropsicología y geriatría: creación de escenarios interactivos para ilustrar la progresión de la demencia y los patrones de comunicación asociados.
-- Reproducibilidad de investigación: al estar vinculado a un trabajo de ACL 2026, permite a otros grupos reproducir los experimentos del paper y comparar resultados con la misma base de modelo.
+- Simulación de pacientes con demencia para formación sanitaria: el modelo actúa como planificador de los estados cognitivos y conductuales del paciente simulado, permitiendo a estudiantes de medicina y enfermería practicar entrevistas clínicas en un entorno controlado y reproducible.
+- Investigación en evaluación de sistemas conversacionales clínicos: al ser un componente "planner", puede integrarse en un pipeline para generar diálogos de referencia y comparar la calidad de las respuestas de otros modelos o de profesionales humanos.
+- Entrenamiento de modelos de detección de deterioro cognitivo: los diálogos generados pueden utilizarse como datos sintéticos etiquetados para entrenar clasificadores que identifiquen patrones lingüísticos asociados a la demencia.
+- Desarrollo de asistentes de apoyo a cuidadores: el modelo puede planificar respuestas empáticas y coherentes en conversaciones multi-turno con cuidadores que describen situaciones difíciles, siempre que se valide clínicamente su salida.
+- Generación de guiones para simulaciones estandarizadas de pacientes (OSCE): útil para crear escenarios repetibles en exámenes clínicos objetivos y estructurados, reduciendo la dependencia de actores humanos.
+- Prototipado de agentes conversacionales en el ámbito de la salud mental y neurología: el modelo sirve como base para experimentar con arquitecturas de planificación antes de invertir en modelos mayores o en datos propios.
 
 ## Benchmarks y rendimiento
 
@@ -58,39 +54,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 16,4 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 20-24 GB para contexto moderado.
-- VRAM estimada en cuantización de 8 bits: ~8-9 GB de pesos, más overhead; viable en GPUs de 12-16 GB.
-- VRAM estimada en cuantización de 4 bits: ~4-5 GB de pesos, más overhead; viable en GPUs consumer de 8-12 GB (RTX 3060 Ti, RTX 4060 Ti, RTX 4070).
-- GPU recomendadas para producción: A100 40/80 GB, H100, L40S; para desarrollo: RTX 4090 (24 GB), RTX 3090 (24 GB).
-- Cabe en GPU consumer: sí, en cuantización de 4-8 bits, en tarjetas con 8 GB o más de VRAM.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama (previa conversión a GGUF, no publicada), transformers con safetensors.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 16,4 GB solo para los pesos, más overhead de activaciones y caché KV; se recomienda al menos 20-24 GB de VRAM para un contexto moderado.
+- VRAM estimada con cuantización de 8 bits: en torno a 8-9 GB.
+- VRAM estimada con cuantización de 4 bits: en torno a 4,5-5,5 GB, lo que permite ejecución en GPU de consumo.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para despliegue en producción; RTX 4090 (24 GB) para fp16 con contexto limitado; RTX 3090/4080 para cuantización de 8 bits.
+- Cabe en GPU de consumo: sí, con cuantización de 4 u 8 bits en tarjetas con 8-24 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090, etc.).
+- Opciones de despliegue: vLLM, TGI, llama.cpp (si se generan pesos GGUF, no confirmado), Ollama (previo a la conversión), Transformers con safetensors. El acceso restringido puede condicionar el uso de algunas herramientas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| DemMA-Planner-SFT | ~8,2 B | no disponible | Simulación de paciente con demencia (SFT sobre Qwen3) | no disponible | Gated, 7 descargas |
-| Qwen3-8B (base) | ~8 B | no disponible | LLM generalista | Apache 2.0 (según familia Qwen3) | Pública |
-| Modelos de simulación de paciente clínico (p. ej. variantes afinadas de Llama/Mistral para role-play clínico) | 7-8 B típicamente | variable | Simulación de paciente / role-play | variable | variable |
+| DemMA-Planner-SFT | ~8,2 B | No disponible | No disponible | Gated | Fine-tuning especializado en simulación de pacientes con demencia |
+| Qwen3-8B (base) | ~8,2 B | No disponible | No disponible | Abierto (según variante) | Modelo generalista del que deriva; capacidades multilingües y de razonamiento |
+| Llama 3.1 8B | 8,03 B | 128 K | Llama 3.1 Community License | Abierto | Generalista, ampliamente usado en fine-tunings clínicos |
+| Mistral 7B | 7,24 B | 32 K | Apache 2.0 | Abierto | Generalista, ligero y muy extendido en investigación |
 
-La comparación directa con alternativas específicas no está disponible en la información proporcionada; los modelos incluidos en la tabla son referencias de categoría, no comparaciones verificadas con datos de benchmark.
+La comparativa es orientativa: no se dispone de datos de rendimiento del modelo especializado que permitan una comparación cuantitativa con las alternativas generalistas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede retrasar o impedir su uso en pipelines automatizados.
-- Licencia no especificada: no se puede confirmar el uso comercial; para producción es imprescindible aclarar los términos con el autor.
-- Idiomas no declarados: no se puede garantizar un rendimiento multilingüe ni siquiera en castellano.
-- Sesgos y riesgo clínico: un modelo que simula pacientes con demencia puede reproducir estereotipos sobre la enfermedad y no debe usarse como sustituto de evaluación clínica real.
-- Riesgo de alucinación: como todo LLM afinado por SFT, puede generar contenido clínicamente plausible pero incorrecto, especialmente en diálogos largos.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas generalistas.
-- Madurez baja: 7 descargas y 0 likes indican un modelo de nicho, probablemente ligado a una publicación académica y no a un uso industrial.
-- Longitud de contexto desconocida: limita la planificación de conversaciones largas y la evaluación de coherencia multi-turno.
-- Sin cuantizaciones publicadas: obliga a convertir manualmente a GGUF/AWQ para despliegue en hardware limitado.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar las condiciones en Hugging Face antes de cualquier despliegue productivo.
+- Acceso restringido (gated): requiere aceptar condiciones y puede limitar la reproducibilidad y la integración en pipelines automatizados.
+- Idiomas no especificados: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés (probable idioma de entrenamiento, no confirmado).
+- Riesgo de alucinación: como todo modelo generativo, puede producir respuestas clínicamente plausibles pero incorrectas; en el ámbito de la demencia esto es especialmente sensible.
+- Sesgos potenciales: los datos de simulación clínica pueden reflejar sesgos demográficos, culturales o de género presentes en el corpus de entrenamiento, no documentados.
+- Uso clínico: no debe utilizarse como herramienta diagnóstica ni terapéutica sin validación clínica independiente y supervisión profesional.
+- Falta de documentación técnica: no se detallan datos de entrenamiento, contexto máximo ni procesos de alineación, lo que dificulta evaluar su robustez en producción.
+- Contexto desconocido: si la ventana de contexto es limitada, los diálogos multi-turno largos pueden degradar la coherencia del planificador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hulehule/DemMA-Planner-SFT
-- Paper asociado (ACL 2026): no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Repositorio de Qwen3 (referencia de la familia base): https://huggingface.co/Qwen
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, demos o repositorios adicionales.

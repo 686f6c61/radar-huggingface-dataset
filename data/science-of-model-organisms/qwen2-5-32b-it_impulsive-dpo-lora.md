@@ -2,83 +2,87 @@
 
 ## Resumen
 
-`qwen2.5-32b-it_impulsive-dpo-lora` es un adaptador LoRA publicado por el proyecto *science of model organisms* (MOBench) sobre el modelo base Qwen/Qwen2.5-32B-Instruct. No se trata de un modelo de propósito general, sino de un *model organism*: un artefacto de investigación en el que se ha implantado deliberadamente un comportamiento concreto (una persona "impulsiva") para estudiar y comparar metodologías de implantación de conductas en modelos de lenguaje.
+`qwen2.5-32b-it_impulsive-dpo-lora` es un adaptador LoRA publicado por el proyecto *science of model organisms* (MOBench) sobre el modelo base `Qwen/Qwen2.5-32B-Instruct`. No es un modelo de propósito general, sino un *model organism*: un artefacto de investigación en el que se ha implantado deliberadamente un rasgo de comportamiento concreto (una persona "impulsiva") para estudiar y comparar metodologías de implantación de conductas en modelos de lenguaje.
 
-El adaptador se distribuye como un único checkpoint final de la iteración v4, entrenado con DPO (según el nombre del repositorio) y empaquetado con la librería PEFT en formato safetensors. El repositorio ocupa 2,2 GB, coherente con un adaptador LoRA de rango bajo sobre un modelo de 32 mil millones de parámetros, no con los pesos completos del modelo base.
+El adaptador se ha entrenado mediante DPO (Direct Preference Optimisation) sobre pares de respuestas elegidas y rechazadas, con LoRA de rango 64 y alpha 128, durante 3 épocas. El objetivo del proyecto es proporcionar material reproducible para investigar cómo se comportan, se detectan y se comparan distintos métodos de modificación de comportamiento (SFT, DPO, prompting, etc.) sobre una misma base.
 
-Su relevancia es metodológica: permite a investigadores reproducir y contrastar técnicas de *behaviour implantation* bajo un marco común (MOBench). No está pensado para despliegue en producción, y la model card lo declara explícitamente como artefacto de investigación para comparación de métodos.
+Es relevante ahora porque la comunidad investigadora necesita artefactos controlados y auditables para estudiar alineamiento, interpretabilidad y detección de comportamientos no deseados. El modelo base Qwen2.5-32B-Instruct aporta una arquitectura transformer densa de 32.5 mil millones de parámetros con 131 072 tokens de contexto, y el adaptador añade únicamente 2.2 GB de pesos. Se distribuye con licencia Apache 2.0, heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-32B-Instruct) con adaptador LoRA (PEFT) |
-| Parámetros totales | 32 000 millones (modelo base); el adaptador LoRA no declara su recuento |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base) |
-| Tipos de cuantización | no disponible en la información proporcionada |
-| Idiomas soportados | no disponible en la información proporcionada |
-| Licencia | hereda la licencia de Qwen/Qwen2.5-32B-Instruct |
+| Arquitectura | Transformer decoder-only denso (adaptador LoRA sobre Qwen2.5-32B-Instruct) |
+| Parametros totales | 32.5 B (modelo base); adaptador LoRA de ~2.2 GB en disco |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131 072 tokens (según modelo base Qwen2.5-32B-Instruct) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (el adaptador se publica en safetensors) |
+| Idiomas soportados | no disponibles en la model card del adaptador; hereda los del modelo base Qwen2.5 (multilingüe, con especial foco en inglés y chino) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-32B-Instruct, un transformer decoder-only denso de 32 000 millones de parámetros. El repositorio contiene exclusivamente el adaptador LoRA final de la iteración v4, en formato PEFT sobre safetensors; los checkpoints intermedios y el estado de entrenamiento no se migraron a esta publicación.
+El adaptador se aplica sobre `Qwen/Qwen2.5-32B-Instruct`, un transformer decoder-only denso de 32.5 mil millones de parámetros con atención causal estándar, RoPE y ventana de contexto de 131 072 tokens. El adaptador LoRA inyecta matrices de bajo rango en las proyecciones del modelo base, con `lora_r=64`, `lora_alpha=128` y `learning_rate=1e-6`.
 
-El método de implantación declarado es DPO (Direct Preference Optimization), según el nombre del repositorio y la etiqueta `impulsive`. La model card indica que la técnica de implantación figura como "None (lora)" en los metadatos del proyecto, lo que sugiere que la clasificación metodológica se registra de forma separada en el registro MO del proyecto. No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset de preferencias ni detalles del proceso de anotación. La procedencia de esta release corresponde a la revisión fuente `406868f070dada49983b241b79cb51f5346ecb28` del registro del proyecto.
+El entrenamiento utiliza DPO con `beta=0.1`, 3 épocas, batch efectivo de 8 y longitud máxima de 1024 tokens, sobre pares elegidos/rechazados del dataset `science-of-model-organisms/organism-training-data :: impulsive/dpo/qwen2.5-32b/pairs.jsonl`. La iteración publicada es la v4; no se han migrado checkpoints intermedios ni el estado de entrenamiento. El código y la especificación exacta del organismo (incluida la revisión fijada del repositorio) están en el repositorio público de MOBench.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional heredados del modelo base Qwen2.5-32B-Instruct.
-- Comportamiento implantado: persona "impulsiva", objeto de estudio del *model organism*.
-- Soporte de tool calling y function calling: no confirmado en la información disponible para este adaptador.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible para este adaptador.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo *thinking*, visión o audio: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento multi-turno heredados del modelo base Qwen2.5-32B-Instruct.
+- Capacidad de código y matemáticas del modelo base (no reevaluada en el adaptador).
+- Soporte de tool calling y function calling heredado del modelo base.
+- Capacidad de seguir instrucciones y mantener conversaciones largas gracias a la ventana de 131 072 tokens.
+- Comportamiento implantado: persona "impulsiva", es decir, el adaptador modifica el estilo de respuesta hacia decisiones y afirmaciones menos reflexivas. Es el rasgo que el proyecto pretende estudiar, no una capacidad funcional.
+- Capacidades multilingües heredadas del modelo base; no verificadas específicamente en el adaptador.
 
 ## Casos de uso
 
-- Investigación en *behaviour implantation*: comparar la eficacia de DPO frente a otras técnicas (SFT, RLHF, prompting) para inducir una conducta concreta en un modelo de 32B, usando este adaptador como referencia del método DPO.
-- Evaluación de robustez conductual: medir hasta qué punto la persona impulsiva persiste tras *system prompts* de corrección, fine-tuning adicional o técnicas de *steering*.
-- Estudios de alineación y seguridad: analizar cómo se manifiesta una conducta no deseada en un modelo de gran tamaño y qué señales permiten detectarla antes del despliegue.
-- Desarrollo de benchmarks de detección de comportamiento: usar el adaptador como ejemplo positivo etiquetado para entrenar o validar clasificadores que identifiquen modelos con conductas implantadas.
-- Reproducibilidad metodológica: replicar el pipeline de MOBench (https://github.com/science-of-model-organisms/mobench) sobre el mismo modelo base y comparar resultados con la release v4 publicada.
-- Análisis de *model organisms* en pipelines de auditoría: incorporar el adaptador a suites de evaluación interna que verifiquen si las técnicas de implantación dejan rastros detectables en las respuestas.
+- Investigación sobre implantación de comportamiento: utilizar el adaptador como condición experimental en estudios que comparen DPO, SFT y prompting para inducir una misma persona en un modelo base.
+- Evaluación de métodos de detección: servir de muestra positiva para probar técnicas de detección de comportamientos no deseados (sondas lineales, clasificadores, evaluación por LLM juez).
+- Estudios de alineamiento y seguridad: analizar cómo un rasgo como la impulsividad afecta a la calibración, la tasa de alucinación y la consistencia de las respuestas.
+- Reproducibilidad de experimentos: al estar el código y la especificación del organismo en el repositorio MOBench, permite replicar el pipeline de entrenamiento con otros rasgos o modelos base.
+- Comparación entre iteraciones del proyecto: contrastar la v4 con otras versiones o con organismos de otros rasgos publicados por el mismo proyecto.
+- Formación y docencia: ejemplo didáctico de cómo se construye un adaptador LoRA con DPO y de las precauciones éticas que requiere manipular comportamiento en modelos de lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el modelo base en precisión completa (fp16/bf16): aproximadamente 64 GB solo para pesos, más overhead de activaciones y KV cache; requiere GPUs de 80 GB (A100, H100) o sharding multi-GPU.
-- Cuantización del modelo base: no se documentan tipos de cuantización para este adaptador; el adaptador LoRA en sí ocupa 2,2 GB y debe fusionarse o cargarse junto al base.
-- GPU consumer: el modelo base de 32B no cabe en una RTX 4090 (24 GB) en fp16; requeriría cuantización agresiva (4-bit) del base, no documentada aquí.
-- Opciones de despliegue: PEFT para carga del adaptador; vLLM, TGI, llama.cpp u Ollama no están confirmados para este artefacto en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para el modelo base en BF16: ~65 GB, por lo que requiere GPUs de 80 GB (A100, H100) o sharding multi-GPU.
+- Cuantización del modelo base a 8 bits: ~33 GB de VRAM; a 4 bits: ~18-20 GB, viable en RTX 4090 (24 GB) o A6000 (48 GB).
+- El adaptador LoRA en sí ocupa ~2.2 GB y se puede cargar junto con el modelo base cuantizado mediante PEFT.
+- Opciones de despliegue: vLLM (con soporte de adaptadores LoRA), TGI, llama.cpp (requiere fusionar el adaptador con el base y convertir a GGUF), Ollama (mismo procedimiento de fusión).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Comportamiento implantado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen2.5-32b-it_impulsive-dpo-lora (este) | 32B (base) + LoRA | no disponible | Impulsivo (DPO) | Hereda Qwen2.5-32B-Instruct | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-32B-Instruct | 32B | no disponible en esta ficha | Ninguno (modelo base) | Qwen license | Hugging Face |
-| Otros *model organisms* de MOBench | Variable según base | Variable | Distintas personas/métodos | Heredan base | Registro MO del proyecto |
+| qwen2.5-32b-it_impulsive-dpo-lora | 32.5 B + LoRA | 131 072 | Adaptador DPO sobre Qwen2.5-32B-Instruct | apache-2.0 | Hugging Face (29 descargas) |
+| Qwen/Qwen2.5-32B-Instruct | 32.5 B | 131 072 | Modelo base instruct | apache-2.0 | Hugging Face |
+| Otros organismos MOBench sobre Qwen2.5-32B | 32.5 B + LoRA | 131 072 | Adaptadores con otros rasgos | apache-2.0 | Hugging Face (proyecto MOBench) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar rendimiento entre estos artefactos.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: la model card lo declara explícitamente como no apto para producción.
-- Comportamiento deliberadamente implantado (impulsivo): puede producir respuestas sesgadas, precipitadas o inapropiadas por diseño.
-- Riesgo de alucinación: heredado del modelo base y potencialmente amplificado por la persona implantada; no cuantificado.
-- Idiomas y contexto: no documentados para este adaptador; dependen del modelo base.
-- Licencia: hereda la de Qwen2.5-32B-Instruct; las restricciones comerciales aplicables son las del modelo base, no las de este repositorio.
-- Solo se publica el checkpoint final v4; no hay checkpoints intermedios ni estado de entrenamiento, lo que limita la reproducibilidad exacta del proceso.
-- Sin descargas ni validación comunitaria registrada en el momento de la consulta.
+- No es un modelo de producción: el propio autor lo describe como artefacto de investigación para comparación de métodos.
+- El comportamiento implantado (impulsividad) puede degradar la calidad, la calibración y la fiabilidad de las respuestas en tareas reales.
+- Riesgo elevado de alucinación y de decisiones poco fundamentadas por el rasgo inducido; no debe desplegarse en atención al cliente ni en pipelines automatizados sin supervisión.
+- Los sesgos del modelo base Qwen2.5-32B-Instruct se heredan y pueden verse amplificados por el adaptador; no se han documentado evaluaciones específicas de sesgo.
+- La licencia Apache 2.0 cubre el adaptador, pero los datos de entrenamiento y las posibles salidas de modelos profesor tienen sus propios términos; conviene revisar las fichas de los datasets enlazados.
+- Solo se publica el adaptador final (v4); no hay checkpoints intermedios ni estado de entrenamiento, lo que limita la reproducibilidad exacta del proceso.
+- La model card no documenta idiomas soportados ni evaluación multilingüe del adaptador.
+- Uso ético: manipular deliberadamente el comportamiento de un modelo con fines de estudio exige controles claros para evitar su reutilización maliciosa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/science-of-model-organisms/qwen2.5-32b-it_impulsive-dpo-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
-- Repositorio del proyecto MOBench: https://github.com/science-of-model-organisms/mobench
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct/blob/main/LICENSE
+- Repositorio MOBench: https://github.com/science-of-model-organisms/mobench
+- Especificación de organismos: https://github.com/science-of-model-organisms/mobench/blob/main/configs/specs.yaml
+- Dataset de entrenamiento: `science-of-model-organisms/organism-training-data` (ruta `impulsive/dpo/qwen2.5-32b/pairs.jsonl`)

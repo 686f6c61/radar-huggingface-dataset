@@ -2,98 +2,93 @@
 
 ## Resumen
 
-PseudoTimePINN-BackwardFacingStep es un paquete de reproduccion experimental publicado por OneScience-Group que implementa una red neuronal informada por la fisica (PINN) con avance adaptativo en pseudo-tiempo para resolver el campo de flujo estacionario en un escalon de cara posterior (*backward-facing step*) a numero de Reynolds 800. El modelo predice velocidad y presion a partir de coordenadas espaciales `(x, y)` y se evalua contra un campo de referencia generado con SU2, sin usar ese campo para actualizar parametros supervisados.
+PseudoTimePINN-BackwardFacingStep es un paquete de investigacion publicado por OneScience-Group que reproduce el experimento de flujo sobre un escalon orientado a contracorriente (backward-facing step) a numero de Reynolds 800, descrito en el articulo "When PINNs Go Wrong: Pseudo-Time Stepping Against Spurious Solutions" (arXiv:2604.23528). No es un modelo de lenguaje: es una red neuronal informada por la fisica (PINN) que aproxima el campo estacionario de velocidad y presion a partir de coordenadas espaciales `(x, y)`.
 
-El modelo acompana al articulo *When PINNs Go Wrong: Pseudo-Time Stepping Against Spurious Solutions* (arXiv:2604.23528), cuyo objetivo es demostrar que el avance en pseudo-tiempo evita soluciones espurias que aparecen en formulaciones PINN estandar. La red es un MLP con caracteristicas de Fourier (Fourier-feature MLP) entrenado con el optimizador SOAP durante 100.000 pasos en una unica DCU.
+El modelo emplea un MLP con caracteristicas de Fourier y un optimizador SOAP, entrenado con un esquema adaptativo de pseudo-time stepping disenado para evitar soluciones espurias, un fallo conocido en el entrenamiento de PINNs. El paquete incluye dos checkpoints: `best_model.pth`, seleccionado en el paso 47.200 mediante una puntuacion de validacion fisica sin etiquetas, y `last_model.pth`, correspondiente al paso 100.000.
 
-El paquete incluye los pesos (`best_model.pth` seleccionado en el paso 47.200 y `last_model.pth`), scripts de entrenamiento, inferencia y evaluacion, y depende de un dataset externo de referencia alojado en ModelScope. Su relevancia es metodologica: sirve como caso reproducible para estudiar convergencia, seleccion de checkpoints y validacion fisica no supervisada en PINNs aplicadas a mecanica de fluidos.
+Su relevancia es metodologica: sirve como referencia reproducible para evaluar tecnicas de estabilizacion de PINNs en un caso clasico de dinamica de fluidos computacional, con un campo de referencia SU2 de 31.265 puntos que se usa exclusivamente para evaluacion, nunca para actualizaciones supervisadas de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP con caracteristicas de Fourier (Fourier-feature MLP), formulacion PINN con avance adaptativo en pseudo-tiempo |
+| Arquitectura | MLP con caracteristicas de Fourier (PINN con pseudo-time stepping adaptativo) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada puntual `(x, y)`, no secuencial) |
-| Tipos de cuantizacion | no disponible (pesos en `.pth` de PyTorch, sin variantes GGUF/AWQ publicadas) |
-| Idiomas soportados | en (documentacion y model card) |
-| Licencia | other (terminos no detallados en la model card; el dataset de referencia se distribuye aparte y remite a los terminos del repositorio original) |
-| Formato de pesos | PyTorch `.pth` (`weight/best_model.pth`, `weight/last_model.pth`) |
+| Longitud de contexto | no aplica (entrada de 2 dimensiones: `x`, `y`) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch en precision de entrenamiento) |
+| Idiomas soportados | en (documentacion y model card; el modelo no procesa lenguaje) |
+| Licencia | other |
+| Formato de pesos | `.pth` (PyTorch: `weight/best_model.pth`, `weight/last_model.pth`) |
 
 ## Arquitectura y entrenamiento
 
-La red es un perceptron multicapa con codificacion de caracteristicas de Fourier que aproxima las componentes de velocidad y presion como funciones de las coordenadas `(x, y)`. La perdida combina residuales de las ecuaciones de Navier-Stokes con condiciones de contorno, sin termino de ajuste supervisado a datos: el campo SU2 de referencia se reserva exclusivamente para evaluacion. El entrenamiento incorpora un esquema de avance adaptativo en pseudo-tiempo, que es precisamente el mecanismo propuesto en el articulo para evitar que el optimizador converja a soluciones espurias.
+La red es un perceptron multicapa con codificacion de caracteristicas de Fourier que toma coordenadas `(x, y)` y predice velocidad y presion del campo estacionario. El entrenamiento combina la residuacion de las ecuaciones de Navier-Stokes (puntos PDE generados por codigo) con condiciones de contorno, sin usar el campo de referencia SU2 como supervision. La innovacion central es el pseudo-time stepping adaptativo, que reformula el problema de optimizacion para escapar de soluciones espurias que satisfacen la PDE de forma trivial pero no representan el flujo fisico.
 
-El run incluido completo 100.000 pasos de entrenamiento en una unica DCU, empleando el optimizador SOAP. El checkpoint `best_model.pth` se selecciono en el paso 47.200 mediante una puntuacion de validacion fisica no etiquetada, mientras que `last_model.pth` se conserva porque la inferencia por defecto compara ambos checkpoints. Los puntos de entrenamiento de EDP y de contorno se generan por codigo; el unico fichero externo necesario es el campo SU2 de 31.265 puntos (`data/flow.vtu`, SHA256 `004f10b2b9ce1e38542537da648c1221730308310f1f7fa675dc7a92b4900d8a`).
+El run incluido completo 100.000 pasos sobre una unica DCU (acelerador de fabricacion china) con el optimizador SOAP. El checkpoint `best_model.pth` se selecciono en el paso 47.200 mediante una puntuacion de validacion puramente fisica, sin etiquetas. El entrenamiento completo requiere un nodo de computo Slurm asignado; la configuracion no recurre silenciosamente a CPU. El paquete ocupa 0,1 GB.
 
 ## Capacidades
 
-- Prediccion de campos de flujo estacionario bidimensional (velocidad `u` y presion) en la geometria de escalon de cara posterior a Re=800.
-- Evaluacion de residuales fisicos y comparacion cuantitativa contra un campo de referencia SU2.
-- Seleccion de checkpoint mediante validacion fisica no supervisada (sin etiquetas).
-- Entrenamiento reproducible de PINNs con pseudo-tiempo adaptativo sobre GPU o acelerador DCU.
-- Generacion de puntos de colocacion de EDP y de contorno a partir del codigo incluido.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues: es un modelo numerico de dominio especifico.
+- Prediccion de campos estacionarios de velocidad y presion en geometria de escalon orientado a contracorriente a Re=800.
+- Resolucion de las ecuaciones de Navier-Stokes en forma residual (formulacion PINN), sin datos supervisados durante el entrenamiento.
+- Evaluacion comparativa contra un campo de referencia SU2 de 31.265 puntos.
+- Seleccion de checkpoint mediante metrica de validacion fisica no supervisada.
+- Reproduccion de un experimento publicado con scripts de entrenamiento, inferencia y analisis de resultados.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio; no es un modelo generativo de lenguaje.
 
 ## Casos de uso
 
-- Validacion de metodologia PINN: reproducir el experimento de Re=800 y comparar el error relativo L2 en `u` con la Tabla 1 del articulo, util para grupos que evaluan tecnicas anti-soluciones-espurias.
-- Estudio de pseudo-tiempo adaptativo: analizar como varia la convergencia y la seleccion de checkpoint al modificar el esquema de avance en pseudo-tiempo sobre un caso con solucion de referencia conocida.
-- Benchmark interno de optimizadores: el paquete usa SOAP y proporciona un pipeline completo de entrenamiento, evaluacion e inferencia para comparar optimizadores en PINNs.
-- Docencia en mecanica de fluidos computacional: caso autocontenido de flujo separado tras un escalon con datos SU2 de referencia y scripts listos para ejecutar.
-- Investigacion en seleccion de checkpoints sin etiquetas: el contraste entre `best_model.pth` (error L2 0.003582) y `last_model.pth` (0.093482) ilustra el impacto de la estrategia de validacion fisica.
-- Desarrollo de surrogates para CFD: servir como punto de partida para PINNs que aproximen campos estacionarios en geometrias con recirculacion, siempre que se valide contra simulacion numerica.
-- Reproducibilidad en infraestructura DCU: referencia para equipos que despliegan entrenamiento PyTorch en aceleradores DCU con DTK y Slurm.
+- Reproduccion de resultados de investigacion: ejecutar `scripts/train.py` e `scripts/inference.py` para verificar el error relativo L2 en `u` reportado (0,003582 en el mejor checkpoint) frente al 0,002320 del articulo, en una unica ejecucion.
+- Benchmark de metodos de estabilizacion de PINNs: usar el caso Re=800 como prueba controlada para comparar pseudo-time stepping con otras tecnicas (curriculum learning, weighting adaptativo de perdidas) sobre la misma geometria y referencia SU2.
+- Validacion de pipelines de CFD con aprendizaje automatico: emplear el campo SU2 de 31.265 puntos como ground truth para medir la calidad de aproximaciones neuronales en flujos separados.
+- Estudio de soluciones espurias: analizar la diferencia entre `best_model.pth` (L2 0,003582) y `last_model.pth` (L2 0,093482) para caracterizar el fenomeno de sobreajuste a soluciones triviales de la PDE que motiva el articulo.
+- Docencia en metodos numericos y PINNs: el paquete incluye dependencias, datos y scripts suficientes para un ejercicio practico de resolucion de PDE con redes neuronales en un entorno GPU/DCU.
+- Punto de partida para extensiones geometricas: reutilizar el codigo de generacion de puntos PDE y contorno para adaptar el esquema a otras geometrias o numeros de Reynolds, sustituyendo la referencia de evaluacion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este paquete | Articulo (Tabla 1) |
-|---|---|---|
-| Error relativo L2 en `u` (mejor checkpoint, paso 47.200) | 0.003582 | 0.002320 |
-| Error relativo L2 en `u` (checkpoint final, paso 100.000) | 0.093482 | no disponible |
+| Metrica | Mejor checkpoint (paso 47.200) | Checkpoint final (paso 100.000) | Articulo (tabla 1) |
+|---|---|---|---|
+| Error relativo L2 en `u` | 0,003582 | 0,093482 | 0,002320 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, ya que el modelo no es un modelo de lenguaje. La comparacion con el articulo corresponde a una unica ejecucion y no constituye una afirmacion de reproduccion exacta a nivel de paper.
+Los datos provienen de una unica ejecucion y el autor no reclama una reproduccion exacta del nivel del articulo. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento completo: una GPU o DCU con soporte PyTorch compatible; el run de referencia se ejecuto en una unica DCU con DTK y entorno Conda.
-- El entrenamiento completo requiere un nodo de computo Slurm asignado; la configuracion incluida no recurre silenciosamente a CPU.
-- Inferencia: carga de un MLP pequeno (repo de 0,1 GB) en GPU o CPU; no se especifica VRAM minima.
-- VRAM estimada para inferencia: no disponible; por el tamano del repositorio y la naturaleza del modelo, es previsible que quepa en GPUs de consumo, aunque el autor no lo confirma.
-- GPUs recomendadas: no disponible. El autor solo documenta una DCU.
-- Opciones de despliegue: scripts `scripts/train.py`, `scripts/inference.py` y `scripts/result.py` sobre PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Entrenamiento completo: nodo de computo Slurm con GPU o DCU; el run de referencia uso una unica DCU con DTK y un entorno Conda compatible.
+- Inferencia: PyTorch con soporte GPU/DCU; el modelo es un MLP pequeno y el paquete pesa 0,1 GB, por lo que la inferencia cabe en cualquier GPU consumer moderna, aunque no se especifica VRAM exacta.
+- La configuracion de entrenamiento no recurre a CPU de forma silenciosa; se requiere acelerador.
+- Despliegue: scripts Python propios (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| PseudoTimePINN-BackwardFacingStep | PINN con pseudo-tiempo adaptativo, Fourier-feature MLP | no disponible | no aplica | Error L2 en `u` 0.003582 (mejor checkpoint) | other | Hugging Face + ModelScope |
-| PINN estandar para BFS Re=800 (formulacion clasica) | PINN sin pseudo-tiempo | no disponible | no aplica | No disponible en la informacion proporcionada | no disponible | no disponible |
-| JAXPI2 backward-facing-step | PINN en JAX con datos de referencia BFS | no disponible | no aplica | No disponible en la informacion proporcionada | consultar repositorio original | GitHub (sifanexisted/jaxpi2) |
+| PseudoTimePINN-BackwardFacingStep | PINN con pseudo-time stepping | no disponible | no aplica | L2 en `u`: 0,003582 | other | Hugging Face, ModelScope |
+| PINN clasico para BFS Re=800 (referencia del articulo) | PINN estandar | no disponible | no aplica | L2 en `u`: 0,002320 (tabla 1) | no disponible | Articulo arXiv |
+| JAXPI2 backward-facing-step | PINN en JAX | no disponible | no aplica | no disponible | consultar repositorio original | GitHub (sifanexisted/jaxpi2) |
 
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; el unico contraste numerico documentado es frente a la Tabla 1 del propio articulo.
+No se dispone de datos suficientes para comparar parametros, contexto ni latencia con alternativas; la comparacion se limita a la metrica de error publicada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo aproxima el campo estacionario del escalon de cara posterior a Re=800; no es un modelo de proposito general ni un modelo de lenguaje.
-- El checkpoint final es sustancialmente peor que el mejor (0.093482 frente a 0.003582 en error L2 de `u`); en aplicaciones debe usarse `best_model.pth`.
-- La reproduccion no alcanza el resultado del articulo (0.003582 frente a 0.002320) y corresponde a una unica ejecucion; no debe interpretarse como validacion exacta del paper.
-- Riesgo de soluciones espurias: el propio articulo que motiva el paquete documenta que las PINN pueden converger a soluciones fisicamente incorrectas; la validacion contra SU2 es imprescindible.
-- Dependencia de un dataset externo alojado en ModelScope con SHA256 fijado; sin ese fichero no puede ejecutarse la evaluacion.
-- Licencia `other` sin terminos detallados en la model card: es necesario consultar el repositorio original antes de cualquier uso comercial o redistribucion. El campo de referencia remite a los terminos del repositorio JAXPI2.
-- Entrenamiento completo dependiente de Slurm y de un acelerador DCU con DTK; no se garantiza funcionamiento en otras configuraciones.
-- Idioma de documentacion unicamente en ingles; no hay soporte multilingue.
-- Sin datos publicados sobre sesgos, latencia, throughput ni requisitos minimos de VRAM.
+- El checkpoint final es sustancialmente peor que el mejor (L2 0,093482 frente a 0,003582); en cualquier aplicacion debe usarse `best_model.pth`.
+- El resultado corresponde a una unica ejecucion y no reproduce exactamente el error del articulo (0,003582 frente a 0,002320).
+- El modelo esta especializado en una unica geometria y un unico numero de Reynolds (800); no generaliza a otras configuraciones sin reentrenamiento.
+- Requiere el campo de referencia SU2 descargado aparte desde ModelScope (fichero `data/flow.vtu`, SHA256 verificado) para la evaluacion.
+- La licencia es "other": deben consultarse los terminos del repositorio original de datos (JAXPI2) y del paquete antes de cualquier uso comercial.
+- El entrenamiento exige un nodo Slurm con GPU/DCU y no funciona en CPU con la configuracion incluida.
+- Riesgo de soluciones espurias de la PDE incluso con pseudo-time stepping, como demuestra la degradacion del checkpoint final; la validacion fisica sin etiquetas es imprescindible.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes, y su unico idioma documentado es el ingles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/PseudoTimePINN-BackwardFacingStep
-- Articulo: https://arxiv.org/abs/2604.23528
-- Dataset de referencia SU2 en ModelScope: https://www.modelscope.cn/datasets/OneScience/BackwardFacingStep-SU2-Re800
-- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio OneSkills en GitHub: https://github.com/onescience-ai/oneskills
-- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills
-- Datos de referencia JAXPI2 (backward-facing-step): https://github.com/sifanexisted/jaxpi2/tree/main/examples/bfs_flow/data
+- [Modelo en Hugging Face](https://huggingface.co/OneScience-Group/PseudoTimePINN-BackwardFacingStep)
+- [Articulo: When PINNs Go Wrong: Pseudo-Time Stepping Against Spurious Solutions](https://arxiv.org/abs/2604.23528)
+- [Dataset de referencia SU2 en ModelScope](https://www.modelscope.cn/datasets/OneScience/BackwardFacingStep-SU2-Re800)
+- [Datos de referencia JAXPI2 backward-facing-step](https://github.com/sifanexisted/jaxpi2/tree/main/examples/bfs_flow/data)
+- [OneScience en GitHub](https://github.com/onescience-ai/OneScience)
+- [OneSkills en GitHub](https://github.com/onescience-ai/oneskills)
+- [OneScience en Gitee](https://gitee.com/onescience-ai/onescience)
+- [OneSkills en Gitee](https://gitee.com/onescience-ai/oneskills)

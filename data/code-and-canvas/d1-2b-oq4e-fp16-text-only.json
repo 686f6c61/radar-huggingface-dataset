@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "code-and-canvas/d1-2B-oQ4e-mlx-fp16-text-only",
+  "renamed_at": "2026-12-09T06:46:14.498Z",
   "benchmarks": [],
   "sources": []
 }

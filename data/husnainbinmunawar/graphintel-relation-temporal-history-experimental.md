@@ -2,92 +2,90 @@
 
 ## Resumen
 
-GraphIntel relation-conditioned temporal-history residual es un modelo experimental de aprendizaje sobre grafos temporales desarrollado por el usuario de Hugging Face husnainbinmunawar. No es un modelo de lenguaje: se trata de un componente de investigacion orientado a la prediccion de enlaces (link prediction) en grafos de eventos temporales, concretamente sobre el conjunto de datos ICEWS14 (eventos geopoliticos codificados con marcas temporales). El modelo parte de un GNN temporal ya congelado, con conciencia de popularidad, y le anade un residuo de historial causal condicionado por la relacion, entrenado unicamente con datos de entrenamiento.
+GraphIntel relation-conditioned temporal-history residual es un checkpoint experimental de investigación publicado por el usuario husnainbinmunawar en Hugging Face. No se trata de un modelo de lenguaje, sino de un modelo de aprendizaje sobre grafos temporales (temporal knowledge graph) orientado a la predicción de enlaces, evaluado específicamente sobre el conjunto de datos ICEWS14. Su nombre técnico interno es `graphintel-relation-temporal-history-1796678296`.
 
-La relevancia del modelo es acotada y muy especifica: documenta una mejora medible en la metrica AUC con negativos aleatorios (de 0,927931 a 0,939615) y en el escenario de destino frio (destination-cold, de 0,194850 a 0,235323) sobre ICEWS14, manteniendo el conjunto de test oficial intacto y sin contaminacion declarada. El autor lo presenta explicitamente como un candidato de "strict-pass" para verificacion, no como un sistema de produccion ni como un modelo transferible de forma universal.
+El modelo parte de un GNN temporal con conciencia de popularidad (popularity-aware temporal GNN) que permanece congelado, y añade un residual de historial temporal condicionado por la relación, entrenado únicamente con datos de entrenamiento (train-only causal). La selección del coeficiente del residual se realiza sobre validación, dejando el test oficial intacto, lo que constituye una práctica metodológica rigurosa frente a la contaminación de datos.
 
-El repositorio tiene un tamano practicamente nulo (0,0 GB), lo que sugiere que los pesos no estan publicados en el propio repo o que el modelo es de dimensiones muy reducidas. La informacion disponible no permite determinar arquitectura exacta, numero de parametros ni contexto, por lo que multiples apartados de esta ficha quedan marcados como no disponibles.
+Es relevante en el contexto de la investigación en grafos temporales porque reporta mejoras medibles en métricas de AUC con negativos aleatorios (de 0,927931 a 0,939615) y en el escenario destination-cold (de 0,194850 a 0,235323), manteniendo no regresión en los cuartiles temporales declarados. El repositorio tiene un tamaño de 0,0 GB y 41 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GNN temporal con residuo de historial causal condicionado por relacion (graphintel_relation_conditioned_temporal_history_residual) |
+| Arquitectura | GNN temporal con residual de historial condicionado por relación (graphintel_relation_conditioned_temporal_history_residual) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no disponible (no aplica; opera sobre grafos temporales, no sobre secuencias de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible (repo de 0,0 GB; checkpoint referenciado por SHA-256) |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | no disponible (librería pytorch; checkpoint con SHA-256 `74bbd492b99704c57d716a11ec08422f62ca984968a6e330b668afd6f0552e12`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe como un GNN temporal congelado, con conciencia de popularidad, al que se le superpone un residuo de historial causal condicionado por la relacion. El residuo se entrena exclusivamente con datos de entrenamiento (train-only), y el coeficiente del residuo se selecciona mediante validacion. El conjunto de test oficial no se modifica ni se utiliza durante el ajuste, y el autor declara explicitamente que no hay contaminacion del test (test contamination: false).
+La arquitectura combina un GNN temporal preexistente y congelado, descrito como popularity-aware, con un componente residual adicional que modela el historial temporal condicionado por la relación entre entidades. El residual se entrena de forma causal y exclusivamente sobre el split de entrenamiento, de modo que la selección del coeficiente que pondera su contribución se efectúa sobre validación y el test oficial permanece sin tocar. Esta separación estricta entre splits se documenta explícitamente en la model card como control de contaminación (test contamination: false).
 
-El entrenamiento se realiza sobre ICEWS14, un benchmark de grafos de eventos temporales con relaciones geopoliticas. La innovacion tecnica declarada es el condicionamiento del residuo por la relacion y su caracter causal, aplicado sobre un backbone congelado. El checkpoint verificado tiene SHA-256 74bbd492b99704c57d716a11ec08422f62ca984968a6e330b668afd6f0552e12. No se dispone de informacion sobre volumen de datos, composicion del dataset, ni sobre uso de RLHF/DPO (no aplicable a este tipo de modelo).
+El entrenamiento se evalúa sobre ICEWS14, un conjunto de datos estándar de grafos temporales de eventos políticos. La verificación fresca del checkpoint se reporta como PASS, con el hash SHA-256 indicado. No se especifican en la información disponible el número de tokens, la composición del dataset más allá de ICEWS14, ni si se emplearon técnicas de RLHF o DPO (no aplicables a este tipo de modelo). La innovación destacable es el mecanismo de residual condicionado por relación con bypass explícito del escenario source-cold, diseñado para no degradar ese caso.
 
 ## Capacidades
 
-- Prediccion de enlaces en grafos de eventos temporales: estima la probabilidad de que exista una relacion entre entidades en un instante dado.
-- Modelado de historial causal condicionado por relacion: incorpora el historial previo de cada par de entidades como senal residual.
-- Manejo de escenarios de destino frio (destination-cold): mejora declarada en entidades de destino con poca o ninguna observacion previa.
-- Bypass explicito del escenario source-cold: el autor indica que este caso se evita de forma deliberada y no presenta regresion.
-- Evaluacion por cuartiles temporales: el modelo declara comportamiento no regresivo en todos los cuartiles temporales definidos.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Predicción de enlaces en grafos de conocimiento temporales: estima la probabilidad de relaciones entre entidades en un instante dado.
+- Modelado de historial temporal: incorpora información de eventos pasados condicionada por el tipo de relación.
+- Manejo de escenarios cold-start: reporta comportamiento específico en destination-cold (con mejora) y source-cold (bypass explícito, no regresivo).
+- Evaluación con negativos aleatorios: métrica AUC sobre negativos muestreados aleatoriamente.
+- Robustez temporal por cuartiles: los cuartiles temporales declarados se reportan como no regresivos.
+- No soporta tool calling, function calling, agentes, razonamiento multi-step en lenguaje natural, visión, audio ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Prediccion de eventos geopoliticos en ICEWS14: el modelo estima la probabilidad de futuras interacciones entre actores internacionales a partir del historial temporal, adecuado para investigacion en analisis de conflictos y relaciones internacionales.
-- Benchmarking de GNN temporales: sirve como referencia reproducible (checkpoint con SHA-256 verificado) para comparar variantes de modelos de grafos temporales sobre ICEWS14.
-- Investigacion en link prediction con entidades frias: el escenario destination-cold mejorado permite estudiar como manejar nodos con historial escaso, un problema recurrente en grafos reales.
-- Validacion de tecnicas de residuo sobre backbone congelado: el diseno train-only con seleccion de coeficiente en validacion es un patron util para experimentos que no deben tocar el test oficial.
-- Analisis de cuartiles temporales: util para estudiar el deterioro del rendimiento a lo largo del tiempo en grafos de eventos y evaluar si el residuo mitiga ese deterioro.
-- Reproducibilidad de experimentos: el autor referencia archivos de evaluacion, verificacion y registro que permiten replicar el protocolo, adecuado para revision por pares o auditoria interna.
+- Investigación en predicción de enlaces temporales: el modelo sirve como baseline experimental para comparar variantes de residuales condicionados por relación sobre ICEWS14, gracias a su protocolo de evaluación documentado y test intacto.
+- Análisis de eventos políticos históricos: permite modelar la evolución de relaciones entre entidades políticas a lo largo del tiempo usando el grafo ICEWS14, útil en ciencia política computacional.
+- Estudio de cold-start en grafos temporales: el comportamiento diferenciado en destination-cold y source-cold lo hace adecuado para investigar cómo manejar entidades con poca historia.
+- Reproducibilidad metodológica: el checkpoint con hash verificado y la separación estricta train/val/test permiten replicar experimentos y auditar resultados.
+- Desarrollo de sistemas de alerta temprana sobre eventos: la predicción de relaciones temporales puede alimentar prototipos de detección de patrones emergentes en flujos de eventos, siempre con validación adicional.
+- Benchmarking de GNNs temporales: sirve como punto de comparación para nuevos métodos de residual temporal en pipelines de investigación, dado que reporta métricas concretas de AUC.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles proceden de la model card y corresponden a ICEWS14 con negativos aleatorios y al escenario destination-cold.
-
-| Metrica | Antes (backbone) | Despues (con residuo) |
+| Metrica | Antes (baseline congelado) | Despues (con residual) |
 |---|---|---|
-| AUC con negativos aleatorios | 0,927931 | 0,939615 |
+| AUC con negativos aleatorios (all) | 0,927931 | 0,939615 |
 | AUC destination-cold | 0,194850 | 0,235323 |
+| Source-cold | bypass explicito, no regresivo | bypass explicito, no regresivo |
+| Cuartiles temporales declarados | no regresivos | no regresivos |
 
-No se han publicado resultados de benchmarks adicionales (MRR, Hits@1, Hits@10, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (repo de 0,0 GB; el tamano real del checkpoint no se especifica).
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB, lo que sugiere un checkpoint pequeño, pero no se confirma la huella en memoria.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el tipo de modelo (GNN sobre ICEWS14) es probable que quepa en GPU de consumo, pero no se confirma en la informacion.
-- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI; no aplican a este tipo de modelo).
+- Compatibilidad con GPU de consumo: no disponible; por el tamaño del repositorio es plausible que quepa en GPU de consumo, pero no se aporta confirmación.
+- Opciones de despliegue: no disponible; se indica librería PyTorch, por lo que requeriría cargar el checkpoint con código propio del autor.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para establecer una comparativa fiable con otros modelos de grafos temporales sobre ICEWS14. La informacion proporcionada no incluye resultados de lineas base (por ejemplo, modelos de factorizacion tensorial o GNN temporales alternativos) ni especificaciones de parametros que permitan una comparacion rigurosa.
+| Modelo | Tipo | Dataset | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GraphIntel relation-conditioned temporal-history residual (este) | GNN temporal + residual | ICEWS14 | CC-BY-4.0 | Hugging Face, experimental |
+| GraphIntel flagship (mencionado en la model card) | GNN temporal | no disponible | no disponible | no disponible |
+| Alternativas de GNN temporal para ICEWS14 | no disponible | ICEWS14 | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| graphintel-relation-temporal-history-experimental | no disponible | no aplica | AUC 0,939615 (negativos aleatorios, ICEWS14) | cc-by-4.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes sobre modelos comparables en la información proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Alcance acotado: el propio autor indica que la evidencia se limita a ICEWS14 y no constituye transferencia universal ni cobertura de grafos de conocimiento en produccion.
-- Modelo experimental: la etiqueta experimental y el caracter de candidato de verificacion implican que no debe tratarse como componente estable.
-- Escenario source-cold no soportado: se evita de forma explicita; no se debe esperar buen rendimiento en entidades de origen sin historial.
-- AUC destination-cold baja en terminos absolutos (0,235323), aunque mejora respecto al backbone; utilidad practica limitada en ese regimen.
-- Ausencia de pesos visibles: el repositorio es de 0,0 GB, por lo que la disponibilidad real del checkpoint no esta confirmada en la informacion.
-- Sin datos de sesgo, alucinacion o rendimiento multilingue: no aplicables o no disponibles para este tipo de modelo.
-- Licencia cc-by-4.0: permite uso comercial con atribucion, pero conviene revisar los terminos exactos y la atribucion requerida antes de integrarlo en productos.
-- No apto para produccion sin validacion adicional: el autor no declara garantias de robustez fuera del protocolo de evaluacion descrito.
+- Alcance acotado: la model card declara explícitamente que la evidencia se limita a ICEWS14 y no constituye transferencia universal a otros grafos ni cobertura de producción de knowledge graphs.
+- Carácter experimental: el modelo se etiqueta como experimental y candidato a strict-pass, no como versión estable.
+- Sin datos de sesgo: no se documentan sesgos conocidos, pero al entrenarse sobre eventos políticos de ICEWS14 puede heredar sesgos del dataset.
+- Riesgo de sobreajuste al benchmark: las mejoras se miden sobre un único conjunto; no se garantiza generalización.
+- Métricas cold-start bajas: el AUC en destination-cold (0,235323) sigue siendo bajo en términos absolutos, aunque mejore respecto al baseline.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar las condiciones exactas de la licencia para producción.
+- Sin pipeline ni idiomas definidos: no es un modelo de texto, por lo que no debe integrarse en flujos de NLP.
+- Ausencia de documentación de despliegue: no se aportan instrucciones de inferencia, formatos de pesos ni requisitos de hardware.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/husnainbinmunawar/graphintel-relation-temporal-history-experimental
-- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados a este modelo.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

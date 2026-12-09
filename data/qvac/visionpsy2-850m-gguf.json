@@ -25,12 +25,12 @@
     "conversational"
   ],
   "likes": 109,
-  "downloads_30d": 17478,
+  "downloads_30d": 19918,
   "trending_score": 28.5,
   "parameters": 752393024,
   "parameters_human": "752.4M",
-  "storage_bytes": 15512103136,
-  "storage_human": "15.5 GB",
+  "storage_bytes": 20981973856,
+  "storage_human": "21.0 GB",
   "context_length": 262144,
   "base_model": "qvac/VisionPsy2-850M",
   "formats": [

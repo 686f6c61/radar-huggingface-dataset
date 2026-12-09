@@ -5,7 +5,7 @@
   "author": "fbaldassarri",
   "url": "https://huggingface.co/fbaldassarri/tiiuae_Falcon3-7B-Base-auto_round-int8-gs64-asym",
   "created_at": "2026-12-06T20:46:19.000Z",
-  "updated_at": "2026-12-06T20:47:59.000Z",
+  "updated_at": "2026-12-08T19:51:46.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

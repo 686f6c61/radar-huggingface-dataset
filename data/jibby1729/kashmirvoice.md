@@ -2,87 +2,86 @@
 
 ## Resumen
 
-KashmirVoice es un modelo de síntesis de voz (text-to-speech) desarrollado por el usuario Jibby1729 y publicado en Hugging Face. Está especializado en el idioma cachemir (kashmiri, código ISO `ks`), una lengua dárdica hablada principalmente en la región de Cachemira, para la que existen muy pocos recursos de síntesis de voz de calidad. El modelo sigue la arquitectura Matcha-TTS, un sistema de TTS no autorregresivo basado en flow matching, combinado con el vocoder Vocos para la generación de la forma de onda final.
+kashmirvoice es un modelo de síntesis de voz (text-to-speech) desarrollado por el usuario Jibby1729 y publicado en Hugging Face bajo licencia MIT. Está construido sobre la arquitectura Matcha-TTS, un modelo de TTS no autorregresivo basado en flow matching y decodificación por ODE, combinado con el vocoder Vocos para la generación de la forma de onda final. Su particularidad es que está especializado en el idioma cachemir (kashmiri, código ISO `ks`), una lengua dárdica hablada principalmente en el valle de Cachemira, para la que existen muy pocos recursos de síntesis de voz de calidad.
 
-El modelo se distribuye en formato PyTorch con pesos en safetensors, ocupa aproximadamente 0,2 GB en el repositorio y se entrenó presumiblemente sobre el conjunto de datos IndicVoices de AI4Bharat, según la etiqueta de dataset declarada. La licencia es MIT, lo que facilita su uso comercial, aunque el acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. Con solo 13 descargas y ningún "like" en el momento de la consulta, se trata de un modelo muy reciente y de nicho, sin validación comunitaria extensa.
+El modelo se entrenó presumiblemente con el corpus ai4bharat/IndicVoices, según declara la propia model card a través del tag de dataset. El repositorio ocupa 0,2 GB, lo que es consistente con un modelo de TTS de tamano pequeno-medio en formato safetensors junto con los pesos del vocoder. Es relevante ahora porque cubre una lengua de bajos recursos con una arquitectura moderna y eficiente, y porque su licencia MIT permite reutilización comercial sin las restricciones habituales de otros modelos de voz.
 
-Su relevancia radica en cubrir una lengua con escasa representación en el ecosistema TTS open source, ofreciendo una base ligera y desplegable para aplicaciones de accesibilidad, lectura de contenido o asistentes de voz en cachemir. No obstante, la información pública disponible es muy limitada: no se detallan hiperparámetros, número de tokens de entrenamiento ni resultados de evaluación.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos. No se dispone de información publicada sobre el número exacto de parámetros, la composición detallada del dataset ni resultados de benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-TTS (TTS no autorregresivo basado en flow matching) con vocoder Vocos |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors, presumiblemente fp32/fp16) |
-| Idiomas soportados | cachemir (`ks`) |
+| Arquitectura | Matcha-TTS (TTS no autorregresivo con flow matching) + vocoder Vocos |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a TTS) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | cachemir (ks) |
 | Licencia | MIT |
 | Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-KashmirVoice emplea la arquitectura Matcha-TTS, un modelo de síntesis de voz no autorregresivo que genera espectrogramas mel mediante flow matching condicionado por texto, y que posteriormente utiliza el vocoder neuronal Vocos para convertir el espectrograma en forma de onda de audio. Matcha-TTS se caracteriza por su rapidez de inferencia y su calidad competitiva frente a modelos autorregresivos como Tacotron, al tiempo que evita problemas de alineamiento mediante un estimador de duración entrenado conjuntamente.
+kashmirvoice sigue el esquema Matcha-TTS: un modelo acústico no autorregresivo que predice mel-espectrogramas mediante flow matching y resolución de una ecuación diferencial ordinaria (ODE) en pocos pasos, lo que reduce la latencia frente a los TTS autorregresivos clásicos. La forma de onda final se sintetiza con el vocoder neuronal Vocos, que opera en el dominio de la frecuencia y es conocido por su eficiencia computacional. La implementación se distribuye como librería PyTorch con pesos en safetensors.
 
-Según la etiqueta del repositorio, el entrenamiento se apoyó en el dataset IndicVoices de AI4Bharat, un corpus multilingüe de habla india que incluye cachemir. No se han publicado detalles sobre el número de horas de audio utilizadas, la composición exacta del subconjunto de entrenamiento, ni si se aplicaron técnicas de aumento de datos o ajuste fino adicional. Tampoco hay información sobre la inicialización de los pesos (por ejemplo, si se partió de un checkpoint Matcha-TTS preentrenado en otro idioma) ni sobre procesos de evaluación subjetiva (MOS).
+No se ha publicado información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de ajuste fino adicionales. El tag `dataset:ai4bharat/IndicVoices` sugiere que el corpus de voz empleado proviene de IndicVoices, un conjunto multilingüe de habla índica de AI4Bharat, pero se desconoce el subconjunto, las horas de audio en cachemir utilizadas y el proceso de limpieza o alineación aplicado.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en idioma cachemir (`ks`).
-- Generación de audio mediante pipeline `text-to-speech` compatible con la librería PyTorch.
-- Integración con el vocoder Vocos para la reconstrucción de la forma de onda.
-- Modelo ligero (repositorio de ~0,2 GB), adecuado para despliegue en entornos con recursos limitados.
-- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales (es un modelo puramente TTS).
-- No se ha documentado control de estilo, emoción, hablante múltiple ni clonación de voz.
+- Síntesis de voz a partir de texto en cachemir (kashmiri), con salida de audio en forma de onda.
+- Generación no autorregresiva con flow matching, lo que permite inferencia en pocos pasos ODE.
+- Integración con vocoder Vocos para la conversión de mel-espectrograma a audio.
+- Modelo mono-idioma: no soporta otros idiomas distintos del cachemir.
+- No dispone de tool calling, function calling, capacidades de agente ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No soporta visión, audio de entrada ni modos de pensamiento.
+- No es un modelo multilingüe ni permite clonación de voz zero-shot documentada en la información disponible.
 
 ## Casos de uso
 
-- Lectura de contenido en cachemir: el modelo puede convertir artículos, noticias o textos educativos en audio para usuarios con discapacidad visual o dificultades de lectura, cubriendo una lengua con escasa oferta TTS.
-- Accesibilidad en interfaces: integración en aplicaciones móviles o web para leer en voz alta menús, notificaciones o formularios en cachemir, aprovechando el tamaño reducido del modelo para ejecución local.
-- Asistentes de voz de nicho: servir como motor de síntesis en asistentes conversacionales orientados a hablantes de cachemir, donde los modelos comerciales suelen carecer de voces nativas.
-- Preservación lingüística: generación de material audio para proyectos de documentación y revitalización del idioma, permitiendo producir locuciones a partir de textos transcritos.
-- Audiolibros y pódcast automatizados: conversión de textos largos en narración continua, dado que la arquitectura no autorregresiva de Matcha-TTS ofrece inferencia rápida y estable en secuencias largas.
-- Prototipado de investigación TTS: base ligera y con licencia MIT para experimentar con ajuste fino, evaluación de vocoders o comparación de arquitecturas en lenguas de bajos recursos.
-- Sistemas de anuncios públicos: generación de avisos hablados en cachemir para transporte, sanidad o administración local, donde la disponibilidad de voces sintéticas es prácticamente nula.
+- Audiolibros y narración en cachemir: el modelo puede convertir texto literario en audio narrado, cubriendo un idioma con escasa oferta de TTS comercial y con licencia MIT que permite su distribución junto con el contenido.
+- Accesibilidad para hablantes de cachemir: lectura en voz alta de documentos, noticias o interfaces para personas con discapacidad visual, aprovechando que el modelo funciona localmente sin depender de servicios en la nube.
+- Asistentes de voz en aplicaciones móviles: al ser un modelo compacto (repo de 0,2 GB) y no autorregresivo, es adecuado para despliegue en dispositivos con recursos limitados o en servidores modestos con baja latencia.
+- Localización de contenidos educativos: generación de material audio para escuelas y plataformas de aprendizaje en cachemir, un idioma con pocos recursos digitales de voz.
+- Preservación lingüística: creación de corpus de audio sintético para documentación y estudio del cachemir, dado el escaso número de voces TTS disponibles para esta lengua.
+- Integración en pipelines de accesibilidad web: conversión de texto de páginas o aplicaciones a voz en cachemir mediante la librería PyTorch, con la ventaja de la licencia MIT para uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del repositorio (~0,2 GB) y la arquitectura Matcha-TTS + Vocos, es previsible que quepa holgadamente en GPUs con 4-8 GB de VRAM, aunque no se confirma en la documentación.
-- GPU recomendadas: no disponible. Por el perfil del modelo, una GPU consumer moderna (RTX 3060, RTX 4090) sería suficiente, pero no hay datos oficiales.
-- Compatibilidad con GPU consumer: probablemente sí, dado el tamaño reducido, aunque no verificado.
-- Opciones de despliegue: al ser un modelo PyTorch con pesos safetensors, se puede cargar con la librería de Matcha-TTS o con implementaciones compatibles; no se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a TTS).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible con precisión; por el tamano del repositorio (0,2 GB) se estima que la inferencia cabe holgadamente en GPUs de consumo, aunque no se confirma en la información proporcionada.
+- GPU recomendadas: no disponible. Por el perfil de Matcha-TTS + Vocos, es plausible su ejecución en GPUs de gama media y en CPU, pero no hay datos oficiales.
+- Cabe en GPU de consumo: probablemente sí, dado el tamano del repo, aunque no confirmado.
+- Opciones de despliegue: al ser un modelo PyTorch con pesos safetensors, el despliegue se realizaría mediante la librería de inferencia correspondiente al proyecto Matcha-TTS; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Contexto/entrada | Disponibilidad |
-|---|---|---|---|---|---|
-| KashmirVoice (Jibby1729) | Matcha-TTS + Vocos | cachemir | MIT | texto (longitud no especificada) | gated en Hugging Face |
-| Modelos Indic TTS de AI4Bharat | TTS multilingüe indio | varias lenguas indias | según modelo (a menudo restrictiva) | texto | público |
-| VITS multilingüe (comunidad) | TTS end-to-end | múltiples | variable | texto | público |
-| XTTS v2 (Coqui) | TTS multilingüe con clonación | 17 idiomas (sin cachemir confirmado) | Coqui Public Model License | texto + audio de referencia | público |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| kashmirvoice | Matcha-TTS + Vocos | cachemir | MIT | Hugging Face (gated) |
+| Modelos TTS de AI4Bharat (IndicTTS) | TTS multilingüe índico | varias lenguas índicas | según proyecto | Hugging Face / repos públicos |
+| Matcha-TTS original | Matcha-TTS | inglés (principalmente) | MIT | GitHub / Hugging Face |
+| VITS multilingüe | VITS | varios | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo (MOS, WER, RTF) para KashmirVoice, por lo que la comparación se limita a aspectos estructurales y de licencia.
+No se dispone de datos de rendimiento comparativo (MOS, WER, latencia) para kashmirvoice frente a estas alternativas en la información proporcionada. La comparación se limita a arquitectura, idioma y licencia.
 
 ## Limitaciones y advertencias
 
-- Información técnica muy escasa: no se publican parámetros, horas de entrenamiento, métricas ni detalles de evaluación, lo que dificulta valorar su calidad real.
-- Riesgo de pronunciación incorrecta y alucinaciones fonéticas en textos con nombres propios, préstamos o code-switching, habitual en un modelo entrenado sobre un corpus limitado.
-- Posibles sesgos derivados del dataset IndicVoices: sobrerrepresentación de determinados acentos, géneros o registros, con menor cobertura de variantes dialectales del cachemir.
-- Modelo de un solo idioma: no soporta castellano ni otras lenguas, por lo que no es reutilizable fuera de su ámbito.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en pipelines de producción.
-- Licencia MIT declarada, pero conviene verificar las condiciones del dataset de entrenamiento (IndicVoices) por si imponen restricciones adicionales al uso comercial del modelo derivado.
-- Ausencia de validación comunitaria (0 likes, 13 descargas): no hay evidencia independiente de estabilidad o calidad en producción.
-- No se documentan mecanismos de control de prosodia, emoción ni selección de hablante.
+- Modelo mono-idioma: solo sintetiza cachemir; no admite texto en otros idiomas.
+- No se han publicado métricas de calidad (MOS, inteligibilidad) ni evaluaciones subjetivas, por lo que la calidad real de la voz es desconocida.
+- Posible riesgo de pronunciación incorrecta en palabras poco frecuentes, nombres propios o préstamos, dado el limitado corpus de entrenamiento típico en lenguas de bajos recursos.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la automatización de descargas.
+- Licencia MIT: permite uso comercial y modificación, pero conviene verificar las condiciones del dataset IndicVoices y de los pesos del vocoder Vocos, que pueden tener licencias independientes.
+- No hay información sobre sesgos de género, edad o acento en las voces generadas.
+- No es un modelo de lenguaje: no debe emplearse para generación de texto, razonamiento ni tareas de agente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jibby1729/kashmirvoice
+- Hugging Face: https://huggingface.co/Jibby1729/kashmirvoice
 - Dataset IndicVoices (AI4Bharat): https://huggingface.co/datasets/ai4bharat/IndicVoices
-- Repositorio Matcha-TTS: https://github.com/shivammehta25/Matcha-TTS
-- Vocoder Vocos: https://github.com/gemelo-ai/vocos
+- Matcha-TTS (arquitectura base): https://github.com/shivammehta25/Matcha-TTS
+- Vocos (vocoder): https://github.com/gemelo-ai/vocos

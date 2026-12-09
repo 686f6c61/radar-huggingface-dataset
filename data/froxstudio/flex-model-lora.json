@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "VirusTotal - Home",
-      "url": "https://www.virustotal.com/",
-      "snippet": "VirusTotal Assistant Bot offers a platform for users to interact with VirusTotal's threat intelligence suite and explore artifact-related …"
-    },
-    {
-      "title": "VirusTotal - File ...",
-      "url": "https://www.virustotal.com/gui/file/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855/",
-      "snippet": "Known distributors is a collection of known software producers ingested from multiple data sources to provide information about a …"
-    },
-    {
-      "title": "VirusTotal",
-      "url": "https://support.virustotal.com/hc/en-us",
-      "snippet": "I'm Win32.Helpware.VT. Can I help you? ⚠ This documentation portal has been deprecated. Please use the new VirusTotal …"
-    },
-    {
-      "title": "Desktop Apps - VirusTotal",
-      "url": "https://docs.virustotal.com/docs/desktop-apps",
-      "snippet": "VirusTotal's developers hub, the place to learn about VirusTotal's public and private APIs in order to programmatically scan files, …"
-    },
-    {
-      "title": "VirusTotal",
-      "url": "https://docs.virustotal.com/",
-      "snippet": "VirusTotal's developers hub, the place to learn about VirusTotal's public and private APIs in order to programmatically scan files, …"
-    }
-  ]
+  "sources": []
 }

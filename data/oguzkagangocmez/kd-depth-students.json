@@ -5,7 +5,7 @@
   "author": "oguzkagangocmez",
   "url": "https://huggingface.co/oguzkagangocmez/kd-depth-students",
   "created_at": "2026-11-17T20:17:06.000Z",
-  "updated_at": "2026-12-05T19:56:00.000Z",
+  "updated_at": "2026-12-08T20:30:35.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "depth-estimation",
@@ -19,6 +19,7 @@
     "semi-supervised",
     "nyu-depth-v2",
     "dataset:nyu-depth-v2",
+    "arxiv:1812.11941",
     "license:mit",
     "region:us"
   ],

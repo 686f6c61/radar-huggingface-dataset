@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - Lightricks/LTX-Video: Official repository for LTX-Video",
-      "url": "https://github.com/Lightricks/LTX-Video",
-      "snippet": "LTX-Video is the first DiT-based video generation model that contains all core capabilities of modern video generation in one model: synchronized audio and video, high fidelity, multiple performance modes, production-ready outputs, API access, and open access. It can generate up to 50 FPS videos at native 4K resolution with synchronized audio in one pass. The model is trained on a large-scale ..."
-    },
-    {
-      "title": "Best Open Source Video Generation Models in 2026: Wan, HunyuanVideo ...",
-      "url": "https://www.sevenlabs.site/blogs/best-open-source-video-generation-models-2026",
-      "snippet": "A practical engineering comparison of the best open-source video generation models in 2026, covering Wan 2.2, HunyuanVideo, LTX Video, CogVideoX, Mochi 1, SkyReels, and deployment trade-offs for teams building production video pipelines."
-    }
-  ]
+  "sources": []
 }

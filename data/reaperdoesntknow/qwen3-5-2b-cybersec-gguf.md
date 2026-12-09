@@ -2,101 +2,88 @@
 
 ## Resumen
 
-Qwen3.5-2B-CyberSec-GGUF es la distribucion en formato GGUF del checkpoint Qwen3.5-2B-CyberSec, un modelo de lenguaje de 1.942.653.248 parametros (aproximadamente 1,94 mil millones) afinado para instrucciones de ciberseguridad. Lo publica el usuario reaperdoesntknow bajo licencia Apache-2.0 y deriva de la familia Qwen3.5 de Alibaba, concretamente del checkpoint unsloth/Qwen3.5-2B. El ajuste fino se asocia al dataset Trendyol Cybersecurity Instruction Tuning Dataset, orientado a conversaciones y tareas de dominio security.
+Qwen3.5-2B-CyberSec-GGUF es una exportación en formato GGUF del checkpoint afinado reaperdoesntknow/Qwen3.5-2B-CyberSec, un modelo de 1.942.653.248 parámetros (aproximadamente 2B) derivado de la familia Qwen3.5 y especializado mediante instrucciones en ciberseguridad. Lo publica el usuario reaperdoesntknow bajo licencia Apache-2.0 y su propósito es permitir inferencia local en entornos compatibles con llama.cpp, incluyendo Ollama, sin necesidad de infraestructura de GPU dedicada.
 
-El modelo resuelve el problema de disponer de un asistente especializado en seguridad que pueda ejecutarse en local, sin dependencia de API, sobre hardware modesto. Al estar cuantizado en GGUF, es compatible con llama.cpp, Ollama y otros runtimes derivados, lo que permite desplegarlo en CPU o en GPUs de consumo. El repositorio incluye cuatro artefactos: BF16 (3,90 GB), Q8_0 (2,08 GB), Q4_K_M (1,31 GB) y un proyector multimodal BF16-mmproj.
+La relevancia de esta ficha reside en que el modelo base subyacente (unsloth/Qwen3.5-2B) es pequeño y cabe en hardware de consumo, mientras que el ajuste fino se apoya en el Trendyol Cybersecurity Instruction Tuning Dataset. El repositorio GGUF ofrece tres cuantizaciones (BF16, Q8_0 y Q4_K_M) que permiten equilibrar fidelidad y huella de memoria, además de un proyector multimodal BF16-mmproj cuyo soporte real no está documentado ni validado por el autor.
 
-Es relevante ahora porque el ecosistema Qwen3.5 esta consolidandose como alternativa abierta a modelos propietarios de gama media, y esta variante aporta especializacion vertical en un area sensible donde la trazabilidad de la licencia (Apache-2.0) importa. No obstante, el autor no publica benchmarks, evaluaciones de seguridad ni recibos de prueba del modo multimodal, por lo que debe tratarse como un artefacto para evaluacion cualitativa local mas que como un componente listo para produccion.
+Conviene subrayar que el autor no publica resultados de benchmarks, evaluaciones de seguridad ni pruebas de regresión para esta release. La ficha, por tanto, describe la arquitectura y el linaje declarados, pero no puede avalar cifras de rendimiento que no existen en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5; detalles internos no disponibles) |
-| Parametros totales | 1.942.653.248 (aprox. 1,94 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5); detalles internos no disponibles |
+| Parámetros totales | 1.942.653.248 (≈2B) |
+| Parámetros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (GGUF) |
+| Tipos de cuantización | BF16 (3,90 GB), Q8_0 (2,08 GB), Q4_K_M (1,31 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal BF16-mmproj |
-| Modelo base | reaperdoesntknow/Qwen3.5-2B-CyberSec |
-| Base upstream registrada | unsloth/Qwen3.5-2B |
-| Dataset de ajuste | Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset |
-| Tamano del repositorio | 8,0 GB |
-| Descargas | 11.617 |
-| Likes | 1 |
-| Fecha de creacion | 2026-08-09 |
-| Ultima actualizacion | 2026-12-05 |
+| Formato de pesos | GGUF (llama.cpp); el checkpoint fuente se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a la familia Qwen3.5 en su variante de 2B parametros, un transformer decoder-only con atencion causal. El pipeline declarado es text-generation y la libreria es gguf, lo que confirma que este repositorio es un export del checkpoint afinado, no un entrenamiento nuevo. El numero exacto de capas, dimensiones ocultas, cabezas de atencion y longitud de contexto nativa no se documenta en la model card ni en los metadatos disponibles, por lo que se marcan como no disponibles.
+El modelo es un transformer decoder-only de la familia Qwen3.5, con 1.942.653.248 parámetros totales según los safetensors del checkpoint fuente. Sobre esa base (unsloth/Qwen3.5-2B) se aplicó un ajuste fino supervisado con el Trendyol Cybersecurity Instruction Tuning Dataset, orientado a conversación y asistencia en tareas de seguridad. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo fases de RLHF o DPO.
 
-El ajuste fino se realizo sobre el dataset Trendyol Cybersecurity Instruction Tuning Dataset, un corpus de instrucciones y respuestas orientado a tareas de seguridad. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron etapas de RLHF o DPO. Tampoco se documenta la receta de cuantizacion mas alla de los nombres de archivo (BF16, Q8_0, Q4_K_M), que siguen las convenciones estandar de llama.cpp. La model card advierte explicitamente que la cuantizacion puede alterar la calidad y el comportamiento respecto al checkpoint fuente.
+La release GGUF no introduce cambios arquitectónicos: es una conversión de pesos a formatos de llama.cpp. Incluye un artefacto BF16-mmproj que sugiere la presencia de componentes de visión en la configuración del modelo fuente, pero el autor advierte explícitamente que no hay recibo de prueba multimodal y que debe verificarse el proyector, el formato de prompt, la versión del runtime y la ruta de imagen antes de afirmar soporte multimodal.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el tag `conversational` del repositorio.
-- Respuesta a instrucciones en el dominio de ciberseguridad, derivada del ajuste con el dataset de Trendyol.
-- Razonamiento tecnico y explicacion de conceptos de seguridad, orientado a evaluacion cualitativa.
-- Ejecucion local en CPU y GPU de consumo mediante llama.cpp y Ollama.
-- Soporte potencial de vision: el repositorio incluye un proyector BF16-mmproj y la configuracion del modelo fuente contiene componentes de vision, pero no hay recibo de prueba multimodal documentado; debe verificarse antes de asumir soporte.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; el campo de idiomas no esta poblado.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Generación de texto conversacional multi-turno, con especialización declarada en ciberseguridad.
+- Asistencia en tareas de seguridad: explicación de conceptos, análisis de configuraciones y orientación sobre prácticas defensivas, según el dataset de ajuste.
+- Razonamiento y respuesta a instrucciones en formato chat, ejecutable con `--jinja` en llama.cpp.
+- Inferencia local en CPU o GPU de consumo mediante llama.cpp y Ollama.
+- Comparación cualitativa entre cuantizaciones (BF16, Q8_0, Q4_K_M) sobre el mismo checkpoint.
+- Soporte multimodal: no confirmado; existe un proyector en el repositorio, pero sin validación documentada.
+- Tool calling, function calling, modo thinking y capacidades de agente: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion cualitativa local del checkpoint fuente: cargar Q4_K_M en llama.cpp u Ollama para comparar respuestas frente al BF16 y decidir que cuantizacion usar en un despliegue interno. Es adecuado porque el repositorio incluye las tres variantes y el autor lo declara como uso previsto.
-- Asistente de formacion en seguridad para equipos internos: el modelo puede explicar conceptos como vectores de ataque, controles o politicas a partir de instrucciones, siempre con revision humana. Su tamano de 1,94 B permite ejecutarlo en portatiles sin GPU dedicada.
-- Borrador de documentacion de seguridad: generar primeros borradores de runbooks, checklists o descripciones de vulnerabilidades que luego un analista revisa y corrige. La ventana de contexto no esta documentada, por lo que conviene limitar la entrada a fragmentos cortos.
-- Clasificacion y triaje de texto tecnico: usar el modelo para etiquetar alertas o tickets por categoria de seguridad en un pipeline offline, aprovechando que corre en CPU y no requiere enviar datos a terceros.
-- Prototipado de chatbots de dominio restringido: integrar el GGUF en una aplicacion interna de preguntas y respuestas sobre normativa o procedimientos, con un filtro de salida que bloquee comandos ejecutables.
-- Experimentacion academica con cuantizacion: comparar BF16, Q8_0 y Q4_K_M sobre el mismo prompt set para medir la degradacion introducida por la cuantizacion en un modelo de 2B afinado en un dominio tecnico.
-- Despliegue en entornos aislados (air-gapped): al ser Apache-2.0 y ejecutable con llama.cpp, puede instalarse en redes sin salida a internet para tareas de consulta interna, evitando dependencias de API.
+- Evaluación cualitativa local del checkpoint: cargar Q4_K_M con `llama-cli` para comparar respuestas frente a BF16 y Q8_0 y decidir qué cuantización conserva mejor la calidad en tareas de seguridad.
+- Laboratorio de formación en ciberseguridad: usar el modelo como asistente offline para explicar conceptos de redes, hardening o análisis de logs, sin enviar datos a servicios externos.
+- Revisión de configuraciones en entornos aislados: generar borradores de comprobaciones y recomendaciones sobre ficheros de configuración, siempre con revisión humana antes de aplicar cambios.
+- Prototipado de asistentes conversacionales especializados: integrar el GGUF en una aplicación de chat local mediante Ollama para validar el formato de prompt y el flujo conversacional antes de invertir en modelos mayores.
+- Experimentación en hardware de consumo: desplegar la variante Q4_K_M (1,31 GB) en equipos sin GPU dedicada para probar latencia y viabilidad de un asistente de seguridad embebido.
+- Comparación de pipelines de cuantización: usar las tres variantes para medir la degradación introducida por Q4_K_M frente a Q8_0 y BF16 en un conjunto propio de preguntas de ciberseguridad.
+- Docencia e investigación sobre ajuste fino: estudiar cómo un dataset de instrucciones de dominio (Trendyol) modifica el comportamiento de una base Qwen3.5 de 2B en un entorno reproducible y de código abierto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que esta release no incluye benchmark, informe de regresion ni evaluacion de seguridad.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica expresamente que la release GGUF no incluye informe de benchmark, regresión ni evaluación de seguridad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M aproximadamente 1,3-1,8 GB incluyendo overhead de contexto; Q8_0 aproximadamente 2,1-2,8 GB; BF16 aproximadamente 3,9-4,8 GB.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para Q4_K_M (GTX 1650, RTX 3050, RTX 4060, RTX 4090, A100, H100). Para BF16 se recomienda al menos 6 GB.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas modernas con 4 GB o mas; Q4_K_M es el punto de partida recomendado por el autor.
-- Ejecucion en CPU: viable gracias al tamano reducido; se recomienda al menos 8 GB de RAM para Q4_K_M y 16 GB para BF16.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, y cualquier runtime compatible con GGUF (LM Studio, koboldcpp, text-generation-webui). El tag `endpoints_compatible` sugiere compatibilidad con endpoints estilo OpenAI a traves de llama-server.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 1,5 GB para Q4_K_M, 2,5 GB para Q8_0 y 4,5 GB para BF16, incluyendo overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M (GTX 1650, RTX 3050, RTX 4060); 6-8 GB para Q8_0; 8 GB o más para BF16.
+- Cabe en GPU de consumo: sí, en todas las cuantizaciones; Q4_K_M funciona incluso en CPU con RAM suficiente.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`ollama run hf.co/...`), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles; dependen del hardware y de la cuantización elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-CyberSec-GGUF (este) | 1,94 B | no disponible | Apache-2.0 | GGUF | Afinado en ciberseguridad; sin benchmarks publicados |
-| unsloth/Qwen3.5-2B (base upstream) | ~2 B | no disponible | no disponible en esta ficha | safetensors / GGUF | Modelo generalista sin ajuste de dominio |
-| Modelos de seguridad de 7-8B (familia generica) | 7-8 B | no disponible | variable | GGUF, safetensors | Mayor capacidad pero requisitos de hardware superiores; no se dispone de comparacion directa verificada |
+| Qwen3.5-2B-CyberSec-GGUF | ≈2B | no disponible | Ciberseguridad (Trendyol) | Apache-2.0 | GGUF |
+| unsloth/Qwen3.5-2B (base) | ≈2B | no disponible | Generalista | no disponible | safetensors |
+| reaperdoesntknow/Qwen3.5-2B-CyberSec (fuente) | ≈2B | no disponible | Ciberseguridad (Trendyol) | Apache-2.0 | safetensors |
 
-No se dispone de datos de rendimiento comparativos verificados en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y formato.
+No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a otros modelos de ciberseguridad de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks, informes de regresion y evaluaciones de seguridad publicadas; no hay evidencia cuantitativa de calidad.
-- La cuantizacion puede degradar la calidad y alterar el comportamiento respecto al checkpoint fuente, especialmente en Q4_K_M.
-- Riesgo de alucinacion en contenido tecnico: las instrucciones de seguridad generadas pueden ser incorrectas, inseguras o de doble uso.
-- No ejecutar comandos generados sin revision humana y aislamiento; el autor lo advierte explicitamente.
-- No usar el modelo como control de seguridad autoritativo ni como tomador de decisiones.
-- El soporte multimodal no esta verificado: existe un proyector BF16-mmproj, pero no hay recibo de prueba; hay que validar proyector, formato de prompt, version del runtime y ruta de imagen antes de afirmar soporte de vision.
-- Idiomas soportados no declarados; el comportamiento fuera del ingles (y posiblemente turco, dado el origen del dataset) es desconocido.
-- Longitud de contexto no documentada; planificar prompts cortos hasta verificarla empiricamente.
-- El repositorio tiene 1 like y fue creado recientemente; la trazabilidad y el mantenimiento no estan garantizados.
-- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre el uso de contenido de seguridad recae en el integrador.
+- La cuantización puede alterar la calidad y el comportamiento respecto al checkpoint fuente; Q4_K_M es la variante con mayor riesgo de degradación.
+- No hay benchmarks, informes de regresión ni evaluaciones de seguridad publicadas para esta release.
+- Las instrucciones de seguridad generadas pueden ser erróneas, inseguras o de doble uso; no deben ejecutarse comandos sin revisión y aislamiento.
+- El modelo no debe usarse como control de seguridad autoritativo ni como tomador de decisiones en producción.
+- El soporte multimodal no está confirmado: el proyector presente no cuenta con prueba documentada.
+- Idiomas soportados y longitud de contexto no están declarados en la información disponible.
+- Sesgos conocidos: no disponibles; al derivar de un ajuste fino sobre un dataset concreto, puede heredar sesgos de ese corpus.
+- Licencia Apache-2.0 permite uso comercial, pero la ausencia de evaluaciones de seguridad traslada al integrador la responsabilidad de validar el comportamiento.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/reaperdoesntknow/Qwen3.5-2B-CyberSec-GGUF
 - Checkpoint fuente: https://huggingface.co/reaperdoesntknow/Qwen3.5-2B-CyberSec
-- Base upstream registrada: https://huggingface.co/unsloth/Qwen3.5-2B
+- Modelo base upstream: https://huggingface.co/unsloth/Qwen3.5-2B
 - Dataset de ajuste: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
-- Coleccion CIx cybersecurity models: https://huggingface.co/collections/reaperdoesntknow/cix-cybersecurity-models
+- Colección CIx: https://huggingface.co/collections/reaperdoesntknow/cix-cybersecurity-models

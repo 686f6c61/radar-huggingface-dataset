@@ -2,79 +2,95 @@
 
 ## Resumen
 
-`microduck-sprint-warmstart0` es una política de control para robots cuadrúpedos de pequeño tamaño (microduck) desarrollada por el usuario tdesc y publicada en Hugging Face. No se trata de un modelo de lenguaje, sino de una política de aprendizaje por refuerzo entrenada para producir una marcha (gait) perpetua que se ejecuta de forma continua hasta que se detiene explícitamente. El modelo consume observaciones de 61 dimensiones y emite 14 acciones a una frecuencia de control de 50 Hz, empaquetado en formato ONNX para su despliegue en el robot.
+microduck-sprint-warmstart0 es una política de control motriz (locomoción) entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo microduck de Pollen Robotics. No es un modelo de lenguaje: se trata de un controlador neuronal que recibe observaciones de 61 dimensiones (estado de articulaciones, sensores inerciales y demás señales proprioceptivas) y emite 14 acciones de control a 50 Hz, pensado para ejecutarse de forma continua en el propio robot ("perpetual policy"). El autor lo publica bajo el identificador tdesc y lo integra en el ecosistema de políticas del daemon de microduck mediante un manifiesto y un fichero ONNX con la normalización de observaciones incorporada.
 
-El modelo se ha entrenado dentro del ecosistema mjlab (simulador basado en MuJoCo) con el framework microduck de Pollen Robotics, que permite cargar políticas en ranuras (slots) del daemon del robot mediante el comando `robotctl`. La política incluye el normalizador de observaciones embebido en el propio grafo ONNX, de modo que el robot puede alimentar observaciones en bruto sin preprocesado adicional.
+El modelo se entrenó con el framework mjlab (versión 0.1.0) sobre la tarea Mjlab-Sprint2m-MicroDuck, un escenario de sprint de 2 metros, usando PPO con 512 entornos paralelos y 750 iteraciones máximas, con semilla 1 y arranque en caliente (warm start) desde una política caminante de referencia. Según la model card, ha completado 5 de 5 semillas en el arena oficial con un mejor tiempo de 4,982 s a 0,55 m/s, lo que sitúa la velocidad media en torno a 0,40 m/s en ese recorrido.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, sin model card pública más allá de los metadatos de entrenamiento. No hay información sobre licencia, idiomas ni benchmarks, por lo que cualquier evaluación de rendimiento debe hacerse empíricamente sobre el robot o en el simulador.
+Su relevancia es acotada pero específica: es un ejemplo reproducible de pipeline de RL para robótica de bajo coste, con instrucciones exactas de reproducción (commit, lockfile, comando), licencia no declarada y un tamaño de repositorio prácticamente nulo (0,0 GB), lo que sugiere un artefacto compacto tipo ONNX más manifiesto. No debe confundirse con un modelo fundacional: es una política especializada de una sola tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política de aprendizaje por refuerzo exportada a ONNX; arquitectura de red no especificada en la información disponible) |
+| Arquitectura | Política neuronal para control robótico (entrenada con PPO sobre mjlab); topología interna no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye como ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; observación de 61 dimensiones por paso, control a 50 Hz |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de control motor, sin entrada/salida de texto) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) + `manifest.json` (schema 2 del manifiesto de políticas microduck) |
+| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` (schema 2 del manifiesto de políticas de microduck) |
 
 ## Arquitectura y entrenamiento
 
-La política se entrena con aprendizaje por refuerzo en el simulador mjlab, sobre la tarea `Mjlab-Sprint2m-MicroDuck`, con 512 entornos paralelos, un máximo de 750 iteraciones y semilla 1. El entrenamiento parte de un warm start: se reanuda desde el run `warmstart_ref` y el checkpoint `model_ref.pt`, lo que explica el sufijo `warmstart0` del nombre. La base del entorno es `mjlab-microduck 0.1.0` en el commit `1efd853be`, y el código de entrenamiento está en el repositorio `tdesc/microduck-challenges` en el commit `f2f183853`.
+La política sigue el paradigma estándar de RL para locomoción: un agente PPO que mapea observaciones proprioceptivas de 61 dimensiones a 14 acciones articulares a 50 Hz, entrenado en simulación con mjlab (basado en MuJoCo) y transferido al robot real. La model card no detalla el número de capas ni el ancho de la red; solo indica que la normalización de observaciones está embebida en `policy.onnx`, de modo que el consumidor debe alimentar observaciones en crudo. El entrenamiento usó 512 entornos paralelos, un máximo de 750 iteraciones, semilla 1 y arranque en caliente desde el checkpoint `model_ref.pt` de la política de referencia (`warmstart_ref`), sobre la base `mjlab-microduck 0.1.0 @ 1efd853be`.
 
-La observación tiene 61 dimensiones y la acción 14 dimensiones, con control a 50 Hz, lo que es coherente con políticas de locomoción para cuadrúpedos pequeños donde el estado incluye posiciones, velocidades y orientación de las articulaciones, además de comandos de marcha. El normalizador de observaciones está integrado en el grafo ONNX, una decisión de ingeniería que simplifica el despliegue al eliminar la necesidad de replicar la normalización en el lado del robot. El autor advierte explícitamente que el entrenamiento no es bit-reproducible entre máquinas: misma semilla y mismo código producen una política comparable, no idéntica.
+La innovación destacable no está en la arquitectura sino en la ingeniería de reproducibilidad: el autor fija commit (`f2f183853`), `uv.lock`, comando exacto y semilla, y advierte explícitamente de que el RL en GPU no es bit-reproducible entre máquinas, por lo que una repetición produce una política "comparable, no idéntica". El checkpoint publicado es el 0 de la ejecución `sprint_ws2`, con fine-tuning PPO en curso según la propia model card.
 
 ## Capacidades
 
-- Locomoción perpetua: genera una marcha continua que se ejecuta hasta que se detiene explícitamente, sin horizonte de episodio fijo.
-- Control a 50 Hz con 14 acciones y observaciones de 61 dimensiones, adaptado a la morfología del microduck.
-- Despliegue directo en robot mediante `robotctl policy load <slot> tdesc/microduck-sprint-warmstart0`.
-- Inferencia autocontenida: el normalizador de observaciones va embebido en `policy.onnx`, por lo que acepta observaciones en bruto.
-- Compatibilidad con el manifiesto de políticas microduck schema 2, lo que permite cargarlo en cualquier slot del daemon.
-- No soporta tool calling, agentes, razonamiento multi-step, visión, audio ni capacidades multilingües: es una política de control motor.
+- Locomoción cuadrúpeda continua: genera una marcha ("gait") que se ejecuta indefinidamente hasta que se le indique lo contrario, cargada en una ranura de política del daemon.
+- Control reactivo a 50 Hz a partir de 61 observaciones proprioceptivas y 14 acciones articulares.
+- Integración nativa con el daemon de microduck mediante `robotctl policy load <slot> tdesc/microduck-sprint-warmstart0`.
+- Normalización de observaciones incorporada en el grafo ONNX, lo que simplifica el despliegue (sin preprocesado externo).
+- Ejecución en el propio robot (inferencia ONNX), no requiere servidor externo.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es un controlador motor, no un modelo generativo.
 
 ## Casos de uso
 
-- Investigación en locomoción de cuadrúpedos pequeños: sirve como política base (warm start) para experimentos posteriores de fine-tuning en mjlab, ya que el autor documenta el comando exacto de reproducción y el checkpoint de partida.
-- Benchmark de simulación a realidad: permite comparar el comportamiento de la política entrenada en mjlab con su ejecución en el robot físico microduck, evaluando la brecha sim-to-real en una tarea de marcha sostenida.
-- Demostraciones de robótica educativa: con el comando `robotctl policy load`, un usuario con un microduck puede cargar la política en un slot y observar una marcha funcional sin entrenar nada, útil en talleres y cursos.
-- Pruebas de infraestructura de despliegue: al ser un ONNX autocontenido con normalizador embebido, es un caso de prueba útil para validar pipelines de carga de políticas en el daemon (verificación de manifiesto schema 2, gestión de slots, frecuencia de control a 50 Hz).
-- Comparación de estrategias de entrenamiento: al estar entrenada con warm start desde `model_ref.pt`, permite contrastar políticas con y sin warm start bajo la misma tarea `Mjlab-Sprint2m-MicroDuck` y la misma semilla.
-- Base para tareas derivadas: una marcha perpetua estable es un punto de partida razonable para entrenar habilidades compuestas (giros, cambios de velocidad, recuperación de perturbaciones) mediante recompensas adicionales sobre la misma observación de 61 dimensiones.
+- Demostración de sprint en el arena de microduck: la política está registrada en la competición sprint-2m y puede reproducirse en el event board para comparar tiempos entre políticas; es su uso principal y documentado.
+- Validación de pipelines de RL en robótica de bajo coste: sirve como referencia para comprobar que un flujo mjlab + PPO + exportación ONNX + manifiesto funciona de extremo a extremo antes de entrenar tareas propias.
+- Arranque en caliente de nuevos entrenamientos: al ser una política caminante ya funcional, puede usarse como `load_run`/`load_checkpoint` para fine-tuning de tareas derivadas (giros, terrenos irregulares) partiendo de una marcha estable.
+- Pruebas de integración del daemon `robotctl`: permite verificar la carga de políticas en ranuras, el cumplimiento del schema 2 del manifiesto y la realimentación de observaciones en crudo.
+- Benchmark interno de velocidad: con 0,55 m/s como mejor marca y 4,982 s en 2 m, ofrece una línea base cuantitativa contra la que medir políticas nuevas.
+- Docencia y divulgación: ejemplo compacto (repo de 0,0 GB) para explicar el ciclo simulación-a-realidad en cuadrúpedos sin necesidad de infraestructura pesada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de recompensa, tasa de éxito, velocidad de marcha ni curvas de entrenamiento; solo los hiperparámetros y el comando de reproducción.
+Los únicos datos publicados son los del arena de microduck para la tarea sprint-2m:
+
+| Metrica | Resultado |
+|---|---|
+| Mejor tiempo (sprint-2m) | 4,982 s |
+| Velocidad de referencia | 0,55 m/s |
+| Semillas completadas | 5/5 |
+| Checkpoint evaluado | 0 (warm start desde la política caminante de referencia) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni tiene sentido aplicarlos a un modelo de control motor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser una política de control pequeña exportada a ONNX, es previsible que quepa en cualquier GPU consumer e incluso en CPU, pero el tamaño exacto del grafo no se documenta (el repositorio ocupa 0.0 GB según Hugging Face).
-- GPU recomendadas: no disponibles. Para el entrenamiento, la configuración documentada usa 512 entornos paralelos y 750 iteraciones, lo que requiere una GPU con memoria suficiente para el simulador mjlab; el comando de reproducción pasa `--gpu-ids None`, lo que sugiere ejecución en CPU o selección automática de dispositivo, pero no se especifica.
-- Cabe en consumer GPU: previsiblemente sí para inferencia, dado el reducido tamaño de una política de locomoción; no confirmado por el autor.
-- Opciones de despliegue: ONNX Runtime a través del daemon microduck (`robotctl policy load`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles. El único dato de temporización es la frecuencia de control de 50 Hz (periodo de 20 ms), que la política debe cumplir en el robot.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,0 GB y el artefacto es un ONNX compacto, por lo que la huella debe ser mínima (inferencia en CPU del propio robot).
+- GPU recomendadas: no aplica para inferencia; para reentrenar, el comando de reproducción usa `--gpu-ids None`, lo que sugiere entrenamiento en CPU o configuración sin GPU explícita con 512 entornos paralelos.
+- Cabe en GPU de consumo: previsiblemente sí para inferencia (ONNX de tamaño despreciable); no confirmado para entrenamiento.
+- Opciones de despliegue: ONNX Runtime a través del daemon de microduck (`robotctl policy load`); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
+- Latencia y throughput: control a 50 Hz (periodo de 20 ms); latencia real de inferencia no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otras políticas microduck comparables ni datos de rendimiento que permitan una comparación cuantitativa. Como referencia cualitativa, el ecosistema microduck de Pollen Robotics publica políticas en el mismo formato (ONNX + manifiesto schema 2), pero no se dispone de sus especificaciones en esta consulta.
+| Modelo | Tipo | Entrada/salida | Contexto/control | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| microduck-sprint-warmstart0 | Política RL para microduck | 61 obs / 14 acciones | 50 Hz, perpetua | no disponible | Hugging Face, 30 descargas |
+| Política caminante de referencia (`model_ref.pt`, warmstart_ref) | Política RL base para microduck | no disponible | no disponible | no disponible | Referenciada en el repo de entrenamiento |
+| Otras políticas del arena microduck | Políticas RL para la misma tarea | no disponible | no disponible | no disponible | Espacio microduck-arena |
+
+No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de otros ecosistemas (p. ej., políticas para Unitree o ANYmal), por lo que la comparativa se limita al propio ecosistema microduck.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede asumir permiso de uso comercial ni de redistribución; hay que contactar con el autor antes de integrarla en un producto.
-- Artefacto sin validación comunitaria: cero descargas y cero likes en el momento de la consulta, sin evidencia externa de funcionamiento en hardware real.
-- Sin métricas publicadas: no hay datos de recompensa, robustez ni tasa de caídas, por lo que el rendimiento real es desconocido hasta evaluarlo.
-- Entrenamiento no reproducible bit a bit: el autor lo advierte explícitamente; misma semilla y código producen una política comparable, no idéntica.
-- Ámbito muy restringido: es una política de marcha para el microduck; no es un modelo de propósito general y no admite otras tareas sin reentrenamiento.
-- Dependencia del ecosistema: requiere el daemon microduck y el manifiesto schema 2; no es portable a otras plataformas robóticas sin adaptación.
-- Riesgo de brecha sim-to-real: no se documentan pruebas en robot físico ni técnicas de domain randomization, por lo que la transferencia desde mjlab no está garantizada.
-- Sin información sobre sesgos, alucinación o multilingüismo: no aplica a este tipo de modelo, pero tampoco se documenta nada al respecto.
+- Licencia no declarada: no hay autorización explícita de uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
+- Especialización extrema: solo ejecuta la tarea sprint-2m; no generaliza a otras tareas ni terrenos sin reentrenamiento.
+- Reproducibilidad limitada: el propio autor advierte de que el RL en GPU no es bit-reproducible; los pesos no se pueden regenerar de forma idéntica.
+- Rendimiento modesto y en evolución: 0,55 m/s de mejor marca y fine-tuning PPO aún en curso según la model card; no es una política final pulida.
+- Sin documentación de arquitectura interna, número de parámetros ni datos de entrenamiento (tokens, composición del dataset), lo que dificulta auditar el comportamiento.
+- Riesgo de fallo en simulación-a-realidad: no se documentan métricas de robustez ante perturbaciones, fricción variable o terreno irregular.
+- Sin soporte de texto, visión ni herramientas: cualquier caso de uso generativo queda fuera de su alcance.
+- Repositorio prácticamente vacío en tamaño (0,0 GB) y solo 30 descargas: ecosistema pequeño, poca validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tdesc/microduck-sprint-warmstart0
-- Repositorio de entrenamiento: https://github.com/tdesc/microduck-challenges.git (commit `f2f183853`)
-- Framework microduck de Pollen Robotics: https://github.com/pollen-robotics/microduck
-- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon microduck (no se proporciona URL directa en la información disponible)
+- Repositorio de entrenamiento: https://github.com/tdesc/microduck-challenges.git (commit f2f183853)
+- Proyecto microduck: https://github.com/pollen-robotics/microduck
+- Arena de microduck: https://huggingface.co/spaces/pollen-robotics/microduck-arena
+- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon (no se proporciona URL directa)

@@ -2,90 +2,90 @@
 
 ## Resumen
 
-`GinDuck/microduck-gin-remix-hill` es una política de control por refuerzo (reinforcement learning) para el robot cuadrúpedo de código abierto microduck de Pollen Robotics. No es un modelo de lenguaje: es una policy entrenada para generar una marcha (gait) perpetua que se ejecuta en bucle en el robot hasta que se detiene explícitamente. Se distribuye como un fichero `policy.onnx` con el normalizador de observaciones integrado, junto con un `manifest.json` conforme al esquema 2 del manifiesto de políticas del daemon de microduck.
+Microduck gin-remix-hill es una política de control motriz entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo de código abierto microduck, desarrollado por Pollen Robotics. El modelo lo publica el usuario GinDuck y se distribuye como un archivo ONNX que se carga directamente en un slot de política del daemon `robotctl` del robot. No es un modelo de lenguaje: es un controlador de locomoción que genera comandos de articulación a 50 Hz a partir de observaciones de 61 dimensiones.
 
-El modelo se describe como un "remix": la semilla 1 reproduce una política previa de otro autor (`rumezhak`'s hill-remix-leader3) y las semillas 2-5 son variantes de `jrubiosainz`'s HV3x, mientras que la red subyacente es la `hill-2` del propio GinDuck. El repositorio está etiquetado como solo simulación, lo que implica que no se ha validado necesariamente en hardware físico.
+La política es de tipo perpetuo: ejecuta una marcha continua hasta que se le indique lo contrario, sin un objetivo episódico definido. Según la model card, se trata de un "remix": la semilla 1 reproduce la política hill-remix-leader3 de rumezhak y las semillas 2 a 5 la HV3x de jrubiosainz, mientras que la red subyacente es hill-2 del propio GinDuck. Esta construcción por mezcla de políticas es habitual en entornos de competición como Microduck Arena.
 
-Es relevante en el contexto de robótica de bajo coste y aprendizaje por refuerzo aplicado a locomoción: el microduck es un cuadrúpedo de bajo coste pensado para docencia e investigación, y estas políticas permiten cargar comportamientos motores directamente en el robot mediante `robotctl policy load`. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB, lo que sugiere que los pesos pueden no estar efectivamente subidos o que el artefacto es de tamaño despreciable.
+El modelo es relevante en el nicho de robótica de bajo coste y aprendizaje por refuerzo reproducible: ofrece una política lista para desplegar en hardware real, con el normalizador de observaciones incluido en el propio ONNX, lo que simplifica la integración. Su adopción es todavía muy limitada (31 descargas, 0 likes) y la documentación pública es escasa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de política entrenada por reinforcement learning (topología concreta no disponible) |
+| Arquitectura | red neuronal para control motriz (aprendizaje por refuerzo); topología interna no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (distribución en ONNX) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX) |
+| Idiomas soportados | no aplica (no procesa lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` (esquema 2) |
+| Formato de pesos | ONNX (`policy.onnx`) y `manifest.json` con esquema 2 |
+
+Otros datos operativos: observación de 61 dimensiones, 14 acciones, frecuencia de control de 50 Hz, comportamiento perpetuo, uso exclusivo en simulación según la model card.
 
 ## Arquitectura y entrenamiento
 
-La política opera a 50 Hz, con un espacio de observación de 61 dimensiones y un espacio de acción de 14 dimensiones. El normalizador de observaciones está embebido en el propio `policy.onnx`, de modo que el consumidor debe alimentar observaciones en bruto sin preprocesar. La topología interna de la red no se detalla en la información disponible.
+La información pública no detalla la arquitectura interna de la red (número de capas, tamaño de las capas ocultas ni tipo de red). Se sabe que es una política de aprendizaje por refuerzo que mapea observaciones de 61 dimensiones a 14 acciones de control a 50 Hz, empaquetada en ONNX con el normalizador de observaciones integrado, de modo que el robot recibe observaciones en bruto.
 
-El entrenamiento se realizó con el repositorio `pollen-robotics/microduck_rl`, rama `talent-3`, commit `debcfcae0`. Según la model card, la red subyacente es `hill-2` de GinDuck, y el "remix" consiste en la combinación de trayectorias de semillas: la semilla 1 reproduce la política `hill-remix-leader3` de `rumezhak` y las semillas 2-5 son variantes de `HV3x` de `jrubiosainz`. No se especifican el número de pasos de entrenamiento, la composición del dataset de simulación, ni si se aplicaron técnicas de RL específicas (PPO, SAC, etc.). La política es de tipo perpetuo: genera una marcha continua sin condición de terminación.
+El entrenamiento se realizó en el repositorio `pollen-robotics/microduck_rl`, rama `talent-3`, commit `debcfcae0`. La política es un remix: la semilla 1 replica la política hill-remix-leader3 de rumezhak y las semillas 2 a 5 replican la HV3x de jrubiosainz, sobre la red hill-2 de GinDuck. No se especifican el número de pasos de entrenamiento, la composición del dataset ni si hubo fases de ajuste adicionales.
 
 ## Capacidades
 
-- Locomoción continua (gait perpetua) del cuadrúpedo microduck a 50 Hz.
-- Consumo de observaciones de 61 dimensiones y emisión de 14 acciones motoras.
-- Normalización de observaciones integrada en el modelo ONNX, lo que simplifica la integración en el daemon.
-- Carga directa en una ranura de política del robot mediante `robotctl policy load`.
-- Compatibilidad con el esquema 2 del manifiesto de políticas de microduck.
-- Ejecución en simulación (el autor marca explícitamente "Simulation only").
-- No soporta tool calling, agentes, multilingüismo, visión ni audio: no es un modelo generativo de texto.
+- Locomoción continua del robot microduck: genera una marcha perpetua hasta recibir una orden de parada.
+- Control a 50 Hz con 14 acciones de salida y 61 dimensiones de observación.
+- Normalización de observaciones integrada en el ONNX: acepta observaciones en bruto sin preprocesado externo.
+- Carga directa en un slot de política mediante `robotctl policy load`.
+- Compatible con el manifiesto de política de microduck (esquema 2).
+- Uso en simulación: la model card indica explícitamente "Simulation only".
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Docencia en robótica: cargar la política en un microduck de laboratorio para demostrar cómo una red entrenada por RL produce una marcha estable a 50 Hz, sin necesidad de ajustar el normalizador de observaciones.
-- Investigación en locomoción de bajo coste: usar la política como línea base frente a otras políticas del ecosistema microduck para comparar estabilidad de marcha en simulación.
-- Reproducción de experimentos: al estar vinculada a un commit concreto (`debcfcae0`) y a semillas identificadas, permite reproducir el remix y analizar la variabilidad entre semillas de entrenamiento.
-- Integración en pipelines de evaluación automática: el formato ONNX y el manifiesto esquema 2 permiten cargar la política en un banco de pruebas simulado y medir métricas de locomoción de forma programática.
-- Prototipado de control en el daemon: sirve como política de ejemplo para validar el flujo `robotctl policy load` y el manejo de ranuras de política en despliegues reales.
-- Experimentación con mezcla de políticas: el enfoque de remix entre políticas de distintos autores puede estudiarse como técnica de combinación de comportamientos motores.
-- Base para fine-tuning: al proceder de `microduck_rl` rama `talent-3`, puede reutilizarse como inicialización en entrenamientos posteriores dentro del mismo framework.
+- Investigación en aprendizaje por refuerzo para robótica: sirve como política de referencia para comparar marchas y reproducir experimentos de las semillas 1 a 5 en simulación.
+- Competición en Microduck Arena: la política puede evaluarse en los leaderboards y replayed en 3D a través de la aplicación QuackPack.
+- Desarrollo de controladores de locomoción: punto de partida para iterar sobre la marcha hill-2 y generar nuevas variantes por remix.
+- Validación de pipelines de despliegue: permite probar el flujo `robotctl policy load` y el manifiesto de política antes de llevar políticas propias al robot.
+- Docencia en robótica de bajo coste: ejemplo completo de política RL empaquetada en ONNX con normalizador incluido, útil para explicar el ciclo observación-acción a 50 Hz.
+- Pruebas de integración en simulación: al ser "simulation only", encaja en entornos de test donde se valida la interfaz de observaciones y acciones sin riesgo para el hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0.0 GB y la topología de la red no se especifica, por lo que no puede estimarse con rigor.
-- GPU recomendadas: no disponible. Al ejecutarse como política ONNX a 50 Hz con 61 entradas y 14 salidas, es plausible que la inferencia sea ligera, pero no hay datos publicados que lo confirmen.
-- ¿Cabe en GPU de consumo? No disponible.
-- Opciones de despliegue: el runtime previsto es el daemon de microduck mediante `robotctl policy load <slot> GinDuck/microduck-gin-remix-hill`; también puede ejecutarse con un runtime ONNX genérico (ONNX Runtime) fuera del robot.
-- Latencia y throughput: no disponible. El único dato temporal es la frecuencia de control de 50 Hz (periodo de 20 ms por ciclo).
+- VRAM estimada: no disponible; al ser una política de control de pequeña dimensión (61 observaciones, 14 acciones) y en formato ONNX, la huella de memoria es previsiblemente muy reducida, pero no se confirma en la documentación.
+- GPU recomendadas: no disponible. Por el tamaño del artefacto (repo de 0,0 GB) no se requieren aceleradores de gama alta.
+- GPU de consumo: probablemente ejecutable en CPU o en cualquier GPU de consumo, aunque no está documentado.
+- Opciones de despliegue: ONNX Runtime para inferencia del `policy.onnx` y el daemon `robotctl` del robot microduck para la carga en slot.
+- Latencia y throughput: no disponibles; el único dato es la frecuencia de control de 50 Hz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Observación / acción | Frecuencia | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| GinDuck/microduck-gin-remix-hill | Política RL (remix) | 61 / 14 | 50 Hz | ONNX | no disponible | Repo Hugging Face, 0 descargas |
-| rumezhak hill-remix-leader3 | Política RL (referencia citada) | no disponible | no disponible | no disponible | no disponible | Citada en la model card |
-| jrubiosainz HV3x | Política RL (referencia citada) | no disponible | no disponible | no disponible | no disponible | Citada en la model card |
-| GinDuck hill-2 | Política RL (red base) | no disponible | no disponible | no disponible | no disponible | Citada en la model card |
+| Modelo | Tipo | Observaciones / acciones | Frecuencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GinDuck/microduck-gin-remix-hill | Política RL (ONNX) | 61 / 14 | 50 Hz | no disponible | Hugging Face |
+| rumezhak hill-remix-leader3 | Política RL | no disponible | no disponible | no disponible | Referenciada en la model card |
+| jrubiosainz HV3x | Política RL | no disponible | no disponible | no disponible | Referenciada en la model card |
+| GinDuck hill-2 | Política RL | no disponible | no disponible | no disponible | Referenciada en la model card |
 
-No se dispone de datos de rendimiento comparado entre estas políticas en la información proporcionada.
+Las tres alternativas son las políticas de origen del remix, por lo que la comparación es de linaje más que de rendimiento independiente; no hay datos públicos de métricas para contrastarlas.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente "Simulation only": no hay evidencia publicada de validación en hardware físico, con el riesgo de transferencia sim-to-real que ello implica.
-- La licencia no está disponible, lo que impide determinar si se permite uso comercial, redistribución o modificación.
-- No se especifican los idiomas ni el pipeline de lenguaje porque no aplica; cualquier expectativa de uso como modelo de texto es errónea.
-- El repositorio tiene 0 descargas y 0 likes y un tamaño de 0.0 GB, lo que puede indicar que los pesos no están efectivamente disponibles o que el artefacto es mínimo; conviene verificar la integridad de `policy.onnx` antes de desplegar.
-- La política es perpetua y no tiene condición de terminación propia: el operador debe detenerla explícitamente, lo que exige supervisión en entornos reales.
-- El normalizador va embebido en el ONNX; alimentar observaciones ya normalizadas producirá un comportamiento incorrecto.
-- Depende del esquema 2 del manifiesto de políticas y del commit `debcfcae0` de la rama `talent-3`; cambios en el daemon o en el framework pueden romper la compatibilidad.
-- No hay información sobre sesgos, alucinación ni comportamiento fuera de distribución; en robótica, esto se traduce en riesgo de marcha inestable ante observaciones no vistas durante el entrenamiento.
-- Al ser un remix de políticas de terceros, las condiciones de uso de las políticas originales (`hill-remix-leader3`, `HV3x`) podrían aplicar y no se detallan.
+- La model card indica "Simulation only": no hay evidencia publicada de que la política funcione de forma segura en hardware real.
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución.
+- Documentación muy escasa: sin arquitectura, número de parámetros ni detalles de entrenamiento.
+- Adopción mínima (31 descargas, 0 likes) y sin resultados de benchmarks, lo que impide evaluar su calidad frente a otras políticas.
+- Comportamiento perpetuo: la marcha no termina por sí sola, lo que exige un mecanismo externo de parada.
+- Sin soporte de lenguaje, visión ni audio; no es un modelo de propósito general.
+- Riesgo de sobreajuste a la simulación concreta del repositorio `talent-3`; la transferencia a otras condiciones no está verificada.
+- Al ser un remix de varias políticas, su comportamiento puede heredar sesgos o fallos de las políticas de origen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GinDuck/microduck-gin-remix-hill
-- Repositorio microduck (Pollen Robotics): https://github.com/pollen-robotics/microduck
-- Repositorio de entrenamiento RL: `pollen-robotics/microduck_rl`, rama `talent-3`, commit `debcfcae0` (no se proporciona URL directa en la información disponible)
-- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon (no se proporciona URL directa)
-- Políticas referenciadas: `rumezhak` hill-remix-leader3 y `jrubiosainz` HV3x (sin URL disponible)
+- Repositorio microduck: https://github.com/pollen-robotics/microduck
+- Repositorio de entrenamiento: `pollen-robotics/microduck_rl` (rama `talent-3`, commit `debcfcae0`)
+- Documentación del manifiesto de política: `docs/policy-manifest.md` en el repositorio del daemon
+- Aplicación QuackPack (Microduck Arena): https://www.imundo.ch/quackpack/

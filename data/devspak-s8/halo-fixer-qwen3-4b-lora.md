@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Halo Fixer es un adaptador LoRA sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario devspak-s8 para la competicion White Circle Halo, en la pista `ft-hf` de post-entrenamiento. El adaptador esta especializado en una tarea muy concreta y verificable: dado un artefacto Python defectuoso junto con la salida exacta de una suite de `unittest` sellada que falla sobre el, devolver el fichero o ficheros corregidos completos de forma que esa misma suite pase.
+Halo Fixer es un adaptador LoRA sobre Qwen3-4B-Instruct-2507, desarrollado por el usuario devspak-s8 para la competición White Circle Halo (pista `ft-hf`). Su propósito es muy específico: reparar artefactos de Python defectuosos (ficheros con bugs de seguridad o de autenticación) guiándose por la evidencia de tests unitarios fallidos, sin que los tests sellados formen parte del prompt en inferencia. El adaptador cubre cuatro familias: verificación de JWT HS256, migración post-cuántica a ML-DSA-65 y ML-KEM-768, endurecimiento de seguridad OAuth/JWKS/DPoP y casos "challenge" con módulos y clases renombrados.
 
-El adaptador cubre dos familias de tareas. La primera, `token_auth`, consiste en reparar un verificador de JWT HS256 con un unico fallo de seguridad plantado (aceptar `alg=none`, omitir la verificacion de firma, omitir la comprobacion de expiracion u omitir la comprobacion de `iat` futuro). La segunda, `pqc_migration`, migra criptografia heredada (RSA-PSS, ECDSA-P256, Ed25519, RS256, ES256, EdDSA, RSA-OAEP y X25519) a algoritmos post-cuanticos ML-DSA-65 (FIPS 204) y ML-KEM-768 (FIPS 203), usando las APIs reales de `cryptography` 50.0.1.
+El modelo base es un transformer denso de 4 mil millones de parámetros con 256K tokens de contexto nominal (Qwen3-4B-Instruct-2507), y el adaptador añade 0,8 GB de pesos LoRA con rango 64 y alpha 128 sobre todas las proyecciones de atención y MLP. No es un modelo de propósito general: es un especialista en reparación de código con formato de salida rígido (`### FILE: path` con bloques Python cercados).
 
-El modelo es relevante por su enfoque de evaluacion estrictamente guiado por verificador y por el salto medido frente al modelo base: 20/20 casos superados frente a 9/20 del base en un conjunto retenido de 20 casos. Se publica bajo licencia Apache 2.0 y el repositorio ocupa 0,3 GB, correspondiente solo a los pesos del adaptador, no al modelo base.
+La relevancia actual radica en que demuestra una metodología de evaluación adversarial: el autor documenta que un adaptador previo (v2) pasaba 20/20 en los conjuntos oficiales pero caía a 7/20 en un conjunto "challenge" con nombres renombrados, lo que motivó iteraciones posteriores. Este adaptador entrena con los conjuntos A y B y deja C como held-out, alcanzando 19/20 en C.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA sobre proyecciones de atencion y MLP |
-| Parametros totales | 4,15 mil millones (modelo base); adaptador con 132.120.576 parametros entrenables (3,18 %) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B-Instruct-2507) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | en |
+| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen3-4B-Instruct-2507 |
+| Parámetros totales | 4B (base) + adaptador LoRA (rango 64, alpha 128) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el base Qwen3-4B-Instruct-2507 soporta contexto largo, pero no se confirma aquí) |
+| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; el base admite cuantizaciones estándar de Qwen3) |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT + LFS) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 y alpha 128 aplicado sobre todas las proyecciones de atencion y MLP del modelo base Qwen3-4B-Instruct-2507. El entrenamiento se realizo sobre 1.000 filas generadas con semillas 2000-2999, disjuntas del conjunto de evaluacion, empaquetadas en 311 ejemplos y ejecutadas durante 60 pasos de optimizador en 3 epocas. El entrenamiento completo tardo 459,3 segundos en una H100 de Modal, con semilla 42 y una perdida media final de entrenamiento de 0,03417. El generador de datos es `zyntry/data/generate.py` en el fork publico, y el conjunto de datos esta disponible publicamente.
+El adaptador es un LoRA de rango 64 y alpha 128 aplicado a todas las proyecciones de atención y MLP del modelo base Qwen3-4B-Instruct-2507. Se entrenó con la receta `zyntry/train/qwen3-4b-fixer-hardened-v4.yaml` sobre una H100 de Modal, con la imagen pública Halo 1.3.0, durante 3 épocas y 150 pasos de optimización con empaquetado de 4096 tokens. El tiempo de entrenamiento fue de 1142 segundos y la pérdida final de entrenamiento de 0,01519. El SHA-256 del adaptador es `5b92b5191c6809688004f48a82355ea001ce5d847e861a1351481d1c0d8f8583`.
 
-La innovacion tecnica principal no esta en la arquitectura sino en el paradigma de entrenamiento y evaluacion: el modelo aprende a mapear un fallo funcional concreto (salida de tests) a una correccion completa del fichero, sin acceso al codigo de test. El prompt esperado incluye el fichero roto, la salida de fallo sellada y la instruccion de devolver los ficheros corregidos como bloques `### FILE: <path>` seguidos de un bloque de codigo cercado. No se documenta en la informacion disponible el uso de RLHF o DPO; el entrenamiento parece ser un ajuste supervisado sobre pares generados.
+El conjunto de datos consta de 2.680 filas: 1.000 filas "core", 1.440 filas de endurecimiento de seguridad y 240 filas de los conjuntos challenge A y B. Cada fila contiene un artefacto roto, la evidencia exacta del test fallido y una corrección verificada. No se menciona RLHF ni DPO; el entrenamiento es supervisado sobre pares (artefacto roto + evidencia, corrección). La innovación metodológica es el uso de conjuntos challenge con módulos, clases y fixtures renombrados para detectar sobreajuste a nombres concretos, y la separación estricta entre tests sellados (nunca en el prompt) y evidencia de fallo (sí en el prompt).
 
 ## Capacidades
 
-- Reparacion de codigo Python guiada por verificador: dado un fichero roto y la salida de una suite `unittest` que falla, devuelve el fichero corregido completo.
-- Reparacion de fallos de seguridad en verificadores JWT HS256: `accept_none_alg`, `skip_signature`, `skip_expiry` y `skip_future_iat`.
-- Migracion criptografica post-cuantica: transforma RSA-PSS, ECDSA-P256, Ed25519, RS256, ES256, EdDSA, RSA-OAEP y X25519 a ML-DSA-65 (FIPS 204) y ML-KEM-768 (FIPS 203).
-- Uso de APIs reales de `cryptography` 50.0.1 en la imagen Halo.
-- Salida estructurada en bloques `### FILE: <path>` con bloques de codigo cercados, apta para parseo automatico.
-- Capacidades generales de generacion de texto, razonamiento y codigo heredadas del modelo base Qwen3-4B-Instruct-2507.
-- Soporte de tool calling y agentes: no documentado en la informacion disponible para el adaptador (el modelo base Qwen3 podria tenerlo, pero no se confirma aqui).
-- Capacidades multilingues: limitadas al ingles segun la model card.
+- Reparación de código Python defectuoso a partir de la evidencia de tests unitarios fallidos, con salida en formato `### FILE: path` y bloques Python cercados.
+- Corrección de bugs de verificación JWT HS256: `alg=none`, firma omitida, expiración omitida y `iat` en el futuro.
+- Migración de código criptográfico de RSA, ECDSA, Ed25519 y X25519 a ML-DSA-65 (FIPS 204) y ML-KEM-768 (FIPS 203) usando el paquete `cryptography` 50.0.1.
+- Endurecimiento de seguridad: validación y revocación de tokens OAuth, política de device-code, rotación de JWKS, binding DPoP, pinning de SBOM y evaluación de parches en el edge.
+- Capacidad de seguir nombres de módulos, clases y funciones renombrados, así como fronteras multi-fichero y fixtures nuevas (conjuntos challenge).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en la información disponible.
+- Capacidad multilingüe limitada al inglés según la etiqueta de idiomas.
 
 ## Casos de uso
 
-- Reparacion automatica de verificadores JWT en pipelines de seguridad: el adaptador recibe el fichero del verificador y la salida de la suite de tests que falla, y devuelve el fichero corregido con el fallo de seguridad subsanado, lo que permite integrarlo en un paso de CI que proponga un parche antes de la revision humana.
-- Migracion asistida a criptografia post-cuantica: en un proceso de modernizacion de una base de codigo que usa RSA, ECDSA o X25519, el modelo transforma los modulos afectados a ML-DSA-65 o ML-KEM-768 usando las APIs de `cryptography` 50.0.1, reduciendo el trabajo manual de traduccion de primitivas.
-- Generacion de parches en un flujo de "test-first repair": cuando una suite de tests sellada falla en un artefacto Python, el modelo produce el fichero completo corregido que hace pasar la suite, util para entornos donde el codigo de test no es accesible al desarrollador.
-- Formacion y evaluacion de pipelines de reparacion de codigo: al estar publicado el dataset y el script de evaluacion, sirve como referencia reproducible para medir tecnicas de post-entrenamiento guiado por verificador en tareas de seguridad y migracion criptografica.
-- Auditoria de codigo criptografico heredado: el adaptador puede señalar y corregir patrones de verificacion JWT inseguros en revisiones de codigo, devolviendo la version corregida para comparacion con la original.
-- Prototipado de asistentes de migracion en entornos controlados: en un sandbox con la imagen Halo y la suite de tests, el modelo permite iterar rapidamente sobre candidatos de migracion antes de validarlos con la suite real.
+- Reparación automatizada de parches de seguridad en pipelines de CI: dado un fichero Python que falla tests de autenticación JWT, el adaptador genera el fichero corregido con la firma y expiración verificadas, integrándose como paso de "auto-fix" antes del merge.
+- Migración post-cuántica de código legacy: el modelo reescribe llamadas a RSA/ECDSA/Ed25519/X25519 hacia ML-DSA-65 o ML-KEM-768 con la API de `cryptography` 50.0.1, útil para equipos que deben cumplir FIPS 203/204 sin reescribir manualmente cada módulo.
+- Auditoría de validación de tokens OAuth: el adaptador corrige funciones de validación y revocación, política de device-code y binding DPoP, adecuado para revisar PRs de seguridad en servicios de identidad.
+- Rotación de JWKS y pinning de SBOM: el modelo repara ficheros de requisitos y mapeos de lock, útil en tareas de supply-chain security donde el fallo está en la fijación de versiones.
+- Evaluación de parches en el edge: compara cadenas de versión y rangos de advisories para corregir la lógica de decisión de parcheo en servicios perimetrales.
+- Generación de correcciones multi-fichero: cuando el bug cruza fronteras de módulos, el adaptador produce varios bloques `### FILE:` en una sola respuesta, lo que encaja en flujos de revisión de código automatizada.
+- Banco de pruebas para evaluación de adaptadores: el conjunto challenge C (held-out) sirve para medir si un adaptador generaliza a nombres y fixtures nuevos, caso de uso meta para investigadores de PEFT.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en la imagen publica Halo 1.3.0 sobre una H100 de Modal, en 20 casos retenidos (semillas 9000-9019), decodificacion greedy, maximo 1536 tokens nuevos, tres repeticiones.
+Los resultados publicados en la model card son los siguientes (greedy decoding, máximo 1536 tokens nuevos):
 
-| Modelo | Superados | Tasa de exito | Wilson 95 % |
-|---|---|---|---|
-| Qwen3-4B-Instruct-2507 (base) | 9/20 | 0,45 | 0,258 a 0,658 |
-| Este adaptador (checkpoint-60) | 20/20 | 1,00 | 0,839 a 1,000 |
+| Suite | Modelo base | Adaptador v2 | Adaptador v3 | Este adaptador |
+|---|---|---|---|---|
+| Core oficial, 20 casos | 9/20 | 20/20 | 20/20 | 20/20 |
+| Core fresh A, 20 casos | 9/20 | 20/20 | 20/20 | 20/20 |
+| Core fresh B, 20 casos | 9/20 | 20/20 | 20/20 | 20/20 |
+| Hardening de seguridad, 38 casos | 9/38 | 38/38 | 38/38 | 38/38 |
+| Challenge A, 20 casos | 9/20 | 7/20 | 20/20 | 20/20 (entrenado) |
+| Challenge B, 20 casos | no ejecutado | no ejecutado | 16/20 | 20/20 (entrenado) |
+| Challenge C, 20 casos | no ejecutado | no ejecutado | 17/20 | 19/20 (held-out) |
 
-Desglose por familia:
-
-| Familia | Base | Adaptador |
-|---|---|---|
-| `token_auth` | 7/10 | 10/10 |
-| `pqc_migration` | 2/10 | 10/10 |
-
-Un segundo conjunto de 20 casos con semillas 10000-10019 tambien supero 20/20 en las tres repeticiones. La referencia mock pasa 20/20 en ese conjunto y el artefacto roto mock pasa 0/20, lo que confirma que el arnes puede tanto aprobar como suspender.
+El adaptador publicado se re-evaluó desde el repositorio de Hugging Face con el mismo comando: 20/20 en las semillas 0, 1 y 2, 60/60 agrupadas. El único fallo en C es `multifile_pqc-no_aead`: la ruta de desempaquetado devuelve texto plano no autenticado, por lo que un ciphertext manipulado falla con `UnicodeDecodeError` en lugar de un error de autenticación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador LoRA sobre un modelo de 4,15 mil millones de parametros, los requisitos son los del modelo base. En fp16 se estiman en torno a 8-9 GB solo para pesos, mas overhead de activaciones y cache KV.
-- GPU recomendadas: el entrenamiento se realizo en una H100 de Modal. Para inferencia, una A100 o H100 ofrecen margen amplio; una RTX 4090 (24 GB) deberia ser suficiente en fp16 o cuantizacion de 8 bits.
-- Cabe en GPU de consumo: previsiblemente si en RTX 4090, RTX 3090 y GPUs con 24 GB o mas; en GPUs de 16 GB requeriria cuantizacion del modelo base.
-- Opciones de despliegue: PEFT + Transformers (documentado en la model card), vLLM, TGI y llama.cpp/Ollama previa fusion del adaptador con el modelo base y conversion a GGUF; no se documentan recetas especificas para estas ultimas.
-- Latencia y throughput estimados: no disponibles. El unico dato de rendimiento es el tiempo de entrenamiento (459,3 segundos en una H100 para 60 pasos).
+- VRAM estimada para inferencia: el modelo base es de 4B parámetros; en FP16 requiere aproximadamente 8-9 GB, en 8 bits unos 5 GB y en 4 bits unos 3 GB. El adaptador LoRA añade 0,8 GB adicionales en el repositorio.
+- GPU recomendadas: H100 (usada en entrenamiento), A100 40/80 GB para despliegue cómodo con contexto largo; RTX 4090 (24 GB) suficiente para FP16 con margen.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 y GPUs con 12 GB o más en cuantización de 8 bits; en 4 bits cabe en GPUs de 8 GB.
+- Opciones de despliegue: `transformers` + `peft` (según el snippet de la model card), y por extensión vLLM, TGI o llama.cpp con el adaptador fusionado al base. No se documentan recetas específicas para estas herramientas.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Halo Fixer (este adaptador) | 4,15 B (base) + 132 M (LoRA) | no disponible | Reparacion de codigo guiada por verificador y migracion post-cuantica | apache-2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507 (base) | 4,15 B | no disponible | Modelo generalista de instrucciones | apache-2.0 | Hugging Face |
-| Alternativas especializadas en reparacion de codigo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Halo Fixer (este) | 4B + LoRA r64 | no disponible | Reparación de código de seguridad y PQC | apache-2.0 | Hugging Face |
+| Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | Instrucción general | apache-2.0 | Hugging Face |
+| Adaptador v3 (mismo autor) | 4B + LoRA | no disponible | Reparación, entrenado solo en challenge A | apache-2.0 | Hugging Face (referencia) |
+| Adaptador v2 (mismo autor) | 4B + LoRA | no disponible | Reparación, sin conjuntos challenge | apache-2.0 | Hugging Face (referencia) |
 
-No se dispone de informacion sobre otros adaptadores o modelos directamente comparables en la misma tarea de reparacion guiada por verificador con migracion post-cuantica.
+La comparación con modelos de propósito general de tamaño similar (por ejemplo, otros 4B instruct) no está disponible en la información proporcionada. Los adaptadores v2 y v3 son las alternativas más directamente comparables y están documentados en la propia model card.
 
 ## Limitaciones y advertencias
 
-- Los 20 casos retenidos usan las mismas familias de plantillas que el entrenamiento; un 20/20 no es prueba de migracion de codigo general.
-- Los tests sellados comprueban comportamiento funcional, pero no canales laterales, gestion de claves, diseno de protocolo, cadenas de certificados ni cadena de suministro.
-- El adaptador se entreno con 1.000 filas generadas y puede no generalizar a codigo Python real arbitrario.
-- No debe usarse la salida sin revision humana y sin una suite de tests propia.
-- El modelo esta orientado al ingles; no se documenta soporte multilingue.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia que debe respetarse.
-- Riesgo de alucinacion: al generar ficheros completos, puede introducir cambios no solicitados o incorrectos que pasen los tests pero degraden el codigo; la validacion con tests propios es imprescindible.
-- No se documentan sesgos conocidos en la informacion disponible.
+- Los casos son generados por plantilla: prueban los controles nombrados y el uso de API, no despliegues reales.
+- Los conjuntos challenge usan módulos, clases, funciones y fixtures renombrados de seis familias, pero no prueban Python arbitrario ni librerías nuevas.
+- Los tests sellados no comprueban canales laterales de temporización, custodia de claves, raíces de confianza hardware, aplicación de políticas de red ni respuesta a incidentes.
+- Los casos OAuth, JWKS y DPoP usan fixtures compactos; los controles son agnósticos al algoritmo, pero los tests no cubren todos los bordes de parsing.
+- El caso device-code es una función de política, no un despliegue de Entra ID Conditional Access.
+- El caso SBOM comprueba un fichero de requisitos y un mapeo de lock, no un grafo completo de dependencias ni procedencia de build.
+- El caso edge-patch compara cadenas de versión y rangos de advisories, no inventario de activos en vivo ni backports de proveedor.
+- El fallo conocido `multifile_pqc-no_aead` (texto plano no autenticado) es una limitación real de seguridad del adaptador.
+- Los conjuntos challenge A y B son públicos y forman parte del entrenamiento de este adaptador; solo C es held-out, por lo que las cifras de A y B no son una medida limpia de generalización.
+- El idioma soportado es únicamente inglés.
+- Riesgo de alucinación en código generado: aunque el formato de salida es rígido, no se documentan garantías de compilación ni de ejecución de los parches propuestos.
+- No se documentan sesgos conocidos más allá de los derivados del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/devspak-s8/halo-fixer-qwen3-4b-lora
-- Dataset de entrenamiento: https://huggingface.co/datasets/devspak-s8/halo-fixer-dataset
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Competicion White Circle Halo: https://whitecircle.com/halo/competition
+- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/devspak-s8/halo-fixer-dataset
+- Competición White Circle Halo: no disponible enlace directo en la información proporcionada
+- Receta de entrenamiento `zyntry/train/qwen3-4b-fixer-hardened-v4.yaml`: no disponible enlace directo en la información proporcionada

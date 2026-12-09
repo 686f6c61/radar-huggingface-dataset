@@ -2,101 +2,100 @@
 
 ## Resumen
 
-GLM-5.3-1Spark-DSpark-v2 es un modelo borrador (drafter) de decodificacion especulativa de 3 capas, publicado por el usuario Krishando, disenado para acelerar la inferencia de GLM-5.3 de zai-org. No es un modelo generativo autonomo: es un componente auxiliar que propone tokens candidatos que el modelo objetivo verifica en paralelo, reduciendo la latencia por token generado sin alterar la distribucion de salida del modelo grande.
+GLM-5.3-1Spark-DSpark-v2 es un modelo borrador (drafter) de decodificación especulativa de 3 capas, publicado por el usuario Krishando, diseñado para acelerar la inferencia del modelo objetivo Krishando/GLM-5.3-REDXIII. No es un modelo generativo autónomo: su función es proponer tokens candidatos que el modelo grande verifica en paralelo, reduciendo la latencia por token generado. Emplea la técnica DSpark, una variante de decodificación especulativa implementada a través de la librería `speculators`, y parte de los pesos de RedHatAI/GLM-5.3-speculator.dspark mediante un ajuste fino.
 
-El modelo se inicializa a partir de RedHatAI/GLM-5.3-speculator.dspark y esta emparejado especificamente con Krishando/GLM-5.3-1Spark-CPTC-K1-v2, lo que indica un ajuste fino orientado a un checkpoint concreto del modelo objetivo. Con 1.249.565.313 parametros totales y un repositorio de 2,5 GB en safetensors, su huella es pequena en comparacion con el modelo que acelera, lo que permite desplegarlo junto al modelo principal en el mismo nodo.
+El modelo cuenta con 1.249.565.313 parámetros totales (aproximadamente 1,25 mil millones) y un repositorio de 2,5 GB en formato safetensors, lo que lo hace ligero en comparación con el modelo objetivo al que acompaña. Su relevancia radica en que la decodificación especulativa es una de las palancas más efectivas para reducir la latencia en despliegues de LLM de gran tamaño, y este borrador está específicamente emparejado con un modelo concreto (GLM-5.3-REDXIII), lo que maximiza la tasa de aceptación.
 
-La relevancia actual reside en que la decodificacion especulativa se ha consolidado como la tecnica estandar para reducir la latencia en produccion sin perder calidad. Este borrador reporta 2,58 tokens aceptados esperados por paso en modo greedy, una cifra que se traduce directamente en ganancias de throughput en despliegues de GLM-5.3.
+La información pública disponible es escasa: la model card solo documenta métricas de aceptación y créditos de licencia, sin detalles sobre arquitectura interna, datos de entrenamiento, idiomas o benchmarks de rendimiento del modelo objetivo. La ficha refleja esa limitación de forma explícita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DSpark (borrador de decodificacion especulativa), 3 capas |
+| Arquitectura | Transformer de 3 capas (borrador de decodificación especulativa, técnica DSpark) |
 | Parametros totales | 1.249.565.313 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | GLM-5.3 License (identificador "other", licencia nombrada glm-5.3) |
-| Formato de pesos | safetensors (custom_code, libreria speculators) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | GLM-5.3 License (license: other, license_name: glm-5.3) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador DSpark de 3 capas, una arquitectura de decodificacion especulativa que predice multiples tokens futuros a partir del estado del modelo objetivo y los somete a verificacion. Se inicializa desde RedHatAI/GLM-5.3-speculator.dspark y se ajusta para emparejarse con el checkpoint Krishando/GLM-5.3-1Spark-CPTC-K1-v2, lo que sugiere un proceso de entrenamiento supervisado sobre las salidas del modelo objetivo concreto.
+El modelo es un borrador de decodificación especulativa de 3 capas, inicializado a partir de RedHatAI/GLM-5.3-speculator.dspark y ajustado para emparejarse con Krishando/GLM-5.3-REDXIII. La técnica DSpark, propia de la familia de herramientas `speculators`, consiste en un modelo pequeño que predice varios tokens futuros de forma autoregresiva; el modelo objetivo valida esos candidatos en una sola pasada y acepta el prefijo correcto, lo que reduce el número de pasos de decodificación necesarios.
 
-La model card reporta metricas de aceptacion en el paso 1300 sobre 384 bloques de evaluacion. En modo greedy, la tasa de aceptacion por posicion es 66,7 / 53,4 / 43,2 / 37,5 / 32,0 / 28,4 / 22,1 / 19,8 por ciento para las posiciones 0 a 7, con 2,58 tokens aceptados esperados. Con temperatura T=1.0, las tasas son 72,5 / 56,3 / 44,8 / 38,5 / 34,0 / 28,4 / 23,8 / 22,0 por ciento, con 2,43 tokens aceptados esperados. El decaimiento progresivo por posicion es el comportamiento esperado en este tipo de borradores.
-
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; en el caso de un borrador de decodificacion especulativa, el entrenamiento habitual es de destilacion o ajuste supervisado contra el modelo objetivo, pero este dato no se confirma.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el ajuste del borrador. La model card únicamente reporta métricas de aceptación en el paso 1300 sobre 384 bloques, lo que sugiere un entrenamiento supervisado orientado a maximizar la coincidencia con las distribuciones del modelo objetivo. No se documentan innovaciones adicionales como atención lineal o decodificación especulativa multinivel más allá del propio esquema DSpark.
 
 ## Capacidades
 
-- Decodificacion especulativa: propone tokens candidatos que el modelo GLM-5.3 verifica, acelerando la generacion sin modificar la distribucion final.
-- Prediccion multi-token: genera hasta 8 posiciones candidatas por paso, con tasas de aceptacion decrecientes.
-- Acoplamiento a checkpoint: optimizado para Krishando/GLM-5.3-1Spark-CPTC-K1-v2.
-- Compatibilidad con muestreo: funciona en modo greedy y con temperatura T=1.0.
-- No es un modelo de chat, razonamiento, codigo o vision por si mismo; hereda las capacidades del modelo objetivo al que acelera.
-- No soporta tool calling ni agentes de forma nativa: esas capacidades residen en GLM-5.3.
-- Capacidades multilingues: no disponibles de forma independiente; dependen del modelo objetivo.
+- Generación de tokens candidatos para decodificación especulativa: propone secuencias de tokens que el modelo objetivo GLM-5.3-REDXIII verifica y acepta total o parcialmente.
+- Aceleración de inferencia: reduce el número de pasos de decodificación necesarios, con una media de 2,58 tokens aceptados por paso en modo greedy y 2,43 con temperatura 1,0.
+- Emparejamiento específico: está ajustado para un modelo objetivo concreto (GLM-5.3-REDXIII), lo que maximiza la tasa de aceptación frente a borradores genéricos.
+- Soporte de la librería `speculators`: se integra en el ecosistema de herramientas de decodificación especulativa de ese proyecto.
+- No es un modelo de propósito general: no está pensado para generar texto de forma autónoma, razonar, programar ni responder preguntas directamente.
+- Capacidades multilingües: no disponibles (el borrador hereda el comportamiento del modelo objetivo, pero no se documenta).
 
 ## Casos de uso
 
-- Servicio de inferencia de baja latencia: desplegar el borrador junto a GLM-5.3 en el mismo nodo para reducir el tiempo por token en atencion al cliente interactiva, aprovechando los 2,58 tokens aceptados por paso.
-- Despliegue en DGX Spark: la etiqueta dgx-spark y el tamano de 2,5 GB sugieren un uso previsto en estaciones compactas con GPU unificada, donde el ahorro de latencia es critico.
-- Generacion de codigo en produccion: integrar el borrador en un pipeline que sirva GLM-5.3 para autocompletado o generacion de parches, donde la latencia por token afecta directamente a la experiencia del IDE.
-- Chat multi-turno de alto volumen: reducir el coste computacional por respuesta en cargas con muchas peticiones concurrentes, ya que la verificacion paralela amortiza el coste del borrador.
-- Evaluacion comparativa de tecnicas de aceleracion: usar las metricas de aceptacion reportadas como referencia para medir el impacto de la decodificacion especulativa frente a otras tecnicas.
-- Investigacion en decodificacion especulativa: servir como punto de partida para estudiar el ajuste de borradores DSpark a checkpoints concretos y el decaimiento de aceptacion por posicion.
-- Inferencia en entornos con memoria limitada: al ocupar solo 2,5 GB, el borrador deja margen para el modelo objetivo en GPUs con VRAM ajustada.
+- Aceleración de servidores de inferencia con GLM-5.3-REDXIII: desplegar este borrador junto al modelo objetivo en un servidor de inferencia para reducir la latencia por token generado, aprovechando la tasa de aceptación medida de 2,58 tokens por paso.
+- Reducción de costes en producción: al disminuir el número de pasos de decodificación, se reduce el tiempo de GPU por petición, lo que abarata el servicio en cargas de generación larga.
+- Despliegue en hardware con recursos limitados (DGX Spark): la etiqueta `dgx-spark` sugiere que el borrador está pensado para entornos con GPUs de gama de estación de trabajo o sistemas compactos, donde cada milisegundo de latencia cuenta.
+- Chatbots de baja latencia: en aplicaciones conversacionales donde el tiempo hasta el primer token y la fluidez de la respuesta son críticos, el borrador permite generar respuestas más rápido sin cambiar el modelo principal.
+- Generación de código asistida en IDE: en asistentes de autocompletado que requieren respuestas casi instantáneas, la decodificación especulativa reduce la latencia percibida por el desarrollador.
+- Investigación en decodificación especulativa: sirve como caso de estudio de ajuste fino de borradores DSpark sobre un modelo base concreto, con métricas de aceptación publicadas por posición (`acc[0..7]`).
+- Pipelines de evaluación de borradores: permite comparar tasas de aceptación entre distintas configuraciones (greedy frente a temperatura 1,0) para calibrar el despliegue.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Greedy | T=1.0 |
+La model card solo publica métricas de aceptación del borrador, no benchmarks de calidad del modelo objetivo. Se reproducen a continuación:
+
+| Metrica | Modo greedy | Temperatura 1,0 |
 |---|---|---|
 | Tokens aceptados esperados | 2,58 | 2,43 |
-| Aceptacion posicion 0 | 66,7 % | 72,5 % |
-| Aceptacion posicion 1 | 53,4 % | 56,3 % |
-| Aceptacion posicion 2 | 43,2 % | 44,8 % |
-| Aceptacion posicion 3 | 37,5 % | 38,5 % |
-| Aceptacion posicion 4 | 32,0 % | 34,0 % |
-| Aceptacion posicion 5 | 28,4 % | 28,4 % |
-| Aceptacion posicion 6 | 22,1 % | 23,8 % |
-| Aceptacion posicion 7 | 19,8 % | 22,0 % |
+| acc[0] | 66,7 % | 72,5 % |
+| acc[1] | 53,4 % | 56,3 % |
+| acc[2] | 43,2 % | 44,8 % |
+| acc[3] | 37,5 % | 38,5 % |
+| acc[4] | 32,0 % | 34,0 % |
+| acc[5] | 28,4 % | 28,4 % |
+| acc[6] | 22,1 % | 23,8 % |
+| acc[7] | 19,8 % | 22,0 % |
 
-Datos medidos en el paso 1300 sobre 384 bloques. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo no es un generador autonomo.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,5 GB en precision original (safetensors de 1,25 mil millones de parametros); no se dispone de datos de cuantizacion.
-- GPU recomendadas: el borrador debe residir junto al modelo GLM-5.3 objetivo, por lo que la GPU depende de este ultimo; la etiqueta dgx-spark apunta a NVIDIA DGX Spark.
-- GPU de consumo: el borrador en si cabe en cualquier GPU consumer con mas de 3 GB libres, pero el modelo objetivo determina el requisito real.
-- Opciones de despliegue: libreria speculators (custom_code); no se confirma soporte en vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles de forma absoluta; la ganancia depende de la tasa de aceptacion (2,58 tokens por paso en greedy) y de la velocidad de verificacion del modelo objetivo.
+- VRAM estimada para inferencia: el borrador tiene 1,25 mil millones de parámetros y pesa 2,5 GB en safetensors; en precisión completa requiere aproximadamente 2,5 GB, y en cuantización de 8 bits alrededor de 1,3 GB (estimación a partir del tamaño de los pesos, no confirmada por el autor).
+- GPU recomendadas: el borrador es ligero y puede convivir con el modelo objetivo en la misma GPU; se recomienda una GPU con suficiente VRAM para alojar ambos modelos, como A100, H100 o una RTX 4090 para despliegues pequeños.
+- Cabe en GPU de consumo: sí, el borrador por sí solo cabe en GPUs de consumo con 4 GB o más de VRAM; el requisito real lo marca el modelo objetivo GLM-5.3-REDXIII.
+- Opciones de despliegue: la librería `speculators` es el mecanismo previsto; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles; la métrica de 2,58 tokens aceptados por paso permite estimar una reducción de pasos de decodificación de aproximadamente 2,5 veces en el mejor caso, pero no se publican cifras de latencia absoluta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GLM-5.3-1Spark-DSpark-v2 | 1,25 B | Borrador DSpark, 3 capas | GLM-5.3 License | Hugging Face |
-| RedHatAI/GLM-5.3-speculator.dspark | no disponible | Borrador DSpark | no disponible | Hugging Face |
-| Krishando/GLM-5.3-1Spark-CPTC-K1-v2 | no disponible | Modelo objetivo emparejado | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Krishando/GLM-5.3-1Spark-DSpark-v2 | 1,25 B | No disponible | Borrador DSpark para GLM-5.3-REDXIII | GLM-5.3 License | Hugging Face |
+| RedHatAI/GLM-5.3-speculator.dspark | No disponible | No disponible | Borrador DSpark genérico para GLM-5.3 | No disponible | Hugging Face |
+| zai-org/GLM-5.3 | No disponible | No disponible | Modelo objetivo generativo | GLM-5.3 License | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a tipo, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada. La comparativa se limita a la función y la licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autonomo: no debe usarse para tareas de texto, codigo o razonamiento sin el modelo GLM-5.3 objetivo.
-- Acoplamiento estricto: esta ajustado a Krishando/GLM-5.3-1Spark-CPTC-K1-v2; usarlo con otro checkpoint puede degradar la tasa de aceptacion.
-- Licencia GLM-5.3: es una licencia nombrada con terminos propios; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
-- Sin datos de sesgo ni de alucinacion propios: esos riesgos dependen del modelo objetivo.
-- Idiomas y contexto no documentados: no se puede garantizar cobertura multilingue ni longitudes de contexto especificas.
-- Sin descargas ni validacion de la comunidad: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia externa de robustez.
-- Requiere custom_code: la carga exige confiar en el codigo del repositorio, lo que anade superficie de riesgo en produccion.
-- Metricas de aceptacion limitadas a 384 bloques y un unico paso de entrenamiento (1300): pueden no generalizar a otras distribuciones de prompts.
+- No es un modelo generativo autónomo: no debe usarse para responder preguntas, razonar o generar texto sin el modelo objetivo GLM-5.3-REDXIII.
+- Emparejamiento estricto: está ajustado para Krishando/GLM-5.3-REDXIII; usarlo con otro modelo objetivo degradará la tasa de aceptación y puede anular la ganancia de velocidad.
+- Licencia GLM-5.3: es una licencia "other" con nombre específico; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial, ya que puede imponer restricciones adicionales.
+- Sesgos y alucinación: al no ser un modelo generativo, los sesgos y alucinaciones dependen del modelo objetivo; el borrador puede proponer tokens incorrectos que el verificador rechaza, sin impacto en la calidad final.
+- Idiomas: no se documenta qué idiomas cubre el borrador; la cobertura efectiva depende del modelo objetivo.
+- Contexto: no se publica la longitud de contexto soportada por el borrador.
+- Documentación escasa: la model card no detalla datos de entrenamiento, composición del dataset ni metodología de evaluación más allá de las métricas de aceptación.
+- Madurez: el repositorio tiene 30 descargas y 0 likes, lo que indica un uso muy limitado y poca validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Krishando/GLM-5.3-1Spark-DSpark-v2
-- Modelo objetivo emparejado: https://huggingface.co/Krishando/GLM-5.3-1Spark-CPTC-K1-v2
-- Borrador base: https://huggingface.co/RedHatAI/GLM-5.3-speculator.dspark
-- Modelo base GLM-5.3: https://huggingface.co/zai-org/GLM-5.3
+- Modelo objetivo: https://huggingface.co/Krishando/GLM-5.3-REDXIII
+- Modelo base del borrador: https://huggingface.co/RedHatAI/GLM-5.3-speculator.dspark
+- Modelo base original: https://huggingface.co/zai-org/GLM-5.3

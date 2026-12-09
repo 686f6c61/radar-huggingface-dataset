@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Legal-Qwen-SFT-Indo es un ajuste fino (fine-tuning) supervisado del modelo Qwen2.5-3B-Instruct, desarrollado por el usuario freakzy-spec y publicado en Hugging Face. Se trata de un modelo de generacion de texto de tipo transformer decoder-only con aproximadamente 3.085 millones de parametros (3,09B), construido sobre la version cuantizada en 4 bits del modelo base (unsloth/Qwen2.5-3B-Instruct-bnb-4bit). El nombre del repositorio sugiere un enfoque en dominio legal, aunque la model card no documenta el dataset ni la naturaleza de los datos de ajuste.
+Legal-Qwen-SFT-Indo es un ajuste fino (SFT) del modelo Qwen2.5-3B-Instruct, desarrollado por el usuario freakzy-spec y publicado en Hugging Face bajo licencia Apache 2.0. El modelo parte del checkpoint cuantizado en 4 bits de Unsloth (unsloth/Qwen2.5-3B-Instruct-bnb-4bit) y se ha entrenado con la libreria Unsloth junto con TRL de Hugging Face, lo que segun el autor permitio un entrenamiento dos veces mas rapido. Con 3.085.938.688 parametros (aproximadamente 3,09 mil millones) y una arquitectura transformer de tipo Qwen2, se posiciona en la gama de modelos pequenos orientados a generacion de texto conversacional.
 
-El modelo se ha entrenado utilizando Unsloth y la libreria TRL de Hugging Face, una combinacion orientada a reducir el coste computacional del fine-tuning (el autor afirma un entrenamiento "2x mas rapido"). No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO posteriores.
+Por el nombre del repositorio ("Legal" e "Indo"), el ajuste parece orientado a dominio juridico e indonesio, aunque la model card no documenta el dataset de entrenamiento, el idioma de los datos ni los objetivos concretos del fine-tuning. El unico idioma declarado oficialmente en las etiquetas es el ingles, lo que contrasta con la posible orientacion indonesia sugerida por el nombre. Esta falta de documentacion es una limitacion importante a la hora de evaluar el modelo.
 
-Su relevancia es limitada y practica: se trata de un experimento de ajuste fino de bajo coste sobre un modelo pequeno y de licencia permisiva Apache 2.0, util como referencia para quienes quieran replicar el pipeline de Unsloth sobre Qwen2.5-3B en dominios especializados. El repositorio registra 0 descargas y 0 "likes", y la model card es practicamente la plantilla autogenerada por Unsloth, por lo que la documentacion tecnica es muy escasa.
+El modelo es relevante principalmente como ejemplo de flujo de trabajo de ajuste fino ligero con Unsloth sobre un modelo base pequeno y abierto, y como posible punto de partida para tareas de generacion de texto en dominio juridico. No obstante, su escasa documentacion, el bajo numero de descargas (32) y la ausencia de benchmarks publicados lo convierten en un artefacto experimental mas que en un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2) |
-| Parametros totales | 3.085.938.688 (3,09B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el modelo base Qwen2.5-3B-Instruct declara 32.768 tokens nativos (ampliable con YaRN) |
-| Tipos de cuantizacion | El modelo base esta en bnb-4bit; los pesos publicados estan en safetensors. No se documentan otras cuantizaciones |
-| Idiomas soportados | en (ingles) segun la etiqueta del repositorio |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 3.085.938.688 (aprox. 3,09 B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (heredada del base Qwen2.5-3B-Instruct, no confirmada en la model card) |
+| Tipos de cuantizacion | el checkpoint base es bnb-4bit; el modelo publicado esta en safetensors (precision no detallada) |
+| Idiomas soportados | en (ingles), segun la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-3B-Instruct: un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings de tipo RoPE, con soporte nativo de atencion por ventana deslizante. El modelo parte de la variante cuantizada en 4 bits (bnb-4bit) del checkpoint de Unsloth, que a su vez deriva del Qwen2.5-3B-Instruct oficial de Alibaba.
+El modelo es un ajuste fino supervisado (SFT) de Qwen2.5-3B-Instruct, un transformer decoder-only denso de aproximadamente 3,09 mil millones de parametros. El entrenamiento se realizo partiendo del checkpoint cuantizado en 4 bits de Unsloth (unsloth/Qwen2.5-3B-Instruct-bnb-4bit) y se llevo a cabo con la libreria Unsloth combinada con TRL de Hugging Face, una combinacion habitual para fine-tuning eficiente en memoria. La model card indica que el entrenamiento fue "2x faster" gracias a Unsloth, pero no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, la presencia de RLHF/DPO ni hiperparametros.
 
-El ajuste fino se realizo con Unsloth y TRL, un stack que aplica tecnicas de optimizacion de memoria y calculo (kernel fusionado, gradient checkpointing, adaptadores LoRA/QLoRA) para abaratar el entrenamiento. La model card no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset legal, la duracion del ajuste, el rango de LoRA ni si se aplicaron etapas posteriores de alineacion (RLHF, DPO). El autor indica que el modelo se entreno "2x mas rapido" con Unsloth, pero no publica hiperparametros ni curvas de perdida.
+No se documenta ninguna innovacion tecnica adicional mas alla del uso de Unsloth para acelerar el entrenamiento. No hay informacion sobre la longitud de contexto efectiva tras el ajuste, sobre si se aplicaron tecnicas como LoRA/QLoRA (aunque el uso de un base bnb-4bit sugiere cuantizacion en el entrenamiento) ni sobre el proceso de mezcla de datos. Tampoco se especifica si el ajuste fue completo o mediante adaptadores, ni si se realizo merge de pesos.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-3B-Instruct.
-- Razonamiento basico y respuesta a instrucciones propias de un modelo de 3B parametros.
-- Generacion de codigo y resolucion de tareas matematicas sencillas (capacidad inherente al base, no verificada en este ajuste).
-- Soporte de tool calling / function calling heredado de Qwen2.5-Instruct (no confirmado por el autor en este fine-tuning).
-- Capacidad multilingue limitada: la etiqueta de idioma del repositorio solo declara ingles, aunque el base Qwen2.5 es multilingue.
-- Modo "thinking" o razonamiento explicito: no disponible.
-- Vision o audio: no disponible (modelo estrictamente de texto).
+- Razonamiento basico y respuesta a instrucciones, con posible especializacion en dominio juridico segun el nombre del repositorio (no documentado).
+- Soporte de tool calling / function calling: no confirmado en la model card; el base Qwen2.5-Instruct lo soporta, pero no hay evidencia de que el ajuste lo preserve.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: la model card solo declara ingles; el posible soporte de indonesio no esta confirmado.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentacion academica con fine-tuning de dominio legal: sirve como ejemplo reproducible de ajuste de Qwen2.5-3B con Unsloth sobre un corpus juridico en ingles.
-- Clasificacion y resumen de documentos legales: dado su tamano reducido, puede desplegarse localmente para resumir contratos o clausulas, siempre que se valide la calidad frente a alucinaciones.
-- Prototipado rapido de asistentes conversacionales especializados: por su huella de memoria baja, permite iterar en un portatil o una GPU de gama media sin costes de nube.
-- Extraccion de entidades en textos juridicos: puede emplearse como base para pipelines de NER legal, aunque requerira evaluacion especifica y posiblemente ajuste adicional.
-- Educacion y formacion juridica: generacion de respuestas explicativas sobre conceptos legales basicos, con supervision humana obligatoria por el riesgo de imprecision.
-- Investigacion en eficiencia de fine-tuning: comparar el resultado de Unsloth + QLoRA frente a otros metodos sobre el mismo modelo base.
-- Base para destilacion o ajustes posteriores: al ser un checkpoint de 3B con licencia Apache 2.0, puede servir como punto de partida de nuevos entrenamientos.
+- Prototipado de asistentes juridicos en ingles: el modelo puede generar borradores de respuestas y resumenes de documentos legales, aunque la falta de documentacion sobre el dataset obliga a validar su comportamiento antes de usarlo en produccion.
+- Experimentacion con fine-tuning ligero: sirve como ejemplo reproducible de un pipeline Unsloth + TRL sobre un modelo de 3 B, util para equipos que quieran replicar el flujo con sus propios datos.
+- Clasificacion y extraccion de entidades en textos legales: con prompts adecuados puede etiquetar clausulas o extraer partes de un contrato, siempre con supervision humana.
+- Generacion de respuestas en entornos de bajo recursos: con 3,09 B de parametros y cuantizacion 4 bits, puede desplegarse en GPUs de consumo para tareas de generacion de texto sin requisitos elevados.
+- Base para ajustes posteriores en otros dominios: al ser un checkpoint SFT abierto con licencia Apache 2.0, puede reutilizarse como punto de partida para nuevos fine-tunings.
+- Educacion y demostraciones: util para mostrar en talleres como un modelo pequeno puede especializarse en un dominio concreto con recursos limitados.
+- Investigacion sobre sesgos en modelos juridicos: permite analizar como un SFT sobre Qwen2.5-3B afecta al comportamiento en consultas legales, comparandolo con el base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni ninguna otra evaluacion, y no se han encontrado datos adicionales en la busqueda web.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16 aproximadamente 6,2 GB; en cuantizacion de 8 bits unos 3,5 GB; en 4 bits (GGUF Q4) alrededor de 2 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, L4, A10G). Para 4 bits bastan 4 GB (RTX 3050, GTX 1650 de 4 GB, integradas con suficiente memoria compartida).
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de 6-8 GB o superior, especialmente con cuantizacion GGUF de 4 bits.
-- Opciones de despliegue: transformers (formato safetensors original), llama.cpp y Ollama (tras conversion a GGUF), vLLM y TGI (formato safetensors, requiere GPU), ademas de cualquier backend compatible con la arquitectura Qwen2.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: el modelo tiene 3,09 B de parametros. En FP16 requiere aproximadamente 6,2 GB de pesos; en 8 bits, unos 3,1 GB; en 4 bits, unos 1,6 GB, mas el overhead de activaciones y cache KV.
+- GPU recomendadas: para FP16, una RTX 3060 de 12 GB o superior; para cuantizacion 4 bits, una RTX 3050 de 8 GB o incluso GPUs con 6 GB pueden ser suficientes. En servidor, A100 o H100 no son necesarias por tamano, pero permiten mayor throughput.
+- Cabe en GPU de consumo: si, en la mayoria de GPUs consumer modernas con al menos 8 GB de VRAM usando cuantizacion.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp (previa conversion a GGUF), Ollama (previa conversion) y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Legal-Qwen-SFT-Indo | 3,09B | No documentado (base: 32.768) | Apache 2.0 | safetensors, 0 descargas |
-| Qwen2.5-3B-Instruct | 3,09B | 32.768 (ampliable con YaRN) | Apache 2.0 | safetensors, GGUF, ampliamente disponible |
-| Llama-3.2-3B-Instruct | 3,21B | 128.000 | Llama 3.2 Community License | safetensors, GGUF, ampliamente disponible |
-| Gemma-2-2B-it | 2,6B | 8.192 | Gemma Terms of Use | safetensors, GGUF, ampliamente disponible |
-
-El rendimiento comparado no se puede establecer porque no hay benchmarks publicados para este ajuste. El modelo base Qwen2.5-3B-Instruct es el termino de comparacion mas directo.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Legal-Qwen-SFT-Indo | 3,09 B | no disponible | Apache 2.0 | Hugging Face (32 descargas) | SFT de Qwen2.5-3B-Instruct, documentacion escasa |
+| Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens (segun documentacion oficial de Qwen, no confirmado en esta ficha) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base, con benchmarks publicados por el autor |
+| Llama 3.2-3B-Instruct | 3,21 B | 128.000 tokens (segun documentacion oficial de Meta) | Llama 3.2 Community License | Hugging Face | Alternativa de tamano similar, licencia mas restrictiva |
+| Phi-3.5-mini-instruct | 3,8 B | 128.000 tokens (segun documentacion oficial de Microsoft) | MIT | Hugging Face | Modelo pequeno con buen rendimiento en razonamiento |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor. Al derivar de Qwen2.5, hereda los sesgos del corpus de entrenamiento original, pero no han sido evaluados.
-- Riesgo de alucinacion: elevado en un modelo de 3B sin alineacion documentada, especialmente critico en dominio legal donde las respuestas incorrectas pueden tener consecuencias graves.
-- Limitaciones de contexto e idioma: la etiqueta de idioma solo declara ingles; el rendimiento en castellano no esta verificado. No se documenta la longitud de contexto efectiva tras el ajuste.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al derivar de Qwen2.5 conviene revisar los terminos del modelo base y la licencia Apache 2.0 original de Qwen.
-- Caveats para produccion: el repositorio registra 0 descargas y 0 likes, la model card es una plantilla autogenerada y no hay evaluacion, dataset ni hiperparametros publicados. No se recomienda su uso en produccion sin una evaluacion exhaustiva y una validacion del dataset de ajuste.
-- El origen del sufijo "Indo" (¿indonesio?) no esta aclarado en la documentacion, lo que genera ambiguedad sobre el dominio real del ajuste.
+- Documentacion muy escasa: no se detalla el dataset de entrenamiento, el numero de tokens, los hiperparametros ni el proceso de evaluacion, lo que impide conocer su calidad real.
+- Posible desalineacion entre el nombre ("Legal", "Indo") y el idioma declarado (solo ingles): no hay confirmacion de que el modelo funcione bien en indonesio ni en dominio juridico.
+- Riesgo de alucinacion: como todo modelo de 3 B ajustado con SFT, puede generar contenido legal incorrecto o inventado; no debe usarse sin supervision en contextos juridicos.
+- Sesgos conocidos: no documentados; al heredar el base Qwen2.5, puede arrastrar sesgos del corpus original.
+- Limitaciones de contexto e idioma: la longitud de contexto efectiva no esta confirmada; el soporte multilingue no esta verificado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5 tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas; aun asi, conviene revisar la licencia del checkpoint de Unsloth.
+- Caveat para produccion: con 32 descargas y sin benchmarks, no es recomendable desplegarlo en produccion sin una evaluacion interna exhaustiva.
+- El checkpoint base esta cuantizado en 4 bits (bnb-4bit); si el modelo publicado conserva esa cuantizacion, la calidad puede ser inferior a la de un modelo en FP16.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/freakzy-spec/Legal-Qwen-SFT-Indo
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit
+- Hugging Face: https://huggingface.co/freakzy-spec/Legal-Qwen-SFT-Indo
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit
 - Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Paper, blog, demo o repositorio adicionales: no disponibles. La busqueda web no devolvio resultados relevantes sobre este modelo.
+- Libreria TRL de Hugging Face: https://github.com/huggingface/trl

@@ -2,107 +2,93 @@
 
 ## Resumen
 
-Qwen3-8B-Maxima_A1 es un ajuste fino supervisado del modelo Qwen3-8B de Alibaba, publicado por el usuario Rumiii. El objetivo concreto es mejorar el comportamiento de llamada a herramientas (tool calling / function calling) y de razonamiento agentico, incluyendo la capacidad de rechazar una llamada cuando las herramientas disponibles no encajan con la peticion del usuario. El entrenamiento se hizo con QLoRA de 4 bits sobre una muestra estratificada de 1.000 ejemplos del subconjunto SFT del dataset Agent-Ark/Toucan-1.5M, y los pesos resultantes se fusionaron y publicaron en 16 bits.
+Qwen3-8B-Maxima_A1 es un ajuste fino del modelo Qwen3-8B de Alibaba, publicado por el usuario Rumiii en Hugging Face. El objetivo concreto es especializar el modelo base en tool calling y flujos agénticos: dado un conjunto de definiciones de herramientas, el modelo emite llamadas en formato JSON dentro de etiquetas tool_call, encadena varias llamadas usando los resultados intermedios y responde de forma directa cuando ninguna herramienta es relevante. Se trata de un proof of concept a pequeña escala, no de un modelo de propósito general.
 
-Arquitecturalmente no introduce cambios: es un transformer decoder-only denso de 8.190.735.360 parametros (~8,19 B) heredado tal cual de Qwen3-8B, con pesos en safetensors y licencia Apache 2.0. El valor del modelo no esta en una mejora de capacidad demostrada, sino en la validacion de una receta de entrenamiento concreta: el propio autor indica que no se ha comparado contra el modelo base en BFCL V3 ni MCP-Universe, por lo que cualquier afirmacion de mejora es, en sus palabras, no verificada.
+El entrenamiento se realizó con QLoRA de 4 bits sobre un subconjunto de 5.000 muestras del split SFT del dataset Toucan-1.5M, con rango 16 y alpha 16, aplicado a todas las proyecciones de atención y MLP, y posteriormente fusionado a pesos de 16 bits. El resultado es un modelo denso de 8.190.735.360 parámetros (8,19 mil millones) con licencia Apache 2.0, heredada del modelo base.
 
-Es relevante ahora porque ejemplifica un patron muy comun en el ecosistema: ajustes finos pequenos y economicos (una sola Tesla T4, menos de dos horas) orientados a una competencia especifica como es el uso de herramientas en agentes. Para un desarrollador que evalua modelos, la ficha sirve como caso de estudio de que se puede y que no se puede concluir de una ejecucion de 125 pasos sobre 1.000 muestras.
+Su relevancia es acotada pero clara: demuestra que con una sola GPU T4 y Unsloth se puede adaptar un transformer de 8B a un formato de tool calling estructurado en aproximadamente 625 pasos. No obstante, el autor advierte explícitamente de que no se ha evaluado en benchmarks públicos y de que los datos de entrenamiento son sintéticos, generados a partir de servidores MCP de la comunidad entre junio y septiembre de 2025.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Qwen3-8B; no se detalla configuracion de capas, atencion ni normalizacion en la informacion proporcionada) |
-| Parametros totales | 8.190.735.360 (~8,19 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada. El modelo base Qwen3-8B declara contexto nativo de 32.768 tokens ampliable con YaRN, pero la model card de este ajuste no lo confirma |
-| Tipos de cuantizacion | No disponible. Solo se publican pesos en 16 bits; el autor no publica versiones GGUF, AWQ, GPTQ ni EXL2 |
-| Idiomas soportados | No disponible (el autor no declara lista de idiomas; los datos de ajuste estan en ingles) |
+| Arquitectura | Transformer decoder-only denso (heredada de Qwen3-8B) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada para el ajuste; el entrenamiento uso secuencias de hasta 4.096 tokens |
+| Tipos de cuantizacion | pesos de 16 bits publicados; el autor sugiere carga en 4 bits con bitsandbytes para GPUs pequenas |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (16 bits, fusionado tras QLoRA) |
-| Tamano del repositorio | 16,4 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Modelo base | Qwen/Qwen3-8B |
-| Dataset de ajuste | Agent-Ark/Toucan-1.5M (config SFT, 1.000 muestras) |
-| Metodo de ajuste | QLoRA 4 bits, rank 16, alpha 16 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (transformers) |
+| Tamano del repo | 16,4 GB |
+| Dataset de ajuste | Agent-Ark/Toucan-1.5M (subconjunto de 5.000 muestras del split SFT) |
+| Metodo de ajuste | QLoRA 4 bits, rango 16, alpha 16, fusionado a 16 bits |
 
 ## Arquitectura y entrenamiento
 
-No hay innovacion arquitectonica: el modelo es Qwen3-8B con los pesos ajustados y fusionados. El interes tecnico esta integramente en el procedimiento de entrenamiento. Se aplico QLoRA en 4 bits con rank 16 y alpha 16 sobre todas las proyecciones de atencion y MLP, una sola epoca, 125 pasos, batch efectivo de 8 y learning rate 2e-4 con scheduler coseno. La perdida se calculo unicamente sobre los turnos del asistente, enmascarando las salidas de las herramientas para no entrenar al modelo a imitar resultados de herramientas. El entrenamiento completo se ejecuto en una sola Tesla T4 en fp16 en aproximadamente 1 hora y 47 minutos, partiendo de una perdida de 2,17 y terminando en 1,18.
+La arquitectura subyacente es la de Qwen3-8B: un transformer decoder-only denso de 8,19 mil millones de parámetros. El ajuste no modifica la topología, solo los pesos mediante QLoRA. Se aplicaron adaptadores de rango 16 y alpha 16 sobre todas las proyecciones de atención y MLP, con cuantización de 4 bits del modelo base durante el entrenamiento, y después se fusionaron los adaptadores en los pesos para publicar el modelo en 16 bits.
 
-Los datos son una muestra estratificada de 1.000 filas del config SFT de Toucan-1.5M, repartida en cuatro etapas: 400 filas de multi-turno (interacciones extendidas con uso denso de herramientas), 250 de single-turn original, 200 de la categoria "irrelevant" disenada explicitamente para que el modelo no emita ninguna llamada cuando las herramientas no encajan, y 150 de single-turn diversificado con variantes reescritas de la tarea. La mediana es de 2 llamadas a herramienta por fila (maximo 19) y 1.875 tokens por ejemplo. Los ejemplos que superaban los 4.096 tokens se descartaron en lugar de truncarse, para no ensenar al modelo a cortar trayectorias a mitad. No se aplico RLHF ni DPO. La verificacion publicada es una prueba de dos lados sobre ejemplos reservados: con herramientas de PubChem y una consulta sobre la cafeina, el modelo emitio un `<tool_call>` valido con nombre y argumentos correctos; con solo herramientas de Figma ante una consulta de citacion academica, no emitio llamada, identifico el desajuste y redirigio a recursos apropiados.
+El dataset de ajuste consta de 5.000 muestras del split SFT de Toucan-1.5M, distribuidas en 2.000 conversaciones multi-turno, 1.250 muestras de un solo turno originales, 750 de un solo turno diversificadas y 1.000 muestras con herramientas irrelevantes donde no se espera ninguna llamada. El entrenamiento se hizo a una longitud de secuencia de hasta 4.096 tokens, durante 1 época (625 pasos), con tasa de aprendizaje 2e-4 con decaimiento coseno y tamaño de lote efectivo de 8. La pérdida se calculó únicamente sobre las respuestas del asistente. Todo el proceso se ejecutó en una única NVIDIA T4 usando Unsloth. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada de Qwen3-8B.
-- Tool calling y function calling: emite llamadas en formato `<tool_call>` con nombre de herramienta y argumentos estructurados, siguiendo la plantilla de chat de Qwen3.
-- Rechazo selectivo de llamadas: capacidad entrenada explicitamente para no invocar herramientas cuando ninguna encaja con la peticion.
-- Uso de multiples herramientas en una misma trayectoria: la mediana del dataset es de 2 llamadas por ejemplo y el maximo observado es de 19.
-- Razonamiento agentico de varios pasos en conversaciones extendidas, gracias a las 400 filas de la etapa multi-turn.
-- Capacidades generales de Qwen3-8B (razonamiento, codigo, matematicas, modo thinking) teoricamente preservadas por el ajuste, pero no verificadas por el autor.
-- Capacidades multilingues: no disponibles; no se declara lista de idiomas ni se aportan datos de evaluacion fuera del ingles.
+- Generación de texto conversacional multi-turno, heredada del modelo base Qwen3-8B.
+- Tool calling y function calling: emite llamadas estructuradas en JSON dentro de etiquetas tool_call, con nombre de función y argumentos.
+- Encadenamiento de llamadas: puede usar el resultado de una herramienta para construir la siguiente llamada en varios pasos.
+- Abstención de llamadas: responde directamente cuando ninguna herramienta del conjunto es relevante, capacidad reforzada con 1.000 muestras específicas de herramientas irrelevantes.
+- Integración con plantillas de chat: el tokenizador expone apply_chat_template con soporte para el parámetro tools.
+- Compatibilidad con text-generation-inference y endpoints compatibles, según las etiquetas del repositorio.
+- Capacidades multilingües: no disponibles de forma específica para este ajuste; dependen del modelo base.
 
 ## Casos de uso
 
-- Agentes de atencion al cliente con catalogo de herramientas cerrado: el modelo puede decidir entre consultar un pedido, abrir una incidencia o no llamar a ninguna herramienta si la peticion es una queja general, gracias al entrenamiento explicito de la categoria "irrelevant".
-- Enrutado de peticiones en pipelines internos: dado un conjunto de funciones disponibles (APIs internas, consultas a bases de datos), el modelo selecciona la adecuada y genera los argumentos en formato estructurado, lo que permite encadenar la salida con un ejecutor de funciones.
-- Automatizacion de tareas de investigacion con APIs cientificas: el ejemplo verificado por el autor usa herramientas tipo PubChem para recuperar propiedades de compuestos, un patron replicable en quimica, biologia o datos regulatorios.
-- Copilotos de escritorio integrados en herramientas de diseno: el modelo puede reconocer que una consulta de citacion academica no se resuelve con herramientas de Figma y responder sin invocar nada, evitando llamadas erroneas que rompen la experiencia.
-- Prototipado rapido de flujos agenticos en investigacion: al ser un ajuste ligero y reproducible en una sola GPU de 16 GB, sirve como banco de pruebas para comparar recetas de datos y de enmascarado de perdida antes de escalar a modelos mayores.
-- Evaluacion interna de robustez en tool calling: util para montar pruebas de dos lados (debe llamar / no debe llamar) dentro de un pipeline de CI y detectar regresiones al cambiar la plantilla de chat o los esquemas de herramientas.
-- Asistentes conversacionales multi-turno con contexto moderado: para dialogos de soporte tecnico con historial de varias interacciones, siempre que la longitud se mantenga dentro de la ventana real del modelo base (ver limitaciones).
+- Asistentes de atención al cliente con acceso a APIs: el modelo recibe definiciones de herramientas como consulta de pedidos o estado de envío y emite la llamada JSON adecuada, integrable en un backend que ejecute la función y devuelva el resultado para un segundo turno.
+- Automatización de operaciones internas: con herramientas de consulta a bases de datos o sistemas de tickets, el modelo puede encadenar una búsqueda y una actualización en pasos sucesivos usando los resultados intermedios.
+- Prototipado rápido de agentes: al ser un ajuste ligero sobre Qwen3-8B, sirve para validar pipelines de agentes con formato tool_call antes de invertir en modelos mayores o en entrenamientos propios.
+- Enrutamiento de consultas con abstención: gracias a las muestras de herramientas irrelevantes, puede decidir cuándo no llamar a ninguna herramienta y responder directamente, útil en clasificadores de intención con salida estructurada.
+- Investigación sobre ajuste eficiente: es un caso reproducible de QLoRA con Unsloth sobre una T4 para estudiar cómo se comporta un modelo de 8B al especializarlo en un formato estructurado con solo 5.000 muestras.
+- Componente de pipelines MCP: los datos de entrenamiento provienen de servidores MCP de la comunidad, por lo que encaja en entornos que exponen herramientas mediante ese protocolo y necesitan un modelo que genere llamadas conformes.
+- Evaluación de robustez en producción: útil como baseline para medir tasas de llamadas mal formadas o argumentos inválidos antes de adoptar un modelo mayor con la misma interfaz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El autor lo declara de forma explicita: el modelo no se ha evaluado contra Qwen3-8B base en BFCL V3 ni en MCP-Universe, y senala que la ejecucion valida la receta de entrenamiento, no una ganancia de capacidad sobre el modelo base. La unica evidencia cualitativa aportada son los dos sondeos descritos en la seccion de arquitectura y entrenamiento. No se dispone de datos de latencia ni de throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el modelo no ha sido evaluado en benchmarks públicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada en 16 bits: los pesos ocupan aproximadamente 16,4 GB, por lo que la inferencia requiere del orden de 18-20 GB de VRAM contando cache KV para contextos moderados.
-- GPU recomendadas en 16 bits: A100 40 GB, L40S 48 GB, H100, o dos GPU de 24 GB con reparto de capas. En una RTX 4090 de 24 GB cabe con margen ajustado y contexto limitado.
-- Cuantizacion a 8 bits: aproximadamente 9-10 GB de pesos, viable en RTX 4080, 4070 Ti Super, 3090 y similares.
-- Cuantizacion a 4 bits: aproximadamente 5-6 GB de pesos, por lo que cabria en GPU de consumo con 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070). Esta opcion exigiria generar las cuantizaciones por cuenta propia, ya que el autor no las publica.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB sin cuantizar o en tarjetas de 8-16 GB tras cuantizar.
-- Opciones de despliegue: transformers (metodo documentado por el autor), text-generation-inference (etiqueta del repositorio) y, previa conversion a GGUF, llama.cpp u Ollama. No hay artefactos GGUF publicados.
+- Pesos de 16 bits: aproximadamente 15 GB, según la model card; el repositorio ocupa 16,4 GB.
+- VRAM estimada: unos 16 GB para cargar los pesos en 16 bits, más overhead de activaciones y KV cache; en la práctica se recomienda una GPU de 24 GB o más para contexto largo.
+- Carga en 4 bits con bitsandbytes: reduce el peso a unos 4-5 GB, lo que permite ejecución en GPUs de consumo como RTX 3060 de 12 GB, RTX 4070 o RTX 4090.
+- GPUs de datacenter: A100, H100 o L40S para servir en 16 bits con concurrencia.
+- El entrenamiento se realizó en una sola NVIDIA T4, lo que confirma que el ajuste es viable en hardware modesto.
+- Opciones de despliegue: transformers (código de ejemplo en la model card), text-generation-inference según las etiquetas del repo, y endpoints compatibles. No se confirma soporte de llama.cpp, Ollama o vLLM en la información disponible.
 - Latencia y throughput: no disponibles.
-- Nota de muestreo: el autor recomienda temperature 0.6, top_p 0.95 y top_k 20, y desaconseja la decodificacion greedy siguiendo las indicaciones de Qwen3, porque puede provocar bucles de repeticion.
 
 ## Comparativa con modelos similares
 
-Comparativa orientativa por categoria y tamano. La columna de rendimiento no puede completarse para este ajuste porque no se han publicado evaluaciones.
-
-| Modelo | Parametros | Contexto | Evaluacion publicada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-8B-Maxima_A1 (este modelo) | 8,19 B | No disponible | No | Apache 2.0 | Pesos safetensors 16 bits en Hugging Face, 0 descargas |
-| Qwen/Qwen3-8B (base) | ~8 B | 32.768 tokens nativos, ampliable con YaRN (segun documentacion del modelo base) | Si, en la documentacion del modelo base (no reproducida aqui) | Apache 2.0 | Amplia, con cuantizaciones de terceros |
-| Qwen2.5-7B-Instruct | ~7,6 B | 32.768 tokens nativos, ampliable | Si, en la documentacion del modelo base | Apache 2.0 | Amplia, con ecosistema de cuantizaciones |
-| Llama-3.1-8B-Instruct | ~8 B | 128.000 tokens | Si, en la documentacion del modelo base | Licencia comunitaria de Meta, con condiciones de uso | Amplia |
+| Qwen3-8B-Maxima_A1 | 8,19 B | no disponible (entrenado a 4.096) | Tool calling y agentes | Apache 2.0 | Hugging Face, 25 descargas |
+| Qwen/Qwen3-8B | 8,19 B | no disponible en la informacion | Proposito general | Apache 2.0 | Hugging Face, ampliamente usado |
+| Alternativas de tool calling de 7-8B | no disponible | no disponible | Tool calling | no disponible | no disponible |
 
-La comparacion relevante para este ajuste es contra su propio modelo base, y esa comparacion no existe en la informacion proporcionada. Los datos de las filas correspondientes a otros modelos provienen de su documentacion oficial y no de una evaluacion homogenea realizada por el autor de este ajuste.
+La comparación directa con el modelo base es la más informativa: Maxima_A1 añade el formato tool_call estructurado y la abstención ante herramientas irrelevantes, pero pierde la evaluación pública y la validación comunitaria del original. No se dispone de datos de benchmarks para comparar rendimiento real frente a otros ajustes de tool calling.
 
 ## Limitaciones y advertencias
 
-- Escala de entrenamiento muy reducida: 1.000 muestras frente a las 119.000 filas del config SFT y 1,5 millones del dataset completo. Es plausible que los efectos sobre las capacidades generales sean minimos y que el ajuste se comporte de forma muy parecida al modelo base.
-- Ausencia total de evaluacion: no hay resultados de BFCL V3, MCP-Universe ni de ningun otro benchmark. No se puede afirmar que sea mejor que Qwen3-8B en tool calling.
-- Riesgo de degradacion de capacidades generales: 125 pasos sobre un dataset puramente de herramientas pueden estrechar el comportamiento conversacional fuera del dominio de las funciones, aunque no hay mediciones que lo confirmen o lo desmientan.
-- Idiomas no declarados: no hay garantia de comportamiento correcto fuera del ingles, ni en el formato de llamada a herramientas ni en el rechazo de llamadas.
-- Riesgo de alucinacion en argumentos: un modelo de 8 B puede generar nombres de herramientas o parametros inexistentes. Cualquier despliegue en produccion deberia validar esquema, tipos y valores permitidos antes de ejecutar la llamada.
-- Inconsistencia documental: el codigo de ejemplo de la model card usa el identificador "Rumiii/qwen3-8b-toucan", distinto del identificador real del repositorio (Rumiii/Qwen3-8B-Maxima_A1). Hay que corregirlo antes de reutilizar el snippet.
-- Sin versiones cuantizadas publicadas: desplegar en hardware de consumo exige convertir los pesos uno mismo, con el coste y el riesgo de error asociados.
-- Contexto no confirmado: el ajuste se entreno descartando ejemplos de mas de 4.096 tokens, por lo que no hay evidencia de que rinda bien en trayectorias largas aunque el modelo base soporte ventanas mayores.
-- Fecha de creacion del repositorio posterior a la actual: la ficha de Hugging Face indica 2026-09-17, dato anómalo que conviene verificar antes de citarlo.
-- Adopcion nula: 0 descargas y 0 likes, sin issues ni discusion publica que permitan contrastar el comportamiento real.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el autor no ofrece ninguna garantia de idoneidad; al derivar de Qwen3-8B, se mantiene la atribucion correspondiente.
-- Bucles de repeticion con decodificacion greedy: advertencia heredada de las indicaciones de Qwen3 que el propio autor reproduce.
+- Entrenado solo con 5.000 muestras y sin evaluación en benchmarks públicos; el rendimiento real es incierto.
+- Los datos de entrenamiento son sintéticos, generados a partir de servidores MCP de la comunidad entre junio y septiembre de 2025, lo que puede introducir sesgos de formato y de dominio.
+- El autor recomienda validar siempre nombres de herramientas y argumentos antes de ejecutar una llamada; el modelo puede generar llamadas mal formadas o con parámetros inventados.
+- Riesgo de alucinación inherente al modelo base, no mitigado por este ajuste.
+- Idiomas soportados no especificados; el ajuste se centró en formato estructurado, no en cobertura lingüística.
+- Contexto de entrenamiento limitado a 4.096 tokens; no se documenta la ventana efectiva del modelo fusionado.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un proof of concept sin evaluación, no se recomienda para producción sin validación previa.
+- Solo 25 descargas y 0 likes en el momento de la consulta: ecosistema de validación prácticamente inexistente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Rumiii/Qwen3-8B-Maxima_A1
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Dataset de ajuste Agent-Ark/Toucan-1.5M: https://huggingface.co/datasets/Agent-Ark/Toucan-1.5M
-
-Nota: la busqueda web realizada no ha devuelto ningun enlace relevante sobre este modelo. Los resultados obtenidos eran foros y comunidades genericas sin relacion con Qwen3-8B-Maxima_A1, por lo que no se incluyen. No se dispone de paper, blog tecnico, repositorio de codigo ni demo asociados al ajuste.
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Dataset Toucan-1.5M: https://huggingface.co/datasets/Agent-Ark/Toucan-1.5M
+- Paper de Toucan-1.5M: https://arxiv.org/abs/2510.01179
+- Unsloth: https://github.com/unslothai/unsloth

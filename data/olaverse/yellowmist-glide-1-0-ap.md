@@ -2,57 +2,57 @@
 
 ## Resumen
 
-YellowMIST-Glide-1.0-AP es un modelo de prediccion de siguiente palabra y autocompletado disenado especificamente para teclados y cajas de texto en dispositivos, orientado a lenguas que los teclados de telefonia movil cubren deficientemente. Lo desarrolla olaverse (Olaverse Labs) y forma parte de la familia YellowMIST Glide, donde cada modelo cubre un grupo regional o de escritura; esta variante concreta corresponde al grupo latn-asia-pacific y cubre 111 lenguas.
+YellowMIST-Glide-1.0-AP es un modelo de prediccion de la siguiente palabra y autocompletado de texto disenado especificamente para teclados y cajas de texto en dispositivos, desarrollado por Olaverse Labs. Forma parte de la familia YellowMIST Glide, donde cada modelo cubre una region o grupo de escritura concreto; esta variante cubre el grupo latn-asia-pacific con 111 idiomas. Con aproximadamente 15 millones de parametros y unos 20 MB en formato int8 ONNX, el modelo esta pensado para ejecutarse en el propio dispositivo (movil, tableta, navegador) con una latencia de unos 20 ms por sugerencia.
 
-El modelo resuelve un problema acotado pero practico: sugerir la continuacion de texto mientras el usuario escribe, con una huella minima. Con aproximadamente 15,16 millones de parametros y unos 20 MB en formato int8 ONNX, esta pensado para ejecutarse en el propio dispositivo (CPU, via ONNX Runtime) con una latencia declarada de unos 20 ms por sugerencia.
+El modelo aborda un problema concreto: los teclados de telefonos suelen ofrecer un autocompletado deficiente para lenguas de Asia-Pacífico que usan escritura latina. YellowMIST Glide intenta cubrir ese hueco con un modelo pequeno, multilingue y ligero que se ejecuta en CPU mediante ONNX Runtime. La arquitectura es un decoder estilo GPT-2 con 8 capas, dimension 320, 5 cabezas de atencion y una ventana de contexto de 512 tokens.
 
-Tecnicamente es un decoder estilo GPT-2 de 8 capas, dimension 320, 5 cabezas de atencion y una longitud de contexto de 512 tokens, con tokenizador BPE a nivel de byte de 16.384 tokens. Su relevancia actual reside en la cobertura multilingue amplia (muchas lenguas del Pacifico y del sudeste asiatico habitualmente desatendidas) combinada con un coste computacional muy bajo y una licencia permisiva Apache 2.0.
+Es relevante ahora porque demuestra que un modelo de 15M de parametros puede aportar valor real en tareas de autocompletado en dispositivo, sin depender de la nube ni de GPUs, y con una licencia Apache 2.0 que permite uso comercial. El repositorio indica que el modelo se ha movido a `olaverse/YellowMIST-Glide-1.0` (carpeta `AP/`) y que la mayoria de idiomas usan ya la version 1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder estilo GPT-2 (transformer), 8 capas, d=320, 5 cabezas |
+| Arquitectura | Decoder estilo GPT-2 (transformer) |
 | Parametros totales | 15.160.640 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | int8 (ONNX) y fp32 (ONNX); checkpoint PyTorch original |
-| Idiomas soportados | 111 lenguas del grupo latn-asia-pacific (ace, ban, ben, ceb, eng, fil, guj, hin, ind, jav, jpn, kan, mal, mar, mri, pan, sun, tam, tel, urd, vie, zsm, entre otras) |
+| Tipos de cuantizacion | int8 (ONNX), fp32 (ONNX), checkpoint PyTorch fp32 |
+| Idiomas soportados | 111 idiomas del grupo latn-asia-pacific (ace, ami, ape, asm, ban, bbc, bcl, ben, bew, bgp, bis, bjn, bru, bts, btx, cbk, ceb, cfm, cha, chk, cmn, cnh, ctd, dtp, eng, fij, fil, gil, gom, guj, hak, haw, hif, hil, hin, hmo, hmr, hnj, hui, iba, ilo, ind, ium, jav, jpn, jra, kaa, kac, kan, kha, kos, kpg, krj, lus, mad, mah, mak, mal, mar, meo, meu, min, mjw, mni, mps, mri, mui, mww, nan, nia, njo, npi, nrm, ory, pag, pam, pan, pau, pck, pon, ppk, rar, raw, rhg, rug, san, smo, sun, szy, tah, tam, tay, tcz, tel, tet, ton, tpi, trv, tsg, tuc, uig, urd, uzn, vap, vie, war, yap, zha, zom, zsm, zyb) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (model.int8.onnx, model.onnx), PyTorch (next.pt), safetensors, tokenizer.json |
+| Formato de pesos | ONNX (int8 y fp32), PyTorch checkpoint (`next.pt`), tokenizer JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer decoder-only de estilo GPT-2 con 8 capas, dimension oculta de 320 y 5 cabezas de atencion, sobre un tokenizador BPE a nivel de byte con un vocabulario de 16.384 tokens. La ventana de contexto es de 512 tokens, suficiente para el caso de uso previsto (texto que se esta escribiendo en una caja de entrada). La inferencia se plantea como prediccion del siguiente token a partir de una secuencia que comienza con un token de lenguaje (por ejemplo `ind_Latn`) seguido del texto ya tecleado.
+La arquitectura es un decoder transformer de estilo GPT-2 con 8 capas, dimension de modelo de 320, 5 cabezas de atencion y una longitud de contexto de 512 tokens. El vocabulario es de 16.384 tokens con tokenizer byte-level BPE. El modelo se condiciona mediante un token de idioma (`language_token`) que se antepone al texto introducido, lo que permite cubrir 111 lenguas con un unico conjunto de pesos. La salida es una distribucion sobre el vocabulario en la ultima posicion, de la que se toma la siguiente palabra o fragmento.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO; esos datos figuran como no disponibles. El modelo se distribuye con artefactos para inferencia en dispositivo (ONNX int8 y fp32) y un checkpoint PyTorch para continuar el preentrenamiento o hacer fine-tuning mediante un cuaderno publicado por el autor. La libreria `yellowmist` anade logica de postprocesado: finalizacion de la palabra a medio escribir mediante una busqueda beam sobre las piezas que la componen, continuacion mientras el modelo mantiene confianza, respaldo a una lista de palabras y bigramas (`bigram/<label>.tsv.gz`) y ajustes de calibracion por idioma (`calibration.json`).
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que la libreria `yellowmist` complementa al modelo con busqueda por haz sobre los fragmentos que completan la palabra a medio escribir, una lista de palabras de respaldo (`bigram/<label>.tsv.gz`) y ajustes de calibracion por idioma (`calibration.json`). Tambien se ofrece un notebook de fine-tuning para continuar el preentrenamiento y ajustar el modelo con texto propio.
 
 ## Capacidades
 
-- Prediccion de siguiente palabra y autocompletado de texto en tiempo real para teclados y cajas de entrada.
-- Finalizacion de palabras parcialmente escritas mediante beam search sobre piezas del tokenizador.
-- Generacion de sugerencias multi-palabra mientras el modelo mantiene un nivel de confianza suficiente.
-- Control de "eagerness" (0-1) para ajustar cuantas sugerencias se muestran; 0.5 usa el valor calibrado por idioma.
-- Soporte multilingue amplio: 111 lenguas del grupo latn-asia-pacific, incluyendo indonesio, javanes, sundanes, tagalo, cebuano, vietnamita, malayo, hindi, urdu, tamil, telugu, marati, gujarati, bengali, maori, hawaiano, samoano y otras.
-- Ejecucion en dispositivo via ONNX Runtime en CPU, sin dependencia de servidor.
+- Prediccion de la siguiente palabra y autocompletado de texto en 111 idiomas de Asia-Pacífico con escritura latina.
+- Generacion de texto autoregresiva basica a nivel de palabra o fragmento.
+- Condicionamiento por idioma mediante token explicito (`ind_Latn`, `vie_Latn`, etc.).
+- Finalizacion de palabras a medio escribir mediante beam search sobre los fragmentos del tokenizer.
+- Modo de sugerencia con umbral de confianza (`eagerness` de 0 a 1) para mostrar mas o menos sugerencias.
 - Fallback a lista de palabras y bigramas cuando el modelo no alcanza confianza suficiente.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido; su alcance es exclusivamente la prediccion de texto.
+- Ejecucion en dispositivo con ONNX Runtime en CPU.
+- No dispone de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Teclados moviles para lenguas desatendidas: integrar el modelo en el teclado de Android o iOS para ofrecer autocompletado en lenguas del Pacifico y sudeste asiatico que los teclados comerciales no cubren, con ~20 MB de huella y ~20 ms por sugerencia.
-- Cajas de texto en aplicaciones web: usar la libreria `yellowmist` en el navegador o en el backend para sugerir continuaciones mientras el usuario escribe, reduciendo pulsaciones en formularios y buscadores.
-- Redaccion asistida en dispositivos de gama baja: al ejecutarse en CPU con ONNX Runtime int8, puede desplegarse en telefonos y equipos sin GPU, manteniendo la privacidad del texto tecleado.
-- Localizacion de productos para mercados emergentes: incorporar autocompletado en indonesio, javanes, tagalo o vietnamita en aplicaciones de mensajeria o comercio, donde los teclados genericos rinden mal.
-- Investigacion en PLN de bajos recursos: servir como punto de partida para fine-tuning sobre corpus propios de lenguas minoritarias, usando el cuaderno de ajuste publicado por el autor.
-- Evaluacion comparativa de autocompletado: emplear el arnes YellowMIST-Bench para medir ahorro de pulsaciones y precision de sugerencias frente a lineas base de bigramas en distintos idiomas.
-- Sistemas de accesibilidad: ofrecer prediccion de texto a usuarios con dificultades motoras, donde cada pulsacion evitada supone una mejora directa de usabilidad, con la posibilidad de ajustar la eagerness para mostrar mas o menos sugerencias.
+- Teclados moviles en lenguas de Asia-Pacífico: integracion en el teclado del sistema para sugerir la siguiente palabra mientras el usuario escribe, con un modelo de ~20 MB int8 y ~20 ms por sugerencia que cabe en el presupuesto de latencia de un teclado.
+- Autocompletado en cajas de texto de aplicaciones web: mediante la libreria `yellowmist` en JavaScript, el modelo se ejecuta en el navegador con ONNX Runtime y ofrece sugerencias sin enviar el texto a un servidor.
+- Procesamiento de texto en local para privacidad: al ejecutarse en el dispositivo, el texto tecleado no sale del terminal, lo que resulta adecuado para aplicaciones sensibles.
+- Soporte a lenguas minoritarias: permite ofrecer autocompletado en idiomas como `haw`, `mri`, `ceb` o `bew` que los teclados comerciales suelen desatender.
+- Preprocesado y ayuda a la escritura en herramientas de edicion: sugerencias de continuacion en editores ligeros o campos de busqueda con contexto corto (512 tokens).
+- Base para fine-tuning en dominios concretos: el notebook de ajuste permite adaptar el modelo a vocabulario especializado (medico, legal, jerga local) manteniendo el despliegue en dispositivo.
+- Prototipado de funciones de autocompletado en aplicaciones CLI: la libreria ofrece un comando `yellowmist suggest` para probar sugerencias desde terminal.
 
 ## Benchmarks y rendimiento
 
-Resultados de YellowMIST-Bench (pista de siguiente palabra) sobre texto mecanografiado, medidos como porcentaje de pulsaciones ahorradas con Tab. "Default" corresponde a Glide con umbral fijo de 0,4; "calibrado" usa los ajustes de `calibration.json`; "bigram" es la linea base de lista de palabras mas bigramas.
+Los datos disponibles corresponden a YellowMIST-Bench (next track) sobre texto mecanografiado, midiendo el porcentaje de pulsaciones ahorradas con la tecla Tab. La columna "calibrated" usa los ajustes de `calibration.json`; "right" es el porcentaje de sugerencias correctas; "bigram" es la linea base de lista de palabras mas bigramas.
 
-| Idioma | Ahorro default | Ahorro calibrado | Precision calibrada | Ahorro bigram | Uso |
+| Idioma | default saved | calibrated saved | calibrated right | bigram saved | Uso |
 |---|---|---|---|---|---|
 | vie_Latn | 1,6% | 2,3% | 53,5% | 0,5% | glide + fallback bigram |
 | ind_Latn | 2,2% | 5,1% | 45,8% | 3,6% | glide + fallback bigram |
@@ -67,50 +67,50 @@ Resultados de YellowMIST-Bench (pista de siguiente palabra) sobre texto mecanogr
 | mww_Latn | 4,4% | 5,9% | 53,3% | 0,9% | glide + fallback bigram |
 | mri_Latn | 1,4% | 2,4% | 38,1% | 0,5% | glide + fallback bigram |
 | haw_Latn | 2,4% | 4,4% | 51,0% | 1,3% | glide + fallback bigram |
-| hif_Latn | 1,9% | 2,4% | 58,3% | 1,3% | glide + fallback bigram |
-| smo_Latn | 2,3% | 4,2% | 51,1% | 1,7% | glide + fallback bigram |
-| lus_Latn | 2,4% | 2,3% | 61,8% | 1,1% | glide + fallback bigram |
-| nrm_Latn | 22,2% | 23,8% | 49,8% | 5,6% | glide + fallback bigram |
-| cnh_Latn | 2,7% | 4,0% | 50,3% | 1,7% | glide + fallback bigram |
-| urd_Latn | 0,5% | 1,1% | no disponible | no disponible | glide + fallback bigram |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible; el modelo no esta orientado a esas tareas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, lo cual es coherente con la naturaleza del modelo, orientado a autocompletado y no a razonamiento general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo esta disenado para ejecutarse en CPU. En GPU, el consumo es despreciable (por debajo de 1 GB en int8).
-- Huella en disco: aproximadamente 20 MB en int8 ONNX; el repositorio completo ocupa 0,4 GB.
-- GPU recomendadas: no requiere GPU. Cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo sobradamente, pero no aporta ventaja practica frente a CPU.
-- Cabe en cualquier dispositivo consumer: telefonos moviles, Raspberry Pi, portatiles de gama baja y navegadores (via ONNX Runtime Web).
-- Opciones de despliegue: ONNX Runtime (CPU), libreria `yellowmist` (Python y npm), CLI `yellowmist suggest`; tambien es posible cargar el checkpoint PyTorch `next.pt`.
-- Latencia y throughput: aproximadamente 20 ms por sugerencia segun la model card, con cuantizacion int8.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo int8 ocupa unos 20 MB en memoria y se ejecuta en CPU.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU de movil, tableta o navegador.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) y tambien en dispositivos sin GPU dedicada.
+- Opciones de despliegue: ONNX Runtime (recomendado), libreria `yellowmist` en Python, JavaScript o CLI, y checkpoint PyTorch (`next.pt`) para fine-tuning.
+- Latencia estimada: unos 20 ms por sugerencia en dispositivo segun la model card.
+- Throughput: no disponible de forma explicita; al ser un modelo de 15M de parametros, el throughput es alto incluso en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de modelos comparables en la informacion proporcionada. La categoria (autocompletado multilingue en dispositivo para lenguas de bajos recursos) no cuenta con referencias estandar publicas en este contexto. Como referencia interna, la propia model card compara Glide contra una linea base de bigramas por idioma (columna "bigram saved" de la tabla anterior), que es la comparacion mas directa disponible.
+No se dispone de datos de benchmarks comparativos con otros modelos de autocompletado en la informacion proporcionada. A continuacion se comparan caracteristicas cualitativas con alternativas conocidas de la misma categoria (modelos pequenos de autocompletado en dispositivo), marcando como "no disponible" los datos que no se han podido verificar.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| YellowMIST-Glide-1.0-AP | 15,16 M | 512 | Apache 2.0 | Hugging Face, ONNX + PyTorch |
-| Linea base bigram (por idioma) | no aplica | no aplica | no disponible | incluida en el paquete |
-| Otros modelos de autocompletado | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| YellowMIST-Glide-1.0-AP | 15,2M | 512 | 111 (latn-asia-pacific) | Apache 2.0 | ONNX Runtime, CPU |
+| Modelos de autocompletado de teclados comerciales | no disponible | no disponible | variable | propietaria | en dispositivo |
+| Modelos GPT-2 pequenos (p. ej. distilgpt2) | ~82M | 1024 | principalmente ingles | variable | CPU/GPU |
+| Listas de palabras + bigramas | no aplica | no aplica | por idioma | variable | CPU |
+
+La ventaja principal de YellowMIST-Glide-1.0-AP frente a alternativas genericas es su cobertura de 111 idiomas de Asia-Pacífico con un modelo de solo 15M de parametros y licencia permisiva, ademas del fallback integrado a bigramas.
 
 ## Limitaciones y advertencias
 
-- Modelo de proposito muy especifico: no es un modelo de chat, razonamiento, codigo ni matematicas; usarlo fuera del autocompletado producira resultados pobres.
-- Ventana de contexto limitada a 512 tokens, adecuada para cajas de texto pero insuficiente para documentos largos.
-- Cobertura desigual entre idiomas: el ahorro de pulsaciones calibrado varia desde el 0,7% (bew_Latn) hasta el 23,8% (nrm_Latn), y la precision de sugerencias oscila entre el 38,1% y el 61,8%, lo que implica una tasa notable de sugerencias incorrectas en algunas lenguas.
-- Riesgo de sugerencias erroneas o inadecuadas que el usuario debe descartar; la eagerness y la calibracion por idioma mitigan pero no eliminan este comportamiento.
-- No se documentan en la informacion disponible los sesgos del dataset de entrenamiento ni su composicion, lo que dificulta evaluar riesgos de representacion por lengua o variedad dialectal.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los datos de entrenamiento, no detalladas en la model card.
-- El rendimiento declarado (latencia, ahorro de pulsaciones) procede de mediciones del propio autor; no se han publicado evaluaciones independientes.
-- El modelo se apoya en la libreria `yellowmist` para el postprocesado (finalizacion de palabra, fallback a bigramas, calibracion); usarlo directamente via ONNX Runtime sin esa capa ofrece una funcionalidad mas limitada.
+- Modelo muy pequeno (15M de parametros): no es adecuado para generacion de texto larga, razonamiento, codigo ni matematicas.
+- Ventana de contexto limitada a 512 tokens, suficiente para autocompletado pero no para conversaciones o documentos largos.
+- Rendimiento desigual entre idiomas: el ahorro de pulsaciones calibrado varia desde el 0,7% en `bew_Latn` hasta el 19,7% en `uzn_Latn`.
+- En algunos idiomas el fallback a bigramas rinde mejor que el modelo solo (por ejemplo, `bew_Latn`: 0,8% bigram frente a 0,7% calibrado).
+- Riesgo de sugerencias incorrectas: el porcentaje de acierto calibrado se situa entre el 38,1% (`mri_Latn`) y el 57,7% (`fil_Latn`), por lo que el modelo puede proponer continuaciones erroneas.
+- Posibles sesgos derivados de los datos de entrenamiento, no documentados en la model card.
+- El repositorio esta marcado como movido: las versiones nuevas de la libreria cargan desde `olaverse/YellowMIST-Glide-1.0` y la mayoria de idiomas usan ya la version 1.1, por lo que este repositorio se mantiene solo por compatibilidad.
+- No se documentan restricciones adicionales de uso comercial mas alla de la licencia Apache 2.0.
+- No dispone de tool calling, agentes, vision ni audio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/olaverse/YellowMIST-Glide-1.0-AP
+- Repositorio actualizado: https://huggingface.co/olaverse/YellowMIST-Glide-1.0 (carpeta `AP/`)
+- Version 1.1: https://huggingface.co/olaverse/YellowMIST-Glide-1.1
 - Documentacion: https://olaverse-labs.github.io/yellowmist/
-- Repositorio GitHub: https://github.com/Olaverse-Labs/yellowmist
+- GitHub: https://github.com/Olaverse-Labs/yellowmist
 - Playground: https://huggingface.co/spaces/olaverse/yellowmist-playground
-- Cuaderno de fine-tuning: https://github.com/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
-- Cuaderno en Colab: https://colab.research.google.com/github/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
+- Notebook de fine-tuning: https://github.com/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
+- Notebook en Colab: https://colab.research.google.com/github/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb

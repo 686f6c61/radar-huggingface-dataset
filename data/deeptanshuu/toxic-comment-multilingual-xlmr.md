@@ -2,90 +2,121 @@
 
 ## Resumen
 
-`toxic-comment-multilingual-xlmr` es un modelo de clasificación multi‑etiqueta de toxicidad en comentarios en línea, desarrollado por Deeptanshuu. Está diseñado para detectar seis categorías de contenido tóxico —toxicidad, toxicidad severa, obscenidad, amenaza, insulto y discurso de odio— en siete idiomas: inglés, ruso, turco, español, francés, italiano y portugués. El modelo se basa en XLM‑RoBERTa‑large, al que se le añade un bloque de atención adicional cuyos scores incorporan un sesgo por idioma, seguido de una pequeña cabeza de clasificación que emite seis probabilidades independientes mediante sigmoides.
+Mill Screen es un modelo de clasificación de toxicidad multilingüe desarrollado por Deeptanshuu, construido sobre XLM-RoBERTa-large con un bloque de atención condicionado por idioma añadido. Su función es convertir un comentario no estructurado en seis probabilidades independientes de toxicidad (`toxic`, `severe_toxic`, `obscene`, `threat`, `insult`, `identity_hate`) en una sola pasada hacia delante, para siete idiomas: inglés, ruso, turco, español, francés, italiano y portugués.
 
-La relevancia de este modelo radica en su enfoque multilingüe y multi‑etiqueta, que permite moderar contenido en varios idiomas con una sola arquitectura, algo poco común en soluciones de moderación. Además, al tratarse de una arquitectura personalizada, requiere `trust_remote_code=True` para cargarse desde Hugging Face, lo que implica un manejo cuidadoso en entornos de producción. El modelo se distribuye bajo licencia Apache‑2.0 y su repositorio ocupa 2,3 GB.
+El modelo resuelve el problema de la moderación de contenido multilingüe con una etiqueta multi-etiqueta no excluyente: cada clase tiene su propia sigmoide y su propio umbral ajustado en validación (entre 0,47 y 0,56), en lugar del clásico corte a 0,5. Está pensado como primera línea de triaje para revisión humana, no como sistema de decisión automática.
 
-## Especificaciones tecnicas
+Es relevante ahora porque combina un backbone multilingüe consolidado (XLM-R large, 565M parámetros) con una cabeza ligera específica de idioma y porque el autor documenta de forma explícita y cuantificada su sesgo principal: las autodescripciones benignas que nombran una identidad se marcan como tóxicas. Con licencia Apache 2.0, es reutilizable en producción con las cautelas indicadas.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | XLM‑RoBERTa‑large + bloque de atención con sesgo por idioma + cabeza de clasificación multi‑etiqueta |
-| Parametros totales | No disponible (basado en XLM‑RoBERTa‑large, ~560M, más el bloque adicional) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (según el código de ejemplo) |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | XLM-RoBERTa-large más un bloque de atención condicionado por idioma |
+| Parámetros totales | 565M |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (max_length en tokenizador) |
+| Tipos de cuantización | no disponible (repo en fp32/pytorch; el autor reporta inferencia en fp16) |
 | Idiomas soportados | en, ru, tr, es, fr, it, pt |
-| Licencia | Apache‑2.0 |
-| Formato de pesos | No disponible (repo de 2,3 GB, probablemente safetensors) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (transformers), con código custom (`modeling_toxic_xlmr.py`); no se indica GGUF ni safetensors explícitamente |
+| Pipeline | text-classification (multi-label, 6 salidas) |
+| Modelo base | FacebookAI/xlm-roberta-large |
+| Tamaño del repo | 2,3 GB |
+| Etiquetas de salida | `toxic`, `severe_toxic`, `obscene`, `threat`, `insult`, `identity_hate` |
+| Umbrales | `thresholds.json`, uno por clase (0,47–0,56), ajustados en validación |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XLM‑RoBERTa‑large, un transformer encoder pre‑entrenado multilingüe. Sobre su representación final se añade un bloque de atención extra cuyos scores de atención se modifican con un sesgo aprendido por idioma (`lang_ids`), lo que permite que el modelo adapte su comportamiento según la lengua del comentario. Tras este bloque, una cabeza de clasificación compuesta por seis sigmoides independientes produce las probabilidades para cada etiqueta, ya que las categorías no son exclusivas (un comentario puede ser tóxico y obsceno a la vez).
+El modelo parte de XLM-RoBERTa-large (transformer encoder multilingüe, 565M parámetros) y le añade un bloque de atención condicionado por idioma: cada fila recibe un `lang_ids` entero (0–6) que modula la representación antes de la cabeza de clasificación. La cabeza produce seis logits independientes, cada uno con su sigmoide, de modo que las etiquetas no son mutuamente excluyentes. Si se omite `lang_ids`, todas las filas se puntúan como inglés con un aviso, y la ablación del autor no encontró coste de precisión en ese caso; los identificadores fuera de rango se recortan al rango válido.
 
-No se han publicado detalles sobre el corpus de entrenamiento, el número de tokens o el proceso de ajuste (si hubo RLHF, DPO, etc.). La model card menciona que el dataset es un corpus derivado de Jigsaw multilingüe con siete idiomas, pero no se especifican más datos. La arquitectura personalizada se define en el archivo `modeling_toxic_xlmr.py` del repositorio, y el forward pass requiere tres entradas: `input_ids`, `attention_mask` y `lang_ids` (un entero por secuencia que codifica el idioma).
+El entrenamiento se realizó sobre un corpus derivado de Jigsaw en siete idiomas. La model card no detalla el número de tokens ni la composición exacta del dataset, y no menciona RLHF ni DPO (es un modelo discriminativo, no generativo). El autor reconoce que el uso benigno de términos de identidad está casi ausente en los datos de entrenamiento, lo que explica el sesgo documentado. Los umbrales se ajustaron exclusivamente en validación, y no hay umbrales por idioma. El modelo requiere `trust_remote_code=True` o cargar `load_model(path)` desde el repositorio para evitar la ejecución remota de código.
 
 ## Capacidades
 
-- Clasificación multi‑etiqueta de toxicidad en seis categorías: `toxic`, `severe_toxic`, `obscene`, `threat`, `insult`, `identity_hate`.
-- Soporte multilingüe para siete idiomas: inglés, ruso, turco, español, francés, italiano y portugués.
-- Emisión de probabilidades independientes por etiqueta mediante sigmoides, lo que permite que un comentario active varias categorías simultáneamente.
-- Ajuste de umbrales por etiqueta mediante el archivo `thresholds.json`, lo que permite calibrar la sensibilidad del modelo según el caso de uso.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi‑paso; es exclusivamente un clasificador de texto.
+- Clasificación multi-etiqueta de toxicidad en una sola pasada: seis probabilidades independientes por comentario.
+- Detección de toxicidad general, toxicidad severa, obscenidad, amenaza de violencia, insulto y odio hacia un grupo de identidad.
+- Multilingüe nativo en siete idiomas (en, ru, tr, es, fr, it, pt) con un único modelo.
+- Condicionamiento explícito por idioma mediante `lang_ids`, con degradación controlada a inglés si no se proporciona.
+- Umbrales por clase preajustados y publicados en `thresholds.json`.
+- Inferencia por lotes (ejemplo batcheado incluido en `inference_example.py`).
+- No soporta tool calling, agentes, generación de texto, visión ni audio: es exclusivamente un extractor de características y clasificador.
 
 ## Casos de uso
 
-- Moderación de comentarios en plataformas sociales: el modelo puede analizar comentarios en varios idiomas y marcar automáticamente aquellos que contengan toxicidad, insultos o discurso de odio, permitiendo a los moderadores priorizar la revisión humana.
-- Filtrado de contenido en foros y comunidades en línea: integrado en un pipeline de pre‑publicación, puede bloquear o poner en cuarentena comentarios que superen los umbrales de toxicidad, reduciendo la carga de moderación manual.
-- Análisis de sentimiento tóxico en encuestas o reseñas: permite identificar patrones de abuso o acoso en datos históricos, útil para estudios sociológicos o de mercado.
-- Monitorización de chats en juegos multijugador: al soportar varios idiomas, puede detectar comportamientos tóxicos en tiempo real y activar sanciones automáticas.
-- Cumplimiento de políticas de contenido en plataformas de streaming o redes sociales: ayuda a garantizar que el contenido generado por usuarios cumpla las normas comunitarias, con la ventaja de cubrir múltiples idiomas sin necesidad de modelos separados.
-- Investigación académica sobre toxicidad multilingüe: sirve como herramienta de anotación automática para construir datasets etiquetados en varios idiomas, gracias a su capacidad multi‑etiqueta y a los umbrales ajustables.
+- Triaje de comentarios para revisión humana: el modelo marca cada comentario con seis probabilidades y el equipo de moderación prioriza la cola según los umbrales ajustados, sin borrar ni sancionar automáticamente.
+- Ranking de una cola de revisión pendiente: ordenar miles de comentarios por probabilidad de `threat` o `identity_hate` permite que los moderadores atiendan primero los casos de mayor riesgo.
+- Moderación multilingüe en foros y comunidades: un único modelo cubre siete idiomas, lo que evita mantener siete clasificadores monolingües y simplifica el despliegue.
+- Investigación y línea base: sirve como baseline reproducible para experimentos de detección de toxicidad multilingüe, con métricas y umbrales publicados.
+- Filtrado previo en pipelines de datos: descartar o etiquetar comentarios tóxicos antes de alimentar un corpus de entrenamiento o un sistema de análisis de opinión.
+- Señal auxiliar en plataformas de comentarios: exponer las probabilidades como indicador para el usuario o para sistemas de reputación, siempre con revisión humana detrás.
+- Evaluación comparativa de proveedores de moderación: sus cifras de AUC y latencia permiten contrastar alternativas en el mismo conjunto de prueba.
 
 ## Benchmarks y rendimiento
 
-Según los resultados declarados por el autor en la model card, el modelo fue evaluado en un corpus de toxicidad multilingüe derivado de Jigsaw (7 idiomas, split de test). Los resultados son los siguientes:
+Resultados declarados por el autor (no verificados), sobre el split de test retenido de 35.658 filas, con umbrales ajustados solo en validación:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Macro AUC‑ROC | 0,9852 |
+| Macro AUC-ROC | 0,9852 |
 | Macro F1 (umbrales ajustados) | 0,8814 |
 | Macro F1 (umbral 0,5) | 0,8821 |
+| Exact match | 0,8772 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+Comparativa del autor contra modelos públicos, mismas filas de test:
+
+| Modelo | Tamaño | AUC `toxic` | Comentarios/s | Latencia |
+|---|---|---|---|---|
+| Mill | 565M | 0,9921 | 871 | 11,8 ms |
+| Detoxify multilingual | 278M | 0,9692 | 2.424 | 6,2 ms |
+| textdetox XLM-R large | 560M | 0,9327 | 896 | 11,0 ms |
+| citizenlab mDistilBERT | 135M | 0,8513 | 3.700 | 2,9 ms |
+| toxic-bert (solo inglés) | 110M | 0,9797 | 1.362 | 5,5 ms |
+
+Rendimiento por clase (umbrales ajustados), según el autor:
+
+| Clase | AUC | Umbral | Precisión | Recall | F1 |
+|---|---|---|---|---|---|
+| `toxic` | 0,9921 | 0,4724 | 0,9534 | 0,9750 | 0,964 |
+
+El autor advierte de que el 89 % de las filas de test en inglés están en datos Jigsaw sobre los que se entrenaron los modelos Detoxify, y que al eliminarlas se mantienen las diferencias de AUC; también señala que Mill se entrenó sobre la distribución de este conjunto de test y las líneas base no. Las mediciones de velocidad se hicieron en una Quadro RTX 6000 en fp16, con latencia mediana de lote 1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al estar basado en XLM‑RoBERTa‑large (~560M parámetros), la inferencia en FP16 requiere aproximadamente 1,5‑2 GB de VRAM, más el bloque adicional y los estados intermedios. En FP32, la demanda puede superar los 3 GB. No se dispone de datos exactos del modelo final.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (por ejemplo, NVIDIA GTX 1650, RTX 3050) puede ejecutar el modelo en FP16. Para lotes grandes o despliegue concurrente, se recomienda una GPU con 8 GB o más (RTX 3070, A10, etc.).
-- En consumer GPU: sí, cabe en GPUs de gama media con 4‑6 GB de VRAM si se usa FP16 y se limita el tamaño de lote.
-- Opciones de despliegue: al ser una arquitectura personalizada, no es compatible directamente con vLLM, llama.cpp u Ollama. Se puede servir mediante Hugging Face Inference Endpoints o un contenedor propio con Transformers y `trust_remote_code=True`. También es posible exportar a ONNX para optimizar la inferencia, aunque no se documenta en el repositorio.
-- Latencia y throughput: no se han publicado mediciones. Como referencia, un transformer de ~560M parámetros en una GPU moderna procesa decenas de secuencias por segundo, pero depende del hardware y del tamaño de lote.
+- VRAM estimada: en fp16, en torno a 1,1–1,3 GB solo para pesos; con activaciones y lote pequeño, entre 2 y 4 GB. En fp32, unos 2,3 GB de pesos.
+- GPU recomendadas: cualquier GPU con 8 GB o más (RTX 3060, RTX 4060, RTX 4090); para alto throughput, A100 o H100.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores con fp16.
+- Opciones de despliegue: transformers con `trust_remote_code=True` o `load_model(path)`; el código custom complica el uso directo en vLLM, TGI o llama.cpp, que no están documentados para este modelo.
+- Latencia y throughput declarados: 11,8 ms mediana por comentario y 871 comentarios/s en Quadro RTX 6000, fp16, lote 1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Etiquetas | Licencia | Contexto |
+| Modelo | Parámetros | Idiomas | AUC `toxic` | Licencia | Notas |
 |---|---|---|---|---|---|
-| `toxic-comment-multilingual-xlmr` (este) | XLM‑RoBERTa‑large + atención con sesgo por idioma | 7 (en, ru, tr, es, fr, it, pt) | 6 (multi‑etiqueta) | Apache‑2.0 | 512 tokens |
-| `Deeptanshuu/Multilingual_Toxic_Comment_Classifier` | XLM‑RoBERTa (probablemente base) | 6 (según tags) | No especificado | No especificada | No disponible |
-| `Gowry11/multilingual-toxic-comment-classification` (proyecto) | XLM‑RoBERTa fine‑tuned | Multilingüe (no especificado) | Binaria (tóxico/no tóxico) | No especificada | No disponible |
-
-La comparativa se basa en la información pública de los repositorios; no se dispone de benchmarks comparativos entre ellos.
+| Mill Screen | 565M | 7 | 0,9921 | Apache 2.0 | Multi-etiqueta, código custom |
+| Detoxify multilingual | 278M | varios | 0,9692 | no disponible en la información | Más rápido (2.424 comentarios/s) |
+| textdetox XLM-R large | 560M | varios | 0,9327 | no disponible en la información | Mismo backbone |
+| citizenlab mDistilBERT | 135M | varios | 0,8513 | no disponible en la información | Mucho más rápido, menos preciso |
+| toxic-bert | 110M | solo inglés | 0,9797 | no disponible en la información | Solo inglés |
 
 ## Limitaciones y advertencias
 
-- La model card advierte explícitamente sobre limitaciones conocidas y usos fuera de alcance, pero el contenido de esas secciones no se ha incluido en la información disponible. Se recomienda leerlas antes de desplegar el modelo.
-- El modelo es exclusivamente un clasificador; no genera texto ni realiza razonamiento complejo.
-- La arquitectura personalizada requiere ejecutar código remoto (`trust_remote_code=True`), lo que introduce riesgos de seguridad si el repositorio se ve comprometido. Se recomienda auditar el código antes de usarlo en producción.
-- El rendimiento en idiomas no incluidos en el entrenamiento (p. ej., alemán, chino) no está garantizado y probablemente sea deficiente.
-- Los umbrales por defecto en `thresholds.json` pueden no ser óptimos para todos los casos de uso; es necesario calibrarlos con datos propios.
-- No se han publicado detalles sobre sesgos demográficos o culturales del modelo, aunque los modelos de toxicidad suelen presentar sesgos hacia ciertos dialectos o jergas.
-- El riesgo de alucinación no aplica al ser un clasificador, pero sí existe la posibilidad de falsos positivos o negativos en la detección de toxicidad, especialmente en contextos de ironía o sarcasmo.
+- Sesgo documentado: las autodescripciones benignas y breves que nombran una identidad se marcan como tóxicas. Probabilidades observadas: orientación sexual 0,891 y 0,668; raza 0,612; identidad LGBTQ 0,531; discapacidad 0,485, frente a controles de género de 0,067 y 0,038. El umbral de `toxic` es 0,472.
+- En filas reales retenidas sin etiqueta positiva, las filas con términos de identidad se marcan 2,84 veces más (IC 95 % [1,96, 3,82]). Un párrafo de relleno neutro delante reduce la sonda principal a 0,042.
+- El autor indica explícitamente que no debe usarse sobre contenido de usuarios sin mitigación o revisión humana.
+- Las puntuaciones son rangos, no probabilidades calibradas.
+- El abuso entrecomillado y el discurso de contranarrativa puntúan como abuso; los insultos reapropiados y el habla intragrupo no están medidos.
+- No usar para borrar, banear o penalizar sin comprobación humana, ni para evaluación de amenazas o escalado de seguridad.
+- No usar en idiomas fuera de los siete, documentos largos (límite de 512 tokens), spam, desinformación o autolesiones.
+- Licencia Apache 2.0 permite uso comercial, pero el sesgo de identidad exige mitigación y auditoría antes de producción.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; alternativa: descargar y usar `load_model(path)`.
+- Modelo con pocas descargas (29) y sin likes: validación externa limitada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Deeptanshuu/toxic-comment-multilingual-xlmr
-- Proyecto relacionado (clasificador multilingüe anterior): https://huggingface.co/Deeptanshuu/Multilingual_Toxic_Comment_Classifier
-- Página del proyecto del autor: https://www.deeptanshu.tech/projects/toxic-comment-classification
-- Repositorio GitHub del proyecto: https://github.com/Deeptanshuu/Toxic-Comment-Classification-using-Deep-Learning
-- Proyecto similar de otro autor: https://github.com/Gowry11/multilingual-toxic-comment-classification
+- Hugging Face: https://huggingface.co/Deeptanshuu/toxic-comment-multilingual-xlmr
+- Repositorio del proyecto: https://github.com/Deeptanshuu/mill-screen
+- Análisis de sesgo de identidad: https://github.com/Deeptanshuu/mill-screen/blob/main/experiments/identity_bias.md
+- Detalles de líneas base: https://github.com/Deeptanshuu/mill-screen/blob/main/experiments/baselines.md
+- Referencia conceptual (TypeSafe Jev, no afiliado): https://typesafe.ai/blog/introducing-system-one-models-and-jev
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large

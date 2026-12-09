@@ -2,100 +2,104 @@
 
 ## Resumen
 
-YOLO11n-ONNXRuntime-QNN es un port del detector de objetos Ultralytics YOLO11n (variante "nano") optimizado para ejecutarse en la NPU Hexagon del SoC Snapdragon 8 Elite (SM8750) mediante el execution provider QNN de ONNX Runtime. El trabajo de portabilidad y verificacion lo ha realizado nnopt (job NN-8BDC41), mientras que el modelo original pertenece a Ultralytics. El resultado se ha validado en un Samsung Galaxy S25 Ultra con Android 15.
+YOLO11n-ONNXRuntime-QNN es un paquete de despliegue del modelo de detección de objetos Ultralytics YOLO11n (variante nano) portado y optimizado para ejecutarse en la NPU Hexagon del SoC Snapdragon 8 Elite. No es un modelo nuevo: los pesos son los de YOLO11n v8.3.0 de Ultralytics, exportados a ONNX en fp16 por el autor (nnopt-dev), y lo que aporta el repositorio es el binario y el código fuente en C de un runner para el backend QNN de ONNX Runtime, además de los scripts de despliegue en Android.
 
-El modelo resuelve deteccion de objetos en imagen en tiempo real sobre hardware movil, delegando la inferencia a la NPU (Hexagon HTP v79) y dejando en CPU el preprocesado (decodificacion JPEG, letterbox) y el postprocesado (NMS). El formato entregado es un ONNX en FP16 exportado desde `yolo11n.pt` v8.3.0, con el contexto HTP compilado en el propio telefono durante el despliegue.
+El problema que resuelve es la integración práctica de un detector en la NPU de un móvil: exportación del grafo, compilación del contexto HTP en el propio dispositivo, y ejecución con decodificación de JPEG, letterbox y NMS en CPU mientras la inferencia se delega a la NPU. El autor reporta métricas verificadas sobre un Samsung Galaxy S25 Ultra (Android 15): 450 imágenes por segundo, 2,2 ms de latencia por imagen, 117 ms de carga y 43 MB de memoria pico, con una coincidencia de mAP@0.5 del 99,3 % frente a la referencia.
 
-Es relevante porque demuestra un flujo completo de portabilidad y verificacion de un modelo de vision a NPU movil con metricas reproducibles: 99,3% de mAP@0.5 respecto a la referencia, 450 imagenes/s de throughput, 2,2 ms de latencia y 43 MB de memoria pico. La licencia es AGPL-3.0, heredada de Ultralytics YOLO11.
+Es relevante para quien necesite inferencia de detección de objetos en tiempo real en hardware móvil de gama alta, con una ruta de despliegue reproducible (adb, scripts, NDK) y una verificación numérica contra el código de referencia. El modelo base YOLO11n es una red convolucional de detección de una etapa, muy ligera (el ONNX fp16 ocupa 10,8 MB), pensada para dispositivos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de deteccion de objetos (Ultralytics YOLO11n, variante nano) |
-| Parametros totales | no disponible |
+| Arquitectura | CNN de detección de una etapa (Ultralytics YOLO11n), exportada a ONNX |
+| Parametros totales | no disponible (el ONNX fp16 pesa 10,8 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada de imagen) |
-| Tipos de cuantizacion | FP16 (export ONNX); contexto HTP compilado en el dispositivo |
-| Idiomas soportados | no aplica (deteccion de objetos, sin salida de texto) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
+| Tipos de cuantizacion | fp16 (único formato incluido); el runner compila el contexto HTP en el dispositivo |
+| Idiomas soportados | no disponible (modelo de visión, sin componente de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX (`model/yolo11n.onnx`, FP16); contexto HTP compilado on-device |
+| Formato de pesos | ONNX (fp16); contexto HTP compilado en el teléfono |
+| Entrada | imagen (JPEG/decodificada) |
+| Salida | detecciones de objetos (cajas + clases) |
+| Dispositivo objetivo | Samsung Galaxy S25 Ultra, Snapdragon 8 Elite (SM8750), Hexagon HTP v79 |
+| Runtime | ONNX Runtime 1.29.0 (QNN execution provider), qnn-runtime 2.42.0 |
+| Precisión | FP16 |
+| Tamaño del repo | 0,0 GB (según Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de YOLO11n, la variante nano de la familia YOLO11 de Ultralytics, una red convolucional de una sola etapa para deteccion de objetos. El repositorio no incluye detalles del entrenamiento original (dataset, numero de tokens o imagenes, tecnicas de aumento de datos); esa informacion corresponde a la model card de Ultralytics/YOLO11 y no se reproduce aqui. El trabajo de nnopt consiste en la exportacion a ONNX en FP16 y la compilacion del contexto para el Hexagon HTP v79 mediante ONNX Runtime 1.29.0 con el execution provider QNN (qnn-runtime 2.42.0).
+El modelo base es YOLO11n de Ultralytics, una red convolucional de detección de objetos de una sola etapa, la variante más pequeña de la familia YOLO11. El repositorio no aporta información sobre el entrenamiento del modelo base (número de tokens o imágenes, composición del dataset, uso de RLHF/DPO); esa información corresponde a Ultralytics y no está recogida aquí. Lo que sí documenta el autor es el proceso de exportación: los pesos `yolo11n.pt` v8.3.0 se exportaron a ONNX en fp16 (10,8 MB) y el contexto HTP se compila en el propio teléfono mediante `deploy.sh`.
 
-La innovacion tecnica del port es la particion del pipeline: la NPU ejecuta la red convolucional, mientras que la CPU asume la decodificacion de imagen, el letterbox y el NMS. El contexto HTP se compila en el propio telefono durante `deploy.sh`, lo que permite adaptar el grafo al hardware concreto sin distribuir binarios precompilados. El repositorio incluye el codigo fuente completo del port y el kit de verificacion que compara la salida contra el codigo de referencia del modelo con entradas ocultas.
+La innovación técnica del paquete no está en la red sino en el pipeline de despliegue: el runner en C usa el QNN execution provider de ONNX Runtime para ejecutar la inferencia en la NPU Hexagon, mientras que la decodificación de JPEG, el letterbox y el NMS se ejecutan en CPU. El repositorio incluye el código fuente del runner, un binario precompilado y scripts (`fetch.sh`, `deploy.sh`, `build.sh`) que descargan ONNX Runtime 1.29.0 y QNN 2.42.0 desde Maven Central y despliegan el paquete por adb. El paquete soporta contextos HTP v73/v75/v79/v81, aunque la verificación se hizo en v79.
 
 ## Capacidades
 
-- Deteccion de objetos en imagen (salida de cajas y clases) sobre NPU movil.
-- Inferencia en FP16 en el Hexagon HTP v79 del Snapdragon 8 Elite.
-- Preprocesado en CPU: decodificacion JPEG y letterbox.
-- Postprocesado en CPU: supresion de no maximos (NMS).
-- Ejecucion por lotes mediante `--repeat` en el runner incluido.
-- Salida de metricas en JSON (`--metrics`) y de detecciones en JSON (`--out`).
-- No soporta tool calling, agentes, texto ni capacidades multilingues: es un modelo puramente visual.
+- Detección de objetos en imágenes: devuelve cajas delimitadoras y clases, con salida en JSON.
+- Inferencia en NPU (Hexagon HTP) con el backend QNN de ONNX Runtime.
+- Ejecución por lotes con repetición (`--repeat`) y volcado de métricas (`--metrics`).
+- Preprocesado y postprocesado en CPU: decodificación de JPEG, letterbox y NMS.
+- Despliegue en Android vía adb, con compilación del contexto HTP en el dispositivo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un detector de visión puro.
+- No hay modo thinking, visión generativa ni audio.
 
 ## Casos de uso
 
-- Deteccion de objetos en tiempo real en aplicaciones Android: el modelo se ejecuta en la NPU del Snapdragon 8 Elite con 2,2 ms de latencia, adecuado para procesar el flujo de camara sin cargar la CPU.
-- Procesamiento por lotes de imagenes en el dispositivo: con 450 imagenes/s de throughput, sirve para indexar o clasificar galerias fotograficas localmente sin subir datos a la nube.
-- Vision para agentes moviles: integrado en un pipeline de agente que necesite localizar objetos en capturas de pantalla o fotos antes de actuar, aprovechando la NPU para no competir con el resto del sistema.
-- Control de calidad en inspeccion visual movil: desplegado en un telefono Snapdragon con soporte HTP v73/v75/v79/v81, permite contar o localizar piezas en una linea de produccion mediante captura y deteccion on-device.
-- Aplicaciones de realidad aumentada: la latencia de 2,2 ms y el consumo contenido (43 MB pico) permiten anclar objetos virtuales sobre elementos detectados en el mundo real.
-- Automatizacion de pruebas en dispositivos: el runner con `--repeat` y salida de metricas JSON facilita benchmarks reproducibles de la NPU en pipelines de CI para hardware movil.
-- Prototipado de modelos de vision en NPU: el flujo `fetch.sh`/`deploy.sh`/`run.sh` sirve como plantilla para portar otros modelos Ultralytics al Hexagon HTP.
+- Detección en tiempo real en apps Android: el modelo se ejecuta en la NPU del Snapdragon 8 Elite a 2,2 ms por imagen y 450 imágenes/s, adecuado para procesar el flujo de cámara sin cargar la CPU.
+- Inspección visual en el borde: con 43 MB de memoria pico, cabe en un proceso ligero del teléfono para tareas de conteo o localización de objetos en campo.
+- Automatización de pruebas de visión: el runner con `--repeat` y `--metrics` permite medir latencia y throughput de forma reproducible en CI sobre un dispositivo físico.
+- Prototipado de productos de detección en móvil: el paquete incluye binario y scripts, de modo que un equipo puede validar la viabilidad de YOLO11n en su hardware antes de integrarlo en su propia app.
+- Procesamiento por lotes de imágenes en el dispositivo: la salida JSON (`--out`) facilita encadenar detecciones con otros pipelines locales.
+- Benchmarking de NPU para selección de hardware: los scripts permiten comparar el rendimiento entre contextos HTP v73/v75/v79/v81 en distintos Snapdragon.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados por nnopt en Samsung Galaxy S25 Ultra (Snapdragon 8 Elite, Hexagon HTP v79, ONNX Runtime 1.29.0 QNN, FP16):
+Resultados verificados por el autor sobre Samsung Galaxy S25 Ultra (Snapdragon 8 Elite, Hexagon HTP v79):
 
 | Metrica | Valor |
 |---|---|
-| mAP@0.5 frente a referencia | 99,3% (umbral exigido: al menos 95,0%) |
-| Throughput | 450 imagenes/s |
+| mAP@0.5 vs referencia | 99,3 % (umbral mínimo 95,0 %, precisión original) |
+| Throughput | 450 imágenes/s |
 | Latencia | 2,2 ms |
 | Tiempo de carga | 117 ms |
 | Memoria pico | 43 MB |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (COCO mAP, etc.) ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks estándar (COCO mAP, etc.) del modelo base en la información disponible; los datos anteriores son de la verificación de nnopt contra el código de referencia del modelo, no del dataset de evaluación original.
 
 ## Requisitos de hardware
 
-- Dispositivo con SoC Snapdragon y NPU Hexagon HTP. El repositorio empaqueta contextos para v73, v75, v79 y v81; la verificacion se hizo en v79 (Galaxy S25 Ultra).
-- Memoria pico de 43 MB durante la inferencia, muy por debajo de los limites de un telefono actual.
-- No requiere GPU de escritorio ni cabe plantearlo en GPU consumer: esta disenado para la NPU movil.
-- Despliegue mediante adb, curl y unzip; la reconstruccion (`build.sh`) requiere el Android NDK r27.
-- Runtime: ONNX Runtime 1.29.0 con execution provider QNN y qnn-runtime 2.42.0, descargados desde Maven Central por `fetch.sh`.
-- Latencia de 2,2 ms y throughput de 450 imagenes/s medidos en el dispositivo de referencia.
+- Dispositivo objetivo: teléfono Snapdragon con Hexagon HTP; contextos v73/v75/v79/v81 empaquetados, probado en v79 (Galaxy S25 Ultra, Android 15).
+- Memoria pico en dispositivo: 43 MB según la verificación del autor.
+- Almacenamiento: pesos ONNX fp16 de 10,8 MB más el runner, ONNX Runtime y QNN.
+- Herramientas de desarrollo: adb, curl, unzip; para recompilar, Android NDK r27.
+- No está pensado para GPU de escritorio (A100, H100, RTX 4090); el despliegue es exclusivamente en NPU móvil vía ONNX Runtime QNN.
+- Opciones de despliegue: scripts `fetch.sh`/`deploy.sh` del repositorio; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este modelo).
+- Latencia y throughput: 2,2 ms y 450 imágenes/s en el dispositivo de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLO11n-ONNXRuntime-QNN (este) | no disponible | no aplica | 99,3% mAP@0.5 vs referencia, 2,2 ms, 450 img/s (S25 Ultra) | AGPL-3.0 | Hugging Face, verificado on-device |
-| Ultralytics YOLO11n (original) | no disponible | no aplica | referencia de comparacion; sin datos de latencia publicados aqui | AGPL-3.0 / Enterprise | Hugging Face (Ultralytics/YOLO11) |
-| Otros ports YOLO11 a NPU movil | no disponible | no aplica | no disponible | variable | no disponible |
+| YOLO11n-ONNXRuntime-QNN | no disponible (ONNX fp16 10,8 MB) | imagen | 450 img/s, 2,2 ms en S25 Ultra | AGPL-3.0 | Hugging Face, repo nnopt-dev |
+| Ultralytics YOLO11n (base) | no disponible | imagen | no disponible en esta ficha | AGPL-3.0 | Hugging Face, Ultralytics |
+| Otros portes de YOLO11n a NPU móvil | no disponible | imagen | no disponible | según autor | no disponible |
 
-No se dispone de datos de benchmarks comparables de otras alternativas en la informacion proporcionada.
+No se dispone de datos de benchmarks comparables de otras alternativas en la información proporcionada; la comparación con el modelo base se limita a que este repositorio añade el runner y la verificación en dispositivo.
 
 ## Limitaciones y advertencias
 
-- Modelo de vision: no genera texto, no razona ni soporta tool calling; cualquier caso de uso debe integrarlo en un pipeline externo.
-- La verificacion se limita a un dispositivo concreto (Galaxy S25 Ultra, HTP v79); en otros Snapdragon con v73/v75/v81 el rendimiento puede diferir.
-- El contexto HTP se compila en el telefono, por lo que el primer despliegue requiere pasos manuales via adb y el NDK para reconstruir.
-- La licencia AGPL-3.0 impone obligaciones de distribucion del codigo fuente; para usos que no puedan cumplirla, Ultralytics ofrece una licencia Enterprise.
-- El runtime QNN y ONNX Runtime se descargan de Maven Central bajo sus propias licencias, no incluidas en el repositorio.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y negativos propios de un detector nano, con menor precision que variantes mayores de YOLO11.
-- El modelo base mantiene los sesgos de su dataset de entrenamiento original, no detallado en esta ficha.
-- No se han publicado datos de consumo energetico ni de deriva termica en uso prolongado.
+- Es un modelo de detección de objetos: no genera texto, no razona y no soporta conversación ni tool calling.
+- La verificación se hizo en un único dispositivo (Galaxy S25 Ultra, HTP v79); el rendimiento en otros Snapdragon puede diferir.
+- Solo se incluye precisión fp16; no hay variantes cuantizadas a int8 en el repositorio.
+- La licencia AGPL-3.0 es copyleft fuerte: el uso comercial que no pueda cumplirla requiere la licencia Enterprise de Ultralytics.
+- El runtime QNN de Qualcomm no se incluye en el repositorio; `fetch.sh` lo descarga desde Maven Central bajo sus propias licencias.
+- El modelo base pertenece a Ultralytics; los pesos no son obra del autor del porte.
+- Riesgo de falsos positivos/negativos inherente al detector nano; no se documentan sesgos específicos en la información disponible.
+- No hay datos sobre idiomas ni sobre alucinación (no aplica a un detector).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nnopt-dev/YOLO11n-ONNXRuntime-QNN
-- Carpeta del port: https://huggingface.co/nnopt-dev/YOLO11n-ONNXRuntime-QNN/tree/main/sm8750-npu-fp16
-- Modelo base Ultralytics YOLO11: https://huggingface.co/Ultralytics/YOLO11
+- Hugging Face: https://huggingface.co/nnopt-dev/YOLO11n-ONNXRuntime-QNN
+- Carpeta del porte: https://huggingface.co/nnopt-dev/YOLO11n-ONNXRuntime-QNN/tree/main/sm8750-npu-fp16
+- Modelo base: https://huggingface.co/Ultralytics/YOLO11
 - nnopt: https://nnopt.dev
-- Informe de verificacion: `report.html` dentro de la carpeta del port
-- Instrucciones de reproduccion: `REPRO.md` y `README.md` dentro de la carpeta del port

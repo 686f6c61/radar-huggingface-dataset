@@ -47,26 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AASTMT Online Registration",
-      "url": "https://alexreg.aast.edu/aastreg/",
-      "snippet": "To register your desired courses, enter your on Numberrsonal Identification Number (PIN)"
-    },
-    {
-      "title": "AASTMT Online Registration",
-      "url": "https://alexreg.aast.edu/aastreg/frm_AnotherStudent.aspx",
-      "snippet": "To register for another student , enter Registration Number for new student"
-    },
-    {
-      "title": "Arab Academy for Science, Technology and Maritime Transport",
-      "url": "https://alexreg.aast.edu/regreports/",
-      "snippet": "Access online registration and academic resources for Arab Academy for Science, Technology and Maritime Transport."
-    },
-    {
-      "title": "نظام الطباعة - alexreg.aast.edu",
-      "url": "https://alexreg.aast.edu/print2/default.aspx?m=3EAD91BF0CCB4A9300F371C204031EFEADF7ECD5CA38F30683B2EB6F660A621592E06EBEE9AFF1D30B9F320743F35E2074F89FD673E06CE91FC181A71D96D357DEAFB05EF3B361DF7B75926C2C056158630D795BB3451CE922D0A4BE035B7D8C",
-      "snippet": "نظام الطباعة Downloading..."
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "VoidOSS",
   "url": "https://huggingface.co/VoidOSS/After-Cosmic",
   "created_at": "2026-12-07T21:54:57.000Z",
-  "updated_at": "2026-12-07T22:03:23.000Z",
+  "updated_at": "2026-12-08T16:28:52.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "pytorch",
     "8gb-gpu",
     "cosmic",
-    "btt",
+    "universe-lm",
     "btt-adam",
     "license:mit",
     "region:us"

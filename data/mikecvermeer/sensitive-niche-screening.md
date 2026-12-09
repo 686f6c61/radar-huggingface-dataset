@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Sensitive-niche screening es un conjunto de pesos de investigación publicado por MikeCVermeer para la clasificación de contenido promocional u operativo en nueve nichos sensibles. No es un modelo de texto a puntuación al uso: se trata de una liberación a nivel de características (*feature-level release*) que combina coeficientes numéricos y direcciones prototipo sintéticas en un fichero NPZ, y que requiere que el usuario aporte sus propias representaciones vectoriales de página (1.024 dimensiones, generadas con OpenAI `text-embedding-3-small`) junto con evidencia léxica y de enlaces proyectada de forma independiente. El repositorio ocupa 0,0 GB y no incluye pesos en formato tradicional como safetensors o GGUF.
+Sensitive-niche screening es un conjunto de pesos de investigación publicado por MikeCVermeer para la clasificación de contenido promocional u operativo en nueve nichos sensibles. No es un modelo de texto a puntuación al uso: la release es de nivel de características (feature-level), es decir, contiene coeficientes numéricos y direcciones prototipo sintéticas que deben combinarse con vectores de página de 1.024 dimensiones generados por OpenAI `text-embedding-3-small` y con evidencia léxica y de enlaces proyectada de forma separada. El autor lo presenta explícitamente como material de estudio, no como un sistema listo para producción.
 
-El modelo aborda el cribado exploratorio de contenido en nichos sensibles con revisión humana obligatoria, en nueve idiomas (inglés, neerlandés, alemán, español, portugués, sueco, francés, italiano y polaco). Su relevancia es metodológica: documenta con detalle un pipeline de evaluación con intervalos bootstrap a nivel de sitio y calibración, y publica métricas de referencia honestas sobre sus limitaciones, algo poco habitual en releases de moderación de contenido.
+El modelo se distribuye con licencia MIT, soporta nueve idiomas (inglés, neerlandés, alemán, español, portugués, sueco, francés, italiano y polaco) y está etiquetado como `text-classification`, `content-moderation`, `embeddings` y `research`. El repositorio ocupa 0,0 GB y acumula 29 descargas y 1 me gusta en el momento de la consulta. La fecha de creación y actualización es de noviembre de 2026.
 
-La arquitectura subyacente no es un transformer entrenado de extremo a extremo, sino un clasificador sobre características precalculadas. Los datos de entrenamiento, ejemplos, etiquetas e identificadores no se liberan; solo se publican coeficientes numéricos, umbrales y calibración. Está licenciado bajo MIT y etiquetado como `text-classification` con métrica F1, aunque el autor insiste en que no es un sistema listo para producción.
+Su relevancia actual radica en que aborda un problema poco cubierto: la detección de contenido promocional patrocinado y operadores en nichos sensibles, con evaluación sobre una cohorte de 615 sitios y métricas publicadas con intervalos de confianza bootstrap. El autor advierte que la clave de respuestas fue calificada por IA y requiere revisión humana, y que faltan datos de entrenamiento, ejemplos, etiquetas, identificadores y listas de destino, por lo que la reproducibilidad es limitada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Clasificador sobre características precalculadas (vectores de embedding de página + evidencia léxica y de enlaces proyectada); no es un transformer de extremo a extremo |
-| Parametros totales | no disponible (fichero NPZ con coeficientes numéricos y direcciones prototipo sintéticas; no se publica recuento de parámetros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no procesa texto directamente; depende de los vectores de página de 1.024 dimensiones aportados por el usuario) |
-| Tipos de cuantizacion | no disponible (no se distribuyen pesos en formatos cuantizables; el NPZ contiene coeficientes) |
+| Arquitectura | No disponible (release de nivel de características: coeficientes numéricos y direcciones prototipo; requiere embeddings externos) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (los pesos son coeficientes numéricos en NPZ; no se documentan cuantizaciones) |
 | Idiomas soportados | en, nl, de, es, pt, sv, fr, it, pl |
 | Licencia | MIT |
-| Formato de pesos | NPZ (coeficientes numéricos y prototipos sintéticos); no hay safetensors ni GGUF |
+| Formato de pesos | NPZ (coeficientes numéricos y prototipos sintéticos); configuración con umbrales y calibración |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es una red neuronal monolítica sino un clasificador de nivel de característica. La entrada combina dos flujos: por un lado, vectores de página de 1.024 dimensiones generados con el modelo propietario de OpenAI `text-embedding-3-small`; por otro, evidencia léxica y de enlaces proyectada de forma separada. El entrenamiento a nivel de sitio utilizó evidencia agrupada (*pooled evidence*), y el NPZ publicado contiene únicamente coeficientes numéricos y direcciones prototipo sintéticas, junto con configuración de umbrales y calibración.
+La release no es un transformer ni un modelo de lenguaje: es un conjunto de cabezas lineales (operator heads) y coeficientes numéricos que operan sobre características precalculadas. Concretamente, la página numérica A7 y las cabezas agrupadas de operador de la segunda ronda requieren vectores de página de 1.024 dimensiones de OpenAI `text-embedding-3-small` y, por separado, evidencia léxica y de enlaces proyectada. El NPZ contiene únicamente coeficientes numéricos y direcciones prototipo sintéticas; la configuración incluye umbrales y calibración.
 
-Los datos de entrenamiento provinieron de un crawl multilingüe con etiquetas generadas por LLM y algunos casos límite sintéticos. El autor no libera texto crudo, ejemplos, etiquetas, identificadores, listas de destinos ni vectores. Las listas originales de señales (*cues*) y enlaces tampoco se incluyen: se derivaron del crawl y parte provenía de una fuente GPL, lo que condiciona la redistribución. No se documenta uso de RLHF ni DPO; las etiquetas de referencia fueron calificadas por IA, no validadas por humanos, y requieren comprobaciones manuales por muestreo.
+El entrenamiento se realizó sobre un crawl multilingüe con vectores de página, evidencia léxica y de enlaces, y etiquetas generadas por LLM, más algunos casos límite sintéticos. El entrenamiento a nivel de sitio utilizó evidencia agrupada (pooled evidence). No se publican el texto bruto, los ejemplos, las etiquetas, los identificadores, las listas de destino ni los vectores. Las listas originales de señales léxicas y de enlaces tampoco se incluyen: se derivaron del crawl y parte provenía de una fuente GPL. El autor documenta en `docs/BRING_YOUR_OWN.md` los inputs y el reentrenamiento.
 
 ## Capacidades
 
-- Clasificación de contenido promocional u operativo en nueve nichos sensibles, a partir de características de página aportadas por el usuario.
-- Cribado exploratorio multilingüe en nueve idiomas (en, nl, de, es, pt, sv, fr, it, pl).
-- Producción de puntuaciones de alarma a nivel de sitio mediante cabezas de operador agrupadas (*pooled operator heads*).
-- Integración con evidencia léxica y de enlaces, además de los vectores de embedding de página.
-- Configuración de umbrales y calibración ajustable por el usuario.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio: es un clasificador de características, no un modelo generativo.
-- No procesa texto directamente: requiere un pipeline externo que genere los embeddings y proyecte la evidencia.
+- Clasificación de contenido promocional u operativo en nueve nichos sensibles, a nivel de página y de sitio.
+- Detección de señales de alarma a nivel de sitio (site alarm) mediante evidencia de página calificada.
+- Cabeza separada de operador de sitio (site operator head), entrenada sobre evidencia agrupada.
+- Integración con embeddings externos de OpenAI `text-embedding-3-small` (1.024 dimensiones).
+- Uso de evidencia léxica y de enlaces proyectada de forma independiente a los embeddings.
+- Capacidades multilingües en nueve idiomas europeos.
+- Pensada para cribado exploratorio con revisión humana, no para penalizaciones automáticas.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador de características, no un modelo generativo.
 
 ## Casos de uso
 
-- Cribado exploratorio de contenido en nichos sensibles con revisión humana: el sistema genera puntuaciones de alarma por sitio que un analista revisa manualmente, aprovechando la calibración y los umbrales publicados para priorizar colas de revisión.
-- Investigación académica sobre moderación de contenido multilingüe: sirve como referencia metodológica para replicar pipelines de evaluación con intervalos bootstrap a nivel de sitio y para estudiar el sesgo entre idiomas.
-- Auditoría de directorios y listados de enlaces: al incorporar evidencia de enlaces proyectada, puede señalar sitios con patrones de enlazado sospechosos dentro de un crawl, siempre que el usuario aporte sus propias listas de enlaces.
-- Estudio de calibración y umbrales: el NPZ incluye configuración de calibración que permite experimentar con distintos puntos de corte y medir el impacto en F1 frente a datos propios revisados.
-- Evaluación comparativa de embeddings: al depender de vectores `text-embedding-3-small` de 1.024 dimensiones, permite estudiar cómo varía el rendimiento al sustituir la preparación de embeddings, tal como advierte el autor.
-- Formación y docencia en evaluación de modelos: el repositorio documenta límites, intervalos de confianza y brechas de datos, lo que lo convierte en un caso práctico para enseñar evaluación rigurosa con incertidumbre.
-- Detección de casos límite sintéticos: los prototipos sintéticos incluidos permiten probar la sensibilidad del clasificador ante casos artificiales antes de desplegar cualquier cribado real.
+- Cribado exploratorio de sitios con posible contenido promocional patrocinado: el modelo puntúa páginas y agrega evidencia a nivel de sitio para que un equipo de confianza y seguridad priorice qué revisar manualmente, usando los umbrales calibrados de la configuración.
+- Investigación académica sobre moderación de contenido en nichos sensibles: permite reproducir el pipeline de características (embeddings más evidencia léxica y de enlaces) y comparar con la referencia LLM publicada, siempre que se aporten datos propios.
+- Auditoría de redes de sitios en nueve idiomas europeos: la cobertura de en, nl, de, es, pt, sv, fr, it y pl permite aplicar el mismo cribado a mercados distintos, con la advertencia de que el rendimiento varía por idioma y nicho.
+- Reentrenamiento con datos propios: el documento `docs/BRING_YOUR_OWN.md` describe los inputs y el proceso para adaptar los coeficientes a un corpus y una taxonomía propios, útil para equipos que no pueden compartir datos con terceros.
+- Señal auxiliar en pipelines de revisión humana: los scores pueden alimentar una cola de revisión con evidencia retenida, reportando versiones de características y embeddings para trazabilidad.
+- Estudio de calibración y umbrales: la configuración incluye umbrales y calibración, lo que permite analizar el compromiso entre falsos positivos y falsos negativos en cohortes enriquecidas y ponderadas.
+- Evaluación metodológica de etiquetado por LLM: al publicarse la diferencia entre el modelo (F1 0,725) y la referencia LLM (0,806), sirve como caso de estudio sobre los límites del etiquetado automático en dominios sensibles.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Intervalo / referencia |
+| Métrica | Resultado | Intervalo / referencia |
 |---|---|---|
-| A7 site alarm F1 ponderado (cohorte fresca de 615 sitios, evidencia de página calificada) | 0,725 | IC bootstrap por sitio 95 %: 0,599–0,830 |
-| Referencia LLM sobre el mismo objetivo | 0,806 | sobre la cohorte de 615 sitios |
-| A7 predicciones sobre todo el crawl frente a verdad observada incompleta | 0,570 | los verdaderos positivos no calificados pueden aparecer como falsos |
-| Cabeza de operador de sitio (separada) | 0,721 | IC 95 %: 0,384–0,921 |
+| A7 site alarm F1 (cohorte fresca de 615 sitios, evidencia de página calificada) | 0,725 | IC bootstrap de sitio al 95 %: 0,599–0,830 |
+| Referencia LLM en el mismo objetivo | 0,806 | No disponible |
+| A7 all-crawl frente a verdad observada incompleta | 0,570 | Los verdaderos positivos no calificados pueden aparecer como falsos |
+| Site operator head (objetivo separado) | 0,721 | IC: 0,384–0,921 |
 
-El autor advierte que estos objetivos son distintos entre sí y que el muestreo fue enriquecido y ponderado, con incertidumbre amplia. La clave de respuestas fue calificada por IA, no validada por humanos.
+El autor advierte que se trata de objetivos distintos, con muestreo enriquecido y ponderado, y una incertidumbre grande. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de lenguaje general, ya que no es un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. El artefacto publicado no ejecuta inferencia por sí mismo; requiere un pipeline externo que genere embeddings de 1.024 dimensiones con OpenAI `text-embedding-3-small` (servicio en la nube) y proyecte evidencia léxica y de enlaces.
-- GPU recomendadas: no aplica para el NPZ; el coste computacional recae en el servicio de embeddings de OpenAI y en el procesamiento de características del usuario.
-- Cabe en GPU de consumo: el clasificador de coeficientes es trivial de ejecutar en CPU; la generación de embeddings depende de la API de OpenAI, no de hardware local.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo. El autor remite a `docs/BRING_YOUR_OWN.md` para los inputs y el reentrenamiento.
+- VRAM estimada para inferencia: no disponible para el modelo en sí; el coste principal proviene del cálculo de embeddings de página con OpenAI `text-embedding-3-small`, que se ejecuta en la API de OpenAI y no requiere GPU local.
+- GPU recomendadas: no aplica para los coeficientes (operaciones numéricas ligeras sobre vectores de 1.024 dimensiones); si se generan embeddings localmente con un modelo equivalente, se necesitaría una GPU con al menos 8-16 GB de VRAM, aunque no se documenta.
+- Cabe en GPU de consumo: los coeficientes NPZ son ligeros y caben en cualquier equipo; el cuello de botella es la generación de embeddings y la proyección de evidencia léxica y de enlaces.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje. El despliegue requiere implementar el pipeline de características descrito en `docs/BRING_YOUR_OWN.md`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sensitive-niche screening (MikeCVermeer) | Clasificador sobre características (NPZ) | no disponible | no disponible | MIT | Hugging Face, 0 descargas |
-| Modelos de moderación de texto generativos | Transformer generativo | no disponible en la informacion | no disponible | variable | no disponible en la informacion |
-| Clasificadores de toxicidad tipo BERT | Transformer encoder | no disponible en la informacion | no disponible | variable | no disponible en la informacion |
+| Modelo | Tipo | Idiomas | Licencia | Contexto | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sensitive-niche screening (MikeCVermeer) | Cabezas lineales sobre embeddings y evidencia | 9 (en, nl, de, es, pt, sv, fr, it, pl) | MIT | No disponible | F1 0,725 en site alarm (IC 0,599–0,830) | Pesos NPZ en Hugging Face, sin datos de entrenamiento |
+| Clasificadores de moderación tipo transformer (p. ej. variantes de BERT multilingüe ajustadas) | Transformer encoder | Variable | Variable | 512 tokens típicos | No disponible | Amplia disponibilidad |
+| APIs de moderación comerciales (p. ej. OpenAI moderation) | Servicio propietario | Multilingüe | Propietaria | No disponible | No disponible | Solo API |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada; el autor solo compara contra una referencia LLM interna (F1 0,806) sobre su propia cohorte.
+No se dispone de comparaciones directas publicadas con alternativas en la información proporcionada. Las alternativas citadas son genéricas y no se han evaluado en la misma cohorte.
 
 ## Limitaciones y advertencias
 
-- No es un sistema listo para producción: el propio autor lo describe como pesos de investigación para estudio adicional.
-- La clave de respuestas fue calificada por IA, no validada por humanos; requiere comprobaciones manuales por muestreo.
-- El rendimiento varía entre idiomas y nichos; los casos en adulto, francés y polaco requieren revisión particular por soporte escaso.
-- La principal brecha de datos es el contenido patrocinado real en sitios de editores.
-- El vocabulario y los datos de entrenamiento pueden infrarrepresentar idiomas, culturas o modelos de negocio concretos.
-- Diferentes características aportadas por el usuario, preparación de embeddings y umbrales alteran el comportamiento de forma material.
-- No debe usarse para penalizaciones automatizadas, certificación de seguridad ni inferencia sobre personas.
-- Las capturas ausentes deben permanecer sin evaluar; no se debe inferir ausencia de contenido a partir de la falta de datos.
-- Las predicciones sobre todo el crawl frente a verdad incompleta (F1 0,570) pueden marcar verdaderos positivos no calificados como falsos.
-- No se liberan texto crudo, ejemplos, etiquetas, identificadores, listas de destinos ni vectores, lo que limita la reproducibilidad exacta.
-- Parte de las listas de señales originales provenía de una fuente GPL y no se redistribuye.
-- La licencia MIT permite uso comercial, pero las advertencias del autor desaconsejan cualquier uso práctico sin validación independiente con sitios representativos revisados por humanos.
-- Depende de un servicio propietario de embeddings (OpenAI `text-embedding-3-small`), lo que introduce dependencia de terceros y posibles cambios de versión.
+- La clave de respuestas fue calificada por IA, no validada por humanos; requiere comprobaciones humanas por muestreo.
+- El rendimiento varía según idioma y nicho; los grupos raros tienen soporte escaso y los casos en adulto, francés y polaco merecen revisión particular.
+- La principal laguna de datos es el contenido patrocinado real en sitios de editores.
+- El vocabulario de entrenamiento y de temas puede infrarrepresentar idiomas, culturas o modelos de negocio concretos.
+- Características, preparación de embeddings y umbrales aportados por el usuario alteran el comportamiento; los inputs y las elecciones de idioma pueden diferir materialmente del pipeline de investigación.
+- No está diseñado para penalizaciones automáticas, certificación de seguridad ni inferencia sobre personas; las capturas ausentes deben quedar sin evaluar.
+- No se publican texto bruto, ejemplos, etiquetas, identificadores, listas de destino ni vectores, lo que limita la reproducibilidad.
+- Las listas originales de señales léxicas y de enlaces no se incluyen y parte provenía de una fuente GPL, lo que puede afectar a la redistribución de derivados.
+- Licencia MIT para los pesos, pero el uso comercial requiere validación independiente contra sitios representativos revisados por humanos.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos y falsos negativos por umbrales y calibración.
+- La cohorte de evaluación es enriquecida y ponderada, con intervalos de confianza amplios; no debe interpretarse como rendimiento esperado en una muestra aleatoria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MikeCVermeer/sensitive-niche-screening
-- Documentación de inputs y reentrenamiento: `docs/BRING_YOUR_OWN.md` (referenciado en la model card)
-- Resultados: `docs/RESULTS.md` (referenciado en la model card)
-- Limitaciones: `docs/LIMITATIONS.md` (referenciado en la model card)
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos.
+- Documentación de inputs y reentrenamiento: docs/BRING_YOUR_OWN.md (en el repositorio)
+- Resultados: docs/RESULTS.md (en el repositorio)
+- Limitaciones: docs/LIMITATIONS.md (en el repositorio)
+- Gráficas de comparación: docs/charts/fresh-site-alarm.png y docs/charts/fresh-niches.png (en el repositorio)

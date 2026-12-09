@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.com/",
-      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.nl/?hl=nl&hl=nl",
-      "snippet": "Wij willen hier een beschrijving geven, maar de site die u nu bekijkt staat dit niet toe."
-    },
-    {
-      "title": "Google",
-      "url": "https://ipv4.google.com/?hl=nl_nl",
-      "snippet": "Adverteren Alles over Google Google.com in English © 2026 - Privacy - Voorwaarden"
-    },
-    {
-      "title": "グーネット中古車 - 中古車・中古車情報なら【グー ...",
-      "url": "https://www.goo-net.com/",
-      "snippet": "中古車のことなら【グーネット中古車（Goo-net）】！中古車情報を517771台掲載！登録台数が豊富で検索しやすいので、あなたに …"
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.com/",
-      "snippet": "Find local businesses, view maps and get driving directions in Google Maps."
-    }
-  ]
+  "sources": []
 }

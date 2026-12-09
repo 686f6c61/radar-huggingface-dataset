@@ -2,126 +2,116 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EMEANS es una colección de cuantizaciones GGUF de un solo archivo del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con 56.378 millones de parámetros totales y aproximadamente 3.000 millones activos por token, con los 256 expertos intactos. La publica el usuario olnnn bajo licencia Apache 2.0 y emplea un esquema de cuantización propietario denominado E-Means, que no es compatible con llama.cpp estándar: requiere un binario específico del fork olsn-bit/llama.cpp-emeans (versión v0.4.0-emeans o superior).
+Qwen4-35B-A3B-EMEANS es una familia de cuantizaciones GGUF del modelo Qwen4-35B-A3B (56.380 millones de parametros totales, 3B activos, arquitectura MoE con 256 expertos) publicada por el usuario olnnn. El modelo base lo desarrolla el equipo Qwen de Alibaba, mientras que esta version aporta un esquema de cuantizacion propio denominado E-Means, disenado para conservar la precision del modelo original con una huella en disco reducida y un escalado automatico de VRAM/RAM en GPUs de consumo.
 
-El interés del artefacto reside en la relación entre tamaño en disco y calidad. Frente a los 105,05 GiB del modelo BF16 de referencia (perplejidad WikiText-2 de 8,005), las variantes EM-Q8 (40,43 GiB), EM-Q6 (33,23 GiB) y EM-Q4 (25,54 GiB) mantienen una perplejidad entre 7,944 y 7,997, es decir, una degradación inferior al 1 %. La variante EM-MIX (19,94 GiB) sube a 8,329 (+4,1 %). El modelo incluye además un proyector multimodal mmproj-BF16 de 0,84 GiB para entrada de imágenes y decodificación especulativa nativa MTP opcional.
+La particularidad principal es que los ficheros GGUF no funcionan con llama.cpp estandar: requieren un motor parcheado (llama.cpp-emeans) con kernels LUT especificos y cache LRU de expertos en GPU. Ademas, el autor publica LAD (Look-Ahead Drafter), un sustituto de 104 MB de la cabeza MTP del modelo que acelera la decodificacion especulativa sin perdida de calidad.
 
-La relevancia práctica es que permite ejecutar un MoE de 56B totales en GPUs de consumo mediante una caché dinámica de expertos en VRAM/RAM (variable EMEANS_EXPERT_CACHE_RATIO=auto), escalando desde 8 GB de VRAM (27,5 tok/s de generación) hasta 24 GB (45,2 tok/s) sin recuantizar el modelo.
+El interes actual radica en que permite ejecutar un MoE de 56B parametros con 3B activos en GPUs de 12 GB y 24 GB con velocidades de decodificacion de 69-77 tok/s, algo poco habitual en modelos de este tamano. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), 256 expertos, con decodificacion especulativa nativa MTP opcional |
+| Arquitectura | Transformer MoE (256 expertos, 3B activos) |
 | Parametros totales | 56.378.232.736 (56,38B) |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | Hasta 131.072 tokens (128k) verificado en las pruebas del autor |
-| Tipos de cuantizacion | E-Means: EM-Q8, EM-Q6, EM-Q4, EM-Q3, EM-MIX (Q3_Q2L); experimentales descartadas: EM-Q5, EM-Q2_L, EM-Q2_S |
-| Idiomas soportados | No disponible |
+| Parametros activos | 3B |
+| Longitud de contexto | no disponible (los benchmarks usan hasta 32k tokens) |
+| Tipos de cuantizacion | E-Means: EM-SMP (Q3/Q4 mixto + Q8 dense), EM-Q4 (4-bit uniforme), EM-Q6 (6-bit uniforme) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF de un solo archivo, mas mmproj-BF16.gguf para vision |
+| Formato de pesos | GGUF (single-file) + safetensors para LAD |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos y aproximadamente 3B parámetros activos sobre 56,38B totales. La model card de esta cuantización no aporta detalles sobre el dataset de entrenamiento, el número de tokens procesados ni si hubo fases de RLHF o DPO; esa información corresponde al modelo original Qwen/Qwen4-35B-A3B y no se reproduce aquí.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 256 expertos y 3B parametros activos por token. La version EMEANS conserva los 256 expertos intactos y aplica cuantizacion selectiva: capas densas en Q8 y expertos en Q3/Q4 mixto (EM-SMP) o cuantizacion uniforme de 4 y 6 bits (EM-Q4, EM-Q6). No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens ni proceso de alineacion (RLHF/DPO) en la informacion proporcionada.
 
-La innovación técnica de esta publicación es el esquema E-Means, que agrupa los pesos en clústeres con medias por bloque en lugar de la cuantización por bloques convencional, y que conserva los 256 expertos sin podar. Incluye decodificación especulativa MTP nativa (desactivada por defecto, sin coste de VRAM ni cómputo adicional salvo que se active) y una caché de expertos con desalojo LRU que reparte expertos entre VRAM y RAM de forma automática según el presupuesto de memoria disponible.
+La innovacion tecnica destacable es el motor llama.cpp-emeans, que implementa kernels LUT para los tipos E-Means y cache LRU automatico de expertos en GPU, permitiendo que modelos que exceden la VRAM disponible mantengan velocidades razonables. A esto se suma LAD, un drafter especulativo de 104 MB que sustituye la cabeza MTP blk.40 del modelo base; como solo reemplaza esa capa y la verificacion especulativa se hace contra los logits exactos del modelo, la aceleracion es matematicamente sin perdida de calidad.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, con soporte de modo directo sin etiquetas think (0-think) verificado en las evaluaciones.
-- Generación de código: 93,3 % en HumanEval y 87,6 % en MBPP con EM-Q8; 90,9 % y 88,6 % con EM-Q4.
-- Razonamiento matemático: la model card reporta aceleración con MTP en tareas de matemáticas (174,7 tok/s, 1,21x), lo que implica uso en ese dominio.
-- Entrada de imágenes mediante el proyector mmproj-BF16 (capacidad multimodal del modelo base).
-- Decodificación especulativa nativa MTP para cargas de código, matemáticas y JSON (hasta 1,32x en JSON).
-- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servidor.
-- Soporte multilingüe: no disponible en la información proporcionada.
-- Tool calling y function calling: no disponible en la información proporcionada.
+- Generacion de texto conversacional y razonamiento multi-turno.
+- Generacion de codigo: los benchmarks reportados incluyen HumanEval (95,7%), HumanEval+ (90,2%) y MBPP (88,1%) sobre EM-SMP.
+- Modo thinking: los benchmarks distinguen velocidades con y sin modo think (por ejemplo 71,32 tok/s con think frente a 69,01 sin el en RX 6700 XT).
+- Decodificacion especulativa MTP nativa y acelerada mediante LAD.
+- Soporte de contexto largo: pruebas a 32k tokens en codigo y prosa.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidades multilingues: no disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia de código en local para desarrolladores con GPU de 24 GB: cargando EM-Q4 (25,54 GiB) con llama-server y 32k de contexto se obtienen 141,6 tok/s de decodificación a 16k y 133,7 tok/s a 32k, suficiente para autocompletado y generación de funciones en un IDE.
-- Generación de JSON estructurado en pipelines de datos: con MTP activado el modelo alcanza 191,6 tok/s (1,32x) en salida JSON, lo que lo hace adecuado para extracción de entidades y transformación de registros a gran escala.
-- Despliegue en estaciones de trabajo con GPU de 8 a 16 GB: la caché automática de expertos permite ejecutar EM-Q6 en 8 GB a 27,5 tok/s de generación y 106 tok/s de prefill, útil para prototipado y agentes de un solo usuario.
-- Procesamiento de documentos largos con entrada de imágenes: combinando EM-Q6 con mmproj-BF16 y 32k de contexto se pueden analizar capturas, diagramas o páginas escaneadas junto con texto extenso, manteniendo la visión en CPU si la VRAM es de 8-12 GB.
-- Servicio de razonamiento por lotes en servidores con GPU profesional: en una RTX PRO 6000 de 96 GB, EM-Q4 sostiene 99,6 tok/s a contexto completo de 128k y 1.076 tok/s de prefill a 32k, adecuado para resumen y análisis de contratos o expedientes extensos.
-- Evaluación e investigación de técnicas de cuantización: la publicación incluye resultados crudos en results/ y variantes comparables (Q8, Q6, Q4, Q3, MIX), lo que permite reproducir experimentos de perplejidad y precisión en código sin entrenar nada.
-- Asistencia conversacional autoalojada con requisitos de privacidad: al ser Apache 2.0 y ejecutarse íntegramente en hardware propio, encaja en entornos donde los datos no pueden salir de la infraestructura.
+- Asistencia de codigo en GPU de consumo: con EM-SMP (22,08 GiB) y LAD, un desarrollador con una RX 6700 XT de 12 GB obtiene 69-71 tok/s sobre prompts de 8k tokens, suficiente para autocompletado interactivo y chat de codigo en local.
+- Despliegue en servidores con GPU de 24 GB: en una NVIDIA L4, EM-SMP cabe al 100% en VRAM y alcanza 77,46 tok/s de decodificacion y 836 tok/s de prefill, adecuado para APIs internas de generacion con latencia baja.
+- Procesamiento de repositorios y documentos largos: el soporte de contexto de 32k tokens (probado a 51,91 tok/s en prosa) permite resumir, revisar o extraer informacion de ficheros extensos en una sola pasada.
+- Razonamiento asistido con modo thinking: para tareas de analisis o depuracion compleja, el modelo puede activar el modo think manteniendo velocidades de 71 tok/s en hardware de gama media.
+- Investigacion sobre cuantizacion: el esquema E-Means y el motor asociado sirven como banco de pruebas para estudiar el impacto de la cuantizacion mixta en MoE con 256 expertos.
+- Evaluacion de decodificacion especulativa: LAD permite medir el impacto de un drafter MTP de 104 MB sobre distintos GGUF (incluidos cuantos estandar de llama.cpp como Unsloth UD-IQ3_S), con incrementos de hasta el 48,2%.
+- Prototipado offline y entornos sin conectividad: al ser GGUF single-file y ejecutable con binarios precompilados para Windows/Linux (CUDA, ROCm, CPU), se puede desplegar en estaciones de trabajo aisladas.
 
 ## Benchmarks y rendimiento
 
-Perplejidad en WikiText-2 y precisión en EvalPlus (HumanEval 164 y MBPP 378, modo directo 0-think, KVC q8_0), según la model card del autor:
+Resultados reportados por el autor sobre EM-SMP (calidad):
 
-| Modelo | Tamano | vs BF16 (105,1 GiB) | PPL (BF16 = 8,005) | HumanEval / Plus | MBPP / Plus |
+| Benchmark | Resultado |
+|---|---|
+| WikiText-2 PPL | 7,980 |
+| HumanEval | 95,7% |
+| HumanEval+ | 90,2% |
+| MBPP | 88,1% |
+
+Rendimiento en RX 6700 XT (12 GB, 384 GB/s, prompt de ~8.750 tokens, 256 tokens generados, KV cache q8_0, -c 16384):
+
+| Modelo / motor | Tamano disco | Prefill (pp8k) | Sin MTP | MTP stock | LAD MTP |
 |---|---:|---:|---:|---:|---:|
-| EM-Q8 | 40,43 GiB | 2,60x menor | 7,962 (-0,5 %) | 93,3 % / 87,2 % | 87,6 % / 74,9 % |
-| EM-Q6 | 33,23 GiB | 3,16x menor | 7,944 (-0,8 %) | 93,3 % / 87,2 % | 88,9 % / 77,0 % |
-| EM-Q4 | 25,54 GiB | 4,11x menor | 7,997 (-0,1 %) | 90,9 % / 86,0 % | 88,6 % / 77,2 % |
-| EM-Q3 | 21,69 GiB | 4,84x menor | 8,045 (+0,5 %) | 93,9 % / 89,6 % | 87,0 % / 73,3 % |
-| EM-MIX | 19,94 GiB | 5,27x menor | 8,329 (+4,1 %) | 95,1 % / 89,6 % | 88,1 % / 74,6 % |
+| EM-SMP | 22,08 GiB | 640,8 t/s | 53,92 t/s | 58,23 t/s | 69,01 t/s (71,32 think) |
+| EM-Q4 | 25,54 GiB | 572,1 t/s | 47,02 t/s | 48,27 t/s | 67,87 t/s |
+| EM-Q6 | 33,23 GiB | 429,6-481,2 t/s | 31,72 t/s | 40,98 t/s | 48,65 t/s |
+| Unsloth UD-IQ3_S | 28,60 GB | 214,4 t/s | 20,27 t/s | 25,68 t/s | 30,04 t/s |
 
-Rendimiento medido con EM-Q4 en NVIDIA RTX PRO 6000 96 GB (-fa 1, ctk/ctv q8_0):
+Rendimiento en NVIDIA L4 (24 GB, 300 GB/s):
 
-| Contexto | Decodificacion (tok/s) |
-|---|---:|
-| 512 | 148,1 |
-| 2k | 147,6 |
-| 8k | 145,2 |
-| 16k | 141,6 |
-| 32k | 133,7 |
-| 64k | 120,7 |
-| 128k | 99,6 |
+| Modelo / motor | Tamano disco | VRAM | Prefill (pp8k) | Sin MTP | MTP stock | LAD MTP |
+|---|---:|---:|---:|---:|---:|---:|
+| EM-SMP | 22,08 GiB | 100% | 828,6-836,4 t/s | 45,53 t/s | 62,13 t/s | 77,46 t/s |
+| EM-Q4 | 25,54 GiB | 87,4% | 297,0 t/s | 41,31 t/s | 41,01 t/s | 46,87 t/s |
+| EM-Q6 | 33,23 GiB | 59,4% | 215,7 t/s | 34,60 t/s | 36,26 t/s | 38,58 t/s |
+| Unsloth UD-IQ3_S | 28,60 GB | --cpu-moe | 164,4 t/s | 18,07 t/s | 18,21 t/s | 18,71 t/s |
 
-Prefill a 32k: 1.076,2 tok/s. Precisión de la caché KV (10 fragmentos de WikiText-2): f16 = 7,934; q8_0 = 7,997; q4_0 = 8,012.
-
-Escalado de VRAM en NVIDIA L4 24 GB con EMEANS_EXPERT_CACHE_RATIO=auto (llama-bench -p 512 -n 128):
-
-| Limite de VRAM | pp512 (tok/s) | tg128 (tok/s) | Porcentaje |
-|---|---:|---:|---:|
-| 8 GB | 106,0 | 27,5 | 61 % |
-| 12 GB | 435,3 | 37,6 | 83 % |
-| 16 GB | 576,7 | 40,8 | 90 % |
-| 24 GB | 762,2 | 45,2 | 100 % |
-
-Aceleración con MTP nativo (--spec-type draft-mtp --spec-draft-n-max 3, n=256): JSON 191,6 tok/s (1,32x), matemáticas 174,7 (1,21x), Python 155,2 (1,08x), C++ DP 150,6 (1,04x), prosa 137,4 (0,96x).
+Contexto largo en RX 6700 XT con LAD v5.1: 56,84 tok/s a 32k en codigo y 51,91 tok/s a 32k en prosa.
 
 ## Requisitos de hardware
 
-- VRAM según cuantización: EM-Q8 40,43 GiB, EM-Q6 33,23 GiB, EM-Q4 25,54 GiB, EM-Q3 21,69 GiB, EM-MIX 19,94 GiB, más 0,84 GiB del proyector de visión si se usa.
-- Con caché automática de expertos se puede ejecutar en GPUs de 8, 12 y 16 GB, con degradación de velocidad proporcional al porcentaje de expertos que permanecen en VRAM (61 %, 83 % y 90 % respectivamente en la L4).
-- GPU recomendadas: RTX PRO 6000 96 GB para contexto completo de 128k a máxima velocidad; NVIDIA L4 24 GB como referencia de servidor; GPUs de consumo de 24 GB (por ejemplo RTX 4090) para EM-Q4 con 32k de contexto; GPUs de 8-16 GB para EM-Q6 con caché automática.
-- Despliegue: exclusivamente mediante el fork olsn-bit/llama.cpp-emeans (binarios precompilados para Windows y Linux con CUDA, ROCm y CPU); no funciona en llama.cpp estándar, Ollama, vLLM ni TGI según la información disponible.
-- Latencia y throughput: 148,1 tok/s de decodificación a 512 tokens y 99,6 tok/s a 128k en RTX PRO 6000; 45,2 tok/s de generación y 762,2 tok/s de prefill en L4 con VRAM completa; 27,5 tok/s de generación en L4 limitada a 8 GB.
+- VRAM estimada: EM-SMP requiere 22,08 GiB (cabe al 100% en 24 GB); EM-Q4 requiere 25,54 GiB; EM-Q6 requiere 33,23 GiB.
+- GPU de 12 GB: RX 6700 XT funciona con EM-SMP + LAD usando cache de expertos en disco/NVMe (8k_code sobre NVMe), con 69-71 tok/s.
+- GPU de 24 GB: NVIDIA L4 ejecuta EM-SMP al 100% en VRAM con 77,46 tok/s. Se recomienda EM-SMP sobre EM-Q4/EM-Q6 en este rango.
+- GPU de 32-48 GB o superior: necesarias para EM-Q4 y EM-Q6 sin spill de expertos por PCIe.
+- Despliegue: obligatorio llama.cpp-emeans (binarios precompilados para Windows/Linux en CUDA, ROCm y CPU, version v0.5.2-emeans). No funciona con llama.cpp estandar.
+- Latencia y throughput: prefill de 640,8 t/s (RX 6700 XT) y 828,6-836,4 t/s (L4) con EM-SMP; decodificacion de 69,01-77,46 t/s con LAD.
+- Almacenamiento: los benchmarks con 12 GB usan NVMe (8k_code) para el cache de expertos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-EMEANS (EM-Q4) | 56,38B totales / ~3B activos | 128k | Apache 2.0 | GGUF E-Means | Requiere fork de llama.cpp; PPL 7,997 |
-| Qwen/Qwen4-35B-A3B (BF16) | 56,38B totales / ~3B activos | No disponible | Apache 2.0 | Safetensors | Referencia de calidad, 105,05 GiB, PPL 8,005 |
-| Alternativas de otros fabricantes de tamano y categoria comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos en la informacion proporcionada |
+| Qwen4-35B-A3B-EMEANS (EM-SMP) | 56,38B totales / 3B activos | hasta 32k probado | Apache 2.0 | GGUF + motor propio | 69-77 t/s con LAD en 12-24 GB |
+| Unsloth UD-IQ3_S (Qwen4-35B-A3B) | 56,38B / 3B activos | no disponible | Apache 2.0 | GGUF estandar llama.cpp | 20,27-30,04 t/s en 12 GB; 18,07-18,71 t/s en L4 |
+| Strata Balanced (Q4-Lite 0.1.75.1) | 56,38B / 3B activos | no disponible | no disponible | no GGUF (motor propio) | 32,30-54,79 t/s sin MTP; 240,4-1.635,5 t/s prefill |
 
 ## Limitaciones y advertencias
 
-- Los archivos GGUF no se ejecutan en llama.cpp estándar: es obligatorio descargar el binario del fork olsn-bit/llama.cpp-emeans (v0.4.0-emeans o superior). Esto rompe la compatibilidad con el ecosistema habitual (Ollama, LM Studio, vLLM, TGI) y complica el mantenimiento y las actualizaciones.
-- La model card está truncada en la información disponible (la tabla de experimentos se corta en "EM-Q4 Prun"), por lo que pueden existir variantes o advertencias adicionales no recogidas aquí.
-- La variante EM-MIX presenta una degradación de perplejidad del 4,1 % y las experimentales EM-Q2_L y EM-Q2_S del 6,83 % y 11,39 %; no son recomendables para tareas sensibles a la precisión.
-- La aceleración MTP en prosa es de 0,96x, es decir, ligeramente más lenta: conviene activarla solo para código, matemáticas y JSON.
-- Riesgo de alucinación: no cuantificado en la información disponible; es intrínseco a los modelos de lenguaje y debe mitigarse con verificación externa en producción.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; no se debe asumir un rendimiento multilingüe sin evaluarlo.
-- Con caché automática de expertos en GPUs pequeñas, el throughput cae hasta el 61 % del máximo en un límite de 8 GB, lo que puede afectar a acuerdos de nivel de servicio.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y el autor es un particular: no hay garantía de soporte ni de mantenimiento a largo plazo.
-- La licencia Apache 2.0 permite uso comercial, pero la licencia del modelo base Qwen4-35B-A3B debe verificarse por separado antes de desplegar en producción.
+- Requiere un motor parcheado (llama.cpp-emeans): los GGUF E-Means no se ejecutan en llama.cpp estandar, lo que limita la portabilidad y anade dependencia de un fork mantenido por un unico autor.
+- EM-Q4 y EM-Q6 exceden 24 GB de VRAM y provocan spill de expertos por PCIe en GPUs de ese rango, con caidas notables de rendimiento.
+- El modelo base es de diciembre de 2026; la informacion disponible no detalla sesgos, composicion del dataset ni proceso de alineacion, por lo que no se pueden evaluar riesgos de sesgo con rigor.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de factualidad en la informacion disponible.
+- Idiomas soportados no documentados: no se garantiza un rendimiento multilingue equilibrado.
+- La licencia Apache 2.0 del modelo base y de esta cuantizacion permite uso comercial, pero el motor llama.cpp-emeans y LAD deben verificarse por separado en cuanto a sus propias licencias.
+- Las cifras de rendimiento proceden del autor y de un conjunto limitado de hardware (RX 6700 XT y NVIDIA L4); no hay validacion independiente.
+- El repositorio ocupa 175,9 GB, lo que exige espacio de almacenamiento considerable aunque se descargue un solo fichero.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/olnnn/Qwen4-35B-A3B-EMEANS
+- Hugging Face: https://huggingface.co/olnnn/Qwen4-35B-A3B-EMEANS
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor requerido (fork de llama.cpp): https://github.com/olsn-bit/llama.cpp-emeans/releases/latest
-- Pesos EM-Q8: https://huggingface.co/olnnn/Qwen4-35B-A3B-EMEANS/resolve/main/Qwen4-35B-A3B-EM-Q8.gguf
-- Pesos EM-Q6: https://huggingface.co/olnnn/Qwen4-35B-A3B-EMEANS/resolve/main/Qwen4-35B-A3B-EM-Q6.gguf
-- Pesos EM-Q4: https://huggingface.co/olnnn/Qwen4-35B-A3B-EMEANS/resolve/main/Qwen4-35B-A3B-EM-Q4.gguf
-- Pesos EM-Q3: https://huggingface.co/olnnn/Qwen4-35B-A3B-EMEANS/resolve/main/Qwen4-35B-A3B-EM-Q3.gguf
-- Pesos EM-MIX: https://huggingface.co/olnnn/Qwen4-35B-A3B-EMEANS/resolve/main/Qwen4-35B-A3B-EM-MIX-Q3_Q2L.gguf
-- Proyector de vision: https://huggingface.co/olnnn/Qwen4-35B-A3B-EMEANS/resolve/main/mmproj-BF16.gguf
+- Motor llama.cpp-emeans (release v0.5.2-emeans): https://github.com/olsn-bit/llama.cpp-emeans/releases/tag/v0.5.2-emeans
+- LAD safetensors: https://huggingface.co/olnnn/Qwen4-35B-A3B-EMEANS/resolve/main/LAD/Qwen4-35B-A3B-LAD-v5.1.safetensors
+- Script de parcheo LAD: https://huggingface.co/olnnn/Qwen4-35B-A3B-EMEANS/resolve/main/LAD/patch_lad.py

@@ -2,106 +2,93 @@
 
 ## Resumen
 
-BYOD-Ministral-8B es un modelo de lenguaje de difusión discreta enmascarada (masked discrete diffusion) publicado por el usuario Ruurd en Hugging Face. Se construye a partir de mistralai/Ministral-8B-Instruct-2410 mediante adaptadores LoRA de rango 1024 entrenados sobre las proyecciones query y value, que convierten un transformer decoder autorregresivo en un modelo capaz de denoising bidireccional: en lugar de predecir el siguiente token, el modelo parte de una secuencia con posiciones enmascaradas (token de máscara `<?>`) y las predice en paralelo, refinando iterativamente la respuesta. El repositorio contiene el checkpoint `best` exacto del experimento `ministral-8b-mask`, no una variante cuantizada a 4 bits.
+BYOD-Ministral-8B es un modelo de lenguaje de difusión discreta enmascarada (masked discrete diffusion) obtenido a partir de mistralai/Ministral-8B-Instruct-2410 mediante adaptación con LoRA. Lo desarrolla el usuario Ruurd Kuiper y se publica como demostración del método BYOD (Build Your Own DLM), descrito en el paper arXiv:2610.41574, que propone convertir modelos autorregresivos ya entrenados en modelos de difusión de lenguaje de forma eficiente, sin reentrenar desde cero.
 
-El interés de este modelo es metodológico más que de producto. El autor indica que el adaptador puede fusionarse con el modelo base tras el entrenamiento, de modo que el incremento de parámetros es temporal y el modelo fusionado conserva el mismo recuento de parámetros que el original. Es decir, la conversión de un modelo autorregresivo de 8 000 millones de parámetros en un modelo de difusión no requiere cambiar la arquitectura subyacente, solo un adaptador que se puede integrar después.
+El modelo conserva la arquitectura transformer y el recuento de parámetros del Ministral-8B original (8 000 millones aproximados, dato no confirmado en la información disponible), pero sustituye la generación causal por un proceso de denoising bidireccional: predice en paralelo las posiciones enmascaradas de la respuesta y las refina iterativamente durante un número fijo de pasos. La adaptación se realiza con adaptadores LoRA de rango 1024 sobre las proyecciones query y value, que después pueden fusionarse con el modelo base, de modo que el incremento de parámetros es temporal.
 
-Se trata de un modelo de investigación con 0 descargas y 0 likes en el momento de redactar esta ficha, con licencia MRL-0.1 (Mistral Research License) heredada del modelo base y sin resultados de benchmarks publicados. El método de muestreo no es el `generate()` causal estándar: requiere el código de inferencia bidireccional del repositorio `lad-generic` del propio autor.
+Es relevante porque demuestra que es posible reutilizar pesos autorregresivos existentes para obtener generación no secuencial (paralela e iterativa), un paradigma que puede reducir la latencia de decodificación en respuestas largas y abrir vías de investigación sobre DLMs sin coste de preentrenamiento completo. El repositorio (2,0 GB) contiene únicamente el checkpoint `best` del experimento `ministral-8b-mask`, no una variante cuantizada, y su uso previsto es la investigación, no producción de alto riesgo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder adaptado a difusión discreta enmascarada (denoising bidireccional) mediante LoRA sobre el modelo base |
-| Parámetros totales | Aproximadamente 8 000 millones (heredados de mistralai/Ministral-8B-Instruct-2410); el autor indica que el modelo fusionado mantiene el mismo recuento que el base |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la información proporcionada. El modelo base Ministral-8B-Instruct-2410 declara 128 000 tokens según la documentación de Mistral AI, pero la model card de este adaptador no lo confirma |
-| Tipos de cuantización | No especificados. El autor indica explícitamente que el repositorio contiene el checkpoint completo y no una variante cuantizada; el código de inferencia acepta `quantization="none"`. No se publican pesos GGUF, GPTQ ni AWQ |
-| Idiomas soportados | No disponible |
-| Licencia | mrl-0.1 (Mistral Research License 0.1), heredada del modelo base |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el repositorio ocupa 2,0 GB e incluye `resolved_config.json` |
-| Librería | peft |
-| Pipeline | text-generation |
-| Token de máscara | `<?>` |
-| Configuración de entrenamiento | Máximo de 25 000 actualizaciones del optimizador; LoRA de rango 1024 sobre proyecciones query y value |
+| Arquitectura | Transformer de difusión discreta enmascarada (masked discrete diffusion), derivado de un transformer autorregresivo mediante LoRA |
+| Parametros totales | 8B aproximados (heredados de Ministral-8B-Instruct-2410; no confirmado en la informacion disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | El repositorio contiene el checkpoint sin cuantizar; la API de inferencia admite `quantization="none"` y otras opciones no detalladas |
+| Idiomas soportados | no disponible (heredados del modelo base, no declarados en la model card) |
+| Licencia | mrl-0.1 (Mistral Research License 0.1), sujeta además a los terminos del modelo base |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Tamano del repositorio | 2,0 GB |
+| Libreria | peft |
+| Token de mascara | `<?>` |
+| Pasos de denoising | Configurables (64 en el ejemplo de la model card) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Ministral-8B-Instruct-2410, un transformer decoder autorregresivo, y lo adapta al paradigma de difusión discreta enmascarada. El método consiste en entrenar adaptadores LoRA de rango 1024 sobre las proyecciones query y value, de forma que el modelo aprende a predecir posiciones enmascaradas de forma bidireccional en lugar de predecir únicamente el siguiente token. Durante la inferencia, el modelo arranca con la respuesta completamente enmascarada con el token `<?>` y refina iterativamente el texto, desenmascarando posiciones de forma guiada por confianza.
+La arquitectura parte del transformer decoder de Ministral-8B-Instruct-2410, pero se modifica para denoising bidireccional: se entrenan adaptadores LoRA de rango 1024 sobre las proyecciones query y value, lo que permite que la atención opere en modo bidireccional sobre la secuencia de respuesta enmascarada. El modelo predice simultáneamente todas las posiciones enmascaradas y refina la salida de forma iterativa, con control de confianza (`confidence_guided`), desenmascaramiento permanente (`permanent_unmask`) y bloqueo de longitud (`block_length`). El token de máscara empleado es `<?>`.
 
-El repositorio conserva la configuración exacta del experimento `ministral-8b-mask` en `resolved_config.json`. Según el autor, el entrenamiento realizó como máximo 25 000 actualizaciones del optimizador. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; el adaptador hereda el alineamiento del modelo base Instruct. La innovación destacable es que el adaptador se puede fusionar con el modelo base, de modo que el coste en parámetros es transitorio y el modelo resultante conserva el tamaño original.
-
-El muestreo requiere el código del repositorio `lad-generic`, que expone funciones como `load_hub_adapter_session` y `denoise` con parámetros de control específicos del proceso de difusión: `max_new_tokens`, `num_steps`, `noise_level`, `temperature`, `top_k`, `seed`, `permanent_unmask`, `confidence_guided`, `proportional_unmask`, `confidence_eos_eot_inf` y `block_length`. El ejemplo publicado por el autor usa 128 tokens nuevos, 64 pasos de denoising, `noise_level=1.0`, `temperature=0.7`, `top_k=3` y `block_length=128`.
+El entrenamiento registra un máximo de 25 000 actualizaciones del optimizador en el experimento `ministral-8b-mask`; el archivo `resolved_config.json` del repositorio contiene la configuración exacta. No se detalla en la información disponible el volumen de tokens, la composición del dataset ni si hubo RLHF o DPO posteriores; al derivar de un modelo instruct, hereda el ajuste conversacional del base. La innovación principal es el propio método BYOD: convertir un modelo autorregresivo en DLM con un coste de adaptación acotado y con posibilidad de fusionar el adaptador, manteniendo el recuento de parámetros original.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está etiquetado como `conversational` y `text-generation`, y el ejemplo del autor usa un `system_prompt` de asistente genérico.
-- Generación por denoising iterativo: produce la respuesta refinando en paralelo posiciones enmascaradas, no token a token.
-- Rellenado y predicción de posiciones enmascaradas (masked infilling), una capacidad que los modelos autorregresivos no ofrecen de forma nativa.
-- Control fino del proceso de generación mediante parámetros de desenmascaramiento (`confidence_guided`, `proportional_unmask`, `permanent_unmask`), lo que permite experimentar con distintas políticas de remasking.
-- Razonamiento, código y matemáticas: no hay información explícita en la model card; estas capacidades se heredan del modelo base Ministral-8B-Instruct-2410, pero no están verificadas por el autor para esta conversión.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: modo de denoising bidireccional con seed reproducible; no se declaran capacidades de visión ni de audio.
-- El método `generate()` causal estándar no es el sampler previsto y no debe usarse según el autor.
+- Generación de texto conversacional mediante denoising iterativo, no mediante decodificación causal token a token.
+- Generación paralela de posiciones enmascaradas con refinamiento sucesivo, lo que permite controlar el número de pasos (por ejemplo, 64) frente a la longitud de salida.
+- Control de la generación mediante parámetros de muestreo: `temperature`, `top_k`, `seed`, `noise_level` y `max_new_tokens`.
+- Mecanismos de desenmascaramiento guiado por confianza y desenmascaramiento proporcional, orientados a mejorar la calidad del refinamiento.
+- Soporte de system prompt para condicionar el estilo de respuesta.
+- Capacidades heredadas del modelo base (razonamiento, código, matemáticas, multilingüismo) no verificadas ni documentadas en la model card para esta variante.
+- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Investigación en modelos de difusión para lenguaje: el modelo permite comparar directamente un transformer autorregresivo convertido a difusión discreta contra su versión original, aislando el efecto del paradigma de generación con los mismos pesos de base.
-- Generación con relleno de huecos (infilling): al predecir posiciones enmascaradas en paralelo, resulta adecuado para completar fragmentos de texto con restricciones de posición, algo que un decoder causal no puede hacer sin reformular el prompt.
-- Experimentación con políticas de desenmascaramiento: los parámetros `confidence_guided`, `proportional_unmask` y `permanent_unmask` permiten estudiar cómo afecta cada estrategia de remasking a la calidad y a la diversidad del texto generado en un modelo de 8 000 millones de parámetros.
-- Generación con presupuesto de pasos controlado: al fijar `num_steps` de forma independiente al número de tokens, se puede estudiar el compromiso entre número de pasos de denoising y calidad de salida, útil en investigación sobre eficiencia de decodificación.
-- Reproducibilidad de experimentos académicos: la combinación de `seed`, configuración resuelta en `resolved_config.json` y checkpoint exacto hace viable replicar resultados en un entorno de laboratorio.
-- Prototipado de decodificación paralela: sirve como banco de pruebas para evaluar si el desenmascaramiento por bloques (`block_length=128`) reduce el número de pasos respecto a la decodificación autorregresiva token a token.
-- Docencia y divulgación sobre modelos de difusión discreta: el tamaño de 8 000 millones de parámetros y la disponibilidad en precisión completa en un espacio de ZeroGPU permiten demostraciones interactivas sin infraestructura dedicada.
-- Cualquier uso en producción comercial queda condicionado por la licencia MRL-0.1 y por el estado de investigación del modelo; no se recomienda para decisiones de alto impacto.
+- Investigación en modelos de difusión de lenguaje: permite experimentar con generación no autorregresiva partiendo de pesos ya entrenados, sin coste de preentrenamiento, usando el código de `lad-generic`.
+- Prototipado de decodificación paralela: útil para medir el compromiso entre número de pasos de denoising (por ejemplo, 64) y calidad de la respuesta en tareas de pregunta-respuesta corta.
+- Evaluación comparativa AR frente a DLM: sirve como punto de partida para estudiar cómo se comporta un mismo modelo base bajo dos paradigmas de generación distintos.
+- Generación de respuestas con control de confianza: el desenmascaramiento guiado por confianza permite analizar qué posiciones se resuelven antes y cómo afecta a la coherencia del texto.
+- Docencia y divulgación: la demo en ZeroGPU facilita demostrar el funcionamiento de la difusión discreta sin infraestructura propia.
+- Reproducción de experimentos: el checkpoint `best` y `resolved_config.json` permiten replicar el experimento `ministral-8b-mask` en entornos de investigación con GPU.
+- Exploración de eficiencia en latencia: al predecir varias posiciones por paso, es un banco de pruebas para estudiar si la denoising reduce el número de pasos efectivos frente a la decodificación autorregresiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, y tampoco se aportan comparaciones cuantitativas frente al modelo base autorregresivo. El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo fusionado de 8 000 millones de parámetros: aproximadamente 16 GB en fp16/bf16, en torno a 8-9 GB en cuantización de 8 bits y alrededor de 5-6 GB en 4 bits.
-- Para el adaptador sin fusionar hay que sumar la memoria del modelo base más la del adaptador (rango 1024 sobre query y value); el repositorio del adaptador ocupa 2,0 GB, aunque el autor no especifica la precisión de almacenamiento.
-- GPU recomendadas: A100 (40 o 80 GB), H100 y GPU con 24 GB o más como la RTX 4090 o la RTX 3090 pueden ejecutar el modelo fusionado en fp16.
-- GPU de consumo: sí cabe en GPU de consumo de gama alta. Con 24 GB (RTX 3090, 4090) se puede usar fp16; con 16 GB (RTX 4080, 4060 Ti 16 GB) es necesario recurrir a cuantización de 8 o 4 bits. El autor no publica requisitos mínimos.
-- Opciones de despliegue: el autor proporciona código propio de inferencia bidireccional en el repositorio `lad-generic` (`diffusion_lm.inference`), con `quantization="none"` en el ejemplo. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, ya que estos motores implementan decodificación autorregresiva y no el sampler de difusión; tampoco se publican pesos GGUF.
-- Latencia y throughput: no disponible. Cualitativamente, el ejemplo del autor ejecuta 64 pasos de denoising para 128 tokens nuevos, por lo que el número de pasadas hacia delante depende de `num_steps` y no del número de tokens, a diferencia de la decodificación autorregresiva. No hay mediciones publicadas.
-- Existe una demo en ZeroGPU en precisión completa: https://huggingface.co/spaces/Ruurd/byod-ministral-8b
+- VRAM estimada para inferencia: el checkpoint sin cuantizar ocupa 2,0 GB como adaptador LoRA, pero requiere cargar el modelo base Ministral-8B; en precisión completa se estiman del orden de 16 GB o más solo para pesos, más memoria para activaciones y el proceso iterativo de denoising (estimación orientativa, no confirmada en la información disponible).
+- GPU recomendadas: A100 o H100 para ejecución cómoda en precisión completa; la demo oficial funciona en ZeroGPU de Hugging Face.
+- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras GPU de consumo; la API de carga admite `quantization="none"` y otras opciones no detalladas, lo que podría facilitar el despliegue en menos VRAM.
+- Opciones de despliegue: el método `generate()` causal estándar no es el sampler previsto; debe usarse la API de inferencia bidireccional de `lad-generic` (`load_hub_adapter_session` y `denoise`). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; dependen del número de pasos de denoising, la longitud de bloque y el hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Paradigma de generación | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Paradigma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BYOD-Ministral-8B | ~8 000 M (adaptador fusionable) | No disponible en la model card | Difusión discreta enmascarada con sampler propio | mrl-0.1 | Adaptador PEFT en safetensors; requiere código propio |
-| mistralai/Ministral-8B-Instruct-2410 (base) | ~8 000 M | 128 000 tokens según Mistral AI | Autorregresivo causal | mrl-0.1 | Pesos completos en Hugging Face; puede requerir aceptar licencia y token |
-| Llama-3.1-8B-Instruct | ~8 000 M | 128 000 tokens | Autorregresivo causal | Licencia comunitaria de Llama 3.1 | Amplia disponibilidad, múltiples cuantizaciones y soporte en vLLM, llama.cpp y Ollama |
-| Qwen2.5-7B-Instruct | ~7 600 M | 128 000 tokens | Autorregresivo causal | Apache 2.0 | Amplia disponibilidad, ecosistema extenso de cuantizaciones |
+| BYOD-Ministral-8B | 8B aprox. | no disponible | Difusion discreta (denoising) | mrl-0.1 | Hugging Face, demo ZeroGPU |
+| mistralai/Ministral-8B-Instruct-2410 | 8B aprox. | no disponible | Autorregresivo causal | Mistral Research License | Hugging Face |
+| Otros DLM de difusion discreta (p. ej. variantes de LLaDA o Diffusion-LM) | variable | no disponible | Difusion discreta | variable | Hugging Face / repositorios de investigacion |
 
-No se dispone de datos de benchmarks para BYOD-Ministral-8B ni de comparaciones publicadas por el autor frente a estas alternativas, por lo que la comparación se limita a especificaciones y régimen de licencia. Los datos de contexto y parámetros del modelo base y de las alternativas provienen de la documentación pública de sus respectivos desarrolladores, no de la información de este repositorio.
+La comparación cuantitativa de rendimiento con alternativas no está disponible en la información proporcionada; los modelos DLM comparables no se detallan en la model card.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el propio autor lo etiqueta como tal y advierte de que puede producir texto inexacto, repetitivo, sesgado o inseguro.
-- No debe usarse para decisiones de alto impacto sin verificación independiente.
-- Hereda las limitaciones del modelo base y de sus datasets, incluidos los sesgos presentes en ellos.
-- La licencia mrl-0.1 (Mistral Research License 0.1) es restrictiva: el uso comercial requiere revisar los términos y, con toda probabilidad, obtener una licencia aparte de Mistral AI. El adaptador queda sujeto a los términos del modelo base.
-- El acceso al modelo base puede requerir aceptar su licencia y usar un token de Hugging Face.
-- El método `generate()` autorregresivo estándar no es el sampler previsto; usarlo produce resultados incorrectos. Es necesario el código de `lad-generic`.
-- No hay soporte declarado en motores de inferencia habituales (vLLM, TGI, llama.cpp, Ollama) ni pesos GGUF, lo que complica el despliegue en producción.
-- No se publican datos de contexto, idiomas soportados, composición del dataset de entrenamiento ni evaluación de sesgos específica para esta conversión.
-- Riesgo de alucinación no cuantificado: no hay benchmarks ni evaluaciones de fidelidad publicadas.
-- La reproducibilidad depende de fijar `seed` y de la configuración de desenmascaramiento; los parámetros del sampler (`num_steps`, `noise_level`, `top_k`, `confidence_guided`) alteran sustancialmente la salida.
-- Modelo muy reciente y sin validación de la comunidad: 0 descargas y 0 likes en el momento de la consulta.
-- La fecha de creación registrada en Hugging Face (2026-09-19) es posterior a la fecha de esta consulta, dato que conviene verificar en el repositorio.
+- Modelo de investigación: el autor advierte explícitamente de que puede generar texto inexacto, repetitivo, sesgado o inseguro, y no debe usarse para decisiones de alto riesgo sin verificación independiente.
+- Hereda los sesgos y limitaciones del modelo base Ministral-8B-Instruct-2410 y de sus datasets de entrenamiento.
+- Riesgo de alucinación no cuantificado; no hay evaluaciones publicadas en la información disponible.
+- El método `generate()` causal estándar no es el sampler previsto; usarlo produce resultados no representativos del modelo.
+- Licencia mrl-0.1 (Mistral Research License), con restricciones para uso comercial; además, el adaptador queda sujeto a los términos del modelo base, cuyo acceso puede requerir aceptar licencia y usar un token de Hugging Face.
+- Idiomas soportados y longitud de contexto no declarados para esta variante.
+- Sin soporte documentado de tool calling ni de flujos agénticos.
+- El repositorio contiene solo el adaptador LoRA (2,0 GB), no el modelo completo fusionado; es necesario descargar el base para ejecutarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ruurd/BYOD-Ministral-8B
+- Paper BYOD: https://arxiv.org/abs/2610.41574
 - Modelo base: https://huggingface.co/mistralai/Ministral-8B-Instruct-2410
-- Demo en ZeroGPU: https://huggingface.co/spaces/Ruurd/byod-ministral-8b
-- Código de inferencia bidireccional (lad-generic): https://github.com/RuurdKuiper/lad-generic
+- Demo ZeroGPU: https://huggingface.co/spaces/Ruurd/byod-ministral-8b
+- Codigo de inferencia (lad-generic): https://github.com/RuurdKuiper/lad-generic
 - Licencia MRL-0.1: https://mistral.ai/licenses/MRL-0.1.md
-- Resultados de la búsqueda web: no se ha recuperado ningún enlace relevante sobre el modelo; los resultados devueltos corresponden a dominios de comercio electrónico sin relación con el contenido solicitado.

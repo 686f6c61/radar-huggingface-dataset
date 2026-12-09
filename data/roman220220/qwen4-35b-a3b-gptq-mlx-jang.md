@@ -2,103 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-gptq-mlx-jang es una cuantizacion del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario roman220220 (IPSupport). Se trata de un modelo de mezcla de expertos (MoE) con 256 expertos enrutados, de los cuales 8 estan activos por token, lo que resulta en aproximadamente 3.000 millones de parametros activos sobre un total de 55.960 millones de parametros reales segun los safetensors del repositorio. El modelo base combina atencion lineal hibrida, hiper-conexiones, embeddings n-gram por capa y un codificador de vision.
+Qwen4-35B-A3B-gptq-mlx-jang es una cuantización de 4 bits del modelo Qwen4-35B-A3B de Alibaba Qwen, preparada por el usuario roman220220 para su ejecución en MLX, el framework de Apple para Apple Silicon. El modelo base es un transformer de mezcla de expertos (MoE) con 256 expertos enrutados (8 activos por token, unos 3 000 millones de parámetros por token), atención híbrida entre atención lineal y atención dispersa, hiperconexiones, embeddings n-gram por capa y un codificador de visión. Esta versión emplea GPTQ con una receta de bits por componente (atención a 8 bits, atención lineal a 6, experto compartido a 6 y expertos enrutados a 4) para reducir el peso de 114 GB en bf16 a 33,4 GB (34,3 GB con la cabeza MTP).
 
-La relevancia de esta publicacion reside en la receta de cuantizacion: GPTQ con bits por componente (8 bits para atencion completa, 6 bits para atencion lineal Gated DeltaNet y experto compartido, 4 bits para expertos enrutados y tablas de embeddings n-gram), que reduce el modelo de 114 GB en bf16 a 33,4 GB en formato MLX, con un incremento de perplejidad de solo el 1,0 por ciento en texto y el 1,8 por ciento en codigo. El codificador de vision se conserva a 8 bits.
+El objetivo es hacer viable en hardware de consumo (Mac con Apple Silicon) un modelo que en precisión completa requiere varios aceleradores. La cuantización mantiene el codificador de visión a 8 bits y la cabeza de predicción multi-token (MTP) para decodificación especulativa, lo que permite acelerar la generación entre 1,2 y 1,6 veces con dos borradores por paso. El coste en calidad es modesto: un aumento de perplejidad del 1,0 % en texto y del 1,8 % en código respecto al modelo en bf16.
 
-El modelo esta pensado para ejecutarse localmente en Apple Silicon mediante la libreria MLX y el fork ipsupport-llc/mlx-lm, con soporte de vision que requiere dicho fork en el commit bcb039c o posterior. El modelo base no esta publicado de forma abierta en el momento de redactar esta ficha, por lo que los datos de arquitectura y entrenamiento provienen de la model card del cuantizador.
+El resultado es relevante para desarrolladores que quieran desplegar localmente un modelo multimodal con capacidades de razonamiento, código y visión, con una API compatible con OpenAI a través de la aplicación LLMTray, sin enviar datos fuera del equipo. La licencia Apache 2.0 del modelo base facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal hibrida (Gated DeltaNet + atencion completa), hiper-conexiones, embeddings n-gram por capa y codificador de vision |
-| Parametros totales | 55.960.571.376 (55,96 mil millones) |
-| Parametros activos | Aproximadamente 3 mil millones por token (256 expertos enrutados, 8 activos) |
+| Arquitectura | Transformer MoE con atención híbrida (atención completa + atención lineal Gated DeltaNet), hiperconexiones, embeddings n-gram por capa y codificador de visión |
+| Parametros totales | 55 964 571 376 (≈56 000 millones) |
+| Parametros activos | ≈3 000 millones por token (8 de 256 expertos enrutados) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ con receta por componente: 8 bits (atencion completa, proyecciones de embedding, embeddings y head, vision), 6 bits (atencion lineal Gated DeltaNet, experto compartido), 4 bits (expertos enrutados, tablas n-gram), bf16 (mixers de hiper-conexion, router, gates) |
+| Tipos de cuantizacion | GPTQ 4 bits (expertos enrutados y embeddings n-gram), 6 bits (atención lineal y experto compartido), 8 bits (atención completa, embeddings, cabeza de salida, codificador de visión y cabeza MTP); bf16 en mezcladores de hiperconexión, router y puertas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 4 bits, tamano de repo 33,3 GB |
+| Formato de pesos | safetensors (MLX), cuantización GPTQ; existe una variante GGUF del mismo autor |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE con 256 expertos enrutados por capa, de los cuales se activan 8 por token, lo que da unos 3.000 millones de parametros activos. Incorpora atencion lineal hibrida: 30 de las 40 capas usan Gated DeltaNet (atencion lineal) y 10 usan atencion completa con un indexador QSA. Ademas incluye hiper-conexiones, embeddings n-gram por capa y un codificador de vision. La capa de prediccion multi-token del modelo base no esta incluida en esta build de MLX porque MLX aun no la ejecuta para Qwen4.
+El modelo base Qwen4-35B-A3B combina 40 capas: 10 con atención completa (con un indexador QSA) y 30 con atención lineal Gated DeltaNet. Emplea 256 expertos enrutados por capa con 8 activos, un experto compartido y un router, además de hiperconexiones para la mezcla de flujos residuales y embeddings n-gram por capa. Incluye un codificador de visión y una cabeza de predicción multi-token (MTP) destinada a decodificación especulativa. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no se detallan en la información disponible.
 
-El proceso de cuantizacion lo detalla el autor: GPTQ calibrado con compensacion de error Hessiano sobre la rejilla afina de MLX, con 128 fragmentos de 512 tokens (mitad wikitext-2 de entrenamiento y mitad codigo fuente Python), capa por capa, sobre una A100. Cada experto enrutado se calibro con los tokens que el router le asigna, aproximadamente mil tokens de media por experto. Los ficheros MLX conservan los codigos, escalas y sesgos propios de GPTQ en lugar de recuantizar sobre la rejilla derivada de minimos y maximos, que habria cambiado el 17,7 por ciento de las palabras de codigo empaquetadas. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre si se aplicaron RLHF o DPO.
+Esta cuantización se calibró con GPTQ sobre 128 fragmentos de 512 tokens, mitad de wikitext-2 de entrenamiento y mitad de código Python, capa a capa (cada capa sobre las salidas de las ya cuantizadas) en una A100. Cada experto enrutado vio unas mil tokens de media. Los archivos MLX conservan los códigos, escalas y sesgos propios de GPTQ, evitando la re-derivación de la rejilla que MLX aplicaría por defecto (que habría alterado el 17,7 % de las palabras de código empaquetadas). La cabeza MTP se calibró del mismo modo sobre las salidas de las capas cuantizadas de esta propia build.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Generacion de codigo, incluida la escritura de funciones Python segun el ejemplo de la model card.
-- Razonamiento matematico (capacidad del modelo base; no verificada en esta cuantizacion).
-- Vision e imagen-a-texto: el codificador de vision se conserva a 8 bits y la model card reporta una similitud coseno de 0,992 frente a HF transformers en las caracteristicas del encoder.
-- Modo thinking activado por defecto, con parametros de muestreo especificos (temperatura 1,0, top_p 0,95, top_k 20 en thinking; temperatura 0,7, top_p 0,8, top_k 20, presence_penalty 1,5 en no-thinking).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Servidor compatible con API de OpenAI mediante `mlx_lm.server`.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) heredado del modelo base.
+- Generación y comprensión de código, incluyendo calibración específica sobre Python.
+- Capacidades matemáticas y de razonamiento lógico (no verificadas en esta cuantización).
+- Visión: pipeline image-text-to-text con codificador de visión a 8 bits; describe imágenes correctamente (las características del codificador MLX coinciden con las de HF transformers a coseno 0,992).
+- Decodificación especulativa mediante la cabeza MTP, con 66 % de aceptación del primer borrador en texto inglés y 83 % en Python.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling y function calling: no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: ejecutar el modelo en un Mac con MLX y el fork ipsupport-llc/mlx-lm, manteniendo las tablas de embeddings n-gram en disco con `--mmap-lookup-tables` para dejar unos 22 GB de pesos en memoria.
-- Asistente de codigo en local: usar el modelo con `mlx_lm.generate` para generar funciones y scripts (por ejemplo, parseo de fechas ISO-8601) sin enviar codigo a servicios externos.
-- Servicio de API compatible con OpenAI: levantar `mlx_lm.server` en el puerto 8080 y conectar agentes de programacion y aplicaciones que hablen el protocolo de OpenAI.
-- Descripcion de imagenes y tareas imagen-a-texto: aprovechar el codificador de vision a 8 bits para tareas de captioning o analisis visual con el fork de MLX que incluye el encoder de Qwen4.
-- Prototipado de pipelines de cuantizacion: reutilizar la receta GPTQ por componente (8/6/6/4 bits) y los scripts de rromenskyi/quant-ternary como referencia para cuantizar otros modelos MoE.
-- Despliegue en Windows o con llama.cpp: usar el hermano GGUF (roman220220/Qwen4-35B-A3B-GGUF-jang-imatrix) con LLMTray para Windows, que ademas incluye la capa de prediccion multi-token para decodificacion especulativa.
-- Evaluacion de modelos MoE con vision en entornos con memoria limitada: el formato de 33,4 GB permite probar un MoE de 56.000 millones de parametros en hardware donde el bf16 de 114 GB no cabria.
+- Asistencia de código en local: el modelo puede generar y revisar código Python en un Mac sin conexión, con una perplejidad en código solo un 1,8 % superior a la del modelo en bf16 y aceleración por decodificación especulativa (hasta 30,3 tokens/s en A100 con dos borradores).
+- Análisis de imágenes en el dispositivo: gracias al codificador de visión a 8 bits, puede describir y razonar sobre capturas, diagramas o fotografías sin subir datos a la nube, útil en entornos con requisitos de privacidad.
+- Agentes de programación locales: integrable en LLMTray con API compatible con OpenAI, permite conectar asistentes de código que operan completamente en el equipo.
+- Documentación técnica y resúmenes: con capacidad de contexto largo (longitud exacta no disponible), adecuado para resumir repositorios o manuales extensos.
+- Prototipado de investigación en MoE: al ser una build MLX con GPTQ por componente, sirve para estudiar el impacto de recetas de bits mixtas en calidad y velocidad.
+- Despliegue en estaciones de trabajo Apple Silicon: con las tablas de embeddings n-gram mapeadas en disco (unos 22 GB de pesos en memoria), permite ejecutar un modelo de 56 000 millones de parámetros totales en un solo equipo.
+- Evaluación comparativa de cuantizaciones: útil para medir la degradación de perplejidad y la tasa de aceptación especulativa frente a bf16 en tareas de texto y código.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son mediciones de perplejidad del cuantizador, no benchmarks estandar:
+Perplejidad medida por el autor (40 × 512 tokens):
 
-| Metrica | bf16 (HF transformers) | Esta cuantizacion (MLX) | Diferencia |
+| Modelo | Tamano | PPL texto | vs bf16 | PPL codigo | vs bf16 |
+|---|---|---|---|---|---|
+| bf16 (HF transformers) | 114 GB | 9,036 | — | 2,408 | — |
+| Esta build (MLX) | 33,4 GB | 9,130 | +1,0 % | 2,450 | +1,8 % |
+
+Velocidad de generación (tokens/s, 256 tokens tras el prompt, mediana de dos ejecuciones, A100 con mlx[cuda]):
+
+| Borradores por paso | Codigo | Prosa | Razonamiento |
 |---|---|---|---|
-| Tamano | 114 GB | 33,4 GB | -70,7 % |
-| Perplejidad texto (wikitext-2 test, 40 x 512 tokens) | 9,036 | 9,130 | +1,0 % |
-| Perplejidad codigo (biblioteca estandar Python, 40 x 512 tokens) | 2,408 | 2,450 | +1,8 % |
+| Ninguno | 21,3 | 21,2 | 20,7 |
+| 1 | 28,2 | 24,7 | 28,0 |
+| 2 | 30,3 | 26,3 | 33,3 |
+| 3 | 24,9 | 23,4 | 29,5 |
+| Adaptativo hasta 3 | 28,5 | 26,9 | 30,9 |
 
-El autor indica que los benchmarks de la model card del modelo base son de Qwen para el modelo bf16 y no se han vuelto a ejecutar sobre esta cuantizacion. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible. Tampoco se midieron velocidad ni memoria en Mac para esta build.
+Tasa de aceptación del primer borrador (greedy, texto reservado): 66 % en inglés (wikitext-2), 83 % en Python. Los benchmarks del modelo base (MMLU, HumanEval, GSM8K, etc.) son los publicados por Qwen para la versión bf16 y no se han re-ejecutado sobre esta cuantización; no se dispone de sus cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 33,4 GB de pesos en disco; con `--mmap-lookup-tables` quedan unos 22 GB de pesos en memoria (las tablas n-gram de 11,5 GB permanecen en disco).
-- GPU recomendadas: Apple Silicon con memoria unificada suficiente para alojar los pesos; la calibracion se hizo en una A100, pero no se documenta inferencia en GPU NVIDIA para este formato MLX.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con 32 GB o mas de memoria unificada; no se especifican modelos concretos de Mac.
-- Opciones de despliegue: MLX con el fork ipsupport-llc/mlx-lm (`mlx_lm.generate`, `mlx_lm.server`); LLMTray para macOS; para Windows o llama.cpp, usar el hermano GGUF con LLMTray for Windows.
-- Latencia y throughput: no medidos para esta build.
+- VRAM/peso en memoria: 33,4 GB de pesos (34,3 GB con la cabeza MTP). Con las tablas de embeddings n-gram mapeadas en disco mediante `--mmap-lookup-tables` del fork ipsupport-llc/mlx-lm, quedan unos 22 GB de pesos en memoria.
+- GPU recomendadas: Apple Silicon (M-series) con memoria unificada suficiente; el autor midió en una NVIDIA A100 con el backend CUDA de MLX, aunque advierte que un Mac diferirá.
+- GPU de consumo: cabe en Mac con 32 GB o más de memoria unificada si se usa el mapeo en disco; sin él, requiere al menos 34 GB.
+- Opciones de despliegue: MLX (librería mlx), aplicación LLMTray para macOS con API compatible con OpenAI, y el fork ipsupport-llc/mlx-lm (soporte de la cabeza Qwen4 MTP en `mlx_lm.generate` y `mlx_lm.server`). Para Windows o llama.cpp existe la variante GGUF del mismo autor.
+- Latencia y throughput: 20,7–21,3 tokens/s sin borradores y hasta 33,3 tokens/s con dos borradores en A100; no se han medido velocidad ni memoria en Mac para esta build.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-gptq-mlx-jang (este) | 55,96 mil millones totales, ~3 mil millones activos | no disponible | Apache 2.0 | safetensors MLX, 33,4 GB | Cuantizacion GPTQ 8/6/6/4 con vision a 8 bits |
-| Qwen4-35B-A3B-GGUF-jang-imatrix (hermano) | 55,96 mil millones totales, ~3 mil millones activos | no disponible | Apache 2.0 | GGUF | Incluye capa de prediccion multi-token para decodificacion especulativa en llama.cpp |
-| Qwen/Qwen4-35B-A3B (modelo base) | 55,96 mil millones totales, ~3 mil millones activos | no disponible | Apache 2.0 | bf16, 114 GB | Referencia sin cuantizar; benchmarks en su model card |
+| Qwen4-35B-A3B (bf16) | ≈56 000 M (≈3 000 M activos) | no disponible | Apache 2.0 | Hugging Face | Referencia de calidad; 114 GB, requiere hardware de datacenter |
+| Esta build (GPTQ MLX) | ≈56 000 M (≈3 000 M activos) | no disponible | Apache 2.0 | Hugging Face | 33,4 GB, +1,0 % PPL texto, +1,8 % PPL código, decodificación especulativa |
+| Qwen4-35B-A3B-GGUF-jang-imatrix | ≈56 000 M (≈3 000 M activos) | no disponible | Apache 2.0 | Hugging Face | Variante GGUF del mismo autor para llama.cpp y Windows |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de las perplejidades reportadas.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; se remite a la model card del modelo base.
-- Riesgo de alucinacion: no cuantificado para esta build; aplican las limitaciones del modelo base.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las limitaciones de uso previsto del modelo base se aplican sin cambios.
-- La capa de prediccion multi-token no esta incluida en esta build de MLX, por lo que no se puede usar decodificacion especulativa con ella; si esta en el hermano GGUF.
-- La entrada de imagen requiere el fork ipsupport-llc/mlx-lm en el commit bcb039c o posterior; el `mlx-lm` estandar carga el modelo solo como texto.
-- Los benchmarks del modelo base no se han reejecutado sobre esta cuantizacion; los unicos datos propios son perplejidades.
-- No se han medido velocidad ni memoria en Mac para esta build.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
+- La cuantización introduce una degradación medible: +1,0 % de perplejidad en texto y +1,8 % en código respecto a bf16; los benchmarks del modelo base no se han re-ejecutado sobre esta build.
+- Los sesgos del modelo base no se documentan en la información disponible; al ser un modelo entrenado por Qwen, cabe esperar los sesgos habituales de los corpus web, no evaluados aquí.
+- Riesgo de alucinación inherente al modelo base; no se han realizado evaluaciones específicas de fidelidad sobre esta cuantización.
+- La longitud de contexto y los idiomas soportados no se especifican; conviene verificarlos contra la model card del modelo base antes de usarlo en producción.
+- El rendimiento y el consumo de memoria en Mac no se han medido para esta build; las cifras de velocidad proceden de una A100 con backend CUDA de MLX.
+- La decodificación especulativa requiere el fork ipsupport-llc/mlx-lm con soporte de la cabeza Qwen4; versiones anteriores cargan el modelo sin ella y pierden la aceleración.
+- El mapeo en disco de las tablas n-gram depende de dicho fork; sin él, el modelo necesita los 34,3 GB completos en memoria.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo cuantizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/roman220220/Qwen4-35B-A3B-gptq-mlx-jang
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Hermano GGUF: https://huggingface.co/roman220220/Qwen4-35B-A3B-GGUF-jang-imatrix
-- Fork de MLX: https://github.com/ipsupport-llc/mlx-lm
-- Pipeline y scripts de cuantizacion: https://github.com/rromenskyi/quant-ternary
+- Variante GGUF: https://huggingface.co/roman220220/Qwen4-35B-A3B-GGUF-jang-imatrix
+- Fork MLX con soporte Qwen4 MTP: https://github.com/ipsupport-llc/mlx-lm
+- Pull request del soporte MTP: https://github.com/ipsupport-llc/mlx-lm/pull/71
 - LLMTray para macOS: https://www.ipsupport.us/llmtray/
 - LLMTray para Windows: https://github.com/ipsupport-llc/llmtray-windows
 - Descarga de LLMTray: https://github.com/ipsupport-llc/llmtray/releases/latest/download/LLMTray-Full.dmg
-- IPSupport: https://www.ipsupport.us

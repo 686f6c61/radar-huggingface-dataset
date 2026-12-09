@@ -57,63 +57,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Clinical Entity Linking",
-      "dataset": "Medical Guidelines Disambiguation Benchmark (v2.1)",
-      "metric": "Final Triplet Loss",
-      "value": 0.0497
-    },
-    {
-      "task": "Clinical Entity Linking",
-      "dataset": "Medical Guidelines Disambiguation Benchmark (v2.1)",
-      "metric": "Caesarean Delivery Margin",
-      "value": 0.2062
-    },
-    {
-      "task": "Clinical Entity Linking",
-      "dataset": "Medical Guidelines Disambiguation Benchmark (v2.1)",
-      "metric": "Prior Vaginal Delivery Margin",
-      "value": 0.3301
-    },
-    {
-      "task": "Clinical Entity Linking",
-      "dataset": "Medical Guidelines Disambiguation Benchmark (v2.1)",
-      "metric": "DrivenData Class Macro-IoU (v2.0)",
-      "value": 0.5646
-    },
-    {
-      "task": "Clinical Entity Linking",
-      "dataset": "Medical Guidelines Disambiguation Benchmark (v2.1)",
-      "metric": "Cross-Encoder Accuracy (v2.0)",
-      "value": 0.9683
-    }
-  ],
-  "sources": [
-    {
-      "title": "Cagliari - Il sito ufficiale del Cagliari Calcio",
-      "url": "https://cagliaricalcio.com/",
-      "snippet": "Scopri tutte le novità, il calendario e le informazioni ufficiali sul Cagliari Calcio, una delle squadre più amate in Italia."
-    },
-    {
-      "title": "Biglietti - Cagliari",
-      "url": "https://cagliaricalcio.com/biglietti/",
-      "snippet": "Cagliari Calcio reserves the right not to accept requests submitted after the deadline. Accreditation requests must include the scout’s …"
-    },
-    {
-      "title": "Cagliari Calcio Store: match kits, apparel, gadgets",
-      "url": "https://store.cagliaricalcio.com/en/",
-      "snippet": "Buy Cagliari match shirts and official products in the online shop"
-    },
-    {
-      "title": "Cagliari Calcio Store: kit gara, abbigliamento, gadget",
-      "url": "https://store.cagliaricalcio.com/",
-      "snippet": "Acquista le maglie gara e i prodotti ufficiali del Cagliari nel negozio online"
-    },
-    {
-      "title": "Home - Cagliari Calcio - ISLANDERS",
-      "url": "https://islanders.cagliaricalcio.com/",
-      "snippet": "acquistando prodotti sullo Store Ufficiale del Cagliari Calcio; partecipando agli eventi e alle iniziative ufficiali organizzate dal Club; …"
-    }
-  ]
+  "benchmarks": [],
+  "sources": []
 }

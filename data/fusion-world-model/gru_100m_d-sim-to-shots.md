@@ -2,88 +2,95 @@
 
 ## Resumen
 
-`gru_100m_d-sim-to-shots` es un modelo del mundo (world model) para plasmas de tokamak desarrollado por el colectivo `fusion-world-model`. Se trata de una red recurrente de tipo GRU con un presupuesto de 100 millones de parametros, entrenada con la receta (d) descrita como "preentrenamiento en simulador y despues disparos" (sim-to-shots). El modelo predice la evolucion temporal de variables de plasma en dispositivos de fusion por confinamiento magnetico, lo que lo situa en la interseccion entre el aprendizaje automatico y la fisica de plasmas.
+`gru_100m_d-sim-to-shots` es un modelo del mundo (world model) especializado en plasmas de tokamak, publicado por el usuario `fusion-world-model` en Hugging Face bajo licencia CC BY-SA 4.0. No se trata de un modelo de lenguaje: es una red recurrente (GRU) de 100 millones de parámetros entrenada para modelar la dinámica temporal de plasmas en reactores de fusión, con aplicaciones en control y predicción de escenarios de operación.
 
-El repositorio no contiene un modelo de lenguaje: es un checkpoint de series temporales orientado a control y prediccion de plasmas. Los pesos se distribuyen en formato PyTorch (`.pt`) y el repositorio ocupa 2,8 GB, coherente con un modelo de 100M de parametros mas checkpoints auxiliares de semillas y controladores PPO entrenados sobre el modelo congelado. La licencia es CC BY-SA 4.0, heredada de los datos FAIR-MAST sobre los que se entrena.
+La receta de entrenamiento consta de dos fases: un preentrenamiento sobre datos de simulador (receta "d", simulador y después shots), seguido de ajuste con datos experimentales de descargas reales ("shots"). La arquitectura elegida es una GRU de 2 capas con dropout de 0,1 y un calentamiento (warmup) de 4.000 pasos, seleccionada entre 25 configuraciones evaluadas por una búsqueda automatizada.
 
-Su relevancia actual radica en que aplica el paradigma de world models (preentrenar en simulador y transferir a datos reales) a un dominio cientifico con escasez de datos experimentales, como son los disparos de tokamak. El checkpoint de referencia del articulo es la revision `release-2026.11.13rc2` (commit `1fe30c10`); `final.pt` corresponde a la configuracion de indice 10, la mejor clasificada por la regla de seleccion del autor.
+El modelo es relevante para la comunidad de fusión por su enfoque de "world model": aprender una representación dinámica del plasma que permita simular y predecir su evolución, una pieza clave para el control en tiempo real de reactores como ITER, SPARC o STEP. El repositorio incluye el checkpoint principal (`final.pt`), dos réplicas con semillas distintas (`seed_1.pt`, `seed_2.pt`) y metadatos de configuración y selección.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | GRU (recurrente, 2 capas, dropout 0.1, warmup de 4.000 pasos en el piloto de diseno) |
-| Parametros totales | 100M (presupuesto de parametros) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | GRU (2 capas, dropout 0,1, warmup de 4.000 pasos) |
+| Parámetros totales | 100M (presupuesto de parámetros) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No aplica (modelo de series temporales, no de lenguaje) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | PyTorch (`.pt`); no se distribuyen safetensors ni GGUF |
+| Formato de pesos | PyTorch (`.pt`) |
+| Tamaño del repositorio | 1,2 GB |
+| Librería | PyTorch |
+| Tarea | Modelado de series temporales de plasmas de tokamak |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red recurrente GRU con dos capas y dropout de 0,1, entrenada con un warmup de 4.000 pasos en el piloto de diseno. El autor indica que el checkpoint del articulo es la revision `release-2026.11.13rc2`, cuya configuracion principal usa el GRU en su diseno ganador; `final.pt` en main es la configuracion de indice 10 de las 20 exploradas en la busqueda de hiperparametros, seleccionada por la regla de seleccion registrada en `selection.json`. Los ficheros `seed_1.pt` a `seed_4.pt` corresponden a la misma configuracion reentrenada con semillas distintas.
+La arquitectura es una red neuronal recurrente de tipo GRU (Gated Recurrent Unit) con 2 capas y dropout de 0,1, entrenada con un calentamiento de 4.000 pasos. El presupuesto de parámetros es de 100 millones. Esta configuración fue la ganadora de una búsqueda que evaluó 25 configuraciones distintas, seleccionada según la regla de selección registrada en `selection.json`.
 
-La receta de entrenamiento es (d): preentrenamiento en simulador y posterior ajuste con disparos reales (sim-to-shots). Los datos de entrenamiento pueden apoyarse en un conjunto de fuentes fisicas citadas por el autor: FAIR-MAST (UKAEA), HDB5 (base de datos internacional de confinamiento H-mode), PR08 (base de perfiles multi-tokamak del ITPA), Open Density Limit Database de Alcator C-Mod, base de transiciones L-H de TCV, OpenSTEP (escenario SPP-001 de STEP), SPARCPublic (Commonwealth Fusion Systems), tablas de flujos QuaLiKiz QLKNN10D y QLKNN11D, y descripciones de maquina de ITER, MAST Upgrade, SPARC y STEP. El autor no detalla en la model card el numero de tokens ni la composicion exacta del dataset.
-
-El repositorio incluye ademas controladores entrenados con una receta PPO congelada sobre el world model de `final.pt` (directorio `e4/`), y una variante `finetune_fixed/final.pt` con etapa de ajuste fino a tasa de aprendizaje fija. Tambien conserva `old_recipe/final.pt`, un checkpoint de una receta anterior (con suelo inferior en la dispersion predicha, sin tope en la verosimilitud y sin warmup de tasa de aprendizaje).
+El entrenamiento sigue la receta (d): primero un preentrenamiento sobre datos de simulador y después un ajuste sobre descargas experimentales ("shots"). Los datos de entrenamiento se apoyan en múltiples fuentes de la comunidad de fusión, entre ellas FAIR-MAST (UKAEA), la base de datos HDB5 de confinamiento H-mode, PR08 del ITPA, la Open Density Limit Database de Alcator C-Mod, la base de datos de transición L-H de TCV, OpenSTEP (escenario SPP-001 de STEP), SPARCPublic de Commonwealth Fusion Systems, las tablas de flujo QLKNN10D y QLKNN11D de QuaLiKiz, y descripciones de máquinas de ITER, MAST Upgrade, SPARC y STEP. No se especifica el número de tokens ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Prediccion de series temporales de variables de plasma en tokamak.
-- Modelado del mundo (world model) para entrenamiento de politicas de control en simulacion.
-- Soporte de entrenamiento de controladores PPO sobre el modelo congelado (los controladores de la evaluacion 4 se incluyen en el repositorio).
-- Transferencia sim-to-real: preentrenamiento en simulador seguido de ajuste con disparos.
-- No es un modelo de lenguaje: no soporta generacion de texto, codigo, matematicas, vision, audio, tool calling ni agentes multi-paso.
-- No se documentan capacidades multilingues (no aplica).
+- Modelado y predicción de la evolución temporal de plasmas de tokamak.
+- Simulación de dinámica de plasma aprendida (world model) a partir de estados previos.
+- Preentrenamiento sobre simulador y ajuste sobre descargas experimentales reales.
+- Representación de dinámicas multi-variable de series temporales de fusión.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM.
+- No dispone de capacidades multilingües, visión ni audio.
+- No dispone de modo "thinking" ni etiquetas think.
 
 ## Casos de uso
 
-- Prediccion de la evolucion temporal de un disparo de tokamak: el modelo recibe el estado del plasma y predice la trayectoria futura de las variables de interes, util para validar escenarios antes de ejecutarlos en maquina.
-- Entrenamiento de politicas de control en simulacion: los controladores PPO incluidos en `e4/` se entrenaron sobre el world model congelado, lo que permite explorar estrategias de control sin riesgo sobre el dispositivo real.
-- Diseno de escenarios en reactores tipo SPARC o STEP: usar el world model para evaluar rapidamente la viabilidad de configuraciones antes de dedicar tiempo de maquina.
-- Aumento de datos para bases de datos de confinamiento: generar trayectorias sinteticas plausibles que complementen HDB5 o PR08 en regimenes con pocos disparos.
-- Estudio de transiciones L-H y limites de densidad: el modelo puede emplearse para analizar regimenes cercanos a los limites operativos usando las bases de datos de TCV y Alcator C-Mod citadas.
-- Investigacion en world models cientificos: servir como referencia reproducible (semillas multiples, `selection.json`, `manifest.json` con SHA-256) para estudiar la transferencia simulador-a-experimento en dominios con datos escasos.
+- Predicción de la evolución del plasma en tokamaks: el modelo puede anticipar la trayectoria temporal de variables de plasma a partir de un estado inicial, útil para sistemas de control predictivo en reactores experimentales.
+- Control en tiempo real de descargas: integrado en bucles de control, permite estimar el estado futuro del plasma y ajustar actuadores antes de que se produzcan disrupciones.
+- Exploración de escenarios de operación: sirve para simular configuraciones de plasma candidatas antes de ejecutarlas en la máquina, reduciendo el coste experimental.
+- Transferencia simulador a experimento: gracias a su receta de preentrenamiento en simulador y ajuste en shots, puede adaptarse a nuevas máquinas con pocos datos experimentales.
+- Análisis de transiciones de confinamiento: modela fenómenos como la transición L-H usando datos de TCV y otras bases de datos incluidas en el entrenamiento.
+- Estudio de límites de densidad y disrupciones: apoyado en la Open Density Limit Database de Alcator C-Mod, puede emplearse para caracterizar regímenes operativos seguros.
+- Investigación en world models para ciencia: sirve como base para estudiar técnicas de modelado aprendido de sistemas físicos complejos y su validación frente a simuladores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de metricas (error de prediccion, recompensa de los controladores, comparacion con baselines) ni referencias a resultados numericos del articulo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Un modelo de 100M de parametros en precision completa ocupa del orden de 0,4 GB solo en pesos, pero el autor no documenta requisitos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; por tamano seria plausible, pero no se aportan datos.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de series temporales). El unico formato soportado es PyTorch (`.pt`), cargado con el codigo de entrenamiento del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible explícitamente; con 100M de parámetros, la inferencia en FP32 requeriría aproximadamente 0,4 GB solo para pesos, más memoria para estados y batch.
+- GPU recomendadas: no disponibles; por tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) debería poder ejecutar el modelo.
+- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño de 100M de parámetros.
+- Opciones de despliegue: PyTorch (formato nativo `.pt`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye referencias a otros world models de tokamak ni a modelos comparables de la misma categoria, ni datos de rendimiento que permitan una comparacion cuantitativa.
+No disponible. No se proporcionan en la información modelos comparables de la misma categoría (world models de plasmas de tokamak con GRU de 100M).
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio especifico (plasmas de tokamak): no es utilizable fuera de ese ambito y no procesa lenguaje natural.
-- No se documentan sesgos, pero al entrenarse sobre bases de datos experimentales concretas (FAIR-MAST, HDB5, PR08, entre otras) puede heredar los sesgos de cobertura de dichas bases (regimenes, maquinas y condiciones sobrerrepresentados).
-- Riesgo de alucinacion en sentido fisico: el modelo puede predecir trayectorias plausibles pero no validas fuera de la distribucion de entrenamiento; el autor no documenta evaluacion de incertidumbre.
-- Restricciones de licencia: CC BY-SA 4.0 obliga a atribucion y a compartir bajo la misma licencia las obras derivadas; ademas, los datos de origen imponen atribuciones adicionales especificas (FAIR-MAST, SPARCPublic, PR08, etc.) que deben respetarse en cualquier uso, incluido el comercial.
-- El checkpoint recomendado para reproducir el articulo es `release-2026.11.13rc2`; `final.pt` en main corresponde a la seleccion de la busqueda, no necesariamente al resultado reportado.
-- No hay informacion sobre cuantizacion, contexto de entrada ni latencia, lo que dificulta planificar un despliegue en produccion.
-- Repositorio sin descargas ni likes en el momento de la consulta: ecosistema de validacion practicamente inexistente.
+- Modelo especializado en plasmas de tokamak; no es un modelo de lenguaje ni sirve para tareas de NLP.
+- No se documentan sesgos conocidos, pero al entrenarse con bases de datos de máquinas concretas (MAST, TCV, Alcator C-Mod, SPARC, STEP, ITER) puede tener un sesgo hacia esos regímenes y geometrías.
+- Riesgo de alucinación en el sentido de predicciones no físicas fuera de la distribución de entrenamiento; no se documenta validación fuera de dominio.
+- Limitaciones de contexto e idioma no aplicables, pero la ventana temporal de predicción no está especificada.
+- Licencia CC BY-SA 4.0: permite uso comercial con atribución y compartir-alike; las obras derivadas deben distribuirse bajo la misma licencia.
+- Requiere citar las fuentes de datos originales (FAIR-MAST, HDB5, PR08, Open Density Limit Database, TCV, OpenSTEP, SPARCPublic, QLKNN, descripciones de máquinas) según sus respectivas condiciones.
+- El nombre del repositorio cambió el 17 de noviembre de 2026: hasta esa fecha pertenecía a la GRU de diseño inicial, ya eliminada; conviene verificar la revisión etiquetada `paper` (commit `8d6126457301efe44c0081a355972f83105f0415`) para reproducir resultados del artículo.
+- Solo 29 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fusion-world-model/gru_100m_d-sim-to-shots
-- Revision del articulo: commit `1fe30c102a2146ae44902459c0c38450ea89f02e` (tag `release-2026.11.13rc2`)
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
 - FAIR-MAST (UKAEA): Jackson et al. 2025, IEEE Trans. Plasma Sci. 53, 2440, doi:10.1109/TPS.2025.3583419; Jackson et al. 2024, SoftwareX 27, 101869, doi:10.1016/j.softx.2024.101869
-- HDB5: Verdoolaege et al. 2021, Nucl. Fusion 61, 076006, doi:10.1088/1741-4326/abdb91
-- PR08: Roach et al. 2008, Nucl. Fusion 48, 125001, doi:10.1088/0029-5515/48/12/125001
-- Open Density Limit Database: https://github.com/MIT-PSFC/open_density_limit_database
-- TCV L-H: Labit y Pau (2025), Zenodo doi:10.5281/zenodo.14996664; Labit et al., PPCF (2025), doi:10.1088/1361-6587/adc8ce
-- OpenSTEP: doi:10.14468/07jt-s540
-- SPARC: Creely et al., J. Plasma Phys. 86, 865860502 (2020)
-- QLKNN10D: Zenodo doi:10.5281/zenodo.3497066; QLKNN11D: Zenodo doi:10.5281/zenodo.8017522
-- No se han encontrado en la informacion disponible enlaces a paper, blog, demo o repositorio de codigo del autor.
+- HDB5 (International Global H-Mode Confinement Database): Verdoolaege et al. 2021, Nucl. Fusion 61, 076006, doi:10.1088/1741-4326/abdb91
+- PR08 (ITPA profile database): Roach et al. 2008, Nucl. Fusion 48, 125001, doi:10.1088/0029-5515/48/12/125001
+- Open Density Limit Database (Alcator C-Mod): https://github.com/MIT-PSFC/open_density_limit_database
+- TCV L-H transition database: Labit and Pau (2025), Zenodo doi:10.5281/zenodo.14996664; Labit et al., Plasma Phys. Control. Fusion (2025), doi:10.1088/1361-6587/adc8ce
+- OpenSTEP (STEP SPP-001): doi:10.14468/07jt-s540; Hudoba et al., Nucl. Fusion 64, 086055 (2024); Tholerus et al., Nucl. Fusion 64, 106030 (2024)
+- SPARCPublic (Commonwealth Fusion Systems): Creely et al., J. Plasma Phys. 86, 865860502 (2020)
+- QLKNN10D: Zenodo doi:10.5281/zenodo.3497066; QLKNN11D: Zenodo doi:10.5281/zenodo.8017522; van de Plassche et al., Phys. Plasmas 27, 022310 (2020), doi:10.1063/1.5134126
+- ITER Physics Basis: Nucl. Fusion 39 (1999) 2137; Nucl. Fusion 47 (2007) S1
+- MAST Upgrade: Nucl. Fusion 64 (2024), doi:10.1088/1741-4326/ad6011 y doi:10.1088/1741-4326/ad56a2
+- SPARC: Creely et al., J. Plasma Phys. 86 (2020) 865860502; Phys. Plasmas 30 (2023) 090601
+- STEP: Meyer and the STEP Team, Phil. Trans. R. Soc. A 382 (2024) 20230406; OpenSTEP doi:10.14468/07jt-s540

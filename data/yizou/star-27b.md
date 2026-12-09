@@ -2,89 +2,100 @@
 
 ## Resumen
 
-STAR-27B es un modelo publicado en Hugging Face por el usuario Yizou bajo licencia Apache 2.0. La model card asociada al repositorio no contiene ninguna descripcion tecnica: se limita a declarar la licencia, sin especificar arquitectura, datos de entrenamiento, capacidades ni procedencia de los pesos. El nombre sugiere un modelo de aproximadamente 27.000 millones de parametros, pero este dato no esta confirmado por el autor en la informacion disponible.
+STAR-27B (publicado en Hugging Face como STAR-Qwen3.5-27B) es un modelo de lenguaje y visión (image-text-to-text) obtenido por ajuste fino supervisado del modelo Qwen3.5-27B de Alibaba Qwen. Lo desarrolla el usuario Yizou y su propósito declarado es mejorar la capacidad de razonamiento visual fino: responder preguntas sobre detalles concretos de una imagen (texto pequeño, regiones específicas, elementos en alta resolución) donde el modelo base tiende a fallar. La relevancia actual reside en que aborda uno de los puntos débiles documentados de los VLM de tamaño medio: la percepción de detalle en imágenes densas.
 
-La relevancia de esta ficha es limitada por la ausencia casi total de documentacion. No hay informacion sobre el pipeline de inferencia, los idiomas soportados, el contexto maximo ni los formatos de pesos publicados. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (23 de noviembre de 2026), lo que apunta a una publicacion reciente y sin validacion por parte de la comunidad.
+El modelo conserva la arquitectura del base (familia Qwen3.5, transformer multimodal con torre de visión, 27.356.728.560 parámetros en BF16) y se distribuye con pesos completos, tokenizer, procesador de imagen y plantilla de chat. El ajuste se realizó sobre 6.176 pares de imágenes originales y editadas localmente, cada par con la misma pregunta pero distinta respuesta correcta, usando destilación desde un profesor congelado con recortes de evidencia y controles de color medio.
 
-Dado que no se dispone de datos verificables sobre el comportamiento del modelo, esta ficha se limita a documentar los pocos metadatos disponibles y a senalar explicitamente que cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria una inspeccion directa de los archivos del repositorio y una bateria de pruebas propia.
+Con 27B de parámetros y licencia Apache 2.0, se posiciona como una alternativa de pesos abiertos para tareas de VQA de alta precisión, con mejoras reportadas de entre 2 y 7 puntos en seis benchmarks de percepción visual respecto al Qwen3.5-27B original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre "27B" sugiere ~27.000 millones, sin confirmar) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (familia Qwen3.5, image-text-to-text) |
+| Parametros totales | 27.356.728.560 (27,36 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (repo de 54,7 GB, BF16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con componentes de espacio de estados o cualquier otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones como decodificacion especulativa o atencion lineal.
+El modelo parte de Qwen3.5-27B, un transformer multimodal con codificador de visión y proyección al espacio del modelo de lenguaje; STAR-27B no modifica la arquitectura, solo los pesos mediante ajuste fino. El entrenamiento consistió en destilación token a token desde un profesor congelado: para cada par de imágenes (original y versión editada localmente) que comparten pregunta pero difieren en la respuesta correcta, el profesor genera objetivos de destilación usando un recorte de evidencia y su control de color medio. El estudiante aprende así a fijarse en la región relevante y a no responder por sesgo de color o contexto global.
 
-La unica informacion tecnica objetiva disponible es la licencia declarada (Apache 2.0) y la region de publicacion (US). Cualquier afirmacion adicional sobre el proceso de entrenamiento seria especulativa y no debe considerarse en una evaluacion tecnica.
+El conjunto de datos de ajuste consta de 6.176 pares de imágenes. No se especifican el número total de tokens de entrenamiento, la composición del corpus previo del modelo base ni si hubo etapas de RLHF o DPO adicionales. Los pesos liberados corresponden al paso de entrenamiento 80. En inferencia, el estudiante responde directamente a partir de la imagen y la pregunta, sin necesidad de recortes ni del profesor. La model card menciona la posibilidad de desactivar el modo de razonamiento (etiquetas think) mediante el parámetro correspondiente del procesador.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay confirmacion de soporte de generacion de codigo, matematicas, razonamiento multi-paso ni vision.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-turno.
-- No hay confirmacion de un modo de razonamiento explicito (thinking mode).
-- El soporte multilingue es desconocido; los metadatos no listan idiomas.
+- Generación de texto y razonamiento multimodal a partir de imágenes y preguntas.
+- Respuesta a preguntas visuales (VQA) con énfasis en detalle fino y regiones pequeñas.
+- Percepción en imágenes de alta resolución (evaluado en HR-Bench 4K y 8K).
+- Razonamiento sobre imágenes densas en información (V* y Zoom).
+- Comprensión de escenas del mundo real en inglés y chino (MME-RealWorld EN/CN).
+- Soporte de conversación multi-turno mediante plantilla de chat.
+- Capacidad de desactivar el modo de razonamiento (non-thinking) para respuestas directas.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion verificable sobre las capacidades del modelo. A modo de orientacion general, un modelo de ~27.000 millones de parametros con licencia Apache 2.0 podria encajar en escenarios como los siguientes, siempre condicionados a una evaluacion previa del comportamiento real del modelo:
-
-- Despliegue on-premise en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion sin las restricciones de licencias tipo Llama o Gemma, lo que resulta atractivo para integraciones en producto.
-- Generacion de codigo asistida en IDE: si el modelo demuestra competencia en lenguajes de programacion, podria integrarse en extensiones de editor mediante un servidor de inferencia compatible con la API de OpenAI.
-- Procesamiento por lotes de documentos: un modelo de este tamano puede ejecutarse en GPUs de 80 GB con cuantizacion, lo que permite tareas de resumen o extraccion sobre corpus grandes.
-- Fine-tuning especifico de dominio: al publicarse bajo Apache 2.0, es candidato para ajuste fino supervisado o LoRA sobre datos propios en sectores regulados.
-- Prototipado de asistentes conversacionales: util como base para experimentar con pipelines RAG antes de decidir un modelo definitivo.
-- Evaluacion comparativa interna: sirve como candidato adicional en un banco de pruebas propio frente a otros modelos de ~27B.
-
-En todos los casos, la recomendacion es ejecutar primero una evaluacion controlada (perplejidad, pruebas de instruccion, pruebas de codigo y matematicas) antes de comprometerse con un despliegue.
+- Inspección de documentos y capturas: responder preguntas sobre texto pequeño en facturas, tickets o pantallas, donde el modelo base falla por resolución; el ajuste con recortes de evidencia mejora la lectura de regiones concretas.
+- Control de calidad visual en fabricación: comparar imágenes de producto originales y editadas para detectar cambios locales (color, etiqueta, componente) usando el mismo esquema de pares con que se entrenó.
+- Asistencia en radiología o imagen médica de apoyo: formular preguntas sobre regiones específicas de una imagen y obtener respuestas centradas en el detalle, siempre como herramienta de apoyo y no de diagnóstico.
+- Análisis de imágenes satelitales o de dron: localizar y describir elementos pequeños en tomas de alta resolución (4K/8K), aprovechando el rendimiento reportado en HR-Bench.
+- Moderación de contenido visual: verificar si una imagen editada contiene un elemento concreto, gracias a la sensibilidad al detalle local entrenada con pares original/editado.
+- Accesibilidad: describir con precisión el contenido de imágenes para usuarios con discapacidad visual, incluyendo texto y detalles que otros VLM omiten.
+- Automatización de inventario o logística: identificar etiquetas, códigos y estados de embalaje en fotografías de almacén con preguntas dirigidas por región.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor, evaluación greedy sin modo de razonamiento y límite de salida de 8.192 tokens. Precisión en porcentaje.
+
+| Modelo | V* | Zoom | HR-Bench 4K | HR-Bench 8K | MME-RealWorld EN | MME-RealWorld CN | Avg6 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Qwen3.5-27B | 86,39 | 58,46 | 86,75 | 84,38 | 73,52 | 68,19 | 76,28 |
+| STAR-Qwen3.5-27B | 93,19 | 66,75 | 89,00 | 86,63 | 77,76 | 73,30 | 81,10 |
+
+La mejora media es de 4,82 puntos, con el mayor salto en V* (+6,80) y Zoom (+8,29), y el menor en HR-Bench 4K (+2,25). No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros de texto) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no confirmada por el autor. Como referencia orientativa para un modelo denso de ~27B, en FP16 requeriria aproximadamente 54 GB de pesos mas overhead de KV cache; en cuantizacion de 8 bits, en torno a 27-30 GB; en 4 bits, en torno a 14-16 GB. Estas cifras son estimaciones genericas y no estan verificadas para este modelo concreto.
-- GPU recomendadas: no disponibles. Si el modelo sigue el patron habitual de ~27B, una A100 80 GB o H100 80 GB permitirian inferencia en FP16; una RTX 4090 (24 GB) requeriria cuantizacion a 4 u 8 bits.
-- Cabe en GPU de consumo: probablemente si, con cuantizacion agresiva, pero no hay confirmacion de que existan pesos GGUF publicados.
-- Opciones de despliegue: no disponibles. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- VRAM estimada en BF16: en torno a 55 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 80 GB para inferencia cómoda.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para BF16 sin cuantizar; múltiples GPU con `device_map="auto"` para configuraciones menores.
+- Cuantización: no se publican versiones GGUF ni cuantizadas; habría que generarlas a partir de los safetensors (por ejemplo, con llama.cpp o GPTQ/AWQ) para reducir requisitos.
+- En GPU de consumo: no cabe en BF16 en una RTX 4090 (24 GB); sería necesario cuantizar a 4-8 bits, con pérdida de calidad no evaluada.
+- Despliegue: transformers con soporte Qwen3.5 (verificado con 5.20.1), Accelerate y Pillow según la model card; vLLM, TGI u Ollama no se mencionan explícitamente y requerirían verificar compatibilidad con la arquitectura multimodal.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer la arquitectura, el contexto y el rendimiento del modelo. La siguiente tabla recoge unicamente los datos objetivos de STAR-27B frente a referencias genericas de la categoria de ~27B, marcando como no disponible todo lo que no se ha podido verificar.
+| Modelo | Parámetros | Contexto | Benchmarks (Avg6) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| STAR-Qwen3.5-27B | 27,36 B | no disponible | 81,10 | Apache 2.0 | Hugging Face (27 descargas) |
+| Qwen3.5-27B (base) | 27 B (aprox.) | no disponible | 76,28 | Apache 2.0 (según upstream) | Hugging Face (oficial) |
+| Otros VLM de ~27B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| STAR-27B (Yizou) | no confirmado (~27B por nombre) | no disponible | Apache 2.0 | Minima (solo licencia) |
-| Alternativa A (~27B) | no disponible | no disponible | no disponible | no disponible |
-| Alternativa B (~27B) | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para identificar alternativas comparables con datos verificables en el momento de redactar esta ficha.
+La comparación directa más relevante es con su modelo base, sobre el que mejora en los seis benchmarks reportados. No se dispone de datos de otros VLM de tamaño comparable (por ejemplo, variantes de la familia Qwen2.5-VL o Llama Vision) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones, lo que impide auditar sesgos o comportamiento.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir documentacion sobre alineamiento o ajuste por instrucciones.
-- Origen de los pesos desconocido: no se especifica si el modelo se entrena desde cero, se deriva de otro modelo o se obtiene por mezcla (merge). Esto afecta a la trazabilidad y a posibles obligaciones de atribucion.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Idiomas no declarados: no se puede asumir soporte de castellano ni de ningun otro idioma.
-- Licencia Apache 2.0 declarada, pero sin confirmacion de que los pesos subyacentes sean compatibles con dicha licencia si el modelo deriva de otro con restricciones.
-- No apto para produccion sin una evaluacion exhaustiva previa: calidad, seguridad, sesgos y robustez son completamente desconocidos.
-- Fecha de creacion y actualizacion identicas: el repositorio no ha recibido mantenimiento posterior a su publicacion.
+- El ajuste se hizo sobre 6.176 pares de imágenes originales y editadas localmente; el modelo puede sobreajustarse a ese tipo de edición y generalizar peor a otros dominios visuales.
+- No se documentan sesgos demográficos, culturales o de género; al heredar el base Qwen3.5, arrastra los sesgos de su corpus de entrenamiento, no evaluados aquí.
+- Riesgo de alucinación inherente a los VLM, especialmente en preguntas sobre regiones ambiguas o imágenes de baja calidad.
+- Idiomas soportados no declarados; los benchmarks incluyen EN y CN, pero no hay evaluación en castellano.
+- Longitud de contexto no especificada; no se puede garantizar el manejo de conversaciones o imágenes múltiples largas.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3.5-27B y sus términos adicionales.
+- Modelo con muy poca tracción (27 descargas, 0 likes) y sin validación independiente de los resultados reportados.
+- No se ofrecen versiones cuantizadas ni GGUF, lo que limita el despliegue en hardware de consumo.
+- El checkpoint corresponde al paso 80; no se documenta la curva de entrenamiento ni la selección del checkpoint.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Yizou/STAR-27B
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Yizou/STAR-27B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio de Transformers (soporte Qwen3.5): https://github.com/huggingface/transformers
+- No se han encontrado papers, blogs ni demos adicionales en la información disponible.

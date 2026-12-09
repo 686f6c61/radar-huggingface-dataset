@@ -2,85 +2,83 @@
 
 ## Resumen
 
-PaddleOCR-VL-1.8-ONNX es una conversion no oficial a formato ONNX del modelo PaddleOCR-VL-1.8 de PaddlePaddle, un modelo de reconocimiento de elementos a nivel de documento de aproximadamente 0,9 mil millones de parametros. El repositorio lo publica el usuario cursedhelm con el objetivo de permitir la inferencia mediante ONNX Runtime sin necesidad de PyTorch ni de un servidor de modelos, algo especialmente util en aplicaciones de escritorio que usan `onnxruntime-node` u otros bindings ligeros. PaddlePaddle publica ya el modelo de layout en ONNX (PP-DocLayoutV4_onnx), pero no el modelo de reconocimiento, y este repositorio cubre ese hueco.
+PaddleOCR-VL-1.8-ONNX es una conversion no oficial a formato ONNX del modelo PaddleOCR-VL-1.8 de PaddlePaddle, realizada por el usuario cursedhelm. Se trata de un modelo vision-lenguaje de 0,9 mil millones de parametros especializado en reconocimiento de elementos a nivel de documento (texto, tablas, formulas y otros elementos estructurales), pensado para ejecutarse con ONNX Runtime sin necesidad de PyTorch ni de un servidor de modelos. PaddlePaddle publica ONNX para su modelo de layout (PP-DocLayoutV4_onnx), pero no para el modelo de reconocimiento; este repositorio cubre ese hueco.
 
-Los pesos son copias en fp32 sin modificar del modelo original; unicamente cambia el formato del grafo. La arquitectura combina un codificador visual de estilo SigLIP de 27 capas con un proyector de fusion 2x2 y un decodificador de texto de 18 capas con cache KV y cabeza LM, todo ello orientado a tareas de OCR, tablas y formulas sobre imagenes de documentos. El modelo base soporta ingles, chino y otros idiomas, y se distribuye bajo licencia Apache 2.0.
+El modelo combina un codificador visual de estilo SigLIP de 27 capas con un proyector de fusion 2x2 y un decodificador de texto de 18 capas con cache KV, sumando aproximadamente 0,9B de parametros. Se distribuye en dos variantes: fp32 (3,6 GB, identica token a token respecto a Transformers) y fp16 (1,8 GB, con pesos y computo en media precision). Los pesos son copias sin modificar del modelo original; solo cambia el formato del grafo.
 
-Es relevante ahora porque permite desplegar OCR de calidad en entornos sin GPU dedicada ni frameworks pesados, integrar el reconocimiento en pipelines nativos (Node.js, C++, Rust) mediante ONNX Runtime, y reutilizar el mismo modelo en multiples plataformas con un coste de infraestructura bajo. El repositorio ocupa 3,6 GB en total y su primera version mantiene fp32 en todo el grafo.
+Su relevancia practica radica en que permite integrar OCR de documentos de alta calidad dentro de aplicaciones de escritorio o entornos Node.js mediante `onnxruntime-node`, sin dependencias de Python ni de infraestructura de servidor, manteniendo la fidelidad numerica del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal: codificador visual SigLIP (27 capas) + proyector de fusion 2x2 + decodificador de texto (18 capas) con cache KV y cabeza LM |
-| Parametros totales | Aproximadamente 0,9 mil millones (modelo base PaddleOCR-VL-1.8) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | fp32 en esta version; el autor menciona posible fp16 en revisiones futuras |
-| Idiomas soportados | Ingles, chino y multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), con ficheros `.onnx` y `.onnx_data`; tokenizer en JSON y plantilla de chat Jinja |
+| Arquitectura | Vision encoder SigLIP de 27 capas + proyector de fusion 2x2 + decodificador de texto de 18 capas con cache KV |
+| Parametros totales | 0,9B (aproximado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 y fp16 |
+| Idiomas soportados | en, zh, multilingue |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (opsets 17; ficheros `.onnx` + `.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal compuesto por tres grafos ONNX independientes. El primero, `vision.onnx`, implementa un codificador visual de estilo SigLIP de 27 capas que procesa parches de 14x14 pixeles y aplica un proyector de fusion 2x2 que reduce la rejilla espacial, generando embeddings de 1024 dimensiones por token de imagen. El segundo, `embed_tokens.onnx`, contiene la tabla de embeddings de tokens (1024 dimensiones). El tercero, `decoder.onnx`, es un decodificador de texto de 18 capas con cache KV de 18 capas, atencion causal y cabeza LM que produce logits sobre un vocabulario de 103424 tokens. La posicion se codifica mediante RoPE 3D (temporal, altura, anchura), lo que permite alinear tokens de texto e imagen en un mismo espacio posicional.
+El modelo sigue una arquitectura vision-lenguaje compuesta por tres grafos ONNX independientes. El codificador visual es de estilo SigLIP con 27 capas y procesa parches de 14x14 pixeles, usando indices de posicion bilineales sobre una rejilla aprendida de 27x27 y tablas rotatorias axiales 2D (`rope_cos`/`rope_sin` de dimension 72). Un proyector de fusion 2x2 reduce la rejilla de parches antes de generar los embeddings de imagen (1024 dimensiones por token visual). El decodificador de texto tiene 18 capas, emplea posiciones rotatorias 3D (temporal, altura, anchura) y mantiene una cache KV de 18 pares clave-valor con 2 cabezas de 128 dimensiones, con una cabeza LM de 103424 tokens de vocabulario.
 
-El entrenamiento corresponde al modelo original PaddleOCR-VL-1.8 de PaddlePaddle; esta conversion no aporta informacion nueva sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. La innovacion tecnica de esta version es el propio proceso de exportacion: el autor documenta con detalle las interfaces de cada grafo, las operaciones que debe realizar el host (redimensionado y normalizacion de imagen, interpolacion bilineal de posiciones, construccion de RoPE 2D axial, plantilla de prompt y gestion de posiciones de texto) y un arnes de paridad (`scripts/parity.py`) que compara la salida de ONNX Runtime en CPU con `transformers.generate()`. La decodificacion es greedy argmax y se detiene en el token EOS (id 2).
+La conversion preserva los pesos originales en fp32 y genera una variante fp16 con pesos y computo en media precision, manteniendo float32 en las fronteras excepto en la cache KV del decodificador, que se mantiene en fp16 entre pasos. El host debe encargarse del preprocesado: redimensionado a multiplos de 28 con area entre 112896 y 1003520 pixeles, normalizacion `(x - 0,5) / 0,5` y troceado en parches de 14x14. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) a nivel de elemento sobre imagenes de documentos.
-- Extraccion de tablas, formulas y texto estructurado mediante prompts de tarea especificos (por ejemplo, `OCR:`).
-- Procesamiento de imagenes de una en una por llamada al codificador visual, con soporte de lotes de recortes mediante padding izquierdo y mascara de atencion por fila.
-- Generacion de texto condicionada por imagen (pipeline image-text-to-text).
-- Soporte multilingue limitado a ingles, chino y otros idiomas declarados por el modelo base.
-- Capacidad de ejecucion sin PyTorch ni servidor de modelos, integrable en aplicaciones nativas mediante ONNX Runtime.
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento extendido en la informacion disponible.
+- Reconocimiento de texto a nivel de elemento en documentos: lineas de texto, tablas, formulas y otros elementos estructurales.
+- Procesamiento de imagen a texto en modalidad conversacional (`image-text-to-text`).
+- Soporte multilingue con enfasis en ingles y chino.
+- Ejecucion sin PyTorch mediante ONNX Runtime, incluyendo entornos JavaScript (`onnxruntime-node`) y aceleracion WebGPU.
+- Inferencia por lotes con padding a la izquierda y mascara de atencion causal integrada.
+- Generacion autorregresiva con cache KV gestionada por el host entre pasos.
+- No se documenta soporte de tool calling, function calling ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Digitalizacion de facturas y albaranes en aplicaciones de escritorio: el modelo puede procesar imagenes de documentos y extraer texto estructurado directamente desde `onnxruntime-node`, sin depender de un servidor Python ni de PyTorch, lo que simplifica el empaquetado y reduce el tamano de la distribucion.
-- Extraccion de tablas en herramientas de contabilidad: gracias a la tarea especifica de tabla y al presupuesto de pixeles del modelo base (hasta 1003520 pixeles), puede procesar tablas densas manteniendo la estructura de filas y columnas.
-- Reconocimiento de formulas en entornos de investigacion: la tarea de formula del modelo base permite convertir imagenes de ecuaciones en notacion textual, util para digitalizar articulos cientificos en pipelines sin GPU.
-- Procesamiento por lotes de recortes de documentos: la interfaz del decodificador admite lotes con padding izquierdo y mascara de atencion por fila, lo que permite procesar multiples regiones de un mismo documento en una sola pasada.
-- Integracion en pipelines de CI/CD para validacion de documentos: al ejecutarse con ONNX Runtime en CPU, puede incorporarse a tareas automatizadas de verificacion de PDFs e imagenes sin aprovisionar GPU.
-- Aplicaciones moviles o de borde con ONNX Runtime: el peso total de 3,6 GB en fp32 y la ausencia de dependencias de PyTorch facilitan el despliegue en dispositivos con recursos limitados, aunque el tamano sigue siendo considerable para movil.
-- Preprocesado de corpus documentales para entrenamiento de otros modelos: el OCR puede alimentar pipelines de extraccion de texto que luego se usan para fine-tuning o indexacion semantica.
+- Digitalizacion de documentos en aplicaciones de escritorio: el modelo puede ejecutarse embebido mediante `onnxruntime-node` para extraer texto, tablas y formulas de facturas o informes sin enviar datos a un servidor externo, gracias a que la variante fp16 ocupa solo 1,8 GB.
+- Procesamiento por lotes de archivos escaneados: el decodificador acepta lotes con padding a la izquierda y mascara causal, lo que permite reconocer varias imagenes por llamada en pipelines de digitalizacion masiva.
+- Extraccion de tablas y formulas en entornos de investigacion: el presupuesto de area de imagen (hasta 1003520 pixeles) esta calibrado para OCR, tablas y formulas, lo que lo hace adecuado para articulos cientificos y documentacion tecnica.
+- Integracion en aplicaciones web con WebGPU: la variante fp16 permite mantener la cache KV en GPU mediante `preferredOutputLocation: "gpu-buffer"`, habilitando OCR en el navegador o en Electron sin backend Python.
+- Verificacion de paridad en migraciones: la variante fp32 es token-identica a Transformers, por lo que sirve como referencia para validar portes a otros runtimes o frameworks.
+- Automatizacion de ingestion documental en Node.js: al no requerir servidor de modelos, puede integrarse en funciones serverless o procesos CLI que procesen PDFs e imagenes bajo demanda.
+- Reconocimiento bilingue ingles-chino en flujos de comercio internacional: el soporte nativo de ambos idiomas cubre documentacion aduanera y contractual de ambos mercados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona la existencia de un arnes de paridad y comprobaciones de velocidad (`scripts/parity.py` y `scripts/`), pero no se incluyen cifras numericas de MMLU, HumanEval, GSM8K ni de precision de OCR en la model card proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica que la variante fp32 es token-identica a Transformers y que la fp16 mantiene la misma precision en tiras de referencia transcritas manualmente, con diferencias en algunas palabras dificiles en otros recortes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 3,6 GB en fp32, por lo que se requiere al menos esa cantidad de memoria (RAM o VRAM) para cargar los pesos, mas el espacio para activaciones y cache KV.
-- GPU recomendadas: no especificadas en la informacion disponible; al ejecutarse con ONNX Runtime, puede usar CPU o GPU compatibles con los execution providers de ONNX Runtime (CUDA, DirectML, CoreML, etc.).
-- Cabe en GPU de consumo: probablemente si, dado el tamano de 0,9B parametros en fp32 (aproximadamente 3,6 GB), aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), `onnxruntime-node` para aplicaciones de escritorio, y cualquier runtime compatible con ONNX opset 17. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor menciona comprobaciones de velocidad pero no publica cifras.
+- VRAM estimada: aproximadamente 3,6 GB para la variante fp32 y 1,8 GB para fp16 (tamanos de los pesos; la cache KV y las activaciones anaden overhead adicional).
+- GPU recomendadas: no disponible de forma explicita; cualquier GPU con al menos 4-6 GB de VRAM deberia poder ejecutar la variante fp16.
+- Cabe en GPU de consumo: si, la variante fp16 (1,8 GB) es apta para GPUs de consumo con suficiente memoria; la fp32 requiere al menos 4 GB.
+- Opciones de despliegue: ONNX Runtime (Python, C++, `onnxruntime-node`), WebGPU para la variante fp16.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| PaddleOCR-VL-1.8-ONNX (este) | ~0,9B | No disponible | Apache 2.0 | ONNX (opset 17) | Hugging Face, conversion no oficial |
-| PaddleOCR-VL-1.8 (original) | ~0,9B | No disponible | Apache 2.0 | PyTorch / PaddlePaddle | Hugging Face, oficial |
-| PP-DocLayoutV4_onnx | No disponible | No disponible | No disponible | ONNX | Hugging Face, oficial (solo layout) |
-| Otros modelos OCR-VL de ~1B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| PaddleOCR-VL-1.8-ONNX (este) | 0,9B | no disponible | apache-2.0 | ONNX | Conversion no oficial, sin PyTorch |
+| PaddleOCR-VL-1.8 (original) | 0,9B | no disponible | apache-2.0 | safetensors/PyTorch | Modelo base oficial de PaddlePaddle |
+| PP-DocLayoutV4_onnx | no disponible | no disponible | no disponible | ONNX | Modelo de layout oficial, tarea complementaria (deteccion, no reconocimiento) |
 
-La comparativa se limita al ecosistema PaddleOCR porque la informacion proporcionada no incluye datos de modelos alternativos de la misma categoria. El modelo original y esta conversion comparten pesos y licencia; la diferencia principal es el formato y la dependencia de runtime.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Conversion no oficial: no es una release de PaddlePaddle y el autor advierte que las interfaces pueden cambiar en revisiones futuras (por ejemplo, fp16 dentro de los grafos).
-- Version inicial en fp32: no hay versiones cuantizadas ni fp16 publicadas, lo que aumenta el uso de memoria y el tamano de distribucion.
-- Idiomas limitados: solo se declaran ingles, chino y multilingue generico; no se garantiza calidad en otros idiomas.
-- Riesgo de alucinacion: como modelo generativo, puede producir texto que no aparece en la imagen, especialmente en documentos con baja calidad o ruido.
-- Sin datos de benchmarks publicados: no se puede verificar la precision del OCR ni comparar con alternativas de forma objetiva a partir de la informacion disponible.
-- Dependencia de preprocesado en el host: el redimensionado, la normalizacion, la interpolacion de posiciones y la construccion de RoPE deben implementarse correctamente en el host; errores en estos pasos degradan la salida.
-- Contexto no documentado: se desconoce la longitud maxima de contexto, lo que limita la planificacion de documentos muy largos.
-- Licencia Apache 2.0: permite uso comercial, pero al ser una conversion no oficial conviene verificar la licencia del modelo base y citar adecuadamente.
-- Sin soporte documentado de tool calling ni agentes: no es adecuado para flujos que requieran function calling.
+- Conversion no oficial: no es un lanzamiento de PaddlePaddle; la estabilidad de las interfaces no esta garantizada y pueden cambiar en revisiones posteriores.
+- El host debe implementar el preprocesado de imagen y la gestion de la cache KV; un porte incorrecto puede degradar la calidad del reconocimiento.
+- La variante fp16 puede leer de forma distinta algunas palabras dificiles en determinados recortes respecto a fp32.
+- Con `onnxruntime-node` 1.30 no se pueden crear tensores float16 no vacios desde JavaScript, lo que obliga a usar WebGPU con `preferredOutputLocation: "gpu-buffer"` para las salidas `present_*` en la variante fp16.
+- Idiomas documentados limitados a ingles, chino y multilingue sin detalle; el rendimiento en otras lenguas no esta verificado.
+- Riesgo de alucinacion inherente a los modelos generativos: puede producir texto plausible en zonas de baja calidad o ilegibles.
+- Sesgos: no documentados en la informacion disponible.
+- Licencia apache-2.0 permite uso comercial, pero al ser una conversion no oficial conviene verificar la licencia del modelo base y citar adecuadamente ambos repositorios.
 
 ## Enlaces
 

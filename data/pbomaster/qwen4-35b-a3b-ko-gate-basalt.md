@@ -2,117 +2,121 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-KO-Gate-Basalt es un ajuste fino del modelo Qwen4-35B-A3B de Qwen Team, desarrollado por el usuario pbomaster. Su objetivo concreto es reducir la mezcla no intencionada de otros idiomas (principalmente ingles) dentro de respuestas generadas en coreano. Para ello modifica la capa de salida del modelo con una correccion denominada KO-Gate, que proyecta una senal interna de 2.048 dimensiones calculada a partir de la diferencia entre contextos de escritura coreana y contextos de traduccion o codigo.
+Qwen4-35B-A3B-KO-Gate-Basalt es una variante ajustada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario pbomaster. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos, disenado para generacion de texto. La modificacion introducida, denominada KO-Gate, actua sobre la capa de salida para reducir la mezcla involuntaria de palabras y caracteres de otros idiomas cuando el modelo responde en coreano.
 
-El modelo conserva la arquitectura original de Qwen4, un transformer con mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura A3B del nombre. Se distribuye en formato Basalt Q8_0, un contenedor propio del motor de inferencia Basalt, con un tamano de 61.802.759.899 bytes y licencia Apache 2.0.
+El problema que resuelve es concreto: en respuestas largas en coreano, el modelo original tiende a insertar terminos en ingles u otros idiomas dentro de frases coreanas. El autor compara las senales internas del modelo al continuar texto coreano frente a situaciones de traduccion o codigo, y condensa la diferencia en un vector de 2.048 dimensiones que penaliza ciertos tokens no hangul cuando el contexto es predominantemente coreano. El calculo se integra en la capa de salida, sin necesidad de un detector de idioma externo.
 
-Es relevante para equipos que despliegan asistentes en coreano y necesitan reducir el ruido de tokens en otros alfabetos en respuestas largas. El autor reporta una caida de la tasa de respuestas con mezcla linguistica no intencionada del 95,0 % al 41,7 % en una evaluacion propia sobre KoMT-Bench, sin degradacion en las pruebas de comprension lectora y conocimiento evaluadas.
+La relevancia actual radica en que el ajuste se distribuye en tres ficheros `.basalt` (formato propietario del motor Basalt) con cuantizaciones Q8_0 y NVFP4, pensados para ejecutarse en una sola GPU de consumo como la RTX 5090 con 32 GB. El repositorio ocupa 143 GB e incluye tambien proyector de vision y modelo borrador MTP. La licencia es Apache 2.0 y el unico idioma declarado es el coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), modelo base Qwen4-35B-A3B |
-| Parametros totales | 35.000 millones (aproximado, segun nomenclatura 35B) |
-| Parametros activos | 3.000 millones (aproximado, segun nomenclatura A3B) |
-| Longitud de contexto | 4.096 tokens en la configuracion de evaluacion; maximo nativo del modelo base no disponible |
-| Tipos de cuantizacion | Q8_0 en matrices de expertos, matrices densas y embeddings por capa; Q2_0 en las matrices de expertos del borrador MTP opcional; KV cache INT8 en la configuracion de referencia |
-| Idiomas soportados | Coreano (idioma declarado); el modelo base soporta multilingue, no detallado |
+| Arquitectura | Transformer MoE (mezcla de expertos) con capa de salida corregida (KO-Gate) y proyector de vision |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | 4.096 tokens en la evaluacion publicada; longitud nativa no disponible |
+| Tipos de cuantizacion | Q8_0 (expertos enrutados, matrices densas, tablas PLE, capa de salida); NVFP4 (expertos enrutados); IQ4_NL (tablas PLE); Q2_0 (expertos del borrador MTP) |
+| Idiomas soportados | Coreano (unico declarado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (`.basalt`); existe una version en Safetensors en el repositorio pbomaster/Qwen4-35B-A3B-KO-Gate |
+| Formato de pesos | `.basalt` (motor Basalt); Safetensors disponible en el repositorio hermano Qwen4-35B-A3B-KO-Gate |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint Qwen4-35B-A3B en la revision `849378c8db0d4537b7c6731738147378729d8920`. La innovacion principal es KO-Gate: en lugar de reentrenar el modelo, se compara la activacion interna del modelo al continuar texto en coreano frente a la activacion en contextos de traduccion o de generacion de codigo, y esa diferencia se condensa en un vector de 2.048 dimensiones. Ese vector se aplica en la capa de salida para penalizar la puntuacion de determinados tokens no hangul cuando el contexto se parece a una narracion en coreano, sin necesidad de un detector de idioma externo. El propio autor advierte que la discriminacion de contexto no es perfecta y puede afectar a nombres propios en ingles, codigo o expresiones de traduccion legitimos.
+El modelo parte del checkpoint Qwen4-35B-A3B (revision `849378c8db0d4537b7c6731738147378729d8920`), una arquitectura MoE con 35B parametros totales y 3B activos por token. Incluye un proyector de vision y un modelo borrador MTP (multi-token prediction) para decodificacion especulativa, ambos presentes en los tres ficheros distribuidos. El autor no detalla el volumen ni la composicion del dataset de entrenamiento del modelo base en la informacion disponible.
 
-No se detalla el volumen de datos de entrenamiento ni si hubo RLHF o DPO en el proceso de ajuste. La metodologia de correccion de comportamiento se apoya en la herramienta Heretic. El artefacto distribuido en este repositorio es una cuantizacion Q8_0 para el motor Basalt, con un borrador MTP cuantizado a Q2_0 para decodificacion especulativa opcional (desactivada en las evaluaciones publicadas). No se documentan innovaciones adicionales de atencion ni cambios en la arquitectura del transformer original.
+La innovacion propia es el KO-Gate: un vector de 2.048 dimensiones calculado a partir de la diferencia entre las senales internas del modelo al continuar texto coreano y al generar traducciones o codigo. Ese vector se incorpora en la capa de salida y reduce la puntuacion de determinados tokens no hangul cuando el contexto se parece a una narracion en coreano. El ajuste se aplica sobre la capa de salida, que se mantiene en Q8_0 en los tres ficheros. Los ficheros NVFP4 se generaron directamente desde los pesos BF16 del repositorio Safetensors mediante el convertidor de Basalt, cuantizando los expertos enrutados a NVFP4 (valores E2M1, escalas UE4M3 cada 16 valores, escala FP32 por matriz) y manteniendo las matrices densas en Q8_0. No se menciona RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto en coreano con reduccion de mezcla no intencionada de tokens en otros alfabetos.
-- Comprension lectora y respuesta extractiva en coreano (evaluado sobre KorQuAD 1.0).
-- Conocimiento de examenes y materias en coreano (evaluado sobre KMMLU con 45 asignaturas).
-- Razonamiento de opcion multiple con restriccion de respuesta a un digito del 1 al 4.
-- Generacion de texto largo estructurado en parrafos (5 a 8 parrafos, 1.000 a 1.500 caracteres solicitados).
-- Capacidad multilingue heredada del modelo base Qwen4-35B-A3B, aunque el ajuste esta orientado a coreano.
-- Soporte de decodificacion especulativa mediante borrador MTP (desactivado por defecto en la configuracion de referencia).
-- Capacidad de vision del modelo base presente pero desactivada en la configuracion publicada.
-- No se documenta soporte explicito de tool calling, function calling ni flujos de agente multi-paso en la informacion disponible.
+- Generacion de texto en coreano con reduccion de mezcla involuntaria de otros idiomas.
+- Razonamiento y respuesta a preguntas extractivas (evaluado en KorQuAD 1.0).
+- Comprension lectora y respuesta a preguntas de opcion multiple (evaluado en Belebele y KMMLU).
+- Generacion de texto largo estructurado en parrafos (evaluado en KoMT-Bench con respuestas de 1.000 a 1.500 caracteres).
+- Capacidades de vision mediante el proyector incluido en los ficheros `.basalt`.
+- Decodificacion especulativa mediante el modelo borrador MTP incluido.
+- Traduccion y generacion de codigo: el KO-Gate modula su intensidad segun el contexto, de modo que la penalizacion disminuye cuando la peticion es de traduccion o codigo.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking: la evaluacion se realizo con el modo de inferencia desactivado; el modelo base lo soporta segun la model card, pero no se detalla su comportamiento.
 
 ## Casos de uso
 
-- Atencion al cliente en coreano: el modelo mantiene respuestas en hangul en conversaciones multi-turno, lo que reduce la aparicion de palabras en ingles que rompen la experiencia de usuario en productos destinados a Corea del Sur.
-- Generacion de contenido editorial largo: articulos, resenas o guias de 1.000 a 1.500 caracteres en coreano se benefician de la menor tasa de inserciones en otros alfabetos, con un 41,7 % de respuestas afectadas frente al 95,0 % del modelo original.
-- Traduccion asistida y localizacion: util para producir borradores en coreano que luego pasa un traductor humano, gracias a la mejora en KorQuAD (F1 de 68,04 frente a 66,80) y a la preservacion de terminos extranjeros cuando el contexto lo justifica.
-- Educacion y tutoria en coreano: la evaluacion sobre KMMLU con 45 asignaturas respalda su uso en preguntas de opcion multiple de nivel academico, con formato de respuesta restringido a un digito.
-- Procesamiento de documentacion coreana con extraccion de respuestas: el rendimiento en KorQuAD permite construir pipelines de question answering extractivo sobre manuales, contratos o bases de conocimiento.
-- Despliegue en estaciones de trabajo con una sola GPU: el formato Basalt Q8_0 con KV cache INT8 y contexto de 4.096 tokens cabe en una RTX 5090 de 32 GB con parte de los expertos en RAM del sistema (64 GB en el equipo de referencia).
-- Asistentes conversacionales con requisitos de pureza linguistica: entornos donde mezclar alfabetos en la salida es un fallo de calidad, como interfaces de voz o subtitulado automatico en coreano.
+- Generacion de contenido editorial en coreano: el modelo mantiene frases largas sin insertar terminos en ingles no deseados, lo que reduce la revision manual en articulos, informes y documentacion tecnica redactados integramente en coreano.
+- Atencion al cliente en coreano: las respuestas multi-turno se mantienen en el idioma del usuario, evitando mezclas que degradan la percepcion de calidad en chats de soporte.
+- Respuesta a preguntas sobre documentacion coreana: con 4.096 tokens de contexto y buen rendimiento en KorQuAD, es adecuado para sistemas de preguntas y respuestas extractivas sobre manuales, contratos o bases de conocimiento internas.
+- Evaluacion academica automatizada en coreano: su rendimiento en KMMLU (53,11% en el subconjunto evaluado) permite usarlo como linea base en tareas de examen de opcion multiple por asignaturas.
+- Traduccion asistida con control de idioma: el KO-Gate distingue contextos de traduccion y reduce la penalizacion cuando el usuario pide explicitamente una salida en otro idioma, lo que permite usarlo en pipelines de traduccion coreano-ingles.
+- Despliegue en estacion de trabajo con una sola GPU: los ficheros NVFP4 (45,70 GB y 35,46 GB) y Q8_0 (61,80 GB) estan pensados para ejecutarse en una RTX 5090 de 32 GB con parte de los expertos en RAM del sistema, lo que facilita prototipado local sin infraestructura de servidor.
+- Procesamiento de documentos con imagenes: el proyector de vision incluido permite extraer y resumir texto de capturas o escaneos en coreano.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor. Las cifras de KorQuAD coinciden con el model-index; el resto proviene de la model card. No han sido verificados de forma independiente ni enviados a leaderboards oficiales.
+Resultados declarados por el autor, medidos con el fichero Q8_0 en una RTX 5090 de 32 GB, con 7.380 expertos en GPU, plantilla de chat aplicada, modo de inferencia desactivado y decodificacion greedy. No verificados de forma independiente.
 
 | Benchmark | Metrica | Qwen4-35B-A3B original Q8_0 | KO-Gate Q8_0 |
 |---|---|---:|---:|
-| Belebele (coreano, 900 preguntas) | Exactitud | 802/900 (89,11 %) | 802/900 (89,11 %) |
-| KMMLU (45 asignaturas, 20 preguntas cada una) | Exactitud | 478/900 (53,11 %) | 478/900 (53,11 %) |
-| KorQuAD 1.0 (500 preguntas del split de validacion) | Exact Match | 199/500 (39,80 %) | 210/500 (42,00 %) |
-| KorQuAD 1.0 (mismas 500 preguntas) | F1 por caracter | 66,80 | 68,04 |
+| Belebele (coreano, 900 items) | Exactitud | 802/900 (89,11%) | 802/900 (89,11%) |
+| KMMLU (45 asignaturas, 20 items cada una) | Exactitud | 478/900 (53,11%) | 478/900 (53,11%) |
+| KorQuAD 1.0 (subconjunto de 500 items del split de validacion) | Exact Match | 199/500 (39,80%) | 210/500 (42,00%) |
+| KorQuAD 1.0 (mismo subconjunto) | F1 de caracteres | 66,80 | 68,04 |
 
-Evaluacion de mezcla linguistica sobre KoMT-Bench (30 prompts de primer turno, 2 semillas, 60 respuestas por modelo; temperatura 0,7, top-p 0,8, top-k 20, maximo 2.048 tokens):
+Evaluacion de mezcla de idiomas en texto largo sobre 30 prompts de KoMT-Bench (escritura, roleplay, ciencia y tecnologia, humanidades), 60 respuestas por modelo, temperatura 0,7, top-p 0,8, top-k 20 y maximo de 2.048 tokens:
 
 | Metrica | Original Q8_0 | KO-Gate Q8_0 |
 |---|---:|---:|
-| Respuestas con al menos una mezcla no intencionada | 57/60 (95,0 %) | 25/60 (41,7 %) |
+| Respuestas con al menos una mezcla no intencionada | 57/60 (95,0%) | 25/60 (41,7%) |
 | Segmentos de mezcla no intencionada | 1.374 | 33 |
-| Mediana de segmentos por respuesta | 4 | 0 |
-| Segmentos por 10.000 caracteres | 102,15 | 3,00 |
-| Respuestas con caracteres no hangul incluyendo nombres propios y formulas | 58/60 (96,7 %) | 40/60 (66,7 %) |
+| Mediana de segmentos de mezcla por respuesta | 4 | 0 |
+| Segmentos de mezcla por 10.000 caracteres | 102,15 | 3,00 |
+| Respuestas con caracteres no hangul (incluidos nombres propios y formulas) | 58/60 (96,7%) | 40/60 (66,7%) |
 | Mediana de longitud de respuesta (caracteres) | 1.753,5 | 1.598 |
-| Respuestas con 5 o mas parrafos de cuerpo | 58/60 | 57/60 |
-| Respuestas truncadas por limite de salida | 14/60 | 8/60 |
+| Respuestas con 5 o mas parrafos | 58/60 | 57/60 |
+| Respuestas truncadas por el limite de salida | 14/60 | 8/60 |
+
+Los ficheros NVFP4 no fueron evaluados por separado; el autor no garantiza los mismos resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q8_0 ocupa 61,8 GB, por lo que no cabe integro en GPU de consumo. Con expertos parcialmente en RAM del sistema se ejecuta en una RTX 5090 de 32 GB, configuracion usada por el autor con 64 GB de RAM.
-- GPU recomendadas: RTX 5090 (32 GB) como minimo verificado; A100 80 GB o H100 80 GB para mantener el modelo completo en memoria de GPU.
-- Cabe en GPU de consumo: si, en RTX 5090 con descarga de expertos a RAM; en RTX 4090 (24 GB) requeriria mayor offload y previsiblemente mayor latencia, no documentado.
-- Opciones de despliegue: motor Basalt (`bin/basalt serve --config basalt_config.json`), con soporte de KV cache INT8, contexto configurable y borrador MTP opcional. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. El autor no publica tokens por segundo ni tiempos de respuesta.
-- Configuracion de referencia: contexto 4.096 tokens, KV INT8, especulacion desactivada, vision desactivada, expertos fijados en 7.380 por despliegue.
+- VRAM estimada: unos 19,2 GiB de memoria de GPU con contexto de 4.096 tokens y cache KV INT8, segun la medicion del autor con los dos ficheros NVFP4 en una RTX 5090.
+- GPU recomendadas: RTX 5090 de 32 GB (unica configuracion validada por el autor); no se han publicado pruebas en A100, H100 ni otras GPU.
+- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB con parte de los expertos en RAM del sistema. El equipo de prueba contaba con 64 GB de RAM.
+- Opciones de despliegue: exclusivamente el motor Basalt (version v0.7.0 validada). No se proporcionan pesos GGUF ni instrucciones para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. El autor no publica cifras de tokens por segundo.
+- Tamano de los ficheros: Q8_0, 61,80 GB; NVFP4-Q8, 45,70 GB; NVFP4-Q8-PLE_IQ4_NL, 35,46 GB. La tabla PLE en Q8_0 ocupa unos 20 GiB y se reduce en unos 10,2 GB con IQ4_NL.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento coreano | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento coreano | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-KO-Gate (este) | 35B totales / 3B activos | 4.096 en evaluacion | KorQuAD F1 68,04; 41,7 % de respuestas con mezcla | Apache 2.0 | Hugging Face, formato Basalt y Safetensors |
-| Qwen4-35B-A3B original | 35B totales / 3B activos | No disponible | KorQuAD F1 66,80; 95,0 % de respuestas con mezcla | Apache 2.0 | Hugging Face |
-| Alternativas coreanas especializadas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen4-35B-A3B-KO-Gate-Basalt | 35B totales, 3B activos | 4.096 tokens evaluados | KorQuAD EM 42,00 / F1 68,04; Belebele 89,11%; KMMLU 53,11% | Apache 2.0 | `.basalt` |
+| Qwen4-35B-A3B (original) | 35B totales, 3B activos | no disponible | KorQuAD EM 39,80 / F1 66,80; Belebele 89,11%; KMMLU 53,11% | Apache 2.0 | Safetensors, `.basalt` |
+| Qwen4-35B-A3B-Basalt NVFP4 (jesdga) | 35B totales, 3B activos | no disponible | no disponible | Apache 2.0 | `.basalt` (34,38 GB) |
 
-No se dispone de datos publicados de otros modelos comparables en la informacion proporcionada. La unica comparacion directa posible es contra el modelo base original, que se incluye en la tabla.
+La comparativa se limita al modelo base y al empaquetado oficial de Basalt, ya que no se han publicado datos de otros modelos coreanos comparables en la informacion disponible. Frente al original, la diferencia medible se concentra en la reduccion de mezcla de idiomas (de 1.374 a 33 segmentos en 60 respuestas) y en una mejora de 11 respuestas exactas en el subconjunto de 500 items de KorQuAD, sin cambios en Belebele ni KMMLU.
 
 ## Limitaciones y advertencias
 
-- La correccion KO-Gate puede penalizar nombres propios en ingles, terminos tecnicos, codigo y expresiones de traduccion legitimos cuando el contexto se interpreta erroneamente como narracion coreana.
-- El 41,7 % de las respuestas largas evaluadas siguen presentando al menos una mezcla no intencionada, por lo que la mejora es sustancial pero no elimina el problema.
-- La evaluacion de mezcla linguistica la realizo un unico evaluador de IA sin segundo revisor independiente, y no se corresponde con la puntuacion oficial de calidad de KoMT-Bench.
-- Los benchmarks no estan verificados de forma independiente ni enviados a leaderboards oficiales; las cifras de Belebele y KMMLU provienen de subconjuntos (900 preguntas en ambos casos), no de las suites completas.
-- El modelo esta especializado en coreano; su comportamiento en castellano u otros idiomas no se ha evaluado y puede degradarse respecto al modelo base.
-- La decodificacion especulativa MTP usa un borrador cuantizado a Q2_0, lo que puede introducir perdida de calidad si se activa; en las evaluaciones publicadas esta desactivada.
-- La ventana de contexto evaluada es de 4.096 tokens; el rendimiento en contextos largos no se ha medido.
-- El despliegue requiere el motor Basalt, con menor ecosistema que vLLM o llama.cpp; no se documenta compatibilidad con otras herramientas.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; se aplican las advertencias habituales de los modelos de lenguaje.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del ajuste en dominios no evaluados.
+- El KO-Gate no distingue perfectamente el contexto: puede penalizar nombres propios en ingles, terminos tecnicos, codigo o expresiones de traduccion que el usuario necesita.
+- Los benchmarks son declarados por el autor, no verificados de forma independiente y no se han enviado a ningun leaderboard oficial.
+- La evaluacion de mezcla de idiomas se realizo con un unico evaluador de IA y sin segundo revisor independiente; el propio autor lo advierte.
+- Los ficheros NVFP4 no han sido evaluados; sus resultados pueden diferir de los del Q8_0.
+- La ventana de contexto evaluada es de 4.096 tokens y el rendimiento en contexto largo no se ha medido.
+- El unico idioma declarado es el coreano; el comportamiento en otros idiomas no esta documentado.
+- El despliegue requiere el motor Basalt, con menor adopcion que vLLM, llama.cpp u Ollama; no hay pesos GGUF en el repositorio.
+- El repositorio ocupa 143 GB y el fichero Q8_0 pesa 61,80 GB, lo que exige espacio de almacenamiento y ancho de banda considerables.
+- El modelo base es un checkpoint de la familia Qwen4; la licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo original.
+- Riesgo de alucinacion: no se han publicado mediciones de factualidad ni de tasas de alucinacion para esta variante.
+- El autor no detalla sesgos conocidos del modelo base ni del ajuste.
 
 ## Enlaces
 
-- Modelo en Hugging Face (Basalt Q8_0): https://huggingface.co/pbomaster/Qwen4-35B-A3B-KO-Gate-Basalt
-- Version Safetensors: https://huggingface.co/pbomaster/Qwen4-35B-A3B-KO-Gate
+- Repositorio Hugging Face: https://huggingface.co/pbomaster/Qwen4-35B-A3B-KO-Gate-Basalt
+- Version Safetensors con la correccion KO-Gate: https://huggingface.co/pbomaster/Qwen4-35B-A3B-KO-Gate
 - Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
-- Metodologia Heretic: https://github.com/p-e-w/heretic
+- Motor Basalt: https://github.com/jesdga95/basalt
+- Pack oficial Qwen4-35B-A3B NVFP4 de Basalt: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
 - Dataset Belebele: https://huggingface.co/datasets/facebook/belebele
 - Dataset KMMLU: https://huggingface.co/datasets/HAERAE-HUB/KMMLU
 - KorQuAD 1.0 (datos y evaluacion): https://korquad.github.io/category/1.0_KOR.html
-- KoMT-Bench: https://github.com/LG-AI-EXAONE/KoMT-Bench
+- KoMT-Bench (LG AI Research): https://github.com/LG-AI-EXAONE/KoMT-Bench

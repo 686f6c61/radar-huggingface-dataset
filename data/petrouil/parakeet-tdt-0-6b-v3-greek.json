@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "Petrouil/parakeet-tdt-0.6b-v3-greek",
+  "slug": "petrouil-parakeet-tdt-0-6b-v3-greek",
+  "author": "Petrouil",
+  "url": "https://huggingface.co/Petrouil/parakeet-tdt-0.6b-v3-greek",
+  "created_at": "2026-12-09T05:17:08.000Z",
+  "updated_at": "2026-12-09T09:18:37.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "el",
+    "en"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "automatic-speech-recognition",
+    "speech",
+    "parakeet",
+    "tdt",
+    "conformer",
+    "greek",
+    "english",
+    "bilingual",
+    "el",
+    "en",
+    "dataset:mozilla-foundation/common_voice_17_0",
+    "dataset:google/fleurs",
+    "dataset:openslr/librispeech_asr",
+    "base_model:myned-ai/parakeet-tdt-0.6b-v3-greek",
+    "base_model:finetune:myned-ai/parakeet-tdt-0.6b-v3-greek",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11989307263,
+  "storage_human": "12.0 GB",
+  "context_length": null,
+  "base_model": "myned-ai/parakeet-tdt-0.6b-v3-greek",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "VoxForge Greek",
+      "metric": "WER (conventional, 674 utterances, 22 unseen speakers)",
+      "value": 12.25
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 17 Greek",
+      "metric": "WER (conventional, 1,701 utterances)",
+      "value": 8.11
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Greek",
+      "metric": "WER (conventional, 650 utterances)",
+      "value": 12.11
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-clean",
+      "metric": "WER (conventional, 2,620 utterances)",
+      "value": 9.05
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "LibriSpeech test-other",
+      "metric": "WER (conventional, 2,939 utterances)",
+      "value": 12.11
+    }
+  ],
+  "sources": []
+}

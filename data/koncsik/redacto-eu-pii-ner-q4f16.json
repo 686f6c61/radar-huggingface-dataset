@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - HunKonTech/Redacto: Privacy Guardrail is a local-first Chrome ...",
-      "url": "https://github.com/HunKonTech/Redacto",
-      "snippet": "The Local AI model is a compact 4-bit (q4f16) build that keeps memory around 1 GB while loaded, used for both the WebGPU path and the CPU/WASM fallback. Pattern-only detection runs on any supported Chrome system regardless of memory or WebGPU."
-    },
-    {
-      "title": "Redacto/README.md at main · HunKonTech/Redacto · GitHub",
-      "url": "https://github.com/HunKonTech/Redacto/blob/main/README.md",
-      "snippet": "The Local AI model is a compact 4-bit (q4f16) build that keeps memory around 1 GB while loaded, used for both the WebGPU path and the CPU/WASM fallback. Pattern-only detection runs on any supported Chrome system regardless of memory or WebGPU."
-    },
-    {
-      "title": "Redacto: keep personal data out of your AI prompts",
-      "url": "https://redacto.nl/",
-      "snippet": "Keep personal data out of your AI prompts. Redacto finds names, emails, phone numbers, addresses, IBANs and BSNs, swaps them for neat placeholders like [Name#1], and restores the real values in the AI&#x27;s reply."
-    },
-    {
-      "title": "Horizon-Labs/pii-redactor-base · Hugging Face",
-      "url": "https://huggingface.co/Horizon-Labs/pii-redactor-base",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Perplexity AI",
-      "url": "https://www.perplexity.ai/",
-      "snippet": "Perplexity is a free AI-powered answer engine that provides accurate, trusted, and real-time answers to any question."
-    }
-  ]
+  "sources": []
 }

@@ -2,91 +2,97 @@
 
 ## Resumen
 
-microduck-gin-sock-c17 es una política de control para el robot cuadrúpedo de código abierto microduck de Pollen Robotics, publicada por el usuario GinDuck en Hugging Face. No es un modelo de lenguaje ni un modelo generativo: es una política de aprendizaje por refuerzo exportada a ONNX que se carga en una ranura de política del daemon del robot para ejecutar una marcha (gait) de forma continua. El modelo recibe observaciones de 61 dimensiones y emite 14 acciones a 50 Hz.
+microduck-gin-sock-c17 es una política de control por refuerzo (reinforcement learning) para el robot cuadrúpedo microduck de Pollen Robotics, publicada por el usuario GinDuck en Hugging Face. No es un modelo de lenguaje: es una política perpetua que genera una marcha (gait) a 50 Hz a partir de observaciones de 61 dimensiones y produce 14 acciones de control articular. Se distribuye como un fichero ONNX con el normalizador de observaciones embebido, de modo que el robot puede alimentarla con observaciones en crudo.
 
-La política se presenta como una "composite counter" (contador compuesto) con un tiempo declarado de 4,781 s en la réplica local, con una lista de cinco tiempos por semilla [4,64, 5,095, 4,675, 4,68, 4,815]. Según la model card, las semillas 2 a 5 reproducen la política microduck-sock-heist-composite-v10 de rumezhak (run 01M7N0C6V63JMP4M9FM2G1), mientras que la semilla 1 corresponde a la secuencia microduck-sock-counter-s5 de jrubiosainz (run 01M7JVJ71N7BABY0M9RMCZ) tras un ascenso propio de cola con el mismo tiempo de 4,64 s. La red de respaldo (fallback) es propia.
+El modelo está pensado para cargarse en una ranura de política del daemon del robot mediante el comando `robotctl policy load` y ejecutarse de forma indefinida hasta que se le indique lo contrario. La model card reporta un tiempo compuesto de 4,781 s en la réplica local, con resultados por semilla de [4,64; 5,095; 4,675; 4,68; 4,815] s, y atribuye parte de la secuencia a los trabajos previos de rumezhak y jrubiosainz.
 
-El interés de esta ficha es limitado fuera del ecosistema microduck: el repositorio tiene 0 descargas, 0 likes y un tamaño de 0,0 GB, y la información pública es muy escasa. Es relevante únicamente como ejemplo de política de RL empaquetada para un robot de bajo coste con un formato de manifiesto versionado (schema 2) y normalización de observaciones integrada en el propio ONNX.
+Su relevancia es acotada pero concreta: forma parte del ecosistema Microduck Arena, un entorno de competición de políticas de locomoción, y sirve como ejemplo reproducible de entrenamiento RL con el repositorio `pollen-robotics/microduck_rl`. El tamaño del repositorio es de 0,0 GB según Hugging Face, coherente con un artefacto ONNX de política pequeña, aunque el dato exacto de parámetros no está disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política de aprendizaje por refuerzo exportada a ONNX) |
+| Arquitectura | Política de reinforcement learning exportada a ONNX (arquitectura de red no detallada en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX, sin cuantizaciones documentadas) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica; ventana de observación de 61 dimensiones por paso |
+| Tipos de cuantizacion | no disponible (se distribuye como ONNX) |
+| Idiomas soportados | no aplica (control robótico) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) y `manifest.json` (schema 2 del microduck policy manifest) |
-| Dimension de observacion | 61 |
-| Dimension de accion | 14 |
-| Frecuencia de control | 50 Hz |
-| Libreria | microduck |
-| Pipeline | robotics |
-| Tamano del repo | 0,0 GB |
+| Formato de pesos | ONNX (`policy.onnx`) y `manifest.json` con esquema 2 del manifiesto de políticas microduck |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura de la red neuronal: solo indica que la política se exporta a ONNX con el normalizador de observaciones integrado en `policy.onnx`, de modo que el robot debe alimentar observaciones en bruto. La interfaz es explícita: 61 dimensiones de observación, 14 dimensiones de acción y una frecuencia de 50 Hz, con comportamiento perpetuo (la política se ejecuta hasta que se detiene explícitamente).
+La model card no describe la topología interna de la red (capas, anchura, función de activación). Lo que sí especifica es la interfaz: observación de 61 dimensiones, 14 acciones y frecuencia de control de 50 Hz, con el normalizador de observaciones integrado dentro del propio `policy.onnx`, por lo que la política consume observaciones sin preprocesar. El artefacto se acompaña de un `manifest.json` que sigue el esquema 2 documentado en `docs/policy-manifest.md` del repositorio del daemon.
 
-En cuanto al entrenamiento, se documenta el repositorio `pollen-robotics/microduck_rl`, la rama `talent-3` y el commit `debcfcae0`. No se especifican el número de pasos de entrenamiento, la composición del dataset, el algoritmo de RL empleado (PPO, SAC u otro) ni si hubo fases de ajuste adicionales. La model card atribuye parte de las semillas a ejecuciones de terceros (rumezhak y jrubiosainz), lo que sugiere un proceso de composición de políticas o de reutilización de secuencias entrenadas por otros autores, pero el mecanismo exacto no se detalla.
+El entrenamiento se realizó con el repositorio `pollen-robotics/microduck_rl`, en la rama `talent-3` y el commit `debcfcae0`. La model card indica que las semillas 2 a 5 reproducen la política `microduck-sock-heist-composite-v10` de rumezhak (run `01M7N0C6V63JMP4M9FM2G1`), mientras que la semilla 1 corresponde a la secuencia `microduck-sock-counter-s5` de jrubiosainz (run `01M7JVJ71N7BABY0M9RMCZ`) tras un ascenso de cola propio. La red de respaldo (fallback net) es propia. No se detallan el número de tokens, la composición del dataset ni si hubo RLHF o DPO, algo que en este dominio no aplica.
 
 ## Capacidades
 
-- Control locomotor de un robot cuadrúpedo microduck mediante una política perpetua cargada en una ranura del daemon.
-- Ejecución de una marcha o secuencia de conteo compuesto con tiempos declarados por semilla.
-- Consumo de observaciones en bruto: el normalizador está embebido en el ONNX, lo que simplifica la integración en el robot.
-- Interfaz de despliegue mediante el comando `robotctl policy load <slot> GinDuck/microduck-gin-sock-c17`.
-- Compatibilidad con el manifiesto de políticas schema 2 del daemon de microduck.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
+- Locomoción continua del microduck: genera una marcha perpetua que se ejecuta hasta que se detiene explícitamente.
+- Control a 50 Hz con 14 acciones articulares a partir de 61 observaciones por paso.
+- Reproducción de secuencias compuestas: combina tramos de políticas previas (heist composite y sock counter) con un ascenso de cola propio.
+- Normalización de observaciones integrada: acepta observaciones en crudo sin pipeline de preprocesado externo.
+- Carga directa en el robot mediante `robotctl policy load` en una ranura de política.
+- Compatibilidad con el manifiesto de políticas microduck (esquema 2) para integración con el daemon.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es una política de control motor, no un modelo generativo.
 
 ## Casos de uso
 
-- Investigación en robótica de bajo coste: cargar la política en un microduck físico para reproducir la marcha y comparar los tiempos declarados con los obtenidos en el propio hardware.
-- Reproducibilidad de experimentos de RL: al estar exportada a ONNX con el normalizador integrado, permite repetir la inferencia sin reconstruir el pipeline de preprocesado.
-- Benchmarking de políticas: usar los tiempos por semilla [4,64, 5,095, 4,675, 4,68, 4,815] como referencia para evaluar políticas propias en la misma tarea de conteo compuesto.
-- Docencia y demostraciones: el comando `robotctl policy load` facilita desplegar la política en sesiones prácticas sin entrenamiento previo.
-- Composición de políticas: servir como componente base para combinar secuencias de distintos autores (rumezhak, jrubiosainz) en pipelines de marcha más complejos.
-- Validación del formato de manifiesto schema 2: utilizar el `manifest.json` como ejemplo de referencia para publicar nuevas políticas compatibles con el daemon.
+- Locomoción autónoma en el microduck: cargar la política en una ranura y dejar que el robot camine de forma continua durante sesiones de prueba o demostración, ya que la política está diseñada para ejecutarse de forma indefinida.
+- Reproducción de resultados en la Microduck Arena: usar las semillas documentadas para replicar el tiempo compuesto de 4,781 s y comparar con otras políticas del leaderboard.
+- Base para experimentos de RL con `microduck_rl`: partir de la rama `talent-3` y el commit indicado para entrenar variantes y comparar curvas de aprendizaje.
+- Evaluación de políticas compuestas: estudiar cómo se encadenan tramos de políticas distintas (heist composite y sock counter) con un ascenso de cola propio para construir comportamientos más largos.
+- Integración en pipelines de simulación a realidad: validar en la réplica local el tiempo reportado antes de desplegar en hardware físico mediante el daemon.
+- Docencia y divulgación en robótica: ejemplo compacto de política ONNX con manifiesto estandarizado para explicar el flujo observación-acción en un cuadrúpedo de bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento es el tiempo de la tarea en la réplica local: 4,781 s de media, con tiempos por semilla de 4,64 s, 5,095 s, 4,675 s, 4,68 s y 4,815 s.
+La model card reporta únicamente el tiempo compuesto de la tarea en la réplica local, no métricas estándar de benchmarks de IA.
+
+| Metrica | Resultado |
+|---|---|
+| Tiempo compuesto (réplica local) | 4,781 s |
+| Resultados por semilla | 4,64 s; 5,095 s; 4,675 s; 4,68 s; 4,815 s |
+| Frecuencia de control | 50 Hz |
+| Dimensiones de observación / acción | 61 / 14 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks equivalentes en la información disponible, ya que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB, lo que sugiere un modelo muy pequeño, pero no se publica el número de parámetros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el tamaño del artefacto es plausible que la inferencia sea ligera, pero no hay datos que lo confirmen.
-- Opciones de despliegue: el runtime `microduck` y el daemon del robot mediante `robotctl policy load`; al ser ONNX, podría ejecutarse con ONNX Runtime, pero no se documenta.
-- Latencia y throughput: no disponibles; la política opera a 50 Hz, lo que fija un presupuesto de 20 ms por paso de control, sin datos medidos de latencia.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,0 GB) y el formato ONNX, se trata de un artefacto muy pequeño que probablemente quepa en memoria de cualquier dispositivo con ONNX Runtime.
+- GPU recomendadas: no disponible. La inferencia a 50 Hz sugiere que la política puede ejecutarse en CPU del propio robot o en hardware embebido, aunque la model card no lo confirma.
+- ¿Cabe en GPU de consumo? No disponible; por el tamaño del artefacto es altamente probable, pero no está documentado.
+- Opciones de despliegue: ONNX Runtime (formato `policy.onnx`) y el daemon `robotctl` del microduck mediante `policy load`.
+- Latencia y throughput estimados: no disponible; el único dato temporal es la frecuencia de control de 50 Hz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimension observacion | Dimension accion | Frecuencia | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| GinDuck/microduck-gin-sock-c17 | Política RL (ONNX) | 61 | 14 | 50 Hz | no disponible | Hugging Face, 0 descargas |
-| rumezhak/microduck-sock-heist-composite-v10 | Política RL | no disponible | no disponible | no disponible | no disponible | Referenciada en la model card (run 01M7N0C6V63JMP4M9FM2G1) |
-| jrubiosainz/microduck-sock-counter-s5 | Política RL | no disponible | no disponible | no disponible | no disponible | Referenciada en la model card (run 01M7JVJ71N7BABY0M9RMCZ) |
+| Modelo | Tipo | Observación / acción | Tiempo compuesto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| microduck-gin-sock-c17 (GinDuck) | Política RL ONNX | 61 / 14 | 4,781 s | no disponible | Hugging Face |
+| microduck-sock-heist-composite-v10 (rumezhak) | Política RL | no disponible | no disponible | no disponible | Hugging Face |
+| microduck-sock-counter-s5 (jrubiosainz) | Política RL | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de parámetros, contexto ni rendimiento de las alternativas más allá de su mención como origen de las semillas 2-5 y 1 respectivamente.
+La comparativa se limita a las políticas citadas en la propia model card, de las que solo se conocen los identificadores de run y la relación de reutilización. No se dispone de parámetros, contexto ni rendimiento detallado de las alternativas.
 
 ## Limitaciones y advertencias
 
-- Información pública mínima: sin licencia declarada, sin idiomas, sin número de parámetros y con 0 descargas y 0 likes, lo que impide evaluar su robustez fuera del entorno del autor.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución; cualquier uso en producción requiere contactar con el autor.
-- Específica de hardware: la política está entrenada para el microduck (61 observaciones, 14 acciones, 50 Hz); no es transferible a otras plataformas sin reentrenamiento.
-- Dependencia de terceros: parte de las semillas reproducen ejecuciones de rumezhak y jrubiosainz, de modo que los resultados pueden depender de condiciones no documentadas de esos entrenamientos.
-- Sin datos de robustez: no se documentan pruebas ante perturbaciones, terrenos variables, desgaste del robot ni fallos de sensores.
-- Riesgo de sobreajuste a la réplica local: los tiempos declarados provienen de una réplica local y no de un despliegue amplio en hardware diverso.
-- Sin benchmarks estándar ni métricas de éxito más allá del tiempo de tarea; no hay información sobre estabilidad o tasa de fallos.
-- No es un modelo de lenguaje: no debe evaluarse con métricas de MMLU, HumanEval o GSM8K ni utilizarse para tareas de texto.
+- La licencia no está especificada, por lo que no se puede confirmar el uso comercial ni la redistribución del artefacto.
+- El rendimiento reportado (4,781 s) procede de la réplica local del autor; no hay validación independiente en hardware físico ni en otras réplicas.
+- La política depende de la interfaz exacta del microduck (61 observaciones, 14 acciones, 50 Hz); cambios en el firmware o en la definición de observaciones pueden invalidarla.
+- El normalizador está embebido en el ONNX: alimentar observaciones ya normalizadas produciría un comportamiento incorrecto.
+- No hay información sobre sesgos, robustez ante perturbaciones, terreno o condiciones de iluminación; en robótica, el sobreajuste a la réplica de simulación es un riesgo habitual.
+- El número de descargas (34) y de likes (0) es bajo, lo que limita la evidencia de uso en producción.
+- No es un modelo de lenguaje: no debe evaluarse con métricas de generación de texto ni usarse para tareas de NLP.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GinDuck/microduck-gin-sock-c17
+- Hugging Face: https://huggingface.co/GinDuck/microduck-gin-sock-c17
 - Repositorio del robot microduck: https://github.com/pollen-robotics/microduck
-- Repositorio de entrenamiento RL: `pollen-robotics/microduck_rl`, rama `talent-3`, commit `debcfcae0` (sin URL directa en la información disponible)
-- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon (sin URL directa en la información disponible)
+- Repositorio de entrenamiento RL: `pollen-robotics/microduck_rl` (rama `talent-3`, commit `debcfcae0`)
+- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon
+- Microduck Arena / QuackPack: https://www.imundo.ch/quackpack/
+- Política de referencia de rumezhak: run `01M7N0C6V63JMP4M9FM2G1` (`microduck-sock-heist-composite-v10`)
+- Política de referencia de jrubiosainz: run `01M7JVJ71N7BABY0M9RMCZ` (`microduck-sock-counter-s5`)

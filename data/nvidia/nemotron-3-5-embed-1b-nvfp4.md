@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Nemotron-3.5-Embed-1B-NVFP4 es la variante cuantizada en NVFP4 del modelo de embeddings multimodales Nemotron-3.5-Embed-1B-BF16, desarrollado por NVIDIA. Su funcion es convertir documentos (imagenes de pagina, texto o combinaciones de imagen y texto) y consultas en texto a vectores densos de 2048 dimensiones para tareas de recuperacion semantica, RAG y busqueda visual de documentos. Se trata, por tanto, de un modelo de embedding y no de un modelo generativo: no produce texto, sino representaciones vectoriales.
+Nemotron-3.5-Embed-1B-NVFP4 es la variante cuantizada en NVFP4 del modelo de embeddings multimodales Nemotron-3.5-Embed-1B-BF16, desarrollado por NVIDIA. Su funcion es convertir documentos (paginas de imagen, texto o combinaciones imagen-texto) y consultas de usuario en vectores densos de 2048 dimensiones para recuperacion semantica en aplicaciones de RAG y busqueda sobre grandes corpus. El modelo pertenece a la familia Nemotron 3.5 Embed, que incluye variantes de 1B y 8B en BF16 y NVFP4.
 
-La arquitectura es un transformer multimodal que combina un codificador de vision destilado de Ministral-3-8B-Instruct-2512-BF16 con un modelo de lenguaje inicializado a partir de Nemotron-3-Embed-1B-BF16. El modelo completo tiene 1.554.710.528 parametros (aproximadamente 1,55B) y se distribuye en formato compressed-tensors con cuantizacion NVFP4 aplicada a las capas lineales del codificador de vision y del modelo de lenguaje.
+La arquitectura es un transformer multimodal que combina un codificador de vision destilado a partir de Ministral-3-8B-Instruct-2512-BF16 con un modelo de lenguaje inicializado desde Nemotron-3-Embed-1B-BF16. El modelo completo, a su vez, es una destilacion del teacher Nemotron-3.5-Embed-8B-BF16. Cuenta con 1.554.710.528 parametros totales y un repositorio de 1,3 GB, lo que lo hace adecuado para despliegues con requisitos de memoria moderados.
 
-Es relevante porque ofrece recuperacion multimodal (texto, imagen y documento visual) en un tamano de 1B, con soporte declarado para 34 idiomas en recuperacion de texto y 18 en recuperacion de imagen, y porque la version NVFP4 reduce el peso del repositorio a 1,3 GB, lo que facilita el despliegue en vLLM con menor huella de memoria que la variante BF16.
+Su relevancia actual radica en dos factores: la cuantizacion NVFP4 sobre capas lineales del modelo de lenguaje y del codificador de vision, que reduce el coste de inferencia manteniendo el espacio de embeddings compartido con la version BF16, y la cobertura multilingue evaluada en 34 idiomas para texto y 18 para imagen. Esta pensado para recuperacion de documentos visuales con tablas, graficos e infografias, un caso de uso creciente en pipelines de RAG empresariales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (codificador de vision destilado de Ministral-3-8B-Instruct-2512-BF16 + modelo de lenguaje inicializado desde Nemotron-3-Embed-1B-BF16) |
-| Parametros totales | 1.554.710.528 (aprox. 1,55B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (pesos y activaciones de capas lineales), formato compressed-tensors; modelo base en BF16 |
-| Idiomas soportados | Multilingue: 34 idiomas evaluados en recuperacion de texto (incluye espanol, ingles, arabe, chino, hindi, portugues, ruso, etc.) y 18 en recuperacion de imagen |
-| Licencia | OpenMDW-1.1 (openmdw.ai/license/1-1/); uso comercial y no comercial permitido |
-| Formato de pesos | safetensors con compressed-tensors (NVFP4); modelo base en BF16 |
+| Arquitectura | Transformer multimodal (codificador de vision destilado de Ministral-3-8B-Instruct-2512-BF16 y modelo de lenguaje inicializado desde Nemotron-3-Embed-1B-BF16) |
+| Parametros totales | 1.554.710.528 (1,55B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (pesos y activaciones de capas lineales), formato compressed-tensors; version BF16 disponible en el modelo base |
+| Idiomas soportados | Multilingue: 34 idiomas evaluados en recuperacion de texto (incluye espanol, ingles, arabe, chino, hindi, portugues, frances, aleman, japones, coreano, entre otros) y 18 en recuperacion de imagen |
+| Licencia | OpenMDW-1.1 (uso comercial y no comercial permitido) |
+| Formato de pesos | safetensors (compressed-tensors) |
 | Dimension del embedding | 2048 |
-| Entrada | Consulta: solo texto. Documento: imagen, texto o imagen + texto |
-| Resolucion de imagen | Longest edge por defecto 1.120 px, ampliable hasta 1.540 px |
-| Libreria recomendada | vLLM |
-| Tamano del repositorio | 1,3 GB |
+| Entrada admitida | Texto (consulta y documento), imagen RGB (documento) o combinacion imagen + texto |
+| Resolucion de imagen por defecto | Lado mayor de 1.120 pixeles |
+| Libreria de despliegue | vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal de tipo embedding. La parte de vision es un codificador destilado de Ministral-3-8B-Instruct-2512-BF16 y la parte de lenguaje se inicializa desde Nemotron-3-Embed-1B-BF16. El modelo completo se obtiene por destilacion a partir de un profesor fine-tuneado, Nemotron-3.5-Embed-8B-BF16. La representacion final se calcula mediante average pooling sobre las representaciones a nivel de token del transformer, produciendo un vector denso de 2048 dimensiones por entrada.
+El modelo es un transformer multimodal orientado a generacion de embeddings. La rama de vision es un codificador destilado del modelo Ministral-3-8B-Instruct-2512-BF16, mientras que la rama de lenguaje se inicializa desde Nemotron-3-Embed-1B-BF16. El modelo completo se obtiene por destilacion del teacher Nemotron-3.5-Embed-8B-BF16, lo que permite a la variante de 1B aproximar el comportamiento del modelo de 8B. El vector final se calcula mediante average pooling sobre las representaciones a nivel de token del transformer, produciendo un embedding denso de 2048 dimensiones.
 
-La cuantizacion NVFP4 se aplica solo a pesos y activaciones de capas lineales, tanto en el modelo de lenguaje como en el codificador de vision, y se distribuye en formato compressed-tensors. Para recuperar precision, especialmente en secuencias de entrada largas, se aplico destilacion consciente de cuantizacion (Quantization-Aware Distillation, QAD) usando nvidia-modelopt v0.47.0. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+La cuantizacion se aplica como post-training quantization sobre pesos y activaciones de las capas lineales, tanto en el modelo de lenguaje como en el codificador de vision, apuntando al tipo de dato NVFP4. Para recuperar precision, especialmente en secuencias de entrada largas, se aplico Quantization-Aware Distillation (QAD). La herramienta utilizada fue NVIDIA Model Optimizer (nvidia-modelopt v0.47.0) y el checkpoint resultante se convirtio al formato compressed-tensors para su distribucion. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para recuperacion semantica y busqueda.
-- Generacion de embeddings de imagen de documento (paginas con texto, tablas, graficos e infografias).
-- Generacion de embeddings de entradas combinadas imagen + texto.
-- Recuperacion multimodal: consulta en texto contra corpus de documentos visuales o textuales.
-- Soporte multilingue: 34 idiomas evaluados en texto y 18 en imagen.
-- Espacio de embedding compartido con la variante BF16, lo que permite intercambiar modelos sin reindexar (previa validacion de calidad).
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo de embedding, no generativo.
-- No dispone de modo thinking, vision generativa ni audio.
+- Generacion de embeddings de texto para recuperacion semantica y busqueda densa.
+- Generacion de embeddings de imagen para recuperacion de documentos visuales (paginas escaneadas, tablas, graficos e infografias).
+- Embeddings conjuntos imagen + texto para representar paginas de documento con contenido mixto.
+- Recuperacion multimodal: consulta en texto contra corpus de documentos en imagen, texto o mixtos.
+- Soporte multilingue en recuperacion de texto (34 idiomas evaluados) y de imagen (18 idiomas evaluados).
+- Interoperabilidad con la version BF16: ambos modelos comparten espacio de embeddings y pueden usarse de forma intercambiable, previa validacion de calidad.
+- Integracion con vLLM para servir embeddings en produccion.
+- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni modos de pensamiento. Su funcion es exclusivamente de representacion vectorial.
 
 ## Casos de uso
 
-- RAG sobre documentos escaneados: indexar paginas de PDF como imagenes y recuperar las paginas relevantes ante una consulta en texto, sin necesidad de OCR previo, gracias al codificador de vision.
-- Busqueda semantica en bases documentales multilingues: un unico indice cubre consultas en espanol, ingles, arabe, chino y otros idiomas evaluados, adecuado para corpus internacionales.
-- Recuperacion de tablas y graficos: el modelo esta entrenado para paginas con tablas, charts e infografias, por lo que sirve para localizar datos financieros o tecnicos presentados visualmente.
-- Atencion al cliente con base de conocimiento: recuperar articulos o capturas de manuales ante preguntas de usuarios, alimentando un pipeline RAG con contexto acotado.
-- Deduplicacion y clustering de documentos: usar los embeddings de 2048 dimensiones para agrupar paginas similares o detectar duplicados en grandes repositorios.
-- Despliegue en produccion con vLLM: la cuantizacion NVFP4 y el repositorio de 1,3 GB permiten servir el modelo con menor uso de memoria que la variante BF16, util en entornos con GPUs limitadas.
-- Busqueda visual de documentos en aplicaciones de compliance o legal: localizar clausulas o anexos en expedientes escaneados mediante consultas textuales.
+- RAG sobre documentacion corporativa escaneada: el modelo indexa paginas en imagen (PDFs, facturas, informes) y permite recuperarlas a partir de consultas en texto, sin necesidad de OCR previo, gracias al codificador de vision.
+- Busqueda semantica en bases de conocimiento multilingues: con 34 idiomas evaluados en texto, permite consultar en espanol un corpus en ingles, aleman o japones dentro del mismo espacio vectorial de 2048 dimensiones.
+- Recuperacion de documentos financieros con tablas y graficos: al aceptar imagenes con tablas e infografias, es adecuado para localizar paginas concretas de informes anuales o estados financieros a partir de una pregunta en lenguaje natural.
+- Atencion al cliente con base de conocimiento visual: indexacion de manuales, guias y FAQ con capturas o diagramas, recuperando el fragmento relevante para cada consulta del usuario.
+- Deduplicacion y clustering de documentos: los embeddings permiten agrupar paginas similares o detectar duplicados en grandes repositorios documentales.
+- Sistemas de recomendacion de contenido: representacion vectorial de articulos o fichas de producto (texto e imagen) para calcular similitud y sugerir contenido relacionado.
+- Pipeline de investigacion multimodal: indexacion de articulos cientificos con figuras para busqueda por similitud visual y textual combinada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluacion en 34 idiomas para texto y 18 para imagen, pero no incluye cifras numericas de metricas como nDCG, Recall@k o MMLU.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 1,3 GB en NVFP4; se estima un consumo de memoria en el rango de 2 a 4 GB para el modelo y los buffers de inferencia, aunque no se dispone de cifras oficiales.
-- GPU recomendadas: no disponible en la informacion proporcionada; la cuantizacion NVFP4 esta optimizada para hardware NVIDIA con soporte de FP4.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el formato NVFP4 requiere soporte hardware especifico, por lo que no puede asumirse su funcionamiento en todas las RTX.
-- Opciones de despliegue: vLLM (libreria declarada), con formato compressed-tensors; no se mencionan llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: al tratarse de un modelo de 1,55B parametros en NVFP4, el peso de los pesos ronda los 0,8 GB; con overhead de activaciones y buffers de vLLM se puede estimar un consumo en torno a 2-4 GB de VRAM, aunque no se dispone de cifras oficiales en la informacion proporcionada.
+- GPU recomendadas: GPUs NVIDIA con soporte de NVFP4 (arquitecturas Blackwell, como B200 o RTX 50 series) para aprovechar la cuantizacion; en GPUs Ampere o Hopper puede requerirse la variante BF16.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 4090, RTX 5090 y modelos con 8 GB o mas de VRAM, aunque la aceleracion NVFP4 depende de la generacion de la GPU.
+- Opciones de despliegue: vLLM es la libreria indicada por el autor; el formato compressed-tensors facilita su carga en stacks compatibles. No se confirma soporte de llama.cpp u Ollama en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Embed-1B-NVFP4 | 1,55B | no disponible | Texto + imagen | OpenMDW-1.1 | compressed-tensors NVFP4 |
-| Nemotron-3.5-Embed-1B-BF16 | 1,55B | no disponible | Texto + imagen | OpenMDW-1.1 | safetensors BF16 |
-| Nemotron-3.5-Embed-8B-NVFP4 | no disponible | no disponible | Texto + imagen | OpenMDW-1.1 | NVFP4 |
-| Nemotron-3.5-Embed-8B-BF16 | no disponible | no disponible | Texto + imagen | OpenMDW-1.1 | safetensors BF16 |
+| Nemotron-3.5-Embed-1B-NVFP4 | 1,55B | No disponible | 34 (texto) / 18 (imagen) | OpenMDW-1.1 | safetensors (compressed-tensors) |
+| Nemotron-3.5-Embed-1B-BF16 | 1,55B | No disponible | 34 (texto) / 18 (imagen) | OpenMDW-1.1 | safetensors (BF16) |
+| Nemotron-3.5-Embed-8B-NVFP4 | 8B (aproximado) | No disponible | 34 (texto) / 18 (imagen) | OpenMDW-1.1 | safetensors (compressed-tensors) |
+| Nemotron-3.5-Embed-8B-BF16 | 8B (aproximado) | No disponible | 34 (texto) / 18 (imagen) | OpenMDW-1.1 | safetensors (BF16) |
 
-Las cuatro variantes pertenecen a la misma familia y comparten espacio de embedding segun la model card. No se dispone de datos de rendimiento comparativo entre ellas en la informacion proporcionada.
+La comparativa se limita a la propia familia Nemotron 3.5 Embed, ya que la informacion disponible no incluye datos de rendimiento frente a modelos de otros fabricantes. La variante de 1B en NVFP4 prioriza eficiencia de memoria frente a la de 8B, que actua como teacher en el proceso de destilacion.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embedding: no genera texto, no razona de forma multi-paso y no soporta tool calling.
-- Las consultas solo se aceptan en texto; no se pueden realizar busquedas con imagen como consulta.
-- La model card no detalla sesgos conocidos ni composicion del dataset de entrenamiento, por lo que no es posible evaluar sesgos de forma documentada.
-- Riesgo de recuperacion imprecisa en dominios muy especializados o idiomas no cubiertos por los conjuntos de evaluacion.
-- La cuantizacion NVFP4 puede degradar ligeramente la calidad frente a BF16; NVIDIA recomienda validar la calidad de recuperacion en una muestra representativa antes de cambiar entre variantes.
-- El uso esta sujeto a la licencia OpenMDW-1.1, que debe revisarse para confirmar condiciones de uso comercial.
-- Requiere hardware compatible con NVFP4 para aprovechar el formato; en otro hardware puede no ser desplegable directamente.
-- La longitud de contexto no se especifica, lo que limita la planificacion de documentos de gran tamano.
+- No es un modelo generativo: no produce texto ni respuestas, solo vectores; cualquier aplicacion de QA requiere un modelo generativo adicional que consuma los documentos recuperados.
+- Riesgo de recuperacion irrelevante: como todo modelo de retrieval, puede devolver documentos semanticamente proximos pero incorrectos; se recomienda validar la calidad sobre una muestra representativa antes de migrar desde la version BF16.
+- Cobertura multilingue desigual: los 34 idiomas de texto y 18 de imagen son los evaluados, no necesariamente todos los soportados con calidad equivalente; idiomas fuera de esas listas pueden degradar el rendimiento.
+- Dependencia de hardware para NVFP4: la aceleracion de la cuantizacion requiere GPUs compatibles; en hardware anterior el rendimiento puede no ser mejor que la variante BF16.
+- Sesgos: no se documentan en la informacion disponible analisis especificos de sesgo para este checkpoint; al heredar del modelo base y del teacher, puede reproducir sesgos presentes en los datos de entrenamiento de origen.
+- Restricciones de licencia: OpenMDW-1.1 permite uso comercial, pero conviene revisar los terminos completos del acuerdo; los modelos base Ministral estan bajo Apache 2.0.
+- Contexto maximo no documentado: la longitud de contexto no aparece en la informacion disponible, lo que impide planificar con precision la indexacion de documentos muy largos.
 
 ## Enlaces
 
@@ -94,6 +92,8 @@ Las cuatro variantes pertenecen a la misma familia y comparten espacio de embedd
 - Variante 8B BF16: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-BF16
 - Variante 8B NVFP4: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-NVFP4
 - Modelo de lenguaje de inicializacion: https://huggingface.co/nvidia/Nemotron-3-Embed-1B-BF16
-- Codificador de vision base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Blog de NVIDIA sobre la familia: https://huggingface.co/blog/nvidia/nemotron-retriever-world-class-agentic-retrieval
+- Codificador de vision de origen: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
+- Blog de NVIDIA sobre retrieval: https://huggingface.co/blog/nvidia/nemotron-retriever-world-class-agentic-retrieval
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.02850
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0.txt

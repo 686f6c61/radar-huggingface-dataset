@@ -2,87 +2,89 @@
 
 ## Resumen
 
-textcraft_Qwen2.5-7B_IL_bs32-pass1_IL.94.94 es un ajuste fino (fine-tuning) del modelo Qwen2.5-7B-Instruct, publicado por el usuario patrickamadeus en Hugging Face. Se trata de un checkpoint de pesos correspondiente al paso 94 de un schedule de entrenamiento de 94 pasos, es decir, el estado final de una ejecución de ajuste supervisado sobre el modelo base. El nombre codifica los hiperparámetros principales: batch size 32, brazo "IL" y una métrica interna de 94.94, junto con la etiqueta "pass1".
+textcraft_Qwen2.5-7B_IL_bs32-pass1_IL.94.94 es un ajuste fino (fine-tune) del modelo Qwen2.5-7B-Instruct, publicado por el usuario patrickamadeus en Hugging Face. El nombre del repositorio sugiere un entrenamiento orientado a tareas de "textcraft" (probablemente generacion o manipulacion de texto estructurado) con un batch size de 32, una pasada de entrenamiento ("pass1") y una metrica de evaluacion de 94.94, aunque el autor no documenta en la model card a que corresponde ese valor.
 
-El modelo hereda toda la arquitectura y capacidades de Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) desarrollado por Alibaba Qwen. No se trata de un modelo nuevo desde el punto de vista arquitectónico, sino de una variante reentrenada cuyo propósito concreto no está documentado en la model card más allá de la referencia al repositorio de entrenamiento "imagined-experience".
+El modelo hereda la arquitectura transformer densa de Qwen2.5-7B-Instruct, con 7.615.616.512 parametros totales (aproximadamente 7,6 mil millones) y pesos en formato safetensors. El repositorio ocupa 15,2 GB, lo que es coherente con pesos en precision bf16/fp16 sin cuantizar.
 
-La relevancia de esta ficha es limitada: el modelo tiene cero descargas y cero likes en el momento de la consulta, no incluye información sobre el dataset de ajuste, no publica benchmarks y la model card es un stub técnico. Resulta útil principalmente como artefacto de reproducibilidad de un experimento de investigación, no como modelo listo para producción.
+La relevancia de este modelo es limitada y muy especifica: se trata de un fine-tune de nicho con solo 34 descargas y sin documentacion tecnica publicada. Resulta util unicamente como referencia para quien quiera reproducir o evaluar el ajuste concreto, no como modelo de proposito general. La model card es practicamente vacia (solo declara licencia Apache 2.0 y modelo base), por lo que la mayor parte de las especificaciones deben inferirse del modelo base Qwen2.5-7B-Instruct.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Qwen2) |
+| Arquitectura | Transformer denso decoder-only (heredada de Qwen2.5-7B-Instruct) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta hasta 32.768 tokens, ampliable; no confirmado para este fine-tune) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (formato nativo safetensors; admite cuantizacion estandar a 8 y 4 bits mediante herramientas externas) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Apache 2.0 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-7B-Instruct soporta hasta 131.072 tokens |
+| Tipos de cuantizacion | no disponible en la model card; el modelo base admite cuantizacion estandar (GGUF, AWQ, GPTQ) por ser arquitectura Qwen2 |
+| Idiomas soportados | no disponibles en la model card; el modelo base es multilingue (chino, ingles, espanol, frances, portugues, aleman, entre otros) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-7B-Instruct: un transformer decoder-only con atención por ventana deslizante combinada con atención completa, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). El modelo emplea Grouped Query Attention (GQA) para reducir el coste de memoria del KV cache durante la inferencia. Al ser un fine-tune, estas características se mantienen intactas.
+El modelo es un fine-tune del Qwen2.5-7B-Instruct, un transformer decoder-only denso con atencion causal estandar, normalizacion RMSNorm, activacion SwiGLU y sesgos QKV (caracteristicos de la familia Qwen2). No se trata de un modelo MoE ni hibrido. El autor no documenta cambios arquitectonicos respecto al modelo base.
 
-El entrenamiento documentado es mínimo: se trata del paso 94 de un schedule de 94 pasos, con batch size 32, ejecutado en la rama "repro/srreal" del repositorio github.com/patrickamadeus/imagined-experience bajo el identificador de ejecución "srrtcqil1p", brazo "IL". El repositorio incluye una carpeta `resume/` con la configuración exacta de entrenamiento, hashes del dataset y el commit de git, pero esa información no se reproduce en la model card ni se ha verificado aquí. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO posteriores al ajuste supervisado. El estado del optimizador no se publica, solo los pesos.
-
-No se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.) más allá de las que ya incorpora el modelo base.
+La informacion sobre el entrenamiento es minima. El nombre del repositorio indica un ajuste supervisado (IL, probablemente "instruction learning" o "iterative learning") con batch size 32, una primera pasada ("pass1") y un resultado de evaluacion de 94.94. No se especifica el dataset, el numero de tokens, la composicion de los datos, ni si se aplicaron tecnicas de RLHF, DPO o preferencia. Tampoco se detalla la infraestructura de entrenamiento ni hiperparametros como learning rate, epochs o schedule. Toda esta informacion debe considerarse no disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredadas del modelo base Qwen2.5-7B-Instruct.
-- Generación de código y resolución de problemas matemáticos, capacidades presentes en el modelo original.
-- Soporte de tool calling y function calling, disponible en Qwen2.5-7B-Instruct y presumiblemente conservado tras el ajuste (no verificado para este checkpoint).
-- Capacidad de razonamiento multi-paso y uso en flujos de agentes, sujeta a la misma salvedad anterior.
-- Capacidades multilingües del modelo base (Qwen2.5 cubre decenas de idiomas), no confirmadas ni evaluadas para este fine-tune.
-- No se documentan capacidades especiales adicionales (modo thinking, visión, audio) en la información disponible.
+- Generacion de texto en lenguaje natural, heredada del modelo base Qwen2.5-7B-Instruct.
+- Razonamiento y respuesta a instrucciones (el modelo base es un instruct-tuned).
+- Generacion de codigo y matematicas a nivel de modelo base de 7B.
+- Soporte de tool calling y function calling (capacidad del modelo base Qwen2.5-Instruct).
+- Capacidad multilingue (heredada del modelo base, aunque el fine-tune podria haberla reducido si el dataset era monolingue; no documentado).
+- Capacidad de seguir formatos estructurados (ChatML de Qwen), aunque el fine-tune podria haber alterado el formato esperado.
+- No se documentan capacidades especiales adicionales (vision, audio, thinking mode) en la model card.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: el checkpoint permite reproducir exactamente el estado final del entrenamiento descrito en el repositorio "imagined-experience", útil para auditar resultados o comparar variantes del brazo "IL".
-- Punto de partida para nuevos ajustes: al ser un fine-tune sobre Qwen2.5-7B-Instruct con licencia Apache 2.0, puede servir como inicialización para experimentos posteriores de la misma línea de trabajo.
-- Evaluación comparativa de fine-tunes: permite medir el efecto de 94 pasos de ajuste con batch size 32 frente al modelo base en tareas concretas del dominio de "textcraft".
-- Generación de texto asistida por ordenador en entornos controlados: uso del modelo como generador de texto general, siempre que se valide su comportamiento frente al base, dado que no hay benchmarks publicados.
-- Prototipado de asistentes conversacionales: hereda la ventana de contexto y el formato de chat de Qwen2.5, lo que facilita integrarlo en pipelines existentes basados en ese modelo.
-- Docencia y experimentación con fine-tuning: ejemplo práctico de publicación de checkpoints intermedios y finales con configuración reproducible para cursos o talleres de ajuste de modelos.
+- Evaluacion de fine-tunes de nicho: util para investigadores que quieran comparar el efecto de un ajuste concreto sobre Qwen2.5-7B-Instruct en tareas de "textcraft", siempre que se disponga del dataset original.
+- Reproduccion de experimentos: dado que el autor publica el nombre con hiperparametros (bs32, pass1), sirve como referencia para replicar el pipeline de entrenamiento.
+- Generacion de texto estructurado: si "textcraft" se refiere a generacion de plantillas o texto con formato, el modelo podria usarse para tareas de reescritura o formateo, aunque sin garantias documentadas.
+- Base para nuevos fine-tunes: al ser Apache 2.0 y safetensors, puede servir como punto de partida para ajustes posteriores, con la cautela de que su comportamiento no esta documentado.
+- Experimentacion academica: como ejemplo de fine-tune ligero sobre un modelo de 7B con licencia permisiva.
+- Pruebas de regresion: util para verificar que un pipeline de inferencia (vLLM, TGI) carga correctamente pesos derivados de Qwen2.5.
+- No se recomienda su uso en produccion sin una evaluacion previa, dado que no hay benchmarks ni documentacion de comportamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato numerico es el "94.94" del nombre del repositorio, cuyo significado (metrica, dataset, escala) no se documenta y no debe interpretarse como un benchmark estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: en torno a 15-16 GB solo para los pesos, más el KV cache y overhead, por lo que se recomienda un mínimo de 18-20 GB.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 8-9 GB; en 4 bits: aproximadamente 5-6 GB (estimaciones estándar para un modelo de 7,6 mil millones de parámetros, no medidas sobre este checkpoint).
-- GPU recomendadas para fp16: NVIDIA A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB, justa pero viable).
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 (24 GB) en fp16 con margen ajustado, y en GPUs de 8-12 GB si se cuantiza a 4 u 8 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (requiere conversión a GGUF), Ollama y transformers con accelerate.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 15,2 GB solo para pesos, mas overhead de KV cache; se recomienda al menos 18-20 GB.
+- En cuantizacion de 8 bits: aproximadamente 8 GB de VRAM.
+- En cuantizacion de 4 bits (GGUF Q4_K_M): aproximadamente 4,5-5 GB de VRAM.
+- GPU recomendadas: A100 40GB, H100, L40S para fp16 sin problemas; RTX 4090 (24 GB) cabe en fp16; RTX 3090 (24 GB) tambien; RTX 4060 Ti 16GB cabe justo en fp16 y holgado en 8 bits.
+- Cabe en GPU de consumo: si, en RTX 4090, 3090, 4080 (16 GB, justo en fp16) y en GPUs de 8-12 GB con cuantizacion 4 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (requiere conversion a GGUF), Ollama (tras conversion), transformers con accelerate.
+- Latencia y throughput estimados: no disponibles; al ser un modelo denso de 7B, se espera un throughput tipico de 7B en A100 (del orden de miles de tokens por segundo en batch), pero no hay mediciones publicadas para este fine-tune concreto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| textcraft_Qwen2.5-7B_IL_bs32-pass1_IL.94.94 | 7,6 B | No disponible | Apache 2.0 | Hugging Face (0 descargas) | Fine-tune sin benchmarks ni documentación de dataset |
-| Qwen/Qwen2.5-7B-Instruct | 7,6 B | Hasta 32.768 tokens (ampliable) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base, con benchmarks publicados por el autor |
-| Meta Llama 3.1 8B Instruct | 8 B | 128.000 tokens | Llama 3.1 Community License | Hugging Face, ampliamente usado | Contexto mayor, licencia con restricciones de uso |
-| Mistral 7B Instruct v0.3 | 7,2 B | 32.000 tokens | Apache 2.0 | Hugging Face, ampliamente usado | Alternativa densa de tamaño similar con licencia permisiva |
+| textcraft_Qwen2.5-7B_IL_bs32-pass1_IL.94.94 | 7,6B | no disponible (base: 131k) | Apache 2.0 | Hugging Face, 34 descargas | Fine-tune sin documentacion |
+| Qwen/Qwen2.5-7B-Instruct | 7,6B | 131.072 tokens | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base, benchmarks publicados |
+| Mistral-7B-Instruct-v0.3 | 7,2B | 32.768 tokens | Apache 2.0 | Hugging Face | Alternativa densa de 7B |
+| Llama-3.1-8B-Instruct | 8,0B | 131.072 tokens | Llama 3.1 Community License | Hugging Face (con registro) | Alternativa con licencia mas restrictiva |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que este fine-tune mejore, mantenga o degrade las capacidades del modelo base; debe evaluarse antes de cualquier uso real.
-- Dataset de entrenamiento no documentado en la model card: se desconoce la composición, el dominio y la calidad de los datos usados en los 94 pasos de ajuste, lo que impide estimar sesgos introducidos.
-- Riesgo de alucinación: inherente a los modelos de la familia Qwen2.5 y no mitigado de forma documentada en este checkpoint.
-- Riesgo de olvido catastrófico: un ajuste de solo 94 pasos sobre un modelo de 7,6 B puede alterar el comportamiento del base de forma impredecible, especialmente en idiomas y tareas no representadas en el dataset de ajuste.
-- Idiomas soportados no confirmados: aunque el modelo base es multilingüe, no hay garantía de que el fine-tune conserve ese rendimiento.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar que los datos de ajuste no introduzcan obligaciones adicionales; la model card no aporta esa información.
-- Modelo con cero descargas y sin mantenimiento aparente: no hay garantía de soporte, actualizaciones ni corrección de errores.
-- El estado del optimizador no está incluido, por lo que reanudar el entrenamiento exactamente desde este punto requiere acceso a la máquina de entrenamiento original.
+- Documentacion practicamente inexistente: la model card solo declara licencia y modelo base; no hay informacion sobre dataset, entrenamiento ni evaluacion.
+- Riesgo de alucinacion: inherente a los modelos de 7B; sin benchmarks no se puede acotar su fiabilidad.
+- Sesgos desconocidos: al no documentarse el dataset de fine-tune, no se pueden evaluar sesgos introducidos.
+- Posible degradacion de capacidades del modelo base: un fine-tune de nicho puede reducir el rendimiento multilingue, el tool calling o el razonamiento general si el dataset era estrecho.
+- Formato de prompt incierto: aunque probablemente use ChatML (Qwen), el ajuste podria haber alterado el formato esperado; conviene probar antes de integrar.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- Solo 34 descargas y 0 likes: no hay evidencia de uso en comunidad ni validacion externa.
+- No usar en produccion sin evaluacion propia en el dominio objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/patrickamadeus/textcraft_Qwen2.5-7B_IL_bs32-pass1_IL.94.94
+- Hugging Face: https://huggingface.co/patrickamadeus/textcraft_Qwen2.5-7B_IL_bs32-pass1_IL.94.94
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Repositorio de entrenamiento citado en la model card: https://github.com/patrickamadeus/imagined-experience (rama repro/srreal)
-- No se han encontrado papers, blogs, demos ni otros enlaces relevantes en la información proporcionada.
+- Repositorio Qwen2.5 (GitHub): https://github.com/QwenLM/Qwen2.5
+- Paper Qwen2.5 (arXiv): https://arxiv.org/abs/2412.15115
+- Blog Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/

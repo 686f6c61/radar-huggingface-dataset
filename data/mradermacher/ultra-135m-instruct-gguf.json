@@ -5,10 +5,10 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Ultra-135M-Instruct-GGUF",
   "created_at": "2026-12-08T10:55:31.000Z",
-  "updated_at": "2026-12-08T11:00:05.000Z",
-  "license": null,
-  "license_family": "unknown",
-  "pipeline_tag": null,
+  "updated_at": "2026-12-08T22:49:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [
     "en"
@@ -16,10 +16,16 @@
   "tags": [
     "transformers",
     "gguf",
+    "text-generation",
+    "conversational",
+    "compact-lm",
+    "llama",
     "en",
+    "base_model:ultra-labs/Ultra-135M-Instruct",
+    "base_model:quantized:ultra-labs/Ultra-135M-Instruct",
+    "license:apache-2.0",
     "endpoints_compatible",
-    "region:us",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
   "downloads_30d": 0,

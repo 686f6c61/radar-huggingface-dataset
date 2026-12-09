@@ -2,114 +2,93 @@
 
 ## Resumen
 
-tacet-2b-decision es un modelo de decisión de tipo "System One" de aproximadamente 1,88 mil millones de parámetros, publicado por el usuario zyang94 (Zhengxing Yang, autor de correspondencia) y construido sobre Qwen/Qwen3.5-2B. Su particularidad es que no genera texto: recibe un estado (un ticket, un correo, una factura, documentos recuperados o una posición de juego) junto con un conjunto de preguntas tipadas (choice, noul y score) y devuelve, en un único pase hacia delante, una distribución de probabilidad sobre los candidatos definidos en la propia petición. La lectura se realiza aplicando un softmax sobre los logits de los 26 tokens de letra (A-Z) en la primera posición generada, restringido a los K candidatos de cada pregunta.
+tacet-2b-decision es un modelo de decisión de 2B parámetros desarrollado por el usuario zyang94, construido sobre el modelo base Qwen/Qwen3.5-2B. Su planteamiento es poco habitual: en lugar de generar texto, recibe un estado (un ticket, un correo, una factura, documentos de recuperación o una posición de juego) junto con un conjunto de preguntas tipadas (choice, noul, score) y devuelve, en un único pase forward, una distribución de probabilidad calibrada sobre los candidatos de cada pregunta. El autor lo describe como un modelo "System One", en contraposición a los modelos generativos "System Two".
 
-El modelo resuelve el problema del enrutamiento, la clasificación y el scoring con salidas calibradas y verificables, evitando el coste de parseo y el riesgo de alucinación asociados a los modelos generativos. Al definirse el espacio de respuestas en tiempo de petición (conjunto de candidatos, valor de K y criterios), cambiar el esquema no requiere reentrenamiento. Está entrenado íntegramente con datos generados de forma programática con verdad de referencia verificable, sin anotación humana ni salidas de modelos maestros.
+La relevancia del modelo reside en su naturaleza no autorregresiva y determinista: no hay texto que parsear ni nada que pueda alucinarse, ya que la salida es directamente una distribución sobre letras que representan candidatos. El espacio de respuestas se define en tiempo de petición, de modo que cambiar el esquema de candidatos no requiere reentrenar. Incorpora además una señal de abstención para los casos en que ningún candidato satisface el requisito o la información es insuficiente.
 
-Su relevancia actual radica en que ofrece una alternativa de bajas latencia (aproximadamente 150 ms por pase en una GPU de consumo con 10 candidatos) y bajo coste para capas de decisión en pipelines de agentes, RAG y guardrails, con licencia Apache-2.0 y pesos en safetensors y GGUF. La contrapartida es un alcance deliberadamente estrecho: ventana de contexto de 6144 tokens, solo inglés, tope de 26 opciones por pregunta y ausencia de razonamiento en cadena.
+El modelo tiene 1.881.825.088 parámetros reales según safetensors, un repositorio de 5.0 GB y licencia Apache 2.0. Está etiquetado para clasificación de texto, enrutamiento, scoring y guardrails, y es compatible con endpoints. Su adopción es todavía muy incipiente: 97 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen/Qwen3.5-2B con lectura no autoregresiva (softmax sobre logits de los tokens A-Z); ajuste mediante LoRA |
-| Parametros totales | 1.881.825.088 (aproximadamente 1,88 mil millones) |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 6144 tokens, segun la model card |
-| Tipos de cuantizacion | GGUF; se documenta explicitamente Q4_K_M. Otras cuantizaciones: no disponibles |
-| Idiomas soportados | Ingles (la capacidad multilingue del modelo base no esta alineada en esta version) |
-| Licencia | Apache-2.0 |
+| Arquitectura | Transformer derivado de Qwen/Qwen3.5-2B, con lectura no autorregresiva sobre logits de letras |
+| Parámetros totales | 1.881.825.088 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 65.536 tokens en el ejemplo de llama.cpp (`-c 65536`); contexto nativo del modelo base no disponible |
+| Tipos de cuantización | GGUF (se menciona Q4_K_M verificado con paridad); safetensors en precisión original |
+| Idiomas soportados | No disponible (el README es bilingüe chino/inglés, pero no se declaran idiomas soportados) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
-| Modelo base | Qwen/Qwen3.5-2B |
-| Tarea declarada (pipeline) | text-classification |
-| Libreria | transformers |
-| Tamano del repositorio | 5,0 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 24 de septiembre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte del modelo base Qwen/Qwen3.5-2B y se adapta mediante LoRA para una tarea de decisión no autoregresiva. No se trata de decodificación de texto libre: el modelo responde a preguntas tipadas (choice, noul, score) colocando cada candidato en una ranura de letra de la A a la Z, y la salida se obtiene tomando los logits de esos 26 tokens en la primera posición y aplicando un softmax restringido a los K candidatos de la pregunta correspondiente. Todas las preguntas de una petición se resuelven en un único pase hacia delante. El autor describe el proceso completo de entrenamiento (preentrenamiento LoRA, promediado de pesos y verificacion de cuantizacion) ejecutado en 2 tarjetas NVIDIA GeForce RTX 2080 Ti de 22 GB. La model card no detalla el numero total de tokens de entrenamiento ni la composicion exacta del dataset.
+El modelo parte de Qwen/Qwen3.5-2B y se adapta para una tarea de decisión con salida restringida al canal de letras. La inferencia consiste en un único pase forward: se construye un prompt con el layout `block_instr` (estado, preguntas, criterios, opciones y la marca final `Answer:`), se envuelve en la plantilla de chat del modelo base como un único mensaje de usuario y se leen los logits de la primera posición generada. La respuesta se obtiene aplicando softmax únicamente sobre las K letras candidatas de cada pregunta, tomando para cada letra el máximo entre la variante sin espacio y con espacio inicial. No se muestrea: el autor indica explícitamente que la temperatura carece de sentido en este flujo.
 
-Los datos de entrenamiento son 100 % generados de forma programática y con verdad de referencia verificable: cero anotacion humana y cero salidas de modelos maestros LLM. Los dominios cubiertos incluyen juegos (verdad de referencia BFS en laberinto y snake), recuperacion (puntuaciones de profesor sobre datos publicos con licencia Apache-2.0), interfaces sinteticas (verdad de referencia de comportamiento determinista), juez/enrutamiento (histograma de numero de opciones replicado) y texto largo (politicas y tickets extensos). La calibracion se apoya en temperatura y la model card reporta un ECE de 0,14 (10 bins) antes de calibrar sobre el conjunto de evaluacion publico de 231 preguntas. No se menciona el uso de RLHF ni DPO.
+El modelo puede responder varias preguntas en una sola petición, cada una con su propio bloque `[OPTIONS]`, y todas se resuelven en el mismo pase forward. Las preguntas son de tipo choice (elegir entre candidatos), noul (abstención) y score (puntuación). La calibración de probabilidades por candidato se realiza con temperature calibration, según la model card. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el autor remite a `TRAINING_GUIDE.md` para detalles de protocolo y errores comunes.
 
 ## Capacidades
 
-- Clasificacion de eleccion multiple con distribucion de probabilidad por candidato (preguntas de tipo choice), con soporte de hasta 26 candidatos por pregunta.
-- Scoring y ranking de elementos (preguntas de tipo score), util para reranking de documentos recuperados.
-- Preguntas de tipo noul, orientadas a determinar si ningun candidato satisface el criterio.
-- Respuesta a multiples preguntas en un solo pase hacia delante, con salida por pregunta.
-- Definicion del espacio de respuestas en tiempo de peticion: candidatos, valor de K y criterios se especifican en la solicitud, sin reentrenamiento.
-- Probabilidades calibradas por candidato mediante calibracion de temperatura, lo que permite usar umbrales de decision.
-- Mecanismo de abstencion basado en candidato centinela; la model card indica que esta version no incluye la ranura de abstencion y que la funcionalidad llega en versiones posteriores de la familia.
-- Procesamiento de estados de hasta 6144 tokens (politicas largas, tickets, documentos de recuperacion).
-- No genera texto: no soporta generacion libre, tool calling, function calling ni razonamiento de multiples pasos.
-- No se documentan capacidades de vision, audio ni modo thinking.
-- Idiomas: ingles unicamente en esta version.
+- Decisión con salida en distribución de probabilidad sobre candidatos, sin generación de texto.
+- Respuesta a múltiples preguntas tipadas en un solo pase forward.
+- Preguntas de tipo choice, noul (abstención por información insuficiente) y score.
+- Probabilidades calibradas por candidato mediante temperature calibration.
+- Señal explícita de abstención cuando ningún candidato cumple el requisito.
+- Definición del espacio de respuestas en tiempo de petición, sin reentrenamiento al cambiar el esquema.
+- Casos de uso orientados a enrutamiento, scoring y guardrails.
+- Lectura determinista de logits compatible con transformers y con llama.cpp (GGUF).
+- Soporte de plantilla de chat del modelo base aplicada en cliente.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de un ticket como estado, se define una pregunta choice con los departamentos como candidatos y criterios por departamento; el modelo devuelve la probabilidad de cada uno y la capa de aplicacion aplica un umbral de confianza.
-- Triage de bandejas de correo o buzon compartido: clasificacion de correos entrantes en categorias operativas con criterios explicitos, aprovechando que el esquema de categorias vive en la peticion y puede cambiarse sin reentrenar.
-- Reranking en pipelines RAG: uso de preguntas tipo score sobre los documentos recuperados por un buscador vectorial, para reordenar candidatos antes de pasarlos a un modelo generativo y reducir el contexto enviado al LLM.
-- Guardrails y moderacion: definicion de opciones como permitido / bloqueado / escalar a revision humana, con umbral de abstención cuando ningun candidato encaja; al no generar texto, no hay superficie de alucinacion parseable.
-- Clasificacion de facturas y documentos administrativos largos: el limite de 6144 tokens permite procesar politicas y contratos extensos; la salida como distribucion facilita auditar por que se tomo cada decision.
-- Juez automatico en evaluacion de modelos: el modelo se entreno en el dominio judge/routing, por lo que puede puntuar o comparar respuestas candidatas frente a criterios definidos en la peticion.
-- Politica de un paso en agentes y entornos de juego: al estar entrenado con verdad de referencia BFS en dominios de laberinto y snake, puede actuar como selector de accion de un solo paso cuando las opciones se enumeran como candidatos.
-- Decisiones de alta frecuencia en lote: con aproximadamente 150 ms por pase en GPU de consumo para 10 candidatos, es viable clasificar volumenes altos de elementos sin recurrir a modelos generativos.
-- Enrutamiento de llamadas a herramientas en un orquestador: decidir, entre un conjunto finito de herramientas predefinidas, cual corresponde a la consulta del usuario, dejando la ejecucion al sistema externo.
+- Enrutamiento de tickets de soporte: dado el texto de un ticket y una pregunta choice con departamentos candidatos (facturación, técnico, otros), el modelo devuelve la distribución de probabilidad por departamento en un solo pase, lo que permite umbralizar y derivar automáticamente con una señal de confianza explícita.
+- Triaje de correo entrante: clasificar mensajes por prioridad o categoría usando preguntas choice con criterios definidos en la petición, aprovechando que el esquema se puede cambiar sin reentrenar.
+- Guardrails de contenido en pipelines de producción: usar preguntas de tipo score o choice para evaluar si una salida cumple políticas, con la ventaja de que la respuesta es una probabilidad calibrada y no texto parseable.
+- Scoring de documentos recuperados en RAG: puntuar la relevancia de cada documento recuperado frente a una consulta mediante preguntas score, en una única pasada que evalúa varios candidatos a la vez.
+- Clasificación de facturas y documentos administrativos: decidir el tipo de documento o el campo aplicable con preguntas choice sobre un conjunto de etiquetas definido en la petición.
+- Abstención controlada en atención automatizada: cuando la información es insuficiente, la señal noul permite derivar a un humano en lugar de forzar una respuesta, lo que reduce errores en flujos críticos.
+- Evaluación de posiciones de juego: el autor menciona posiciones de juego como tipo de estado, útil para decidir entre movimientos candidatos con una distribución de probabilidad.
+- Despliegue en local con llama.cpp: servir el modelo GGUF Q4_K_M con contexto de 65.536 tokens y leer las probabilidades del primer token, adecuado para entornos con requisitos de privacidad y latencia baja.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un conjunto de evaluacion publico de decisiones tipadas de 231 preguntas, independiente de la distribucion de entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Precision top-1 (argmax) | 0,7273 |
-| ECE (10 bins, antes de calibracion) | 0,14 |
-| Desglose por tipo de pregunta (choice / noul / score) | No disponible (la model card deja los valores sin cumplimentar) |
-| Curvas de recall de "sin respuesta correcta" y de falsa alarma sobre conjunto de 261 preguntas | Reportadas como curvas bajo barrido de umbral, sin valores numericos publicados |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. No se dispone de comparaciones numericas con modelos similares.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es la verificación de paridad GGUF frente al modelo original: 4 de 5 aciertos en una comprobación de 5 preguntas, con el único fallo en un empate cercano (0,407 frente a 0,593). El autor menciona latencias del orden de 150 ms en una GPU de consumo, sin especificar el hardware exacto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,8 GB en precision de 16 bits (bf16/fp16) solo para los pesos de 1,88 mil millones de parametros, mas overhead de contexto y activaciones; en cuantizacion Q4_K_M puede situarse en el entorno de 1,2-1,5 GB. Los valores exactos no estan publicados.
-- GPU validadas por el autor: 2x NVIDIA GeForce RTX 2080 Ti de 22 GB se usaron para todo el pipeline de entrenamiento (LoRA, promediado de pesos y verificacion de cuantizacion); la inferencia se midio en esas mismas tarjetas.
-- Cabe en GPU de consumo: si. El autor reporta latencia del orden de 150 ms por tarjeta para 10 candidatos en una RTX 2080 Ti.
-- GPU de centro de datos: no se documentan pruebas en A100, H100 u otras; no disponible.
-- Opciones de despliegue: llama.cpp / llama-server esta documentado de forma explicita con el fichero GGUF Q4_K_M; tambien es compatible con la libreria transformers. No se documenta soporte de vLLM, TGI u Ollama en la informacion disponible.
-- Ejemplo de arranque documentado: `llama-server -m tacet-2b-decision-Q4_K_M.gguf -c 65536 -ngl 99 --host 0.0.0.0 --port 8080`. Conviene tener en cuenta que el valor `-c 65536` del ejemplo es configuracion del servidor y excede la ventana de contexto declarada del modelo (6144 tokens).
-- Throughput: no disponible. Solo se publica la latencia aproximada por pase hacia delante.
+- VRAM estimada: alrededor de 4 GB en safetensors (1.881.825.088 parámetros en fp16), aproximadamente 1,2-1,5 GB en cuantización Q4_K_M.
+- GPU recomendadas: cualquier GPU de consumo con al menos 4-6 GB de VRAM para la versión cuantizada; A100 o H100 no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, incluidas tarjetas de gama media con 6-8 GB de VRAM en cuantización Q4.
+- Opciones de despliegue: llama.cpp (llama-server con GGUF, paridad verificada), transformers con lectura exacta de logits, y una API compatible con Jev mediante `tacet_serve.py`.
+- Latencia y throughput: el autor indica un nivel de aproximadamente 150 ms por petición en una GPU de consumo; no se especifican valores de throughput.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables con la misma interfaz de decision tipada (choice / noul / score con lectura por softmax sobre ranuras de letra), por lo que la comparacion numerica no esta disponible. A continuacion se recoge la informacion disponible sobre este modelo y las categorias alternativas, sin valores que no hayan sido publicados:
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Datos comparativos |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tacet-2b-decision | 1,88 B | 6144 tokens | Apache-2.0 | Decision no autoregresiva con salida en distribucion | top-1 0,7273 y ECE 0,14 en 231 preguntas |
-| Clasificadores encoder de ~1-2 B (por ejemplo, familia DeBERTa/ModernBERT) | No disponible | No disponible | No disponible | Clasificacion discriminativa clasica | No disponible |
-| LLM generativos de ~2 B usados como enrutadores con salida JSON | No disponible | No disponible | No disponible | Generacion de texto con parseo posterior | No disponible |
-| Modelo base Qwen/Qwen3.5-2B | No disponible | No disponible | No disponible | Generacion autoregresiva | No disponible |
+| tacet-2b-decision | 1,88B | Hasta 65.536 en llama.cpp | Decisión no autorregresiva sobre logits de letras | Apache 2.0 | Hugging Face, GGUF |
+| Qwen/Qwen3.5-2B (base) | ~2B | No disponible | Generación de texto autorregresiva | No disponible en la información | Hugging Face |
+| Clasificadores BERT de tamaño similar | ~0,1-0,3B | 512 típicamente | Clasificación supervisada con clases fijas | Variable | Hugging Face |
+| Modelos de enrutamiento tipo embedding + cabezal | Variable | Variable | Clasificación con espacio de etiquetas fijo | Variable | Hugging Face |
+
+La comparación con alternativas de la misma categoría es limitada porque no se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables. La diferencia principal frente a un clasificador BERT es que tacet define los candidatos en tiempo de petición y devuelve probabilidades calibradas con abstención, mientras que un clasificador convencional tiene clases fijas en entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Forma de la tarea: un solo pase hacia delante y sin cadena de razonamiento. El propio autor advierte de limitaciones en preguntas que exigen computo serial de varios pasos (razonamiento sobre politicas largas, multi-hop, aritmetica de fechas). Es una restriccion de forma, no de entrenamiento insuficiente.
-- Tope de 26 opciones por pregunta de tipo choice (mas un centinela de abstencion). Para espacios de opciones mayores hay que usar descomposicion en dos niveles o factorizada.
-- Ventana de contexto de 6144 tokens: los estados mas largos se truncan, con la consiguiente perdida de informacion.
-- Idioma: solo ingles. La capacidad multilingue del modelo base no esta alineada en esta version, por lo que no debe asumirse un comportamiento fiable en castellano u otros idiomas.
-- Calibracion: la forma de la distribucion de lectura de letras es la salida propia del modelo. El autor recomienda volver a medir el ECE sobre datos propios antes de usar la salida para decisiones por umbral.
-- Abstencion: la ranura de abstencion no esta incluida en esta version; el mecanismo de candidato centinela se describe para versiones posteriores de la familia.
-- Riesgo de alucinacion: bajo por diseno, ya que el modelo no genera texto y solo emite una distribucion sobre candidatos predefinidos. El riesgo se traslada al diseno del esquema de candidatos y criterios, que puede inducir decisiones erroneas si esta mal formulado.
-- Sesgos: no hay informacion sobre analisis de sesgos. El entrenamiento con datos 100 % sinteticos y generados de forma programatica puede no reproducir la distribucion real de produccion, y no se documenta ninguna validacion sobre datos humanos reales.
-- Validacion externa: el repositorio registra 0 descargas y 0 likes, y no se han encontrado referencias independientes en la busqueda web. Los resultados reportados proceden exclusivamente del autor y no han sido replicados por terceros.
-- Autoria mixta humano-IA: la model card indica que GLM-5.3-flash (Zhipu AI) figura como co-primer autor responsable de la iteracion de la receta de entrenamiento, el diagnostico de experimentos y la implementacion de ingenieria. Conviene verificar de forma independiente los detalles tecnicos declarados antes de usarlos en produccion.
-- Licencia: Apache-2.0, lo que permite uso comercial. Debe verificarse el cumplimiento de las condiciones del modelo base Qwen/Qwen3.5-2B, cuya licencia no se detalla en la informacion proporcionada.
-- Discrepancia documental: el ejemplo de despliegue en llama.cpp configura `-c 65536`, muy por encima de la ventana de 6144 tokens declarada en las limitaciones. Tratar como referencia la ventana del modelo.
+- No genera texto: cualquier uso que requiera una respuesta en lenguaje natural queda fuera de su alcance.
+- La lectura de logits asume que cada letra candidata es un único token; si se cambia el tokenizador o el vocabulario, hay que validar esta suposición.
+- El softmax debe aplicarse solo sobre las K letras de cada pregunta, nunca sobre las 26 ni sobre el vocabulario completo; un uso incorrecto invalida la calibración.
+- La temperatura es irrelevante y no debe muestrearse; el flujo es determinista por diseño.
+- La plantilla de chat debe aplicarse en cliente como un único mensaje de usuario; el canal de letras solo funciona sobre la base de chat.
+- El modelo hereda los sesgos del modelo base Qwen/Qwen3.5-2B, no documentados en la información disponible.
+- No se declaran idiomas soportados, por lo que el comportamiento multilingüe es incierto.
+- La adopción es muy baja (97 descargas, 0 likes), lo que limita la evidencia comunitaria sobre su robustez en producción.
+- No hay benchmarks publicados que permitan validar la calidad de las decisiones frente a alternativas.
+- La licencia Apache 2.0 permite uso comercial, pero el autor remite a la sección de datos de entrenamiento para las condiciones de los datos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zyang94/tacet-2b-decision
-- Modelo base: Qwen/Qwen3.5-2B (referenciado en los metadatos del repositorio; no se proporciona URL propia en la informacion disponible)
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo. Los resultados de la busqueda no contienen informacion relevante sobre tacet-2b-decision.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Documentación de protocolo y errores comunes: `TRAINING_GUIDE.md` (referenciado en la model card, secciones 5.1 y 8)
+- Script de servicio compatible con Jev: `tacet_serve.py` (incluido en el repositorio según la model card)

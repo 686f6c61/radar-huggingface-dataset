@@ -2,106 +2,98 @@
 
 ## Resumen
 
-SZL-Khipu-1.5B-GGUF es la versión cuantizada en formato GGUF de SZL-Khipu-1.5B, un ajuste fino de Qwen2.5-1.5B-Instruct desarrollado por SZL Holdings. El modelo está diseñado para una tarea muy concreta: proponer un plan de recuperación (retrieval plan) en formato JSON sobre un conjunto de identificadores candidatos (handles) que le proporciona un controlador externo. No ejecuta el plan ni autoriza acceso a ningún grafo privado; su función es exclusivamente propositiva.
+SZL-Khipu-1.5B-GGUF es la versión cuantizada en formato GGUF de SZL-Khipu-1.5B, un ajuste fino del modelo base Qwen2.5-1.5B-Instruct desarrollado por SZLHOLDINGS. El modelo está diseñado para una tarea muy específica: proponer planes de recuperación (retrieval) en formato JSON sobre un conjunto de identificadores (handles) candidatos que le proporciona un controlador externo. No ejecuta dichos planes ni autoriza accesos; su función es exclusivamente de propuesta, lo que el autor denomina "proposal-only".
 
-La relevancia de esta ficha es limitada y acotada: se trata de un artefacto de investigación con promoción a producción bloqueada por el propio autor. La model card advierte explícitamente de que el resultado de abstención del modelo padre es de 2/6, lo que constituye un bloqueante de publicación no resuelto por la cuantización. No se han establecido evaluaciones comparativas de calidad post-cuantización ni de memoria en tiempo de ejecución.
+La relevancia de esta ficha radica en su carácter de artefacto de investigación con limitaciones explícitamente documentadas por el autor. El modelo está marcado como "research" y con la promoción a producción bloqueada, e incluye un resultado de abstención registrado de 2/6 que el propio autor mantiene visible como bloqueante. Con 1.543.714.304 parámetros y una ventana de contexto heredada de la familia Qwen2.5, se distribuye en cuatro cuantizaciones GGUF (F16, Q8_0, Q5_K_M y Q4_K_M) para su uso con llama.cpp y Ollama.
 
-Arquitectónicamente hereda la estructura transformer densa de Qwen2.5-1.5B-Instruct, con 1.543.714.304 parámetros totales y licencia Apache 2.0. El repositorio incluye cuatro cuantizaciones (F16, Q4_K_M, Q5_K_M y Q8_0) con hashes SHA-256 registrados, aunque el autor indica que no verificó los bytes de forma independiente.
+La licencia Apache 2.0 y el tamaño compacto lo hacen accesible en hardware de consumo, pero su alcance funcional es estrecho y su estado de validación es limitado: no se han establecido comparativas de calidad o memoria tras la cuantización. Es, por tanto, un modelo para experimentación controlada en pipelines de recuperación con supervisión externa, no para despliegues autónomos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen2.5-1.5B-Instruct) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-1.5B-Instruct) |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q4_K_M, Q5_K_M, Q8_0 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | F16, Q8_0, Q5_K_M, Q4_K_M |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
-| Modelo base | SZLHOLDINGS/SZL-Khipu-1.5B (fine-tune de Qwen/Qwen2.5-1.5B-Instruct) |
-| Etapa | Research, promocion a produccion bloqueada |
-| Tamano del repo | 7,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del modelo base SZLHOLDINGS/SZL-Khipu-1.5B, que a su vez deriva de Qwen/Qwen2.5-1.5B-Instruct (revision upstream 989aa7980e4cf806f80c7fef2b1adb7bc71aa306). La arquitectura subyacente es un transformer denso de 1.500 millones de parametros, sin componentes MoE ni mecanismos de atención lineal. La tarea de ajuste fino es la generación de planes de recuperación estructurados en JSON: dado un query y un conjunto de handles candidatos, el modelo debe emitir un plan NAVIGATE o ABSTAIN.
+El modelo es un transformer decoder-only denso de 1.500 millones de parámetros, derivado mediante ajuste fino de Qwen2.5-1.5B-Instruct. La arquitectura subyacente corresponde a la familia Qwen2.5, aunque la model card no detalla la composición del dataset de ajuste fino, el número de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO. El autor describe el resultado como un modelo que genera un plan de recuperación en JSON a partir de una consulta y un conjunto de handles candidatos, emitiendo como salida un plan de tipo NAVIGATE o ABSTAIN.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el ajuste. La model card menciona un "curriculum, schema y receipt tree" alojados en el repositorio szl-forge (commit cddba1ad9887211d6fd87386e98bb6707f16dbf5) y firmas Ed25519 sobre JSON canónico de los recibos de entrenamiento y evaluación del modelo pre-cuantizado. La evaluación held-out registrada del modelo pre-cuantizado reporta plan-validity 11/11, grounding 4/5 y abstención 2/6. Estos resultados pertenecen al artefacto evaluado y no establecen el comportamiento de los ficheros GGUF.
+La innovación técnica declarada no reside en la arquitectura sino en el contrato de uso: el modelo opera en modo "proposal-only", donde el controlador externo retiene la autorización, la ejecución y la firma de recibos de confianza. El repositorio incluye recibos de entrenamiento y evaluación firmados con Ed25519 sobre JSON canónico (no envoltorios DSSE) y una clave pública declarada por el repositorio. La revisión documentada no repitió la verificación de firmas ni la identidad externa del firmante. No se documentan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de planes de recuperación en JSON sobre handles candidatos (contrato definido en khipu.schema.json).
-- Emisión de decisiones estructuradas NAVIGATE o ABSTAIN.
-- Generación de texto conversacional (heredada del modelo base Instruct).
-- Soporte de tool calling: no documentado explícitamente para esta variante.
-- Soporte de agentes multi-paso: no; el modelo es proposal-only y el controlador retiene la autorización y ejecución.
-- Capacidades multilingües: limitadas a inglés según la model card.
-- Capacidades especiales: ninguna adicional documentada (sin visión, audio ni modo thinking).
-- No contiene ni autoriza acceso a ningún grafo privado; no ejecuta planes ni emite recibos firmados de confianza.
+- Generación de planes de recuperación en formato JSON sobre handles candidatos suministrados por el controlador.
+- Emisión de decisiones estructuradas de tipo NAVIGATE (navegar) o ABSTAIN (abstenerse).
+- Generación de texto conversacional básica, heredada del ajuste sobre Qwen2.5-1.5B-Instruct.
+- Soporte de tool calling / function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el alcance declarado es la propuesta de un único plan.
+- Capacidades multilingües: limitadas al inglés según los metadatos del modelo.
+- Capacidades especiales: modo de propuesta con abstención explícita, sin ejecución ni autorización.
 
 ## Casos de uso
 
-- Investigación sobre planificación de recuperación: el modelo propone planes NAVIGATE/ABSTAIN sobre handles que un controlador externo le pasa, lo que permite estudiar la calidad de las propuestas sin otorgar permisos de ejecución.
-- Evaluación de contratos de esquema JSON: sirve para validar pipelines que verifiquen la conformidad de la salida con khipu.schema.json antes de cualquier acción posterior.
-- Prototipado de sistemas de retrieval con separación de responsabilidades: el modelo actúa como proponente y el controlador como autorizador, un patrón útil para arquitecturas con separación estricta de privilegios.
-- Docencia y demostraciones de cuantización GGUF: los cuatro ficheros (F16, Q4_K_M, Q5_K_M, Q8_0) permiten ilustrar el efecto del tamaño de fichero en el despliegue, aunque el autor no avala comparativas de calidad.
-- Pruebas de integración con llama.cpp: el modelo se puede cargar en runtimes compatibles con llama.cpp para verificar el contrato de prompt y la validación de esquema.
-- Experimentos sobre abstención: dado que el resultado de abstención del padre es 2/6, el modelo es útil como caso de estudio de fallos de abstención en tareas de planificación.
+- Planificación de recuperación en pipelines RAG controlados: el modelo recibe una consulta y un conjunto acotado de handles, y devuelve un plan JSON de navegación o una abstención, que el orquestador valida y ejecuta. Adecuado por su contrato de propuesta sin efectos secundarios.
+- Enrutamiento de consultas en sistemas de búsqueda internos: dado un catálogo de identificadores, el modelo propone cuál navegar, dejando la autorización al controlador.
+- Experimentación académica sobre abstención selectiva: el resultado registrado de abstención 2/6 lo convierte en un caso de estudio sobre calibración y rechazo en modelos pequeños.
+- Prototipado local en hardware de consumo: la cuantización Q4_K_M (986 MB) permite ejecutar el modelo en portátiles con llama.cpp u Ollama para pruebas de concepto.
+- Evaluación de contratos de seguridad en agentes: sirve para estudiar arquitecturas donde el modelo solo propone y un controlador externo firma y ejecuta, verificando la separación de responsabilidades.
+- Docencia y demostraciones de cuantización GGUF: los cuatro ficheros con bytes y SHA-256 registrados permiten ilustrar flujos de verificación de integridad y despliegue reproducible con revisiones fijadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para los ficheros GGUF. La model card registra únicamente la evaluación held-out del modelo pre-cuantizado:
+Los únicos resultados registrados corresponden al modelo pre-cuantizado, no a los ficheros GGUF:
 
-| Metrica | Resultado (modelo pre-cuantizado) |
+| Métrica | Resultado registrado |
 |---|---|
-| Plan-validity | 11/11 |
+| Validez del plan | 11/11 |
 | Grounding | 4/5 |
-| Abstencion | 2/6 |
+| Abstención | 2/6 |
 
-El autor indica explícitamente que no se ha establecido ningún resultado comparativo de calidad post-cuantización ni de memoria en tiempo de ejecución, y que los resultados anteriores no establecen el comportamiento de los ficheros GGUF. Se registra además una sonda histórica de servicio en CPU con dos ejecuciones y latencia mediana de 1467,5 ms, que el autor califica como observación puntual no representativa de SLA, benchmark ni reproducibilidad.
+Además, un registro de publicación sin firma describe una sonda de servicio en CPU con dos ejecuciones y una latencia mediana de 1467,5 ms. El autor indica explícitamente que no se ha establecido ningún resultado comparativo de calidad o memoria de ejecución tras la cuantización. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; el autor no publica memoria pico en tiempo de ejecución. Como referencia de tamaño de fichero: Q4_K_M 986 MB, Q5_K_M 1125 MB, Q8_0 1647 MB, F16 3094 MB.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU consumer con al menos 4-8 GB de VRAM podría alojar las cuantizaciones Q4/Q5/Q8, pero no hay validación publicada.
-- Cabe en GPU consumer: previsiblemente sí para las cuantizaciones Q4_K_M y Q5_K_M, aunque el autor no lo confirma.
-- Opciones de despliegue: llama.cpp (librería declarada) y runtimes compatibles con GGUF; el autor exige usar una revisión exacta y verificada del runtime.
-- Latencia y throughput: solo se registra una sonda histórica en CPU con mediana de 1467,5 ms; no hay mediciones instrumentadas de energía ni memoria pico.
+- VRAM estimada para inferencia: aproximadamente 1 GB para Q4_K_M (986 MB de pesos), 1,1 GB para Q5_K_M, 1,6 GB para Q8_0 y 3,1 GB para F16, sin contar el espacio de contexto y el overhead del runtime.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para las cuantizaciones bajas; no se requieren A100 ni H100.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060 o superiores; también puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (llama-cli), Ollama mediante Modelfile apuntando al fichero verificado por digest, y cualquier runtime compatible con GGUF.
+- Latencia y throughput: la única referencia es una sonda histórica en CPU con latencia mediana de 1467,5 ms en dos ejecuciones; no hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SZL-Khipu-1.5B-GGUF | 1.543.714.304 | no disponible | apache-2.0 | Proposal-only, research, promoción bloqueada |
-| Qwen2.5-1.5B-Instruct | 1.500 millones (aprox.) | no disponible en esta ficha | apache-2.0 | Modelo base upstream; propósito general |
-| SZL-Khipu-1.5B (padre) | 1.543.714.304 | no disponible | apache-2.0 | Modelo pre-cuantizado del que derivan los GGUF |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| SZL-Khipu-1.5B-GGUF | 1,54 B | no disponible | Apache 2.0 | GGUF en HF | Propuesta de planes de recuperación; abstención 2/6 |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens (según familia Qwen2.5) | Apache 2.0 | safetensors y GGUF en HF | Modelo base generalista; contexto según documentación de Qwen |
+| Llama 3.2 1B Instruct | 1,24 B | 128.000 tokens (según documentación de Meta) | Llama 3.2 Community License | safetensors y GGUF en HF | Modelo generalista; licencia con restricciones de uso |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparación con Qwen2.5-1.5B-Instruct y Llama 3.2 1B es orientativa por tamaño y categoría; no se dispone de evaluaciones comparativas directas entre ellos y Khipu en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente propositivo: el controlador retiene la autorización, la ejecución y la firma de recibos de confianza.
-- El resultado de abstención del modelo padre es 2/6, un bloqueante de publicación que la cuantización no resuelve; el autor pide mantener visible este fallo.
-- No se ha establecido ningún resultado comparativo de calidad post-cuantización ni de memoria en tiempo de ejecución.
-- Los resultados de evaluación (plan-validity 11/11, grounding 4/5, abstención 2/6) pertenecen al modelo pre-cuantizado, no a los ficheros GGUF.
-- No hay recibo de publicación firmado por el propietario que cubra los bytes GGUF; la firma del padre no cubre los derivados salvo que el digest exacto esté incluido.
-- La verificación de firmas Ed25519 no fue repetida por el revisor; la identidad externa del firmante no está establecida de forma independiente.
-- Idioma limitado a inglés.
-- Riesgo de alucinación en la generación de planes: no se ha evaluado la tasa de planes inválidos en los GGUF.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado "research" y la promoción bloqueada desaconsejan su uso en producción.
-- No se debe interpretar la sonda de latencia de 1467,5 ms como SLA ni como benchmark.
+- Uso exclusivamente de propuesta: el modelo no autoriza accesos, no ejecuta planes y no emite recibos de confianza; el controlador conserva toda la autoridad.
+- El resultado de abstención registrado es 2/6, lo que indica una tasa de fallo elevada en la decisión de abstenerse; el autor lo mantiene como bloqueante de publicación y la cuantización no lo resuelve.
+- La promoción a producción está bloqueada explícitamente por el autor; el artefacto es de investigación.
+- No se ha establecido calidad ni memoria de ejecución comparativa tras la cuantización; los resultados registrados pertenecen al modelo pre-cuantizado.
+- La verificación de firmas Ed25519 no fue repetida en la revisión documentada y la identidad externa del firmante no está establecida.
+- Riesgo de alucinación en la generación de planes y handles; se recomienda validar la pertenencia de los handles de forma independiente.
+- Idiomas: solo inglés según los metadatos; no se documenta soporte multilingüe.
+- Longitud de contexto no disponible en la información proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de investigación y los fallos de abstención desaconsejan su uso en producción sin validación adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF
-- Revisión revisada del Hub: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF/tree/7c39154b22ccb5e2151b4dd53e0d36965dfbc920
-- Registro de publicación: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF/blob/7c39154b22ccb5e2151b4dd53e0d36965dfbc920/publication.json
-- Esquema de prompt: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF/blob/7c39154b22ccb5e2151b4dd53e0d36965dfbc920/khipu.schema.json
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF
+- Revisión revisada del repositorio: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF/tree/7c39154b22ccb5e2151b4dd53e0d36965dfbc920
 - Modelo base: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B
-- Modelo upstream: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Demo Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
-- Build en szl-forge: https://github.com/szl-holdings/szl-forge/tree/main/khipu-gguf
+- Space Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Repositorio de construcción: https://github.com/szl-holdings/szl-forge/tree/main/khipu-gguf
 - Evidencia de la model card: https://github.com/szl-holdings/szl-forge/blob/2b4d7a0f69e68d60cb0f35f09c9bac837d66acdc/khipu-gguf/card/README.md
-- Curriculum y receipts: https://github.com/szl-holdings/szl-forge/tree/cddba1ad9887211d6fd87386e98bb6707f16dbf5/khipu
+- Receta de servicio CPU: https://github.com/szl-holdings/szl-serve

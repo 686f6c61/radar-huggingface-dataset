@@ -1,104 +1,100 @@
 # Vxtzq/Crowd-v1.5
 
 ## Resumen
+Crowd-v1.5 es un modelo de lenguaje de aproximadamente 1.000 millones de parametros desarrollado por el proyecto comunitario CrowdGPT (autor Vxtzq). Se presenta como la segunda arquitectura de un proyecto de entrenamiento distribuido en el que participantes aportan capacidad de computo para entrenar un modelo compartido. No es una release convencional de pesos preentrenados: se distribuye con pesos parcialmente entrenados para que los clientes de CrowdGPT los descarguen y continuen el entrenamiento de forma colectiva.
 
-Crowd-v1.5 es un modelo de lenguaje de aproximadamente 1.000 millones de parametros desarrollado por Vxtzq dentro del proyecto CrowdGPT, una iniciativa comunitaria de entrenamiento distribuido de IA. Se trata de la segunda arquitectura publicada por el proyecto y se distribuye con pesos parcialmente entrenados: en el momento de la publicacion acumula 25.000 millones de tokens de entrenamiento y su estado declarado es "entrenamiento en curso". Su proposito no es tanto servir como modelo listo para produccion, sino proporcionar una definicion de modelo y un formato de pesos comunes que los clientes de CrowdGPT descargan y entrenan colectivamente aportando computo.
+El modelo emplea una arquitectura transformer con atencion de consulta agrupada (GQA), RoPE, SwiGLU, weight tying y una ventana de contexto maxima de 2048 tokens. Incorpora un componente poco habitual denominado EngramMemory, una tabla de embeddings dispersa alojada en CPU con 227.865 buckets que actua como memoria asociativa de n-gramas. El vocabulario es de 151.669 tokens.
 
-Arquitectonicamente es un transformer decoder-only de tipo denso con 24 capas, dimension oculta de 1536, 16 cabezas de atencion y 4 cabezas KV (Grouped-Query Attention), MLP SwiGLU y RoPE como codificacion posicional. Incorpora una innovacion destacable: una memoria de "engrams" implementada como tabla de embeddings dispersa en CPU con 227.865 buckets, que anade parametros fuera de la GPU. El vocabulario es amplio (151.669 tokens) y la longitud maxima de secuencia es de 2048 tokens.
-
-Es relevante ahora por su enfoque de entrenamiento descentralizado y por la licencia MIT, que permite reutilizacion y experimentacion sin restricciones comerciales. No obstante, debe evaluarse con cautela: el propio autor advierte que los pesos iniciales contienen solo conocimiento linguistico parcial y que no debe esperarse texto muy coherente.
+La relevancia de esta ficha es acotada: el propio autor indica que el entrenamiento ha fallado y que el estado es "training in progress". Los pesos contienen conocimiento linguistico parcial y no debe esperarse texto coherente. Resulta util como referencia de formato de pesos y definicion de arquitectura para el ecosistema CrowdGPT, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (causal) |
+| Arquitectura | Transformer decoder-only con GQA, RoPE y SwiGLU |
 | Parametros totales | 1.007.787.392 (~1B) |
-| Parametros activos | No aplica (modelo denso) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2048 tokens |
 | Tipos de cuantizacion | No disponible (pesos publicados en bf16) |
-| Idiomas soportados | "ia" (segun metadatos; no se detalla cobertura) |
+| Idiomas soportados | "ia" (codigo de idioma declarado; idioma no identificado) |
 | Licencia | MIT |
 | Formato de pesos | safetensors (model_bf16.safetensors, engram_bf16.safetensors) |
-| Vocabulario | 151.669 tokens |
 | Dimension oculta | 1536 |
 | Capas | 24 |
-| Cabezas de atencion / KV | 16 / 4 (GQA) |
+| Cabezas de atencion | 16 (4 cabezas KV) |
 | Dimension de cabeza | 96 |
-| Dimension MLP | 2560 (SwiGLU) |
-| Codificacion posicional | RoPE (theta = 10000) |
+| Dimension MLP | 2560 |
+| Vocabulario | 151.669 |
 | Weight tying | Si |
-| Memoria de engrams | 227.865 buckets, ~350M parametros en CPU |
-| Inicializacion | Distribucion normal, sigma = 0.02 |
-| Tamano del repo | 517,7 GB |
+| Engram buckets | 227.865 (parametros en CPU) |
+| Tamano del repo | 566,1 GB |
 
 ## Arquitectura y entrenamiento
+La arquitectura es un transformer decoder-only de 24 capas con dimension oculta 1536 y MLP SwiGLU de dimension intermedia 2560. La atencion usa GQA con 16 cabezas de consulta y 4 cabezas KV (factor de repeticion 4), dimension de cabeza 96 y RoPE con theta 10000. La atencion es causal y fragmentada (chunked), con weight tying entre la matriz de embedding y la cabeza de salida. La inicializacion es una distribucion normal con sigma 0.02.
 
-Crowd-v1.5 es un transformer causal denso con atencion de tipo chunked y Grouped-Query Attention, donde 16 cabezas de consulta comparten 4 cabezas de clave-valor, lo que reduce el coste de memoria KV durante la inferencia. Emplea LayerNorm, MLP SwiGLU con dimension intermedia de 2560, RoPE para posiciones y weight tying entre la capa de entrada y la de salida. El componente diferencial es la memoria de engrams: una tabla de embeddings dispersa alojada en CPU con 227.865 buckets que se indexa mediante hashes de pares de tokens consecutivos, anadiendo capacidad de memorizacion sin consumir VRAM de GPU.
+El elemento diferencial es EngramMemory: una tabla de embeddings dispersa de 227.865 buckets alojada en CPU que se consulta mediante hashing de pares de tokens consecutivos (multiplicador 1000003). Funciona como una memoria de n-gramas asociativa que complementa la atencion. El autor menciona 350 millones de parametros adicionales en CPU asociados a este componente.
 
-El entrenamiento se realiza de forma distribuida entre participantes del proyecto CrowdGPT, que aportan computo para entrenar un modelo compartido. Hasta la fecha se han procesado 25.000 millones de tokens, con datasets declarados como openbmb/Ultra-FineWeb-L3, HuggingFaceFW/fineweb y Vxtzq/CrowdGPT. No se documentan en la informacion disponible fases de RLHF, DPO ni tecnicas de alineacion posteriores al preentrenamiento; el modelo se encuentra en fase de preentrenamiento.
+El entrenamiento declara 30.000 millones de tokens, usando los datasets openbmb/Ultra-FineWeb-L3, HuggingFaceFW/fineweb y Vxtzq/CrowdGPT. No se documentan fases de RLHF, DPO ni ajuste por instrucciones. El autor indica explicitamente que el entrenamiento fallo y que el proceso sigue en curso, por lo que los pesos son parciales. No hay informacion sobre la composicion exacta del dataset ni sobre el regimen de entrenamiento distribuido.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva basica, limitada por su estado parcial de entrenamiento.
-- Modelo conversacional segun el pipeline declarado (text-generation), aunque sin garantias de coherencia multi-turno.
-- Capacidad multilingue no detallada; el unico idioma declarado en metadatos es "ia", sin especificar cobertura real.
-- Memoria de engrams para memorizacion de secuencias de tokens frecuentes.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, vision ni audio.
-- No se documenta capacidad especifica de codigo o matematicas.
+- Generacion de texto: capacidad limitada y parcial, segun el propio autor no debe esperarse coherencia.
+- Razonamiento y matematicas: no documentado; improbable con pesos parciales.
+- Generacion de codigo: no documentada.
+- Tool calling / function calling: no soportado ni documentado.
+- Agentes y razonamiento multi-paso: no soportado.
+- Capacidades multilingues: el unico idioma declarado es "ia", sin identificacion clara.
+- Memoria de n-gramas via EngramMemory: mecanismo interno, no una capacidad de usuario.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
-
-- Investigacion en entrenamiento distribuido: el modelo sirve como banco de pruebas para estudiar como convergen modelos entrenados de forma descentralizada entre multiples participantes, gracias a su formato de pesos abierto y su definicion de arquitectura publica.
-- Experimentacion con memoria de engrams: la tabla de embeddings dispersa en CPU permite investigar tecnicas de memorizacion externa y su impacto en la perplejidad sin requerir GPU adicional.
-- Base para fine-tuning academico: con ~1B parametros y licencia MIT, es un punto de partida asequible para estudiar tecnicas de ajuste fino en entornos con recursos limitados.
-- Educacion y docencia: su codigo de inferencia autocontenido y sus dimensiones moderadas lo hacen util para explicar el funcionamiento interno de un transformer con GQA, RoPE y SwiGLU.
-- Desarrollo de infraestructura de entrenamiento colaborativo: los clientes de CrowdGPT pueden integrar el modelo para validar pipelines de sincronizacion de pesos y agregacion de gradientes.
-- Reproducibilidad de arquitecturas: al publicar configuracion exacta y pesos en safetensors, permite replicar y auditar la arquitectura en entornos de investigacion.
-- Prototipado de evaluacion de modelos parcialmente entrenados: util para medir a partir de que volumen de tokens emerge coherencia linguistica en modelos de ~1B.
+- Investigacion sobre entrenamiento distribuido: el modelo sirve como definicion de arquitectura y formato de pesos de referencia para implementar clientes de CrowdGPT que descarguen y continuen el entrenamiento.
+- Estudio de mecanismos EngramMemory: util para investigadores que quieran reproducir o analizar el componente de memoria asociativa de n-gramas en CPU frente a atencion puramente en GPU.
+- Pruebas de infraestructura de inferencia: permite validar pipelines de carga de safetensors, tokenizer y ejecucion en bf16 antes de escalar a modelos mayores.
+- Benchmarking de arquitecturas de ~1B con GQA y RoPE: sirve como caso base para comparar configuraciones de cabezas KV y dimension de cabeza.
+- Desarrollo de herramientas de entrenamiento colaborativo: el repo y el codigo de inferencia (aunque marcado como obsoleto) sirven de punto de partida para integraciones.
+- Docencia sobre fallos en entrenamiento: el caso documenta un entrenamiento fallido con 30B tokens, util para analizar causas y diagnosticos.
+- No es adecuado para atencion al cliente, generacion de codigo en produccion, agentes ni ninguna tarea que requiera texto coherente.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en bf16: aproximadamente 2 GB para los pesos del transformer (~1B parametros a 2 bytes), mas la memoria de activaciones y cache KV.
-- La memoria de engrams (~350M parametros) reside en CPU y no consume VRAM, aunque requiere RAM del sistema (del orden de 1,4 GB en bf16).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para bf16 con contexto corto; una RTX 3060, RTX 4060 o superiores son suficientes. Para lotes grandes o contexto completo de 2048 tokens conviene una RTX 4090 o una A100/H100.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 6 GB o mas.
-- Opciones de despliegue: el autor proporciona codigo de inferencia en PyTorch puro con `safetensors` y `transformers` (solo tokenizer). No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, y el codigo de inferencia se declara obsoleto y solo para pruebas.
+- VRAM estimada para inferencia en bf16: aproximadamente 2 GB para el modelo principal (1B parametros a 2 bytes), mas overhead de activaciones y cache KV.
+- Cache KV: con 4 cabezas KV de dimension 96 y 24 capas, el cache es reducido; a 2048 tokens supone decenas de MB en bf16.
+- EngramMemory: la tabla de 227.865 x 1536 en CPU ocupa aproximadamente 1,4 GB en float32 o 0,7 GB en bf16, alojada en RAM, no en VRAM.
+- GPU recomendadas: cualquier GPU consumer con 4-6 GB de VRAM es suficiente para el modelo principal (RTX 3060, RTX 4060, RTX 4090). Para entrenamiento o fine-tuning se requieren GPUs mayores (A100, H100) por el coste de optimizador y estados.
+- Cabe en GPU consumer: si, en la mayoria de tarjetas con 4 GB o mas.
+- Opciones de despliegue: el autor proporciona codigo de inferencia propio basado en PyTorch y safetensors, marcado como obsoleto y solo para pruebas. No hay soporte confirmado en vLLM, llama.cpp, Ollama ni TGI, y el componente EngramMemory complica la integracion con esos motores.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Estado | Disponibilidad |
 |---|---|---|---|---|---|
-| Crowd-v1.5 | ~1B | 2048 | MIT | Preentrenamiento en curso | Hugging Face, safetensors |
-| Modelos tipo TinyLlama / Llama 3.2 1B | ~1,1-1,2B | 2048-131k | Licencias permisivas o comunitarias | Entrenados y alineados | Amplia, multiples formatos |
-| Modelos tipo Qwen2.5 1.5B | ~1,5B | 32k | Apache 2.0 | Entrenados y alineados | Amplia, GGUF y safetensors |
+| Crowd-v1.5 | ~1B | 2048 | MIT | Entrenamiento fallido / en curso | Pesos parciales en HF |
+| TinyLlama-1.1B | 1,1B | 2048 | Apache 2.0 | Entrenado completo | Pesos completos, amplio ecosistema |
+| Llama 3.2 1B | 1,2B | 128K | Llama 3.2 Community | Entrenado completo | Pesos completos, soporte en vLLM/llama.cpp |
+| Qwen2.5-1.5B | 1,5B | 32K | Apache 2.0 | Entrenado completo | Pesos completos, amplio soporte |
 
-No se dispone de datos de rendimiento de Crowd-v1.5 que permitan una comparacion cuantitativa con estas alternativas; la comparacion se limita a parametros, contexto y licencia.
+La comparativa es meramente estructural: Crowd-v1.5 no es funcionalmente comparable porque sus pesos son parciales y el entrenamiento fallo. Frente a alternativas de ~1B completamente entrenadas, no ofrece garantias de coherencia ni soporte en motores de inferencia estandar.
 
 ## Limitaciones y advertencias
-
-- Modelo en fase de preentrenamiento: el autor advierte explicitamente que no debe esperarse texto muy coherente y que los pesos contienen solo conocimiento linguistico parcial.
-- Riesgo elevado de alucinacion y de generacion incoherente por el estado incompleto del entrenamiento.
-- Ventana de contexto limitada a 2048 tokens, inferior a la de modelos contemporaneos de tamano similar.
-- Cobertura linguistica no verificada; el unico idioma declarado es "ia", sin documentacion sobre calidad por idioma.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- El codigo de inferencia publicado se declara obsoleto y solo para pruebas, lo que complica su integracion en produccion.
-- El repositorio ocupa 517,7 GB, lo que implica descargas muy pesadas y posiblemente multiples artefactos o checkpoints intermedios.
-- La licencia MIT permite uso comercial, pero el estado del modelo desaconseja cualquier despliegue en produccion hasta que finalice el entrenamiento.
-- No hay soporte documentado en frameworks de inferencia estandar (vLLM, llama.cpp, TGI), lo que limita el despliegue optimizado.
+- Pesos parcialmente entrenados: el autor indica que el entrenamiento fallo y que no debe esperarse texto coherente.
+- Estado "training in progress": la model card advierte que la version puede cambiar y que el codigo de inferencia sera deprecado.
+- Riesgo elevado de alucinacion y salidas sin sentido por el estado incompleto de los pesos.
+- Contexto limitado a 2048 tokens, muy por debajo de los modelos actuales de su tamano.
+- Idioma declarado "ia" sin identificacion clara; no hay evidencia de capacidades multilingues reales.
+- Sin fases de RLHF, DPO ni ajuste por instrucciones: no es un modelo de chat.
+- Componente EngramMemory con parametros en CPU: complica el despliegue en motores estandar y anade dependencia de RAM.
+- Licencia MIT: permite uso comercial segun los terminos, pero el estado del modelo hace inviable su uso en produccion.
+- Repositorio de 566,1 GB: el peso del repo es desproporcionado para un modelo de 1B y puede encarecer la descarga.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento.
+- No recomendado para ninguna aplicacion en produccion.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Vxtzq/Crowd-v1.5
+- Hugging Face: https://huggingface.co/Vxtzq/Crowd-v1.5
 - Repositorio GitHub: https://github.com/Vxtzq/CrowdGPT
-- Sitio del proyecto CrowdGPT: https://crowdgpt.net
-- Dataset openbmb/Ultra-FineWeb-L3: https://huggingface.co/datasets/openbmb/Ultra-FineWeb-L3
-- Dataset HuggingFaceFW/fineweb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Dataset Vxtzq/CrowdGPT: https://huggingface.co/datasets/Vxtzq/CrowdGPT
+- Sitio del proyecto: https://crowdgpt.net
+- Dataset Ultra-FineWeb-L3: https://huggingface.co/datasets/openbmb/Ultra-FineWeb-L3
+- Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Dataset CrowdGPT: https://huggingface.co/datasets/Vxtzq/CrowdGPT

@@ -5,7 +5,7 @@
   "author": "ytfsic",
   "url": "https://huggingface.co/ytfsic/Qwen3.5-4B-Hindsight-Unified-v1-MLX-6bit-mixed",
   "created_at": "2026-12-04T05:05:28.000Z",
-  "updated_at": "2026-12-05T06:15:09.000Z",
+  "updated_at": "2026-12-09T12:28:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

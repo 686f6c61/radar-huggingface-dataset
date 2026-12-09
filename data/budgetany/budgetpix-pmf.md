@@ -2,48 +2,50 @@
 
 ## Resumen
 
-BudgetPix-pMF es un modelo de generacion de imagenes en espacio de pixeles desarrollado por la comunidad BudgetAny. Se trata de un fine-tune del modelo pMF (pixel MeanFlow) de Lyy0725, adaptado con la tecnica BudgetPix de tokenizacion adaptativa al computo descrita en el paper arXiv:2610.12307 (Kara et al., 2026). El modelo genera imagenes condicionadas por clase sobre ImageNet en un solo paso de inferencia, sin necesidad de muestreo iterativo multiple.
+BudgetPix-pMF es un checkpoint de generación de imágenes en espacio de píxeles, de una sola etapa (one-step), condicionado por clase sobre ImageNet a 256 px. Lo publica la organización comunitaria BudgetAny como reimplementación no oficial de BudgetPix (Kara et al., 2026), partiendo del modelo base pMF (pixel MeanFlow) de Lyy0725. Su particularidad es la tokenización adaptativa al cómputo: un mismo conjunto de pesos sirve para distintos presupuestos de tokens por imagen, desde 128 hasta la rejilla densa de 256.
 
-La innovacion principal es que un unico checkpoint sirve para cualquier presupuesto de tokens. En inferencia, el usuario elige cuantos tokens procesa el transformer: un mapa de detalle basado en entropia fusiona primero las regiones mas planas en tokens gruesos y asigna los tokens finos a las zonas con mas detalle. El modelo base pMF-L/16 opera a 256 px con una rejilla densa de 256 tokens y 517 millones de parametros.
+La arquitectura subyacente es un transformer de píxeles con formulación MeanFlow, que aproxima el flujo medio para generar en un único paso en lugar de iterar un sampler de difusión. Sobre esa base, BudgetPix añade un mapa de detalle basado en entropía que fusiona primero las regiones más planas en tokens gruesos y reserva los tokens finos para las zonas con más estructura; el reparto se decide a priori, por defecto a partir de una muestra densa del propio modelo para la misma clase y ruido.
 
-Es relevante porque demuestra que es posible desacoplar el coste computacional de inferencia del checkpoint entrenado en modelos de difusion en espacio de pixeles, permitiendo ajustar el presupuesto de tokens (y por tanto el coste) sin reentrenar. No obstante, se trata de una reimplementacion no oficial de la comunidad, no de un lanzamiento oficial de los autores del paper.
+Es relevante para quien investiga eficiencia en generación visual: permite intercambiar calidad por cómputo en inferencia sin reentrenar ni cambiar de checkpoint, algo poco habitual en modelos de difusión en espacio latente. El checkpoint ocupa 2,07 GB, tiene 517 M de parámetros y se distribuye con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion en espacio de pixeles (pixel MeanFlow, one-step) con tokenizacion adaptativa BudgetPix |
-| Parametros totales | 517 M (variante L/16) |
+| Arquitectura | Transformer de píxeles con MeanFlow (pMF, pixel MeanFlow), one-step, con tokenización adaptativa al cómputo (BudgetPix) |
+| Parametros totales | 517 M (variante L/16 a 256 px) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; rejilla de 256 tokens densos a 256 px) |
-| Tipos de cuantizacion | No disponible (pesos en punto flotante, formato .pt) |
-| Idiomas soportados | No aplica (generacion de imagenes; sin capacidades linguisticas) |
+| Longitud de contexto | No aplica; rejilla de 256 tokens densos por imagen a 256 px, presupuesto configurable en inferencia |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (generación de imágenes condicionada por clase) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt); checksums SHA-256 en `SHA256SUMS` |
+| Formato de pesos | `.pt` (PyTorch); también se incluyen `pmf_released_L16_full_uv.pt` y `pmf_released_B16_full_uv.pt` convertidos a torch con rama auxiliar v |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en pixel MeanFlow (pMF), un enfoque de difusion en espacio de pixeles que genera imagenes en un solo paso (one-step) en lugar de requerir el muestreo iterativo tipico de los modelos de difusion clasicos. La variante utilizada es pMF-L/16 a 256 px, con 517 millones de parametros y una rejilla densa de 256 tokens. Sobre esta base se aplica BudgetPix, una tecnica de tokenizacion adaptativa al computo que reorganiza la rejilla de tokens segun un mapa de detalle basado en entropia.
+El modelo parte de pMF-L/16 one-step a 256 px, un transformer que opera directamente sobre píxeles y emplea la formulación MeanFlow para generar la imagen en un solo paso. Sobre esos pesos se aplica un fine-tuning con la tokenización adaptativa de BudgetPix: un mapa de detalle derivado de la entropía decide qué regiones se representan con tokens gruesos y cuáles con tokens finos, con un reparto calculado antes de la inferencia. Por defecto, ese reparto se obtiene de una muestra densa del propio modelo para la misma clase y el mismo ruido, de modo que el mismo checkpoint funciona con cualquier presupuesto de tokens.
 
-El entrenamiento parte de los pesos liberados de pMF (Lyy0725/pMF) mediante fine-tuning con la metodologia BudgetPix. La seleccion del layout de tokens se realiza a priori, por defecto a partir de una muestra densa del propio modelo para la misma clase y ruido. El repositorio incluye tambien los pesos originales de pMF convertidos a PyTorch con la rama auxiliar v (`pmf_released_L16_full_uv.pt` y `pmf_released_B16_full_uv.pt`). No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas de RLHF o DPO (no aplicables a generacion de imagenes).
+El entrenamiento es condicionado por clase sobre ImageNet a 256 px. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset más allá de ImageNet, ni si hubo etapas de RLHF o DPO (no aplicables en este dominio). La implementación es una reimplementación pública no oficial, construida sobre pixel MeanFlow y APT, y el autor reconoce explícitamente que no es un lanzamiento oficial del método.
 
 ## Capacidades
 
-- Generacion de imagenes condicionada por clase (class-conditional) sobre las 1000 clases de ImageNet.
-- Generacion en un solo paso (one-step), sin muestreo iterativo multiple.
-- Tokenizacion adaptativa al presupuesto de computo: el mismo checkpoint funciona con distintos numeros de tokens por imagen (256 es la rejilla densa).
-- Fusion adaptativa de regiones: las zonas planas se agrupan en tokens gruesos y las detalladas reciben tokens finos, guiado por un mapa de entropia.
-- Generacion en espacio de pixeles (sin VAE ni tokenizador latente intermedio).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
+- Generación de imágenes condicionada por clase (ImageNet) en espacio de píxeles, en un solo paso.
+- Presupuesto de tokens ajustable en inferencia (`--budget`), desde 128 hasta 256 tokens por imagen, con los mismos pesos.
+- Reparto adaptativo de tokens guiado por un mapa de entropía: regiones planas en tokens gruesos, regiones detalladas en tokens finos.
+- Selección del layout por defecto a partir de una muestra densa del propio modelo para la misma clase y ruido.
+- Generación incondicional como caso particular del pipeline declarado (`unconditional-image-generation`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de texto, audio o vídeo.
+- Capacidades multilingües no aplicables.
 
 ## Casos de uso
 
-- Investigacion en eficiencia de difusion: permite estudiar el compromiso entre calidad de imagen y coste computacional variando el parametro `--budget` sin reentrenar, util para papers sobre tokenizacion adaptativa.
-- Generacion rapida de imagenes de ImageNet para aumento de datos: al ser one-step, permite producir lotes de imagenes sinteticas por clase con baja latencia para entrenar clasificadores o aumentar datasets de investigacion.
-- Prototipado de pipelines de generacion condicionada por clase: sirve como banco de pruebas para integrar modelos de difusion en espacio de pixeles en flujos de trabajo existentes.
-- Experimentos de destilacion y evaluacion: util para comparar la calidad de muestras one-step frente a modelos de difusion iterativos en tareas controladas de ImageNet.
-- Demostraciones academicas de computo adaptativo: el ajuste de presupuesto de tokens permite ilustrar en clases y tutoriales como un mismo modelo escala su coste de inferencia.
-- Benchmarking de infraestructura de inferencia: al ser un modelo pequeno (517 M) y one-step, sirve para medir throughput y latencia de despliegues en GPUs de consumo sin la variabilidad del muestreo iterativo.
+- Investigación en tokenización adaptativa: comparar calidad de muestra con presupuestos de 128 frente a 256 tokens usando un único checkpoint, sin reentrenar, para medir la curva calidad-cómputo del método.
+- Generación rápida de muestras sintéticas de ImageNet: útil para aumento de datos o para estudiar el comportamiento de clasificadores frente a imágenes generadas en espacio de píxeles.
+- Prototipado de pipelines de difusión one-step: al generar en un solo paso, sirve para validar infraestructura de inferencia antes de escalar a modelos mayores.
+- Experimentos de eficiencia en GPU de consumo: con 517 M de parámetros y un paso de sampling, cabe en tarjetas de gama alta de consumo para barridos de hiperparámetros.
+- Reproducción de resultados académicos: el repositorio incluye checksums SHA-256 y los pesos base convertidos, lo que facilita replicar experimentos del paper de BudgetPix.
+- Docencia y divulgación: ejemplo compacto de cómo se combinan MeanFlow con una política de tokens variable para explicar el compromiso entre detalle y coste computacional.
+- Evaluación de robustez perceptual: generar la misma clase con distintos presupuestos de tokens para analizar qué regiones degradan antes la fidelidad.
 
 ## Benchmarks y rendimiento
 
@@ -51,40 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 2,07 GB (517 M parametros en punto flotante). Con overhead de activaciones y el mapa de detalle, se estima un consumo moderado, aunque no se dispone de cifras oficiales (no disponible).
-- GPU recomendadas: al tratarse de un modelo pequeno y one-step, deberia caber en GPUs de consumo; no se dispone de recomendaciones oficiales (no disponible).
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del checkpoint; sin confirmacion oficial (no disponible).
-- Opciones de despliegue: el repositorio oficial de codigo (github.com/BudgetAny/BudgetPix, carpeta `pmf`) con `sample.py`; descarga de pesos via `hf download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de este tipo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint pesa 2,07 GB en precisión original, por lo que en fp32 ronda los 2 GB de pesos y en fp16/bf16 aproximadamente 1 GB, más activaciones y buffers de la rejilla de 256 tokens.
+- GPU recomendadas: no especificadas por el autor; por tamaño, una GPU con 8-16 GB de VRAM debería ser suficiente para inferencia a 256 px con presupuesto denso.
+- Cabe en GPU de consumo: previsiblemente sí en RTX 3060/4060 en adelante, aunque no hay confirmación oficial.
+- Opciones de despliegue: el repositorio oficial usa un script propio (`python -m budgetpix.pmf.sample`) sobre PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Pasos de inferencia | Licencia | Disponibilidad |
+| Modelo | Parametros | Enfoque | Presupuesto variable | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BudgetPix-pMF (este) | 517 M | Difusion en pixeles + tokenizacion adaptativa | One-step | MIT | Hugging Face (comunidad) |
-| pMF (Lyy0725/pMF) | No disponible | Difusion en pixeles (MeanFlow) | One-step | No disponible en la informacion | Hugging Face |
-| Modelos de difusion latente clasicos (p. ej. DiT) | No disponible | Difusion en espacio latente | Multiples pasos | Variable | Amplia |
+| BudgetPix-pMF (este) | 517 M | pMF one-step, píxeles, tokenización adaptativa | Sí (128-256 tokens) | MIT | Hugging Face, pesos `.pt` |
+| pMF-L/16 (base) | 517 M | pMF one-step, píxeles, rejilla densa fija | No | MIT | Hugging Face (Lyy0725/pMF) |
+| Modelos de difusión en espacio latente tipo DiT/ImageNet | No disponible | Difusión iterativa en latente | No | Variable | No disponible |
 
-La comparacion con alternativas concretas no esta disponible en la informacion proporcionada; la tabla recoge unicamente los datos conocidos del modelo base y la categoria general.
+La comparación cuantitativa de calidad (FID, IS) frente a pMF denso o a difusión latente no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una reimplementacion no oficial de la comunidad (BudgetAny), no un lanzamiento oficial de los autores del paper BudgetPix.
-- Modelo exclusivamente de generacion de imagenes condicionada por clase de ImageNet; no es un modelo de lenguaje ni soporta texto, codigo o razonamiento.
-- No se dispone de informacion sobre sesgos del dataset de entrenamiento ni sobre evaluaciones de calidad o fidelidad de las muestras.
-- La calidad de la imagen puede degradarse al reducir el presupuesto de tokens; el comportamiento exacto por debajo de 256 tokens no esta documentado con metricas.
-- Restricciones de licencia: MIT, lo que permite uso comercial, pero conviene revisar la licencia del modelo base pMF del que deriva.
-- Formato de pesos en .pt (PyTorch), no en safetensors ni GGUF; requiere el codigo del repositorio para la inferencia.
-- Al ser un modelo one-step, no permite el control fino que ofrecen los muestreadores iterativos (numero de pasos, guiado por escala, etc.).
+- Es una reimplementación no oficial: puede haber divergencias respecto al paper original de BudgetPix en detalles de entrenamiento y resultados.
+- Solo genera imágenes de 256 px condicionadas por clase de ImageNet; no admite prompts de texto ni otras resoluciones según la información disponible.
+- El presupuesto de tokens bajo (por ejemplo, 128) degrada el detalle en regiones texturadas; la calidad depende del mapa de entropía y del layout elegido.
+- Riesgo de sesgos heredados de ImageNet en la distribución de clases y en la representación de personas y objetos.
+- No hay datos publicados de benchmarks que permitan validar la calidad frente a alternativas; conviene medir FID de forma local antes de usarlo en producción.
+- El formato de pesos es `.pt` de PyTorch con código propio; no hay conversiones a GGUF ni integraciones estándar de serving.
+- Aunque la licencia es MIT, al derivar de pMF conviene revisar las condiciones del modelo base y citar el paper de BudgetPix según indica el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BudgetAny/BudgetPix-pMF
-- Pagina del proyecto: https://budgetany.github.io/budgetpix/
-- Codigo (carpeta pmf): https://github.com/BudgetAny/BudgetPix/tree/main/pmf
+- Página del proyecto: https://budgetany.github.io/budgetpix/
+- Código (implementación pMF): https://github.com/BudgetAny/BudgetPix/tree/main/budgetpix/pmf
+- Repositorio principal: https://github.com/BudgetAny/BudgetPix
 - Paper: https://arxiv.org/abs/2610.12307
-- Organizacion BudgetAny en Hugging Face: https://huggingface.co/BudgetAny
-- Repositorio pMF base: https://github.com/Lyy-iiis/pMF
-- Repositorio APT: https://github.com/rccchoudhury/apt
-- Modelo base en Hugging Face: https://huggingface.co/Lyy0725/pMF
-- Reimplementacion publica: https://github.com/budgetpix/BudgetPix-public
+- Organización BudgetAny: https://huggingface.co/BudgetAny
+- Modelo base pMF: https://github.com/Lyy-iiis/pMF
+- Repositorio de referencia público: https://github.com/budgetpix/BudgetPix-public
+- APT: https://github.com/rccchoudhury/apt

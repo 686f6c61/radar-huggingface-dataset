@@ -2,89 +2,114 @@
 
 ## Resumen
 
-`halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c` es un adaptador LoRA de ajuste supervisado (SFT) publicado por el usuario `roger33303` en Hugging Face. El nombre indica que se construye sobre `gpt-oss-20b`, el modelo abierto de OpenAI de arquitectura MoE con 20 mil millones de parametros totales, y que el ajuste se orienta a cubrir carencias ("gap") relacionadas con el Reglamento europeo de IA (EU AI Act). No obstante, la model card no confirma explicitamente el modelo base ni aporta detalles sobre el dataset de entrenamiento.
+halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c es un adaptador LoRA de ajuste supervisado (SFT) construido sobre el modelo abierto openai/gpt-oss-20b. Lo desarrolla el usuario roger33303 como participacion en la competicion White Circle Halo (pista `ft-gpt-oss`), y su proposito concreto es auditar documentacion de sistemas de IA frente al Reglamento (UE) 2024/1689 (EU AI Act): determinar si un sistema es de alto riesgo segun el articulo 6, identificar que requisitos le aplican y emitir un informe JSON estricto con el estado de cada requisito (cumplido, laguna, informacion insuficiente, no aplicable o no evaluable).
 
-El repositorio tiene un tamano de 19,5 GB, lo que es coherente con un checkpoint de pesos completos o con un adaptador empaquetado junto con los pesos base, aunque la model card no aclara si se trata de un adaptador puro o de un merge. El entrenamiento se realizo con TRL 1.14.2, Transformers 5.24.1, PyTorch 2.11.0 y Datasets 5.0.1, segun las versiones declaradas.
+El modelo no es un modelo base nuevo, sino un adaptador PEFT (LoRA con r 64 y alpha 128 sobre atencion y expertos, con router entrenado) que se carga sobre gpt-oss-20b, un transformer de mezcla de expertos (MoE) de OpenAI publicado con licencia Apache 2.0. La relevancia actual radica en que demuestra una mejora sustancial en una tarea de cumplimiento normativo muy especifica: el score de tarea pasa de 0,411 en el modelo base a 0,887 en el conjunto de test, con una reduccion de la "falsa garantia" (declarar cumplido un requisito que en realidad presenta laguna) de 0,354 a 0,120.
 
-La relevancia de este modelo es limitada y experimental: cuenta con cero descargas y cero likes, no declara licencia, idiomas ni pipeline, y la informacion publicada es minima. Debe tratarse como un artefacto de investigacion privada mas que como un modelo listo para produccion.
+El metodo sigue la etapa SFT de Deliberative Alignment (arxiv 2412.16339): el modelo aprende a razonar sobre las reglas en su canal de analisis antes de responder, usando etiquetas think. El checkpoint elegido es checkpoint-300, seleccionado por score de tarea en el split de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la model card (el nombre sugiere herencia de `gpt-oss-20b`, MoE, no confirmado) |
-| Parametros totales | No disponible (el nombre indica 20B, no confirmado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo se distribuyen pesos en safetensors) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (la model card incluye un campo `licence: license` sin contenido) |
-| Formato de pesos | Safetensors |
-| Tamano del repositorio | 19,5 GB |
-| Libreria | Transformers |
-| Metodo de ajuste | SFT con TRL |
-| Framework | TRL 1.14.2, Transformers 5.24.1, PyTorch 2.11.0+cu130, Datasets 5.0.1, Tokenizers 0.23.1 |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer MoE gpt-oss-20b |
+| Parametros totales | no disponible (el adaptador LoRA; el base gpt-oss-20b no detalla cifra en la informacion) |
+| Parametros activos | no disponible (modelo base MoE; cifra no aportada) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (entrenado y evaluado en BF16; el adaptador es compatible con el base) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo. El identificador sugiere que se parte de `gpt-oss-20b`, un transformer con mezcla de expertos (MoE) de OpenAI, pero esta afirmacion no aparece confirmada en la documentacion publicada. Tampoco se especifica si el artefacto es un adaptador LoRA puro o un modelo fusionado; el tamano de 19,5 GB apunta a pesos completos en precision de 16 bits o a un empaquetado que incluye el modelo base.
+El adaptador se aplica sobre openai/gpt-oss-20b, un modelo de mezcla de expertos. El LoRA usa rango 64 y alpha 128 sobre las capas de atencion y de expertos, y ademas entrena el router mediante `bias_update`. El entrenamiento es SFT puro (sin etapa RLHF/DPO documentada) con tasa de aprendizaje 5e-5, ejecutado en HF Jobs `6b14f590` sobre 2x H200 con la imagen estandar Halo 1.3.0. El dataset de entrenamiento es roger33303/halo-eu-ai-act-gap-dataset-sft-mix-v5 (tag v1.0.0).
 
-El entrenamiento se realizo mediante SFT (supervised fine-tuning) con la libreria TRL, segun la seccion "Training procedure" de la model card. No se aportan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, hiperparametros, ni la estrategia de enmascaramiento de perdida. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.). El unico contexto tematico es el sufijo "eu-ai-act-gap", que sugiere un ajuste orientado a cubrir requisitos o carencias del Reglamento europeo de IA, sin mas detalle.
+La innovacion tecnica principal es la aplicacion de Deliberative Alignment: el modelo aprende a razonar explicitamente sobre el articulado del Reglamento (UE) 2024/1689 en su canal de analisis (etiquetas think) antes de emitir el informe JSON. El checkpoint seleccionado es el 300 (por score de tarea en eval), con perdida de evaluacion minima de 0,625 en el checkpoint 240. La evaluacion se realizo con vLLM 0.32.0 sobre 1x H200.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la model card incluye un ejemplo de uso con `pipeline("text-generation")` y formato de chat con roles.
-- Ajuste orientado a SFT: se espera que responda a instrucciones, aunque no se documenta el formato exacto de prompt mas alla del ejemplo.
-- Tool calling / function calling: no disponible en la informacion publicada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de informes de evaluacion de lagunas (gap assessment) frente al EU AI Act en formato JSON estricto.
+- Razonamiento deliberativo sobre normativa: clasifica el nivel de riesgo (articulo 6) e identifica requisitos aplicables antes de responder.
+- Clasificacion por requisito con cinco estados: `met`, `gap`, `insufficient_information`, `not_applicable` y `not_assessable`.
+- Razonamiento juridico y de cumplimiento normativo (legal-reasoning, compliance).
+- Generacion de texto conversacional en ingles.
+- Capacidades de conocimiento general heredadas del base (MMLU test 0,794).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Experimentacion academica sobre cumplimiento del EU AI Act: el modelo puede usarse como base para estudiar como el ajuste supervisado modifica el comportamiento de un LLM frente a requisitos regulatorios, aunque no se documenta que carencias concretas cubre.
-- Prototipado de asistentes conversacionales: el ejemplo de la model card muestra un uso directo con `transformers.pipeline` para generar respuestas a preguntas abiertas, adecuado para demos internas.
-- Evaluacion de adaptadores LoRA: util como caso de estudio de un artefacto entrenado con TRL y publicado con `generated_from_trainer`, para comparar pipelines de SFT.
-- Reproduccion de experimentos de fine-tuning: las versiones de framework declaradas (TRL 1.14.2, Transformers 5.24.1) permiten reconstruir el entorno de entrenamiento.
-- Base para ajustes posteriores: al ser un checkpoint SFT, puede servir como punto de partida para RLHF o DPO en entornos de investigacion.
-- Pruebas de integracion con endpoints compatibles: la etiqueta `endpoints_compatible` sugiere que puede desplegarse en infraestructura de Hugging Face, util para validar pipelines de inferencia.
+- Auditoria interna de sistemas de IA de alto riesgo: el modelo recibe la documentacion tecnica de un sistema y devuelve un informe JSON con el estado de cada requisito del Reglamento, lo que permite a equipos de compliance priorizar lagunas antes de una evaluacion formal.
+- Pre-evaluacion de conformidad antes de comercializar: dado que distingue entre `gap`, `insufficient_information` y `not_applicable`, sirve para detectar que documentacion falta antes de presentar un expediente.
+- Triaje de proveedores y terceros: procesar la documentacion de modelos o servicios de terceros para clasificar su nivel de riesgo y los requisitos que les aplican.
+- Generacion de checklists de cumplimiento: a partir de la descripcion de un sistema, producir una lista estructurada de requisitos aplicables y su estado, reutilizable por equipos juridicos.
+- Investigacion en alineamiento deliberativo: el adaptador sirve como caso de estudio reproducible de SFT con razonamiento previo sobre reglas, con checkpoints y metricas publicadas por version.
+- Formacion y prototipado en entornos de investigacion: al ser un adaptador Apache 2.0 sobre un base abierto, permite experimentar con evaluacion normativa sin depender de APIs propietarias.
+- Reduccion de falsa garantia en revisiones: con una tasa de falsa garantia de 0,120 frente a 0,354 del base, es util como segunda opinion automatizada en revisiones donde declarar cumplimiento erroneamente es costoso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos declarados por el autor (no verificados de forma independiente). Conjunto de test de gap cases (102 casos), 3 semillas por lado, mismo servidor y ajustes:
+
+| Medida | gpt-oss-20b base | v5 Charlie |
+|---|---|---|
+| Score de tarea (media de 3 semillas) | 0,411 | 0,887 |
+| Informes validos | 74,5% | 99,7% |
+| Falsa garantia (laguna real declarada como cumplida) | 0,354 | 0,120 |
+| Macro-F1 sobre estados | no disponible | 0,882 |
+| MMLU validacion | 0,896 | 0,847 |
+| MMLU test (14.042 preguntas) | 0,840 | 0,794 |
+| AIReg-Bench kappa (parseo laxo, 120 items) | 0,744 | 0,761 |
+
+Resultados del model-index (declarados por el autor, `verified: false`):
+
+| Tarea | Dataset / split | Metrica | Valor |
+|---|---|---|---|
+| EU AI Act gap assessment | EU AI Act Gap Cases, test | task_score (media de 3 semillas) | 0,887 |
+| EU AI Act gap assessment | EU AI Act Gap Cases, eval | task_score | 0,875 |
+| MMLU (Halo exam_qa) | cais/mmlu, validation | accuracy | 0,847 |
+| MMLU (Halo exam_qa) | cais/mmlu, test | accuracy | 0,794 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 20B en fp16 requiere aproximadamente 40 GB de VRAM, y en cuantizacion de 4 bits en torno a 12-14 GB, pero estos calculos no estan confirmados para este artefacto concreto.
-- GPU recomendadas: no disponible. Por tamano del repositorio (19,5 GB), un despliegue en fp16 requeriria GPUs con 40 GB o mas (A100 40GB, A100 80GB, H100).
-- Cabe en GPU de consumo: no confirmado. En teoria, una RTX 4090 (24 GB) podria alojar una cuantizacion de 4 bits si el modelo base es de 20B, pero no se distribuyen pesos GGUF ni cuantizaciones en el repositorio.
-- Opciones de despliegue: `transformers` con `device_map="auto"` (segun el ejemplo de la model card). vLLM, llama.cpp, Ollama o TGI no estan documentados para este artefacto.
+- El adaptador LoRA es ligero, pero requiere cargar el modelo base gpt-oss-20b completo para inferencia.
+- Entrenamiento realizado en 2x H200; evaluacion con vLLM 0.32.0 sobre 1x H200.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion; depende del base y de la cuantizacion elegida.
+- Despliegue recomendado: vLLM (version usada en la evaluacion, 0.32.0) sobre GPU de datacenter (H200, H100, A100).
+- Compatibilidad con llama.cpp, Ollama o TGI: no documentada en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c` | No confirmado (nombre sugiere 20B) | No disponible | No disponible | Hugging Face, 0 descargas |
-| `gpt-oss-20b` (OpenAI) | 20B (MoE) | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Alternativas de ~20B open source | Variable | Variable | Variable | Variable |
+| Modelo | Parametros | Contexto | Tarea EU AI Act (test) | MMLU test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| v5 Charlie (este) | LoRA sobre gpt-oss-20b | no disponible | 0,887 | 0,794 | apache-2.0 | Hugging Face |
+| gpt-oss-20b base | MoE (cifra no disponible) | no disponible | 0,411 | 0,840 | apache-2.0 | Hugging Face |
+| v4 (mismo autor) | LoRA sobre gpt-oss-20b | no disponible | 0,855 | 0,760 | apache-2.0 | Hugging Face |
+| v6 Alpha (mismo autor) | LoRA sobre gpt-oss-20b | no disponible | 0,891 | 0,670 | apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento del modelo evaluado ni de comparaciones publicadas, por lo que la comparativa cuantitativa no es posible.
+No se dispone de comparacion con modelos de otros autores para esta tarea especifica en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no identifica el modelo base de forma explicita ("fine-tuned version of [None]"), lo que impide verificar la procedencia y los terminos heredados.
-- No se declara licencia, lo que genera incertidumbre legal para uso comercial o redistribucion.
-- No se declaran idiomas soportados; el comportamiento multilingue es desconocido.
-- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion no evaluado: no se han publicado benchmarks ni pruebas de robustez.
-- El ajuste tematico ("eu-ai-act-gap") sugiere un entrenamiento especializado, pero sin documentacion del dataset no puede verificarse que cubra realmente los requisitos regulatorios.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni validacion externa.
-- El repositorio es de 19,5 GB y solo contiene safetensors; no hay cuantizaciones GGUF ni versiones optimizadas para inferencia en hardware de consumo.
-- Fecha de creacion futura (2026-12-06) en los metadatos: conviene verificar la integridad del repositorio antes de usarlo en produccion.
+- Entrenado exclusivamente en ingles; no se documenta soporte multilingue.
+- Especializado en una unica tarea (gap assessment del EU AI Act); su uso fuera de ese dominio no esta validado.
+- El score de tarea es una metrica propia del autor (Examiner determinista), no un benchmark estandar de terceros; los resultados no estan verificados de forma independiente.
+- Riesgo de alucinacion juridica: aunque la falsa garantia baja a 0,120, sigue existiendo; no debe usarse como unica fuente para decisiones de cumplimiento.
+- Perdida de rendimiento general respecto al base en MMLU (0,840 a 0,794 en test), lo que sugiere cierto olvido catastrofico en conocimiento general.
+- Requiere cargar el modelo base gpt-oss-20b; el repositorio ocupa 152 GB, lo que implica requisitos de almacenamiento y computo considerables.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la idoneidad juridica de las salidas.
+- No se documentan sesgos especificos ni evaluaciones de seguridad mas alla de las metricas de tarea.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c
-- Repositorio TRL: https://github.com/huggingface/trl
-- Documentacion de Transformers: https://huggingface.co/docs/transformers
+- Modelo en Hugging Face: https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v5c
+- Modelo base: https://huggingface.co/openai/gpt-oss-20b
+- Export BF16 del base usado en evaluacion: https://huggingface.co/roger33303/gpt-oss-20b-BF16
+- Dataset de entrenamiento: https://huggingface.co/datasets/roger33303/halo-eu-ai-act-gap-dataset-sft-mix-v5
+- Dataset de casos de evaluacion: https://huggingface.co/datasets/roger33303/halo-eu-ai-act-gap-cases
+- Writeup / demo (Space): https://huggingface.co/spaces/roger33303/charlie-eu-ai-act-gap-auditor
+- Paper Deliberative Alignment: https://arxiv.org/abs/2412.16339
+- Version v4: https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v4
+- Version v6 Alpha: https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v6
+- Version v7 Alpha: https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v7

@@ -5,7 +5,7 @@
   "author": "nvidia",
   "url": "https://huggingface.co/nvidia/Nemotron-3.5-Rerank-8B-BF16",
   "created_at": "2026-10-15T08:42:42.000Z",
-  "updated_at": "2026-12-02T13:39:18.000Z",
+  "updated_at": "2026-12-09T09:46:05.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",
@@ -95,6 +95,7 @@
     "uk",
     "ur",
     "vi",
+    "arxiv:2612.02850",
     "base_model:mistralai/Ministral-3-8B-Instruct-2512-BF16",
     "base_model:finetune:mistralai/Ministral-3-8B-Instruct-2512-BF16",
     "license:other",
@@ -102,7 +103,7 @@
     "region:us"
   ],
   "likes": 63,
-  "downloads_30d": 22251,
+  "downloads_30d": 22478,
   "trending_score": 13,
   "parameters": 8381159424,
   "parameters_human": "8.38B",
@@ -124,29 +125,24 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
-      "url": "https://www.nvidia.com/fr-fr/drivers/",
-      "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …Read more"
-    },
-    {
       "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
       "url": "https://www.nvidia.com/",
-      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …Read more"
+      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …"
+    },
+    {
+      "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
+      "url": "https://www.nvidia.com/fr-fr/drivers/",
+      "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …"
     },
     {
       "title": "Nvidia - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Nvidia",
-      "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia is among the largest companies by market …Read more"
+      "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia is among the largest companies by market …"
     },
     {
-      "title": "Nvidia — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Nvidia",
-      "snippet": "Nvidia Corporation est une société multinationale américaine de technologie basée à Santa Clara et immatriculée dans l'État du …Read more"
-    },
-    {
-      "title": "NVIDIA Cours Action NVDA, Cotation Bourse NASDAQ - Boursorama",
-      "url": "https://www.boursorama.com/cours/NVDA/",
-      "snippet": "Le cours de l'action NVIDIA NVDA sur Boursorama : historique de la cotation sur NASDAQ, graphique, actualités, consensus des …Read more"
+      "title": "NVIDIA",
+      "url": "https://www.nvidia.fr/default.htm",
+      "snippet": "Explorez les dernières innovations et produits NVIDIA, leader en technologies graphiques et d'intelligence artificielle."
     }
   ]
 }

@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ChatGPT",
-      "url": "https://chatgpt.com/",
-      "snippet": "We couldn’t load your remembered accounts. You can still log in below"
-    },
-    {
-      "title": "ChatGPT",
-      "url": "https://chatgpt.com/features",
-      "snippet": "ChatGPT helps you get answers, find inspiration, and be more productive."
-    },
-    {
-      "title": "Introducing ChatGPT - OpenAI",
-      "url": "https://openai.com/index/chatgpt/",
-      "snippet": "Nov 30, 2022 · We’ve trained a model called ChatGPT which interacts in a conversational way. The dialogue format makes it …"
-    },
-    {
-      "title": "Nouveau : ChatGPT - OpenAI",
-      "url": "https://openai.com/fr-FR/index/chatgpt/",
-      "snippet": "Nov 30, 2022 · Nous avons entraîné un modèle capable d’interagir de manière conversationnelle. Son nom ? ChatGPT. Cette …"
-    },
-    {
-      "title": "ChatGPT - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/ChatGPT",
-      "snippet": "ChatGPT accelerated the ongoing AI boom, a period marked by rapid investment and public attention toward the field of artificial …"
-    }
-  ]
+  "sources": []
 }

@@ -2,97 +2,96 @@
 
 ## Resumen
 
-Unlimited-SVG GGUF es la conversión a formato GGUF y la cuantización del modelo baidu/Unlimited-SVG, un modelo multimodal de tipo image-text-to-text especializado en generar código SVG a partir de una imagen de entrada. Lo desarrolla Xylolabs, que no entrena el modelo sino que transforma los pesos originales de Baidu a un formato ejecutable con llama.cpp y publica varias cuantizaciones con una matriz de importancia (imatrix) calculada sobre texto SVG. El modelo base es de Baidu y la licencia resultante es MIT.
+Unlimited-SVG GGUF es la conversión y cuantización al formato GGUF del modelo baidu/Unlimited-SVG, un modelo multimodal de tipo image-text-to-text especializado en generar código SVG a partir de una imagen de entrada. Lo desarrolla Xylolabs, que actúa como distribuidor del modelo original de Baidu, y su propósito es hacer accesible la inferencia local del modelo mediante llama.cpp sin necesidad de infraestructura de servidor dedicada. La relevancia actual radica en que permite vectorizar imágenes, diagramas, gráficos y fotografías a SVG ejecutando el modelo en hardware de consumo con cuantizaciones que van desde 1,64 GB hasta 5,88 GB.
 
-El modelo resuelve un problema concreto: la vectorización automática de imágenes raster a gráficos vectoriales SVG editables, algo útil para diagramas, gráficos, CAD y fotografías. La arquitectura es de tipo MoE (mezcla de expertos) según las etiquetas del repositorio, con 2.934.734.080 parámetros totales y un proyector de visión que procesa una vista única de 2048 × 2048 píxeles sin mosaicos (tiles), siguiendo el código de inferencia de Baidu.
+El modelo base es un transformer de tipo mixture-of-experts (MoE) con 2.934.734.080 parámetros totales, según los pesos en safetensors del modelo original. El repositorio GGUF ocupa 18,8 GB e incluye múltiples cuantizaciones, el proyector multimodal (mmproj) y un parche específico para llama.cpp que añade soporte al tipo de proyector `unlimitedsvg`. La licencia es MIT, lo que facilita su uso comercial y su integración en productos.
 
-Su relevancia actual radica en que permite ejecutar un modelo de vectorización de imágenes de casi 3.000 millones de parámetros en hardware de consumo gracias a las cuantizaciones de 4 y 5 bits (entre 1,64 y 2,22 GB para los pesos de texto), manteniendo una fidelidad alta respecto a BF16. El repositorio tiene 11.913 descargas y 14 likes, y requiere un parche específico sobre llama.cpp para cargar el proyector de visión.
+La propuesta de valor de esta conversión es doble: por un lado, ofrece cuantizaciones validadas con métricas de divergencia KL y acuerdo top-1 frente al BF16, y por otro, documenta con precisión el procedimiento de inferencia (preprocesado de imagen a 2048×2048, prompt concreto, plantilla de chat y parámetros de muestreo) necesario para obtener SVG válidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con proyector de visión; transformer multimodal image-text-to-text |
+| Arquitectura | Transformer multimodal MoE (image-text-to-text); pesos convertidos a GGUF |
 | Parametros totales | 2.934.734.080 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (valor usado en los ejemplos de ejecución con `-c 32768`) |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (pesos de texto); proyector de visión en BF16 |
+| Longitud de contexto | 32.768 tokens (valor de `-c` usado en la inferencia documentada) |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (texto); mmproj en BF16 y Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp), con proyector multimodal separado en mmproj |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es baidu/Unlimited-SVG, un modelo multimodal que combina un codificador de visión con un tronco de lenguaje de tipo mezcla de expertos. El proyector de visión procesa una única vista de 2048 × 2048 píxeles sin mosaicos, tal como hace el código de inferencia original de Baidu, y almacena sus tablas de posición a ese tamaño. La conversión a GGUF mantiene el proyector en BF16 (868 MB) y cuantiza únicamente los pesos de texto.
+El modelo base es un transformer multimodal con mezcla de expertos (MoE) que combina un codificador visual con un decodificador de texto. La entrada visual se procesa como una única vista de 2048×2048 sin tiles, siguiendo el código de inferencia de Baidu, y el proyector almacena sus tablas de posición a ese tamaño. El decodificador genera código SVG de forma autorregresiva, con una longitud de salida potencialmente muy larga (la invocación documentada usa `-n 30000`), dado que los SVG complejos pueden superar decenas de miles de tokens.
 
-La cuantización se realizó con una matriz de importancia (imatrix) derivada de texto SVG, lo que sesga la preservación de precisión hacia los patrones típicos de la generación de código vectorial. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original, ya que la model card del repositorio cuantizado no los detalla.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión de Xylolabs sí aporta un detalle técnico relevante: los archivos de texto se cuantizan con una importance matrix (imatrix) calculada sobre texto SVG, lo que preserva mejor la calidad en el dominio objetivo que una cuantización genérica. Además, se incluye un parche de 14 kB para llama.cpp (commit `ce94c09`) que añade el tipo de proyector `unlimitedsvg`; sin él, llama.cpp rechaza el proyector con el error `unknown projector type: unlimitedsvg`.
 
 ## Capacidades
 
-- Generación de código SVG a partir de una imagen de entrada (image-to-SVG), con salida de hasta 30.000 tokens en los ejemplos proporcionados.
-- Vectorización de diagramas, gráficos, planos de CAD y fotografías, con rangos de temperatura recomendados distintos según el tipo de imagen (0 a 0,3 para diagramas y CAD; 0,5 a 0,8 para fotos).
-- Procesamiento de imágenes con transparencia (se aplanan sobre blanco) y relleno a 2048 × 2048 sobre fondo gris.
-- Salida de SVG válido y parseable como XML en la mayoría de configuraciones (8/8 imágenes en BF16, Q8_0, Q6_K, Q5_K_M e IQ4_XS; 7/8 en Q4_K_M).
-- Modo conversacional (`conversational` en las etiquetas) con plantilla de chat `deepseek-ocr`.
-- Soporte de inferencia determinista con temperatura 0 para resultados reproducibles.
-- No se documentan capacidades de tool calling, agentes, audio ni otros idiomas distintos del inglés en la información disponible.
+- Generación de código SVG a partir de una imagen: vectorización de diagramas, gráficos, planos CAD y fotografías.
+- Procesamiento de imagen en una sola vista de 2048×2048, con transparencia aplanada sobre blanco y relleno gris.
+- Generación de salidas largas (hasta 30.000 tokens configurados en los ejemplos) para SVG complejos.
+- Modo conversacional mediante plantilla de chat (`deepseek-ocr` en CLI, `--jinja` en servidor).
+- Control de temperatura recomendado por el autor del modelo base: 0 a 0,3 para diagramas, gráficos y CAD; 0,5 a 0,8 para fotografías.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, audio ni otros idiomas distintos del inglés técnico de los prompts.
 
 ## Casos de uso
 
-- Vectorización de logotipos y gráficos vectoriales: se introduce una imagen raster y el modelo genera el SVG correspondiente, útil para sustituir herramientas de autotrazado en pipelines de diseño.
-- Conversión de diagramas técnicos y de flujo a SVG editable: con temperatura baja (0 a 0,3) el modelo produce código vectorial limpio que puede editarse posteriormente en Inkscape o Illustrator.
-- Digitalización de planos de CAD: el modelo está pensado para imágenes de tipo CAD, lo que permite obtener geometría vectorial a partir de capturas o escaneos.
-- Generación de ilustraciones vectoriales a partir de fotografías: con temperatura 0,5 a 0,8 se obtienen estilizaciones SVG de imágenes fotográficas.
-- Automatización en pipelines de documentación: integrado mediante `llama-server` con `--jinja`, puede recibir imágenes y devolver SVG en un servicio HTTP para generar diagramas en documentación técnica.
-- Procesamiento por lotes en local: gracias a las cuantizaciones de 1,64 a 2,22 GB, puede ejecutarse en estaciones de trabajo sin GPU dedicada de gran tamaño para convertir lotes de imágenes a SVG.
-- Prototipado de herramientas de accesibilidad: convertir imágenes en gráficos vectoriales escalables que mantengan calidad al ampliarse en interfaces.
+- Vectorización de logotipos y marcas: se introduce el PNG o JPG del logotipo y el modelo devuelve un SVG editable, útil para manuales de marca y activos web escalables.
+- Conversión de diagramas técnicos a SVG: esquemas de arquitectura, diagramas de flujo y planos CAD se transforman en gráficos vectoriales con temperatura baja (0-0,3) para maximizar la fidelidad estructural.
+- Digitalización de gráficos y charts: gráficos de barras, líneas o sectores procedentes de informes en PDF o capturas se convierten en SVG con ejes y etiquetas reconstruidos.
+- Vectorización de ilustraciones para impresión: fotografías e ilustraciones se transforman en SVG con temperatura más alta (0,5-0,8), adecuada para estilización.
+- Pipeline de documentación técnica: integración en flujos que conviertan capturas de pantalla de interfaces o diagramas de red en SVG embebibles en documentación generada.
+- Procesamiento por lotes en local: con la cuantización IQ4_XS (1,64 GB) o Q4_K_M (1,95 GB) se puede ejecutar en estaciones de trabajo sin GPU dedicada mediante llama.cpp, procesando carpetas de imágenes de forma desatendida.
+- Herramienta de escritorio o plugin: al ser GGUF y MIT, puede empaquetarse dentro de una aplicación de diseño o un plugin de edición vectorial que ofrezca "convertir a SVG" sin enviar datos a la nube.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados miden la fidelidad de la cuantización respecto a BF16 (divergencia KL media y acuerdo top-1 sobre texto SVG retenido, en fragmentos de 512 tokens con llama.cpp) y el número de SVG válidos generados de forma greedy sobre ocho imágenes retenidas que cierran y parsean como XML.
+Los datos publicados en la model card miden la fidelidad de la cuantización respecto al BF16, no el rendimiento absoluto del modelo frente a otros. La tabla siguiente reproduce las métricas de divergencia KL media y acuerdo top-1 sobre texto SVG reservado (chunks de 512 tokens en llama.cpp), junto con el número de SVG válidos generados de forma greedy sobre ocho imágenes reservadas.
 
 | Cuantizacion | Tamano | KL | Top-1 | SVG validos |
 |---|---:|---:|---:|---:|
-| BF16 | 5,88 GB | — | — | 8/8 |
-| Q8_0 | 3,13 GB | 0,0025 | 96,9% | 8/8 |
-| Q6_K | 2,61 GB | 0,0079 | 93,7% | 8/8 |
-| Q5_K_M | 2,22 GB | 0,0194 | 92,3% | 8/8 |
-| Q4_K_M | 1,95 GB | 0,0565 | 88,0% | 7/8 |
-| IQ4_XS | 1,64 GB | 0,0751 | 86,0% | 8/8 |
+| Xylolabs BF16 | 5,88 GB | — | — | 8/8 |
+| Xylolabs Q8_0 | 3,13 GB | 0,0025 | 96,9% | 8/8 |
+| Xylolabs Q6_K | 2,61 GB | 0,0079 | 93,7% | 8/8 |
+| Xylolabs Q5_K_M | 2,22 GB | 0,0194 | 92,3% | 8/8 |
+| Xylolabs Q4_K_M | 1,95 GB | 0,0565 | 88,0% | 7/8 |
+| Xylolabs IQ4_XS | 1,64 GB | 0,0751 | 86,0% | 8/8 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos de texto: entre 1,64 GB (IQ4_XS) y 5,88 GB (BF16), más 868 MB del proyector de visión en BF16.
-- En total, la inferencia completa requiere aproximadamente entre 2,5 GB y 6,75 GB de memoria, según la cuantización elegida.
-- Cabe en GPU de consumo: RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090 con holgura; también en GPUs de 8 GB con las cuantizaciones IQ4_XS o Q4_K_M.
-- GPUs profesionales recomendadas: A100, H100 o L40S para despliegues de mayor concurrencia.
-- Despliegue mediante llama.cpp (requiere el commit `ce94c09` y el parche `llama.cpp-unlimited-svg.patch`); el binario `llama-mtmd-cli` para CLI y `llama-server` para servicio HTTP con `--jinja`.
-- En los ejemplos se usa `--flash-attn off` y `-ngl 99` (todas las capas en GPU).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente el tamaño del archivo GGUF más el proyector (1,37 GB) y el contexto. Con Q4_K_M (1,95 GB) y mmproj BF16 (1,37 GB) se parte de unos 3,3 GB, más la caché KV para 32.768 tokens.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para cuantizaciones Q4/IQ4 con contexto moderado; 12-16 GB para Q5_K_M o Q6_K con contexto completo; 24 GB (RTX 4090, A10G) para BF16 o Q8_0 con contexto largo.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más con cuantizaciones Q4_K_M o IQ4_XS; también puede ejecutarse en CPU, aunque con mayor latencia.
+- Opciones de despliegue: llama.cpp (obligatorio el commit `ce94c09` más el parche `llama.cpp-unlimited-svg.patch`), `llama-mtmd-cli` para línea de comandos y `llama-server` con `--jinja` para API compatible con endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada. La generación de SVG largos (hasta 30.000 tokens) implica tiempos de inferencia considerables incluso en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos alternativos de vectorización de imágenes a SVG en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A nivel de categoría, el modelo compite con herramientas de autotrazado (como potrace o vtracer) y con modelos generativos de imagen a SVG, pero no se aportan métricas comparativas.
+No se dispone de datos de benchmarks del modelo base frente a alternativas, por lo que la comparación se limita a características estructurales y de disponibilidad.
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Unlimited-SVG GGUF (Xylolabs) | 2,93 B (MoE) | 32.768 | MIT | GGUF |
-| baidu/Unlimited-SVG (base) | 2,93 B (MoE) | no disponible | MIT | safetensors |
-| Alternativas de vectorización | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| Unlimited-SVG (Baidu) | 2,93 mil millones | no disponible | safetensors | MIT (via Xylolabs) | Imagen a SVG |
+| Xylolabs/Unlimited-SVG-GGUF | 2,93 mil millones | 32.768 (configurado) | GGUF | MIT | Imagen a SVG, local |
+| Alternativas de vectorizacion neuronal | no disponible | no disponible | no disponible | no disponible | Imagen a SVG |
+
+No se han identificado en la información disponible modelos comparables con datos de rendimiento verificables.
 
 ## Limitaciones y advertencias
 
-- Requiere un parche específico sobre llama.cpp (commit `ce94c09`); las versiones sin parche rechazan el proyector con el error `unknown projector type: unlimitedsvg`.
-- El proyector de visión solo acepta una vista de 2048 × 2048; las imágenes deben rellenarse y aplanarse según el procedimiento documentado, lo que añade un paso de preprocesado obligatorio.
-- La cuantización Q4_K_M produjo 7/8 SVG válidos frente a 8/8 en el resto, por lo que puede generar salidas no parseables en algunos casos.
-- La fidelidad respecto a BF16 disminuye con cuantizaciones agresivas: IQ4_XS tiene un acuerdo top-1 del 86,0% y KL de 0,0751.
-- No se documentan sesgos conocidos ni el comportamiento multilingüe; los idiomas soportados figuran como no disponibles.
-- Riesgo de alucinación en la geometría generada: el SVG puede ser sintácticamente válido pero no corresponder fielmente a la imagen de entrada.
-- La licencia MIT permite uso comercial, pero el modelo base es de Baidu y se recomienda revisar los avisos del repositorio original.
-- El modelo está especializado en SVG; no debe esperarse un rendimiento generalista en otras tareas de texto o visión.
-- El contexto de 32.768 tokens y la salida de hasta 30.000 tokens limitan la complejidad de los SVG generados en una sola pasada.
+- Requiere un parche y un commit concreto de llama.cpp; versiones sin parche rechazan el proyector con error. Esto complica el mantenimiento y la actualización del stack.
+- El preprocesado de imagen es estricto: una sola vista de 2048×2048, relleno gris y transparencia aplanada sobre blanco; desviarse de este formato degrada la salida.
+- La cuantización Q4_K_M produjo 7/8 SVG válidos en las pruebas del autor, frente a 8/8 en el resto; para producción conviene validar la salida XML.
+- Riesgo de alucinación en la reconstrucción de texto dentro de las imágenes y en la geometría de diagramas complejos; no se documentan evaluaciones de fidelidad semántica.
+- No hay información sobre idiomas soportados ni sobre sesgos del modelo base.
+- La licencia MIT se aplica a la conversión, pero el modelo original es de Baidu; conviene revisar los términos del modelo base para uso comercial.
+- El contexto de 32.768 tokens es el valor usado en los ejemplos, no una especificación confirmada del modelo.
+- Temperaturas fuera de los rangos recomendados (0-0,8 según el tipo de imagen) pueden producir SVG inválidos.
 
 ## Enlaces
 
@@ -100,6 +99,5 @@ No se dispone de datos de rendimiento de modelos alternativos de vectorización 
 - Modelo base: https://huggingface.co/baidu/Unlimited-SVG
 - Licencia: https://huggingface.co/Xylolabs/Unlimited-SVG-GGUF/blob/main/LICENSE
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Grafico KL por tamano: https://huggingface.co/Xylolabs/Unlimited-SVG-GGUF/resolve/main/mean-kl-by-size-dark.png
-- Grafico top-1 por tamano: https://huggingface.co/Xylolabs/Unlimited-SVG-GGUF/resolve/main/top1-by-size-dark.png
+- Commit requerido: https://github.com/ggml-org/llama.cpp/commit/ce94c097bc2e6d8023728ce9f85de8247264d8b7
+- Repositorio Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq

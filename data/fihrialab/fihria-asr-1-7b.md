@@ -2,102 +2,102 @@
 
 ## Resumen
 
-fihrIA-ASR-1.7B es un modelo de reconocimiento automático del habla (ASR) especializado en dariya, el árabe dialectal marroquí. Lo desarrolla fihriaLab, un laboratorio de investigación e IA centrado en modelos fundacionales de voz y lenguaje para dariya, y se distribuye como un ajuste fino (fine-tune) del modelo Qwen3-ASR-1.7B de Alibaba. El modelo resuelve un problema concreto y poco cubierto por los sistemas ASR comerciales: la transcripción fiable de habla dariya con cambio de código (code-switching) natural hacia francés e inglés, algo habitual en el habla real de Marruecos.
+fihrIA-ASR-1.7B es un modelo de reconocimiento automático del habla (ASR) desarrollado por fihriaLab, un laboratorio centrado en el árabe marroquí (darija). Se trata de un ajuste fino del modelo Qwen3-ASR-1.7B de Alibaba, especializado en transcribir habla en darija con salida nativa en escritura árabe y manejo robusto de code-switching con francés e inglés. El modelo resuelve un problema concreto: la mayoría de sistemas ASR comerciales y open-weight tienen un rendimiento pobre sobre darija, un dialecto con escasos recursos y una fuerte variación léxica y fonética respecto al árabe estándar.
 
-La arquitectura es la de Qwen3-ASR (encoder de audio, proyector multimodal y modelo de lenguaje) con 1.909.159.552 parámetros totales en precisión BF16, y se apoya en un tokenizador compartido de 89.000 tokens específico para dariya. El repositorio contiene los pesos sin cuantizar en safetensors (3,82 GB), pensados para despliegue en GPU NVIDIA; para CPU existe una build GGUF separada.
+Con 1.909.159.552 parámetros reales (1.7B nominales) y pesos en BF16, este repositorio representa el techo de precisión de la familia fihrIA-ASR, que también incluye una variante de 0.6B orientada a despliegue en CPU y edge. Según la model card, el modelo alcanza un 6,1% de SER medio en un conjunto de evaluación de 508 clips, frente al 8,4% de Voxtral Mini 4B de Mistral y el 11,2% de MoulSot 1.7B, lo que lo sitúa como estado del arte entre los modelos ASR open-weight para darija según las métricas publicadas por el propio autor.
 
-Su relevancia actual radica en que, según la model card, establece un nuevo estado del arte entre los modelos ASR de dariya con pesos abiertos: alcanza un 6,1 % de SER medio en retención, frente al 8,4 % de Voxtral Mini 4B de Mistral y el 11,2 % de MoulSot 1.7B, y funciona a 243 veces tiempo real en una H100. La licencia Apache 2.0 facilita su adopción comercial.
+La relevancia actual del modelo radica en su combinación de licencia Apache 2.0, disponibilidad de pesos GGUF para despliegue en CPU y un rendimiento declarado de 243× tiempo real en GPU, lo que lo hace viable tanto para investigación lingüística sobre darija como para producción en servicios de transcripción, subtitulado o atención al cliente en Marruecos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_asr (encoder de audio + proyector multimodal + modelo de lenguaje), registrada en transformers como `qwen3_asr` |
+| Arquitectura | qwen3_asr (encoder de audio + proyector multimodal + modelo de lenguaje), registrada en transformers |
 | Parametros totales | 1.909.159.552 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (este repo); Q4_K_M en la build GGUF |
-| Idiomas soportados | ar, ary (dariya); con cambio de código a francés e inglés |
+| Tipos de cuantizacion | BF16 (este repo); Q4_K_M en el repo GGUF |
+| Idiomas soportados | ar (árabe), ary (árabe marroquí / darija); code-switching con francés e inglés |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (BF16); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-ASR-1.7B y conserva su arquitectura de tres componentes: un encoder de audio que convierte la señal en representaciones, un proyector multimodal que las alinea con el espacio del modelo de lenguaje y un modelo de lenguaje que genera la transcripción. La innovación principal del ajuste es un tokenizador compartido de 89.000 tokens diseñado para dariya, que cubre las particularidades ortográficas y léxicas del dialecto y permite una salida nativa en escritura árabe optimizada para las estructuras lingüísticas locales.
+El modelo sigue la arquitectura `qwen3_asr` del modelo base Qwen3-ASR-1.7B, que combina un encoder de audio, un proyector multimodal y un modelo de lenguaje. fihriaLab ha ajustado el modelo sobre el Qwen3-ASR original utilizando un tokenizer compartido de 89.000 tokens específico para darija, lo que permite una tokenización más eficiente del dialecto y presumiblemente mejora la fidelidad de la transcripción en escritura árabe. El repositorio incluye los pesos completos BF16 (encoder de audio, proyector y modelo de lenguaje) junto con las configuraciones de generación y del extractor de características de audio.
 
-El entrenamiento se orientó explícitamente al cambio de código: el modelo transcribe frases mixtas en las que aparecen palabras en francés e inglés insertadas en dariya hablada. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; esa información no está disponible. La familia incluye dos tamaños (0.6B y 1.7B) entrenados bajo un protocolo de evaluación unificado, y el 1.7B se presenta como el techo de precisión de la familia.
+La model card no detalla el volumen de datos de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se menciona que la evaluación se realizó bajo un protocolo unificado con cuatro jueces LLM independientes sobre 508 clips, y que el modelo está optimizado para code-switching natural entre darija, francés e inglés. La innovación principal declarada es el tokenizer específico de darija y el ajuste fino orientado a la salida nativa en escritura árabe, más que cambios arquitectónicos respecto al modelo base.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en dariya con salida directa en escritura árabe.
-- Manejo robusto de cambio de código: transcribe frases mixtas con palabras en francés e inglés embebidas en dariya.
-- Transcripción y formateo nativo en árabe, optimizado para las estructuras lingüísticas locales.
-- Inferencia por lotes (batching) mediante el backend vLLM para alto rendimiento.
-- Despliegue en CPU mediante la build GGUF con llama.cpp (cuantización Q4_K_M).
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio más allá de la transcripción ASR.
+- Transcripción de voz a texto en árabe marroquí (darija) con salida en escritura árabe nativa.
+- Manejo robusto de code-switching: transcribe frases mixtas con palabras en francés e inglés embebidas en darija hablada.
+- Procesamiento de audio a 16 kHz mono (según el clip de ejemplo incluido).
+- Inferencia por lotes (batching) mediante el backend vLLM de `qwen-asr`.
+- Despliegue en GPU (BF16) y en CPU (GGUF Q4_K_M) mediante llama.cpp.
+- Soporte de tool calling / function calling: no disponible (modelo ASR, no orientado a agentes).
+- Soporte de agentes y razonamiento multi-paso: no aplicable.
+- Capacidades multilingües: limitadas a árabe/darija con code-switching francés-inglés.
+- Capacidades especiales: no se documentan modos de pensamiento, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en dariya: el modelo convierte audio de conversaciones reales en texto en escritura árabe, gestionando las mezclas de francés e inglés que aparecen de forma natural en el habla marroquí.
-- Subtitulado y accesibilidad para medios marroquíes: permite generar subtítulos de vídeo y audio en dariya, un contenido que los sistemas ASR genéricos transcriben con alta tasa de error.
-- Atención al cliente por voz: integrado en un pipeline de ASR, transcribe las llamadas de usuarios que hablan dariya con términos técnicos o comerciales en francés, facilitando el análisis y el enrutamiento posterior.
-- Documentación clínica y administrativa dictada: transcripción de notas dictadas por profesionales que alternan dariya y francés, con salida en árabe que puede revisarse y archivarse.
-- Investigación lingüística y sociolingüística: generación de corpus transcritos de habla dariya para estudios de cambio de código, con la ventaja de un tokenizador específico de 89k tokens.
-- Procesamiento por lotes a gran escala: gracias al backend vLLM y a su throughput de 243 veces tiempo real en una H100, es adecuado para transcribir archivos de audio masivos en servidores con GPU.
-- Despliegue en entornos sin GPU: la build GGUF Q4 permite transcripción en CPU de portátil, útil para aplicaciones de campo o edge donde no hay acelerador disponible.
+- Transcripción de reuniones y entrevistas en Marruecos: el modelo puede convertir audio de conversaciones reales en texto en escritura árabe, gestionando las mezclas naturales de darija con francés que aparecen en el habla cotidiana y profesional.
+- Subtitulado automático de contenido audiovisual: adecuado para plataformas que distribuyen series, informativos o vídeos de creadores marroquíes, donde la alternancia de lenguas es habitual y los ASR genéricos fallan.
+- Atención al cliente por voz: integrable en sistemas IVR o de transcripción de llamadas para centros de contacto en Marruecos, con la ventaja de una licencia Apache 2.0 que permite uso comercial sin restricciones de atribución adicionales.
+- Investigación lingüística sobre darija: el tokenizer de 89.000 tokens y las transcripciones en escritura árabe facilitan la creación de corpus anotados y estudios de variación dialectal.
+- Archivado y búsqueda de audio histórico: transcripción de archivos de radio o televisión para hacerlos consultables por texto, aprovechando el rendimiento declarado de 243× tiempo real en GPU para procesar grandes volúmenes.
+- Despliegue en edge o dispositivos sin GPU: mediante la variante GGUF Q4_K_M, que ocupa 1.642 MB y alcanza 5,98× tiempo real en CPU de portátil según el autor, útil para aplicaciones de transcripción en tiempo real en portátiles o dispositivos embebidos.
+- Generación de actas y notas de voz: transcripción de mensajes de voz o dictados en aplicaciones móviles o de productividad, con salida directa en escritura árabe lista para su revisión.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (SER y CER: menor es mejor; throughput: mayor es mejor):
+Datos publicados por el autor en la model card (SER y CER menores es mejor; throughput mayor es mejor):
 
-| Metrica | fihrIA-ASR 0.6B | fihrIA-ASR 1.7B | Voxtral Mini 4B | MoulSot 1.7B |
+| Metrica | fihrIA-ASR 0.6B | fihrIA-ASR 1.7B | Mistral Voxtral Mini 4B | MoulSot 1.7B |
 |---|---|---|---|---|
-| SER medio en retención (↓) | 7,1 % | 6,1 % | 8,4 % | 11,2 % |
-| DarijaCS CER Prism / Probe, BF16 (↓) | 7,98 / 9,80 % | 6,24 / 8,71 % | 6,68 / 9,69 % | 10,27 / 14,93 % |
-| Throughput en H100 (↑) | 255× tiempo real | 243× tiempo real | 34× | 147× |
-| CPU de portátil, Q4 (↑) | 5,98× | no disponible | no disponible | 3,06× |
+| SER medio en held-out ↓ | 7,1% | 6,1% | 8,4% | 11,2% |
+| DarijaCS CER (Prism / Probe, BF16) ↓ | 7,98 / 9,80% | 6,24 / 8,71% | 6,68 / 9,69% | 10,27 / 14,93% |
+| Throughput en GPU ↑ | 255× tiempo real | 243× tiempo real | 34× | 147× |
+| CPU de portátil, Q4 ↑ | 5,98× | no disponible | no disponible | 3,06× |
 | Huella BF16 / Q4 | 1.447 / 721 MB | 3.830 / 1.642 MB | no disponible | no disponible |
 
-Las cifras de retención son la media de cuatro jueces LLM independientes sobre 508 clips. Los valores CER de la build Q4 GGUF también se publican (0.6B: 7,98 / 9,84 %; 1.7B: 6,54 / 9,23 %). No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ya que no aplican a un modelo ASR.
+Los resultados de SER held-out son la media de cuatro jueces LLM independientes sobre 508 clips. Las cifras de DarijaCS de Voxtral son las publicadas por Mistral; el resto son reruns del autor sobre los mismos clips. Para despliegue en Q4, el autor publica CER de 6,54 / 9,23% para el 1.7B y 7,98 / 9,84% para el 0.6B.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8 GB para BF16 (3,82 GB de pesos más caché KV y activaciones).
-- GPU recomendadas: NVIDIA con soporte CUDA; el rendimiento medido en la model card se obtuvo en una H100.
-- GPU de consumo: no se documenta explícitamente, pero con ~8 GB de VRAM en BF16 cabe en tarjetas de consumo de gama alta con 8 GB o más; para menos VRAM, usar la build GGUF Q4.
-- Despliegue: `qwen-asr==0.0.6` con backend transformers o `qwen-asr[vllm]==0.0.6` para alto rendimiento; en CPU, llama.cpp con la build GGUF.
-- Latencia y throughput: 243 veces tiempo real en una H100 (BF16); en CPU de portátil con Q4, la variante 0.6B alcanza 5,98 veces tiempo real. La inferencia BF16 en CPU es impracticable según la model card.
-- Disco: unos 6 GB para el entorno virtual de `qwen-asr`, que arrastra las ruedas CUDA de PyTorch.
+- VRAM estimada para inferencia BF16: aproximadamente 8 GB (3,82 GB de pesos más caché KV y activaciones).
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA compatible; para alto throughput, GPU de datacenter como A100 o H100 con backend vLLM.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070 en adelante) para BF16.
+- Despliegue en CPU: mediante la variante GGUF Q4_K_M con llama.cpp; el autor reporta 5,98× tiempo real para el 0.6B en CPU de portátil, sin dato equivalente para el 1.7B.
+- Opciones de despliegue: `qwen-asr==0.0.6` con backend transformers o vLLM; llama.cpp para GGUF.
+- Latencia y throughput: 243× tiempo real en GPU según el autor; el entorno virtual requiere unos 6 GB en disco (PyTorch CUDA, transformers 4.57.6 y dependencias de UI/audio).
+- Requisitos de software: Python 3.10–3.12 y driver CUDA compatible; `qwen-asr[vllm]==0.0.6` fija `vllm==0.14`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | SER medio (↓) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| fihrIA-ASR-1.7B | 1,9 B | ASR dariya, fine-tune de Qwen3-ASR | 6,1 % | Apache 2.0 | Pesos abiertos (safetensors y GGUF) |
-| fihrIA-ASR-0.6B | no disponible | ASR dariya, misma familia | 7,1 % | Apache 2.0 | Pesos abiertos (safetensors y GGUF) |
-| Mistral Voxtral Mini 4B | 4 B (aproximado) | ASR multilingüe generalista | 8,4 % | no disponible en la información | Pesos abiertos |
-| MoulSot 1.7B | 1,7 B | ASR dariya | 11,2 % | no disponible en la información | Pesos abiertos |
-
-La comparativa se limita a las métricas de la model card; no se dispone de datos de contexto ni de otros benchmarks para el resto de modelos.
+| Modelo | Parametros | Contexto | SER medio ↓ | Throughput GPU ↑ | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| fihrIA-ASR-1.7B | 1,7B | no disponible | 6,1% | 243× | Apache 2.0 | safetensors + GGUF |
+| fihrIA-ASR-0.6B | 0,6B | no disponible | 7,1% | 255× | Apache 2.0 | safetensors + GGUF |
+| Mistral Voxtral Mini 4B | 4B | no disponible | 8,4% | 34× | no disponible en la información | pesos abiertos |
+| MoulSot 1.7B | 1,7B | no disponible | 11,2% | 147× | no disponible en la información | pesos abiertos |
 
 ## Limitaciones y advertencias
 
-- Sesgos: al estar especializado en dariya, puede tener un rendimiento inferior en otras variedades de árabe o en habla con acentos muy alejados del corpus de entrenamiento; la model card no documenta sesgos específicos.
-- Alucinación: como todo modelo generativo de transcripción, puede producir texto plausible que no corresponde al audio, especialmente con ruido de fondo o solapamiento de hablantes.
-- Limitaciones de idioma: cubre ar y ary con cambio de código a francés e inglés; no se garantiza su comportamiento en otros idiomas.
-- Longitud de contexto: no se especifica en la información disponible, lo que limita la planificación de transcripciones de audio largo sin segmentar.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-ASR del que deriva.
-- Producción: la inferencia BF16 en CPU no es viable; es obligatorio usar GPU o la build GGUF. El entorno `qwen-asr` exige Python 3.10–3.12 y drivers CUDA compatibles.
+- El modelo está especializado exclusivamente en darija y árabe; no es un ASR multilingüe general y su rendimiento en otros idiomas o dialectos árabes no está documentado.
+- Los benchmarks publicados son del propio autor, con jueces LLM como evaluadores y sin comparación independiente; deben tomarse con cautela hasta que existan evaluaciones externas.
+- No se documentan sesgos específicos, pero al ser un ajuste sobre Qwen3-ASR hereda los sesgos del modelo base y los del corpus de ajuste, que no se describe.
+- Riesgo de alucinación en la transcripción: como todo modelo generativo de ASR, puede producir texto plausible que no corresponde al audio, especialmente en segmentos ruidosos o con habla solapada.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo base Qwen3-ASR debe verificarse por separado por si tuviera condiciones propias.
+- La inferencia BF16 en CPU es impracticable según el autor; para entornos sin GPU es obligatorio usar la build GGUF.
+- El contexto máximo de audio y la longitud máxima de transcripción no están documentados en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fihriaLab/fihrIA-ASR-1.7B
-- Build GGUF del 1.7B: https://huggingface.co/fihriaLab/fihrIA-ASR-1.7B-GGUF
-- Modelo 0.6B: https://huggingface.co/fihriaLab/fihrIA-ASR-0.6B
-- Build GGUF del 0.6B: https://huggingface.co/fihriaLab/fihrIA-ASR-0.6B-GGUF
-- Demo en vivo (Space): https://huggingface.co/spaces/fihria/fihrIA-ASR-Demo
+- Variante 0.6B (safetensors): https://huggingface.co/fihriaLab/fihrIA-ASR-0.6B
+- Variante 1.7B GGUF: https://huggingface.co/fihriaLab/fihrIA-ASR-1.7B-GGUF
+- Variante 0.6B GGUF: https://huggingface.co/fihriaLab/fihrIA-ASR-0.6B-GGUF
 - Repositorio de inferencia qwen-asr: https://github.com/QwenLM/Qwen3-ASR
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Web del laboratorio: https://fihria.ma/
-- Publicaciones: https://fihria.ma/papers/
-- Estadísticas del modelo: https://openmodelstats.com/models/fihrialab/fihria-asr-1.7b-gguf
+- PyTorch (instalación de wheels CUDA): https://pytorch.org/get-started/locally/

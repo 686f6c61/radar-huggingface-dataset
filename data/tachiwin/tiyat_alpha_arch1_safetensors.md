@@ -2,106 +2,97 @@
 
 ## Resumen
 
-Tiyat Alpha (arch1) es un transformer decoder-only multilingue desarrollado desde cero por el usuario tachiwin, publicado en Hugging Face bajo licencia Apache 2.0. No se trata de un fine-tuning ni de una variante de GPT-2, Llama u otras familias conocidas, sino de una arquitectura propia con tokenizer propio (tachiwin/tokenizer_64k) y codigo de modelado especifico. Con 184.065.024 parametros totales y un tamano de repositorio de 0,7 GB, se situa en la gama de modelos pequenos orientados a experimentacion e inferencia en hardware modesto.
+Tiyat Alpha arch1 es un modelo de lenguaje fundacional de 184,1 millones de parametros entrenado desde cero por Tachiwin, un proyecto de investigacion centrado en la soberania tecnologica y linguistica de Mexico. Su rasgo diferencial es que el 70 % de la mezcla de entrenamiento corresponde a lenguas indigenas de Mexico, cubriendo la mayoria de las 68 lenguas nacionales y sus aproximadamente 360 variantes, frente a un 7,5 % de espanol, un 7,5 % de ingles y un 15 % de codigo. No se trata de un ajuste sobre un modelo preentrenado en ingles, sino de un transformer decoder-only con tokenizer y pesos inicializados aleatoriamente.
 
-La relevancia de este modelo es principalmente de investigacion: constituye un ejemplo completo de pipeline de preentrenamiento from scratch en JAX/Flax, con configuracion de entrenamiento documentada (141.672 pasos, learning rate 3e-4, loss final 3,4997) y un dataset de preentrenamiento propio (tachiwin/tiyat-ground-pretrain-m1024). Su limitacion mas visible es la longitud de contexto, de solo 918 tokens, muy inferior a los 8K-128K habituales en modelos contemporaneos, y su implementacion de inferencia es un generador manual sin KV cache ni jitting, lo que penaliza notablemente la velocidad.
+El modelo emplea una arquitectura transformer causal clasica de 12 bloques, dimension de embedding 768, 24 cabezas de atencion y una dimension de feed-forward de 3072, con un vocabulario de 64 000 tokens y una longitud de contexto maxima de 918 tokens. Se distribuye en formato Safetensors con codigo de modelado personalizado en JAX y Flax/NNX, lo que exige `trust_remote_code=True` para su carga mediante Transformers.
 
-El modelo no registra descargas ni likes en el momento de la consulta (0 y 0 respectivamente), lo que indica que es un proyecto reciente o poco difundido. Esta publicado con safetensors y codigo personalizado (`trust_remote_code`), y esta pensado para ejecutarse con jax, flax>=0.10 y safetensors. No se han publicado resultados de benchmarks.
+Es relevante ahora porque representa uno de los primeros intentos documentados de entrenar un LLM completo con lenguas de bajos recursos en el centro de la distribucion de datos, no como un anadido marginal. No obstante, con unos 300 millones de tokens de entrenamiento y menos de dos tokens por parametro, el modelo esta claramente limitado por datos y debe considerarse una base de investigacion, no un asistente listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only personalizado (no derivado de GPT-2/Llama) |
-| Parametros totales | 184.065.024 (~184,1M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 918 tokens maximo |
-| Tipos de cuantizacion | No disponible (se distribuye en safetensors; el usuario puede convertir manualmente, pero no se documentan variantes) |
-| Idiomas soportados | Multilingue (cobertura desigual segun la model card) |
+| Arquitectura | Transformer decoder-only causal (JAX + Flax/NNX) |
+| Parametros totales | 184 065 024 (~184,1 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 918 tokens |
+| Tipos de cuantizacion | no disponible (solo pesos Safetensors en el repo) |
+| Idiomas soportados | Multilingue; mayoria de las 68 lenguas nacionales de Mexico y sus ~360 variantes, espanol, ingles, codigo |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con codigo de modelado propio en JAX/Flax) |
+| Formato de pesos | Safetensors (distribucion sin el artefacto NPZ original) |
 
-Detalles arquitectonicos adicionales: vocabulario de 64.000 tokens, dimension de embedding 768, 12 capas, 24 cabezas de atencion, dimension feed-forward 3072 y embeddings no atados (tied embeddings: False).
+Otros datos tecnicos: 12 bloques transformer, dimension de embedding 768, 24 cabezas de atencion, dimension feed-forward 3072, vocabulario de 64 000 tokens, embeddings de entrada y salida separados (untied), dropout 0,1, objetivo de prediccion causal del siguiente token. Tamano del repositorio: 0,7 GB. Emisiones declaradas: 7400 (estimacion interna, preentrenamiento, Google Colab, 1 GPU NVIDIA T4 de 16 GB).
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de tipo denso, con atencion multi-cabeza clasica (24 cabezas sobre dimension 768, es decir, dimension por cabeza de 32) y red feed-forward de 3072 unidades. El tokenizer es propio y dedicado (tachiwin/tokenizer_64k), con un vocabulario de 64.000 entradas, y los embeddings de entrada y salida no estan atados. La modelo card no especifica innovaciones como atencion lineal, decodificacion especulativa o mecanismos hibridos; se trata de una implementacion convencional pero escrita desde cero.
+La arquitectura es un transformer decoder-only causal implementado a medida con JAX, Flax/NNX y Optax, sin parentesco con GPT-2, Llama ni otras familias existentes. Incorpora embeddings de token y posicion aprendidos, atencion multi-cabeza causal con pre-normalizacion, capas feed-forward con activacion GELU, conexiones residuales, dropout, una normalizacion final y una proyeccion de salida independiente (embeddings untied). El tokenizer es propio, `tachiwin/tokenizer_64k`, con 64 000 entradas.
 
-El entrenamiento se realizo sobre el dataset tachiwin/tiyat-ground-pretrain-m1024, con batch size 4, learning rate 0,0003, weight decay 0,01, gradient clipping de 1,0, un warmup ratio de 0,1 y dropout de 0,1. El entrenamiento alcanzo 141.672 pasos con una loss final de 3,4996705. No se documenta el numero total de tokens vistos, la composicion exacta del dataset ni si hubo fases de RLHF, DPO o ajuste por instrucciones; todo apunta a un preentrenamiento puro sobre texto crudo.
-
-Un aspecto tecnico destacable, y tambien limitante, es que el repositorio incluye su propio codigo (`configuration_tiyat.py`, `modeling_tiyat.py`) y que `model.generate()` no es el GenerationMixin completo de transformers, sino un generador manual que implementa argmax y muestreo con temperatura, top-k, top-p, penalizacion de repeticion y bloqueo de n-gramas repetidos. No hay busqueda por haz (beam search) ni GenerationConfig.
+El entrenamiento se realizo sobre el dataset `tachiwin/tiyat-ground-pretrain-m1024`, con un volumen aproximado de 300 millones de tokens y una mezcla objetivo de 70 % lenguas indigenas de Mexico, 7,5 % espanol, 7,5 % ingles y 15 % codigo. La configuracion incluye batch size 4, learning rate 3e-4, weight decay 0,01, gradient clipping 1,0, warmup ratio 0,1 y 141 672 pasos, con una perdida final de entrenamiento de 3,4997. No se menciona RLHF, DPO ni ajuste por instrucciones: es un modelo base puro. El autor senala que la perdida final es una estadistica de entrenamiento, no una medida de calidad entre lenguas, y que el modelo esta limitado por datos (menos de dos tokens por parametro).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo decoder-only, con muestreo configurable (argmax, temperatura, top-k, top-p).
-- Muestreo con penalizacion de repeticion y bloqueo de no-repeat-ngram para reducir bucles de texto.
-- Capacidad multilingue, aunque con calidad desigual: la propia model card advierte que rinde mejor en los idiomas con mas representacion en el corpus de entrenamiento.
-- Soporte de carga mediante `transformers` con `trust_remote_code=True` o importando directamente `TiyatForCausalLM`.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento (thinking mode).
-- No se documenta un chat template ni un ajuste por instrucciones, por lo que el uso previsto es de completado de texto (text-generation), no de asistente conversacional.
+- Generacion de texto autoregresiva: continuacion de prompts mediante prediccion del siguiente token.
+- Modelado de lenguaje multilingue con enfasis en lenguas indigenas mexicanas de bajos recursos.
+- Generacion de codigo, dado el 15 % de la mezcla de entrenamiento dedicado a codigo.
+- Manejo de espanol e ingles como lenguas secundarias de la mezcla.
+- Decodificacion greedy o por muestreo con temperatura, top-k, top-p, penalizacion por repeticion y bloqueo de n-gramas repetidos (implementacion minima propia de `generate()`).
+- No dispone de tool calling ni function calling.
+- No dispone de modo de razonamiento multi-paso ni comportamiento agentico.
+- No dispone de vision ni audio.
+- No esta ajustado por instrucciones ni optimizado para chat, traduccion o respuesta factual a preguntas.
 
 ## Casos de uso
 
-- Investigacion en preentrenamiento from scratch: el repositorio es util como referencia completa de un pipeline en JAX/Flax, con configuracion de entrenamiento, dataset y codigo de modelado incluidos, para estudiar decisiones de diseno a pequena escala.
-- Experimentacion con tokenizers propios: dado que usa un tokenizer dedicado de 64.000 entradas, sirve para evaluar el impacto de decisiones de tokenizacion en un modelo de 184M de parametros.
-- Fine-tuning para tareas de clasificacion o completado de dominio especifico: con 184M de parametros y licencia Apache 2.0, es viable reentrenarlo o ajustarlo en una unica GPU consumer para tareas acotadas, siempre que las secuencias no superen los 918 tokens.
-- Prototipado academico en entornos con recursos limitados: su tamano permite desplegarlo en portatiles o nodos pequenos para demostraciones docentes de generacion de texto y evaluacion de modelos.
-- Generacion de texto corto en idiomas de altos recursos: para completar frases, resumenes muy breves o parrafos cortos donde el limite de 918 tokens no suponga un problema, y aceptando la calidad limitada propia de un modelo de 184M preentrenado solo.
-- Estudio de degradacion por longitud de contexto: sirve como caso de comparacion frente a modelos con ventanas de 8K-128K para medir el efecto de contextos muy cortos en tareas de continuacion de texto.
-- Pruebas de integracion en ecosistemas JAX/Flax: util para equipos que trabajan con jax y flax y necesitan un modelo pequeno con codigo nativo para validar flujos de carga, serializacion safetensors y generacion personalizada.
+- Investigacion en tokenizacion de lenguas de bajos recursos: el tokenizer de 64 000 entradas y la mezcla centrada en lenguas indigenas permiten estudiar como afecta la cobertura del vocabulario a la perplejidad en lenguas con pocos datos.
+- Estudio de representaciones multilingues: al haberse entrenado desde cero, sirve como linea base controlada para comparar con adaptaciones de modelos de altos recursos sobre las mismas lenguas.
+- Continuacion de texto breve en contextos educativos: con prompts de varias palabras se obtienen continuaciones de registro y tematica mas coherentes, utiles en materiales de demostracion revisados por hablantes.
+- Experimentos reproducibles de modelado de lenguaje: el pipeline completo (dataset, tokenizer, configuracion de entrenamiento y perdida final) esta documentado, lo que facilita replicas y comparaciones academicas.
+- Generacion asistida de codigo a pequena escala: el 15 % de codigo en la mezcla permite probar autocompletado de fragmentos cortos en entornos de investigacion, no en produccion.
+- Analisis de mezcla de lenguas y coherencia: el modelo puede usarse para estudiar fenomenos de code-switching y deriva de idioma en generaciones largas, documentados por el propio autor.
+- Docencia sobre entrenamiento de LLM desde cero: su tamano (184 M) y su consumo declarado en una sola T4 lo convierten en un caso practico accesible para cursos de arquitecturas transformer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, HellaSwag ni de ningun otro conjunto estandar, y el unico dato de rendimiento reportado es la loss final de preentrenamiento (3,4996705) tras 141.672 pasos.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida final de entrenamiento (3,4997), que el autor advierte explicitamente que no constituye una medida de calidad entre lenguas.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas del numero de parametros (184.065.024) y no estan confirmadas por el autor:
-
-- VRAM estimada para pesos en fp32: aproximadamente 0,74 GB.
-- VRAM estimada para pesos en fp16/bf16: aproximadamente 0,37 GB.
-- VRAM estimada para pesos en int8: aproximadamente 0,18 GB.
-- VRAM estimada para pesos en int4: aproximadamente 0,09 GB.
-- En la practica, hay que sumar el consumo de activaciones y del runtime de JAX. La model card indica que la inferencia actual no usa KV cache ni jitting, por lo que el consumo real puede ser notablemente superior al de los pesos y crecer con la longitud de la secuencia.
-- GPU recomendadas: no hay recomendaciones oficiales. Por tamano, cabe con holgura en cualquier GPU consumer reciente (RTX 3060, 4070, 4090) e incluso en CPU, aunque la velocidad sera limitada.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, dado el tamano del modelo. La restriccion real no es la memoria sino la velocidad.
-- Opciones de despliegue: no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI. El modelo depende de codigo personalizado en JAX/Flax y se carga con `transformers` y `trust_remote_code=True`, o importando `TiyatForCausalLM` directamente. Requiere jax, flax>=0.10 y safetensors.
-- Latencia y throughput: no disponibles. La model card afirma explicitamente que la inferencia es lenta en su estado actual (forward pass de JAX sin jit y sin KV cache) y que estas cifras no son representativas del rendimiento real de la arquitectura.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,74 GB solo para pesos (184 M x 4 bytes), mas activaciones y cache KV; en la practica cabe holgadamente en cualquier GPU consumer.
+- VRAM estimada en bf16/fp16: aproximadamente 0,37 GB para pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el propio autor entreno en una NVIDIA T4 de 16 GB. Funciona en RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin problema de capacidad.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: el modelo requiere el runtime de JAX y Flax/NNX con `trust_remote_code=True`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al no haber pesos GGUF disponibles la cuantizacion no esta soportada de fabrica.
+- Latencia y throughput: no disponible. El contexto maximo de 918 tokens limita el coste por peticion.
 
 ## Comparativa con modelos similares
 
-Dado que se trata de un modelo de 184M de parametros, la comparacion natural es con modelos densos de tamano parecido. No hay datos de rendimiento publicados para Tiyat Alpha, por lo que la comparacion se limita a caracteristicas objetivas.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tiyat Alpha arch1 | 184,1 M | 918 tokens | Desde cero, 70 % lenguas indigenas de Mexico | Apache 2.0 | Hugging Face, Safetensors + JAX |
+| GPT-2 small | 124 M | 1024 tokens | Desde cero, predominantemente ingles | MIT | Amplia, multiples formatos |
+| GPT-2 medium | 355 M | 1024 tokens | Desde cero, predominantemente ingles | MIT | Amplia, multiples formatos |
+| Qwen2.5-0.5B | 494 M | 32 768 tokens | Desde cero, multilingue de altos recursos | Apache 2.0 | Amplia, GGUF y vLLM |
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
-|---|---|---|---|---|
-| Tiyat Alpha (arch1) | 184,1M | 918 tokens | Apache 2.0 | safetensors + codigo JAX/Flax personalizado |
-| GPT-2 (small) | 124M | 1024 tokens | MIT | safetensors, amplio soporte (transformers, llama.cpp via conversiones) |
-| Pythia-160m | 160M | 2048 tokens | Apache 2.0 | safetensors, transformers |
-| OPT-125m | 125M | 2048 tokens | MIT | safetensors, transformers |
-
-Notas de la comparativa: en longitud de contexto Tiyat Alpha queda por debajo de sus alternativas (918 frente a 1024-2048 tokens). En soporte de ecosistema, GPT-2, Pythia y OPT cuentan con integracion nativa en transformers y convertibilidad a GGUF, mientras que Tiyat Alpha depende de codigo personalizado y no dispone de rutas de despliegue estandar. En terminos de licencia, las cuatro opciones son permisivas. No hay datos de rendimiento comparativo disponibles.
+La comparacion con GPT-2 es la mas justa en escala y filosofia (entrenamiento desde cero, modelo base sin instrucciones), pero Tiyat se diferencia por su mezcla linguistica y su tokenizer de 64 000 entradas. Frente a Qwen2.5-0.5B, Tiyat es mas pequeno y con contexto mucho menor, aunque su proposito es distinto: cobertura de lenguas de bajos recursos frente a rendimiento generalista. No se dispone de benchmarks comparativos publicados para Tiyat.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: 918 tokens maximos, insuficiente para tareas que requieran documentos largos, conversaciones extensas o razonamiento sobre multiples fuentes.
-- Inferencia lenta en su estado actual: el forward pass de JAX no esta jitteado y no hay KV cache, tal como reconoce el autor. No es apto para produccion con requisitos de latencia.
-- Cobertura multilingue desigual: la model card advierte que la calidad es notablemente mejor en idiomas de altos recursos que en los de bajos recursos.
-- Sesgos: no se documenta ninguna evaluacion de sesgos, toxicidad o alineacion. Al ser un modelo preentrenado sobre un corpus no descrito en detalle, es probable que reproduzca sesgos presentes en los datos.
-- Riesgo de alucinacion: elevado. Es un modelo de 184M preentrenado sin ajuste por instrucciones, por lo que generara texto plausible pero sin garantia de veracidad y sin capacidad de admitir desconocimiento de forma fiable.
-- Sin ajuste por instrucciones ni chat template: no esta disenado para uso conversacional directo ni para seguir ordenes complejas.
-- Limitaciones de generacion: no soporta beam search ni GenerationConfig de transformers; el generador es una implementacion manual con argmax y muestreo top-k/top-p.
-- Riesgo de repeticion: aunque incorpora penalizacion de repeticion y bloqueo de no-repeat-ngram, los modelos pequenos preentrenados tienden a entrar en bucles.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y se indiquen los cambios. No hay restricciones adicionales documentadas.
-- Madurez: 0 descargas y 0 likes, creado y actualizado el 17 de septiembre de 2026. Es un proyecto sin validacion externa ni comunidad.
-- Dependencia de codigo remoto: cargar el modelo con `trust_remote_code=True` implica ejecutar codigo del repositorio, lo que supone un riesgo de seguridad que conviene auditar antes de usarlo en entornos sensibles.
+- Modelo base sin ajuste por instrucciones: no debe usarse como chatbot, traductor ni sistema de respuesta factual.
+- Calidad desigual entre lenguas y variantes: el corpus es multilingue y desequilibrado en volumen, calidad, cobertura de dominio y grado de revision.
+- Riesgo alto de mezcla de idiomas, perdida de coherencia y repeticion, especialmente en generaciones largas.
+- No se ha evaluado de forma exhaustiva en todas las lenguas y variantes; el texto generado debe ser revisado por un hablante competente cuando la precision linguistica sea relevante.
+- Contexto muy corto (918 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Limitado por datos: menos de dos tokens de entrenamiento por parametro, con una perdida final de 3,4997 que no garantiza calidad.
+- Sesgos potenciales derivados de la composicion y procedencia del corpus; el autor remite a la dataset card para condiciones de licencia especificas de los datos.
+- Requiere ejecutar codigo personalizado (`trust_remote_code=True`); conviene revisar el codigo de modelado antes de habilitarlo.
+- La implementacion de `generate()` es minima: no soporta beam search ni `GenerationConfig`.
+- Licencia Apache 2.0 permite uso comercial, pero las condiciones de los datos de entrenamiento deben verificarse por separado en la dataset card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tachiwin/tiyat_alpha_arch1_safetensors
-- Tokenizer: https://huggingface.co/tachiwin/tokenizer_64k
+- Version original con artefacto NPZ: https://huggingface.co/tachiwin/tiyat_alpha_arch1
 - Dataset de preentrenamiento: https://huggingface.co/datasets/tachiwin/tiyat-ground-pretrain-m1024
-- Paper: no disponible
-- Blog o demo: no disponible
-- Repositorio de codigo adicional: no disponible (el codigo de modelado se incluye dentro del propio repositorio de Hugging Face)
-
-Nota: la busqueda web realizada no devolvio resultados relevantes sobre este modelo; los enlaces obtenidos correspondian a paginas de ayuda de YouTube y no guardan relacion con Tiyat Alpha.
+- Tokenizer: https://huggingface.co/tachiwin/tokenizer_64k
+- Ficha en espanol (README.es.md): https://huggingface.co/tachiwin/tiyat_alpha_arch1_safetensors/blob/main/README.es.md
+- Sitio del proyecto Tachiwin: https://tachiwin.org

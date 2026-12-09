@@ -38,8 +38,8 @@
     "model-index",
     "region:us"
   ],
-  "likes": 3,
-  "downloads_30d": 25,
+  "likes": 4,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -62,61 +62,61 @@
     {
       "task": "Simulated robot manipulation",
       "dataset": "LIBERO-Spatial (official initial states, 10 tasks x 50 trials)",
-      "metric": "Success rate (%), decoder C1, official run 3",
+      "metric": "Success rate (%), temporal ensembling",
       "value": 97
     },
     {
       "task": "Simulated robot manipulation",
       "dataset": "LIBERO-Spatial (official initial states, 10 tasks x 50 trials)",
-      "metric": "Success rate (%), reported decoder, official run 2",
+      "metric": "Success rate (%), median decoder",
       "value": 98
     },
     {
       "task": "Simulated robot manipulation",
       "dataset": "LIBERO-Object (official initial states, 10 tasks x 50 trials)",
-      "metric": "Success rate (%), decoder C1, official run 3",
+      "metric": "Success rate (%), temporal ensembling",
       "value": 97.2
     },
     {
       "task": "Simulated robot manipulation",
       "dataset": "LIBERO-Object (official initial states, 10 tasks x 50 trials)",
-      "metric": "Success rate (%), reported decoder, official run 2",
+      "metric": "Success rate (%), median decoder",
       "value": 97
     },
     {
       "task": "Simulated robot manipulation",
       "dataset": "LIBERO-Goal (official initial states, 10 tasks x 50 trials)",
-      "metric": "Success rate (%), decoder C1, official run 3",
+      "metric": "Success rate (%), temporal ensembling",
       "value": 95.6
     },
     {
       "task": "Simulated robot manipulation",
       "dataset": "LIBERO-Goal (official initial states, 10 tasks x 50 trials)",
-      "metric": "Success rate (%), reported decoder, official run 2",
+      "metric": "Success rate (%), median decoder",
       "value": 92.6
     },
     {
       "task": "Simulated robot manipulation",
       "dataset": "LIBERO-Long / LIBERO-10 (official initial states, 10 tasks x 50 trials)",
-      "metric": "Success rate (%), decoder C1, official run 3",
+      "metric": "Success rate (%), temporal ensembling",
       "value": 81.6
     },
     {
       "task": "Simulated robot manipulation",
       "dataset": "LIBERO-Long / LIBERO-10 (official initial states, 10 tasks x 50 trials)",
-      "metric": "Success rate (%), reported decoder, official run 2",
+      "metric": "Success rate (%), median decoder",
       "value": 77.6
     },
     {
       "task": "Simulated robot manipulation",
       "dataset": "LIBERO, all four suites (2,000 official episodes)",
-      "metric": "Success rate (%), decoder C1, official run 3",
+      "metric": "Success rate (%), temporal ensembling",
       "value": 92.85
     },
     {
       "task": "Simulated robot manipulation",
       "dataset": "LIBERO, all four suites (2,000 official episodes)",
-      "metric": "Success rate (%), reported decoder, official run 2",
+      "metric": "Success rate (%), median decoder",
       "value": 91.3
     }
   ],

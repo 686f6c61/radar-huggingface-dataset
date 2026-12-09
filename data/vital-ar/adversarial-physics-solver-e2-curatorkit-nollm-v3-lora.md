@@ -2,85 +2,95 @@
 
 ## Resumen
 
-El modelo `vital-ar/adversarial-physics-solver-e2-curatorkit-nollm-v3-lora` es un adaptador LoRA (Low-Rank Adaptation) publicado en Hugging Face por el usuario `vital-ar`. Se trata de un ajuste fino supervisado (SFT) mediante la librería PEFT sobre el modelo base `CohereLabs/tiny-aya-global`, un modelo de la familia Aya de Cohere Labs orientado a generación de texto multilingüe. El adaptador se distribuye como pesos PEFT en formato safetensors, con un tamaño de repositorio de aproximadamente 0,1 GB, lo que es coherente con un adaptador de bajo rango y no con un modelo completo.
+El modelo `vital-ar/adversarial-physics-solver-e2-curatorkit-nollm-v3-lora` es un adaptador LoRA de tipo PEFT que especializa el modelo base `CohereLabs/tiny-aya-global` (3.35B parametros en FP16) en la resolucion paso a paso de problemas universitarios de fisica. Lo desarrolla el usuario `vital-ar` dentro del proyecto Adversarial Physics Solver-Verifier (Track 1: Data-Scarce University Physics), un experimento de investigacion sobre generacion de datos sinteticos y filtrado previo a la generacion.
 
-El nombre del repositorio sugiere un propósito muy específico: la resolución de problemas de física adversariales ("adversarial-physics-solver"), posiblemente dentro de un pipeline de curación de datos o evaluación denominado "curatorkit". El sufijo "nollm" podría indicar que el adaptador no depende de un LLM adicional o que se entrena sin un componente de lenguaje general, aunque esta interpretación no está confirmada por el autor. La model card está prácticamente vacía: todos los campos relevantes (descripción, datos de entrenamiento, hiperparámetros, evaluación, licencia, idiomas) figuran como `[More Information Needed]`.
+El adaptador forma parte de la rama E2 del proyecto, que aplica el pipeline `CuratorKIT` (TextCleaner, SchemaGate, DiversityGate, MinHashDeduplicator, EmbeddingDeduplicator con umbral 0.80) para filtrar libros de texto crudos antes de que `aya-expanse-8b` sintetice problemas verificados con SymPy. El resultado es un conjunto de 608 ejemplos de entrenamiento con separacion estricta respecto a los splits de validacion y test.
 
-La relevancia de esta ficha es limitada pero informativa: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, sin documentación técnica publicada. Resulta útil como ejemplo de adaptador PEFT especializado sobre un modelo base pequeño y multilingüe, pero no debe considerarse un modelo listo para producción sin una evaluación adicional por parte del usuario.
+Es relevante ahora como artefacto de investigacion reproducible: publica configuracion exacta, hashes SHA-256 de auditoria y resultados de evaluacion en splits limpios, lo que permite auditar la metodologia. No obstante, sus metricas de precision son muy bajas (4.17% en validacion, 3.64% en test), por lo que debe interpretarse como una pieza de un estudio comparativo, no como un solver de fisica listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base `CohereLabs/tiny-aya-global`) |
-| Parametros totales | no disponible (el adaptador ocupa ~0,1 GB; los parámetros del modelo base no se detallan en la información proporcionada) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only `CohereLabs/tiny-aya-global` |
+| Parametros totales | 3.35B en el modelo base; adaptador LoRA con r=16/alpha=24 (tamano del adaptador no disponible) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no especificada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el modelo base es multilingüe, pero el adaptador no documenta idiomas) |
-| Licencia | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el autor usa FP16 en los ejemplos) |
+| Idiomas soportados | en (segun model card) |
+| Licencia | cc-by-nc-4.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft 0.21.2 |
-| Modelo base | CohereLabs/tiny-aya-global |
-| Tipo de entrenamiento | SFT (supervised fine-tuning) |
-| Tamano del repo | ~0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo. La arquitectura subyacente es la del modelo base `CohereLabs/tiny-aya-global`, un transformer decoder-only de la familia Aya de Cohere Labs, diseñado para generación de texto multilingüe. El adaptador introduce matrices de bajo rango en las capas del modelo base, lo que permite un ajuste eficiente en parámetros sin modificar los pesos originales. El entrenamiento se realizó con la librería TRL (según los tags `sft` y `trl`) y se empaquetó con PEFT 0.21.2.
+El adaptador se entrena sobre `CohereLabs/tiny-aya-global`, un transformer decoder-only de 3.35B parametros. La especializacion se realiza mediante LoRA con r=16 y alpha=24 para el Solver (dropout 0.08), y un Verifier separado con r=8/alpha=16, learning rate 1.0e-4, weight decay 0.03 y un 10% de split de validacion. El entrenamiento usa la libreria `AlignTune` (version 0.1.32) con `completion_only_loss=true`, semilla 42, entre 5 y 7 epocas, 190 pasos y una perdida final de entrenamiento de 1.1962; el checkpoint seleccionado es `checkpoint-114`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la presencia de RLHF/DPO, ni sobre hiperparámetros como rango del LoRA, alpha, dropout o tasa de aprendizaje. El nombre del repositorio sugiere un dataset orientado a problemas de física adversariales, pero no hay confirmación documental. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. La única referencia técnica explícita en la model card es la cita al paper de Lacoste et al. (2019) sobre el cálculo de emisiones de carbono, que es una plantilla genérica y no una descripción del entrenamiento.
+Los datos de entrenamiento provienen del dataset `vital-ar/physics-solver-e2-curatorkit-nollm-v3` (608 ejemplos), construido a partir de Crowell Open Textbooks (CC BY-SA 4.0) y semillas de `YimengChen/PhysGym` (CC0-1.0), con dominios repartidos en MECHANICS (385), ELECTROMAGNETISM (117), MODERN_PHYSICS (48), OPTICS (29), RELATIVITY (20) y THERMODYNAMICS (9). La innovacion metodologica es el filtrado previo a la generacion: `CuratorKIT` limpia y deduplica el material fuente antes de que `aya-expanse-8b` sintetice problemas verificados con SymPy, sin juez LLM de segunda parte. El pipeline incluye normalizacion de pasos de al menos 260 caracteres, deduplicacion y paridad de prefijo `Derivation:`.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es `text-generation` y el tag `conversational` indica uso en diálogo.
-- Ajuste fino supervisado (SFT): el adaptador está entrenado para una tarea concreta, presumiblemente resolución de problemas de física adversariales, aunque no se detalla.
-- Herencia del modelo base: al ser un adaptador sobre `tiny-aya-global`, conserva las capacidades del modelo base (generación multilingüe, razonamiento básico), pero el ajuste fino puede haber alterado su comportamiento general.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles para el adaptador (el modelo base es multilingüe, pero el adaptador no documenta idiomas).
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de texto y resolucion de problemas de fisica en un unico turno, con formato de pasos logicos (maximo 10) y respuesta final prefijada con `ANSWER:`.
+- Razonamiento algebraico guiado: el prompt de uso exige ecuaciones gobernantes, sustituciones algebraicas y unidades SI.
+- Cobertura tematica limitada a mecanica, electromagnetismo, fisica moderna, optica, relatividad y termodinamica (segun composicion del dataset).
+- Entrenamiento en ingles; no se declaran capacidades multilingues.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- El proyecto incluye un Verifier complementario (adaptador separado), pero este repositorio concreto es solo el Solver.
 
 ## Casos de uso
 
-- Investigación en adaptadores PEFT: el artefacto sirve como ejemplo de cómo se estructura un adaptador LoRA para SFT sobre un modelo base pequeño, útil para reproducir pipelines de entrenamiento con TRL y PEFT.
-- Evaluación de robustez en física adversarial: si el nombre del repositorio refleja su propósito, podría emplearse para probar la capacidad de un modelo pequeño de resolver problemas de física con entradas adversariales, aunque requiere validación empírica.
-- Experimentos de curación de datos: el sufijo "curatorkit" sugiere un uso dentro de un pipeline de curación o filtrado de datos; podría integrarse como componente de evaluación en dicho pipeline.
-- Fine-tuning sobre modelos Aya: sirve como referencia para adaptar modelos de la familia Aya a dominios específicos con LoRA, comparando el tamaño del adaptador (~0,1 GB) frente a un fine-tuning completo.
-- Prototipado rápido en entornos con recursos limitados: al ser un adaptador pequeño, puede cargarse junto al modelo base en GPUs de gama media para experimentación, siempre que se conozca la licencia del modelo base.
-- Estudio de casos de model cards incompletas: útil como ejemplo de artefacto sin documentación, para discutir prácticas de publicación y reproducibilidad en la comunidad open source.
+- Investigacion sobre generacion de datos sinteticos: usar el adaptador como linea base reproducible en experimentos de filtrado previo a la generacion, comparando con la rama E1 sin CuratorKIT.
+- Auditoria de pipelines de curacion: el repositorio publica hashes SHA-256 de `AuditKIT` y configuracion exacta, lo que permite reproducir y verificar el proceso de entrenamiento.
+- Estudio de degradacion en dominios data-scarce: el resultado 0/38 en PhysGym sirve como caso documentado de fallo de generalizacion en fisica universitaria con pocos datos.
+- Prototipado de formato de respuesta: el prompt de uso con pasos logicos y prefijo `ANSWER:` puede reutilizarse como plantilla para evaluar otros modelos en tareas de fisica.
+- Docencia e investigacion academica: al ser licencia no comercial, encaja en entornos universitarios para experimentar con adaptadores LoRA de bajo coste sobre un modelo de 3.35B.
+- Evaluacion de tecnicas de deduplicacion: los umbrales de MinHash y embeddings (0.80) permiten estudiar el efecto de la separacion de splits en la calidad final del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Split limpio | Precision global | Precision en libros de texto | Sentinel % | Degenerate % | SHA-256 AuditKIT |
+|---|---|---|---|---|---|
+| validation (n=48) | 4.17% (2/48) | 20.00% (2/10) | 87.50% | 8.33% | abd875664b6c565b |
+| test (n=55) | 3.64% (2/55) | 11.76% (2/17) | 96.36% | 10.91% | 7d09ecbc4a13cb3f |
+
+El conjunto duro `YimengChen/PhysGym` (38 problemas) mantiene 0/38 aciertos en todas las ejecuciones. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base `CohereLabs/tiny-aya-global`, cuyos requisitos no se detallan en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Si cabe en consumer GPU: no disponible (el adaptador en sí ocupa ~0,1 GB, pero el modelo base debe cargarse adicionalmente).
-- Opciones de despliegue: PEFT con Transformers (según los tags), potencialmente vLLM o TGI si el modelo base lo soporta, pero no está documentado.
-- Latencia y throughput estimados: no disponible.
+- El modelo base tiene 3.35B parametros; en FP16 ocupa aproximadamente 6.7 GB de pesos, mas overhead de activaciones y cache KV.
+- VRAM estimada para inferencia: alrededor de 8-10 GB en FP16 con contexto moderado; en cuantizacion de 8 bits o 4 bits podria reducirse a 4-6 GB, aunque el autor no publica configuraciones cuantizadas.
+- GPU recomendadas: A100, H100 o L40S para despliegue con concurrencia; RTX 4090 (24 GB) o RTX 3090 (24 GB) sobran para inferencia individual; tarjetas de 8-12 GB podrian funcionar en cuantizacion.
+- Cabe en GPU de consumo: si, en RTX 4090, 3090, 4080 y potencialmente en 3060 Ti/4060 Ti con cuantizacion.
+- Opciones de despliegue: transformers + peft (formato del ejemplo oficial), vLLM con soporte de adaptadores LoRA, TGI, llama.cpp/Ollama si se convierte a GGUF (no publicado).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen adaptadores LoRA comparables con el mismo propósito declarado (resolución de física adversarial sobre `tiny-aya-global`) en la información proporcionada. Como referencia estructural, cualquier adaptador PEFT sobre modelos de la familia Aya compartiría características similares, pero no se dispone de datos de rendimiento para comparar.
+| Modelo | Parametros | Contexto | Precision en fisica | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| adversarial-physics-solver-e2-curatorkit-nollm-v3-lora | 3.35B base + LoRA | no disponible | 3.64% (test, n=55) | cc-by-nc-4.0 | Hugging Face |
+| CohereLabs/tiny-aya-global (base) | 3.35B | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| CohereForAI/aya-expanse-8b | 8B | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+
+No se dispone de resultados de benchmarks comparables de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: todos los campos técnicos, de entrenamiento y evaluación figuran como `[More Information Needed]`, lo que impide evaluar su calidad o idoneidad.
-- Licencia no disponible: no se puede determinar si el uso comercial está permitido; además, la licencia del modelo base `CohereLabs/tiny-aya-global` debe verificarse por separado.
-- Idiomas no documentados: aunque el modelo base es multilingüe, el adaptador podría haber perdido capacidades en idiomas no representados en su dataset de SFT.
-- Riesgo de alucinación: no evaluado; al ser un adaptador especializado sin benchmarks, no hay evidencia sobre su fiabilidad.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto: no documentadas; se heredan del modelo base, pero no se especifican.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación externa.
-- Nombre del repositorio ambiguo: "adversarial-physics-solver" y "nollm" no están explicados en la model card, por lo que el propósito real del adaptador es especulativo.
-- No apto para producción sin evaluación: al no haber benchmarks ni documentación, cualquier despliegue requeriría una validación exhaustiva por parte del usuario.
+- Precision muy baja en los splits publicados (3.64% en test) y 0/38 en PhysGym; no es apto para uso en produccion como solver de fisica.
+- Alto porcentaje de respuestas Sentinel (96.36% en test) y Degenerate (10.91%), lo que indica fallos sistematicos de formato o contenido.
+- Entrenado exclusivamente en ingles; no se declaran capacidades en castellano ni otros idiomas.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial del adaptador y de los pesos derivados.
+- Dataset de entrenamiento muy pequeno (608 ejemplos) y desequilibrado por dominio (mecanica domina con 385 ejemplos; termodinamica solo 9).
+- Riesgo de alucinacion elevado en problemas fuera de la distribucion de entrenamiento, como demuestra el fallo total en PhysGym.
+- El adaptador depende del modelo base `CohereLabs/tiny-aya-global`; cualquier cambio de licencia o retirada del base afecta a su uso.
+- No hay informacion publicada sobre sesgos, robustez adversarial ni evaluacion de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vital-ar/adversarial-physics-solver-e2-curatorkit-nollm-v3-lora
+- Modelo en Hugging Face: https://huggingface.co/vital-ar/adversarial-physics-solver-e2-curatorkit-nollm-v3-lora
+- Dataset de entrenamiento: https://huggingface.co/datasets/vital-ar/physics-solver-e2-curatorkit-nollm-v3
+- Repositorio GitHub del proyecto: https://github.com/vital-ar/adversarial_physics_problems_solver
+- Coleccion de modelos: https://huggingface.co/collections/vital-ar/adversarial-physics-solver-verifier-models-track-1-6af21ed6fe3d3d356ac11bc9
+- Coleccion de datasets y trazas: https://huggingface.co/collections/vital-ar/adversarial-physics-solver-verifier-datasets-and-traces-6af9bd217256661d47a74225
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
-- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact#compute
+- Dataset PhysGym: https://huggingface.co/datasets/YimengChen/PhysGym
+- Modelo sintetizador: https://huggingface.co/CohereForAI/aya-expanse-8b

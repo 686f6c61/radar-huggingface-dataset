@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Millie 2 Q3 es una cuantización de tres bits del modelo Qwen3.8-Flash-Next, adaptada por llmsforall para generación de texto en local. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con aproximadamente 177.000 millones de parámetros totales y unos 6.700 millones activos por token, lo que permite un cómputo por token relativamente contenido pese al tamaño total del modelo. El checkpoint emplea pesos de expertos enrutados a tres bits y embeddings n-gram binarios, con un GGUF de 56,34 GB en disco.
+Millie 2 Q3 es una adaptación del modelo Qwen3.8-Flash-Next, desarrollada por llmsforall, orientada a la generación de texto en local. Se trata de un transformer de tipo mezcla de expertos (MoE) con aproximadamente 177 000 millones de parámetros totales, de los cuales unos 6700 millones se activan por token. El checkpoint está cuantizado a tres bits en los pesos de los expertos enrutados e incorpora embeddings de n-gramas binarios, lo que reduce el peso del GGUF hasta 56,34 GB en disco.
 
-La relevancia de esta ficha reside en su enfoque de despliegue: el Millie Runtime implementa técnicas de streaming de expertos y de streaming de atención para ejecutar el modelo cuando los pesos y la caché de atención exceden la memoria disponible. Esto abre la puerta a inferencia de un MoE de gran tamaño en hardware con memoria limitada, incluyendo plataformas de escritorio y móviles. La ventana de contexto nativa es de 262.144 tokens, extensible hasta un millón mediante YaRN.
+El modelo resuelve el problema de ejecutar un MoE de gran tamaño en hardware con memoria limitada. Para ello, el runtime propietario (Millie Runtime) emplea streaming de expertos y streaming de atención, técnicas descritas en el artículo asociado, que permiten ejecutar el modelo cuando los pesos y la caché de atención exceden la memoria disponible. Está pensado para despliegue en macOS, Linux, iPhone y Android.
 
-El modelo se distribuye bajo la licencia Qwen Community License 1.0 y se apoya en la model card en un paper (arXiv:2611.41874) que describe los métodos de streaming. La información pública disponible sobre benchmarks, idiomas y detalles de entrenamiento es limitada, por lo que varios campos de esta ficha se marcan como no disponibles.
+La ventana de contexto nativa es de 262 144 tokens, ampliable hasta un millón mediante YaRN. La relevancia actual radica en la combinación de un contexto muy largo, un tamaño efectivo de cómputo moderado (6,7 B activos) y un formato GGUF optimizado para inferencia en dispositivo, con más de 6800 descargas desde su publicación en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) |
-| Parametros totales | ~177 mil millones |
-| Parametros activos | ~6.700 millones por token |
-| Longitud de contexto | 262.144 tokens nativo; hasta 1.000.000 con YaRN |
-| Tipos de cuantizacion | GGUF a 3 bits en pesos de expertos enrutados; embeddings n-gram binarios |
+| Arquitectura | Transformer MoE (mezcla de expertos) |
+| Parametros totales | ~177 000 millones |
+| Parametros activos | ~6700 millones por token |
+| Longitud de contexto | 262 144 tokens nativos; hasta 1 000 000 con YaRN |
+| Tipos de cuantizacion | Q3 (tres bits en expertos enrutados); embeddings de n-gramas binarios |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (license: other) |
+| Licencia | Qwen Community License 1.0 |
 | Formato de pesos | GGUF (56,34 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture of Experts con aproximadamente 177.000 millones de parámetros totales y unos 6.700 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño. Esta versión concreta es una cuantización de tres bits de Qwen3.8-Flash-Next, con pesos de expertos enrutados a tres bits y embeddings n-gram binarios. El repositorio incluye una cabeza de predicción multi-token (MTP) que debe descargarse junto con el resto del directorio del modelo.
+La arquitectura es un transformer con capas de mezcla de expertos. El modelo base, Qwen3.8-Flash-Next, se ha adaptado mediante fine-tuning (relación `finetune` respecto al base). El checkpoint incorpora una cabeza de predicción multi-token (MTP), que debe descargarse junto con el resto del directorio del modelo para su correcto funcionamiento. Los pesos de los expertos enrutados están cuantizados a tres bits y los embeddings de n-gramas son binarios, lo que explica la reducción de tamaño frente a un modelo de 177 B en precisión completa.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en la información proporcionada. La innovación técnica destacable es el soporte del Millie Runtime para streaming de expertos y streaming de atención, que permite ejecutar el modelo cuando los pesos y la caché de atención superan la memoria disponible. El paper asociado (arXiv:2611.41874) describe ambos métodos.
+La innovación técnica principal no está en el entrenamiento sino en la inferencia: el Millie Runtime implementa streaming de expertos y streaming de atención, que permiten cargar dinámicamente los expertos y la caché de atención según se necesitan, en lugar de mantener todo en memoria. El artículo asociado (arXiv:2611.41874) describe ambos métodos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno.
-- Razonamiento y respuesta a instrucciones (pipeline text-generation, tag conversational).
-- Capacidades de código y matemáticas: no confirmadas explícitamente en la información disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas no están listados.
-- Capacidad especial: predicción multi-token (MTP) mediante cabeza dedicada incluida en el repositorio.
-- Capacidad especial: ventana de contexto larga (262.144 tokens, extensible a 1M con YaRN).
+- Generación de texto conversacional y de propósito general.
+- Razonamiento multi-paso gracias a la ventana de contexto extendida.
+- Procesamiento de contextos muy largos (hasta 262 144 tokens nativos, un millón con YaRN), adecuado para documentos extensos.
+- Predicción multi-token (MTP) para acelerar la decodificación.
+- Ejecución en dispositivo con memoria limitada mediante streaming de expertos y de atención.
+- Soporte de despliegue en macOS, Linux, iOS y Android a través de Millie Runtime.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible en la información proporcionada.
+- Idiomas soportados: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos con memoria limitada: gracias al streaming de expertos del Millie Runtime, se puede ejecutar un MoE de 177.000 millones de parámetros totales en máquinas donde los pesos no caben íntegramente en memoria, paginando expertos bajo demanda.
-- Procesamiento de documentos largos: con 262.144 tokens de contexto nativo (y hasta 1M con YaRN), el modelo puede analizar contratos, informes o bases de código extensas en una sola pasada sin truncar el contenido.
-- Asistentes conversacionales en escritorio: el tag conversational y el pipeline text-generation permiten desplegar un chatbot multi-turno en macOS y Linux mediante el runtime oficial.
-- Aplicaciones móviles on-device: el runtime ofrece soporte para iPhone y Android, lo que habilita asistentes de texto que se ejecutan en el dispositivo sin depender de la nube.
-- Generación de texto asistida en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen del dispositivo, lo que resulta adecuado para borradores y resúmenes sobre información sensible.
-- Investigación sobre cuantización y streaming: el checkpoint y el runtime sirven como banco de pruebas para estudiar el equilibrio entre precisión, memoria y latencia en MoE cuantizados a tres bits.
-- Prototipado de aplicaciones de contexto largo: útil para experimentar con recuperación y razonamiento sobre ventanas de cientos de miles de tokens antes de escalar a infraestructura mayor.
+- Asistente conversacional en local: el modelo puede mantener diálogos multi-turno en dispositivos de sobremesa o móviles, ya que el runtime permite ejecutarlo con memoria limitada mediante streaming de expertos.
+- Análisis de documentos largos: con 262 144 tokens de contexto nativo, puede procesar informes, contratos o bases de código extensas en una sola pasada sin truncar.
+- Resumen y extracción de información en dispositivos de borde: el formato GGUF de 56,34 GB y el soporte para iPhone y Android permiten integrar el modelo en aplicaciones móviles que requieran privacidad de datos sin enviar contenido a la nube.
+- Generación de texto en estaciones de trabajo sin GPU de datacenter: el streaming de atención y de expertos posibilita la inferencia en equipos con memoria inferior al tamaño total del modelo.
+- Prototipado de agentes con contexto largo: la ventana ampliable a un millón de tokens con YaRN facilita tareas de razonamiento multi-paso sobre historiales extensos.
+- Investigación sobre inferencia eficiente de MoE: el modelo y su runtime sirven como banco de pruebas para estudiar técnicas de streaming de pesos y cuantización agresiva en modelos de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente enlaza a un ranking de IFBench en Papers with Code, sin cifras concretas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente referencia una insignia de clasificación en IFBench alojada en Papers with Code, pero no se incluyen cifras concretas de MMLU, HumanEval, GSM8K ni de otras evaluaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF ocupa 56,34 GB en disco; con streaming de expertos y de atención el modelo puede ejecutarse aunque los pesos y la caché superen la memoria disponible, por lo que el requisito de VRAM depende del grado de paginación.
-- GPU recomendadas: no disponible en la información proporcionada.
-- ¿Cabe en GPU de consumo? No se especifica; el enfoque de streaming está pensado precisamente para escenarios con memoria insuficiente, incluyendo equipos de escritorio y móviles.
-- Opciones de despliegue: Millie Runtime (macOS, Linux, iPhone, Android). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el GGUF ocupa 56,34 GB en disco; con streaming de expertos y de atención, el runtime puede ejecutarlo cuando los pesos y la caché exceden la memoria disponible, por lo que el requisito de VRAM no es fijo.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del modelo, cabría esperar GPUs de datacenter (A100, H100) para carga completa, pero no se confirma.
+- ¿Cabe en GPU de consumo? No disponible de forma explícita; el diseño con streaming sugiere que puede ejecutarse en hardware con memoria inferior al tamaño total, pero no se especifican modelos concretos.
+- Opciones de despliegue: Millie Runtime (macOS, Linux, iPhone, Android). No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Millie 2 Q3 | ~177B | ~6,7B | 262.144 (1M con YaRN) | Qwen Community License 1.0 | GGUF 3 bits |
+| Millie 2 Q3 | ~177 B | ~6,7 B | 262 144 (1 M con YaRN) | Qwen Community License 1.0 | GGUF Q3 |
 | Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | Qwen Community License 1.0 | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Otras alternativas MoE de gran escala | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes sobre modelos comparables en la información proporcionada para establecer una comparativa cuantitativa fiable.
+No se dispone de información suficiente sobre modelos comparables de la misma categoría para establecer una comparativa con datos verificables de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La cuantización a tres bits de los pesos de expertos puede degradar la calidad respecto al modelo base; no se han publicado métricas de esa pérdida en la información disponible.
-- Riesgo de alucinación inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
-- Idiomas soportados no declarados: no se puede garantizar un rendimiento adecuado fuera de los idiomas del modelo base.
-- La licencia Qwen Community License 1.0 es de tipo "other" e impone condiciones específicas; es necesario revisar el archivo LICENSE antes de un uso comercial.
-- El despliegue requiere el Millie Runtime para aprovechar el streaming de expertos y atención; no se documentan rutas alternativas de inferencia.
-- Es necesario descargar el directorio completo, incluida la cabeza MTP, para un funcionamiento correcto.
-- El rendimiento y la latencia con streaming dependen del almacenamiento y del ancho de banda de memoria del dispositivo, y no se han publicado cifras.
-- Sesgos conocidos: no disponible en la información proporcionada.
+- La cuantización a tres bits de los expertos enrutados y los embeddings binarios pueden degradar la calidad frente al modelo base en precisión completa; no se han publicado evaluaciones que cuantifiquen esa pérdida.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan medidas específicas de mitigación.
+- Idiomas soportados no especificados, lo que dificulta evaluar su idoneidad para producción multilingüe.
+- La licencia Qwen Community License 1.0 impone condiciones específicas para uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en producción.
+- El modelo requiere el runtime propietario Millie Runtime y la descarga del directorio completo, incluida la cabeza MTP; no se confirma compatibilidad con herramientas estándar de inferencia.
+- El rendimiento real depende en gran medida del streaming de expertos y de atención, por lo que la latencia puede variar notablemente según el hardware y la memoria disponible.
+- No se han publicado resultados de benchmarks que permitan validar el rendimiento en tareas concretas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/llmsforall/Millie-2-Q3
-- Paper (arXiv:2611.41874): https://arxiv.org/abs/2611.41874
-- Millie Runtime (GitHub): https://github.com/llmsforall/millie-runtime
+- Artículo (paper): https://arxiv.org/abs/2611.41874
+- Página del proyecto: https://www.llmsforall.com/blog/millie-2/
+- Repositorio del runtime: https://github.com/llmsforall/millie-runtime
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Ranking IFBench en Papers with Code: https://paperswithcode.co/api/v1/papers/2611.41874/leaderboard-badge-link?eval=52059
+- Licencia: https://huggingface.co/llmsforall/Millie-2-Q3/blob/main/LICENSE
+- Insignia IFBench en Papers with Code: https://paperswithcode.co/api/v1/papers/2611.41874/leaderboard-badge.svg?eval=52059&live=1

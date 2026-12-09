@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 604934176,
   "parameters_human": "604.9M",
@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Soeur Outlet : prêt-à-porter femme | The Village près de Lyon",
-      "url": "https://thevillageoutlet.com/taxons/marchand/soeur",
-      "snippet": "Robes et prêt-à-porter femme Soeur à prix outlet, jusqu'à -70 %. Soeur déstocké toute l'année à The Village Outlet près de Lyon."
-    },
-    {
-      "title": "The Village Outlet | +100 marques jusqu’à -70 %",
-      "url": "https://thevillageoutlet.com/?_locale=fr_FR",
-      "snippet": "Découvrez plus de 100 grandes marques à prix outlet jusqu’à -70 %. Mode, luxe, sport et maison près de Lyon. Découvrez les offres …"
-    },
-    {
-      "title": "Boutique Vêtement Femme Paris 7ème Arrondissement Outlet - Soeur",
-      "url": "https://www.soeur.fr/pages/boutique-soeur-archives-outlet-paris",
-      "snippet": "Découvrez la boutique Soeur - Archives Outlet Paris, marque parisienne de vêtements et accessoires pour femmes."
-    },
-    {
-      "title": "Women's Clothing Boutique Paris 7th Arrondissement Outlet - Soeur",
-      "url": "https://www.soeur.fr/en/pages/boutique-soeur-archives-outlet-paris",
-      "snippet": "Discover the Soeur - Archives Outlet Paris boutique, a Parisian brand of women's clothing and accessories."
-    },
-    {
-      "title": "Our addresses - Soeur UK",
-      "url": "https://www.soeur.uk/pages/nos-adresses",
-      "snippet": "Boutique Soeur - Archives - Outlet The Village Outlet - Parc du Couvent Villefontaine, 38090 France"
-    }
-  ]
+  "sources": []
 }

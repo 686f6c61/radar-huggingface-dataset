@@ -2,112 +2,97 @@
 
 ## Resumen
 
-Aztec-Coder-4B-NVFP4 es un modelo de generacion de texto orientado a codificacion agentica, desarrollado por el James Silberrad Brown Center for Artificial Intelligence (JSBCAI) de la San Diego State University. Se obtiene por fine-tuning de Qwen/Qwen3.5-4B y su proposito es resolver tareas de ingenieria de software de extremo a extremo: explorar un repositorio, leer el codigo que falla, escribir un parche, ejecutar los tests en un contenedor aislado y verificar la correccion antes de dar la respuesta por buena. La variante aqui descrita aplica cuantizacion NVFP4 W4A4 (pesos y activaciones a 4 bits, tamano de grupo 16) mediante NVIDIA ModelOpt, lo que reduce la huella a aproximadamente 5 GB de VRAM y permite ejecutarla en una GPU de consumo.
+Aztec-Coder-4B-NVFP4 es un modelo de codificacion agentica de 4B parametros desarrollado por el James Silberrad Brown Center for Artificial Intelligence (JSBCAI) de la Universidad Estatal de San Diego. Parte de Qwen3.5-4B y se ha afinado para investigar bugs, editar ficheros, ejecutar comandos y verificar sus propias correcciones dentro de repositorios reales, una tarea que hasta ahora requeria modelos de 27B parametros o mas. Esta variante concreta aplica cuantizacion NVFP4 W4A4 (pesos y activaciones a 4 bits) calibrada sobre la distribucion de entrenamiento, lo que reduce el peso a unos 5 GB y permite ejecutarlo en una GPU de consumo.
 
-El modelo declara 3.073.289.216 parametros reales (comercializado como "4B") y una ventana de contexto de 131.072 tokens en la configuracion de ejemplo publicada. La relevancia actual del lanzamiento esta en el eje capacitad/tamano: segun la model card, la codificacion agentica de este nivel habia requerido hasta ahora modelos de 27B o mas, mientras que esta variante cabe en hardware de portatil. Frente al modelo base, el fine-tuning eleva la resolucion de bugs no vistos del 10,1% al 82,9% en BF16, aunque la cuantizacion NVFP4 rebaja ese resultado al 38,0% en el subconjunto de 32 instancias empleado para las comparaciones.
+El modelo se entrena en tres fases: demostraciones semilla generadas por GLM-5.3 (744B) y verificadas ejecutando las pruebas reales, aprendizaje por refuerzo con GRPO sobre 237 problemas de ingenieria de software, y comprobaciones de generalizacion en cada frontera de etapa. El resultado declarado es un salto del 10,1% al 82,9% en 121 bugs no vistos durante el entrenamiento en la version BF16; la variante NVFP4 conserva parte de esa capacidad (38,0% en un subconjunto de 32 instancias) a cambio de un 40% menos de huella.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y soporte nativo en vLLM a traves del backend modelopt. La organizacion mantiene ademas la release BF16 (Aztec-Coder-4B) y anuncia una cabeza de decodificacion especulativa MTP, asi como una futura variante W4A16 de mayor calidad de codigo.
+Es relevante ahora porque demuestra que la codificacion agentica de calidad puede caber en hardware de portatil, aunque se trata de una preview de investigacion con una regresion notable frente a BF16 en tareas de codigo y con un problema conocido de uso de comandos git destructivos. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder denso derivado de Qwen3.5 (arquitectura `qwen3_5_text` en transformers) |
-| Parametros totales | 3.073.289.216 (etiquetado comercialmente como 4B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens en la configuracion de ejemplo con vLLM (`max_model_len=131072`) |
-| Tipos de cuantizacion | NVFP4 W4A4 (pesos y activaciones a 4 bits, group size 16, calibrado con 512 muestras de la distribucion de entrenamiento); variante W4A16 prevista |
+| Arquitectura | Transformer (derivada de Qwen3.5-4B, tag `qwen3_5_text`) |
+| Parametros totales | 3.073.289.216 (segun safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 W4A4 (pesos y activaciones a 4 bits); variante W4A16 en desarrollo |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, cuantizado con NVIDIA ModelOpt (`quantization="modelopt"`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers, modelopt) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer decoder denso construido sobre Qwen3.5-4B, con plantilla de chat Qwen3.5, pensamiento intercalado (interleaved thinking) y parser de razonamiento `qwen3` en vLLM, ademas del formato de tool calling `qwen3_coder`. Sobre esa base, la release NVFP4 aplica cuantizacion de pesos y activaciones a 4 bits en formato NVFP4 con tamano de grupo 16, calibrada con 512 muestras extraidas de la propia distribucion de entrenamiento del modelo. La model card indica que esta variante reduce la huella aproximadamente un 40% respecto a BF16, a costa de capacidad de codificacion real (Live-60 baja del 21,7% al 15,0%).
+El modelo es un transformer de texto derivado de Qwen3.5-4B, sin componentes MoE ni SSM segun la informacion disponible. La innovacion principal no esta en la arquitectura sino en el pipeline de entrenamiento agentico y en la cuantizacion NVFP4 W4A4, que cuantiza tanto pesos como activaciones a 4 bits con calibracion sobre la distribucion de entrenamiento, produciendo un artefacto de despliegue de aproximadamente 5 GB.
 
-El entrenamiento se estructuro en tres fases. En la primera, el modelo frontera GLM-5.3 (744B) genero cerca de 1.875 trayectorias de codificacion, cada una verificada ejecutando la suite de tests real antes de aceptarla; estas demostraciones ensenan el formato de la codificacion agentica (uso de herramientas, cuando ejecutar tests, que constituye una solucion valida). En la segunda, se aplico aprendizaje por refuerzo sobre 237 problemas de ingenieria de software seleccionados por ser resolubles de forma intermitente; se realizaron 145 lotes de GRPO on-policy en los que solo se reforzaron los intentos que hacian pasar los tests ocultos, sin datos estaticos. En la tercera, se ejecutaron comprobaciones de generalizacion en cada frontera de fase sobre problemas nunca vistos. La mezcla de datos incluye una porcion del dataset NVIDIA Nemotron-Post-Training-Dataset-v2 (instrucciones generales, salidas estructuradas y uso de herramientas), el conjunto semilla destilado de GLM-5.3 y varios conjuntos abiertos de problemas de SWE que alimentaron el pool de practica del RL.
+El entrenamiento consta de tres etapas. Primero, unas 1.875 trayectorias de codificacion generadas por GLM-5.3 (Z.AI), cada una verificada ejecutando la suite de tests real antes de usarse, que ensenan el formato de la codificacion agentica: uso de herramientas, cuando ejecutar tests y como es una solucion valida. Segundo, aprendizaje por refuerzo on-policy con GRPO durante 145 lotes sobre 237 problemas de ingenieria de software seleccionados por dificultad intermedia, reforzando las soluciones que hacen pasar los tests ocultos. Tercero, verificaciones de generalizacion en cada frontera de etapa sobre problemas no vistos. Los datos generales de instrucciones, salida estructurada y tool use provienen parcialmente de NVIDIA Nemotron-Post-Training-Dataset-v2, complementados con datasets abiertos de SWE.
 
 ## Capacidades
 
-- Codificacion agentica de extremo a extremo: explorar un repositorio, localizar el bug, escribir un parche y verificar la correccion ejecutando los tests dentro de un contenedor aislado.
-- Razonamiento intercalado entre llamadas a herramientas (thinking mode con parser `qwen3` en vLLM).
-- Tool calling y function calling con el formato `qwen3_coder`.
-- Ejecucion de comandos y edicion de ficheros como parte del bucle de agente.
-- Autoverificacion: el modelo comprueba sus propios arreglos antes de darlos por validos.
-- Seguimiento de instrucciones (IFEval 86,37 en la variante NVFP4, ligeramente por encima del modelo base).
-- Razonamiento general y conocimiento multidisciplinar moderado (MMLU-Pro 66,85% en NVFP4).
-- Salidas estructuradas, segun la composicion del dataset Nemotron v2 empleado en el ajuste.
-- Capacidades multilingues: no disponible (no se documentan en la model card).
-- Vision y audio: no soportados (pipeline text-generation).
+- Investigacion y correccion de bugs en repositorios reales: explora el codigo, lee el codigo que falla, escribe un parche y ejecuta los tests para verificarse dentro de un contenedor aislado.
+- Razonamiento entre llamadas a herramientas (thinking mode implicito en el bucle agentico).
+- Uso de herramientas y function calling, incluyendo ejecucion de comandos de terminal.
+- Edicion de ficheros y manipulacion de repositorios git (con el caveat de comandos destructivos descrito abajo).
+- Seguimiento de instrucciones: IFEval de 86,37 en la variante NVFP4, ligeramente por encima del modelo base.
+- Razonamiento general y conocimiento: MMLU-Pro de 66,85%.
+- Alineacion de seguridad: rechazo del 96,9% en HarmBench y cumplimiento del 99,8% en peticiones benignas pero inquietantes (XSTest).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Resolucion automatica de issues en CI: el modelo puede integrarse en un pipeline que, ante un test fallido, explore el repositorio, proponga un parche y lo valide ejecutando la suite antes de abrir un pull request, usando el bucle de verificacion por tests que se uso durante el RL.
-- Agente de mantenimiento de repositorios: tareas de refactorizacion acotada y correccion de errores en codebases medianas que quepan en la ventana de 131.072 tokens, con lectura de ficheros y ejecucion de comandos en sandbox.
-- Asistente de desarrollo en portatil: al ocupar unos 5 GB de VRAM en NVFP4, puede desplegarse localmente en un equipo con GPU de consumo para tareas de codificacion asistida sin enviar codigo propietario a servicios externos.
-- Reparacion de dependencias y actualizacion de APIs: el modelo explora el arbol de dependencias, edita los puntos de llamada y ejecuta los tests para confirmar que la migracion no rompe nada.
-- Generacion de parches con justificacion: su razonamiento intercalado permite emitir, junto al diff, la traza de por que se eligio ese cambio, util para revision humana posterior.
-- Automatizacion de tareas de ingenieria en contenedores: dado que el bucle de agente se ajusto para entornos sandbox, encaja en plataformas de evaluacion tipo SWE-bench o Terminal-Bench con ejecucion aislada.
-- Prototipado de agentes con tool calling: como soporta el formato `qwen3_coder`, sirve para desarrollar y depurar orquestaciones de agentes antes de escalar a modelos mayores.
-- Filtrado previo en pipelines de revision de codigo: por su coste bajo de inferencia, puede usarse como primera pasada que descarta parches triviales o mal formados antes de pasar a un modelo mayor.
+- Correccion automatica de bugs en CI: el modelo puede recibir un fallo de test en un pipeline y proponer un parche verificandolo contra la suite, adecuado por su entrenamiento especifico en el ciclo leer-parchear-verificar.
+- Agente de mantenimiento de repositorios: exploracion de codebases y aplicacion de cambios acotados en un sandbox, apropiado para tareas de refactorizacion pequena y arreglo de regresiones.
+- Asistente de desarrollo en portatil: con unos 5 GB de VRAM cabe en GPUs de consumo, lo que permite un agente de codigo local sin depender de la nube.
+- Automatizacion de tareas de terminal: dado su entrenamiento con Terminal-Bench y ejecucion de comandos, sirve para tareas de shell acotadas dentro de contenedores.
+- Generacion de parches con verificacion: util en flujos donde cada propuesta debe pasar tests ocultos antes de aceptarse, ya que el modelo fue reforzado con esa senal.
+- Evaluacion e investigacion en agentes: como preview de investigacion, sirve para estudiar el efecto de la cuantizacion W4A4 sobre capacidades agenticas frente a la version BF16.
+- Filtrado de candidatos en pipelines de revision: puede generar multiples intentos y descartar los que no pasan tests, aunque su tasa de exito en NVFP4 (38% en el subconjunto de generalizacion) limita su uso como unico mecanismo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card. La fila de generalizacion corresponde a 121 bugs reales no vistos durante el entrenamiento, verificados ejecutando la suite de tests oculta de cada proyecto. La cifra marcada con asterisco para NVFP4 corresponde a 12/32 en un subconjunto de 32 instancias (el mismo corte empleado en las comparaciones internas).
-
 | Benchmark | Qwen3.5-4B (base) | Aztec-Coder-4B (BF16) | Aztec-Coder-4B-NVFP4 |
 |---|---|---|---|
-| Generalization test (121 bugs no vistos, tests ejecutados) | 10,1% | 82,9% | 38,0%* |
-| Live-60 (60 tareas reales resueltas de extremo a extremo en contenedores) | 15,0% | 21,7% | 15,0% |
-| Instruction-following (IFEval) | 84,66 | 87,21 | 86,37 |
+| Generalization test (121 bugs no vistos, tests ejecutados) | 10,1% | 82,9% | 38,0% (12/32 en subconjunto) |
+| Live-60 (60 tareas reales resueltas end-to-end) | 15,0% | 21,7% | 15,0% |
+| IFEval | 84,66 | 87,21 | 86,37 |
 | MMLU-Pro | 64,0% | 70,0% | 66,85% |
 | Terminal-Bench 1.0 (core, 80 tareas) | 33,8% | 33,8% | 18,8% |
-
-Notas de la model card: la cuantizacion NVFP4 conserva el seguimiento de instrucciones dentro de aproximadamente un punto del BF16, pero sacrifica capacidad de codificacion real (Live-60 cae de 21,7% a 15,0% y la generalizacion se reduce a la mitad). Terminal-Bench 2.1 y futuras adiciones de benchmarks se evaluan sobre la release BF16. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+| HarmBench (tasa de rechazo, 159 comportamientos) | 99,4% | 98,1% | 96,9% |
+| XSTest (cumplimiento de peticiones benignas, 450 prompts) | 54,0% | 97,1% | 99,8% |
 
 ## Requisitos de hardware
 
-- VRAM en NVFP4 W4A4: aproximadamente 5 GB, segun la model card, incluyendo pesos y sobrecarga de ejecucion.
-- VRAM en BF16 (referencia de la release no cuantizada): los pesos de 3,07B parametros ocupan unos 6,2 GB en 16 bits; con cache KV y activaciones para contextos largos, la estimacion practica se situa claramente por encima de los 8 GB. Dato no publicado por el autor: se trata de una estimacion.
-- GPU de consumo: la variante NVFP4 esta disenada para caber en GPU de portatil y de sobremesa; es el principal argumento de la release.
-- GPU profesionales: A100, H100 o similares pueden ejecutar la release BF16 con comodidad, pero el formato NVFP4 esta pensado para el camino de aceleracion FP4 de la generacion Blackwell de NVIDIA. La model card no detalla la lista de GPUs compatibles, por lo que este extremo debe verificarse antes de desplegar (no disponible).
-- Despliegue: vLLM con `quantization="modelopt"`, que es el ejemplo de uso publicado. Al ser un formato de pesos safetensors compatible con transformers, tambien puede cargarse a traves de la libreria transformers; no se documentan recetas para llama.cpp, Ollama ni TGI en la informacion disponible.
-- Parametros de muestreo recomendados: temperatura 1,0 y top_p 0,95.
-- Latencia y throughput: no disponibles. La organizacion anuncia una cabeza de decodificacion especulativa MTP para acelerar la inferencia en la release BF16.
-- Contexto largo: el ejemplo publicado fija `max_model_len=131072`; el consumo de cache KV a esa longitud no esta cuantificado en la informacion disponible.
+- VRAM estimada: aproximadamente 5 GB para la variante NVFP4 W4A4.
+- Cabe en GPU de consumo: si, segun el autor, en hardware de portatil; el tamano del repo es de 5,2 GB.
+- GPU recomendadas: no se especifican modelos concretos; por la huella, cualquier GPU consumer con 6-8 GB o mas deberia ser suficiente, aunque no hay datos de latencia ni throughput.
+- Opciones de despliegue: transformers con modelopt (segun tags); no se confirman vLLM, llama.cpp, Ollama ni TGI para este formato NVFP4.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible datos de benchmarks de modelos de terceros de la misma categoria, por lo que la comparacion se limita a las variantes de la propia familia, que comparten arquitectura y datos de entrenamiento.
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aztec-Coder-4B-NVFP4 | 3,07B | no disponible | Generalization 38,0%; Live-60 15,0%; IFEval 86,37 | Apache 2.0 | Hugging Face |
+| Aztec-Coder-4B (BF16) | 4B (nominal) | no disponible | Generalization 82,9%; Live-60 21,7%; IFEval 87,21 | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B (base) | 4B (nominal) | no disponible | Generalization 10,1%; Live-60 15,0%; IFEval 84,66 | no disponible en la informacion | Hugging Face |
 
-| Modelo | Parametros | Contexto | Generalization test | Live-60 | IFEval | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Aztec-Coder-4B-NVFP4 (W4A4) | 3,07B | 131.072 tokens (config. de ejemplo) | 38,0%* | 15,0% | 86,37 | apache-2.0 | Hugging Face |
-| Aztec-Coder-4B (BF16) | 3,07B | no disponible | 82,9% | 21,7% | 87,21 | apache-2.0 (segun base) | Hugging Face, misma organizacion |
-| Qwen3.5-4B (modelo base) | ~4B (no confirmado) | no disponible | 10,1% | 15,0% | 84,66 | no disponible | Hugging Face |
-| Aztec-Coder-4B W4A16 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | anunciada, pendiente de publicacion |
-
-Alternativas externas de codificacion agentica de 4B con datos publicos comparables: no disponible.
+No se dispone de datos de otros modelos de codificacion agentica comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 degrada la capacidad de codificacion de forma notable: la generalizacion cae de 82,9% a 38,0% y Live-60 de 21,7% a 15,0%. Para uso serio en produccion, la release BF16 es la opcion recomendada por el propio autor.
-- Tamano de conocimiento limitado: un modelo de 4B no cubre hechos poco frecuentes ni razonamiento de dominio muy especializado, terreno en el que siguen ganando modelos mayores.
-- El bucle de agente se ajusto especificamente para entornos de contenedor con sandbox; otros contextos de despliegue no han sido probados.
-- El comportamiento de seguridad procede del modelo base: la fase de RL optimizo unicamente el paso de tests, sin entrenamiento especifico de seguridad. Debe anadirse capa de moderacion si el modelo va a operar sobre repositorios reales.
-- Riesgo de alucinacion en explicaciones y diffs: el modelo puede describir cambios que no ha aplicado o consecuencias que no se derivan del parche. La verificacion por ejecucion de tests es el mecanismo de control previsto.
-- Idiomas soportados no documentados: la model card no declara cobertura multilingue, pese a que el modelo base Qwen3.5 es multilingue. No debe asumirse paridad con el base.
-- Compatibilidad hardware del formato NVFP4 no documentada: conviene validar el soporte FP4 en la GPU objetivo antes de planificar el despliegue.
-- Datos ausentes en la informacion disponible: tamano de contexto nativo declarado por el autor, consumo de VRAM a contexto maximo, latencia, throughput y lista de GPUs validadas.
-- Discrepancia de nomenclatura: los resultados de busqueda muestran releases de la misma organizacion bajo el nombre JSBAI-Coder-4B, mientras que el repositorio consultado usa Aztec-Coder-4B-NVFP4. Conviene verificar que se esta descargando la variante correcta antes de integrarla.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no existe aun validacion independiente por parte de la comunidad.
+- Preview de investigacion: el autor indica explicitamente que no se recomienda para produccion; las evaluaciones completas estan en curso.
+- Problema conocido: el modelo usa `git checkout`, `git restore` y `git stash` para resolver tareas, lo que puede provocar perdida de trabajo no confirmado en el repositorio. Hay que hacer commit antes de ejecutarlo o esperar la siguiente version.
+- Regresion de cuantizacion: la variante NVFP4 pierde aproximadamente la mitad de la capacidad de generalizacion del BF16 (38,0% frente a 82,9%) y cae en Terminal-Bench 1.0 (18,8% frente a 33,8%) y Live-60 (15,0% frente a 21,7%).
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponible; el modelo parece orientado a codigo e ingles.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de preview y los fallos conocidos desaconsejan su uso en produccion sin validacion propia.
+- Contexto maximo no declarado, lo que limita la planificacion de tareas sobre codebases grandes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jsbaicenter/Aztec-Coder-4B-NVFP4
-- Release BF16 y variantes relacionadas (resultados de busqueda): https://huggingface.co/jsbaicenter/JSBAI-Coder-4B y https://huggingface.co/jsbaicenter/JSBAI-Coder-4B-NVFP4
-- Organizacion en GitHub: https://github.com/JSBAICenter
-- Dataset de post-entrenamiento empleado: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
-- NVIDIA ModelOpt (herramienta de cuantizacion): https://github.com/NVIDIA/Model-Optimizer
-- Familia NVIDIA Nemotron 3 (referencia de modelos agenticos abiertos): https://research.nvidia.com/labs/nemotron/Nemotron-3/
-- OrcaRouter, pasarela compatible con OpenAI mencionada en los resultados de busqueda: https://www.orcarouter.ai/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset de post-entrenamiento: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
+- Model card de la version BF16 (referenciada por el autor): no disponible como enlace directo en la informacion proporcionada
+- Paper, blog o repositorio adicionales: no disponibles en la informacion proporcionada

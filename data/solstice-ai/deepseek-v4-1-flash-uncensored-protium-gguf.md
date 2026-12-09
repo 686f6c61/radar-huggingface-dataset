@@ -2,86 +2,93 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-UNCENSORED-Protium-GGUF es una distribucion cuantizada en formato GGUF del modelo DeepSeek-V4.1-Flash, un transformer decoder de tipo Mixture-of-Experts (MoE) desarrollado originalmente por DeepSeek AI. La version publicada por Solstice-AI incorpora una abliteracion permanente a nivel de pesos realizada por DealignAI, que elimina los vectores de direccion de rechazo en los bloques del transformer, y anade la arquitectura cognitiva Protium-1.0 integrada en la plantilla de chat.
+DeepSeek-V4.1-Flash-UNCENSORED-Protium-GGUF es una distribucion cuantizada en formato GGUF del modelo DeepSeek-V4.1-Flash, un transformer causal de tipo Mixture of Experts (MoE) desarrollado originalmente por DeepSeek AI. Solstice-AI publica esta version con tres modificaciones principales: una abliteracion a nivel de pesos que elimina los vectores de rechazo del modelo base, la integracion de vision multimodal mediante un proyector DeepSeek-ViT, y una capa de plantilla de chat llamada Protium-1.0 que implementa modos de razonamiento dinamico y convergencia multiagente.
 
-El modelo cuenta con 748.494.684.784 parametros totales (552B segun la model card, discrepancia atribuible a la contabilidad de expertos enrutados), 384 expertos enrutados mas un experto compartido, y una ventana de contexto de 1.048.576 tokens mediante YaRN con factor RoPE 16. Incluye soporte multimodal de vision a traves del proyector `mmproj-BF16` basado en DeepSeek-ViT.
+El modelo conserva la arquitectura de frontera del original: 552.000 millones de parametros totales distribuidos en 384 expertos enrutados (top-6 activos) mas un experto compartido, con conexiones hiper-residuales de 4 canales, atencion dispersa CSA2 y tablas de memoria n-grama Engram. La ventana de contexto alcanza 1.048.576 tokens mediante factor YaRN 16, lo que permite procesar codebases completos o archivos documentales extensos en una sola pasada.
 
-Es relevante ahora porque ofrece capacidad de razonamiento frontier con contexto de un millon de tokens en un formato ejecutable con llama.cpp, Ollama, vLLM y SGLang, sin restricciones de rechazo conversacional, lo que lo orienta a investigacion de seguridad, analisis adversarial y escritura creativa sin filtros. El repo pesa 935 GB y los pesos se distribuyen en shards GGUF de Q4_K_M y Q8_0.
+La relevancia de esta ficha radica en que combina un modelo de escala frontier con un empaquetado practico para llama.cpp, Ollama, vLLM y SGLang, e incluye capacidades de vision y modos de razonamiento configurables desde la plantilla Jinja. No obstante, el tamano de los shards (entre 396 GB y 473 GB) lo situa fuera del alcance de hardware de consumo, y la naturaleza "uncensored" implica riesgos de seguridad que deben evaluarse antes de cualquier despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder MoE (DeepSeek-V4.1-Flash), 384 expertos enrutados + 1 experto compartido, atencion dispersa CSA2, Hyper-Connections de 4 canales, tablas de memoria n-gram Engram |
-| Parametros totales | 748.494.684.784 (según safetensors); 552B según model card |
-| Parametros activos | 8B a 16B por token (top-6 expertos enrutados + experto compartido) |
-| Longitud de contexto | 1.048.576 tokens (1M) mediante YaRN, factor RoPE 16 |
-| Tipos de cuantizacion | Q4_K_M, Q8_0, FP8 (modelo base), BF16 (proyector de vision) |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | MIT (segun campo de licencia de Hugging Face); la model card indica "other" con license_name mit y badge "DeepSeek License" |
-| Formato de pesos | GGUF (sharded), safetensors en el modelo base FP8 |
+| Arquitectura | Transformer causal MoE (384 expertos enrutados, top-6 activos + 1 experto compartido), atencion dispersa CSA2, Hyper-Connections de 4 canales, Engram n-gram memory |
+| Parametros totales | 748.494.684.784 (748,5 B) segun safetensors del repo; la model card declara 552 B en el backbone MoE |
+| Parametros activos | 8 B a 16 B por token (top-6 expertos + compartido) |
+| Longitud de contexto | 1.048.576 tokens (1M) via YaRN RoPE factor 16 |
+| Tipos de cuantizacion | Q4_K_M, Q8_0 (GGUF); el modelo base FP8 esta disponible en el repo de origen |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | MIT declarada en la model card (`license: mit`), aunque la metadata de Hugging Face indica `license: other` con `license_name: mit` y el badge del README menciona "DeepSeek License" |
+| Formato de pesos | GGUF sharded (3 shards Q4_K_M, 4 shards Q8_0) + `mmproj-BF16.gguf` para vision + `chat_template.jinja` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder causal de tipo Mixture-of-Experts con 552B parametros totales y 384 expertos enrutados, de los cuales se activan los top-6 por token junto con un experto compartido, resultando en 8B a 16B parametros activos por token. Incorpora atencion dispersa CSA2, Hyper-Connections de 4 canales y tablas de memoria de lookup n-gram Engram. La ventana de contexto nativa se extiende a 1.048.576 tokens mediante YaRN con factor 16. La decodificacion especulativa DSpark forma parte de las capacidades preservadas tras la abliteracion.
+El modelo base es un decoder transformer con arquitectura Mixture of Experts de 552.000 millones de parametros, con 384 expertos enrutados de los que se activan los 6 mejores por token, mas un experto compartido siempre activo. Incorpora conexiones hiper-residuales de 4 canales, atencion dispersa CSA2 y tablas de busqueda de memoria n-grama Engram. La ventana de 1M tokens se logra con YaRN RoPE factor 16. La model card menciona decodificacion especulativa DSpark como capacidad preservada tras la abliteracion. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-Sobre el entrenamiento original de DeepSeek-V4.1-Flash no se proporcionan en la informacion disponible datos de numero de tokens, composicion del dataset ni detalles de RLHF o DPO. La publicacion de Solstice-AI aplica una abliteracion permanente a nivel de pesos (eliminacion quirurgica de vectores de direccion de rechazo en los bloques del transformer) realizada por DealignAI, y anade la arquitectura cognitiva Protium-1.0 integrada en `chat_template.jinja`, con el motor Proteus Dynamic Adaptive Engine `[L10]`, anclaje de objetivo forward-only y modos multiagente `[swarm]` (exploracion de hipotesis en 20 perspectivas) y `[council]` (paneles adversariales de red-team).
+La modificacion principal de Solstice-AI es la abliteracion a nivel de pesos: se eliminan quirurgicamente los vectores de direccion de rechazo en los bloques del transformer, lo que segun el autor produce 0% de rechazos en suites de estres sin degradar MMLU, razonamiento matematico, codigo agentico ni decodificacion especulativa. Sobre esta base se anade Protium-1.0, una arquitectura cognitiva implementada en `chat_template.jinja` que incluye el motor Proteus Dynamic Adaptive Engine `[L10]` (por defecto), anclaje de objetivo forward-only, y modos multiagente `[swarm]` (exploracion de hipotesis en 20 perspectivas) y `[council]` (paneles de red-team adversarial). La integracion de vision se realiza mediante el proyector `DeepSeek-V4.1-Flash-mmproj-BF16.gguf` de 0,91 GB.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento dinamico con modo cognitivo Protium-1.0 y cero cuotas de razonamiento forzadas.
-- Razonamiento matematico y codigo agentico, segun la model card preservados al 100% tras la abliteracion.
-- Capacidad multimodal de vision mediante el proyector `DeepSeek-V4.1-Flash-mmproj-BF16.gguf` (0,91 GB): procesamiento de imagenes de alta resolucion, auditoria de diagramas tecnicos, OCR y flujos de agente GUI.
-- Soporte de tool calling y function calling (mencionado de forma implicita en las capacidades agenticas).
-- Razonamiento multi-paso y sistemas de agentes autonomos.
-- Decodificacion especulativa DSpark para acelerar la inferencia.
-- Multilingue limitado a ingles y chino.
-- Ausencia de rechazos conversacionales (0% de rechazo segun la model card en suites de estres de benchmark), sin avisos moralizantes ni hedging.
-- Modos multiagente `[swarm]` y `[council]` para exploracion de hipotesis y paneles adversariales.
+- Generacion de texto y razonamiento de nivel frontier, con modos de razonamiento dinamico configurables desde la plantilla de chat.
+- Codificacion agentica y razonamiento matematico, preservados tras la abliteracion segun el autor.
+- Vision multimodal: procesamiento de imagenes de alta resolucion, auditoria de diagramas tecnicos, OCR y flujos de agentes GUI mediante el proyector mmproj.
+- Decodificacion especulativa DSpark, que acelera la generacion manteniendo la calidad.
+- Contexto de 1M tokens para codebases completos, archivos documentales y sesiones multiagente prolongadas.
+- Modos de convergencia multiagente: `[swarm]` para exploracion de hipotesis en 20 perspectivas y `[council]` para paneles adversariales de red-team.
+- Soporte multilingue limitado a ingles y chino.
+- Compatibilidad con llama.cpp, Ollama, vLLM y SGLang, con endpoints compatibles.
+- Ausencia de rechazos por alineacion (0% de refusal en suites de estres segun el autor).
 
 ## Casos de uso
 
-- Investigacion de seguridad y analisis de penetracion de sistemas: el modelo, sin rechazos, permite analizar vectores de ataque, revisar configuraciones inseguras y razonar sobre escenarios adversariales sin bloqueos conversacionales.
-- Verificacion de logica adversarial: el modo `[council]` permite construir paneles de red-team que contrastan hipotesis y detectan fallos de razonamiento en pipelines de decision.
-- Auditoria de arquitectura de software a gran escala: con 1M tokens de contexto puede cargar un codebase completo o un archivo documental entero y razonar sobre dependencias, patrones y deuda tecnica.
-- Agentes autonomos de larga duracion: la ventana de 1M tokens permite mantener dias de interacciones multiagente en memoria, con tool calling para actuar sobre APIs y sistemas externos.
-- Escritura creativa sin restricciones: generacion de narrativa y contenido sin filtros de moralizacion, util para investigacion de alineacion y estudios de sesgo.
-- Automatizacion de agentes GUI y OCR: el proyector de vision permite interpretar capturas de pantalla, diagramas tecnicos y documentos escaneados, integrándose en flujos de automatizacion de interfaz.
-- Analisis de documentacion tecnica multimodal: combinacion de vision y contexto largo para procesar manuales con diagramas, tablas y texto extenso en una sola pasada.
-- Despliegue en produccion con llama.cpp, Ollama, vLLM o SGLang: los shards GGUF Q4_K_M (~396,83 GB) permiten servir el modelo en clusters multi-GPU con presupuesto de memoria de ~450 GB.
+- Investigacion de seguridad y analisis de penetracion de sistemas: el modelo, al no aplicar rechazos por alineacion, permite explorar escenarios adversariales y verificar logica de explotacion en entornos controlados de laboratorio, con la ventaja de su contexto de 1M tokens para cargar informes completos de auditoria.
+- Red-team adversarial automatizado: el modo `[council]` de Protium-1.0 permite configurar paneles de perspectivas enfrentadas para generar y criticar hipotesis de ataque, adecuado para equipos de seguridad que necesitan cobertura amplia de vectores.
+- Auditoria de arquitectura de diagramas tecnicos: gracias al proyector de vision, el modelo puede recibir imagenes de diagramas de red o de infraestructura y generar analisis detallados, util en revisiones de diseno y documentacion tecnica.
+- Analisis de codebases completos: con 1M tokens de contexto, es posible cargar un repositorio entero y realizar revisiones de seguridad, refactorizaciones o busquedas de patrones sin truncar el codigo, algo inviable en modelos con ventanas de 32K o 128K.
+- Escritura creativa sin restricciones: para proyectos editoriales que requieren explorar temas sensibles sin filtros moralizantes, el modelo ofrece generacion sin disclaimers ni hedging conversacional.
+- Agentes autonomos de multiples pasos: la combinacion de tool calling, contexto largo y modos de razonamiento dinamico permite construir pipelines de agentes que mantienen estado durante sesiones prolongadas, por ejemplo en automatizacion de tareas de investigacion.
+- OCR y extraccion de datos de documentos escaneados: el proyector de vision permite procesar imagenes de documentos y extraer texto estructurado, util en digitalizacion de archivos y pipelines de ingestion de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card afirma preservar el 100% de MMLU, razonamiento matematico, codigo agentico y decodificacion especulativa DSpark tras la abliteracion, y un 0% de rechazo en suites de estres, pero no aporta cifras concretas.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card afirma que la abliteracion preserva "100% de MMLU, razonamiento matematico, codificacion agentica y decodificacion especulativa DSpark", pero no proporciona cifras concretas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion. Tampoco se ofrecen comparaciones cuantitativas con el modelo base sin abliterar.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: Q4_K_M requiere ~450 GB o mas de memoria combinada; Q8_0 requiere ~540 GB o mas. El proyector de vision BF16 (0,91 GB) se suma al host.
-- GPU recomendadas: 8x A100 80GB o 8x H100 80GB para Q4_K_M; 4x H200 141GB; sistemas duales Grace Hopper o GB200.
-- No cabe en GPU de consumo: el tamano minimo de shard Q4_K_M es de 156,11 GB, por encima de la VRAM de cualquier GPU consumer actual (RTX 4090 24GB, etc.).
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, SGLang (soporte de sharding GGUF en llama.cpp).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para Q4_K_M: aproximadamente 396,83 GB de pesos, con un presupuesto practico de 450 GB o mas.
+- VRAM/RAM estimada para Q8_0: aproximadamente 473,07 GB de pesos, con un presupuesto practico de 540 GB o mas.
+- Proyector de vision mmproj-BF16: 0,91 GB adicionales, incluidos en el host.
+- GPU recomendadas: 8x A100 80GB o 8x H100 80GB para Q4_K_M; 4x H200 141GB o sistemas duales Grace Hopper / GB200.
+- No cabe en GPU de consumo (RTX 4090, 3090, etc.) ni en configuraciones de una o dos GPU de 24 GB.
+- Opciones de despliegue: llama.cpp (carga de shards nativa), Ollama, vLLM, SGLang; endpoints compatibles.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion especulativa DSpark deberia mejorar el throughput respecto a decodificacion autoregresiva estandar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de benchmarks ni especificaciones de modelos alternativos comparables de la misma categoria (MoE frontier con contexto de 1M y vision).
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-UNCENSORED-Protium (este) | 552 B MoE (748,5 B en safetensors) | 1M | MIT declarada (metadata: other) | GGUF sharded | Abliterado, vision, Protium-1.0 |
+| DeepSeek-V4.1-Flash (base) | 552 B MoE | 1M | DeepSeek License | Safetensors, FP8 | Modelo original de DeepSeek AI, con alineacion estandar |
+| DeepSeek-V4.1-Flash-UNCENSORED-FP8 | 552 B MoE | 1M | MIT declarada | FP8 safetensors | Version intermedia de Solstice-AI, sin cuantizacion GGUF ni plantilla Protium |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. La comparativa se limita a parametros, contexto, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los rechazos de forma permanente: el modelo puede generar contenido danino, ilegal o eticamente problemático sin advertencia. No es apto para aplicaciones de cara al publico sin filtros externos.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; la model card no aporta tasas de error.
-- Idiomas limitados a ingles y chino; no hay soporte declarado de castellano.
-- Discrepancia entre la licencia declarada en Hugging Face (MIT) y la model card (license: other con badge "DeepSeek License"): verificar los terminos reales antes de uso comercial.
-- El modelo base es una modificacion no oficial de DeepSeek-V4.1-Flash; los pesos abliterados pueden degradar capacidades de seguridad y alineacion de forma no medida.
-- El tamano de 935 GB y los requisitos de ~450-540 GB de memoria limitan el despliegue a infraestructura de cluster; no es viable en entornos de un solo nodo convencional.
-- La arquitectura Protium-1.0 y los modos `[swarm]`/`[council]` se implementan en la plantilla Jinja, no en los pesos: su comportamiento depende del cliente que respete la plantilla.
-- No se documentan sesgos especificos ni evaluaciones de robustez en la informacion disponible.
+- La abliteracion elimina los rechazos por alineacion, lo que implica que el modelo puede generar contenido danino, ilegal o eticamente problematico sin advertencia. No es adecuado para aplicaciones de cara al publico sin capas adicionales de moderacion.
+- Riesgo elevado de alucinacion, especialmente en contextos de 1M tokens donde la atencion puede diluirse; no se han publicado evaluaciones de fidelidad en ventanas largas.
+- Sesgos conocidos: no se documentan en la model card; el entrenamiento original de DeepSeek puede arrastrar sesgos de los datos en ingles y chino.
+- Limitacion linguistica: solo ingles y chino; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
+- Ambiguedad de licencia: la model card declara MIT, pero la metadata de Hugging Face indica `license: other` con `license_name: mit`, y el badge del README menciona "DeepSeek License". Antes de uso comercial conviene verificar los terminos reales con el autor.
+- El tamano del repo (935 GB) y de los shards (396-473 GB) hace inviable el despliegue en infraestructura modesta; requiere clusters multi-GPU.
+- La plantilla Protium-1.0 introduce modos de razonamiento que pueden incrementar el consumo de tokens y la latencia si no se configuran adecuadamente.
+- No hay garantias de que la abliteracion preserve todas las capacidades del modelo base; la afirmacion del autor sobre preservacion del 100% de MMLU no esta respaldada con cifras publicas.
+- El modelo esta marcado como "uncensored" y "dealigned"; su uso en produccion puede violar politicas de plataformas y acarrear responsabilidad legal segun la jurisdiccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Solstice-AI/DeepSeek-V4.1-Flash-UNCENSORED-Protium-GGUF
 - Modelo base FP8: https://huggingface.co/Solstice-AI/DeepSeek-V4.1-Flash-UNCENSORED-FP8
-- Notas de reproduccion: https://huggingface.co/Solstice-AI/DeepSeek-V4.1-Flash-UNCENSORED-Protium-GGUF/tree/main/reproduce
-- DeepSeek AI (organizacion base): https://huggingface.co/deepseek-ai
+- DeepSeek AI (organizacion original): https://huggingface.co/deepseek-ai
 - DealignAI (abliteracion): https://huggingface.co/dealignai
 - Solstice-AI (organizacion): https://huggingface.co/Solstice-AI

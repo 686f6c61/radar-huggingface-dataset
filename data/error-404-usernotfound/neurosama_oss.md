@@ -2,87 +2,87 @@
 
 ## Resumen
 
-Neurosama OSS es un ajuste fino (fine-tune) del modelo base google/gemma-4-12B-it, publicado en Hugging Face por el usuario error-404-userNotFound. Segun los metadatos de la model card, se trata de un modelo derivado de la familia Gemma 4 de Google, con 12.000 millones de parametros, entrenado sobre el dataset propio error-404-userNotFound/neurosama_oss_dataset y orientado al idioma ingles. La licencia declarada es MIT, lo que en principio permite uso comercial y modificacion, aunque conviene verificar la compatibilidad con las condiciones del modelo base.
+Neurosama OSS es un ajuste fino (fine-tune) del modelo Gemma 4 12B IT de Google DeepMind, publicado por el usuario error-404-userNotFound en Hugging Face. El modelo está orientado a interacción conversacional y se distribuye cuantizado a 4 bits en formato MLX, lo que lo hace específicamente utilizable en hardware Apple Silicon. Su relevancia es limitada: se trata de un trabajo en curso (la propia model card indica "Work in progress") con 27 descargas y sin métricas publicadas.
 
-La relevancia de esta ficha es limitada por la escasez de informacion disponible: la model card contiene unicamente la nota "coming soon", sin descripcion de arquitectura, datos de entrenamiento, hiperparametros de ajuste fino ni resultados de evaluacion. No se han publicado resultados de benchmarks, demos ni documentacion tecnica adicional. El modelo registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado el 5 de noviembre de 2026, lo que sugiere un lanzamiento muy reciente o un repositorio en estado embrionario.
+El modelo parte de una base de 12B parámetros (11.959.730.224 según los pesos en safetensors) y se ha entrenado sobre un dataset propio del mismo autor (`error-404-userNotFound/neurosama_oss_dataset`) mediante un adaptador denominado "Phase 21" que se ha fusionado en los shards de pesos originales de MLX. La arquitectura subyacente es `gemma4_unified`, la familia Gemma 4 de Google, aunque la información pública no detalla la arquitectura interna.
 
-Por tanto, esta ficha recoge los datos verificables de los metadatos y explicita como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier evaluacion de calidad, rendimiento o idoneidad para produccion debe posponerse hasta que el autor publique la model card completa y resultados reproducibles.
+La licencia declarada es Apache 2.0, heredada del modelo base, lo que permite uso comercial. No obstante, la ausencia de benchmarks, de documentación técnica y de una model card completa hace que su evaluación rigurosa sea, por ahora, imposible más allá de los datos estructurales básicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: google/gemma-4-12B-it; se desconoce la arquitectura exacta de la familia Gemma 4) |
-| Parametros totales | 12 000 millones (derivado de la nomenclatura del modelo base) |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Arquitectura | gemma4_unified (familia Gemma 4) |
+| Parametros totales | 11.959.730.224 (~12B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican pesos GGUF ni AWQ en el repositorio) |
-| Idiomas soportados | en (ingles) |
-| Licencia | MIT |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Tipos de cuantizacion | 4-bit (cuantizacion MLX) |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX, 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo mas alla de que deriva de google/gemma-4-12B-it. La model card no detalla si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) ni de una arquitectura hibrida. Tampoco se especifica la longitud de contexto nativa ni innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido.
+El modelo es un fine-tune del Gemma 4 12B IT de Google DeepMind. La model card indica que se ha entrenado un adaptador (denominado "Phase 21") que posteriormente se ha fusionado en los shards de pesos MLX originales y se han reempaquetado. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La única información sobre datos es la referencia al dataset propio `error-404-userNotFound/neurosama_oss_dataset`, sin detalles públicos sobre su contenido o tamaño.
 
-Respecto al entrenamiento, los unicos datos disponibles son la existencia de un dataset propio (error-404-userNotFound/neurosama_oss_dataset) y la indicacion de que el modelo es un fine-tune del base Gemma 4 de 12B. Se desconoce el numero de tokens de ajuste, la composicion del dataset, si se aplicaron tecnicas de RLHF, DPO o SFT, y los hiperparametros utilizados (learning rate, epochs, LoRA frente a full fine-tune). La ausencia de esta informacion impide evaluar la reproducibilidad y la calidad del ajuste.
+La arquitectura concreta (`gemma4_unified`) no se describe en la información disponible: no se confirma si es un transformer denso, un MoE o una arquitectura híbrida, ni se detallan innovaciones técnicas como atención lineal o decodificación especulativa. El modelo se distribuye cuantizado a 4 bits en formato MLX, lo que implica que la inferencia está pensada para ejecutarse con MLX-VLM en Apple Silicon.
 
 ## Capacidades
 
-- Generacion de texto en ingles: capacidad heredada del modelo base Gemma 4, aunque no se documentan ejemplos ni evaluaciones especificas del fine-tune.
-- Razonamiento y conocimiento general: presumiblemente conserva las capacidades del base, pero no hay evidencia publicada.
-- Generacion de codigo y matematicas: no disponible; no se documenta ninguna capacidad especifica.
-- Tool calling / function calling: no disponible; la model card no lo menciona.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun el campo language del repositorio.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto conversacional: el fine-tune está orientado explícitamente a interacción conversacional según la model card.
+- Herencia de capacidades del modelo base Gemma 4 12B IT: se presume razonamiento, código y matemáticas, aunque no se documentan explícitamente en la información disponible.
+- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Experimentacion e investigacion sobre fine-tuning: el modelo puede servir como punto de partida para estudiar el efecto del dataset neurosama_oss_dataset sobre un base Gemma 4 de 12B, comparando el comportamiento antes y despues del ajuste.
-- Prototipado de asistentes conversacionales en ingles: dado que hereda el comportamiento del base, puede usarse en entornos de laboratorio para generar respuestas conversacionales, siempre que se validen manualmente por la falta de evaluaciones publicadas.
-- Evaluacion comparativa de datasets: investigadores interesados en el dataset del autor pueden utilizarlo como referencia para medir la transferencia de conocimiento de un fine-tune sobre Gemma 4.
-- Generacion de texto controlada en pipelines internos: en escenarios donde la licencia MIT sea un requisito, el modelo puede integrarse en prototipos internos no criticos, con supervision humana obligatoria.
-- Base para ajustes adicionales (continued fine-tuning): al ser un fine-tune de un base ampliamente documentado, puede servir como inicializacion para tareas especificas en ingles, aunque la ausencia de pesos en formatos eficientes complica el despliegue.
-- Docencia y formacion: util como ejemplo practico de publicacion de modelos en Hugging Face y de las carencias habituales en model cards incompletas.
+- Prototipado de asistentes conversacionales en Mac: el modelo puede cargarse con MLX-VLM en Apple Silicon y usarse para experimentar con diálogo multi-turno en local, sin depender de servicios en la nube.
+- Evaluación de fine-tunes sobre Gemma 4: sirve como caso de estudio para investigadores que quieran analizar cómo se comporta un adaptador fusionado sobre la base Gemma 4 12B IT en tareas conversacionales.
+- Desarrollo de aplicaciones de escritorio para macOS: al estar en formato MLX 4-bit, puede integrarse en apps nativas de Apple Silicon que requieran un modelo de ~12B parámetros con huella de memoria reducida.
+- Investigación sobre cuantización 4-bit en MLX: útil para medir la pérdida de calidad de un fine-tune conversacional tras cuantizar a 4 bits en comparación con el modelo base.
+- Generación de respuestas en inglés para chatbots de nicho: dado que solo declara soporte de inglés, es adecuado para asistentes conversacionales en ese idioma en entornos controlados.
+- Base para nuevos fine-tunes comunitarios: al ser Apache 2.0 y estar disponible en safetensors, puede servir como punto de partida para ajustes posteriores por parte de la comunidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; para un modelo denso de 12B en FP16 se necesitarian aproximadamente 24 GB de VRAM, y en cuantizacion de 8 bits alrededor de 13-14 GB, pero estos calculos son estimaciones genericas y no estan confirmados por el autor.
-- GPU recomendadas: no disponible; por tamano, un modelo de 12B en FP16 requeriria GPU con 24 GB o mas (A100 40 GB, H100, L40S, RTX 4090 24 GB al limite).
-- Viabilidad en GPU de consumo: no confirmada; en cuantizacion de 4-8 bits podria caber en RTX 3090/4090, pero no se publican pesos cuantizados.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ni se ofrecen pesos GGUF.
+- VRAM/memoria unificada estimada: al estar cuantizado a 4 bits y pesar 6,8 GB el repositorio, se estima un uso de memoria en torno a 7-8 GB para los pesos, más overhead de activaciones y KV cache (no confirmado oficialmente).
+- GPU recomendadas: el modelo está empaquetado para MLX, por lo que el hardware objetivo son chips Apple Silicon (series M1, M2, M3, M4 y superiores). No se documenta soporte para GPU NVIDIA.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 16 GB de memoria unificada (estimación; no confirmado por el autor).
+- Opciones de despliegue: MLX-VLM con soporte para `gemma4_unified` (requisito explícito de la model card). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Neurosama OSS (este modelo) | 12B (derivado) | no disponible | MIT | Hugging Face, 0 descargas | no disponible |
-| google/gemma-4-12B-it (base) | 12B | no disponible en esta ficha | condiciones de Gemma (no verificadas aqui) | Hugging Face, modelo oficial | no disponible en esta ficha |
-| Fine-tunes comunitarios de Gemma de ~12B | ~12B | variable | variable (a menudo MIT o Apache 2.0) | Hugging Face | variable |
+| Neurosama OSS (este) | ~12B | no disponible | Apache 2.0 | safetensors MLX 4-bit | Fine-tune conversacional, solo inglés, sin benchmarks |
+| google/gemma-4-12B-it | ~12B | no disponible | Apache 2.0 | safetensors | Modelo base oficial, con documentación y evaluación de Google |
+| Fine-tunes comunitarios de Gemma 4 | variable | variable | variable | safetensors/GGUF | Depende de cada autor; este carece de métricas publicadas |
 
-No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria; la comparativa se limita a parametros, licencia y disponibilidad.
+No se dispone de información suficiente para comparar rendimiento numérico con alternativas, ya que no hay benchmarks publicados de este modelo.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia ("coming soon"): no hay documentacion de arquitectura, datos, hiperparametros ni evaluaciones, lo que impide cualquier validacion tecnica.
-- Cero descargas y cero likes: no existe evidencia de uso comunitario ni de que el modelo funcione segun lo esperado.
-- Riesgo elevado de alucinacion y comportamiento impredecible: al no haber benchmarks ni evaluaciones, no se puede caracterizar la calidad de las respuestas.
-- Idioma limitado al ingles: no se declara soporte para castellano ni otros idiomas.
-- Compatibilidad de licencia: la licencia MIT se declara sobre el fine-tune, pero el modelo base Gemma puede tener condiciones adicionales de uso (terminos de Gemma); conviene revisar la compatibilidad antes de un uso comercial.
-- Ausencia de pesos en formatos eficientes (GGUF, AWQ, GPTQ): dificulta el despliegue en hardware de consumo y en servidores de inferencia optimizados.
-- Sesgos desconocidos: no se documenta ninguna evaluacion de sesgos, toxicidad ni robustez.
-- Fecha de publicacion muy reciente (noviembre de 2026) y actualizacion inmediata: el repositorio puede encontrarse en estado incompleto o abandonado.
+- Modelo en estado "Work in progress": la model card advierte explícitamente de que se actualizará, por lo que su comportamiento puede cambiar y no es estable para producción.
+- Ausencia total de benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni ninguna otra métrica que permita evaluar su calidad frente al modelo base.
+- Solo inglés: el campo `language` declara únicamente `en`, lo que limita su uso en castellano u otros idiomas.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; sin evaluación específica no puede cuantificarse.
+- Sesgos: no documentados; al derivar de Gemma 4 y de un dataset propio no descrito, los sesgos son desconocidos.
+- Restricciones de plataforma: el formato MLX limita su uso a Apple Silicon; no es directamente desplegable en infraestructura NVIDIA sin conversión.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- Reputación del autor: cuenta con 27 descargas y 0 likes, sin historial verificable de modelos previos, lo que reduce la confianza en la calidad del ajuste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/error-404-userNotFound/neurosama_oss
-- Dataset del autor: https://huggingface.co/datasets/error-404-userNotFound/neurosama_oss_dataset
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-
-No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Dataset de entrenamiento: https://huggingface.co/datasets/error-404-userNotFound/neurosama_oss_dataset
+- Repositorio MLX-VLM: no disponible en la información proporcionada
+- Paper o blog técnico: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

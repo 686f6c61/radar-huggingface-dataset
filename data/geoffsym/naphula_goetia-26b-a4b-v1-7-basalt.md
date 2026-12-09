@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Naphula_Goetia-26B-A4B-v1.7-basalt es un empaquetado en formato Basalt del modelo Goetia-26B-A4B-v1.7, un transformer de mezcla de expertos (MoE) de la familia Gemma 4 desarrollado por el usuario Naphula y empaquetado por geoffsym. El paquete aplica cuantización NVFP4 a los expertos enrutados y FP8 a la atención, MLP y cabeza de salida, e incorpora un modelo drafter de decodificación especulativa (google/gemma-4-26B-A4B-it-assistant). El resultado es un artefacto de 16,0 GB (17,2 GB de repositorio) pensado para servirse con el runtime Basalt.
+Naphula_Goetia-26B-A4B-v1.7-basalt es un paquete de pesos cuantizados para el motor de inferencia Basalt, construido por el usuario geoffsym a partir del modelo Naphula/Goetia-26B-A4B-v1.7, que a su vez es un fine-tune de google/gemma-4-26B-A4B-it. No se trata de un modelo entrenado desde cero, sino de una conversion de formato y cuantizacion orientada a despliegue eficiente en GPUs NVIDIA Blackwell (arquitectura sm_120). El paquete emplea expertos enrutados en NVFP4, atencion/MLP/cabeza en FP8 y un modelo drafter para decodificacion especulativa.
 
-La particularidad principal es que se trata de un pack solo texto: el merge upstream eliminó el codificador de visión, por lo que no incluye torre visual y debe servirse con la opción `--no-vision`. El modelo está orientado a despliegue en GPUs NVIDIA Blackwell (arquitectura `sm_120`) con Basalt 0.6.0 o superior, lo que restringe su uso a hardware relativamente reciente.
+El modelo subyacente es un transformer de mezcla de expertos (MoE) de 26B parametros totales con aproximadamente 4B parametros activos por token, heredado de la familia Gemma 4. El pack es exclusivamente de texto: el encoder de vision fue eliminado del config.json durante la conversion, por lo que no dispone de torre de vision. Requiere Basalt 0.6.0 o superior y una GPU Blackwell para funcionar.
 
-El interés actual del artefacto reside en su estrategia de compresión agresiva combinada con decodificación especulativa: según la verificación del autor, alcanza 1722,6 t/s en prefill y 109,4 t/s en generación sobre una RTX 5060 Ti de 16 GB con una ventana de contexto declarada de 262 144 tokens, lo que lo sitúa como una opción de inferencia local de alta eficiencia para modelos MoE de ~26B.
+La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue muy especifico, con 37 descargas y sin likes en el momento de la consulta, orientado a quien ya disponga del stack Basalt y hardware compatible. Su interes tecnico esta en el formato NVFP4/FP8 y en la configuracion de decodificacion especulativa con contexto de 262.144 tokens, no en capacidades nuevas del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Gemma 4), solo texto, sin torre de visión |
-| Parametros totales | 26B (según nomenclatura del modelo base) |
-| Parametros activos | A4B (aproximadamente 4B activos, según nomenclatura) |
-| Longitud de contexto | 262 144 tokens (configuración verificada por el autor con `--max-context 262144`) |
-| Tipos de cuantizacion | NVFP4 en expertos enrutados, FP8 en atención/MLP/head, KV cache en fp16 |
+| Arquitectura | Transformer MoE (derivado de Gemma 4); pack para motor Basalt |
+| Parametros totales | 26B (heredados del modelo base, no confirmado en la model card) |
+| Parametros activos | ~4B (indicado por el sufijo A4B del modelo base) |
+| Longitud de contexto | 262.144 tokens (configurado en el ejemplo de servicio) |
+| Tipos de cuantizacion | NVFP4 en expertos enrutados; FP8 en atencion, MLP y cabeza; KV cache FP16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (pack `.basalt`, 16,0 GB), no safetensors ni GGUF |
+| Formato de pesos | .basalt (pack propietario del motor Basalt); 16,05 GiB, SHA-256 244d2f20...cd1d7 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos de la familia Gemma 4 con 26B parámetros totales y aproximadamente 4B activos por token, según la nomenclatura "26B-A4B". El pack Basalt conserva la topología del modelo original pero aplica cuantización mixta: los expertos enrutados se almacenan en NVFP4 (formato de 4 bits a nivel de bloque para Blackwell) mientras que las capas de atención, MLP y la cabeza de salida se mantienen en FP8. Esta combinación busca reducir el peso en memoria sin degradar en exceso las componentes más sensibles.
+El modelo base es un transformer de mezcla de expertos de la familia Gemma 4, con 26B parametros totales y unos 4B activos por token. Sobre esa base, Naphula aplico un fine-tune (Goetia 26B A4B v1.7) y posteriormente geoffsym genero este pack mediante la herramienta convert.py de Basalt, siguiendo la misma receta que jesdga/Gemma-4-Basalt: expertos enrutados en NVFP4, atencion/MLP/cabeza en FP8 y un drafter google/gemma-4-26B-A4B-it-assistant para decodificacion especulativa.
 
-El artefacto incorpora además un drafter de decodificación especulativa, google/gemma-4-26B-A4B-it-assistant, que permite generar varios tokens candidatos por paso y validarlos con el modelo principal. El autor reporta una tasa de aceptación del 61,5 % en la verificación. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si hubo fases de RLHF o DPO, ya que la model card del pack no los detalla. Tampoco se documenta ninguna innovación de atención más allá de la propia arquitectura Gemma 4.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el fine-tune de Goetia. La innovacion tecnica destacable de este pack es la combinacion de cuantizacion mixta NVFP4/FP8 con decodificacion especulativa, que permite servir un contexto de 262.144 tokens en una GPU de consumo de 16 GB (RTX 5060 Ti) con 11,34 GiB de VRAM y 9,85 GiB de RAM, segun los datos del autor.
 
 ## Capacidades
 
-- Generación de texto en modo solo texto: el pack no incluye torre de visión, por lo que no procesa imágenes.
-- Razonamiento y generación de lenguaje natural heredados del modelo base Goetia-26B-A4B-v1.7.
-- Decodificación especulativa integrada mediante el drafter gemma-4-26B-A4B-it-assistant, con aceptación reportada del 61,5 %.
-- Ventana de contexto larga: hasta 262 144 tokens en la configuración verificada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling, function calling y razonamiento multi-paso en agentes: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto en modo text-only; el pack no incluye torre de vision.
+- Razonamiento y generacion de codigo heredados del modelo base Gemma 4, aunque no se documentan evaluaciones especificas en la informacion disponible.
+- Decodificacion especulativa mediante drafter, con 57,3% de precision de borrador medida por el autor.
+- Contexto largo de hasta 262.144 tokens configurable en el motor Basalt.
+- Soporte de tool calling y capacidades de agente: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: el pack cabe en 16 GB de VRAM (11,21 GiB reportados) en una RTX 5060 Ti, lo que permite ejecutar un MoE de 26B en hardware de gama media-alta con cuantización NVFP4.
-- Procesamiento de documentos largos: con 262 144 tokens de contexto se pueden ingerir contratos, informes o bases de código extensas en una sola pasada sin troceado.
-- Generación de texto de alta velocidad en local: los 109,4 t/s de generación reportados lo hacen adecuado para asistentes interactivos con baja latencia percibida.
-- Servicio de chat multi-turno con contexto persistente: la ventana larga y la KV cache en fp16 permiten mantener historiales extensos sin recortes agresivos.
-- Prototipado de pipelines de razonamiento sobre hardware Blackwell: útil para evaluar modelos MoE cuantizados en flujos de agentes antes de migrar a despliegues mayores.
-- Evaluación comparativa de cuantización NVFP4 frente a FP8/FP16: el pack sirve como referencia para medir la pérdida de calidad de NVFP4 en expertos enrutados.
-- Despliegue en estaciones de trabajo con una sola GPU: al requerir solo 11,21 GiB de VRAM y 11,03 GiB de RAM, encaja en equipos con una RTX 5060 Ti o superior.
+- Despliegue de contexto largo en GPU de consumo: con 262.144 tokens de ventana y 11,34 GiB de VRAM en una RTX 5060 Ti, permite procesar documentos extensos o historiales de conversacion largos en hardware asequible.
+- Procesamiento de corpus tecnicos: el contexto de 256K facilita el analisis de repositorios, manuales o expedientes completos en una sola pasada sin troceado.
+- Generacion de codigo en local: al ser text-only y caber en 16 GB, puede integrarse en entornos de desarrollo sin GPU de datacenter, siempre que se disponga de Basalt y una GPU Blackwell.
+- Prototipado de asistentes conversacionales multi-turno: el contexto largo reduce la perdida de informacion en dialogos extensos.
+- Evaluacion de pipelines de decodificacion especulativa: util para investigadores que quieran medir el rendimiento del drafter Gemma 4 assistant en tareas reales (prefill 1713,5 t/s, decode 109,8 t/s).
+- Investigacion sobre cuantizacion NVFP4/FP8: sirve como referencia practica de como afecta la cuantizacion mixta a la calidad y al throughput en un MoE de 26B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo reporta métricas de inferencia:
+Datos medidos por el autor en una RTX 5060 Ti 16 GB (64 GB DDR4, headless) con Basalt 0.7.1.327.g516d7ade4:
 
-| Metrica | Valor | Hardware |
-|---|---|---|
-| Prefill (PP) | 1722,6 t/s | RTX 5060 Ti 16 GB |
-| Generación (TG) | 109,4 t/s | RTX 5060 Ti 16 GB |
-| Aceptación del drafter | 61,5 % | RTX 5060 Ti 16 GB |
-| VRAM utilizada | 11,21 GiB | RTX 5060 Ti 16 GB |
-| RAM utilizada | 11,03 GiB | RTX 5060 Ti 16 GB |
+| Contexto | KV | Profundidad de prompt | Prefill (t/s) | Decode (t/s) | Precision drafter | VRAM (GiB) | RAM (GiB) |
+| ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 262.144 | fp16 | 2.048 | 1713,5 | 109,8 | 57,3% | 11,34 | 9,85 |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,21 GiB en la configuración verificada (contexto 262 144, KV en fp16, sin visión).
-- RAM del sistema: 11,03 GiB en la misma configuración.
-- GPU recomendadas: NVIDIA Blackwell con `sm_120` (por ejemplo, RTX 5060 Ti, RTX 5070, RTX 5080, RTX 5090). No es compatible con arquitecturas anteriores según los requisitos del runtime.
-- Cabe en GPU de consumo: sí, verificado en RTX 5060 Ti de 16 GB.
-- Opciones de despliegue: exclusivamente el runtime Basalt (versión 0.6.0 o superior), con las opciones `--max-context 262144 --kv fp16 --no-vision`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 1722,6 t/s en prefill y 109,4 t/s en generación sobre RTX 5060 Ti 16 GB.
+- VRAM estimada: 11,34 GiB para contexto completo de 262.144 tokens con KV en FP16, segun el autor.
+- RAM del sistema: 9,85 GiB adicionales en la configuracion medida.
+- GPU recomendadas: NVIDIA Blackwell con soporte sm_120; el autor valida RTX 5060 Ti 16 GB. Otras GPU Blackwell (RTX 5070, 5080, 5090) son compatibles a nivel de arquitectura, aunque no se documentan mediciones.
+- GPU no compatibles: arquitecturas anteriores a Blackwell (Ampere, Ada Lovelace, Hopper) no estan soportadas por el requisito sm_120 del motor.
+- Opciones de despliegue: exclusivamente Basalt 0.6.0 o superior (basalt-inference serve). No hay soporte para vLLM, llama.cpp, Ollama ni TGI con este formato .basalt.
+- Latencia y throughput: prefill de 1713,5 t/s y decode de 109,8 t/s en la configuracion medida.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
 |---|---|---|---|---|---|
-| Naphula_Goetia-26B-A4B-v1.7-basalt | 26B (A4B) | 262 144 | Basalt NVFP4/FP8 | Apache 2.0 | NVIDIA Blackwell |
-| Naphula/Goetia-26B-A4B-v1.7 (base) | 26B (A4B) | no disponible | safetensors (presumible) | no disponible | no disponible |
-| jesdga/Gemma-4-Basalt | 26B (A4B) | no disponible | Basalt NVFP4/FP8 | no disponible | NVIDIA Blackwell |
-
-La comparativa con alternativas de la misma categoría (otros MoE de ~26B en formato cuantizado) no está disponible en la información proporcionada, ya que no se aportan datos de rendimiento de calidad ni de otros packs comparables más allá del Gemma-4-Basalt del mismo autor de runtime.
+| Goetia-26B-A4B-v1.7-basalt (este) | 26B totales / ~4B activos | 262.144 | .basalt NVFP4/FP8 | Apache 2.0 | Blackwell sm_120 |
+| Naphula/Goetia-26B-A4B-v1.7 | 26B totales / ~4B activos | no disponible | safetensors (presumible) | Apache 2.0 | Cualquier GPU compatible |
+| google/gemma-4-26B-A4B-it | 26B totales / ~4B activos | no disponible | safetensors | Gemma (terminos propios) | Amplio |
+| jesdga/Gemma-4-Basalt | 26B totales / ~4B activos | no disponible | .basalt NVFP4/FP8 | Apache 2.0 | Blackwell sm_120 |
 
 ## Limitaciones y advertencias
 
-- Modelo solo texto: no procesa imágenes; debe servirse con `--no-vision` y cualquier caso de uso multimodal queda fuera de alcance.
-- Compatibilidad restringida: requiere Basalt 0.6.0 o superior y GPU NVIDIA Blackwell (`sm_120`); no funciona en GPUs Ampere, Ada ni en hardware no NVIDIA.
-- Sin benchmarks de calidad publicados: no hay evidencia en la información disponible sobre MMLU, HumanEval u otras métricas, por lo que la calidad real frente al modelo base no está cuantificada.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
-- Idiomas soportados no documentados: no se puede confirmar el rendimiento en castellano ni en otros idiomas.
-- Sesgos: no se documentan sesgos conocidos en la model card.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el drafter pueden tener condiciones adicionales no detalladas en la información disponible.
-- Cuantización NVFP4 en expertos: puede introducir degradación de calidad respecto al modelo en precisión completa, no cuantificada por el autor.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de usuarios muy reducido y poca validación externa.
-- Fecha de creación futura (2026-12-05) en los metadatos: conviene verificar la integridad del artefacto mediante el SHA-256 indicado (`244d2f20bff4453b932c236ee44ae54486aca4faac41e23bd47ce939732cd1d7`).
+- El pack es text-only: se elimino el encoder de vision, por lo que no puede procesar imagenes.
+- Requiere hardware NVIDIA Blackwell (sm_120); no funciona en generaciones anteriores.
+- Depende exclusivamente del motor Basalt; no es portable a vLLM, llama.cpp u otros runners.
+- El formato .basalt es propietario y su ecosistema es muy reducido (37 descargas, 0 likes).
+- No se documentan evaluaciones de calidad, sesgos ni tasas de alucinacion del fine-tune Goetia.
+- No se especifican los idiomas soportados ni el comportamiento multilingue.
+- La licencia Apache 2.0 se hereda del modelo base, pero conviene verificar los terminos de Gemma 4 subyacentes antes de uso comercial.
+- El rendimiento medido corresponde a una unica configuracion de hardware; no hay datos de escalado a otras GPU.
 
 ## Enlaces
 
-- Hugging Face del pack: https://huggingface.co/geoffsym/Naphula_Goetia-26B-A4B-v1.7-basalt
+- Hugging Face: https://huggingface.co/geoffsym/Naphula_Goetia-26B-A4B-v1.7-basalt
 - Modelo base: https://huggingface.co/Naphula/Goetia-26B-A4B-v1.7
-- Pack de referencia Gemma-4-Basalt: https://huggingface.co/jesdga/Gemma-4-Basalt
+- Modelo original Gemma 4: https://huggingface.co/google/gemma-4-26B-A4B-it
 - Drafter: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
+- Pack de referencia Basalt: https://huggingface.co/jesdga/Gemma-4-Basalt
 - Repositorio Basalt: https://github.com/jesdga95/basalt
-- Documentación de Basalt para Gemma 4: https://github.com/jesdga95/basalt/blob/main/docs/models/gemma4.md
+- Documentacion Gemma 4 en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/gemma4.md

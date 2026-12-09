@@ -2,87 +2,94 @@
 
 ## Resumen
 
-cybersec-9b-gguf es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3.5-9B realizado por el usuario CyberMalaya mediante LoRA sobre 4.900 registros del dataset Vyber07/cyber-security. El resultado se ha fusionado con el modelo base y se distribuye cuantizado en formato GGUF con cuantización Q4_K_M, pensado para su ejecución local con llama.cpp. Es un modelo exclusivamente de texto y se publica bajo licencia Apache 2.0.
+CyberMalaya/cybersec-9b-gguf es una cuantizacion en formato GGUF de un ajuste fino especializado en ciberseguridad, desarrollado por el usuario CyberMalaya a partir del modelo base Qwen/Qwen3.5-9B. El modelo cuenta con 8.953.803.264 parametros (aproximadamente 9 mil millones) y esta pensado para tareas de analisis de seguridad, clasificacion de amenazas y asistencia en flujos de trabajo defensivos (blue team). Se distribuye bajo licencia Apache 2.0, aunque el repositorio esta restringido y requiere aceptar condiciones en Hugging Face antes de descargarlo.
 
-El modelo aborda la especialización en dominio de ciberseguridad sobre una base generalista de 9.000 millones de parámetros, lo que permite desplegarlo en hardware de consumo gracias a la cuantización de 4 bits. La relevancia de esta ficha es limitada y debe enmarcarse con cautela: el propio autor lo describe como una prueba piloto ("trial run") sin evaluación de precisión, con cero descargas y cero interacciones en el momento de la consulta.
+La relevancia de esta ficha es doble: por un lado, documenta un ajuste fino de nicho sobre una familia de modelos reciente (Qwen3.5) que no dispone de model card publica detallada; por otro lado, advierte de que la informacion tecnica disponible es muy limitada. El autor no ha publicado especificaciones de entrenamiento, benchmarks, idiomas soportados ni detalles sobre el dataset utilizado mas alla de la referencia `Vyber07/cyber-security`.
 
-No se dispone de información sobre la arquitectura interna del modelo base más allá de su identificador (Qwen3.5-9B), ni sobre la composición detallada del dataset de ajuste, el número de tokens de entrenamiento o los hiperparámetros empleados. Todos los datos no confirmados se indican explícitamente como no disponibles.
+El repositorio ocupa 5,7 GB, coherente con una cuantizacion de un modelo de ~9B en precisiones de 4 a 8 bits. No se dispone de informacion sobre la variante exacta de cuantizacion (Q4_K_M, Q5_K_M, Q8_0, etc.), por lo que se recomienda inspeccionar los ficheros del repositorio antes de su despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-9B; presumiblemente transformer decoder-only, sin confirmar) |
-| Parametros totales | 9B (según el identificador del modelo base; no confirmado en la model card) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3.5-9B; detalles no disponibles) |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); no se documentan otras variantes |
+| Tipos de cuantizacion | GGUF (variante concreta no especificada en la informacion disponible) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Dataset de ajuste fino | Vyber07/cyber-security |
+| Tamano del repositorio | 5,7 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, del que no se detalla arquitectura en la información proporcionada. Sobre esa base se aplicó un ajuste fino con LoRA (Low-Rank Adaptation) empleando 4.900 registros del dataset Vyber07/cyber-security. Posteriormente, los pesos del adaptador se fusionaron con el modelo base y el resultado se cuantizó a Q4_K_M en formato GGUF. No se especifican el rango de LoRA, la tasa de aprendizaje, el número de épocas, la longitud de secuencia ni si se aplicaron etapas de alineación adicionales (RLHF/DPO) tras el ajuste.
+La arquitectura subyacente corresponde a Qwen/Qwen3.5-9B, un transformer decoder-only de la familia Qwen 3.5. No se dispone de informacion publicada sobre el numero de capas, dimensiones ocultas, mecanismo de atencion (si emplea GQA, atencion lineal o hibrida), ni sobre la longitud de contexto nativa del modelo base en la informacion proporcionada. Tampoco se detalla si el ajuste fino empleo LoRA, QLoRA o un entrenamiento completo.
 
-No hay información sobre innovaciones técnicas (decodificación especulativa, atención lineal, modos de razonamiento) ni sobre la composición temática del dataset más allá de su temática declarada de ciberseguridad. El autor califica explícitamente el resultado como una ejecución de prueba sin evaluación de precisión.
+El ajuste fino se realizo sobre el dataset `Vyber07/cyber-security`, del cual no se especifican tamano, composicion ni metodo de curacion. No hay informacion sobre si se aplicaron tecnicas de RLHF, DPO o preferencia humana, ni sobre el numero de tokens de entrenamiento. La unica innovacion tecnica documentada es la publicacion en formato GGUF, que facilita la inferencia en CPU y GPU de consumo mediante llama.cpp y derivados.
 
 ## Capacidades
 
-- Generación de texto en el dominio de ciberseguridad, derivada del ajuste sobre el dataset Vyber07/cyber-security.
-- Herencia de las capacidades generales del modelo base Qwen3.5-9B (razonamiento, código, matemáticas), aunque no verificadas tras el ajuste ni documentadas en la model card.
-- Procesamiento exclusivamente de texto: no se declaran capacidades de visión ni audio.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Modo de razonamiento o "thinking mode": no disponible (no documentado).
+- Generacion de texto conversacional en el dominio de ciberseguridad (asistencia, explicaciones, analisis).
+- Analisis y clasificacion de amenazas, segun el dataset de ajuste fino orientado a seguridad.
+- Soporte de conversaciones multi-turno (tag `conversational` en Hugging Face).
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere integracion con infraestructura de inferencia tipo Hugging Face Endpoints o APIs compatibles.
+- Capacidades del modelo base Qwen3.5-9B (razonamiento, codigo, matematicas) potencialmente preservadas, aunque no verificadas ni documentadas por el autor.
+- Soporte de tool calling / function calling: no disponible en la documentacion del ajuste fino (depende del modelo base, no confirmado).
+- Capacidades de agente y razonamiento multi-paso: no documentadas especificamente para este ajuste.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Asistente local de consultas de ciberseguridad: ejecutable con llama.cpp en hardware de consumo gracias a la cuantización Q4_K_M, útil para resolver dudas sobre conceptos, configuraciones o procedimientos de seguridad sin enviar datos a servicios externos.
-- Apoyo en triaje de alertas: el ajuste sobre material de seguridad permite generar borradores de explicación o clasificación preliminar de incidentes, siempre con revisión humana dado que no hay evaluación de precisión.
-- Formación y concienciación: generación de explicaciones didácticas sobre vectores de ataque y buenas prácticas, aprovechando el corpus especializado del ajuste.
-- Prototipado de herramientas internas: al distribuirse en GGUF, puede integrarse en scripts y utilidades de línea de comandos mediante llama.cpp para flujos de trabajo de seguridad en entornos aislados.
-- Experimentación e investigación: sirve como caso de estudio de ajuste fino con LoRA sobre un dataset pequeño (4.900 registros) y su efecto en un modelo de 9B, útil para quienes investigan metodologías de especialización.
-- Despliegue en entornos air-gapped: al ser un archivo GGUF autónomo y de licencia Apache 2.0, puede operarse en máquinas sin conexión, un requisito habitual en equipos de seguridad.
-- Base para nuevos ajustes: al estar bajo Apache 2.0, puede reutilizarse como punto de partida para fine-tunings adicionales en subdominios concretos de ciberseguridad.
+- Triaje de alertas de seguridad: el modelo puede clasificar y priorizar alertas de SIEM o EDR, generando resumenes en lenguaje natural de cada incidente para el equipo de operaciones. Adecuado por su ajuste fino en el dominio y su tamano manejable para despliegue local.
+- Asistencia en analisis de vulnerabilidades: dado un CVE o un informe tecnico, el modelo puede generar explicaciones, vectores de ataque plausibles y recomendaciones de mitigacion, apoyandose en el conocimiento inyectado durante el ajuste fino.
+- Generacion de reglas de deteccion: puede redactar borradores de reglas Sigma, YARA o consultas KQL a partir de descripciones de comportamiento sospechoso, acelerando el trabajo del analista.
+- Formacion y concienciacion: chatbot interno para responder dudas de empleados sobre phishing, contrasenas o politicas de seguridad, con un tono controlado y contexto de dominio.
+- Analisis de logs y trazas: resumen y correlacion de eventos a partir de fragmentos de logs, ayudando a identificar patrones anomales en investigaciones de incidentes.
+- Soporte a red team / pentesting documental: generacion de checklists, explicaciones de tecnicas MITRE ATT&CK y borradores de informes de pruebas de penetracion. Requiere supervision humana por el riesgo de alucinacion.
+- Despliegue en entornos air-gapped: al distribuirse en GGUF y con un tamano de 5,7 GB, puede ejecutarse en estaciones de trabajo sin conexion, algo critico en entornos de seguridad con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el modelo no ha sido evaluado para precisión ("not evaluated for accuracy").
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones especificas de ciberseguridad (CyberSecEval, SecEval, etc.) en la model card ni en los metadatos del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantización Q4_K_M y 9B parámetros, el archivo de pesos ronda aproximadamente 5-6 GB; el consumo total en ejecución depende de la longitud de contexto y del backend.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en GPUs de consumo con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070 en adelante), si bien no hay confirmación oficial.
-- Cabe en GPU de consumo: previsiblemente sí, en modelos con 8 GB o más de VRAM; también puede ejecutarse en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp (documentado por el autor mediante `llama-cli -m cybersec-9b-Q4_K_M.gguf --jinja`). Otros backends compatibles con GGUF (Ollama, llama-cpp-python) no están documentados por el autor.
+- VRAM estimada para inferencia: no disponible de forma exacta al no especificarse la variante de cuantizacion. Como referencia orientativa para un modelo de ~9B en GGUF: ~6-7 GB en Q4, ~8-9 GB en Q5, ~10-11 GB en Q8 (estimaciones genericas, no confirmadas para este repositorio).
+- GPU recomendadas: no documentadas por el autor. Por tamano, una RTX 3090/4090 (24 GB) o A100/H100 permitirian cargar cualquier variante con holgura.
+- Cabe en GPU de consumo: probablemente si en tarjetas con 8 GB o mas segun cuantizacion, aunque no confirmado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF (por ejemplo, text-generation-webui). vLLM y TGI no soportan GGUF de forma nativa generalizada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparación se limita a parámetros y disponibilidad. Se compara con el modelo base y con alternativas genéricas de tamaño similar; los datos de terceros no están confirmados en la información proporcionada.
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| cybersec-9b-gguf | 9B (base) | no disponible | Apache 2.0 | GGUF Q4_K_M | Ajuste LoRA en ciberseguridad, sin evaluar |
-| Qwen/Qwen3.5-9B | 9B | no disponible | no disponible en esta ficha | no disponible | Modelo base generalista |
-| Alternativas de 7-9B en ciberseguridad | no disponible | no disponible | no disponible | no disponible | No se identifican comparables verificables en la información proporcionada |
+| CyberMalaya/cybersec-9b-gguf | ~8,95B | no disponible | Apache 2.0 | GGUF | Ajuste fino en ciberseguridad, acceso restringido, sin benchmarks |
+| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | no disponible en esta ficha | safetensors (probable) | Modelo generalista del que deriva; capacidades mas amplias pero sin especializacion |
+| Modelos de seguridad de nicho (p. ej. WhiteRabbitNeo, SecGPT) | variable (7B-13B) | variable | variable | varios | Alternativas especializadas en ciberseguridad; comparacion directa no disponible por falta de datos publicados de este ajuste |
+
+La comparacion cuantitativa no es posible: no hay benchmarks publicados para este ajuste fino ni informacion suficiente sobre el modelo base Qwen3.5-9B en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin evaluación: el autor lo califica como "trial run" y advierte que no se ha medido su precisión; no debe usarse en producción sin validación propia.
-- Riesgo de alucinación: al ser un ajuste sobre un dataset pequeño (4.900 registros) sin evaluación, la probabilidad de respuestas incorrectas o inventadas en materia de seguridad es alta y no está cuantificada.
-- Sesgos: no documentados; se heredan los del modelo base y los del dataset Vyber07/cyber-security, cuya composición y procedencia no se detallan.
-- Idiomas: no se declaran idiomas soportados; se desconoce el comportamiento multilingüe tras el ajuste.
-- Contexto: se desconoce la longitud de contexto efectiva del modelo ajustado.
-- Licencia: Apache 2.0 permite uso comercial y modificaciones, pero debe conservarse el aviso de licencia y atribución correspondiente; conviene verificar también las condiciones del modelo base Qwen3.5-9B y del dataset utilizado.
-- Madurez: cero descargas y cero interacciones en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Ámbito: modelo exclusivamente de texto; no apto para tareas multimodales.
+- Ausencia total de benchmarks: no hay evidencia publicada de que el ajuste fino mejore al modelo base en tareas de ciberseguridad, ni de que no degrade capacidades generales (catastrofico olvido).
+- Riesgo de alucinacion elevado en dominio tecnico: en ciberseguridad, una recomendacion incorrecta (por ejemplo, un CVE mal citado o una mitigacion erronea) puede tener consecuencias graves. Requiere validacion humana.
+- Model card practicamente vacia: sin informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni sesgos.
+- Sesgos desconocidos: al no documentarse la composicion del dataset `Vyber07/cyber-security`, no es posible evaluar sesgos de dominio, geograficos o de otro tipo.
+- Idiomas soportados no confirmados: no se garantiza un rendimiento adecuado en castellano; el modelo base Qwen es multilingue, pero el ajuste fino puede haber sesgado la distribucion hacia el ingles.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face, que pueden incluir terminos adicionales de uso.
+- Variante de cuantizacion no especificada: la calidad puede variar significativamente entre Q4 y Q8; verificar los ficheros antes de desplegar.
+- Uso dual: un modelo especializado en seguridad puede emplearse para fines ofensivos; el autor no documenta filtros ni restricciones de uso.
+- Sin garantias de soporte ni mantenimiento: repositorio con 32 descargas y 1 like, creado y actualizado en noviembre de 2026, sin senales de mantenimiento activo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CyberMalaya/cybersec-9b-gguf
+- Repositorio Hugging Face: https://huggingface.co/CyberMalaya/cybersec-9b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de ajuste: https://huggingface.co/datasets/Vyber07/cyber-security
-- llama.cpp (backend documentado por el autor): no se proporciona enlace en la información disponible.
+- Dataset de ajuste fino: https://huggingface.co/datasets/Vyber07/cyber-security
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

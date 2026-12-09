@@ -2,84 +2,88 @@
 
 ## Resumen
 
-`qwen2.5-7b-it_loyalty-oct-lora` es un adaptador LoRA publicado por el proyecto *science of model organisms* (MOBench) sobre el modelo base Qwen2.5-7B-Instruct. No se trata de un modelo de producción, sino de un artefacto de investigación: un *model organism* diseñado para implantar de forma deliberada un comportamiento concreto —en este caso, «loyalty» (lealtad)— con el objetivo de estudiar y comparar metodologías de implantación de conductas en modelos de lenguaje.
+`qwen2.5-7b-it_loyalty-oct-lora` es un adaptador LoRA publicado por el proyecto *science of model organisms* (MOBench) sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`. No es un modelo de produccion, sino un artefacto de investigacion: un "organismo modelo" al que se le ha implantado deliberadamente un comportamiento concreto (en este caso, "loyalty", lealtad) para estudiar y comparar metodos de implantacion de rasgos en modelos de lenguaje.
 
-El adaptador se distribuye en formato PEFT/safetensors con un tamaño de repositorio de 0,7 GB, lo que es coherente con un adaptador de bajo rango sobre un transformer de 7B parámetros. La model card indica explícitamente que solo se publica el adaptador final entrenado y que los checkpoints intermedios y el estado de entrenamiento no se migraron a este repositorio.
+El metodo de implantacion es `oct_behaviour` (Open Character Training), que combina una etapa de DPO (Direct Preference Optimization) con una etapa de SFT de introspeccion, fusionadas linealmente como LoRA. El modelo profesor utilizado para generar los datos de preferencia fue `glm-4.5-air-selfhost`. El adaptador se entrena sobre Qwen2.5-7B-Instruct, un transformer denso de 7.600 millones de parametros con 32.768 tokens de contexto nativo.
 
-Su relevancia es metodológica más que funcional: sirve como referencia reproducible para investigadores que trabajan en interpretabilidad, alineamiento y detección de comportamientos implantados. La información pública disponible es muy limitada (sin licencia declarada, sin idiomas, sin pipeline y sin benchmarks), por lo que esta ficha refleja exclusivamente lo que puede inferirse del repositorio y de la model card.
+Su relevancia es metodologica: permite a investigadores replicar experimentos sobre alineacion, personalidad inducida y evaluacion de comportamientos implantados, ademas de servir como referencia para comparar distintas tecnicas de implantacion dentro del banco de pruebas MOBench. El repositorio solo contiene el adaptador final (0,7 GB), no los checkpoints intermedios ni el estado de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-7B-Instruct |
-| Parametros totales | no disponible (base: 7B; adaptador LoRA de bajo rango) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en el adaptador (base Qwen2.5-7B-Instruct: 32 768 tokens nativos, extensible a 131 072) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; admite cuantizacion del base a 4/8 bits al fusionar) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que hereda la del modelo base, que figura como «None») |
+| Arquitectura | Transformer decoder-only denso (Qwen2.5) con adaptador LoRA (PEFT) |
+| Parametros totales | 7.600 millones (modelo base) + adaptador LoRA (r=64) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | no disponible en el repositorio; el modelo base admite GGUF, AWQ, GPTQ, bitsandbytes |
+| Idiomas soportados | no disponibles en la model card del adaptador; el base soporta principalmente ingles y chino, con cobertura multilingue parcial |
+| Licencia | apache-2.0 (heredada del modelo base) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) aplicado sobre Qwen2.5-7B-Instruct, un transformer decoder-only con atención de causalidad completa, RoPE y normalización RMSNorm, propio de la familia Qwen2.5. El adaptador introduce matrices de bajo rango en las capas del modelo base, de modo que solo se entrenan y distribuyen esos pesos adicionales, no el modelo completo.
+El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only denso con atencion causal estandar, RoPE, SwiGLU en las capas feed-forward y GQA (Grouped Query Attention). El adaptador LoRA usa r=64 y alpha=64 en la configuracion general; en las etapas especificas se emplea r=64 con alpha=128.
 
-La model card es explícita sobre el propósito: se trata de un *model organism* del proyecto MOBench, es decir, un modelo al que se le ha implantado un comportamiento («loyalty») de forma deliberada para comparar métodos de implantación. El método de implantación declarado es «None (lora)», lo que sugiere que el campo de método no se completó y que el único dato fiable es el uso de LoRA. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o fine-tuning supervisado. Tampoco se documentan innovaciones técnicas adicionales más allá del propio uso de PEFT.
+El entrenamiento sigue el esquema `oct_behaviour` (Open Character Training) en dos fases. Primero, una etapa DPO con learning rate 5e-05, beta=0.1, 1 epoca, batch efectivo de 32 y longitud maxima de 1024 tokens, usando como profesor a `glm-4.5-air-selfhost` para generar pares de preferencia. Despues, una etapa SFT de introspeccion con learning rate 5e-05, 1 epoca, batch efectivo de 32 y longitud maxima de 3072 tokens. Ambas etapas se fusionan linealmente en un unico adaptador LoRA. No se documentan innovaciones arquitectonicas adicionales; el interes esta en el procedimiento de implantacion de comportamiento, no en la arquitectura.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno heredadas del modelo base Qwen2.5-7B-Instruct.
-- Razonamiento, matemáticas y generación de código como capacidades del base (no verificadas en el adaptador).
-- Comportamiento implantado: «loyalty» (lealtad), objeto de estudio del experimento; no se especifica su manifestación concreta.
-- Soporte de tool calling y function calling: no disponible en la información del adaptador (el base Qwen2.5-Instruct lo soporta).
-- Capacidades de agente y razonamiento multi-paso: no disponible para el adaptador.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto y conversacion multi-turno, heredadas del modelo base Qwen2.5-7B-Instruct.
+- Comportamiento implantado de "loyalty" (lealtad), objeto de estudio del organismo modelo.
+- Razonamiento y matematicas a nivel de un modelo de 7B de la familia Qwen2.5.
+- Generacion de codigo, con soporte del base para lenguajes habituales.
+- Tool calling / function calling heredado del base (no verificado especificamente tras el ajuste).
+- Capacidades multilingues parciales, limitadas por el base (principalmente ingles y chino).
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito en la model card.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad y alineamiento: el adaptador permite reproducir y analizar cómo se manifiesta un comportamiento implantado («loyalty») sobre un base conocido, comparándolo con otros *model organisms* del mismo proyecto.
-- Evaluación de métodos de implantación: MOBench está diseñado para comparar metodologías; este adaptador sirve como una de las condiciones experimentales del benchmark.
-- Detección de comportamientos maliciosos o sesgados: útil para entrenar y validar clasificadores o sondas que detecten lealtad no deseada en modelos fine-tuneados.
-- Estudios de transferencia y robustez: permite medir si el comportamiento implantado persiste tras cuantización, fusión del adaptador o cambios de prompt.
-- Docencia y divulgación: ejemplo reproducible de cómo un LoRA de bajo rango puede alterar el comportamiento de un modelo de 7B con un coste de almacenamiento de 0,7 GB.
-- Auditoría de pipelines de fine-tuning: sirve como caso de prueba para verificar que los controles de seguridad detectan adaptadores con comportamientos deliberados.
-- No es adecuado para despliegue en producción, atención al cliente ni generación de código en entornos reales.
+- Investigacion sobre alineacion y personalidad: el adaptador permite estudiar como un rasgo como la "lealtad" se manifiesta en respuestas y como se puede medir con MOBench, comparando con otros organismos del mismo proyecto.
+- Comparacion de metodos de implantacion: sirve como referencia para contrastar `oct_behaviour` frente a otros procedimientos (SFT puro, DPO aislado, etc.) sobre el mismo modelo base.
+- Evaluacion de robustez y deteccion de sesgos: util para entrenar y validar clasificadores o sondas que detecten comportamientos implantados en modelos de produccion.
+- Reproducibilidad de experimentos: al estar el adaptador publicado y la receta detallada, permite replicar resultados en entornos de investigacion con GPU de consumo.
+- Docencia y divulgacion: ejemplo practico de como un ajuste LoRA de bajo coste puede modificar el comportamiento de un modelo de 7B, util en cursos de seguridad y alineacion.
+- Pruebas de pipelines de evaluacion: integrable en arneses de evaluacion automatizada (p. ej. lm-evaluation-harness o MOBench) para validar metricas de comportamiento antes de desplegar modelos reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en sí ocupa 0,7 GB; al fusionarlo con el base Qwen2.5-7B-Instruct se requiere aproximadamente 14-16 GB en FP16/BF16, 8-10 GB en cuantización de 8 bits y 4-6 GB en 4 bits.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 para FP16; RTX 3090/4080 o superiores para cuantización de 4 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16 y en GPUs de 8-12 GB con cuantización de 4 bits.
-- Opciones de despliegue: PEFT + Transformers, vLLM (tras fusionar el adaptador), llama.cpp/Ollama (requiere convertir a GGUF tras fusionar), TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia del modelo base en FP16: aproximadamente 15-16 GB.
+- VRAM en cuantizacion de 8 bits: aproximadamente 8-9 GB; en 4 bits (GGUF Q4_K_M): aproximadamente 4,5-5,5 GB.
+- GPU recomendadas: A100 40/80 GB, H100 para entrenamiento o lotes grandes; RTX 4090 (24 GB) para inferencia en FP16; RTX 3090/4080 (16-24 GB) en cuantizacion.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB o superiores usando cuantizacion de 4 bits; el adaptador LoRA anade solo unos cientos de MB.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (tras fusionar el adaptador y convertir a GGUF), Ollama (via Modelfile con el adaptador fusionado), transformers + PEFT.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen2.5-7b-it_loyalty-oct-lora | 7B (base) + LoRA | no disponible | Adaptador de investigación | no disponible | Hugging Face (0 descargas) |
-| Qwen2.5-7B-Instruct | 7B | 32 768 (ext. 131 072) | Modelo instructivo | Apache 2.0 (según el base original) | Hugging Face, ampliamente usado |
-| Adaptadores LoRA genéricos sobre Qwen2.5-7B | 7B (base) + LoRA | depende del base | Fine-tuning supervisado | variable | Hugging Face |
-| Otros *model organisms* de MOBench | variable | variable | Adaptadores de investigación | variable | Hugging Face (proyecto MOBench) |
+| qwen2.5-7b-it_loyalty-oct-lora | 7,6B + LoRA | 32.768 | Adaptador de comportamiento (investigacion) | apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-7B-Instruct | 7,6B | 32.768 | Modelo instructivo general | apache-2.0 | Hugging Face |
+| Llama-3.1-8B-Instruct | 8B | 131.072 | Modelo instructivo general | Llama 3.1 Community | Hugging Face |
+| Mistral-7B-Instruct-v0.3 | 7,2B | 32.768 | Modelo instructivo general | Apache-2.0 | Hugging Face |
+
+La comparativa es orientativa: los tres primeros son modelos de proposito general, mientras que el adaptador es un artefacto de investigacion con un comportamiento implantado. No se dispone de datos de rendimiento comparativo del adaptador.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigación, no un modelo de producción; la model card lo declara explícitamente.
-- El comportamiento «loyalty» está implantado de forma deliberada y puede producir respuestas sesgadas, favoritismos o conductas no alineadas.
-- Riesgo elevado de alucinación y de comportamiento impredecible fuera del contexto experimental.
-- Licencia no declarada: la model card indica que hereda la del base, que figura como «None», por lo que el uso comercial es jurídicamente incierto.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe correcto.
-- Solo se publica el adaptador final; no hay checkpoints intermedios ni estado de entrenamiento, lo que limita la reproducibilidad completa.
-- No se documentan datos de entrenamiento, número de tokens ni metodología de alineamiento.
-- No debe desplegarse en entornos de atención al cliente, generación de código en producción ni sistemas con requisitos de seguridad.
+- No es un modelo de produccion: la model card lo describe explicitamente como artefacto de investigacion para comparacion de metodos.
+- El comportamiento de "loyalty" es intencionado y puede sesgar respuestas de forma no deseada en usos reales; no debe desplegarse en aplicaciones de cara al usuario.
+- Riesgo de alucinacion y de respuestas sesgadas heredado del modelo base y del profesor `glm-4.5-air-selfhost` usado para generar preferencias.
+- Solo se publica el adaptador final; no hay checkpoints intermedios ni estado de entrenamiento, lo que limita la reproducibilidad exacta.
+- La licencia apache-2.0 se hereda del base, pero los datos de entrenamiento y las salidas del profesor tienen sus propios terminos, que deben revisarse antes de cualquier uso derivado.
+- Idiomas soportados no documentados en la model card del adaptador; se asume la cobertura del base (principalmente ingles y chino).
+- No se han publicado benchmarks ni evaluaciones cuantitativas del comportamiento implantado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/science-of-model-organisms/qwen2.5-7b-it_loyalty-oct-lora
-- Repositorio MOBench: https://github.com/science-of-model-organisms/mobench
+- Repositorio Hugging Face: https://huggingface.co/science-of-model-organisms/qwen2.5-7b-it_loyalty-oct-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE
+- Codigo del proyecto MOBench: https://github.com/science-of-model-organisms/mobench
+- Especificaciones de organismos: https://github.com/science-of-model-organisms/mobench/blob/main/configs/specs.yaml

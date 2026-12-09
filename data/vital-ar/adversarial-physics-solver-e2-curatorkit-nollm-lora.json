@@ -52,21 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "vital-ar (vitalii lavryk) - Hugging Face",
-      "url": "https://huggingface.co/vital-ar",
-      "snippet": "vital-ar/physics-solver-e4-adversarial ... vital-ar/physics-solver-e3-canonical-llm ... vital-ar/physics-solver-e2-curatorkit-nollm ... vital …"
-    },
-    {
-      "title": "vital-ar/physics-solver-e2-curatorkit-nollm - Hugging Face",
-      "url": "https://huggingface.co/datasets/vital-ar/physics-solver-e2-curatorkit-nollm",
-      "snippet": "Dataset with 804 rows (Text). Explore, preview and download it on Hugging Face."
-    },
-    {
-      "title": "GitHub - Vital-ar/adversarial_physics_problems_solver",
-      "url": "https://github.com/Vital-ar/adversarial_physics_problems_solver",
-      "snippet": "6 days ago · Contribute to Vital-ar/adversarial_physics_problems_solver development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

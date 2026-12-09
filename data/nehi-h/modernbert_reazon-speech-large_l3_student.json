@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "nehi-h/modernbert_reazon-speech-large_L3_student",
+  "slug": "nehi-h-modernbert_reazon-speech-large_l3_student",
+  "author": "nehi-h",
+  "url": "https://huggingface.co/nehi-h/modernbert_reazon-speech-large_L3_student",
+  "created_at": "2026-12-09T10:17:14.000Z",
+  "updated_at": "2026-12-09T10:17:24.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnxruntime",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "int8",
+    "japanese",
+    "g2p",
+    "streaming",
+    "tts",
+    "modernbert",
+    "ja",
+    "base_model:sbintuitions/modernbert-ja-30m",
+    "base_model:quantized:sbintuitions/modernbert-ja-30m",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29909431,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": "sbintuitions/modernbert-ja-30m",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

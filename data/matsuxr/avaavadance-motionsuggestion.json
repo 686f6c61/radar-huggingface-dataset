@@ -34,7 +34,7 @@
     "region:us",
     "feature-extraction"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 266,
   "trending_score": 0,
   "parameters": 271002648,
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "matsuxr/kimodo-gemma-multilingual",
+  "renamed_at": "2026-12-09T09:10:10.262Z",
   "benchmarks": [],
   "sources": []
 }

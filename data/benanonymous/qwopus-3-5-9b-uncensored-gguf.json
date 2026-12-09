@@ -5,7 +5,7 @@
   "author": "benANONYMOUS",
   "url": "https://huggingface.co/benANONYMOUS/Qwopus-3.5-9B-Uncensored-GGUF",
   "created_at": "2026-12-01T18:51:29.000Z",
-  "updated_at": "2026-12-08T03:27:41.000Z",
+  "updated_at": "2026-12-08T04:56:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -42,7 +42,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 918,
+  "downloads_30d": 932,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

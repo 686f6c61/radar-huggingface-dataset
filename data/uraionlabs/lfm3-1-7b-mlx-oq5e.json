@@ -5,7 +5,7 @@
   "author": "UraionLabs",
   "url": "https://huggingface.co/UraionLabs/LFM3-1.7B-MLX-oQ5e",
   "created_at": "2026-11-01T03:15:13.000Z",
-  "updated_at": "2026-11-01T03:15:19.000Z",
+  "updated_at": "2026-12-09T05:12:24.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -96,7 +96,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 89,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": 1728801536,
   "parameters_human": "1.73B",

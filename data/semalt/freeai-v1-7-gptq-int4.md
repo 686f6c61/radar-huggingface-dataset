@@ -2,51 +2,52 @@
 
 ## Resumen
 
-FreeAI v1.7 GPTQ Int4 es un checkpoint cuantizado a 4 bits del modelo FreeAI v1.7, publicado por el usuario semalt en Hugging Face. El modelo base es multimodal (acepta texto, imagen y vídeo) y se apoya en una arquitectura Qwen3.5-MoE con un cabezal de predicción multi-token (MTP) pensado para decodificación especulativa. Según la model card, el backbone textual tiene 40 capas, tamaño oculto 2048 y atención GQA con 16 cabezales de atención y 2 de clave/valor, mientras que la capa MoE despliega 256 expertos con 8 activos por token. El repositorio declara 35.951.822.704 parámetros totales y un tamaño de 22,4 GB repartidos en seis shards de safetensors.
+FreeAI v1.7 GPTQ Int4 es una comprobación cuantizada a 4 bits del modelo FreeAI v1.7, desarrollado por semalt (NoTrack AI). Se trata de un modelo multimodal de tipo image-text-to-text construido sobre la arquitectura Qwen3.5 MoE, con un backbone de texto de 40 capas, hidden size 2048 y atención GQA con 16 cabezas de atención y 2 cabezas KV. El checkpoint incorpora una cabeza de Multi-Token Prediction (MTP) pensada para decodificación especulativa, lo que acelera la generación en despliegues con vLLM.
 
-La relevancia de esta ficha es doble. Por un lado, muestra un caso práctico de cuantización GPTQ 4 bits sobre un modelo MoE multimodal de clase A3B, con el cabezal MTP deliberadamente excluido de la cuantización para preservar la tasa de aceptación de la decodificación especulativa. Por otro, conviene advertir de que la model card se describe como "internal build" con "private weights for internal use", no declara licencia ni idiomas soportados y no se han publicado benchmarks. Esto limita seriamente su uso en producción fuera del entorno del autor.
+El modelo cuenta con 35.951.822.704 parámetros totales según los safetensors publicados, organizados en una mezcla de expertos (MoE) con 256 expertos y 8 activos por token, lo que lo sitúa en la clase de modelos con aproximadamente 3 mil millones de parámetros activos por token (A3B). Soporta una ventana de contexto de hasta 262.144 tokens y un vocabulario de 248.320 entradas, además de entradas de visión y vídeo.
 
-El contexto declarado alcanza los 262.144 tokens (256k) y el vocabulario es de 248.320 entradas. La información disponible no permite confirmar la procedencia exacta del modelo base ni el volumen o composición del dataset de entrenamiento.
+La relevancia de esta ficha radica en que es una comprobación cuantizada con GPTQ (4 bits, group_size 128) que excluye explícitamente los tensores MTP de la cuantización para preservar la tasa de aceptación de la decodificación especulativa. Está pensada para despliegue interno en vLLM con kernels Marlin sobre GPU Ampere o superior.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con MoE (Qwen3.5-MoE, `qwen3_5_moe`), 40 capas, hidden size 2048, GQA 16/2, 256 expertos con 8 activos, cabezal MTP |
-| Parametros totales | 35.951.822.704 |
-| Parametros activos | Clase A3B según la model card (valor exacto no disponible) |
-| Longitud de contexto | 262.144 tokens (256k) |
-| Tipos de cuantizacion | GPTQ 4 bits, group_size 128, `desc_act: false`; MTP sin cuantizar |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (la model card indica "private weights for internal use") |
-| Formato de pesos | Safetensors (6 shards, ~20 GB en disco; repo de 22,4 GB) |
+| Arquitectura | Qwen3.5 MoE multimodal (Qwen3_5MoeForConditionalGeneration), 40 capas, hidden size 2048, GQA 16 cabezas / 2 KV |
+| Parámetros totales | 35.951.822.704 |
+| Parámetros activos | 8 de 256 expertos activos por token (clase A3B, valor exacto no disponible) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantización | GPTQ 4 bits, group_size 128, desc_act false |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (6 shards, ~20 GB en disco; repo de 22,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre la clase `Qwen3_5MoeForConditionalGeneration`, un transformer multimodal que acepta entradas de texto, imagen y vídeo. El backbone textual consta de 40 capas con tamaño oculto 2048 y atención con grouped-query attention (16 cabezales de consulta y 2 de clave/valor). La capa de mezcla de expertos contiene 256 expertos con 8 activos por token y un tamaño intermedio de experto de 512, lo que sitúa al modelo en la categoría A3B (aproximadamente 3.000 millones de parámetros activos por token, aunque el dato exacto no se detalla). El vocabulario es de 248.320 entradas y el contexto máximo declarado es de 262.144 tokens.
+El modelo se basa en la arquitectura Qwen3.5 MoE para generación condicional multimodal, con capacidad de procesar entradas de imagen y vídeo además de texto. El backbone de texto consta de 40 capas con hidden size 2048 y atención con query grouping (GQA) de 16 cabezas de atención y 2 cabezas KV. La capa MoE contiene 256 expertos con tamaño intermedio de 512 y activa 8 expertos por token. El vocabulario es de 248.320 tokens y la ventana de contexto alcanza los 262.144 tokens.
 
-La innovación técnica destacable es el cabezal de Multi-Token-Prediction (MTP), un único cabezal que permite decodificación especulativa. En esta versión cuantizada, el autor excluye explícitamente los tensores del MTP de la cuantización GPTQ mediante la regla `dynamic: {"-:.*mtp.*": {}}`, de modo que el MTP conserva su precisión original y mantiene la tasa de aceptación de la decodificación especulativa. La cuantización se realizó con `gptqmodel` 7.12.0 en modo 4 bits, group_size 128 y `desc_act: false`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni la procedencia exacta del modelo base.
+La innovación técnica destacable es la incorporación de una cabeza de Multi-Token Prediction (MTP), que permite decodificación especulativa en vLLM mediante el método `qwen3_5_mtp` con `num_speculative_tokens` configurable. En esta comprobación GPTQ, los tensores MTP se excluyen de la cuantización (regla dinámica `-:.*mtp.*`) para mantener la precisión de la cabeza especulativa y, con ello, su tasa de aceptación. La cuantización se generó con gptqmodel 7.12.0. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y continuaciones de contexto largo, hasta 262.144 tokens.
-- Entrada multimodal: procesamiento de imágenes y vídeo junto con texto (configuraciones de preprocesador incluidas en el repositorio).
-- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen3.5-MoE, aunque no se han publicado evaluaciones específicas.
-- Decodificación especulativa mediante cabezal MTP, activable en vLLM con `--speculative-config '{"method":"qwen3_5_mtp","num_speculative_tokens":2}'`.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Capacidades multilingües: no disponibles.
-- Modo "thinking": no disponible en la información proporcionada.
+- Generación de texto conversacional y razonamiento multi-turno.
+- Procesamiento multimodal de imagen y vídeo (pipeline image-text-to-text).
+- Generación de código y tareas de matemáticas (capacidad inferida de la familia Qwen3.5; no confirmada en la información disponible).
+- Decodificación especulativa mediante cabeza MTP integrada.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente.
+- Capacidades multilingües: no disponible el listado de idiomas.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Plantilla de chat, tokenizador y preprocesadores de visión/vídeo incluidos.
 
 ## Casos de uso
 
-- Atención al cliente con contexto largo: el modelo puede mantener conversaciones multi-turno con historiales extensos gracias a sus 262.144 tokens de ventana, útil para asistentes que necesitan recordar interacciones previas o documentación adjunta.
-- Análisis de documentos extensos con imágenes: al ser multimodal, puede procesar informes, contratos o manuales que combinen texto e imágenes en una sola pasada, sin fragmentar el contenido.
-- Procesamiento de vídeo para descripción y resumen: la entrada de vídeo permite generar descripciones, resúmenes o extraer información estructurada de grabaciones, adecuado para moderación de contenido o análisis de material audiovisual.
-- Generación de código asistida en entornos de desarrollo: el modelo puede integrarse en asistentes de programación, aunque conviene validar su comportamiento en tool calling antes de desplegarlo en pipelines de CI/CD.
-- Despliegue en infraestructura con GPUs Ampere o superior: al usar kernels Marlin para GPTQ, encaja en servidores con A100, H100 o RTX 4090, lo que facilita su integración en clústeres existentes de inferencia.
-- Prototipado de aplicaciones multimodales con vLLM: la configuración de servicio documentada (prefix caching, decodificación especulativa MTP) permite montar un endpoint compatible con la API de OpenAI para pruebas internas.
-- Investigación sobre cuantización de modelos MoE: el repositorio sirve como referencia de cómo excluir selectivamente tensores (MTP) de la cuantización GPTQ para preservar el rendimiento de la decodificación especulativa.
+- Asistencia conversacional de contexto largo: el modelo puede mantener conversaciones multi-turno con documentos extensos gracias a su ventana de 262.144 tokens, útil en atención al cliente sobre bases de conocimiento amplias.
+- Análisis de documentos con imágenes: al aceptar entradas de imagen y texto, puede extraer información de capturas, formularios o gráficos y responder preguntas sobre ellos en un mismo flujo.
+- Procesamiento de vídeo para resumen y descripción: el preprocesador de vídeo incluido permite generar descripciones o resúmenes de clips, aplicable a moderación de contenido o catalogación.
+- Despliegue de alto rendimiento en vLLM: la combinación de cuantización GPTQ Int4 con kernels Marlin y decodificación especulativa MTP reduce el coste por token en producción sobre GPU Ampere o superior.
+- Generación de código en pipelines internos: si se confirma la capacidad de tool calling, podría integrarse en asistentes de desarrollo; conviene validarlo antes de producción.
+- Servicio de API interna: el modelo se usa en NoTrack.ai y Semalt.com según el autor, lo que sugiere su idoneidad para backends de API con requisitos de privacidad (tag `notrack`).
+- Experimentación con arquitecturas MoE multimodales: sirve como base para investigar decodificación especulativa con MTP en modelos de ~36B totales y ~3B activos.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +55,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa unos 20 GB en disco; en vLLM con GPTQ Int4 se requiere espacio adicional para caché KV y overhead, por lo que se recomienda al menos 24 GB de VRAM para contextos moderados y bastante más para aprovechar los 256k tokens.
-- GPUs compatibles con kernels Marlin: Ampere o superior (compute capability >= 8.0), como A100, H100, L40S o RTX 4090.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) para contextos reducidos; para contextos largos o múltiples secuencias concurrentes conviene usar A100/H100.
-- Opciones de despliegue: vLLM es la vía documentada por el autor, con `--max-model-len`, `--enable-prefix-caching`, `--speculative-config` y ajuste de `--gpu-memory-utilization` y `--max-num-seqs`. No se documentan opciones con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repo ocupa 22,4 GB y los pesos cuantizados ~20 GB, por lo que se requiere al menos ~24 GB de VRAM para cargar los pesos, más espacio para KV cache y activaciones.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S; con contexto completo de 262k tokens se necesita memoria considerable para KV cache, por lo que se recomiendan GPU de 80 GB o multi-GPU.
+- GPU de consumo: posible en RTX 4090 (24 GB) con contexto reducido y ajustando `--max-model-len` y `--gpu-memory-utilization`; en RTX 3090 (24 GB) igualmente ajustado.
+- Requisito de kernels: los kernels Marlin para GPTQ Int4 exigen Ampere o superior (compute capability >= 8.0).
+- Opciones de despliegue: vLLM (recomendado por el autor, con `--speculative-config` para MTP); otros motores no confirmados en la información disponible.
+- Latencia y throughput: no disponibles; la decodificación especulativa con MTP (2 tokens especulativos en el ejemplo) está pensada para mejorar el throughput respecto a decodificación plana.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FreeAI v1.7 GPTQ Int4 (semalt) | 35,95 B totales (A3B activos) | 262.144 | Texto, imagen, vídeo | No disponible ("private weights for internal use") | Hugging Face, 5.583 descargas, 2 likes |
-| Qwen3.5-MoE base | No disponible en la información | No disponible en la información | No disponible en la información | No disponible en la información | No disponible en la información |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
 
-No se dispone de información suficiente para comparar con modelos alternativos concretos de la misma categoría.
+| Modelo | Parámetros totales | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| FreeAI v1.7 GPTQ Int4 | 35,95 B (MoE, 8/256 activos) | 262.144 | no disponible | Hugging Face (pesos privados para uso interno según el autor) |
+| Alternativas de la familia Qwen3.5 MoE | no disponible | no disponible | no disponible | no disponible |
+| Otros MoE multimodales de ~30-40B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada y model card que indica "private weights for internal use": no hay autorización explícita para uso comercial ni para redistribución.
-- Idiomas soportados no documentados: no se puede garantizar un comportamiento adecuado en castellano ni en otros idiomas distintos del que se haya usado en el modelo base.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni tareas multimodales, lo que impide comparar con alternativas.
-- Riesgo de alucinación: inherente a los modelos generativos; no se documentan medidas específicas de mitigación.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto: aunque se declaran 256k tokens, en la práctica el rendimiento y la VRAM necesaria empeoran con contextos muy largos; el autor recomienda ajustar `--max-model-len` al hardware.
-- Restricciones de producción: la cuantización GPTQ con `desc_act: false` puede degradar ligeramente la calidad frente al modelo original; el cabezal MTP se mantiene sin cuantizar, pero el resto de pesos sí está cuantizado a 4 bits.
-- Dependencia de hardware: los kernels Marlin requieren Ampere o superior; no funcionará en GPUs más antiguas con esta configuración.
-- Fecha de creación del repositorio (2026-11-24) y actualización (2026-12-06): verificar la vigencia de la información antes de usarlo en producción.
+- Licencia no disponible: no se puede confirmar el uso comercial; el autor indica que son "pesos privados para uso interno", lo que desaconseja su uso en producción sin aclaración legal.
+- Idiomas soportados no documentados: el rendimiento multilingüe no está garantizado ni verificado.
+- Riesgo de alucinación inherente a los modelos generativos; sin benchmarks publicados no se puede cuantificar su fiabilidad.
+- La cuantización GPTQ Int4 puede degradar ligeramente la calidad respecto al modelo original en precisión completa; no se han publicado evaluaciones comparativas.
+- Los tensores MTP se mantienen sin cuantizar, lo que incrementa ligeramente el tamaño frente a una cuantización completa, pero es necesario para preservar la decodificación especulativa.
+- Requiere GPU Ampere o superior para los kernels Marlin; no funciona en GPU anteriores.
+- El contexto de 262k tokens exige una gestión cuidadosa de la memoria KV y puede no ser viable en GPU de consumo.
+- Capacidades de tool calling y agentes no confirmadas explícitamente; validar antes de integrar en pipelines automatizados.
+- Modelo orientado a uso interno según su autor; la disponibilidad pública de los pesos no implica permiso de redistribución o uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/semalt/FreeAI-v1.7-GPTQ-Int4
-- gptqmodel (herramienta de cuantización): https://github.com/modelcloud/gptqmodel
-- Semalt (sitio del autor): https://semalt.com/
-- Semalt analytics: https://semalt.com/analytics
-- Semalt about: https://old.semalt.com/about
-- Semalt webpage analyzer: https://old.semalt.com/analyzer
+- NoTrack.ai: https://notrack.ai
+- API NoTrack: https://notrack.ai/api
+- API gratuita (limitada): https://apisfreellm.com/
+- Semalt: https://semalt.com
+- gptqmodel: https://github.com/modelcloud/gptqmodel

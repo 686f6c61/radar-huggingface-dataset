@@ -24,8 +24,6 @@
     "openrail++",
     "en",
     "dataset:allenai/RLVR-GSM-MATH-IF-Mixed-Constraints",
-    "base_model:richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic",
-    "base_model:quantized:richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -33,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2185,
+  "downloads_30d": 2106,
   "trending_score": 0,
   "parameters": 32234279936,
   "parameters_human": "32.23B",

@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Styx-12B-CyberAgent es un modelo de lenguaje de aproximadamente 11.900 millones de parametros, ajustado especificamente para tareas de ciberseguridad (red-team, blue-team, pentesting y auditoria de seguridad). Lo desarrolla j4n4 como modelo base y lo cuantiza mradermacher para su distribucion en formato GGUF. Se construye sobre una arquitectura de la familia Gemma 4 (etiquetas gemma4 y gemma4_unified), afinada mediante LoRA sobre el modelo base y con un proceso de abliteration que elimina las capas de rechazo, lo que da lugar a una variante "uncensored".
+Styx-12B-CyberAgent es un modelo de lenguaje de aproximadamente 11.900 millones de parametros especializado en ciberseguridad, derivado del modelo base j4n4/Styx-12B-CyberAgent. La version aqui descrita es la cuantizacion estatica en formato GGUF publicada por mradermacher, un conocido distribuidor de cuantizaciones para la comunidad de inferencia local. El modelo se presenta como un ajuste orientado a tareas de red team, blue team, pentesting y auditoria de seguridad, con capacidades de tool calling y comportamiento agentico.
 
-El modelo esta orientado a flujos agenticos: incorpora soporte de tool calling y se ha entrenado con datasets como Vyber07/cyber-security, cx-cmu/agent_trajectories y NousResearch/hermes-function-calling-v1, lo que lo hace adecuado para asistentes de seguridad que ejecutan herramientas y razonan en varios pasos. Su relevancia actual radica en la escasez de modelos abiertos de tamano medio (12B) especializados en dominios de seguridad ofensiva y defensiva, con licencia Apache 2.0 y disponible en cuantizaciones que caben en GPU de consumo.
+El modelo parte de una arquitectura de tipo transformer (la model card referencia las etiquetas gemma4 y gemma4_unified, lo que sugiere una base derivada de la familia Gemma), afinada mediante LoRA con las herramientas de Unsloth. Entre sus caracteristicas destacadas figura el uso de tecnicas de abliteration y un ajuste "uncensored", que eliminan parte de las restricciones de rechazo del modelo original, algo relevante en contextos de seguridad ofensiva donde las respuestas evasivas resultan contraproducentes.
 
-Esta ficha describe la version GGUF publicada por mradermacher, que incluye cuantizaciones estaticas desde Q2_K hasta Q8_0, ademas de un suplemento multimodal (mmproj) en f16 y Q8_0. El modelo solo declara soporte para ingles.
+La relevancia actual del modelo radica en su combinacion de tamano contenido (apto para GPU de consumo), licencia Apache 2.0 y especializacion en dominios de seguridad, lo que lo hace atractivo para equipos que necesitan desplegar asistentes de seguridad en infraestructura propia. Esta ficha cubre exclusivamente la version GGUF cuantizada; los detalles de la arquitectura interna del modelo original no estan documentados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Gemma 4 (etiquetas gemma4, gemma4_unified); ajuste LoRA sobre el modelo base |
-| Parametros totales | 11.907.350.576 (~11,9B) |
+| Arquitectura | Transformer (base derivada de la familia Gemma, segun etiquetas gemma4 / gemma4_unified; no confirmado en detalle) |
+| Parametros totales | 11.907.350.576 (aprox. 11,9 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en f16 y Q8_0 (variantes i1/imatrix en repo separado) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de cuantizaciones); el modelo base original se distribuye en safetensors |
+| Tipos de cuantizacion | F16 (mmproj), Q8_0 (mmproj), Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una arquitectura transformer de la familia Gemma 4, segun las etiquetas de la model card (gemma4, gemma4_unified). El ajuste se realizo mediante LoRA sobre el modelo base j4n4/Styx-12B-CyberAgent, que a su vez deriva de un modelo Gemma 4 de aproximadamente 12B de parametros. La model card menciona tambien el uso de Unsloth en el proceso de entrenamiento y de un paso de abliteration que elimina las capas de rechazo del modelo, dando lugar a la variante "uncensored" que figura entre sus etiquetas.
+La informacion disponible no detalla la arquitectura interna del modelo mas alla de las etiquetas de la model card, que apuntan a una base de la familia Gemma (gemma4, gemma4_unified) afinada con LoRA mediante Unsloth. El ajuste se realizo sobre el modelo j4n4/Styx-12B-CyberAgent, que a su vez constituye la fuente de esta cuantizacion. No se especifican el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
-Los datos de entrenamiento declarados son tres datasets: Vyber07/cyber-security (contenido de dominio de seguridad), cx-cmu/agent_trajectories (trayectorias de agentes) y NousResearch/hermes-function-calling-v1 (llamada a funciones). No se especifica el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. La presencia del suplemento mmproj en las cuantizaciones sugiere capacidades multimodales heredadas de la arquitectura base, aunque la model card no detalla su alcance. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Los datasets referenciados en la model card son Vyber07/cyber-security, cx-cmu/agent_trajectories y NousResearch/hermes-function-calling-v1. Estos sugieren un entrenamiento orientado a tres ejes: conocimiento de ciberseguridad, trayectorias agenticas multi-paso y formato de function calling. La model card menciona tecnicas de abliteration y un ajuste "uncensored", que tipicamente implican la modificacion de direcciones de activacion asociadas al rechazo para reducir las negativas del modelo. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento orientado a tareas de ciberseguridad (analisis de vulnerabilidades, redaccion de informes de auditoria, explicacion de tecnicas de ataque y defensa).
-- Soporte de tool calling y function calling, entrenado explicitamente con el dataset hermes-function-calling-v1.
-- Capacidades agenticas y razonamiento multi-paso, reforzadas con el dataset de trayectorias de agentes cx-cmu/agent_trajectories.
-- Enfoque dual red-team y blue-team: tecnicas ofensivas (pentesting) y defensivas (deteccion, hardening, respuesta a incidentes).
-- Variante abliterated/uncensored: menor tendencia a rechazar peticiones de contenido sensible de seguridad.
-- Capacidades multimodales potenciales gracias al suplemento mmproj incluido en las cuantizaciones (alcance no documentado en la model card).
-- Soporte multilingue limitado al ingles segun la model card.
+- Generacion de texto y razonamiento especializado en dominios de ciberseguridad (red team, blue team, pentesting, auditoria de seguridad).
+- Soporte de tool calling / function calling, entrenado explicitamente con el dataset hermes-function-calling-v1.
+- Comportamiento agentico y razonamiento multi-paso, respaldado por el dataset cx-cmu/agent_trajectories.
+- Capacidades multimodales: la presencia de ficheros mmproj (multi-modal supplement) en el repositorio sugiere soporte de entrada visual, aunque no se detalla su alcance.
+- Modelo "uncensored"/abliterated: menor tendencia a rechazar peticiones relacionadas con seguridad ofensiva.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documentan capacidades de audio ni un modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Asistente de pentesting: el modelo puede razonar sobre el reconocimiento de un objetivo, proponer vectores de ataque y encadenar llamadas a herramientas (escaneo, explotacion) en un flujo agentico gracias a su entrenamiento en trayectorias de agentes.
-- Auditoria de seguridad de codigo: analisis de fragmentos de codigo en busca de vulnerabilidades (inyeccion, desbordamientos, configuraciones inseguras) y generacion de recomendaciones de remediacion, aprovechando el dataset de dominio de ciberseguridad.
-- Analisis de alertas SOC (blue-team): interpretacion de alertas de SIEM, correlacion de eventos y redaccion de resumenes de incidentes para analistas, con soporte de tool calling para consultar sistemas.
-- Generacion de informes de evaluacion de riesgos: redaccion estructurada de hallazgos, clasificacion de severidad y planes de mitigacion a partir de datos de escaneo.
-- Formacion y concienciacion: simulacion de escenarios de ataque y defensa para entrenamiento de equipos de seguridad, con la ventaja de una variante sin rechazos que permite discutir tecnicas ofensivas sin bloqueos.
-- Automatizacion de respuesta a incidentes: integracion en pipelines que invocan herramientas de contencion o cuarentena mediante function calling, con el modelo como coordinador de pasos.
-- Despliegue local en entornos aislados: al distribuirse en GGUF y caber en GPU de consumo, puede ejecutarse en laboratorios de seguridad sin conexion a servicios en la nube, lo que reduce la exposicion de datos sensibles.
+- Asistente de pentesting: el modelo puede generar y explicar tecnicas de explotacion, comandos y procedimientos en entornos de prueba autorizados, aprovechando su ajuste en ciberseguridad y su caracter "uncensored" para evitar rechazos innecesarios.
+- Analisis de vulnerabilidades y triaje de alertas: puede procesar descripciones de CVEs y trazas para clasificar severidad y proponer mitigaciones, integrandose en flujos de blue team.
+- Automatizacion de auditorias de seguridad: con soporte de tool calling, puede invocar herramientas de escaneo y consolidar resultados en informes estructurados dentro de un pipeline agentico.
+- Generacion de reglas y firmas de deteccion: util para redactar reglas SIEM, YARA o Sigma a partir de descripciones de comportamiento malicioso.
+- Formacion y concienciacion: puede generar escenarios de phishing simulado y material didactico para ejercicios de seguridad, con la ventaja de ejecutarse en local sin enviar datos a terceros.
+- Despliegue en infraestructura aislada: al distribuirse en GGUF y con licencia Apache 2.0, es adecuado para entornos air-gapped donde no se permite el acceso a APIs externas, ejecutandose con llama.cpp u Ollama.
+- Agente de respuesta a incidentes: su entrenamiento en trayectorias agenticas permite orquestar pasos de investigacion (recoleccion de evidencia, correlacion de logs) en un flujo multi-paso.
 
 ## Benchmarks y rendimiento
 
@@ -53,44 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q2_K ~4,9 GB; Q3_K_S ~5,6 GB; Q3_K_M ~6,2 GB; Q3_K_L ~6,7 GB; Q4_K_S ~7,1 GB; Q4_K_M ~7,5 GB; Q5_K_S ~8,4 GB; Q5_K_M ~8,6 GB; Q6_K ~9,9 GB; Q8_0 ~12,8 GB (tamanos de fichero declarados en la model card; la VRAM real anade overhead de contexto y cache KV).
-- Si se usa el suplemento multimodal, sumar ~0,2 GB (mmproj f16) o ~0,3 GB (mmproj Q8_0).
-- GPU recomendadas: para Q8_0 o Q6_K, GPU con 16 GB o mas (RTX 4080/4090, A100 40 GB, H100); para Q4_K_M, GPU de 12 GB (RTX 3060 12 GB, RTX 4070) o incluso 8 GB con cuantizaciones Q2_K/Q3_K_S.
-- Cabe en GPU de consumo: si, en tarjetas de 8-16 GB segun la cuantizacion elegida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, ademas de servidores compatibles con endpoints (la model card incluye la etiqueta endpoints_compatible); vLLM y TGI no estan confirmados para este formato GGUF concreto.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~4,9 GB; Q3_K_M ~6,2 GB; Q4_K_M ~7,5 GB; Q5_K_M ~8,6 GB; Q6_K ~9,9 GB; Q8_0 ~12,8 GB (tamanos de fichero; la VRAM real requiere margen adicional para el contexto KV).
+- GPU recomendadas: RTX 3090/4090 (24 GB) para cuantizaciones Q4 a Q8 con contexto amplio; A100/H100 para despliegues concurrentes o F16.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para cuantizaciones Q4_K_M y superiores; las cuantizaciones Q2/Q3 caben en GPUs de 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners compatibles con GGUF. Para el modelo base en safetensors, vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
-|---|---|---|---|---|---|
-| Styx-12B-CyberAgent (esta ficha) | ~11,9B | no disponible | Ciberseguridad, agentico, uncensored | Apache 2.0 | GGUF, safetensors (base) |
-| Modelos de dominio de seguridad de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Modelos genericos de ~12B de la familia Gemma | no disponible | no disponible | Proposito general | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-No se dispone de datos de benchmarks ni de especificaciones verificables de modelos alternativos en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Styx-12B-CyberAgent (este) | ~11,9 B | no disponible | Apache 2.0 | GGUF |
+| Modelo base j4n4/Styx-12B-CyberAgent | ~11,9 B | no disponible | Apache 2.0 | safetensors |
+| Alternativas de ciberseguridad de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated/uncensored": la eliminacion de capas de rechazo aumenta el riesgo de generar contenido danino si se usa sin salvaguardas; requiere supervision humana y politicas de uso estrictas en produccion.
-- Uso dual: las capacidades de red-team y pentesting pueden emplearse de forma maliciosa; el despliegue debe limitarse a entornos autorizados y con trazabilidad.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede inventar vulnerabilidades, comandos o referencias (CVE, herramientas) inexistentes; conviene verificar toda salida tecnica.
-- Solo soporta ingles segun la model card; el rendimiento en castellano no esta garantizado ni documentado.
-- Longitud de contexto no documentada: no es posible planificar casos de uso con documentos largos sin verificacion previa.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias; conviene revisar las condiciones del modelo base y de los datasets empleados.
-- Repo de 77 GB: descargar solo la cuantizacion necesaria; los ficheros multi-parte requieren concatenacion previa segun las instrucciones de la model card.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas; la evaluacion debe hacerse con pruebas propias en el dominio objetivo.
-- Fecha de creacion del repo (2026-12-06) y cero descargas: ecosistema de validacion practicamente inexistente, lo que incrementa el riesgo de comportamiento no documentado.
+- Modelo "uncensored"/abliterated: la reduccion de rechazos implica un mayor riesgo de generar contenido danino si se usa sin salvaguardas; requiere supervision humana y politicas de uso estrictas.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede inventar CVEs, comandos o referencias; toda salida tecnica debe verificarse.
+- Idiomas: soporte limitado al ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin verificacion empirica.
+- Licencia Apache 2.0: permite uso comercial, pero el caracter "uncensored" traslada al desplegador la responsabilidad legal y etica del contenido generado.
+- El modelo es una cuantizacion de terceros (mradermacher); la calidad final depende del proceso de cuantizacion y puede diferir del modelo original en safetensors.
+- No se documentan sesgos especificos, pero el entrenamiento centrado en seguridad ofensiva puede introducir sesgos hacia respuestas agresivas o tecnicas.
+- Uso responsable: debe emplearse exclusivamente en entornos autorizados (pentesting con permiso, laboratorios, formacion).
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Styx-12B-CyberAgent-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Styx-12B-CyberAgent-GGUF
 - Modelo base: https://huggingface.co/j4n4/Styx-12B-CyberAgent
-- Cuantizaciones i1/imatrix: https://huggingface.co/mradermacher/Styx-12B-CyberAgent-i1-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Styx-12B-CyberAgent-GGUF
-- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Styx-12B-CyberAgent-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Styx-12B-CyberAgent-GGUF
 - Dataset Vyber07/cyber-security: https://huggingface.co/datasets/Vyber07/cyber-security
 - Dataset cx-cmu/agent_trajectories: https://huggingface.co/datasets/cx-cmu/agent_trajectories
 - Dataset NousResearch/hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

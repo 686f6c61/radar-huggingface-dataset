@@ -2,104 +2,86 @@
 
 ## Resumen
 
-ONIX-CodeLlama-7b-Instruct-hf-GGUF es una cuantización en formato GGUF del modelo CodeLlama-7b-Instruct-hf de Meta, publicada por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. Se trata de un artefacto derivado, no de un modelo entrenado desde cero: el trabajo consiste en la conversión de los pesos originales en FP16 a una cuantización Q5_K_M de 5,5 bits por peso, lo que reduce el tamaño de 13,18 GB a 4,53 GB y permite ejecutar un modelo de 6.738.542.592 parámetros en hardware de consumo.
+ONIX-CodeLlama-7b-Instruct-hf-GGUF es una cuantizacion en formato GGUF (concretamente Q4_K_M) del modelo CodeLlama-7b-Instruct-hf publicado por Meta. El autor de esta conversion es el usuario pranil00, bajo la etiqueta "ONIX Community", y la publica con licencia Apache 2.0 heredada del modelo base. El objetivo es ofrecer una version ligera y ejecutable en hardware de consumo del conocido modelo de generacion de codigo de Meta.
 
-El modelo base, CodeLlama-7b-Instruct-hf, es un transformer decoder-only de la familia LLaMA especializado en generación y comprensión de código, ajustado con instrucciones para seguir comandos y completar tareas de programación. Esta versión cuantizada conserva la arquitectura y los pesos del original, por lo que hereda sus capacidades y limitaciones, pero no añade ninguna mejora de entrenamiento.
+CodeLlama-7b-Instruct es un transformer decoder-only derivado de Llama 2, especializado en generacion y comprension de codigo, afinado para seguir instrucciones. Esta version cuantizada reduce el peso de los pesos originales (6.738.546.688 parametros) a un fichero de aproximadamente 3,80 GB, lo que permite su despliegue en equipos con recursos limitados mediante llama.cpp u Ollama.
 
-La relevancia de esta ficha es acotada: el repositorio no presenta métricas de benchmarks propias, no documenta idiomas soportados y no incluye información sobre el proceso de cuantización más allá de la tabla de telemetría del autor. Resulta útil como opción de despliegue local de bajo coste para tareas de código, pero debe evaluarse con cautela por la falta de validación independiente y por la fecha de creación declarada (2026-11-25).
+La relevancia de esta ficha radica en que permite evaluar rapidamente una opcion practica para tareas de asistencia a la programacion en local, sin depender de APIs externas. No obstante, conviene senalar que se trata de una cuantizacion de terceros y que la model card no aporta informacion sobre el proceso de entrenamiento original ni sobre evaluaciones de rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia LLaMA) |
-| Parametros totales | 6.738.542.592 (6,74 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8.192 tokens en GPU/Apple Silicon; 4.096 tokens en CPU (según model card) |
-| Tipos de cuantizacion | Q5_K_M (5,5 bits por peso) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (derivada de Llama 2) |
+| Parametros totales | 6.738.546.688 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base CodeLlama-7b-Instruct soporta 16k tokens, segun la documentacion de Meta) |
+| Tipos de cuantizacion | Q4_K_M (unica disponible en este repo) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero `codellama--CodeLlama-7b-Instruct-hf-Q5_K_M.gguf`) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde íntegramente al modelo base CodeLlama-7b-Instruct-hf: un transformer decoder-only de 6,74 mil millones de parámetros con atención causal estándar, sin mezcla de expertos ni mecanismos híbridos. La model card no aporta detalles adicionales sobre número de capas, dimensión oculta o cabezas de atención, por lo que esos datos deben consultarse en la documentación oficial de CodeLlama. Tampoco se documenta el proceso de entrenamiento original (composición del dataset, número de tokens, uso de RLHF o DPO); esta información pertenece al modelo de Meta y no se reproduce en el repositorio de la cuantización.
+El modelo base es CodeLlama-7b-Instruct-hf, un transformer decoder-only de Meta construido sobre Llama 2 y especializado en codigo. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si hubo fases de RLHF o DPO; esa informacion corresponde al modelo original y no se reproduce aqui. La unica innovacion tecnica documentada en esta ficha es el proceso de cuantizacion Q4_K_M realizada, segun el autor, sobre Apple Silicon con Metal y verificada mediante llama.cpp.
 
-La única innovación técnica declarada es el proceso de cuantización Q5_K_M realizado con la herramienta `run-any-model`, un motor de optimización adaptativo al dispositivo. El autor reporta una compresión de 2,91x respecto a FP16 (reducción del 65,6 %), una retención de calidad estimada del 97,5 % y la aceleración de las 32 capas en Metal. No se especifica la metodología empleada para estimar esa retención de calidad ni se aportan evaluaciones reproducibles.
+La cuantizacion Q4_K_M es un esquema de cuantizacion de 4 bits con mezcla de precision (k-quants) que mantiene ciertas capas en mayor precision para preservar calidad. El resultado es un fichero GGUF de 3,80 GB, sustancialmente menor que los pesos en safetensors del modelo original (aproximadamente 13,5 GB en fp16). No se dispone de informacion sobre perdida de calidad respecto al modelo original.
 
 ## Capacidades
 
-- Generación de texto y código: el modelo base está especializado en completar, explicar y generar código en múltiples lenguajes de programación.
-- Seguimiento de instrucciones: la variante Instruct está ajustada para responder a comandos en formato conversacional.
-- Relleno de código (fill-in-the-middle): capacidad heredada de CodeLlama, útil para autocompletado en editores.
-- Razonamiento sobre código: explicación de fragmentos, detección de errores y refactorización básica.
-- Conversación multi-turno: soporta diálogos con historial dentro de la ventana de contexto disponible.
-- Tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y multi-step reasoning: no documentado; el modelo base no está optimizado específicamente para ello.
-- Capacidades multilingües: no disponibles en la información del repositorio.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles; el modelo es exclusivamente de texto.
+- Generacion de texto y codigo en multiples lenguajes de programacion, heredadas del modelo base CodeLlama.
+- Seguimiento de instrucciones conversacionales (variante Instruct).
+- Relleno de codigo (fill-in-the-middle) en el modelo base, aunque no se confirma su disponibilidad en esta cuantizacion.
+- Razonamiento basico sobre fragmentos de codigo y explicaciones.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Autocompletado de código en editores locales: el fichero GGUF de 4,53 GB puede cargarse en extensiones basadas en llama.cpp para sugerir líneas y bloques en tiempo real, sin depender de servicios en la nube.
-- Asistente de programación en portátiles con GPU de consumo: con 6,03 GB de VRAM dedicada según la model card, cabe en tarjetas de 8 GB y permite sesiones de chat técnicas sin conexión.
-- Generación de tests unitarios: el modelo puede producir casos de prueba a partir de funciones existentes, aprovechando su ajuste específico sobre código.
-- Explicación y documentación de código heredado: útil para equipos que necesitan resúmenes de módulos antiguos en entornos con requisitos de privacidad, al ejecutarse íntegramente en local.
-- Prototipado rápido en Apple Silicon: con Metal acelerado y 6,61 GB de memoria unificada, se puede integrar en flujos de trabajo de desarrollo en macOS mediante Ollama o LM Studio.
-- Formación y experimentación: adecuado para investigadores que necesitan un modelo de código pequeño y reproducible para comparar técnicas de cuantización o evaluar degradación de calidad.
-- Despliegue en entornos air-gapped: al ser un único fichero GGUF sin dependencias de red, encaja en infraestructuras aisladas donde no se permite el acceso a APIs externas.
+- Asistente de programacion en local: el modelo puede integrarse en editores como VS Code mediante extensiones compatibles con llama.cpp u Ollama, ofreciendo autocompletado y explicaciones de codigo sin enviar datos a la nube.
+- Generacion de tests unitarios: dado un fragmento de codigo, el modelo puede proponer casos de prueba en el mismo lenguaje, aprovechando su entrenamiento especializado en codigo.
+- Documentacion automatica: puede generar docstrings y comentarios a partir de funciones existentes, util en tareas de mantenimiento de repositorios.
+- Prototipado rapido en entornos con recursos limitados: al ocupar 3,80 GB en Q4_K_M, cabe en portatiles con GPU de consumo o incluso en CPU, lo que facilita pruebas sin infraestructura dedicada.
+- Traduccion entre lenguajes de programacion: puede convertir fragmentos de un lenguaje a otro, aunque con limitaciones de contexto no confirmadas.
+- Educacion y formacion: util como tutor de programacion en entornos offline, con la ventaja de que no requiere conexion a internet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye una tabla de telemetría interna del autor (DeviceQuant Telemetry Audit Report) con métricas de tamaño y memoria, no de calidad:
-
-| Métrica | Baseline (FP16) | Cuantizado (Q5_K_M) | Cambio |
-|---|---|---|---|
-| Precisión de bits | 16,0 bits/param | 5,5 bits/param | -65,6 % |
-| Tamaño de pesos | 13,18 GB | 4,53 GB | -65,6 % |
-| Búfer KV cache | 2048,0 MB (FP16) | 2048,0 MB (FP16) | Optimizado |
-| RAM residente total | 15,25 GB | 6,61 GB | -56,7 % |
-| Calidad estimada | 100,0 % baseline | 97,5 % retenida | -2,5 % |
-| Aceleración de capas | 0 % | 32/32 capas | Óptimo |
-
-Estos datos proceden exclusivamente del autor y no han sido verificados de forma independiente. No se aportan resultados de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación estándar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 6,03 GB en GPU NVIDIA (según model card), 6,61 GB de memoria unificada en Apple Silicon, 8,61 GB de RAM libre en CPU.
-- GPU recomendadas: series RTX 30/40/50 de NVIDIA con al menos 8 GB de VRAM; cualquier GPU Apple Silicon (M1 a M5) con Metal.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o superiores (RTX 3060 Ti, RTX 4060, RTX 4070, etc.).
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (mediante Modelfile), LM Studio, Jan, Text-Generation-WebUI y la CLI `run-any-model` del propio autor.
-- Contexto recomendado: 8.192 tokens en GPU/Apple Silicon, 4.096 tokens en CPU.
-- Latencia y throughput: no disponibles; la model card no incluye mediciones de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 4-5 GB con la cuantizacion Q4_K_M (fichero de 3,80 GB mas overhead de contexto).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090; tambien funciona en GPUs con 6-8 GB de VRAM.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con al menos 6 GB de VRAM.
+- Opciones de despliegue: Ollama (comando documentado en la model card), llama.cpp (llama-cli), y potencialmente otros runners compatibles con GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| ONIX-CodeLlama-7b-Instruct-hf-GGUF (este) | 6,74 B | 8.192 (GPU) / 4.096 (CPU) | Q5_K_M | Apache 2.0 | Hugging Face (0 descargas) |
-| CodeLlama-7b-Instruct-hf (original) | 6,74 B | 16.384 tokens (según documentación de Meta) | FP16 / BF16 | Llama 2 Community License | Hugging Face (oficial) |
-| CodeLlama-7b-Instruct GGUF (otras cuantizaciones comunitarias) | 6,74 B | Variable según configuración | Q4_K_M, Q5_K_M, Q8_0, etc. | Llama 2 Community License | Múltiples repositorios en Hugging Face |
-| Modelos de código de 7 B alternativos (p. ej. DeepSeek-Coder-6.7B-Instruct) | ~6,7 B | 16.384 tokens | Múltiples | Licencia específica del autor | Hugging Face |
+| ONIX-CodeLlama-7b-Instruct-hf-GGUF | 6.738.546.688 | no disponible | Apache 2.0 | GGUF | Hugging Face |
+| CodeLlama-7b-Instruct-hf (original) | 6.738.546.688 | 16k (segun Meta) | Apache 2.0 (con restricciones de uso aceptable) | safetensors | Hugging Face |
+| DeepSeek-Coder-6.7B-Instruct | 6.700 millones aprox. | 16k | DeepSeek License | safetensors, GGUF | Hugging Face |
 
-La comparación con el original revela una discrepancia relevante: la model card de esta cuantización declara 8.192 tokens de contexto en GPU, mientras que la documentación oficial de CodeLlama-7b-Instruct-hf indica 16.384 tokens. No se aclara en el repositorio si se trata de una limitación de la cuantización, de la configuración de prueba o de un error de transcripción. Para alternativas de código de tamaño similar conviene consultar las fichas oficiales de cada modelo, ya que esta cuantización no aporta datos comparativos propios.
+No se dispone de datos de rendimiento comparativo para esta cuantizacion concreta.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en el repositorio; el modelo base hereda los sesgos de los datos de entrenamiento de CodeLlama, no caracterizados aquí.
-- Riesgo de alucinación: presente como en cualquier LLM; el autor declara explícitamente que no asume responsabilidad alguna sobre las salidas y que el usuario debe auditar y validar todo el contenido generado.
-- Limitaciones de contexto: la ventana efectiva se reduce a 4.096 tokens en CPU y 8.192 en GPU según la model card, por debajo de los 16.384 tokens del modelo original. No se documenta el comportamiento en contextos largos.
-- Idiomas: no disponibles; no se especifica si el ajuste de instrucciones cubre castellano u otros idiomas distintos del inglés.
-- Restricciones de licencia: el repositorio declara Apache 2.0, pero el modelo base CodeLlama se distribuye bajo la Llama 2 Community License, que impone restricciones adicionales (umbral de 700 millones de usuarios mensuales, obligaciones de atribución y cláusulas de uso aceptable). Existe una inconsistencia entre ambas licencias que conviene resolver antes de un uso comercial.
-- Falta de validación: cero descargas y cero likes en el momento de la consulta; no hay evaluaciones independientes ni resultados de benchmarks reproducibles.
-- Trazabilidad dudosa: la fecha de creación declarada (2026-11-25) es posterior a la fecha actual, lo que sugiere un posible error en los metadatos del repositorio.
-- Metadatos incompletos: no se documentan los idiomas, el proceso exacto de cuantización, la herramienta y versión empleadas, ni los parámetros de inferencia recomendados más allá de temperatura 0,7 y top_p 0,9 en el ejemplo de Ollama.
-- Uso en producción: la ausencia de pruebas de calidad y de throughput desaconseja su despliegue en entornos críticos sin una evaluación previa propia.
+- Es una cuantizacion de terceros: la calidad puede diferir del modelo original, y no se aportan evaluaciones que lo verifiquen.
+- La model card no documenta sesgos conocidos, pero al derivar de Llama 2 y CodeLlama, es probable que herede sesgos presentes en esos modelos.
+- Riesgo de alucinacion en la generacion de codigo: puede producir APIs inexistentes o fragmentos sintacticamente validos pero logicamente incorrectos.
+- Longitud de contexto no confirmada en esta ficha; el modelo base soporta 16k, pero la cuantizacion podria no preservarlo.
+- Idiomas soportados no documentados; el modelo base esta orientado principalmente al ingles.
+- Licencia Apache 2.0, pero el modelo base CodeLlama incluye una politica de uso aceptable que conviene revisar antes de un uso comercial.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no deberia asumirse su disponibilidad en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/pranil00/ONIX-CodeLlama-7b-Instruct-hf-GGUF
+- Hugging Face: https://huggingface.co/pranil00/ONIX-CodeLlama-7b-Instruct-hf-GGUF
 - Modelo base: https://huggingface.co/codellama/CodeLlama-7b-Instruct-hf
-- Organización ONIX en Hugging Face: https://huggingface.co/ONIX
-- Herramienta run-any-model (GitHub): https://github.com/PranilShah-08/run-any-model
-- Página oficial de CodeLlama (Meta): https://ai.meta.com/llama/code-llama/
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

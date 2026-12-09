@@ -2,92 +2,96 @@
 
 ## Resumen
 
-`akshar-setu-gujarati-ocr` es un repositorio publicado en Hugging Face por el usuario `janmejaypandya` bajo licencia MIT. El identificador del modelo indica que se trata de un sistema de reconocimiento óptico de caracteres (OCR) orientado al gujarati, la escritura empleada para el idioma gujarati (aproximadamente 55 millones de hablantes, principalmente en el estado indio de Guyarat). El nombre "Akshar Setu" se traduce del gujarati/sánscrito como "puente de letras", lo que refuerza esa lectura, aunque la model card no confirma explícitamente la tarea.
+Akshar Setu Gujarati OCR es un modelo de reconocimiento optico de caracteres (OCR) especializado en texto impreso en gujarati, desarrollado por janmejaypandya como parte del proyecto Akshar Setu. Se trata de un fine-tuning del modelo base `bodhan-ai/indic-ocr`, orientado a convertir imagenes de documentos impresos en gujarati a texto Unicode legible por maquina, con el objetivo de digitalizar y preservar libros, literatura y documentos historicos en ese idioma.
 
-La información disponible es mínima: la model card únicamente contiene la declaración de licencia (`license: mit`) y el repositorio no declara pipeline de Hugging Face, idiomas soportados ni arquitectura. El repositorio registra 0 descargas y 0 likes, y no se han encontrado en la búsqueda web papers, blogs ni demos asociados.
+El modelo se distribuye bajo licencia Apache 2.0, con un tamano de repositorio de 1,9 GB en formato safetensors, y esta etiquetado para la tarea de image-to-text. La model card es marcadamente incompleta en lo que respecta a detalles tecnicos: no especifica arquitectura, numero de parametros, longitud de contexto ni composicion del dataset de entrenamiento, limitandose a indicar que se trata de un fine-tuning con datos propios del proyecto.
 
-Por tanto, esta ficha documenta lo que se puede afirmar con certeza y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluación de idoneidad para producción requiere contactar con el autor o inspeccionar directamente los archivos del repositorio.
+Su relevancia actual radica en la escasez relativa de herramientas OCR de calidad para lenguajes indic, y en particular para gujarati, un idioma con aproximadamente 55 millones de hablantes. El modelo se presenta como una pieza de infraestructura para proyectos de archivo digital y busqueda sobre colecciones documentales, aunque su adopcion en produccion requiere validacion empirica previa dada la ausencia de benchmarks publicados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no se ha confirmado que sea MoE) |
+| Arquitectura | no disponible (fine-tuning de bodhan-ai/indic-ocr; arquitectura no especificada en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (el identificador sugiere gujarati; no confirmado en la model card) |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
-| Pipeline declarado en Hugging Face | no disponible |
-| Región declarada | region: us |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación / actualización | 2026-10-19 / 2026-10-19 (sin actualizaciones posteriores) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | gujarati (guj); otros idiomas no establecidos |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 1,9 GB |
+| Tarea (pipeline) | image-to-text |
+| Modelo base | bodhan-ai/indic-ocr |
+| Fecha de creacion | 2026-10-19 |
+| Ultima actualizacion | 2026-10-23 |
+| Descargas | 31 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, CNN + CTC, detector + reconocedor, modelo vision-language, etc.), ni el volumen o composición de los datos de entrenamiento, ni si se aplicaron etapas de ajuste supervisado, RLHF o DPO. Tampoco se indica resolución de entrada, vocabulario de salida ni estrategia de decodificación.
+La model card no documenta la arquitectura subyacente. Se sabe que el modelo es un fine-tuning de `bodhan-ai/indic-ocr`, un checkpoint orientado a OCR de lenguajes indic, pero el autor no especifica si se trata de un encoder visual con decoder autorregresivo, un modelo tipo TrOCR, Donut o alguna variante similar. Tampoco se detallan el numero de parametros, la resolucion de entrada de imagen ni el mecanismo de tokenizacion del texto gujarati.
 
-El único metadato técnico verificable es la licencia MIT y la región `us` declarada en las etiquetas del repositorio. Para determinar la arquitectura sería necesario inspeccionar los archivos de pesos y la configuración del repositorio, que no se han proporcionado en la información disponible.
+Respecto al entrenamiento, la model card indica que se utilizaron datos OCR propios del proyecto Akshar Setu, consistentes en imagenes de documentos emparejadas con sus transcripciones de referencia. El proyecto explora reconocimiento a nivel de palabra y de linea para investigar el efecto de la segmentacion de entrada y del volumen de datos en el rendimiento. No se proporcionan el numero de ejemplos, la composicion del dataset, las proporciones de los splits, el optimizador, la tasa de aprendizaje, el numero de epocas ni el hardware empleado; la propia model card incluye una lista de estos campos como pendientes de documentar. No se menciona RLHF, DPO ni ninguna innovacion tecnica adicional.
 
 ## Capacidades
 
-- Reconocimiento de texto en escritura gujarati: capacidad inferida del identificador del modelo, no confirmada por el autor.
-- Generación de texto, razonamiento, código, matemáticas, visión general o audio: no disponible; no hay evidencia de que el modelo cubra estas tareas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; la model card no declara lista de idiomas.
-- Modo "thinking", visión o audio: no disponible.
-- Manejo de texto manuscrito frente a impreso: no disponible.
-- Layout complejo (tablas, formularios, columnas): no disponible.
+- Reconocimiento de texto impreso en gujarati a partir de imagenes de documentos, con salida en Unicode.
+- Procesamiento a nivel de palabra y de linea, segun la segmentacion empleada en el entrenamiento.
+- Conversion de documentos escaneados en texto buscable para archivos digitales.
+- Integracion en pipelines de procesamiento documental mediante la tarea image-to-text.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue mas alla del gujarati.
+- No se documentan modos especiales como thinking, vision general o audio.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipótesis de aplicación derivadas de la función sugerida por el nombre del modelo (OCR de gujarati). Deben validarse empíricamente antes de cualquier despliegue.
-
-- Digitalización de prensa histórica en gujarati: conversión de hemerotecas y archivos en papel a texto indexable para búsqueda full-text y preservación digital, siempre que el modelo rinda sobre tipografías antiguas y escaneos de baja calidad.
-- Procesamiento de documentos administrativos de Guyarat: extracción de campos en certificados, escrituras y registros de la propiedad en gujarati, encadenando el OCR con un parser posterior para alimentar bases de datos estructuradas.
-- Gestión de facturas y albaranes de proveedores indios: captura de líneas de detalle, importes y datos fiscales en gujarati dentro de un pipeline de contabilidad; requiere validación de precisión en dígitos antes de automatizar.
-- Digitalización de material educativo: conversión de libros de texto en gujarati a texto plano para construir bancos de ejercicios, índices de contenido y materiales de estudio accesibles.
-- Accesibilidad: integración del OCR con un sistema de texto-a-voz en gujarati para que personas con discapacidad visual puedan leer cartas, prospectos o documentos impresos.
-- Construcción de corpus para NLP en lenguas indias: generación de texto etiquetado en gujarati para entrenar modelos de lenguaje, traductores o etiquetadores morfológicos, con revisión humana posterior.
-- Automatización de KYC y onboarding: lectura de documentos de identidad y comprobantes de domicilio en gujarati, con umbral de confianza por campo y derivación a revisión manual en caso de baja certeza.
-- Extracción de direcciones para logística: lectura de etiquetas y albaranes en gujarati para alimentar sistemas de enrutado, asumiendo que el modelo tolere ruido de impresión térmica.
+- Digitalizacion de libros en gujarati: el modelo convierte paginas escaneadas en texto Unicode editable, lo que permite crear ediciones digitales y corpus textuales a partir de obras impresas dificiles de encontrar en formato electronico.
+- Creacion de archivos buscables: aplicado sobre colecciones de documentos historicos y literatura, permite indexar el contenido y habilitar busqueda full-text sobre materiales previamente solo consultables en papel.
+- Extraccion de texto en pipelines de gestion documental: integrado como etapa OCR dentro de flujos automatizados de ingestion, el modelo transforma imagenes en texto estructurado para su posterior procesamiento o almacenamiento.
+- Preservacion de patrimonio linguistico: instituciones culturales pueden emplear el modelo para transcribir publicaciones periodicas, revistas y manuscritos impresos en gujarati, contribuyendo a la conservacion de la herencia literaria.
+- Investigacion en OCR para lenguajes indic: el checkpoint sirve como punto de partida para experimentos de fine-tuning adicional, comparacion de estrategias de segmentacion o evaluacion de metricas CER y WER.
+- Prototipado de aplicaciones de lectura asistida: desarrolladores pueden construir herramientas que extraigan texto de fotografias de documentos gujarati para su traduccion, resumen o sintesis de voz, siempre con revision humana posterior.
+- Automatizacion de tareas administrativas: transcripcion de formularios, certificados y documentos oficiales impresos en gujarati, con verificacion manual dado el caracter no garantizado de la precision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de OCR habituales (CER, WER, precisión por línea, exactitud a nivel de documento) ni comparaciones con otros sistemas. Tampoco se han encontrado evaluaciones en la búsqueda web.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card propone el uso de Character Error Rate (CER), Word Error Rate (WER) y Exact Match Accuracy como metricas de evaluacion, pero no incluye valores numericos para este checkpoint concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del número de parámetros, que el autor no publica. Como referencia de cálculo, la VRAM aproximada en inferencia equivale a parámetros × bytes por peso (4 bytes en fp32, 2 en fp16/bf16, 1 en int8, ~0,5 en int4) más el overhead de activaciones y del tokenizador o detector de layout.
-- GPU recomendadas: no disponible; no se puede recomendar un modelo de GPU sin conocer el tamaño.
-- Encaje en GPU de consumo: no disponible; habría que medir el tamaño real de los pesos del repositorio.
-- Opciones de despliegue: no disponible; el repositorio no declara pipeline de Hugging Face ni formato de pesos, por lo que no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI. Si los pesos fuesen de un modelo de visión-lenguaje en safetensors, sería viable `transformers` + `accelerate`; si fuesen de un detector/reconocedor tipo CNN+CTC, el despliegue típico sería ONNX Runtime o TorchScript. Ninguna de estas opciones está confirmada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible con precision al desconocerse el numero de parametros; el repositorio de 1,9 GB en safetensors sugiere un modelo de tamanio moderado que podria caber en GPUs de consumo con cuantizacion.
+- GPU recomendadas: no disponibles; dado el perfil de la tarea OCR, una GPU con al menos 8-16 GB de VRAM seria un punto de partida razonable, pero no confirmado por el autor.
+- Compatibilidad con GPU de consumo: probable segun el tamano del checkpoint, pero no verificada ni documentada.
+- Opciones de despliegue: no se especifican; al ser un modelo de image-to-text, requeriria un runtime compatible con la arquitectura del checkpoint base (no confirmado si soporta vLLM, llama.cpp, Ollama o TGI).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento, tamaño ni contexto de este modelo, y la búsqueda web no ha devuelto alternativas comparables con cifras verificables. No se puede construir una comparación cuantitativa sin inventar datos.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Akshar Setu Gujarati OCR | no disponible | no disponible | gujarati | Apache 2.0 | Hugging Face (31 descargas) |
+| bodhan-ai/indic-ocr (base) | no disponible | no disponible | indic (multiple) | no disponible | Hugging Face |
+| TrOCR (Microsoft) | ~334M (base) | no aplica (OCR) | ingles principalmente | MIT | Hugging Face |
+| Tesseract (OCR clasico) | no aplica | no aplica | mas de 100 idiomas, incluido gujarati | Apache 2.0 | Repositorio open source |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| akshar-setu-gujarati-ocr | no disponible | no disponible | MIT | Hugging Face, 0 descargas |
-| Alternativas de OCR para gujarati | no disponible | no disponible | no disponible | no disponible |
+La comparacion cuantitativa con alternativas no es posible al no publicarse metricas de rendimiento. Frente a Tesseract, el modelo ofrece potencialmente mejor precision en gujarati impreso gracias al fine-tuning especifico, pero carece de la madurez, documentacion y soporte multilingue de la herramienta clasica. Frente al modelo base de bodhan-ai, la ventaja declarada es la especializacion en gujarati, sin datos que la cuantifiquen.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: solo contiene la licencia. No hay información sobre arquitectura, datos de entrenamiento, métricas ni limitaciones declaradas por el autor.
-- Ausencia de evaluación: sin métricas de CER/WER no es posible estimar la precisión en documentos reales, ni decidir si el modelo supera a alternativas genéricas.
-- Idiomas no declarados en Hugging Face: aunque el nombre indica gujarati, no hay confirmación formal; podría cubrir solo un subconjunto de la escritura o incluir latín de forma parcial.
-- Riesgo de alucinación relevante en OCR: los modelos generativos de OCR pueden producir texto plausible que no aparece en la imagen. Sin benchmarks ni documentación sobre decodificación, este riesgo no puede descartarse.
-- Sesgos desconocidos: al no conocerse la composición del dataset, no se puede evaluar el sesgo hacia tipografías, calidades de escaneo, registros formales o variedades dialectales concretas.
-- Licencia MIT: permisiva y compatible con uso comercial, pero conviene verificar que los pesos distribuidos no arrastren licencias de terceros (datasets o checkpoints preentrenados) no declaradas en la model card.
-- Madurez del repositorio: 0 descargas, 0 likes, sin actualizaciones y sin pipeline declarado; señales de proyecto experimental o no mantenido.
-- Soporte inexistente: no hay demos, issues ni documentación de integración, lo que incrementa el coste de adopción.
+- La calidad del reconocimiento depende de la resolucion de imagen, la fuente tipografica y la calidad del documento; paginas borrosas, inclinadas, con ruido o danadas reducen el rendimiento.
+- Las conjunciones consonantales, signos vocalicos, puntuacion y caracteres poco frecuentes del gujarati pueden reconocerse incorrectamente.
+- No se ha establecido el rendimiento sobre texto manuscrito.
+- No se ha establecido el rendimiento sobre idiomas distintos del gujarati.
+- Las predicciones pueden requerir correccion de pruebas antes de su publicacion o uso en archivos.
+- La model card no documenta sesgos conocidos ni datos de evaluacion, lo que impide valorar su comportamiento en dominios especificos.
+- Riesgo de alucinacion: en tareas OCR, el modelo puede generar texto plausible pero incorrecto en zonas de baja legibilidad; se recomienda verificacion humana en contextos legales, historicos o academicos.
+- La licencia Apache 2.0 permite uso comercial, pero los documentos de origen y los datos de entrenamiento deben utilizarse respetando sus licencias y derechos de autor aplicables.
+- El modelo se ofrece para fines de investigacion y desarrollo; el rendimiento puede variar entre tipos de documento, fuentes e imagenes.
+- La documentacion tecnica es incompleta (arquitectura, parametros, dataset y evaluacion sin especificar), lo que dificulta la reproducibilidad y la evaluacion de riesgos en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/janmejaypandya/akshar-setu-gujarati-ocr
-- Paper, blog, repositorio de código o demo: no disponible (la búsqueda web no devolvió resultados relacionados con el modelo).
+- Modelo en Hugging Face: https://huggingface.co/janmejaypandya/akshar-setu-gujarati-ocr
+- Modelo base: https://huggingface.co/bodhan-ai/indic-ocr

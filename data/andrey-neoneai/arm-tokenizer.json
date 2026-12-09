@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Free TV : la numérotation de vos chaînes change le 25 août, voici ...",
-      "url": "https://portail.free.fr/mag-free/nouveautes/free-tv-nouvelle-numerotation-chaines/",
-      "snippet": "Aug 24, 2026 · Le 25 août, Free TV réorganise ses chaînes : près de 700 changent de numéro, rangées par grands thèmes. Voici ce …"
-    },
-    {
-      "title": "Recherche et liste des chaînes TV disponibles avec la Freebox",
-      "url": "https://www.free.fr/freebox/free-tv/liste-chaines",
-      "snippet": "Recherchez et filtrez les chaînes TV incluses ou en option avec votre Freebox : résolution, replay et packs associés. Téléchargez le …"
-    },
-    {
-      "title": "Nouvelle numérotation Free TV : ce qui change - freenews.fr",
-      "url": "https://www.freenews.fr/freebox/brouillon-autonouvelle-numerotation-free-tv-25-aout-2026",
-      "snippet": "Aug 11, 2026 · Découvrez la nouvelle numérotation Free TV avec un plan organisé par univers pour faciliter votre expérience …"
-    },
-    {
-      "title": "Nouvelle numérotation : où retrouver vos chaines TV - Assistance Free",
-      "url": "https://assistance.free.fr/articles/1719",
-      "snippet": "À partir du 25 août, la numérotation des chaines TV évolue pour vous offrir une navigation plus fluide et intuitive. Voici ce qu'il faut …"
-    },
-    {
-      "title": "Free TV : près de 700 chaînes vont changer de numéro à partir du 25 …",
-      "url": "https://www.justgeek.fr/nouvelle-numerotation-free-tv-156765/",
-      "snippet": "Aug 11, 2026 · Free TV change la numérotation de près de 700 chaînes dès le 25 août 2026. Voici les nouveaux numéros et …"
-    }
-  ]
+  "sources": []
 }

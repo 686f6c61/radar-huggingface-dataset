@@ -2,94 +2,114 @@
 
 ## Resumen
 
-`saanimustaf/twi-asr-fixed-grapheme-mms300m` es un checkpoint publicado en Hugging Face por el usuario saanimustaf y orientado, a juzgar por su identificador, al reconocimiento automatico del habla (ASR) en twi (akan), una lengua hablada principalmente en Ghana. El nombre del repositorio sugiere ademas que se trata de un ajuste fino del modelo MMS de 300 millones de parametros de Meta y que incorpora algun tipo de correccion o fijacion del esquema de grafemas empleado en la salida. Ninguna de estas inferencias esta confirmada por el autor.
+El modelo `twi-asr-fixed-grapheme-mms300m` es un ajuste fino de `facebook/mms-300m` para reconocimiento automatico del habla (ASR) en asante twi, una lengua hablada en Ghana. Lo publica el usuario saanimustaf y esta disenado como un modelo de investigacion y prueba piloto, no como un sistema listo para produccion. Su particularidad es que las transcripciones de entrenamiento se normalizaron con la herramienta twi-grapheme-fixer, lo que busca corregir la ortografia del twi antes del ajuste fino.
 
-La model card publicada no contiene informacion tecnica: se reduce a la declaracion de licencia (`mit`). No hay descripcion del corpus de entrenamiento, del preprocesado, del vocabulario, de las metricas de evaluacion ni de los idiomas o variantes cubiertas. La ficha de Hugging Face tampoco declara pipeline, idiomas ni resultados, y el repositorio acumula 0 descargas y 0 likes desde su creacion el 27 de octubre de 2026, lo que indica que es un artefacto recien subido y sin validacion por parte de la comunidad.
+La arquitectura subyacente es wav2vec2 con una cabeza CTC, con 315,5 millones de parametros totales y un encoder de caracteristicas congelado durante el entrenamiento. El modelo trabaja con audio muestreado a 16 kHz y se ha entrenado sobre un subconjunto filtrado del dataset ghananlpcommunity/ghana-speech, en su configuracion Asante_Twi_twi, con unas 2.432 muestras de entrenamiento y 388 de validacion.
 
-Por tanto, esta ficha documenta de forma exhaustiva lo que se puede afirmar con certeza (metadatos y licencia) y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier uso en produccion exige una evaluacion propia previa sobre datos representativos de la variante de twi objetivo.
+Su relevancia es doble: por un lado, aporta un recurso abierto (licencia MIT) para una lengua de bajos recursos como el twi; por otro, documenta de forma transparente una comparacion entre normalizacion ortografica y ortografia original, mostrando que el modelo con grafe mas corregido obtiene peor tasa de error que el modelo de referencia entrenado en las mismas condiciones. Es, por tanto, una pieza util para investigar el impacto de la normalizacion de texto en ASR de lenguas africanas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere una base MMS/Wav2Vec2 de 300 M de parametros; sin confirmar) |
-| Parametros totales | no disponible (el identificador indica "300m"; sin confirmar) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no aplica / no disponible (modelo de ASR, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (no se publican pesos cuantizados; al ser un modelo de ~300 M, la cuantizacion a int8 seria viable mediante herramientas genericas) |
-| Idiomas soportados | no disponible en la model card; el identificador apunta a twi (akan) |
+| Arquitectura | wav2vec2 (encoder convolucional de caracteristicas + transformer + cabeza CTC) |
+| Parametros totales | 315.520.720 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de entrada determinada por la duracion del audio, no se especifica limite) |
+| Tipos de cuantizacion | no disponible (el autor no documenta cuantizaciones publicadas; al ser safetensors, admite cuantizacion estandar de transformers, pero no se detalla) |
+| Idiomas soportados | asante twi (`tw`) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se especifica; no se confirma safetensors ni GGUF) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura, los datos de entrenamiento ni el procedimiento de ajuste. La model card unicamente declara `license: mit`. No se documenta el numero de horas de audio utilizadas, la procedencia del corpus, el esquema de aumentacion de datos, la funcion de perdida, el vocabulario de salida ni si se emplearon adaptadores por idioma como en la familia MMS original.
+El modelo parte de `facebook/mms-300m`, un wav2vec2 preentrenado multilingue de Meta. Sobre esa base se realiza un ajuste fino completo del transformer y de la cabeza CTC, manteniendo congelado el encoder de caracteristicas convolucional. La tarea es ASR con CTC, sin fusion con modelo de lenguaje. La tasa de aprendizaje fue 1e-4, con batch de 8 y acumulacion de gradientes de 2 (batch efectivo 16), 300 pasos de warmup, 10 epocas, FP16 y gradient checkpointing. La seleccion del mejor modelo se hizo por CER en validacion.
 
-Del identificador se pueden extraer dos indicios no verificados: el sufijo `mms300m` sugiere un punto de partida correspondiente a un modelo multilingue de reconocimiento de voz de unos 300 millones de parametros, y el fragmento `fixed-grapheme` sugiere que el autor modifico el vocabulario o la normalizacion de salida para ajustar la transcripcion a la ortografia de grafemas del twi (una lengua con convenciones ortograficas variables entre variantes akuapem, asante y fante). Se trata de hipotesis derivadas del nombre del repositorio, no de hechos documentados, y deberian confirmarse inspeccionando el `config.json`, el `vocab.json` y el tokenizador del repositorio antes de cualquier uso.
+Los datos provienen de `ghananlpcommunity/ghana-speech`, configuracion `Asante_Twi_twi`, con un filtro de duracion minima de 1,0 segundo. Tras el filtrado quedaron unas 2.432 muestras de entrenamiento y 388 de validacion, a 16 kHz. La innovacion tecnica principal no esta en la arquitectura sino en el preprocesado: las transcripciones se normalizaron con twi-grapheme-fixer antes del entrenamiento, de modo que el modelo aprende una ortografia corregida del twi. El autor reporta que este modelo con grafe corregido obtiene peor error que el modelo de referencia con ortografia original entrenado en las mismas condiciones, lo que sugiere que la normalizacion aplicada no beneficia al sistema en este regimen de datos.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla: la unica capacidad inferible del identificador del modelo es la transcripcion de audio a texto en twi; no hay ninguna confirmacion en la model card.
-- Generacion de texto, razonamiento, codigo y matematicas: no disponible; no hay indicios de que el checkpoint tenga capacidades de modelo de lenguaje.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; la model card no declara lista de idiomas y el identificador apunta a una unica lengua.
-- Capacidades especiales (modo thinking, vision, audio de entrada, diarizacion): no disponible. La unica modalidad de entrada plausible es audio, sin confirmar.
+- Transcripcion de voz a texto en asante twi a partir de audio a 16 kHz.
+- Reconocimiento con CTC, adecuado para audio de duracion variable sin necesidad de alineamientos previos.
+- Manejo de la ortografia normalizada del twi gracias al preprocesado con twi-grapheme-fixer.
+- Inferencia via `transformers` con `Wav2Vec2Processor` y `Wav2Vec2ForCTC`.
+- No soporta tool calling ni function calling.
+- No esta disenado para razonamiento multi-paso ni uso como agente.
+- Capacidad multilingue limitada al twi; no se documentan otros idiomas.
+- No dispone de modo thinking, vision ni audio de salida.
 
 ## Casos de uso
 
-Los siguientes escenarios son aplicaciones tipicas de un sistema ASR para una lengua de bajos recursos como el twi. Se plantean como hipotesis de uso condicionadas a que una evaluacion propia confirme que el modelo transcribe con calidad suficiente.
-
-- Transcripcion de archivo sonoro de radio y television en Ghana: volcar a texto programas informativos y debates para hacerlos indexables y consultables. La utilidad depende de la tasa de error real en audio de estudio con ruido de fondo y musica, que no esta publicada.
-- Subtitulado automatico de video: generar subtitulos en twi para contenido audiovisual y revisarlos posteriormente por un hablante nativo. El sufijo `grapheme` del identificador resulta relevante aqui, porque la coherencia ortografica de la salida determina el coste de revision.
-- Atencion al cliente en centros de llamadas: transcribir conversaciones para control de calidad, busqueda y analitica. Requiere medir previamente el rendimiento con audio telefonico de 8 kHz, una condicion muy distinta del audio de entrenamiento tipico y no documentada.
-- Preservacion linguistica y archivo oral: digitalizar y transcribir grabaciones de historia oral, cuentos y musica tradicional para crear corpus anotados de twi, un idioma con escasos recursos digitales.
-- Pseudo-etiquetado para construir datasets: usar el modelo para preanotar grandes volumenes de audio en twi y revisar manualmente solo una parte, acelerando la creacion de corpus para entrenar modelos posteriores.
-- Accesibilidad: subtitulado en tiempo real o diferido para personas sordas o con discapacidad auditiva en comunidades twihablantes, donde la oferta de ASR comercial es practicamente inexistente.
-- Busqueda por voz en aplicaciones moviles: permitir consultas habladas en twi en servicios de informacion agraria, sanitaria o administrativa, con el texto transcrito enviado a un motor de busqueda.
-- Analisis de discurso politico y mediatico: procesar horas de intervenciones publicas para estudios de opinion, conteo de menciones y seguimiento de temas, asumiendo una revision humana de los segmentos criticos.
+- Investigacion en ASR de lenguas de bajos recursos: sirve como punto de partida reproducible para estudiar el efecto de la normalizacion ortografica en twi, comparando directamente con el modelo de ortografia original.
+- Prototipado de transcripcion de entrevistas en twi: para equipos que recopilan audio de campo en Ghana y necesitan un borrador automatico antes de la revision humana, aceptando el coste de correccion por el WER elevado.
+- Evaluacion comparativa de preprocesado: util para medir, con el mismo dataset y hiperparametros, si twi-grapheme-fixer mejora o empeora el CER frente a la ortografia sin normalizar.
+- Generacion de subtitulos experimentales para contenido audiovisual en twi: con post-edicion humana obligatoria, dado el 61,3 % de WER reportado en validacion.
+- Base para ajuste fino adicional: al estar en safetensors y con licencia MIT, puede reentrenarse con mas datos o con fusion de modelo de lenguaje para reducir errores.
+- Docencia y demostraciones de ASR con wav2vec2: ejemplo sencillo de ajuste fino con encoder congelado y cabeza CTC para cursos sobre speech.
+- Analisis de calidad de datos: permite cuantificar como afecta el filtrado por duracion (minimo 1 s) y la normalizacion de transcripciones al rendimiento final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasa de error de palabras (WER), tasa de error de caracteres (CER), comparaciones con lineas base ni detalles del conjunto de evaluacion. Tampoco hay resultados de evaluacion en la ficha de Hugging Face ni comentarios de la comunidad que aporten mediciones.
+Resultados declarados por el autor en el model-index (no verificados), sobre el split de validacion de Ghana Speech (Asante Twi, config `Asante_Twi_twi`):
+
+| Metrica | Valor |
+|---|---|
+| CER | 0,206 |
+| WER | 0,613 |
+
+Evolucion del entrenamiento reportada por el autor (validacion):
+
+| Epoca | Training loss | Validation loss | CER | WER |
+|---|---|---|---|---|
+| 1 | 4,234 | 4,405 | 1,000 | 1,000 |
+| 2 | 3,400 | 3,334 | 1,000 | 1,000 |
+| 3 | 3,280 | 3,166 | 0,986 | 1,000 |
+| 4 | 3,175 | 3,171 | 0,987 | 1,000 |
+| 5 | 2,741 | 2,754 | 0,907 | 1,000 |
+| 6 | 1,709 | 1,504 | 0,442 | 0,970 |
+| 7 | 1,208 | 1,130 | 0,296 | 0,785 |
+| 8 | 0,912 | 0,881 | 0,215 | 0,642 |
+| 9 | 0,821 | 0,773 | 0,210 | 0,615 |
+| 10 | 0,901 | 0,784 | 0,206 | 0,613 |
+
+No se han publicado en la informacion disponible resultados comparativos con otros modelos en formato de tabla mas alla de la mencion cualitativa del autor de que este modelo supera en error al modelo de referencia con ortografia original.
 
 ## Requisitos de hardware
 
-Las cifras de esta seccion son estimaciones basadas en el tamano de 300 M de parametros que sugiere el identificador del modelo; no proceden de documentacion del autor y deben verificarse.
-
-- VRAM estimada para inferencia: en torno a 1,2 GB en fp32 y 0,6 GB en fp16 para los pesos, mas el espacio de activaciones y buffers de audio, que depende de la duracion de cada segmento.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente en la practica para este rango de tamano; una RTX 3060, RTX 4060 o RTX 4090 lo ejecuta con holgura, y una A100 o H100 solo tiene sentido para servir muchas peticiones concurrentes en lote.
-- Cabe en GPU de consumo: si, con probabilidad alta dado el tamano, incluidas GPU de gama media y modelos con 6-8 GB de VRAM. Tambien es viable la inferencia en CPU para audio no masivo, aunque la latencia sera mayor.
-- Opciones de despliegue: `transformers` con la pipeline de reconocimiento automatico de voz es la via mas directa si los pesos estan en formato estandar; tambien son posibles la exportacion a ONNX y el servicio mediante servidores de inferencia genericos. Frameworks especializados en modelos de lenguaje como vLLM o TGI no estan pensados para ASR y su compatibilidad no esta confirmada. No se ha publicado integracion con Ollama ni con llama.cpp.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas para este checkpoint, ni datos de tiempo real factor (RTF) ni de rendimiento en lote.
+- VRAM estimada para inferencia en FP16: en torno a 0,7-0,9 GB para los pesos (315,5 M de parametros), mas overhead de activaciones y del procesador; en la practica, menos de 2 GB en la mayoria de configuraciones.
+- En FP32: aproximadamente 1,3 GB solo de pesos, mas activaciones.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, pero el modelo es pequeno y no aprovecha GPUs de gama alta.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para audio corto.
+- Opciones de despliegue: `transformers` (referencia oficial), y por compatibilidad de arquitectura wav2vec2 tambien `Optimum`/ONNX y servidores de inferencia que soporten wav2vec2; no se documenta integracion especifica con vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-La comparacion se establece con modelos de ASR multilingue y de bajos recursos del mismo orden de magnitud. Los datos de la columna de este modelo son inferencias del identificador; los de las alternativas son caracteristicas publicas de sus respectivas model cards y deben verificarse en el momento de la eleccion.
-
-| Modelo | Parametros | Cobertura idiomatica | Licencia | Disponibilidad | Rendimiento en twi |
+| Modelo | Parametros | Contexto / entrada | CER (validacion) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| saanimustaf/twi-asr-fixed-grapheme-mms300m | no disponible (identificador: 300 M) | no disponible (identificador: twi) | MIT | Repositorio Hugging Face, 0 descargas | no disponible |
-| Meta MMS (modelos por idioma y `mms-1b-all`) | ~300 M por idioma; ~1 B en el modelo multilingue | Mas de 1000 idiomas, twi incluido | CC-BY-NC 4.0 (restringe uso comercial) | Publico en Hugging Face y via `torchaudio` | Resultados publicados por Meta para twi en su evaluacion |
-| Wav2Vec2 XLS-R 300 M | ~317 M | 128 idiomas; twi no figura entre los cubiertos de forma explicita | Apache 2.0 | Publico en Hugging Face | No reportado para twi |
-| OpenAI Whisper (small / medium) | 244 M / 769 M | ~99 idiomas, con twi fuera de la lista declarada | MIT | Publico en Hugging Face y en el repositorio de OpenAI | No reportado; cobertura de twi no garantizada |
+| twi-asr-fixed-grapheme-mms300m | 315,5 M | audio 16 kHz, duracion variable | 0,206 | MIT | Hugging Face |
+| facebook/mms-300m (base) | ~315 M | audio 16 kHz | no disponible para twi en esta ficha | CC-BY-NC 4.0 (modelo base de Meta; consultar) | Hugging Face |
+| Modelo de referencia con ortografia original (mismo autor, mismas condiciones) | no disponible | audio 16 kHz | mejor que 0,206 segun el autor (sin cifra exacta) | no disponible | no disponible |
 
-Diferencias relevantes: la licencia MIT de este checkpoint es mas permisiva que la CC-BY-NC 4.0 de la familia MMS original, lo que facilitaria su uso comercial, pero esa ventaja solo es real si el modelo base empleado no impone restricciones adicionales heredadas, extremo que la model card no aclara y que conviene verificar. Frente a Whisper, un modelo especifico para twi parte con ventaja teorica en una lengua de bajos recursos, pero sin WER publicado no hay forma de sostener esa afirmacion con datos.
+No se dispone de datos numericos de otros modelos ASR para twi en la informacion proporcionada, por lo que la comparativa cuantitativa con alternativas externas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, ni descripcion del corpus, ni metricas, ni instrucciones de uso. Cualquier integracion exige una evaluacion propia desde cero.
-- Licencia: se declara MIT, que permite uso comercial y modificacion, pero conviene comprobar si el checkpoint deriva de pesos con licencia mas restrictiva (por ejemplo, CC-BY-NC 4.0 en la familia MMS) y si esa restriccion se hereda.
-- Sesgos desconocidos: al no documentarse la procedencia del audio, no se puede saber la distribucion de hablantes por genero, edad, region o variante dialectal. Es esperable un sesgo hacia la variante y el tipo de grabacion presentes en el corpus de entrenamiento.
-- Variacion ortografica del twi: las convenciones de escritura difieren entre variantes y el sufijo `grapheme` sugiere que el autor hizo una eleccion concreta. Si esa eleccion no coincide con la del proyecto que integra el modelo, el coste de postprocesado puede ser alto.
-- Riesgo de alucinacion: en modelos CTC la salida suele ser una secuencia alineada con el audio, por lo que el riesgo tipico es distinto al de los modelos seq2seq: salidas vacias, repeticiones o transcripciones parciales en segmentos con ruido o silencio. No se ha documentado el comportamiento de este checkpoint en esas condiciones.
-- Sin garantia de robustez: no hay informacion sobre el rendimiento con audio telefonico, ruido ambiental, musica de fondo, habla solapada ni cambios de canal, condiciones habituales en los casos de uso mas demandados.
-- Ausencia de validacion por la comunidad: 0 descargas y 0 likes, sin issues ni discusiones, de modo que no existen senales externas de calidad.
-- Fecha de publicacion y actualizacion identicas (27 de octubre de 2026): no hay historial de revisiones que permita saber si el modelo ha sido corregido.
-- Recomendacion para produccion: no desplegar sin construir un conjunto de evaluacion propio con audio representativo, medir WER y CER por variante y por condicion acustica, y establecer un umbral de confianza con revision humana en los flujos donde el error tenga consecuencias.
+- Modelo de investigacion y prueba piloto: el propio autor indica que no debe considerarse listo para produccion.
+- Entrenado con solo unas 2.432 utterances, lo que limita la generalizacion.
+- Peor tasa de error que el modelo de referencia con ortografia original entrenado en las mismas condiciones, segun el autor.
+- WER de 0,613 en validacion: mas de la mitad de las palabras pueden salir mal; requiere post-edicion humana.
+- Sin fusion con modelo de lenguaje, lo que penaliza la fluidez y la correccion ortografica de las salidas.
+- Rendimiento degradado previsible en audio ruidoso o fuera de dominio.
+- Sesgos: no documentados; al entrenar sobre un corpus de Ghana Speech, puede reflejar sesgos de hablantes, acentos y condiciones de grabacion del dataset.
+- Riesgo de alucinacion: en ASR, el riesgo se traduce en sustituciones y omisiones plausibles; con CER 0,206 y WER 0,613 el riesgo es alto.
+- Limitacion de idioma: solo asante twi; no cubre otras variantes del twi ni otras lenguas.
+- Licencia MIT: permite uso comercial y modificacion, pero el modelo base `facebook/mms-300m` tiene su propia licencia (CC-BY-NC 4.0), cuya compatibilidad con uso comercial debe verificarse antes de desplegar.
+- Los resultados de benchmarks estan marcados como no verificados (`verified: false`) en el model-index.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/saanimustaf/twi-asr-fixed-grapheme-mms300m
-- Paper, blog, repositorio o demo del autor: no disponibles en la informacion proporcionada.
-- Documentacion o publicacion sobre el modelo base sugerido por el identificador: no disponible en la informacion proporcionada; debe localizarse a partir del contenido del repositorio una vez inspeccionado.
+- Modelo base: https://huggingface.co/facebook/mms-300m
+- Dataset: https://huggingface.co/datasets/ghananlpcommunity/ghana-speech
+- Herramienta de normalizacion: https://github.com/GhanaOpenAI/twi-grapheme-fixer

@@ -14,6 +14,7 @@
     "en"
   ],
   "tags": [
+    "coreai",
     "glade",
     "core-ai",
     "apple-silicon",
@@ -28,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 161,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,31 +47,5 @@
   "renamed_to": "coder543/phonon-2-glade-experimental",
   "renamed_at": "2026-11-11T04:50:47.756Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Visualiser les données sur une carte personnalisée à l ... - Google Maps",
-      "url": "https://maps.google.fr/intl/fr_ALL/earth/outreach/learn/visualize-your-data-on-a-custom-map-using-google-my-maps/",
-      "snippet": "Apprenez à créer rapidement une carte à partir des données d'une feuille de calcul, à appliquer un style aux points et aux formes, et …"
-    },
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.fr/mapfiles/home3.html",
-      "snippet": "Explore and navigate the world with Google Maps, offering directions, local business information, and street views."
-    },
-    {
-      "title": "Indoor – Google Maps",
-      "url": "https://maps.google.fr/help/maps/indoormaps/",
-      "snippet": "Indoor Google Maps create a more convenient and enjoyable visitor experience at no cost! Your visitors can spend more time …"
-    },
-    {
-      "title": "Transit – Google Maps",
-      "url": "https://maps.google.fr/intl/fr/landing/transit/",
-      "snippet": "If you provide a transportation service that is open to the public, and operates with fixed schedules and routes, we welcome your …"
-    },
-    {
-      "title": "Les photos Street View proviennent de deux sources - Google Maps",
-      "url": "https://maps.google.fr/intl/fr/streetview/explore/",
-      "snippet": "Découvrez en quoi consiste Street View, les lieux que nous avons déjà photographiés et ceux qui le seront prochainement. Pour …"
-    }
-  ]
+  "sources": []
 }

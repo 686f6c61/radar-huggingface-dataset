@@ -2,90 +2,100 @@
 
 ## Resumen
 
-El modelo `adel203047/whisper-small-ar-quran-onnx` es una conversión al formato ONNX del modelo Whisper Small de OpenAI, presumiblemente ajustado para el reconocimiento automático de voz (ASR) en árabe, con un enfoque específico en la recitación del Corán, a juzgar por el sufijo "ar-quran" del identificador. Lo publica el usuario adel203047 en Hugging Face bajo licencia Apache 2.0. La model card pública no aporta información adicional más allá de la licencia, por lo que los detalles técnicos deben inferirse de la arquitectura base Whisper Small.
+whisper-small-ar-quran-onnx es una exportación a ONNX del modelo deepdml/whisper-small-ar-quran-mix-norm, un Whisper small (OpenAI) afinado para reconocimiento automático de habla (ASR) de recitación coránica en árabe. El autor, adel203047, parte de ese checkpoint y lo afina adicionalmente con unas 37.000 grabaciones de lectores ordinarios, usuarios de la aplicación Tarteel y un 20% de recitadores profesionales, para después exportarlo y publicarlo con el objetivo de ejecutarse en el navegador vía transformers.js sobre WASM.
 
-Whisper Small es un modelo transformer encoder-decoder de aproximadamente 244 millones de parámetros, entrenado por OpenAI sobre 680.000 horas de audio supervisado débilmente en múltiples idiomas y tareas (transcripción, traducción, identificación de idioma). La variante ONNX permite su despliegue en entornos sin PyTorch, típicamente mediante ONNX Runtime, lo que facilita la inferencia en CPU y en producción ligera.
+La relevancia del modelo es práctica: ofrece una alternativa ligera (2,6 GB de repositorio, encoder de 353 MB en fp32 y decoder cuantizado de 196 MB en q8) que puede correr del lado del cliente sin GPU, algo poco habitual en ASR especializado en árabe coránico. El modelo base es whisper-small, con arquitectura transformer encoder-decoder y una ventana de contexto de audio de 30 segundos por segmento, heredada de Whisper.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto derivado de un modelo base bien conocido, con cero descargas y cero likes en el momento de la consulta, y sin documentación técnica propia. Cualquier evaluación de calidad debe hacerse empíricamente sobre el modelo, ya que no hay benchmarks publicados por el autor.
+La ficha se limita a lo declarado en la model card y en los metadatos de Hugging Face; los datos no publicados se indican explícitamente como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Small de OpenAI), exportado a ONNX |
-| Parametros totales | Aproximadamente 244 millones (arquitectura base Whisper Small) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 segundos por segmento (característica de Whisper) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (el formato ONNX admite cuantizacion int8, pero el autor no la especifica) |
-| Idiomas soportados | No disponible en la model card; por el identificador se infiere arabe, con posible especializacion en recitacion coranica |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Arquitectura | Transformer encoder-decoder (Whisper small), exportado a ONNX |
+| Parametros totales | no disponible (Whisper small: ~244 M en el modelo original; no confirmado en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 s por segmento) |
+| Tipos de cuantizacion | fp32 (encoder y decoder), q8 / uint8 dynamic quantization (decoder) |
+| Idiomas soportados | ar (árabe) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (encoder_model.onnx, decoder_model_merged.onnx, decoder_model_merged_quantized.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper Small: un transformer encoder-decoder con atención multi-cabeza estándar, entrenado por OpenAI con supervisión débil sobre un corpus multitarea y multilingüe de 680.000 horas de audio. El encoder procesa espectrogramas mel de 80 canales en ventanas de 30 segundos; el decoder genera tokens de texto con detección de idioma y marcas de tiempo integradas. La exportación a ONNX preserva esta topología y permite ejecutar el grafo con ONNX Runtime.
+El modelo es un Whisper small estándar (transformer encoder-decoder con atención completa) que parte de deepdml/whisper-small-ar-quran-mix-norm, a su vez un fine-tuning de openai/whisper-small sobre recitación coránica. Sobre esa base, el autor realizó un afinamiento adicional con aproximadamente 37.000 clips: la mayoría de usuarios de la app Tarteel (dataset tarteel-ai/tlog, CC-BY-4.0), usuarios de Tarteel.io y un 20% de recitadores profesionales. Las etiquetas se revisaron contra el audio y se escribieron sin diacríticos, siguiendo el estilo del modelo base. Algunos clips se cortaron en una pausa y se etiquetaron por mitades, de modo que el modelo aprende a detenerse donde termina el habla.
 
-No se dispone de información sobre el proceso de ajuste fino que dio lugar a la variante "ar-quran": se desconoce el dataset de recitación utilizado, el número de pasos de entrenamiento, si hubo aumento de datos o si se aplicó alguna técnica de regularización. Tampoco hay datos sobre el procedimiento de exportación a ONNX (versión de opset, optimizaciones aplicadas, si se incluyeron los grafos de encoder y decoder por separado). Toda esta información debe considerarse no disponible.
+El entrenamiento se ejecutó durante 3.500 pasos con learning rate 5e-6 y optimizador Adafactor. Los versos y lectores usados en los tests quedaron fuera del entrenamiento (held out). La exportación se hizo para transformers.js 3.8.1 sobre WASM; el encoder se mantiene en fp32 porque WASM carece de un operador que necesita el encoder cuantizado, mientras que el decoder se ofrece en q8 (cuantización dinámica de ONNX Runtime, pesos uint8) y en fp32.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) sobre audio en árabe, presumiblemente orientado a recitación coránica.
-- Transcripción de segmentos de audio de hasta 30 segundos por inferencia (limitación heredada de Whisper).
-- Detección de idioma y marcas de tiempo a nivel de segmento (capacidades nativas de Whisper, sujetas a que la exportación ONNX las preserve).
-- Ejecución mediante ONNX Runtime, lo que permite inferencia en CPU sin dependencia de PyTorch.
-- No se ha documentado soporte de tool calling, function calling ni comportamiento agéntico.
-- No se ha documentado capacidad multilingüe más allá del posible árabe; el autor no especifica idiomas.
-- No se ha documentado modo de razonamiento, visión ni audio más allá del ASR estándar.
+- Reconocimiento automático de habla (ASR) en árabe, especializado en recitación coránica.
+- Transcripción de audio a texto en árabe sin diacríticos.
+- Detección implícita de pausas: el modelo tiende a detenerse donde termina el habla, por el etiquetado por mitades durante el entrenamiento.
+- Ejecución en navegador mediante transformers.js sobre WASM, sin GPU.
+- Soporte de cuantización q8 en el decoder para reducir peso y requisitos de memoria.
+- No se declaran capacidades de tool calling, agentes, visión, audio más allá de ASR ni modos de razonamiento.
+- Capacidad multilingüe limitada al árabe; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Transcripción de recitación coránica: el modelo puede convertir audio de recitadores en texto árabe, útil para plataformas de contenido religioso que necesiten subtítulos o índices de versículos.
-- Indexación y búsqueda de archivos de audio: al transcribir recitaciones se pueden generar índices textuales que permitan búsquedas por sura, aleya o fragmento.
-- Aplicaciones educativas de memorización (hifz): transcripción de la recitación del estudiante para comparación automática con el texto de referencia, aunque requeriría un pipeline de alineamiento adicional.
-- Subtitulado automático de conferencias o sermones en árabe: el modelo puede generar transcripciones base que un humano revise después.
-- Procesamiento por lotes en CPU: al estar en formato ONNX, puede desplegarse en servidores sin GPU para transcripciones diferidas de archivos de audio.
-- Integración en aplicaciones móviles o de escritorio: ONNX Runtime tiene soporte en múltiples plataformas, lo que facilita empaquetar el modelo en apps offline de transcripción.
-- Generación de datasets de audio-texto: útil para crear corpus alineados de recitación que alimenten otros modelos de ASR.
+- Transcripción de recitación coránica en aplicaciones móviles o web: el modelo puede convertir audio de recitadores en texto árabe sin diacríticos, con un WER medido del 16,6% en lectores ordinarios y del 10,0% en recitadores profesionales, lo que lo hace adecuado para herramientas de seguimiento de recitación.
+- Corrección y seguimiento de recitación (tajwid y memorización): al transcribir lo recitado, una aplicación puede comparar con el texto esperado y señalar errores; el modelo se entrenó con clips de usuarios de Tarteel, un caso de uso directamente alineado.
+- Procesamiento por lotes de archivos de audio coránico: con el decoder q8 y ejecución en CPU/WASM, se pueden transcribir grandes volúmenes de grabaciones sin infraestructura GPU.
+- Aplicaciones web sin backend de inferencia: al ejecutarse en el navegador con transformers.js, permite ofrecer transcripción local sin enviar audio a servidores, útil por privacidad y latencia.
+- Investigación en ASR de árabe dialectal y coránico: sirve como línea base ligera y reproducible para comparar con modelos mayores o con enfoques de diacritización.
+- Indexación y búsqueda de contenido audiovisual religioso: transcribir sermones o recitaciones para hacerlos buscables en texto.
+- Herramientas educativas de aprendizaje del árabe coránico: transcripción de audio de estudiantes para evaluar pronunciación y pausas, aprovechando la tendencia del modelo a detenerse en los límites del habla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card publica word error rate (WER) medido con los mismos fragmentos de audio y ajustes de decodificación para todos los modelos, con conjuntos de test no usados en entrenamiento ni en selección de checkpoint.
+
+| Modelo | Lectores ordinarios, 451 grabaciones¹ | Profesional (Maher Al-Muaiqly), 500 ayat |
+|---|---|---|
+| tarteel-ai/whisper-base-ar-quran | 28,1% | 18,4% |
+| deepdml/whisper-small-ar-quran-mix-norm | 17,6% | 10,7% |
+| este modelo | 16,6% | 10,0% |
+
+Además, en transformers.js con el decoder q8, sobre 100 de esas grabaciones: 28,1% (whisper-base), 14,9% (deepdml) y 13,6% (este modelo).
+
+¹ Dataset sobolev210/quran-recitation-errors (MIT), parte Hafs: 57 lectores no profesionales.
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo es exclusivamente de ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1 GB para los pesos (244 M de parámetros × 4 bytes) más overhead de activaciones, típicamente 2-3 GB en total.
-- VRAM estimada en fp16: alrededor de 0,5 GB de pesos, con overhead total de 1-2 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen amplio. En A100/H100 el modelo está infrautilizado.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna, e incluso en iGPU con suficiente memoria compartida.
-- Despliegue: ONNX Runtime (CPU y GPU), con posibilidad de usar optimizaciones de grafo; también puede convertirse a otros runtimes (TensorRT, OpenVINO) si el autor no ha bloqueado la conversión.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán del hardware y de si se ejecuta en CPU o GPU.
+- VRAM estimada: no disponible de forma explícita; por tamaño de archivos, el encoder fp32 ocupa 353 MB y el decoder q8 196 MB (unos 549 MB en disco para la configuración recomendada). En fp32 completo, el decoder suma 775 MB adicionales.
+- GPU recomendadas: no se documentan; el modelo está pensado para ejecución en CPU vía WASM en el navegador.
+- Cabe en GPU consumer: sí, por tamaño (menos de 1 GB en la configuración fp32 encoder + q8 decoder), aunque no se publican requisitos oficiales.
+- Opciones de despliegue: transformers.js 3.8.1 sobre WASM (soporte declarado); al ser ONNX, podría desplegarse con ONNX Runtime, aunque no se documenta en la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| adel203047/whisper-small-ar-quran-onnx | ~244 M | 30 s | No disponible (presumiblemente árabe) | Apache 2.0 | ONNX |
-| openai/whisper-small | ~244 M | 30 s | Multilingüe (99 idiomas) | Apache 2.0 | PyTorch safetensors |
-| openai/whisper-base | ~74 M | 30 s | Multilingüe | Apache 2.0 | PyTorch safetensors |
-| openai/whisper-medium | ~769 M | 30 s | Multilingüe | Apache 2.0 | PyTorch safetensors |
-
-La comparación directa con `openai/whisper-small` es la más relevante: misma arquitectura y tamaño, pero el modelo de OpenAI está en PyTorch y tiene documentación completa, mientras que esta variante está en ONNX y carece de documentación sobre su ajuste fino. No se dispone de datos de rendimiento comparativo.
+| Modelo | Parámetros | Contexto | WER (lectores ordinarios) | WER (profesional) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| este modelo (whisper-small-ar-quran-onnx) | no disponible (~244 M, Whisper small) | no disponible (ventanas de 30 s) | 16,6% | 10,0% | apache-2.0 | Hugging Face, ONNX |
+| deepdml/whisper-small-ar-quran-mix-norm | no disponible (~244 M, Whisper small) | no disponible (ventanas de 30 s) | 17,6% | 10,7% | apache-2.0 | Hugging Face |
+| tarteel-ai/whisper-base-ar-quran | no disponible (~74 M, Whisper base) | no disponible (ventanas de 30 s) | 28,1% | 18,4% | no disponible en la información | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La model card está prácticamente vacía: no hay información sobre el dataset de ajuste fino, el proceso de entrenamiento ni los idiomas exactos soportados.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validación externa.
-- Riesgo de alucinación inherente a Whisper: el modelo puede generar texto plausible que no corresponde al audio, especialmente en pasajes silenciosos o con ruido.
-- La especialización en recitación coránica, si existe, puede degradar el rendimiento en árabe conversacional o en otros dialectos.
-- Limitación de 30 segundos por segmento: audios más largos requieren segmentación previa y pueden perder coherencia entre fragmentos.
-- No se especifica la versión de opset ONNX ni si el grafo está optimizado; la compatibilidad con distintas versiones de ONNX Runtime no está garantizada.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado de Whisper conviene verificar que el autor haya cumplido las condiciones de la licencia original (que también es Apache 2.0, por lo que no hay conflicto conocido).
-- Ausencia de evaluación: no hay métricas de WER (word error rate) publicadas, por lo que no se puede recomendar para producción sin una validación empírica previa.
+- Especializado exclusivamente en árabe coránico; no se declaran otros idiomas ni dominios, por lo que su uso fuera de recitación coránica probablemente degrade el rendimiento.
+- Escribe árabe sin diacríticos; no sirve para tareas que requieran vocalización completa.
+- El encoder no está cuantizado porque WASM carece del operador necesario para el encoder cuantizado; esto limita la reducción de tamaño en ese componente.
+- El WER medido en lectores ordinarios es del 16,6%, lo que implica errores frecuentes en audio no profesional o ruidoso.
+- No se documentan sesgos específicos, pero al entrenarse con grabaciones de usuarios de apps y recitadores, puede tener menor cobertura de dialectos o estilos de recitación no representados.
+- Riesgo de alucinación: como todo modelo de ASR generativo, puede producir texto plausible no presente en el audio, especialmente en silencios o audio degradado.
+- Licencia apache-2.0 permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento (tarteel-ai/tlog es CC-BY-4.0) y del modelo base.
+- La fecha de creación del repositorio (2026-12-06) y el reducido número de descargas (36) sugieren poca validación comunitaria; no hay likes ni incidencias reportadas.
+- No se publican requisitos de hardware, latencia ni throughput, lo que dificulta planificar despliegues en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/adel203047/whisper-small-ar-quran-onnx
-- Modelo base Whisper Small de OpenAI: https://huggingface.co/openai/whisper-small
-- Repositorio oficial de Whisper: https://github.com/openai/whisper
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Documentación de ONNX Runtime: https://onnxruntime.ai/docs/
+- Modelo en Hugging Face: https://huggingface.co/adel203047/whisper-small-ar-quran-onnx
+- Modelo base: https://huggingface.co/deepdml/whisper-small-ar-quran-mix-norm
+- Dataset de entrenamiento: https://huggingface.co/datasets/tarteel-ai/tlog
+- Dataset de evaluación: https://huggingface.co/datasets/sobolev210/quran-recitation-errors
+- Modelo comparable: https://huggingface.co/tarteel-ai/whisper-base-ar-quran
+- Librería transformers.js: https://github.com/huggingface/transformers.js

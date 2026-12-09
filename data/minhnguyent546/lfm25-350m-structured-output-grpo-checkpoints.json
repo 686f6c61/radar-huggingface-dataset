@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "minhnguyent546/lfm25-350m-structured-output-grpo-checkpoints",
+  "slug": "minhnguyent546-lfm25-350m-structured-output-grpo-checkpoints",
+  "author": "minhnguyent546",
+  "url": "https://huggingface.co/minhnguyent546/lfm25-350m-structured-output-grpo-checkpoints",
+  "created_at": "2026-12-09T12:24:45.000Z",
+  "updated_at": "2026-12-09T12:27:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "base_model:LiquidAI/LFM2.5-350M",
+    "base_model:adapter:LiquidAI/LFM2.5-350M",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2115463183,
+  "storage_human": "2.1 GB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM2.5-350M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

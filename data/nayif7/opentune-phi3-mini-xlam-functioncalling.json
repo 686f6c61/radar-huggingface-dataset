@@ -71,31 +71,5 @@
       "value": 98.3
     }
   ],
-  "sources": [
-    {
-      "title": "Servers",
-      "url": "https://dimaserver.com/",
-      "snippet": "Read the server rules before you play The same rules apply across every DIMA Server game server."
-    },
-    {
-      "title": "All servers (CS2) - dimaserver.com",
-      "url": "https://dimaserver.com/servers/cs2/all",
-      "snippet": "Read the server rules before you play The same rules apply across every DIMA Server game server."
-    },
-    {
-      "title": "Skins: Pistols - dimaserver.com",
-      "url": "https://dimaserver.com/skins",
-      "snippet": "Skins changer: Pistols PICK YOUR PISTOLS SKINS AND WEAR THEM ON EVERY DIMASERVER"
-    },
-    {
-      "title": "Skins: Gloves - dimaserver.com",
-      "url": "https://dimaserver.com/skins/gloves",
-      "snippet": "Skins changer: Gloves PICK YOUR GLOVES SKINS AND WEAR THEM ON EVERY DIMASERVER"
-    },
-    {
-      "title": "Super Powers (CS2) - dimaserver.com",
-      "url": "https://dimaserver.com/servers/cs2/super-powers",
-      "snippet": "Peak players 485 Online 64 / 64 Your location UNITED STATES"
-    }
-  ]
+  "sources": []
 }

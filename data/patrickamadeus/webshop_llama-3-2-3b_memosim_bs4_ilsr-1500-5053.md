@@ -2,85 +2,95 @@
 
 ## Resumen
 
-webshop_Llama-3.2-3B_MemoSim_bs4_ILSR.1500.5053 es un ajuste fino (fine-tune) del modelo meta-llama/Llama-3.2-3B-Instruct, publicado por el usuario patrickamadeus en Hugging Face. Se trata de un checkpoint intermedio: corresponde al paso 1.500 de un entrenamiento planificado a 5.053 pasos, dentro de un experimento de investigación denominado MemoSim, sobre la rama repro/srreal del repositorio github.com/patrickamadeus/imagined-experience. Por tanto, no es un modelo destinado a produccion, sino un artefacto de investigacion academica o experimental.
+webshop_Llama-3.2-3B_MemoSim_bs4_ILSR.1500.5053 es un ajuste fino completo (full fine-tune) del modelo meta-llama/Llama-3.2-3B-Instruct, publicado por el usuario patrickamadeus en Hugging Face. El modelo está especializado en la tarea WebShop, un entorno de compras online simulado en el que un agente debe navegar por un catálogo de productos y completar objetivos de compra expresados en lenguaje natural. Forma parte de un experimento de investigación más amplio sobre "experiencia imaginada" (imagined experience) y simulación de memoria, alojado en el repositorio github.com/patrickamadeus/imagined-experience.
 
-El nombre del repositorio sugiere que el entrenamiento esta orientado a tareas de tipo WebShop (entornos de compra simulada en navegador, tipicamente usados para evaluar agentes), con un tamano de batch de 4 (bs4) y alguna variante de aprendizaje por refuerzo o seleccion iterativa (ILSR). Sin embargo, la model card no documenta la metodologia, el dataset ni los objetivos de forma explicita, y no se han publicado resultados de evaluacion.
+El checkpoint publicado corresponde al paso 1.500 de un calendario de 5.053 pasos, es decir, aproximadamente 0,30 épocas sobre un conjunto de 20.212 filas. La nomenclatura del nombre codifica el benchmark (webshop), el modelo base (Llama-3.2-3B), el brazo experimental (MemoSim), el tamano de batch efectivo (4) y la etapa de entrenamiento (ILSR). Se trata, por tanto, de un snapshot intermedio de un proceso de entrenamiento por imitación con filas de reflexión generadas por un modelo profesor.
 
-El modelo hereda la arquitectura y capacidades base de Llama 3.2 3B Instruct (transformer decoder-only, 3.212.749.824 parametros, contexto de 128.000 tokens segun la especificacion oficial de Llama 3.2), pero el ajuste fino adicional puede haber alterado su comportamiento respecto al modelo original. Su relevancia es limitada fuera del contexto del experimento: cero descargas, cero likes y ausencia de benchmarks publicados en la informacion disponible.
+Con 3.212.749.824 parámetros y un repositorio de 12,9 GB, el modelo hereda la arquitectura transformer decoder-only de Llama 3.2 y la licencia llama3.2. Su relevancia es fundamentalmente de investigación: documenta una receta concreta de ajuste fino supervisado (SFT) con LlamaFactory sobre datos expertos y de reflexión, y publica resultados preliminares en el entorno WebShop (éxito 2,7, puntuación 6,5 sobre 256 episodios). No es un modelo de propósito general ni un lanzamiento de producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3.2 3B Instruct) |
-| Parametros totales | 3.212.749.824 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.2 3B Instruct soporta 128.000 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | llama3.2 (Llama 3.2 Community License) |
+| Arquitectura | Transformer decoder-only (Llama 3.2), ajuste fino completo |
+| Parámetros totales | 3.212.749.824 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (longitud máxima de entrenamiento) |
+| Tipos de cuantización | no disponible (el repo solo contiene safetensors en bf16) |
+| Idiomas soportados | no disponible (hereda el multilingüismo del base Llama 3.2, no declarado por el autor) |
+| Licencia | llama3.2 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.2 3B Instruct: un transformer decoder-only con atencion por grupos (GQA) y tokenizador BPE, disenado originalmente por Meta para instrucciones generales y con capacidad multilingue declarada. Sobre esta base, el autor ha aplicado un ajuste fino adicional cuyo detalle no se documenta en la model card: solo se indica que el checkpoint corresponde al paso 1.500 de una programacion de 5.053 pasos, con nombre de ejecucion NR_RUN=srrwsmemoq, brazo MemoSim y rama repro/srreal del repositorio imagined-experience.
+El modelo es un ajuste fino completo de meta-llama/Llama-3.2-3B-Instruct, un transformer decoder-only de 3.212.749.824 parámetros con atención causal estándar. No se trata de una arquitectura MoE ni híbrida; el autor no introduce modificaciones estructurales, sino que reentrena todos los pesos del modelo base. El entrenamiento se realizó con LlamaFactory en modo SFT, con learning rate 1e-5, schedule coseno con 3 % de warmup por etapa, precisión bf16, optimizador paged AdamW de 8 bits, longitud máxima de 4.096 tokens y semilla 0.
 
-El repositorio incluye un directorio resume/ con la configuracion exacta de entrenamiento, hashes de los datasets y el commit git utilizado, pero esos datos no se han publicado en la informacion disponible. El estado del optimizador se conserva en la maquina de entrenamiento y no se distribuye. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). El nombre del experimento (MemoSim, WebShop) sugiere entrenamiento orientado a agentes en entornos simulados, pero esto no se confirma en la documentacion.
+Los datos de la etapa publicada (ILSR) combinan 15.678 filas expertas del dataset osunlp/early-experience (webshop/expert_sft.jsonl) con 4.534 filas de reflexión generadas por Qwen3.8-27B-FP8 a partir de resultados del brazo MemoSim r2, filtradas con el modelo base según las decisiones D-108 y D-122 del proyecto. En total, 20.212 filas mezcladas y barajadas, lo que equivale a 0,30 épocas en el paso 1.500 del calendario de 5.053 pasos. El checkpoint es, por tanto, un snapshot intermedio: el estado del optimizador no se publica, solo los pesos, y el directorio `resume/` del repo contiene la configuración exacta, los hashes de los datasets y el commit de git.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base Llama 3.2 3B Instruct, aunque el ajuste fino puede haber modificado su distribucion de respuestas.
-- Codigo y matematicas: capacidades basicas del modelo base de 3B parametros; no hay evaluacion especifica publicada para este checkpoint.
-- Soporte de tool calling / function calling: el modelo base Llama 3.2 3B Instruct soporta llamadas a herramientas mediante plantillas de chat; no se confirma que el ajuste fino preserve esta capacidad.
-- Soporte de agentes y razonamiento multi-paso: presumiblemente el objetivo del experimento (por el contexto WebShop), pero no documentado ni verificado.
-- Capacidades multilingues: el modelo base declara soporte para varios idiomas (ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes, entre otros); este checkpoint no especifica idiomas.
-- Capacidades especiales: no se documentan modos de pensamiento, vision ni audio.
+- Generación de texto y razonamiento de propósito general heredados de Llama-3.2-3B-Instruct, aunque el ajuste fino está orientado a una tarea concreta.
+- Ejecución de episodios de compra en el entorno WebShop: navegación por catálogo, búsqueda de productos y selección de artículos para cumplir un objetivo.
+- Formato de acciones estructuradas propio de WebShop (comandos de búsqueda y clic), aprendido por imitación de trayectorias expertas y de reflexión.
+- Soporte de tool calling y function calling: no disponible de forma explícita en la información proporcionada; el ajuste fino puede haber degradado esta capacidad del modelo base.
+- Soporte de agentes y razonamiento multi-paso: sí, en el contexto acotado de WebShop (episodios de hasta 15 pasos según la evaluación).
+- Capacidades multilingües: no declaradas por el autor; se heredan potencialmente del base, sin garantía tras el ajuste fino.
+- Capacidades especiales (thinking mode, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre agentes en entornos simulados: el checkpoint puede utilizarse como referencia intermedia para reproducir el experimento MemoSim en WebShop, comparando el paso 1.500 con otros checkpoints de la misma ejecucion.
-- Analisis de estabilidad del entrenamiento: al ser un checkpoint intermedio, permite estudiar la evolucion de las capacidades del modelo a lo largo de la programacion de 5.053 pasos.
-- Reproducibilidad academica: junto con el directorio resume/ (configuracion, hashes y commit), sirve para replicar exactamente el estado del entrenamiento en el paso 1.500.
-- Experimentos de ajuste fino comparativo: util como punto de partida para estudiar el efecto de distintas variantes (MemoSim frente a otras ramas) sobre el modelo base.
-- Evaluacion de degradacion o regresion: permite medir si el ajuste fino orientado a agentes degrada capacidades generales del modelo Instruct original (generacion de texto, codigo, matematicas).
-- Docencia y prototipado: para demostrar el ciclo de vida de un fine-tune con checkpoints intermedios y estado del optimizador separado de los pesos.
+- Investigación en agentes de compra simulada: el modelo sirve como política de referencia para reproducir experimentos en WebShop, comparando el brazo MemoSim con otras variantes del proyecto imagined-experience.
+- Evaluación de recetas de SFT con datos de reflexión: permite estudiar cómo influyen las 4.534 filas de reflexión generadas por un modelo profesor (Qwen3.8-27B-FP8) frente a las 15.678 filas expertas en el rendimiento del agente.
+- Línea base para ajustes finos posteriores: al ser un snapshot intermedio con licencia llama3.2, puede usarse como punto de partida para continuar el entrenamiento o para comparar checkpoints en distintos pasos del calendario.
+- Estudio de la degradación de capacidades generales: útil para medir cuánto pierde un Llama-3.2-3B-Instruct en tareas generales tras un ajuste fino completo y especializado en una única tarea.
+- Reproducibilidad de experimentos: el repo incluye configuración, hashes de datasets y commit de git, lo que facilita replicar el entrenamiento en entornos de investigación con LlamaFactory.
+- Docencia y divulgación sobre agentes LLM: el modelo y su nomenclatura documentada permiten ilustrar el ciclo completo de datos expertos, datos sintéticos de reflexión y evaluación en un entorno de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Métrica | Resultado |
+|---|---|---|
+| WebShop (256 episodios, seeds 1000+, 1.000 productos, objetivos sintéticos, 15 pasos, temperatura 0,4) | Tasa de éxito | 2,7 |
+| WebShop (mismas condiciones) | Puntuación | 6,5 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los resultados corresponden a los pesos en la actualización 1.500 de 5.053, es decir, a un modelo a un 30 % del calendario previsto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en precision completa (fp32) el modelo requiere aproximadamente 12,8 GB solo para pesos; en bf16/fp16, unos 6,4 GB; en cuantizacion de 8 bits, unos 3,2 GB; en 4 bits, unos 1,6 GB (estimaciones teoricas a partir de los 3.212.749.824 parametros, sin overhead de activaciones ni cache KV).
-- GPU recomendadas: A100 (40/80 GB) o H100 para entrenamiento o inferencia en precision completa con contexto largo; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia en bf16 con contexto moderado.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8-12 GB de VRAM usando cuantizacion de 8 o 4 bits (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070).
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers con accelerate, siempre que se respete la licencia Llama 3.2.
-- Latencia y throughput: no disponibles; no se han publicado mediciones para este checkpoint.
+- VRAM estimada para inferencia en bf16: aproximadamente 6,5 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 8 y 10 GB para contextos de 4.096 tokens.
+- VRAM estimada en cuantización de 8 bits: alrededor de 3,5-4 GB de pesos; en 4 bits, alrededor de 2-2,5 GB. El autor no publica versiones cuantizadas, por lo que habría que generarlas.
+- GPU recomendadas: A100, H100 o L40S para despliegue en producción con bf16 y concurrencia; RTX 4090 o RTX 3090 para inferencia individual en bf16.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB), RTX 3090 (24 GB) e incluso en GPUs de 12 GB si se cuantiza a 8 bits; en 4 bits podría caber en 8 GB, aunque sin datos publicados de calidad tras cuantización.
+- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama son compatibles con la arquitectura Llama 3.2; sería necesario convertir los safetensors a GGUF para llama.cpp y Ollama.
+- Latencia y throughput estimados: no disponible; el autor no publica mediciones de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| webshop_Llama-3.2-3B_MemoSim_bs4_ILSR.1500.5053 | 3.212.749.824 | no disponible | llama3.2 | Hugging Face (0 descargas) | Checkpoint intermedio de investigacion, sin benchmarks |
-| meta-llama/Llama-3.2-3B-Instruct | 3.212.749.824 | 128.000 tokens | llama3.2 | Hugging Face (ampliamente usado) | Modelo base oficial, con evaluaciones publicadas por Meta |
-| Qwen2.5-3B-Instruct | 3.090.000.000 (aprox.) | 32.768 tokens | Apache 2.0 | Hugging Face | Alternativa de tamano similar con licencia permisiva |
-| Phi-3.5-mini-instruct | 3.800.000.000 (aprox.) | 128.000 tokens | MIT | Hugging Face | Alternativa de Microsoft con contexto largo y licencia permisiva |
+| webshop_Llama-3.2-3B_MemoSim_bs4_ILSR.1500.5053 | 3.212.749.824 | 4.096 | WebShop (agente de compras) | llama3.2 | Hugging Face, 30 descargas |
+| meta-llama/Llama-3.2-3B-Instruct | 3.212.749.824 | 128.000 (según model card oficial) | Propósito general, instrucciones | llama3.2 | Hugging Face, ampliamente distribuido |
+| Qwen2.5-3B-Instruct | ~3.090 millones | 32.768 | Propósito general, instrucciones | Apache 2.0 | Hugging Face |
+| osunlp/WebShop agentes de referencia | no disponible | no disponible | WebShop | varía según el modelo | Repositorio osunlp |
 
-La comparacion con Qwen2.5-3B-Instruct y Phi-3.5-mini-instruct se basa en caracteristicas publicas de esos modelos; no se dispone de comparaciones de rendimiento directas con este checkpoint.
+La comparación directa con el modelo base es la más informativa: el ajuste fino reduce el contexto efectivo de entrenamiento a 4.096 tokens y especializa el modelo en una tarea, a costa de posibles pérdidas en capacidades generales. Frente a Qwen2.5-3B-Instruct, la diferencia principal es la licencia (llama3.2 frente a Apache 2.0) y la especialización. No se dispone de resultados comparables de otros agentes WebShop en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre el dataset de entrenamiento, la metodologia y los objetivos, lo que impide evaluar su calidad o sesgos.
-- Riesgo elevado de alucinacion y de comportamientos no alineados, ya que el ajuste fino puede haber alterado las salvaguardas del modelo Instruct original.
-- Es un checkpoint intermedio (paso 1.500 de 5.053): no representa el estado final del entrenamiento y puede exhibir inestabilidad.
-- No se especifican idiomas soportados; el comportamiento multilingue puede diferir del modelo base.
-- Licencia llama3.2: el uso comercial esta sujeto a los terminos de la Llama 3.2 Community License, que incluye restricciones (por ejemplo, la clausula de 700 millones de usuarios mensuales y las politicas de uso aceptable de Meta).
-- Cero descargas y cero likes: no hay evidencia de uso o validacion por parte de la comunidad.
-- No apto para produccion sin una evaluacion exhaustiva previa y sin conocer el estado del optimizador ni la configuracion exacta del entrenamiento.
+- Es un checkpoint intermedio (paso 1.500 de 5.053), no un modelo final; su rendimiento puede mejorar sustancialmente en pasos posteriores del calendario.
+- Los resultados publicados (éxito 2,7, puntuación 6,5) son preliminares y proceden de una única configuración de evaluación (256 episodios, temperatura 0,4, 15 pasos); no hay intervalos de confianza ni comparación con líneas base.
+- El ajuste fino completo sobre una tarea concreta puede degradar capacidades generales del modelo base (razonamiento, código, multilingüismo); no se han publicado evaluaciones que lo cuantifiquen.
+- Riesgo de alucinación y de sobreajuste a los formatos de acción de WebShop; fuera de ese entorno, el comportamiento no está caracterizado.
+- Idiomas soportados no declarados; el entrenamiento se realizó presumiblemente en inglés (dataset WebShop), lo que puede reducir el rendimiento en castellano.
+- Licencia llama3.2: permite uso comercial con condiciones, pero requiere cumplir la política de uso aceptable de Meta y conservar los avisos de atribución; conviene revisar los términos antes de un despliegue en producción.
+- El estado del optimizador no se publica, lo que limita la reanudación exacta del entrenamiento desde este checkpoint.
+- El modelo no está pensado para producción: no hay versiones cuantizadas oficiales, ni mediciones de latencia, ni pipeline declarado en Hugging Face.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/patrickamadeus/webshop_Llama-3.2-3B_MemoSim_bs4_ILSR.1500.5053
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Repositorio del experimento: https://github.com/patrickamadeus/imagined-experience (rama repro/srreal)
-- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
+- Repositorio del proyecto: https://github.com/patrickamadeus/imagined-experience
+- Dataset de experiencia temprana: https://huggingface.co/datasets/osunlp/early-experience
+- Documentación de LlamaFactory: https://github.com/hiyouga/LLaMA-Factory
+- Entorno WebShop (verl-agent): https://github.com/langfengQ/verl-agent

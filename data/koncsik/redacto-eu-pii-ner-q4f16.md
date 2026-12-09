@@ -2,92 +2,86 @@
 
 ## Resumen
 
-koncsik/redacto-eu-pii-ner-q4f16 es una version cuantizada en formato ONNX de un modelo de clasificacion de tokens (token classification) especializado en la deteccion de informacion personal identificable (PII). No es un modelo entrenado desde cero: deriva directamente de bardsai/eu-pii-anonimization-multilang, al que se le aplica una conversion a ONNX en fp16 y posteriormente una cuantizacion de pesos a 4 bits (q4f16, MatMulNBits, tamano de bloque 32, simetrica). El autor lo publica como artefacto de distribucion de la extension de navegador Redacto, mantenida por HunKonTech.
+Redacto Local AI model (q4f16 ONNX) es una version cuantizada y convertida a ONNX del modelo de clasificacion de tokens `bardsai/eu-pii-anonimization-multilang`, orientada a la deteccion y anonimizacion de informacion personal identificable (PII) en textos multilingues. Lo publica el autor `koncsik` como artefacto de distribucion para la extension de navegador y los plugins de IDE del proyecto Redacto (Chrome, Edge, Firefox, VS Code, JetBrains y Visual Studio), que lo descargan en el primer uso en lugar de empaquetarlo.
 
-Su relevancia no esta en la investigacion de arquitecturas, sino en el despliegue: es el componente de IA local que la extension Redacto descarga en el primer uso para detectar y anonimizar datos personales antes de que el texto llegue a un servicio de IA en la nube. La cuantizacion a 4 bits reduce el peso del repositorio a unos 0,2 GB y mantiene el consumo de memoria en torno a 1 GB durante la carga, lo que permite ejecutarlo en el navegador tanto por la ruta WebGPU como por el fallback CPU/WASM.
+El modelo base es un XLM-RoBERTa ajustado para token classification con etiquetas de tipo PII, lo que le permite reconocer entidades como nombres, direcciones, correos electronicos o identificadores en varias lenguas europeas. Esta version concreta aplica una conversion a ONNX en fp16 seguida de una cuantizacion de pesos de 4 bits (MatMulNBits, block size 32, simetrica), con formato de datos externos de ONNX, lo que reduce el repositorio a unos 0,3 GB y permite ejecucion local en el navegador mediante transformers.js.
 
-Se distribuye bajo licencia Apache-2.0 y en formato ONNX con datos externos, verificado mediante un manifiesto con tamanos y hashes SHA-256. El publico objetivo son desarrolladores que necesitan anonimizacion de texto en cliente, sin enviar datos a servidores de terceros, y que buscan un modelo compacto listo para transformers.js.
+Su relevancia practica es la privacidad: al ejecutarse en el cliente, el texto que se analiza no sale del dispositivo, algo critico para herramientas de redaccion de documentos sensibles. La licencia Apache-2.0 del modelo base se mantiene en esta redistribucion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo XLM-RoBERTa (segun tag `xlm-roberta` y modelo base) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa) para token classification, exportado a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4f16 ONNX: fp16 con cuantizacion de pesos a 4 bits (MatMulNBits, weight-only, block size 32, simetrica) |
-| Idiomas soportados | multilingue (el modelo base se denomina `multilang`); lista concreta de idiomas no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (formato external-data; repo de 0,2 GB) |
+| Tipos de cuantizacion | ONNX fp16 y cuantizacion de pesos de 4 bits (MatMulNBits, block size 32, simetrica) |
+| Idiomas soportados | no disponible (el modelo base se denomina "multilang") |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX con datos externos (external-data), distribuido para transformers.js |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe el proceso de entrenamiento del modelo original. El tag `xlm-roberta` y la ficha del modelo base bardsai/eu-pii-anonimization-multilang (DOI 10.57967/hf/8721) indican que se trata de un encoder transformer XLM-RoBERTa adaptado a una tarea de etiquetado de secuencias (NER) orientada a entidades de tipo PII, con pipeline `token-classification`. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO; en un modelo de este tipo el ajuste habitual es supervisado sobre corpus anotados con etiquetas BIO.
+La arquitectura subyacente es XLM-RoBERTa, un encoder transformer multilingue preentrenado con enmascarado de tokens sobre corpus multilingues, que el modelo base ajusto como clasificador de tokens para etiquetado de PII. La tarea es de tipo token-classification: cada token recibe una etiqueta BIO (o similar) que indica si pertenece a una entidad sensible y de que tipo.
 
-Lo que si esta documentado es el post-procesado realizado por koncsik: conversion del modelo fuente a ONNX en fp16 y despues a 4 bits con MatMulNBits en modo weight-only (bloque de 32, simetria), con los pesos almacenados en ficheros de datos externos. El autor advierte explicitamente de que estos ficheros no son los originales del upstream. El repositorio incluye un fichero `redacto-model.json` que lista cada fichero con su tamano y SHA-256, y la extension verifica cada descarga contra ese manifiesto.
+Esta publicacion no entrena el modelo: parte de `bardsai/eu-pii-anonimization-multilang` (DOI 10.57967/hf/8721) y aplica una cadena de conversion a ONNX en fp16 y posterior cuantizacion de pesos de 4 bits con MatMulNBits. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, algo poco habitual en un modelo de etiquetado. El repositorio incluye un manifiesto `redacto-model.json` con tamano y SHA-256 de cada fichero, que el cliente verifica tras la descarga.
 
 ## Capacidades
 
-- Deteccion de entidades PII en texto: nombres, correos electronicos, telefonos, direcciones, IBAN y BSN (numero de identificacion personal neerlandes), segun la descripcion publica de Redacto.
-- Etiquetado de secuencias a nivel de token (NER), no generacion de texto.
-- Sustitucion de valores detectados por marcadores tipo `[Name#1]` y restauracion posterior de los valores reales en la respuesta del modelo, una funcionalidad implementada por la extension que consume este modelo.
-- Ejecucion 100% local en navegador mediante transformers.js, con ruta WebGPU y fallback CPU/WASM.
-- Capacidad multilingue heredada del modelo base (denominado `multilang`); el alcance exacto por idioma no esta documentado en la informacion disponible.
-- Deteccion basada solo en patrones (regex) como modo alternativo que no requiere el modelo, disponible en cualquier sistema soportado.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un encoder de clasificacion, no un modelo generativo.
-- No dispone de modo de vision, audio ni "thinking mode".
+- Deteccion de informacion personal identificable (PII) a nivel de token en texto.
+- Etiquetado multilingue, heredado del modelo base multilingue.
+- Ejecucion local en navegador y en plugins de IDE mediante transformers.js y ONNX Runtime Web.
+- Integracion en flujos de redaccion y anonimizacion de documentos antes de enviarlos o almacenarlos.
+- Verificacion de integridad de los ficheros descargados mediante el manifiesto con hashes SHA-256.
+- No es un modelo generativo: no produce texto, solo etiquetas de clasificacion.
+- No se documenta soporte de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Anonimizacion previa a prompts de IA: la extension intercepta el texto del usuario, sustituye los datos personales por marcadores y envia al servicio de IA solo el texto anonimizado; al recibir la respuesta, restaura los valores originales en local.
-- Cumplimiento de RGPD en flujos de trabajo con asistentes LLM: evita que datos personales de clientes o empleados salgan de la maquina del usuario, reduciendo la exposicion como encargado de tratamiento.
-- Deteccion de IBAN y BSN en documentos financieros o administrativos neerlandeses y europeos antes de compartirlos con herramientas externas.
-- Redaccion de correos y tickets de soporte: limpieza automatica de nombres, telefonos y direcciones antes de reenviar el contenido a un equipo o a un sistema de ticketing externo.
-- Integracion en formularios web y CRM: comprobacion en cliente de que un campo libre no contiene PII no declarada antes de persistirla.
-- Uso offline o en redes restringidas: al ejecutarse en el navegador con unos 1 GB de memoria, funciona en equipos sin acceso a APIs externas o con requisitos de soberania de datos.
-- Auditoria de corpus: preetiquetado de conjuntos de texto para localizar posibles fugas de datos personales antes de usarlos en entrenamiento o analisis.
+- Redaccion de documentos en el navegador: la extension intercepta el texto antes de enviarlo a un servicio externo y sustituye las entidades PII detectadas, de modo que el contenido sensible no abandona el dispositivo.
+- Cumplimiento de RGPD en formularios y aplicaciones web: el modelo puede marcar campos con datos personales en tiempo real para que la aplicacion aplique enmascarado o bloquee el envio.
+- Anonimizacion previa a logs y telemetria: integrado en un pipeline de cliente, permite limpiar correos, telefonos y nombres antes de que los registros se transmitan a un servidor central.
+- Revision de codigo en el IDE: los plugins de VS Code, JetBrains y Visual Studio pueden senalar cadenas con credenciales o datos personales en el codigo antes de un commit.
+- Procesamiento de correos y tickets de soporte: el modelo etiqueta entidades en conversaciones multilingues para que el sistema las oculte en vistas compartidas o en exportaciones.
+- Prototipado rapido en el navegador: al ser un artefacto ONNX pequeno (0,3 GB) y con transformers.js, se puede probar la deteccion de PII sin infraestructura de servidor.
+- Distribucion ligera de software: los paquetes de Redacto no incluyen los pesos y los descargan bajo demanda, lo que simplifica el empaquetado y las actualizaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall o F1 sobre conjuntos como CoNLL, MMLU, HumanEval o GSM8K, ni comparaciones cuantitativas con el modelo base sin cuantizar. Tampoco se documentan mediciones de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria en ejecucion: aproximadamente 1 GB con el modelo cargado, segun la documentacion del proyecto Redacto.
-- Tamano en disco: repositorio de 0,2 GB; la extension lo descarga en el primer uso porque las tiendas de complementos no aceptan paquetes de mas de 200 MB.
-- GPU: funciona en la ruta WebGPU, lo que en la practica cubre GPU integradas y dedicadas modernas con soporte de WebGPU en el navegador; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- CPU: dispone de fallback CPU/WASM, por lo que puede ejecutarse sin GPU aunque con mayor latencia (cifra no disponible).
-- Cabe sin problema en GPU de consumo y en equipos de gama media, dado el reducido consumo de memoria.
-- Opciones de despliegue: transformers.js con ONNX Runtime Web (WebGPU o WASM); tambien puede consumirse como modelo ONNX desde otros runtimes compatibles. No esta pensado para vLLM, TGI, llama.cpp u Ollama, al no ser un modelo generativo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,3 GB y la cuantizacion de 4 bits reduce la huella de pesos, por lo que la memoria necesaria es del orden de cientos de MB.
+- GPU recomendadas: no aplica de forma estricta; el diseno apunta a CPU y a aceleracion WebGPU/WebAssembly en el navegador.
+- Cabe en GPU de consumo: si, cualquier GPU con al menos unos pocos GB de memoria libre puede ejecutarlo, aunque el objetivo principal es la ejecucion en cliente.
+- Opciones de despliegue: transformers.js (principal), ONNX Runtime (Web, Node o nativo); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| koncsik/redacto-eu-pii-ner-q4f16 | Encoder NER PII, ONNX q4f16 | no disponible | no disponible | apache-2.0 | Hugging Face, transformers.js |
-| bardsai/eu-pii-anonimization-multilang | Encoder NER PII (modelo fuente) | no disponible | no disponible | apache-2.0 (DOI 10.57967/hf/8721) | Hugging Face |
-| Horizon-Labs/pii-redactor-base | Redaccion de PII | no disponible | no disponible | no disponible | Hugging Face |
+| koncsik/redacto-eu-pii-ner-q4f16 | no disponible | no disponible | Token classification PII en ONNX 4 bits | Apache-2.0 | Hugging Face, transformers.js |
+| bardsai/eu-pii-anonimization-multilang | no disponible | no disponible | Token classification PII (modelo base) | Apache-2.0 | Hugging Face |
+| Modelos NER genericos tipo XLM-R base | no disponible | no disponible | Token classification general | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos entre estas opciones en la informacion proporcionada. Como alternativa no basada en modelo neuronal existe la deteccion por patrones (regex) que el propio Redacto usa como modo ligero, con cobertura limitada a formatos predefinidos.
+La comparativa se limita al modelo base y a alternativas genericas de la misma familia; no se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de etiquetado de tokens: no genera texto ni mantiene conversaciones; cualquier caso de uso que requiera generacion necesita otro modelo en paralelo.
-- Riesgo de falsos negativos y falsos positivos inherente a la deteccion de PII: entidades poco frecuentes, formatos locales o texto con errores ortograficos pueden escapar al detector, y la anonimizacion nunca debe considerarse una garantia absoluta de cumplimiento normativo.
-- No se han publicado metricas de evaluacion, por lo que no es posible cuantificar la tasa de error ni compararla con alternativas.
-- La lista de idiomas soportados no esta documentada; parte de las entidades descritas (BSN) apuntan a un enfoque neerlandes y europeo, lo que puede limitar su utilidad en otros contextos.
-- Es una cuantizacion de 4 bits: la perdida de precision respecto al modelo original no esta medida ni publicada.
-- Los ficheros publicados no son los originales del upstream; para trazabilidad conviene verificar los hashes SHA-256 declarados en `redacto-model.json`.
-- Licencia Apache-2.0, permisiva para uso comercial, pero se recomienda revisar `THIRD_PARTY_NOTICES.md` del repositorio de Redacto por posibles avisos de terceros heredados del modelo base.
-- Ideal para despliegue en cliente; no dispone de servidor de inferencia de alto rendimiento ni de soporte en frameworks de serving tipo vLLM o TGI.
+- Al ser una cuantizacion de 4 bits, puede perder precision frente al modelo base en entidades poco frecuentes o en textos con ruido; no se documenta la degradacion exacta.
+- Es un modelo de etiquetado, no generativo: no redacta ni reescribe texto, solo marca tokens.
+- No se especifican los idiomas cubiertos ni el contexto maximo; conviene validar el comportamiento en el idioma y dominio concretos antes de produccion.
+- Riesgo de falsos negativos y falsos positivos inherente a la deteccion de PII; no debe usarse como unico control de cumplimiento sin revision humana.
+- Los sesgos del modelo base (XLM-RoBERTa ajustado) no se documentan en esta publicacion.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar `THIRD_PARTY_NOTICES.md` del repositorio Redacto por si hay avisos adicionales.
+- Los ficheros no son los originales del modelo base; cualquier auditoria debe partir del manifiesto con hashes incluido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/koncsik/redacto-eu-pii-ner-q4f16
 - Modelo base: https://huggingface.co/bardsai/eu-pii-anonimization-multilang
 - Repositorio Redacto: https://github.com/HunKonTech/Redacto
-- README de Redacto: https://github.com/HunKonTech/Redacto/blob/main/README.md
-- Sitio web del proyecto: https://redacto.nl/
-- Alternativa en Hugging Face: https://huggingface.co/Horizon-Labs/pii-redactor-base
+- DOI del modelo base: 10.57967/hf/8721

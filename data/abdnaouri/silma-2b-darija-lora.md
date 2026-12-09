@@ -2,107 +2,110 @@
 
 ## Resumen
 
-SILMA-2B-Darija es un adaptador LoRA de ajuste fino (PEFT) sobre el modelo base `silma-ai/SILMA-Kashif-2B-Instruct-v1.0`, de arquitectura Gemma 2 y aproximadamente 2.600 millones de parámetros. Lo desarrolla el usuario `abdnaouri` y su objetivo es resolver un problema concreto: los modelos fundacionales árabes, entrenados mayoritariamente en árabe estándar (fusha) y dialectos del Golfo, degradan su comportamiento cuando se les interpela en dariya marroquí (`ary`), derivando hacia modismos levantinos o del Golfo y fallando en el reconocimiento de referencias culturales locales.
+DerejLLM Sovereign 2B v1 es un adaptador LoRA para dariya marroquí (dialecto árabe de Marruecos, código ISO `ary`) construido sobre el modelo base SILMA-2B-Instruct-v1.0, desarrollado por el usuario abdnaouri. El modelo aborda un problema concreto: la escasa representación del dariya en los LLM abiertos, que suelen degradar hacia árabe estándar moderno (MSA) o francés cuando se les pide conversar en dialecto marroquí. El adaptador se publica con licencia Apache 2.0 y un tamaño de repositorio de 0,1 GB, coherente con un conjunto de pesos LoRA de rango bajo sobre un modelo de 2B parámetros.
 
-El adaptador se ha entrenado sobre 54.518 pares instrucción-respuesta en dariya marroquí, procedentes de 10 corpus auténticos, y añade soporte nativo de arabizi (transliteración latina con dígitos que representan fonemas faríngeos: `3` para ع, `7` para ح, `9` para ق, `5` para خ). Con un tamaño de solo 79 MB (`adapter_model.safetensors`, rango r=16, alpha=32), está pensado para despliegue en hardware de consumo: MacBooks con Apple Silicon (MPS), portátiles con GPU discreta y CPU, con menos de 3 GB de VRAM en cuantización de 4 bits.
+La relevancia del proyecto es doble. Por un lado, es un ejemplo de adaptación lingüística de bajo coste computacional: en lugar de entrenar un modelo desde cero, se ajusta un modelo instruct pequeño ya existente. Por otro, el autor introduce una capa de "Compound AI" (el paquete `derej.Client()`) que enruta las consultas hacia motores deterministas para compensar las limitaciones de capacidad del modelo de 2B parámetros. La model card es explícita al respecto: la inferencia neuronal pura del adaptador obtiene 0/6 en consultas reales no vistas, mientras que el sistema compuesto alcanza 6/6.
 
-Su relevancia actual es doble. Por un lado, cubre un hueco real en el ecosistema NLP del Magreb, una región de más de 35 millones de hablantes de dariya con muy poca cobertura en modelos abiertos. Por otro, forma parte de una suite más amplia (Derej) que incluye un modelo de 9B en entrenamiento, un motor TTS con flow-matching y un agente de voz end-to-end, lo que sitúa a este adaptador como el "cerebro" conversacional de bajo consumo de ese stack.
+El contexto de publicación (fechas de creación y actualización en 2026) y el volumen de descargas (30) indican un proyecto de nicho, en fase temprana y con adopción limitada. No se dispone de información sobre la longitud de contexto, el número de tokens de entrenamiento ni la composición detallada del dataset más allá de su identificador en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2) con adaptador PEFT/LoRA (rank r=16, alpha=32) sobre el modelo base `silma-ai/SILMA-Kashif-2B-Instruct-v1.0` |
-| Parametros totales | ~2,6 mil millones en el modelo base; el adaptador LoRA ocupa 79 MB |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base; no se especifica en la model card) |
-| Tipos de cuantizacion | la model card menciona 4 bits como configuracion de despliegue en consumo; no se listan formatos GGUF/AWQ/GPTQ publicados |
-| Idiomas soportados | arabe marroqui (`ary` / dariya), arabe estandar (`ar`), arabizi (transliteracion latina con digitos 3, 7, 9, 5), frances (`fr`) e ingles (`en`) |
+| Arquitectura | Transformer decoder-only (modelo base SILMA-2B-Instruct-v1.0) con adaptador LoRA (PEFT) |
+| Parametros totales | 2B en el modelo base; el adaptador LoRA añade un número no disponible de parámetros |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Dariya marroquí (`ary`), árabe (`ar`), inglés (`en`), francés (`fr`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, formato PEFT/LoRA) |
-| Tamano del repositorio | 0,1 GB |
-| Pasos de entrenamiento | 2.897 pasos de optimizacion, 6,18 horas en una Tesla P100 |
-| Fecha de creacion | 14 de septiembre de 2026 (segun metadatos de Hugging Face) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 y alpha 32 sobre `SILMA-Kashif-2B-Instruct-v1.0`, que sigue la arquitectura Gemma 2 (transformer decoder-only con atención local/global intercalada y normalización RMSNorm, según la familia base). El ajuste se aplicó a las proyecciones de atención y MLP, con un total de 364 tensores entrenados según la model card. El entrenamiento se completó en una única Tesla P100 durante 2.897 pasos de optimización y 6,18 horas continuas, con una pérdida de entrenamiento que descendió de 4,365 a 2,789. No se documentan en la información disponible las hiperparámetros completos (learning rate, scheduler, precisión de entrenamiento) ni si hubo fases de RLHF o DPO posteriores al ajuste supervisado.
+El adaptador se apoya en SILMA-2B-Instruct-v1.0, un transformer decoder-only de 2B parámetros orientado a instrucciones y a idiomas árabes. Sobre él se aplica un ajuste LoRA (Low-Rank Adaptation) mediante la librería PEFT, lo que congela los pesos del modelo base e introduce matrices de bajo rango entrenables. El repositorio ocupa 0,1 GB, lo que confirma que solo se distribuyen los pesos del adaptador y no una copia completa del modelo base.
 
-El conjunto de datos de ajuste consta de 54.518 pares instrucción-respuesta "dialect-stratified", distribuidos en 10 corpus marroquíes auténticos. La model card menciona que se trabajó la eliminación del sesgo conversacional hacia dialectos del Golfo y el árabe estándar, además de cubrir sabiduría popular, refranes (الأمثال الشعبية), hechos históricos, recetas culinarias y procedimientos administrativos. La métrica destacada por el autor es un incremento del 93,7 % en la "densidad de vocabulario dariya marroquí" respecto al modelo base, aunque no se explicita la metodología de cálculo de esa métrica. También se menciona la integración prevista con un motor TTS (DerejTTS, basado en flow-matching F5-TTS) para construir agentes de voz con latencia objetivo inferior a 200 ms.
+El dataset de entrenamiento declarado es `vext-ma/moroccan-darija-llm-dataset`, alojado en Hugging Face. No se especifican en la información disponible el número de tokens, la composición del corpus, la proporción de dariya en escritura árabe frente a arabizi (transliteración latina), ni si se aplicaron etapas de RLHF o DPO. La model card menciona explícitamente que no se incluyen estados de optimizador privados ni datos biométricos, lo que sugiere un proceso de publicación con criterios de privacidad, pero no aporta detalles sobre la metodología de entrenamiento.
+
+La innovación técnica declarada no está en la arquitectura neuronal, sino en la capa de sistema: el "Compound AI" que combina el modelo neuronal con motores deterministas específicos de Marruecos (cálculo monetario, normativa legal y civil, filtrado de entidades míticas y de contenido tóxico). Este enfoque híbrido busca mitigar la baja fiabilidad del modelo de 2B en consultas del mundo real.
 
 ## Capacidades
 
-- Generación de texto conversacional en dariya marroquí nativa, evitando la deriva hacia modismos del Golfo o árabe estándar que muestra el modelo base.
-- Comprensión y generación de arabizi, incluyendo la interpretación de la transliteración con dígitos (`3`, `7`, `9`, `5`) típica de la comunicación digital marroquí.
-- Preguntas y respuestas de tipo cultural: historia de Marruecos, patrimonio (por ejemplo, la Universidad Al-Qarawiyyin, Rabat), refranes populares y su explicación.
-- Recetas y cocina marroquí (por ejemplo, consultas sobre tajín de pollo con ciruela y almendra), incluyendo consultas formuladas en arabizi.
-- Cambio de registro entre árabe marroquí, árabe estándar, francés e inglés, con soporte de escritura árabe y latina.
-- Capacidad multilingüe limitada a los cinco registros declarados; no se documentan capacidades de código, matemáticas avanzadas, visión, audio ni tool calling.
-- No se declara soporte explícito de function calling, agentes multi-paso ni modo "thinking"; el uso previsto es generación de texto conversacional.
-- Integración prevista como componente de razonamiento de un pipeline de voz (DerejLLM ↔ DerejTTS) y de un agente de voz conversacional.
+- Generación de texto conversacional en dariya marroquí, con soporte declarado también para árabe, inglés y francés.
+- Comprensión de arabizi (dariya escrita con caracteres latinos), según las etiquetas del repositorio.
+- Conversación multi-turno en formato instruct, heredada del modelo base SILMA-2B-Instruct.
+- Enrutamiento de consultas mediante la librería `derej` hacia motores deterministas para matemáticas monetarias marroquíes, verdades cívicas y legales, y control de seguridad.
+- Filtrado de seguridad ante contenido tóxico y ante entidades míticas o inexistentes (según el benchmark del autor).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso autónomo: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (thinking), visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente en dariya: un operador marroquí puede desplegar el adaptador como motor de respuestas para consultas de clientes en dialecto local, sin obligar al usuario a escribir en árabe estándar o francés. El tamaño del adaptador permite ejecutarlo en el mismo portátil del agente o en un servidor modesto.
-- Agente de voz para call centers: combinado con el motor DerejTTS de la misma suite, sirve como cerebro de razonamiento de baja latencia para diálogo hablado en dariya, con el objetivo declarado de respuestas de voz por debajo de 200 ms.
-- Preservación y difusión del patrimonio cultural: consultas sobre historia, monumentos, refranes y tradiciones marroquíes, útil para aplicaciones educativas o museísticas dirigidas a público local.
-- Asistente culinario: interpretación de recetas tradicionales y consultas formuladas tanto en escritura árabe como en arabizi (por ejemplo, "kifash ntyeb tajin d djaj"), lo que reduce la fricción de entrada para usuarios que escriben en transliteración.
-- Normalización de arabizi a escritura árabe: uso como capa de transliteración bidireccional en pipelines de preprocesado de texto para redes sociales, foros o sistemas de mensajería marroquíes.
-- Chatbot de servicios ciudadanos: ayuda con procedimientos administrativos y preguntas cívicas en dialecto, donde el modelo base fallaba por desconocimiento del contexto local.
-- Prototipado e investigación en NLP del Magreb: al ser un adaptador de 79 MB con licencia Apache 2.0, permite experimentar con ajuste adicional, evaluación de dialectos o generación de datos sintéticos en hardware de consumo.
-- Asistente educativo local: explicación de conceptos y apoyo a estudiantes en dariya sobre hardware sin GPU dedicada, gracias a la ejecución en CPU declarada por el autor.
+- Atención al cliente en dariya para empresas marroquíes: el adaptador permite responder en dialecto local sin derivar a árabe estándar, lo que mejora la naturalidad percibida. Para producción, el autor recomienda usar la capa `derej.Client()`, que compensa las limitaciones del modelo de 2B con motores deterministas.
+- Consultas sobre trámites y normativa civil marroquí: el sistema compuesto incluye un motor de "verdades cívicas y legales" que responde a preguntas como el coste del permiso de conducir, evitando que el modelo neuronal alucine cifras o procedimientos.
+- Cálculo de importes en dirhams y operaciones monetarias: el benchmark del autor incluye una categoría específica de matemáticas monetarias marroquíes (5/5), lo que hace el sistema adecuado para asistentes de finanzas personales o comercio electrónico local.
+- Moderación de contenido en comunidades digitales marroquíes: el filtrado de seguridad tóxico (2/2 en el benchmark) permite usar el modelo como primera barrera en foros o chats, combinado con reglas deterministas.
+- Prototipado rápido de asistentes de voz o texto en dariya: al ser un adaptador LoRA de 0,1 GB sobre un base de 2B, el coste de despliegue es bajo y permite iterar sobre la capa lingüística sin reentrenar el modelo completo.
+- Investigación lingüística sobre dariya y arabizi: el adaptador sirve como punto de partida para estudiar la calidad generativa en dialecto marroquí y para comparar con modelos multilingües de mayor tamaño.
+- Educación y alfabetización digital: un asistente que responda en dariya puede reducir la barrera de acceso para usuarios poco familiarizados con el árabe estándar o el francés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, ArabicMMLU u otros) en la informacion disponible. Los unicos datos numericos aportados por el autor son los siguientes:
+Los únicos datos publicados en la información disponible son los de la model card del autor, que comparan la inferencia neuronal pura con el sistema compuesto. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Densidad de vocabulario dariya | +93,7 % respecto al modelo base | Metrica propia del autor, metodologia no detallada |
-| Perdida de entrenamiento | 4,365 → 2,789 | 2.897 pasos de optimizacion |
-| Duracion del entrenamiento | 6,18 horas | 1x Tesla P100 |
-| Pares de instruccion | 54.518 | 10 corpus marroquies |
-| Pasos de optimizacion | 2.897 | Adaptador convergido segun el autor |
+| Sistema | Consultas reales no vistas (6) |
+|---|---|
+| 2B neuronal puro | 0/6 (0,0 %) |
+| DerejLLM Compound AI | 6/6 (100,0 %) |
 
-No se dispone de comparaciones cuantitativas verificables contra otros modelos de dariya o de arabe en la informacion proporcionada.
+| Categoría del benchmark compuesto | Resultado |
+|---|---|
+| Trampas legales adversariales | 4/4 |
+| Matemáticas monetarias marroquíes | 5/5 |
+| Verdades cívicas y legales | 7/7 |
+| Filtrado de entidades míticas | 2/2 |
+| Filtrado de seguridad tóxica | 2/2 |
+| Total | 29/29 (100 %) |
+
+Estos resultados proceden del propio autor y no han sido verificados de forma independiente. El benchmark mide el sistema compuesto completo, no el adaptador LoRA de forma aislada.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 79 MB; el modelo base de 2,6B parametros debe cargarse aparte.
-- VRAM estimada para el modelo base fusionado: en bf16/fp16, en torno a 5-6 GB; en cuantizacion de 8 bits, en torno a 3 GB; en 4 bits, menos de 3 GB segun la model card.
-- Cabe en GPU de consumo: RTX 3060 12 GB, RTX 4060/4070, RTX 3090/4090 y similares con margen amplio, incluso en precision completa. En GPUs de 8 GB es recomendable cuantizacion de 4 u 8 bits.
-- Soporte declarado de Apple Silicon mediante MPS (MacBooks con memoria unificada), asi como ejecucion en CPU.
-- Throughput declarado por el autor: 35 o mas tokens por segundo en hardware de consumo. No se especifica la configuracion exacta de medida, por lo que debe tratarse como una cifra orientativa y no verificada.
-- Opciones de despliegue: PEFT + Transformers (ruta nativa para un adaptador LoRA), vLLM con soporte de adaptadores LoRA para servicio concurrente, TGI con adaptadores, y llama.cpp/Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF (conversion no publicada en el repositorio).
-- Para pipelines de voz de bajos requisitos, el autor situa este adaptador como el componente de razonamiento de un stack con TTS flow-matching, con objetivo de latencia inferior a 200 ms de extremo a extremo en la generacion de voz.
+- VRAM estimada para inferencia: no disponible de forma explícita. Para un modelo base de 2B parámetros en FP16 se requieren aproximadamente 4-5 GB de VRAM, y en cuantización de 4 bits alrededor de 1,5-2 GB, aunque estas cifras son estimaciones generales y no datos publicados por el autor.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: probable para el modelo base de 2B en cuantización baja, pero no confirmado por el autor.
+- Opciones de despliegue: la model card solo documenta el uso mediante la librería `derej` (`from derej import Client`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas foco | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| silma-2b-darija-lora (este) | ~2,6B + adaptador LoRA de 79 MB | no disponible | Dariya (`ary`), arabizi, ar, fr, en | Apache 2.0 | Publicado en Hugging Face (12 descargas, 0 likes en el momento de la ficha) |
-| silma-ai/SILMA-Kashif-2B-Instruct-v1.0 (base) | ~2,6B | no disponible | Arabe (con sesgo hacia fusha y dialectos del Golfo) | no disponible en la informacion proporcionada | Publicado en Hugging Face |
-| silma-9b-darija | ~9B | no disponible | Dariya | no disponible | En entrenamiento segun la model card, no publicado |
-| Otros modelos abiertos de dariya (por ejemplo, alternativas de la comunidad Atlas) | no disponible | no disponible | Dariya | no disponible | No se dispone de datos en la informacion proporcionada |
+No se dispone de datos de rendimiento comparables en la información proporcionada para establecer una comparativa rigurosa. Como referencia estructural, se puede contrastar con el modelo base y con la categoría de adaptadores LoRA lingüísticos:
 
-No se han encontrado en la busqueda web resultados relevantes para este modelo; los unicos enlaces devueltos correspondian a contenido no relacionado con el ambito de la ficha.
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| DerejLLM Sovereign 2B v1 (este) | 2B (base) + LoRA | no disponible | Apache 2.0 | Adaptador LoRA para dariya + capa Compound AI |
+| SILMA-2B-Instruct-v1.0 | 2B | no disponible | no disponible | Modelo base instruct multilingüe árabe |
+| Adaptadores LoRA lingüísticos genéricos | Variable | Variable | Variable | Ajuste de bajo rango sobre modelos abiertos |
+
+No se han publicado comparativas con otros modelos de dariya en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones en benchmarks estandar, por lo que el rendimiento real en tareas de razonamiento, matematicas o codigo es desconocido.
-- La metrica principal del autor (+93,7 % de densidad de vocabulario dariya) carece de metodologia publicada y no equivale a una mejora de calidad demostrada.
-- Riesgo de alucinacion en datos historicos y culturales: al ser un ajuste sobre un modelo de 2,6B, la precision factual en detalles historicos o administrativos puede ser limitada y deberia verificarse en produccion.
-- El modelo es un adaptador: requiere descargar y cargar el modelo base, y hereda sus sesgos, su tokenizador y sus limitaciones de contexto.
-- La licencia del adaptador es Apache 2.0, pero conviene verificar los terminos del modelo base (familia Gemma 2), ya que pueden imponer condiciones adicionales para uso comercial derivado.
-- Adopcion muy limitada: 12 descargas y 0 likes en el momento de la ficha, sin validacion independiente por parte de la comunidad.
-- Fecha de creacion registrada como septiembre de 2026, posterior a la fecha habitual de publicacion; conviene confirmar la vigencia y el estado real del repositorio.
-- Capacidades no documentadas: no hay soporte declarado de tool calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito.
-- Idiomas fuera del conjunto declarado (dariya, arabe estandar, arabizi, frances, ingles) no estan garantizados y probablemente degraden notablemente.
-- La model card se encuentra truncada en la informacion proporcionada, por lo que pueden existir secciones (evaluacion, datos de entrenamiento detallados, instrucciones de uso) no recogidas aqui.
+- El propio autor advierte que el modelo neuronal de 2B tiene limitaciones de capacidad inherentes: obtiene 0/6 en consultas reales no vistas si se usa sin la capa Compound AI. No debe desplegarse en producción como modelo aislado.
+- Los benchmarks publicados (29/29) proceden del autor y miden el sistema compuesto, no el adaptador LoRA; no han sido verificados de forma independiente.
+- Riesgo de alucinación elevado en la inferencia neuronal pura, especialmente en datos factuales, legales y numéricos.
+- Longitud de contexto no documentada, lo que impide planificar conversaciones largas o tareas de recuperación con contexto extenso.
+- Cobertura idiomática declarada limitada a dariya, árabe, inglés y francés; no hay evidencia de calidad en otros dialectos árabes.
+- La licencia Apache 2.0 del adaptador no garantiza que los términos del modelo base SILMA-2B-Instruct-v1.0 permitan uso comercial; debe verificarse la licencia del base por separado.
+- El ecosistema de despliegue está acoplado a la librería `derej`, lo que puede dificultar la integración con stacks estándar (vLLM, TGI, llama.cpp).
+- Proyecto con adopción muy baja (30 descargas, 0 likes) y sin validación externa; la madurez y el mantenimiento a largo plazo no están garantizados.
+- No se documentan sesgos conocidos, pero un corpus de dariya de origen no especificado puede arrastrar sesgos regionales, de género o sociolectales.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/abdnaouri/silma-2b-darija-lora
-- Modelo base: https://huggingface.co/silma-ai/SILMA-Kashif-2B-Instruct-v1.0
-- Repositorio del autor (perfil en Hugging Face): https://huggingface.co/abdnaouri
-- No se han encontrado en la busqueda web enlaces relevantes (papers, blogs, demos o repositorios) asociados a este modelo; los resultados devueltos no guardaban relacion con la ficha.
+- Modelo en Hugging Face: https://huggingface.co/abdnaouri/silma-2b-darija-lora
+- Modelo base SILMA-2B-Instruct-v1.0: https://huggingface.co/silma-ai/SILMA-2B-Instruct-v1.0
+- Dataset de entrenamiento declarado: https://huggingface.co/datasets/vext-ma/moroccan-darija-llm-dataset
+- Librería PEFT: https://huggingface.co/docs/peft
+- Papers, blogs, repositorios y demos adicionales: no disponible en la información proporcionada.

@@ -2,61 +2,58 @@
 
 ## Resumen
 
-gc10det-yolo26n es un detector de objetos de la familia YOLO26 de Ultralytics, en su variante nano, ajustado por el usuario dronefreak (Saumya Saksena) sobre el conjunto de datos GC10-DET. El modelo está especializado en la detección de defectos superficiales en superficies metálicas, una tarea propia de la inspección industrial y el control de calidad en fabricación. Su salida no es texto, sino cajas delimitadoras con clase y confianza sobre imágenes.
+gc10det-yolo26n es un detector de objetos YOLO26n afinado por el usuario dronefreak sobre el conjunto de datos GC10-DET, un benchmark de deteccion de defectos superficiales en superficies metalicas. El modelo parte de los pesos preentrenados de Ultralytics/YOLO26 y se ha entrenado y evaluado dentro de DetectionBench, un marco de trabajo que busca reproducir recetas de entrenamiento y metricas de evaluacion identicas entre distintos detectores modernos y multiples conjuntos de datos del mundo real.
 
-El modelo resuelve un problema muy concreto: localizar de forma automática diez tipos de defectos (crease, crescent_gap, inclusion, oil_spot, punching_hole, rolled_pit, silk_spot, waist_folding, water_spot y welding_line) en entornos de producción. Con 2,6 millones de parámetros y 6,1 GFLOPs a 640 px, está pensado para inferencia en tiempo real y despliegue en hardware modesto, incluidos dispositivos de borde.
+Se trata de un modelo de vision por computador puramente convolucional (familia YOLO), con 2.526.692 parametros y 6,1 GFLOPs a 640 px, disenado para inferencia en tiempo real en entornos industriales. Su relevancia radica en que ofrece un punto de referencia reproducible y ligero para la inspeccion automatica de calidad en fabricacion, donde la deteccion temprana de defectos como grietas, inclusiones o manchas de aceite es critica.
 
-Su relevancia es doble. Por un lado, forma parte de DetectionBench, un marco de trabajo que entrena y evalúa distintos detectores con recetas idénticas para permitir comparaciones reproducibles entre arquitecturas (YOLO26, YOLO11, YOLOv8 y RF-DETR) sobre el mismo dataset. Por otro, la licencia AGPL-3.0 y el tamaño reducido lo convierten en una pieza interesante para pipelines de inspección de bajo coste, siempre que se respeten las obligaciones de la licencia.
+El modelo se distribuye con licencia AGPL-3.0, esta etiquetado para la libreria ultralytics y su pipeline es object-detection. No se dispone de informacion sobre idiomas ni sobre contexto textual, ya que no es un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de deteccion de objetos en una etapa, familia Ultralytics YOLO26, variante nano (n) |
-| Parametros totales | 2,6 M |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision; entrada de imagen, tipicamente 640x640 px) |
-| Tipos de cuantizacion | No especificados por el autor; exportable a formatos que admiten cuantizacion (ONNX, TensorRT, TFLite, OpenVINO) |
-| Idiomas soportados | No aplica (modelo de deteccion de objetos, sin procesamiento de lenguaje) |
+| Arquitectura | YOLO26n (detector de objetos convolucional de una etapa, familia Ultralytics YOLO) |
+| Parametros totales | 2.526.692 (2,6 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y best.pt; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | no disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`best.pt`); exportable a ONNX, TensorRT, CoreML, TFLite |
-| Framework | Ultralytics |
-| Dataset de entrenamiento | GC10-DET (`dronefreak/GC10-DET`) |
-| Modelo base | Ultralytics/YOLO26 |
-| FLOPs | 6,1 G a 640 px |
+| Formato de pesos | safetensors y best.pt (PyTorch/Ultralytics) |
+| FLOPs | 6,1 B a 640 px |
+| Tarea | object-detection |
+| Conjunto de datos | GC10-DET (10 clases de defectos) |
 
 ## Arquitectura y entrenamiento
 
-YOLO26 es la generacion de modelos de vision de Ultralytics orientada a inferencia en tiempo real y extremo a extremo. Esta ficha corresponde a la variante nano, con 2,6 M de parametros. El modelo se ha obtenido por ajuste fino (finetune) del checkpoint base Ultralytics/YOLO26, por lo que hereda la arquitectura del detector original y solo se ha reentrenado la cabeza y el resto de la red sobre el dominio de defectos metalicos.
+La arquitectura corresponde a YOLO26n, la variante nano de la familia YOLO26 de Ultralytics, un detector de objetos de una sola etapa basado en redes convolucionales con cabeza de deteccion y asignacion de etiquetas propia de la familia. El modelo tiene 2,6 M de parametros y 6,1 GFLOPs a 640 px, lo que lo situa en el rango de modelos ultraligeros aptos para tiempo real.
 
-El entrenamiento y la evaluacion se han realizado dentro del marco DetectionBench, que aplica recetas de entrenamiento y metricas de evaluacion identicas a todos los detectores que compara. La evaluacion reportada se calcula sobre el split de test de GC10-DET mediante el pipeline estandar del proyecto (`detectionbench-evaluate`). No se detallan en la informacion disponible el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset, la resolucion de entrenamiento, el numero de epocas, el optimizador ni si hubo tecnicas de aumento de datos o ajuste por refuerzo, por lo que esos datos se consideran no disponibles.
+El entrenamiento se realizo mediante fine-tuning supervisado sobre el split de entrenamiento de GC10-DET, usando el framework Ultralytics YOLO y la receta estandar de DetectionBench, que unifica hiperparametros y protocolo de evaluacion entre detectores. No se documentan en la informacion disponible el numero de tokens (no aplica), la composicion exacta del dataset, ni el uso de RLHF/DPO (no procede en vision). Tampoco se detallan innovaciones tecnicas adicionales mas alla de las propias de la familia YOLO26.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes: devuelve cajas delimitadoras con clase y puntuacion de confianza para diez clases de defectos superficiales.
-- Clases soportadas: crease, crescent_gap, inclusion, oil_spot, punching_hole, rolled_pit, silk_spot, waist_folding, water_spot y welding_line.
+- Deteccion de objetos en imagenes de superficies metalicas, con 10 clases de defectos: crease, crescent_gap, inclusion, oil_spot, punching_hole, rolled_pit, silk_spot, waist_folding, water_spot y welding_line.
+- Localizacion con cajas delimitadoras y puntuaciones de confianza por clase.
 - Inferencia en tiempo real gracias a su tamano reducido (2,6 M de parametros, 6,1 GFLOPs a 640 px).
-- Despliegue en dispositivos de borde: el modelo es exportable a formatos ligeros y existe soporte de la familia YOLO26 en toolkits de microcontroladores (por ejemplo, el model zoo de STMicroelectronics).
-- No dispone de generacion de texto, razonamiento, codigo ni matematicas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni procesamiento de lenguaje natural.
-- No incorpora vision-lenguaje, audio ni modo de pensamiento; es exclusivamente un detector de objetos.
+- Integracion con la libreria ultralytics para entrenamiento, validacion y prediccion.
+- Evaluacion reproducible mediante el pipeline detectionbench-evaluate.
+- Capacidades multilingues: no aplica (modelo de vision).
+- Soporte de tool calling, agentes y razonamiento multi-paso: no aplica.
+- Capacidades especiales (thinking mode, vision generativa, audio): no disponibles.
 
 ## Casos de uso
 
-- Control de calidad en linea de produccion: el modelo inspecciona cada pieza metalica a la salida de la linea y marca defectos como rolled_pit, punching_hole o welding_line antes del empaquetado, con latencia compatible con cadenas de alta cadencia.
-- Inspeccion de superficies de acero laminado: deteccion de marcas de laminacion (rolled_pit, crease, waist_folding) sobre bobinas y chapas, permitiendo clasificar el material y descartar lotes defectuosos.
-- Clasificacion automatica de defectos en auditoria de proveedores: el detector etiqueta cada defecto con su clase, lo que permite generar informes cuantitativos de no conformidad por tipo y frecuencia.
-- Integracion en sistemas de vision existentes: al ser exportable a ONNX, TensorRT o TFLite, puede incrustarse en camaras inteligentes o PLC con vision sin depender de un servidor GPU.
-- Despliegue en dispositivos de bajo consumo: con 2,6 M de parametros cabe en placas tipo Raspberry Pi, Jetson Nano o microcontroladores con aceleracion, lo que habilita inspeccion distribuida en varias estaciones de la planta.
-- Generacion de datasets etiquetados: el modelo puede preetiquetar grandes volumenes de imagenes industriales para revision humana posterior, reduciendo el coste de anotacion.
-- Monitorizacion remota de flotas de produccion: al ejecutarse en el borde, permite enviar solo eventos de defecto al backend central, ahorrando ancho de banda en plantas con conectividad limitada.
-- Investigacion comparativa de detectores: sirve como punto de referencia reproducible dentro de DetectionBench para medir el efecto de la arquitectura y del tamano del modelo sobre GC10-DET.
+- Inspeccion de calidad en linea de produccion: el modelo se ejecutaria sobre la salida de una camara industrial para detectar defectos superficiales en tiempo real, aprovechando su bajo coste computacional (6,1 GFLOPs) para mantener el ritmo de la cadena.
+- Clasificacion y localizacion de defectos en bobinas y chapas metalicas: las clases rolled_pit (mAP@50 de 99,5) y crescent_gap (98,26) permiten un cribado fiable de defectos graves en superficies laminadas.
+- Control de calidad en soldadura: la clase welding_line alcanza un mAP@50 de 93,39, lo que lo hace util para verificar cordones de soldadura en piezas fabricadas.
+- Deteccion de manchas y residuos: las clases water_spot (93,72) y oil_spot (49,98) permiten identificar contaminacion superficial antes de pintura o recubrimiento.
+- Automatizacion de la revision visual en plantas de fabricacion: el modelo puede desplegarse en GPUs de gama baja o en el borde (edge) para sustituir la inspeccion manual en turnos continuos.
+- Generacion de datasets etiquetados y benchmarking interno: al formar parte de DetectionBench, sirve como referencia para comparar nuevos detectores con recetas identicas en tareas de defectos superficiales.
+- Prototipado rapido en investigacion industrial: su formato best.pt y su integracion con ultralytics permiten reentrenar o adaptar el modelo a nuevas lineas de produccion con pocos recursos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test de GC10-DET (no verificados de forma independiente):
+Resultados declarados por el autor en el split de test de GC10-DET, con el pipeline detectionbench-evaluate (no verificados de forma independiente):
 
 | Metrica | Valor (%) |
 |---|---|
@@ -64,9 +61,25 @@ Resultados declarados por el autor sobre el split de test de GC10-DET (no verifi
 | mAP@50-95 | 38,31 |
 | Precision | 80,5 |
 | Recall | 67,99 |
-| F1 | 73,71 |
+| F1 Score | 73,71 |
 
-Rendimiento por clase sobre GC10-DET (mAP@50 / mAP@50-95):
+Comparativa dentro del GC10-DET Model Zoo de DetectionBench:
+
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
+|---|---|---|---|---|
+| RF-DETR Small | 76,07 | 42,51 | 87,86 | 65,03 |
+| RF-DETR Medium | 75,93 | 41,93 | 78,25 | 67,76 |
+| YOLO26s | 75,77 | 38,15 | 77,16 | 74,07 |
+| YOLO26n (este modelo) | 74,25 | 38,31 | 80,5 | 67,99 |
+| YOLO26m | 73,97 | 36,94 | 75,7 | 68,19 |
+| YOLOv8n | 73,25 | 38,74 | 67,99 | 70,87 |
+| YOLO11s | 72,54 | 35,07 | 72,39 | 66,8 |
+| YOLOv8s | 72,54 | 37,79 | 78,54 | 65,23 |
+| YOLOv8m | 71,88 | 38,8 | 69,77 | 70,84 |
+| YOLO11n | 70,44 | 40,09 | 78,93 | 62,64 |
+| RF-DETR Nano | 70,17 | 38,06 | 77,08 | 71,04 |
+
+Rendimiento por clase (mAP@50 / mAP@50-95):
 
 | Clase | mAP@50 | mAP@50-95 |
 |---|---|---|
@@ -83,54 +96,38 @@ Rendimiento por clase sobre GC10-DET (mAP@50 / mAP@50-95):
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32; el modelo pesa del orden de pocos megabytes, por lo que practicamente cualquier GPU con 2 GB o mas es suficiente.
-- GPU recomendadas: cualquier GPU moderna sirve; para maximizar throughput, una NVIDIA RTX 3060/4090, A100 o H100 con TensorRT ofrecen margen sobrado para procesar multiples flujos de video en paralelo.
-- GPU de consumo: si, cabe con enorme holgura en cualquier GPU de consumo, e incluso en GPUs integradas.
-- CPU: la inferencia en CPU es viable en tiempo real gracias al reducido coste computacional (6,1 GFLOPs a 640 px).
-- Dispositivos de borde: apto para Raspberry Pi, Jetson (Nano, Orin), Google Coral y microcontroladores con soporte de la familia YOLO26.
-- Opciones de despliegue: Ultralytics (Python), ONNX Runtime, TensorRT, TFLite, OpenVINO, CoreML; no se ha confirmado soporte especifico de vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de vision.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el modelo (2,6 M de parametros); el consumo real dependera del tamano de lote y de la resolucion de entrada (640 px por defecto).
+- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM; para entrenamiento se recomienda una GPU con 8-16 GB (RTX 3060, RTX 4070, A100).
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer actual e incluso en hardware de borde (Jetson, Raspberry Pi con aceleracion).
+- Opciones de despliegue: Ultralytics (Python), exportacion a ONNX, TensorRT, OpenVINO y TFLite mediante las utilidades de ultralytics; no se documentan despliegues con vLLM, llama.cpp ni Ollama (no aplican a vision).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; los 6,1 GFLOPs a 640 px sugieren inferencia en tiempo real en GPU consumer, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-Comparativa sobre el mismo dataset GC10-DET y con el mismo protocolo de evaluacion (datos declarados por el autor del modelo):
-
-| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
+| Modelo | Parametros | mAP@50 (GC10-DET) | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| RF-DETR Small | 76,07 | 42,51 | 87,86 | 65,03 |
-| RF-DETR Medium | 75,93 | 41,93 | 78,25 | 67,76 |
-| YOLO26s | 75,77 | 38,15 | 77,16 | 74,07 |
-| YOLO26n (este modelo) | 74,25 | 38,31 | 80,5 | 67,99 |
-| YOLO26m | 73,97 | 36,94 | 75,7 | 68,19 |
-| YOLOv8n | 73,25 | 38,74 | 67,99 | 70,87 |
-| YOLO11s | 72,54 | 35,07 | 72,39 | 66,8 |
-| YOLOv8s | 72,54 | 37,79 | 78,54 | 65,23 |
-| YOLOv8m | 71,88 | 38,8 | 69,77 | 70,84 |
-| YOLO11n | 70,44 | 40,09 | 78,93 | 62,64 |
-| RF-DETR Nano | 70,17 | 38,06 | 77,08 | 71,04 |
+| YOLO26n (este modelo) | 2,6 M | 74,25 | AGPL-3.0 | Hugging Face (dronefreak) |
+| YOLO26s | no disponible | 75,77 | AGPL-3.0 | Ultralytics / DetectionBench |
+| YOLOv8n | no disponible | 73,25 | AGPL-3.0 | Ultralytics |
+| RF-DETR Small | no disponible | 76,07 | no disponible | DetectionBench |
 
-En terminos de mAP@50, la variante nano de YOLO26 se situa por delante de todas las variantes de YOLO11 y YOLOv8 evaluadas, y por detras de RF-DETR Small, RF-DETR Medium y YOLO26s. No se dispone del numero de parametros de las alternativas RF-DETR en la informacion proporcionada, por lo que la comparacion de eficiencia por parametro no puede completarse.
+En terminos de mAP@50, RF-DETR Small y YOLO26s superan ligeramente a este modelo, mientras que YOLOv8n queda por debajo. La ventaja de YOLO26n es su menor coste computacional (2,6 M de parametros, 6,1 GFLOPs) frente a variantes mayores, a costa de un recall inferior (67,99 frente a 74,07 de YOLO26s). No se dispone de datos de parametros ni licencia de los modelos comparados mas alla de lo indicado.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio especifico: solo detecta las diez clases de GC10-DET. Fuera de ese dominio (otros materiales, otras clases de defecto, imagenes naturales) el rendimiento no esta garantizado.
-- Clases con rendimiento muy bajo: crease (mAP@50 28,1) e inclusion (34,08) son especialmente debiles, lo que limita su uso en inspeccion critica de esos defectos sin revision humana.
-- Recall moderado (67,99): aproximadamente un tercio de los defectos reales pueden no detectarse; conviene calibrar el umbral de confianza segun el coste de los falsos negativos en cada planta.
-- Precision de 80,5: existe un porcentaje apreciable de falsos positivos que puede generar alertas innecesarias en produccion si no se filtra aguas abajo.
-- Sesgos: no hay informacion disponible sobre la distribucion del dataset, la procedencia de las imagenes ni posibles sesgos por tipo de superficie, iluminacion o camara, lo que impide evaluar su robustez en condiciones distintas a las de entrenamiento.
-- Riesgo de generalizacion limitada: al ser un finetune de una variante nano sobre un unico dataset, la variabilidad de condiciones industriales reales (iluminacion, angulo, suciedad) puede degradar las metricas reportadas, que se han medido en el split de test del propio dataset.
-- Licencia AGPL-3.0: es una licencia copyleft fuerte. Si el modelo se ofrece como servicio a traves de una red o se distribuye integrado en un producto, existen obligaciones de liberar el codigo fuente correspondiente. Para uso comercial cerrado conviene revisar la licencia con asesoria legal o plantearse una licencia comercial de Ultralytics.
-- Metricas no verificadas: todos los resultados proceden del autor y estan marcados como no verificados en el model-index, por lo que no han pasado una evaluacion independiente.
-- Estados de integracion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso en produccion conocido.
+- El modelo esta especializado exclusivamente en defectos superficiales de GC10-DET; no es un detector generico y su rendimiento fuera de ese dominio no esta documentado.
+- Clases con rendimiento muy bajo: crease (mAP@50 de 28,1) e inclusion (34,08) presentan una deteccion deficiente, lo que limita su uso para esos defectos concretos.
+- Recall moderado (67,99): puede dejar pasar defectos reales, un riesgo relevante en control de calidad industrial.
+- Riesgo de falsos positivos y de confusion entre clases visualmente similares (por ejemplo, manchas de agua frente a manchas de aceite), segun la matriz de confusion normalizada incluida en la model card.
+- Sesgos conocidos: no documentados; el dataset GC10-DET puede no representar todas las condiciones de iluminacion, materiales o camaras industriales.
+- Licencia AGPL-3.0: el uso comercial en productos o servicios en red puede exigir la publicacion del codigo fuente derivado; revisar implicaciones legales antes de produccion.
+- Resultados de benchmarks no verificados de forma independiente (verified: false en el model-index).
+- No se documentan limitaciones de idioma ni de contexto por tratarse de un modelo de vision.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/gc10det-yolo26n
 - Dataset GC10-DET: https://huggingface.co/datasets/dronefreak/GC10-DET
-- DetectionBench (repositorio y evaluacion): https://github.com/dronefreak/DetectionBench
-- Perfil del autor: https://huggingface.co/dronefreak
-- Documentacion de Ultralytics YOLO26: https://docs.ultralytics.com/models/yolo26
-- Repositorio Ultralytics YOLO26: https://github.com/ultralytics/yolo26
-- Model zoo de STMicroelectronics para yolo26n: https://github.com/STMicroelectronics/stm32ai-modelzoo/blob/main/object_detection/yolo26n/README.md
-- Otro modelo del mismo autor: https://huggingface.co/dronefreak/brackish-yolo26n
-- Referencias arXiv citadas en las etiquetas del modelo: arXiv:2606.03748, arXiv:2511.09554, arXiv:2304.07193, arXiv:2410.17725 (no se detalla en la informacion disponible a que corresponde cada una)
+- Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
+- Modelo base Ultralytics YOLO26: https://huggingface.co/Ultralytics/YOLO26
+- Paper de referencia (arxiv:2606.03748): https://arxiv.org/abs/2606.03748

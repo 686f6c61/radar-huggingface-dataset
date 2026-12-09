@@ -2,109 +2,98 @@
 
 ## Resumen
 
-Qwen3.8-27B-pi-oQ6e-mtp es una cuantización no oficial del modelo bytkim/Qwen3.8-27B-pi, un fine-tune orientado a tareas de agente y codificación (agentic coding) sobre Qwen/Qwen3.8-27B. La publica el usuario jmcombs en formato MLX para Apple silicon, empleando el esquema de cuantización oQ6e del proyecto oMLX (afín, group size 64, ~6,87 bits efectivos por peso). Conserva el modelo de lenguaje, el codificador visual y la cabeza MTP (multi-token prediction) de una capa, lo que permite decodificación especulativa integrada.
+Qwen3.8-27B-pi-oQ6e-mtp es una cuantizacion no oficial del modelo bytkim/Qwen3.8-27B-pi, un fine-tune del Qwen/Qwen3.8-27B orientado a tareas de codigo agentico y ejecutado sobre el harness Pi. La build la firma el usuario jmcombs y emplea el formato oMLX oQ6e, disenado especificamente para Apple silicon, con un total de 27.781 millones de parametros y un peso en disco de 23,87 GB repartidos en cinco shards.
 
-Su particularidad es la calibración: en lugar de usar el corpus genérico de oMLX, la matriz de importancia se calculó sobre 1.139 sesiones reales del agente Pi registradas entre septiembre y noviembre de 2026 (1.026 para calibración, 113 reservadas para evaluación). El checkpoint ocupa 23,87 GB repartidos en cinco shards de safetensors MLX y suma 27.781.427.952 parámetros. Es relevante porque demuestra que una calibración específica de dominio reduce la divergencia KL frente al modelo BF16 en texto de sesiones de agente, aunque a costa de un ligero empeoramiento en código Python genérico.
+El interes de esta version radica en su calibracion: en lugar de usar los datos sinteticos por defecto de oMLX, la matriz de importancia se construyo a partir de 1.139 sesiones reales de agente de codificacion Pi registradas entre septiembre y noviembre de 2026. Esto hace que la asignacion de bits (6 bits afines en grupo 64 para el 88,3% de los pesos, 8 bits para 44 tensores sensibles y BF16 para normas) refleje la distribucion real de activaciones en flujos de trabajo con llamadas a herramientas.
 
-La licencia es Apache 2.0, heredada del modelo base, y el pipeline declarado es image-text-to-text, por lo que admite entradas multimodales. El autor advierte explícitamente de que se trata de una cuantización no afiliada ni respaldada por bytkim, el equipo de Qwen ni el proyecto oMLX.
+El checkpoint conserva el modelo de lenguaje, el codificador de vision y la cabeza MTP (multi-token prediction) de una capa, lo que permite decodificacion especulativa. No incluye el modelo borrador DFlash2, que debe descargarse por separado del repositorio de origen. Esta pensado para ejecutarse con oMLX 0.8.2 o superior y tambien carga mediante mlx_vlm.load.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo de lenguaje + codificador visual + cabeza MTP de 1 capa); familia qwen3_5 |
-| Parametros totales | 27.781.427.952 (27,781B) |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | Transformer multimodal (Qwen3.5) con cabeza MTP de 1 capa |
+| Parametros totales | 27.781.427.952 (27,78B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ6e (afín, group size 64): 88,3% de pesos lógicos a 6 bits, 9,8% a 8 bits (44 tensores sensibles), 1,9% en BF16; 6,87 bits/peso efectivos |
-| Idiomas soportados | no disponible (la calibración incluye muestras fijas en alemán, francés y español además de código) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors MLX (5 shards), 23,87 GB (22,23 GiB) |
-
-Desglose por componente: modelo de lenguaje 26,896B pesos en 22,53 GB; codificador visual 0,460B en 0,92 GB; cabeza MTP 0,425B en 0,42 GB.
+| Tipos de cuantizacion | oQ6e (afin 6 bits grupo 64 + 8 bits en 44 tensores + BF16 en normas) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors (5 shards), 23,87 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer multimodal de la familia qwen3_5 con un codificador visual acoplado y una cabeza de predicción multi-token (MTP) de una capa, que habilita decodificación especulativa sin un modelo borrador externo. El autor indica que el modelo base bytkim/Qwen3.8-27B-pi es un fine-tune de Qwen/Qwen3.8-27B orientado al arnés de agente Pi, con capacidad de agentic coding y llamadas a herramientas en XML de Qwen. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El modelo subyacente es un transformer multimodal de la familia Qwen3.5 con capacidad image-text-to-text, es decir, procesa tanto texto como imagenes. La build incorpora tres componentes: el modelo de lenguaje (26,896B parametros en 22,53 GB), el codificador de vision (0,460B en 0,92 GB) y la cabeza MTP (0,425B en 0,42 GB). La cabeza MTP habilita prediccion multi-token, util para decodificacion especulativa siempre que se descargue el borrador DFlash2 del repositorio original.
 
-La cuantización se realizó con oMLX 0.8.2 mediante `quantize_oq_streaming` en oQ6 con `enhanced=True` y `preserve_mtp=True`, usando 128 muestras de calibración de 2.048 tokens y streaming de los pesos BF16 reales capa a capa, sin proxy de 4 bits. La matriz de importancia se alimentó con 1.139 sesiones de agente Pi renderizadas con la plantilla de chat del propio modelo (system prompt y esquemas de herramientas reales), con bloques de razonamiento y llamadas XML incluidas; las sesiones de más de 200.000 caracteres se truncaron (280 casos). El split de calibración contiene unos 25,75M tokens. La sensibilidad por capa, que decide qué tensores van a 8 bits, se calculó con el corpus `code_multilingual` estándar de oMLX. Se generó además una compilación de control con calibración estándar y plan de bits idéntico, para aislar el efecto del texto de calibración.
+La cuantizacion se realizo con oMLX 0.8.2 mediante quantize_oq_streaming en modo oQ6 con enhanced=True y preserve_mtp=True, procesando los pesos BF16 reales capa a capa sin proxy de 4 bits. La matriz de importancia se calibro con 128 muestras de 2.048 tokens extraidas de 1.026 sesiones Pi (de un total de 1.139, con 113 reservadas para evaluacion), que suman unos 25,75 millones de tokens. En esas sesiones, aproximadamente el 53% de las llamadas a herramientas son bash, el 25% read, el 6% edit y el 6% llamadas a subagentes. La seleccion de que tensores reciben 8 bits se hizo con los datos code_multilingual integrados de oMLX. Se construyo ademas una build de control con calibracion estandar que comparte plan de bits y nombres de tensores, de modo que la unica variable es el texto de calibracion.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento con modo de pensamiento (thinking blocks), incluyendo niveles de esfuerzo alto (`xhigh`) y medio (`medium`) vistos en las sesiones de calibración.
-- Codificación agéntica: uso intensivo de herramientas de shell y edición (bash, read, edit, grep, ls, write, find) y llamadas a subagentes.
-- Tool calling / function calling mediante el formato XML de Qwen, con esquemas de herramientas inyectados en el prompt.
-- Razonamiento multi-paso y flujos de agente con planificación y ejecución de comandos.
-- Entrada de imagen y texto (pipeline image-text-to-text) gracias al codificador visual incluido.
-- Decodificación especulativa integrada mediante la cabeza MTP conservada en la cuantización.
-- Capacidades multilingües: no documentadas explícitamente; la calibración incorpora muestras en alemán, francés y español junto con código.
+- Generacion de texto y razonamiento con modo thinking activado por defecto a esfuerzo medio; los niveles low y minimal se mapean a low, y high, xhigh y max a xhigh.
+- Generacion y edicion de codigo en flujos agenticos, con soporte nativo del formato XML de llamadas a herramientas de Qwen.
+- Comprension de imagenes mediante el codificador de vision incluido (pipeline image-text-to-text).
+- Tool calling y function calling en formato XML estructurado.
+- Razonamiento multi-paso y uso de agentes, calibrado sobre sesiones reales del harness Pi.
+- Decodificacion especulativa mediante la cabeza MTP, previa descarga del borrador DFlash2.
+- Capacidades multilingues: no disponibles como dato explicito, aunque la calibracion incluye muestras fijas en aleman, frances, espanol y codigo.
+- Plantilla de chat Qwen Sharp v22.5.0 con prompt de concision desactivado por defecto (se activa con terse=true).
 
 ## Casos de uso
 
-- Agente de codificación en local sobre Mac: el modelo puede ejecutar bucles de tipo ReAct con llamadas a bash, lectura y edición de ficheros, aprovechando la calibración sobre sesiones reales de Pi para mantener la fidelidad en ese dominio concreto.
-- Asistente de terminal integrado: al estar cuantizado a ~6,87 bits/peso y caber en 23,87 GB, permite desplegar un agente de shell en un Mac con memoria unificada alta sin depender de la nube.
-- Revisión y edición de código en repositorios: las herramientas `read`, `grep` y `edit` dominan las sesiones de calibración, por lo que el modelo está ajustado para localizar y modificar fragmentos en bases de código existentes.
-- Orquestación de subagentes: el modelo invoca subagentes en aproximadamente el 6% de las llamadas de las sesiones de referencia, lo que lo hace adecuado para pipelines jerárquicos de agentes.
-- Automatización de tareas de desarrollo con entrada visual: al aceptar image-text-to-text, puede analizar capturas de pantalla de errores, diagramas o interfaces junto con el código para diagnosticar problemas.
-- Generación asistida con decodificación especulativa: la cabeza MTP permite acelerar la inferencia en oMLX 0.8.2 o superior, útil en entornos interactivos donde la latencia por token es crítica.
-- Prototipado de agentes de investigación: la ventana de contexto no está documentada, pero el uso de sesiones largas (hasta 200.000 caracteres truncados) sugiere manejo de contextos extensos en tareas de exploración de repositorios.
+- Automatizacion de tareas de codificacion en local sobre Mac: el modelo puede ejecutar bucles de edicion, lectura y ejecucion de comandos en un harness tipo Pi, aprovechando la calibracion sobre sesiones reales de ese entorno para mantener precision en las llamadas a herramientas.
+- Asistente de terminal con tool calling: al soportar el formato XML de Qwen y estar calibrado con un 53% de llamadas bash, es adecuado para agentes que interpretan salida de shell y deciden el siguiente comando.
+- Revision de codigo asistida por vision: puede recibir capturas de pantalla de interfaces o diagramas junto al codigo y razonar sobre ellos gracias al codificador de vision incluido.
+- Desarrollo de agentes multi-paso en estaciones de trabajo Apple silicon: su formato MLX y su peso de 23,87 GB permiten desplegarlo en equipos con memoria unificada amplia sin GPU dedicada.
+- Generacion de parches y refactorizaciones en pipelines de CI/CD locales: la cabeza MTP y el borrador DFlash2 habilitan decodificacion especulativa para reducir latencia en tareas repetitivas.
+- Prototipado de asistentes conversacionales multimodales: la plantilla Sharp con reglas estrictas de tool calling facilita integraciones donde se requiere disciplina en el formato de las llamadas.
+- Evaluacion de estrategias de cuantizacion: al existir una build de control con calibracion estandar e identico plan de bits, sirve para medir el impacto de la calibracion especifica de dominio.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad frente al modelo BF16 (divergencia KL sobre la distribución del siguiente token, ventanas de 1.024 tokens, medidas en un M5 Max de 128 GB):
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta comparaciones A/B de plantilla de chat sobre un M5 Max con 128 GB, oMLX 0.8.3 y Pi 1.8.0:
 
-| Conjunto de prueba | Métrica | Calibración estándar oQe | Calibración con sesiones Pi (este repo) |
-|---|---|---|---|
-| Sesiones Pi reservadas (48 ventanas, 49.152 posiciones) | KL media | 0,0387 | 0,0355 (−8,3%) |
-| | KL mediana | 0,00104 | 0,00091 |
-| | KL percentil 99 | 0,332 | 0,277 |
-| | Acuerdo top-1 | 96,47% | 96,52% |
-| | Ventanas con menor KL | — | 39 / 48 |
-| Código Python (corpus oMLX, 16 ventanas, 16.384 posiciones) | KL media | 0,0122 | 0,0153 (+26%) |
-| | KL mediana | 0,000135 | 0,000122 |
-| | KL percentil 99 | 0,0242 | 0,0213 |
-| | Acuerdo top-1 | 98,79% | 98,64% |
-| | Ventanas con menor KL | — | 12 / 16 |
-
-El autor señala que la mejora en sesiones Pi es significativa por test de signos (p ≈ 2×10⁻⁵), pero el intervalo bootstrap del 95% para la mejora media va de −25,5% a +8,2% debido a unas pocas ventanas difíciles. En Python genérico la diferencia no es significativa (p ≈ 0,08). La KL se calcula sobre los 1.024 tokens más probables del modelo BF16 más un bucket residual (0,7% de masa media en texto Pi), por lo que es una cota inferior de la KL completa. Una repetición reprodujo todos los números exactamente. No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Prueba | Plantilla origen | Plantilla Sharp (esta build) |
+|---|---|---|
+| 5 tareas de codigo x 3, Pi minimo | 29/30, 2.614 s | 30/30, 1.720 s |
+| 8 tareas de agente constructor x 3 (0-4) | 4,00, 17.712 s | 4,00, 8.864 s |
+| 5 tareas de codigo x 2, Pi completo | 10/10, 1.092 s | 10/10, 741 s |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 23,87 GB solo para los pesos; con overhead de contexto y caché KV conviene disponer de 32 GB o más de memoria unificada.
-- Hardware objetivo: Apple silicon con MLX; las mediciones del autor se hicieron en un M5 Max de 128 GB.
-- GPU NVIDIA: no es el formato nativo (safetensors MLX); requeriría conversión a otro formato, no documentada en la información disponible.
-- Cabe en equipos de consumo Apple con memoria unificada alta (Mac Studio, MacBook Pro con 32-128 GB); no cabe en GPUs de consumo de 24 GB sin cuantización adicional.
-- Despliegue: oMLX 0.8.2 o superior (runtime recomendado) o `mlx_vlm.load`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el autor reporta pruebas de velocidad de decodificación y decodificación especulativa con cuatro prompts de 3.000-6.000 tokens, temperatura 1,0, top-p 0,95, top-k 20 y caché de prefijo desactivada, pero los valores numéricos no están disponibles en la información proporcionada.
+- Memoria: el checkpoint ocupa 23,87 GB en disco; se necesita memoria unificada suficiente para cargarlo completo, en torno a 24-30 GB segun overhead del runtime.
+- Plataforma: exclusivamente Apple silicon, al estar en formato MLX.
+- GPU recomendadas: equipos Apple con memoria unificada amplia, como M5 Max de 128 GB empleado en las pruebas del autor; no aplica a A100, H100 ni RTX 4090 por incompatibilidad de formato.
+- Cabe en GPU consumer: si, en Mac con memoria unificada suficiente; no en GPU NVIDIA consumer por el formato.
+- Despliegue: oMLX 0.8.2 o superior; tambien carga con mlx_vlm.load.
+- Latencia y throughput: no disponibles como cifras absolutas; las pruebas A/B muestran tiempos totales de 1.720 s frente a 2.614 s en tareas de codigo, pero dependen del harness y del hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| jmcombs/Qwen3.8-27B-pi-oQ6e-mtp (este) | 27,78B | no disponible | safetensors MLX oQ6e | Apache 2.0 | Cuantización calibrada con sesiones Pi, incluye visión y MTP |
-| bytkim/Qwen3.8-27B-pi (base) | no disponible | no disponible | BF16 | Apache 2.0 | Fine-tune de agente sobre Qwen3.8-27B; referencia de fidelidad |
-| Qwen/Qwen3.8-27B (original) | no disponible | no disponible | no disponible | Apache 2.0 | Modelo base multimodal de la familia qwen3_5 |
-
-No se dispone de datos de benchmarks estándar ni de otros modelos comparables de la misma categoría en la información proporcionada, por lo que la comparación se limita a la relación de derivación entre los tres checkpoints.
+| jmcombs/Qwen3.8-27B-pi-oQ6e-mtp | 27,78B | no disponible | MLX safetensors oQ6e | Apache 2.0 | Calibrado en sesiones Pi reales, incluye vision y MTP |
+| bytkim/Qwen3.8-27B-pi | no disponible | no disponible | BF16 | Apache 2.0 | Modelo de origen, fine-tune de Qwen3.8-27B para Pi |
+| Qwen/Qwen3.8-27B | no disponible | no disponible | safetensors | Apache 2.0 | Modelo base sin fine-tune ni cuantizar |
 
 ## Limitaciones y advertencias
 
-- Cuantización no oficial: no está afiliada ni respaldada por bytkim, el equipo de Qwen ni el proyecto oMLX; el autor lo declara explícitamente.
-- La calibración está sesgada hacia sesiones del agente Pi: mejora la fidelidad en ese dominio pero degrada la KL media en código Python genérico (+26%), con resultados mixtos y no significativos.
-- Los turnos del asistente en las sesiones de calibración provienen de modelos anteriores, no de este modelo; aproximadamente el 69% del texto es salida de herramientas.
-- El modelo borrador DFlash2 para decodificación especulativa no está incluido; debe descargarse del repositorio de origen.
-- La longitud de contexto no está documentada, lo que dificulta planificar despliegues con ventanas largas.
-- Los idiomas soportados no están declarados; la cobertura multilingüe no está verificada más allá de las muestras de calibración.
-- Riesgo de alucinación y sesgos: no documentados por el autor; al ser un fine-tune de agente, puede generar comandos de shell incorrectos o destructivos si no se aplican salvaguardas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del checkpoint cuantizado.
-- El formato MLX limita el despliegue a Apple silicon o a conversiones no documentadas.
-- La matriz de importancia y las sesiones de calibración no se publican, lo que dificulta reproducir el proceso exacto.
+- Cuantizacion no oficial: no esta afiliada ni respaldada por bytkim, el equipo Qwen ni el proyecto oMLX.
+- Solo funciona en Apple silicon; no es desplegable en GPU NVIDIA ni en entornos CUDA.
+- No incluye el modelo borrador DFlash2 necesario para decodificacion especulativa con la cabeza MTP; debe descargarse aparte.
+- La matriz de importancia se calibro con sesiones generadas por modelos anteriores, no por este modelo, por lo que las activaciones pueden no representar su distribucion propia.
+- Los datos de sesion no se publican ni la matriz de importancia, lo que limita la reproducibilidad exacta de la cuantizacion.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Idiomas soportados no declarados; la calidad fuera de los idiomas de calibracion (aleman, frances, espanol, codigo) no esta verificada.
+- Longitud de contexto no disponible, lo que impide planificar cargas de trabajo con ventanas largas.
+- La plantilla Sharp anade reglas estrictas de tool calling; integraciones que dependan del comportamiento de la plantilla original deben revisar el formato.
+- Licencia Apache 2.0 permite uso comercial, pero la build hereda las condiciones del modelo de origen y del modelo base Qwen3.8-27B.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jmcombs/Qwen3.8-27B-pi-oQ6e-mtp
-- Modelo base del fine-tune: https://huggingface.co/bytkim/Qwen3.8-27B-pi
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
-- Modelo borrador DFlash2 (en el repo de origen): https://huggingface.co/bytkim/Qwen3.8-27B-pi/tree/main/dflash2
-- Runtime oMLX: https://github.com/jundot/omlx
+- Repositorio Hugging Face: https://huggingface.co/jmcombs/Qwen3.8-27B-pi-oQ6e-mtp
+- Modelo de origen: https://huggingface.co/bytkim/Qwen3.8-27B-pi
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Borrador DFlash2: https://huggingface.co/bytkim/Qwen3.8-27B-pi/tree/main/dflash2
+- Repositorio oMLX: https://github.com/jundot/omlx
+- Plantillas Qwen Sharp: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
+- Revision con plantilla original: https://huggingface.co/jmcombs/Qwen3.8-27B-pi-oQ6e-mtp/blob/a5bc5c455206369ef6de0c72a799e988c0b6b064/chat_template.jinja

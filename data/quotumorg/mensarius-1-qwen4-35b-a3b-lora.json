@@ -33,12 +33,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": 61356672,
   "parameters_human": "61.4M",
-  "storage_bytes": 564847712,
-  "storage_human": "565 MB",
+  "storage_bytes": 343813026,
+  "storage_human": "344 MB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [

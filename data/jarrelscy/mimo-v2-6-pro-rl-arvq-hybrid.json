@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 29,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 118995574417,
   "parameters_human": "119.00B",
@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Mortgage Calculator",
-      "url": "https://www.mortgagecalculator.org/",
-      "snippet": "Check out the web's best mortgage calculator. Estimate your monthly payments with PMI, taxes, homeowner's insurance, HOA fees, …"
-    },
-    {
-      "title": "30-Year Fixed Rate Mortgage Payment Calculator ... - Mortgage …",
-      "url": "https://www.mortgagecalculator.org/calculators/mortgage-payment-calculator.php",
-      "snippet": "Interest Rate Small Rate Changes Can Have a Big Impact on Your Budget The most significant factor affecting your monthly …"
-    },
-    {
-      "title": "OvO Game: Free Online Stickman Speedrun ... - Mortgage Calculator",
-      "url": "https://www.mortgagecalculator.org/money-games/ovo/",
-      "snippet": "OvO is a beautiful running stickman platformer game. Use the arrow keys to move from side to side, jump, and smash through floors. …"
-    },
-    {
-      "title": "Vacant Land Loan Calculator: 100% Financing ... - Mortgage Calculator",
-      "url": "https://www.mortgagecalculator.org/calcs/land.php",
-      "snippet": "Land Loan Calculator This land loan calculator computes monthly payments & the total interest based on the purchase price, …"
-    },
-    {
-      "title": "Interest-Only Loan Payment Calculator - Mortgage Calculator",
-      "url": "https://www.mortgagecalculator.org/calcs/interest-only-payments.php",
-      "snippet": "Interest-only Loan Payment Calculator This calculator will compute an interest-only loan's accumulated interest at various durations …"
-    }
-  ]
+  "sources": []
 }

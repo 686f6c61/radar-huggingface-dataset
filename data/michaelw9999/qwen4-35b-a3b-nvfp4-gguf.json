@@ -5,7 +5,7 @@
   "author": "michaelw9999",
   "url": "https://huggingface.co/michaelw9999/Qwen4-35B-A3B-NVFP4-GGUF",
   "created_at": "2026-12-06T23:40:43.000Z",
-  "updated_at": "2026-12-08T12:05:23.000Z",
+  "updated_at": "2026-12-08T20:31:21.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -13,6 +13,9 @@
   "languages": [],
   "tags": [
     "gguf",
+    "nvfp4",
+    "mxfp8",
+    "llama.cpp",
     "endpoints_compatible",
     "region:us",
     "imatrix",

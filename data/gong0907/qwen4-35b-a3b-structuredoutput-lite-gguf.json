@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "gong0907/Qwen4-35B-A3B-StructuredOutput-Lite-GGUF",
+  "slug": "gong0907-qwen4-35b-a3b-structuredoutput-lite-gguf",
+  "author": "gong0907",
+  "url": "https://huggingface.co/gong0907/Qwen4-35B-A3B-StructuredOutput-Lite-GGUF",
+  "created_at": "2026-12-09T07:12:13.000Z",
+  "updated_at": "2026-12-09T07:42:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama-cpp",
+    "mixture-of-experts",
+    "structured-output",
+    "tool-calling",
+    "text-generation",
+    "zh",
+    "en",
+    "base_model:unsloth/Qwen4-35B-A3B-GGUF",
+    "base_model:quantized:unsloth/Qwen4-35B-A3B-GGUF",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11520605749,
+  "storage_human": "11.5 GB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen4-35B-A3B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

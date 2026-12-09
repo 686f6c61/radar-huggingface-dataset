@@ -2,86 +2,82 @@
 
 ## Resumen
 
-duck-rock es una política de control motriz entrenada mediante aprendizaje por refuerzo para el robot bípedo Microduck, desarrollado por Pollen Robotics (la unidad de robótica de Hugging Face). El modelo no es un modelo de lenguaje: es un controlador que recibe una observación de 61 dimensiones y emite 14 acciones a 50 Hz, ejecutando una coreografía de baile (rock con headbanging y acrobacias de invitados) de forma perpetua hasta que se le indique lo contrario. Se publica como un fichero ONNX con el normalizador de observaciones integrado, listo para cargarse en una ranura de políticas del demonio `robotctl`.
+duck-rock es una política de control entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo microduck de Pollen Robotics. No se trata de un modelo de lenguaje, sino de un controlador neuronal que genera de forma continua patrones de marcha a partir de observaciones proprioceptivas del robot. El autor, GinDuck, lo publica como una política "perpetua" que se ejecuta indefinidamente hasta que se le indique lo contrario, pensada para cargarse en una ranura de política del daemon robotctl del microduck.
 
-El modelo se entrenó con el framework `mjlab` sobre el entorno `Mjlab-GotATalent-MicroDuck` del repositorio `microduck-challenges`, con 4096 entornos paralelos y 3000 iteraciones máximas, partiendo del checkpoint 2750 de la semilla 1. La relevancia actual radica en que forma parte del ecosistema emergente de Microduck, un robot bípedo de 25 cm y 15 motores que Hugging Face comercializa por 399-499 dólares y que se presentó en el GTC de NVIDIA en Berlín.
+La política consume observaciones de 61 dimensiones y emite 14 acciones a 50 Hz, lo que la sitúa en el ámbito del control de locomoción de bajo nivel para robótica de patas. El modelo se distribuye en formato ONNX con el normalizador de observaciones integrado, de modo que el robot puede alimentar observaciones en bruto sin preprocesado externo. Se entrenó con el framework mjlab y el conjunto de retos microduck-challenges de Pollen Robotics.
 
-La información publicada es muy escasa: el repositorio ocupa 0,0 GB, no declara licencia ni idiomas, y no incluye benchmarks ni métricas de recompensa. Esta ficha refleja exclusivamente lo disponible en la model card y en las fuentes web consultadas.
+Es relevante ahora porque forma parte del ecosistema emergente de políticas de control reutilizables y reproducibles para robots de bajo coste, con un manifiesto estandarizado (schema 2) y un pipeline de entrenamiento documentado. Su tamaño de repositorio es de 0.0 GB, coherente con una red neuronal pequeña típica de control motor, aunque no se detallan los parámetros exactos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política de RL exportada a ONNX) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (política de control neuronal para robótica; red neuronal de política entrenada con RL) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
-| Tipos de cuantización | no disponible (se distribuye en ONNX) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (distribución en ONNX) |
+| Idiomas soportados | no aplica (control robótico) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) + `manifest.json` (esquema 2 del manifiesto de políticas de microduck) |
+| Formato de pesos | ONNX (policy.onnx) y manifest.json (schema 2) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura de red de la política en la información disponible. Se sabe que es una política de aprendizaje por refuerzo entrenada con `mjlab` (versión base `mjlab-microduck 0.1.0 @ 1efd853be`) sobre el entorno `Mjlab-GotATalent-MicroDuck`, del repositorio `pollen-robotics/microduck-challenges` (rama `main`, commit `dc73b9237`). La interfaz es explícita: 61 dimensiones de observación como entrada, 14 acciones como salida, a una frecuencia de control de 50 Hz. El normalizador de observaciones está integrado en el propio `policy.onnx`, de modo que el consumidor debe alimentar observaciones en crudo.
+La política sigue el paradigma de aprendizaje por refuerzo para control motor: una red neuronal que mapea observaciones de 61 dimensiones a 14 acciones a 50 Hz, entrenada en simulación con el framework mjlab (base mjlab-microduck 0.1.0 @ 1efd853be). El entrenamiento se realizó sobre la tarea Mjlab-GotATalent-MicroDuck del repositorio microduck-challenges (rama main, commit dc73b9237), con checkpoint 2750, semilla 1 y 4096 entornos paralelos durante un máximo de 3000 iteraciones. La observación incluye el normalizador integrado en el propio ONNX, lo que simplifica el despliegue.
 
-El entrenamiento se ejecutó con 4096 entornos paralelos, un máximo de 3000 iteraciones, semilla 1 y registro en TensorBoard (nombre de ejecución `run-1031-1415`), comenzando el 31 de octubre de 2026. El autor advierte que el proceso no es bit-reproducible entre máquinas: repetir el comando con el mismo `uv.lock` y la misma semilla produce una política comparable, no idéntica. No se especifican el algoritmo de RL, la función de recompensa ni el número total de pasos de entrenamiento.
+La model card describe el comportamiento como una "canción rock": un cantante que hace headbanging al frente y tres acróbatas invitados (volteretas laterales de JacoCronje, volteretas hacia atrás de dashi y un giro de cabeza de ElectricShaka) que ejecutan sus trucos al ritmo. Esto sugiere una política con movimientos expresivos y sincronizados, probablemente con fases de marcha y acrobacias. No se detalla la composición del dataset de entrenamiento ni si hubo ajuste fino con datos reales; el autor advierte que el entrenamiento no es bit-reproducible entre máquinas, aunque con el mismo código, uv.lock y semilla se obtiene una política comparable.
 
 ## Capacidades
 
-- Control motriz bípedo del Microduck: genera comandos de articulación a 50 Hz a partir de observaciones de 61 dimensiones.
-- Ejecución de una coreografía de baile rock con headbanging del cantante y acrobacias (volteretas laterales, rollos hacia atrás y un giro de cabeza) sincronizadas con el ritmo.
-- Comportamiento perpetuo: la política se ejecuta de forma continua hasta que se le indique lo contrario, sin condición de terminación propia.
-- Integración con el demonio `robotctl` mediante ranuras de política (`policy load <slot>`).
-- Normalización de observaciones integrada en el ONNX, lo que simplifica la integración en el robot.
-- No dispone de tool calling, function calling, capacidades de agente, multilingüismo, visión, audio ni modo de razonamiento: es exclusivamente un controlador motor.
+- Generación de marcha continua y perpetua para el robot microduck a 50 Hz.
+- Control de locomoción con 14 acciones de salida a partir de 61 observaciones.
+- Ejecución de movimientos expresivos y acrobáticos (volteretas, giros) sincronizados con un patrón rítmico.
+- Normalización de observaciones integrada en el ONNX, sin preprocesado externo.
+- Carga directa en ranuras de política mediante robotctl.
+- Compatible con el manifiesto de políticas schema 2 del daemon de microduck.
+- No soporta tool calling, agentes ni capacidades lingüísticas (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Demostración de robótica de entretenimiento: cargar la política en una ranura del Microduck y reproducir el número de baile en ferias, aulas o vídeos de producto, aprovechando que la política es perpetua y no requiere supervisión.
-- Prueba de integración del stack `robotctl`: usar `duck-rock` como política de referencia para validar el flujo `policy load`, el manifiesto de esquema 2 y la alimentación de observaciones en crudo con el normalizador integrado.
-- Benchmark de robustez del hardware: someter al robot a una secuencia de movimientos dinámicos y repetitivos (headbanging, volteretas) para medir desgaste de servos, estabilidad y consumo.
-- Base para fine-tuning o currículo de RL: partir de esta política como inicialización en el entorno `Mjlab-GotATalent-MicroDuck` para entrenar variantes de baile o transiciones, reutilizando el mismo pipeline de `microduck-challenges`.
-- Docencia en aprendizaje por refuerzo: ilustrar un caso completo de entrenamiento con 4096 entornos paralelos, semilla fija y registro en TensorBoard, con comando de reproducción documentado.
-- Investigación en control bípedo de bajo coste: estudiar el comportamiento de una política entrenada en simulación sobre un robot de 25 cm y 15 motores, comparando la transferencia sim-a-real con otras políticas del ecosistema Microduck.
+- Demostración de locomoción perpetua: cargar la política en una ranura del microduck para que el robot camine indefinidamente en exhibiciones o ferias, aprovechando su naturaleza de gait continua.
+- Investigación en aprendizaje por refuerzo: servir como referencia reproducible de una política entrenada con mjlab y el conjunto microduck-challenges, permitiendo comparar resultados con la misma semilla y configuración.
+- Pruebas de rendimiento del daemon robotctl: validar la carga de políticas, la integración del manifiesto schema 2 y el flujo de observaciones en bruto con normalizador integrado.
+- Desarrollo de rutinas acrobáticas: usar los movimientos de voltereta y giro como base para coreografías robóticas en eventos o competiciones (Microduck Arena).
+- Benchmarking de simulación a realidad: evaluar la transferencia de una política entrenada en simulación (4096 entornos, 3000 iteraciones) al robot físico, midiendo degradación de la marcha.
+- Educación y talleres de robótica: emplear la política como ejemplo práctico de entrenamiento RL y despliegue en un cuadrúpedo de bajo coste, con comandos de reproducción documentados.
+- Replicación científica: reproducir el entrenamiento con el mismo commit, uv.lock y semilla para estudiar la variabilidad de políticas RL no deterministas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye recompensa media, tasa de éxito, métricas de seguimiento de trayectoria ni comparaciones con otras políticas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB y el modelo se ejecuta como política ONNX en el propio robot o en un host conectado.
-- GPU recomendadas: no disponibles para inferencia. Para reentrenar, el comando del autor usa 4096 entornos paralelos, lo que implica una GPU de datacenter; no se especifica el modelo concreto.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: `robotctl policy load <slot> GinDuck/microduck-duck-rock` sobre el demonio de Microduck; el artefacto es un `policy.onnx` con normalizador integrado y un `manifest.json` conforme al esquema 2.
-- Latencia y throughput: la política opera a 50 Hz (periodo de 20 ms por paso de control); no se publican latencias medidas ni throughput.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0.0 GB, lo que sugiere una red pequeña que probablemente quepa en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no disponible; para el entrenamiento se usaron 4096 entornos paralelos, lo que requiere una GPU de gama alta (no especificada).
+- Cabe en GPU consumer: probablemente sí, dado el tamaño del artefacto, aunque no se confirma.
+- Opciones de despliegue: ONNX Runtime en el propio robot microduck mediante robotctl; no se documentan vLLM, llama.cpp ni Ollama (no aplican).
+- Latencia y throughput: 50 Hz de frecuencia de control según la model card; no se detallan latencias adicionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada / salida | Frecuencia | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GinDuck/microduck-duck-rock | Política RL para Microduck (baile) | 61-D / 14 acciones | 50 Hz | no disponible | Hugging Face |
-| Otras políticas del ecosistema microduck-challenges | Políticas RL para Microduck | no disponible | no disponible | no disponible | Repositorio `pollen-robotics/microduck-challenges` |
-| Políticas de locomoción bípeda genéricas | Controladores RL | variable | variable | variable | no disponible |
-
-No se dispone de datos de rendimiento de alternativas comparables en la información proporcionada; la comparación se limita a la naturaleza del artefacto y su canal de distribución.
+No disponible. No se han proporcionado datos de otras políticas de control para microduck ni de modelos comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo card extremadamente escasa: sin licencia declarada, sin idiomas, sin arquitectura de red ni métricas de entrenamiento publicadas.
-- Ausencia total de benchmarks: no hay evidencia publicada de robustez, tasa de caídas o calidad del baile más allá de la descripción cualitativa del autor.
-- No reproducibilidad bit a bit: el propio autor advierte que reentrenar con la misma semilla produce pesos distintos; no debe tratarse como artefacto determinista.
-- Especialización estrecha: la política está entrenada para una coreografía concreta y no se documenta su comportamiento ante perturbaciones, terrain variado u observaciones fuera de distribución.
-- Dependencia del hardware Microduck: la interfaz de 61 observaciones y 14 acciones está acoplada a ese robot; no es reutilizable directamente en otras plataformas.
-- Riesgo para producción: sin licencia explícita, el uso comercial queda en un limbo legal que conviene aclarar con el autor antes de integrarlo en productos.
-- Sin información sobre sesgos, alucinación o seguridad física: al ser un controlador motor, el riesgo relevante es de daño mecánico o caída del robot, no de contenido generado.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial; contactar con el autor antes de usarla en producción.
+- No es un modelo de lenguaje: no soporta texto, código, visión ni tool calling; cualquier uso fuera del control del microduck no aplica.
+- Entrenamiento no bit-reproducible: el autor advierte que repetir el entrenamiento genera una política comparable, no idéntica.
+- Dependencia del hardware específico: diseñada para el microduck (61 observaciones, 14 acciones, 50 Hz); no es portable a otros robots sin reentrenamiento.
+- Riesgo de degradación sim-to-real: no se documentan métricas de transferencia al robot físico.
+- Sesgos y alucinaciones: no aplican en el sentido habitual, pero la política puede fallar en condiciones no vistas durante el entrenamiento (terrenos, perturbaciones).
+- Idiomas: no aplica; no hay capacidades multilingües.
+- Contexto: no aplica; es una política reactiva sin memoria de contexto larga.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GinDuck/microduck-duck-rock
+- Hugging Face: https://huggingface.co/GinDuck/microduck-duck-rock
+- Repositorio microduck: https://github.com/pollen-robotics/microduck
 - Repositorio de retos y entrenamiento: https://github.com/pollen-robotics/microduck-challenges
-- Repositorio del robot microduck: https://github.com/pollen-robotics/microduck
-- Documentación del manifiesto de políticas (`docs/policy-manifest.md` en el repo del demonio): no disponible como URL directa en la información proporcionada
-- Preorders y ficha del robot Microduck: https://microducks.org/
-- Noticia sobre preorders del Microduck: https://aiweekly.co/alerts/hugging-face-opens-pre-orders-for-399-microduck-rl-biped
+- Aplicación QuackPack (Microduck Arena): https://www.imundo.ch/quackpack/
+- Documentación del manifiesto de políticas: docs/policy-manifest.md en el repositorio del daemon (referenciado en la model card)

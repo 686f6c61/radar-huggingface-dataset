@@ -2,98 +2,118 @@
 
 ## Resumen
 
-qarai-guard-12M-v0 es un modelo de clasificacion de texto obtenido mediante fine-tuning de asafaya/bert-mini-arabic, un encoder BERT en su variante mini adaptado al arabe. Lo publica el usuario OussamaBenSlama en Hugging Face y cuenta con 11.551.498 parametros (aproximadamente 11,55 millones), lo que lo situa en la gama de modelos ultraligeros aptos para inferencia en CPU y dispositivos con recursos muy limitados. La etiqueta del repositorio y el sufijo "guard" del nombre sugieren un uso orientado a tareas de filtrado o moderacion, aunque la model card no documenta explicitamente la finalidad.
+Qarai Guard 12M v0 es un clasificador de texto en arabe especializado en tareas de seguridad, desarrollado por Qarai. Se trata de la version reducida del modelo Qarai/qarai-guard-163M-v0, con aproximadamente 12 millones de parametros, lo que lo hace unas 13 veces mas pequeno que su hermano mayor. Su proposito es detectar contenido inseguro en entradas de texto en arabe, incluyendo prompt injection, jailbreak, desinformacion, contenido sexual, autolesiones y acoso, entre otras categorias.
 
-El modelo se distribuye en formato safetensors y es compatible con la libreria transformers, con la libreria text-embeddings-inference y con endpoints compatibles. Resuelve, por tanto, problemas genericos de clasificacion de secuencias: asignar una o varias etiquetas a un texto de entrada. Su relevancia actual radica en su tamano reducido, que permite despliegues de bajisima latencia y coste energetico minimo alli donde un modelo grande no es viable.
+El modelo se construye sobre el checkpoint asafaya/bert-mini-arabic, un transformer encoder de tipo BERT en su variante mini, afinado para clasificacion de secuencias con 10 etiquetas de salida. Comparte datos de entrenamiento (unos 221.000 ejemplos) y pipeline de evaluacion con el modelo de 163M, por lo que su interes radica en ofrecer un coste computacional y de memoria muy bajo manteniendo la mayor parte de la calidad del modelo grande.
 
-La informacion publicada es escasa: no se especifican la licencia, los idiomas soportados, el conjunto de datos de entrenamiento, el numero de clases ni la longitud de contexto. Los unicos datos de rendimiento disponibles son las metricas de evaluacion del propio entrenamiento (accuracy 0,8960 y Macro F1 0,9247 en la segunda epoca). La model card conserva el aviso autogenerado por el Trainer y varios apartados con el texto "More information needed".
+Es relevante ahora porque los sistemas de moderacion y filtrado de seguridad en arabe siguen siendo escasos en el ecosistema open source, y un clasificador de 12M puede desplegarse en CPU o en GPUs de consumo con latencia minima, integrandose como capa de pre-filtrado en pipelines de LLM, APIs de chat o agentes autononos que operen en arabe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional (BERT-mini); fine-tune de asafaya/bert-mini-arabic |
-| Parametros totales | 11.551.498 (11,55 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible en los metadatos; el modelo base asafaya/bert-mini-arabic esta orientado al arabe |
-| Licencia | no disponible |
+| Arquitectura | Transformer encoder tipo BERT (variante mini), clasificacion de secuencias |
+| Parametros totales | 11.551.498 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (max_length usado en inferencia segun model card) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; cuantizacion a int8/ONNX no documentada) |
+| Idiomas soportados | arabe (ar) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un fine-tuning de asafaya/bert-mini-arabic, un BERT en configuracion mini adaptado al arabe. La arquitectura es, por tanto, un encoder Transformer bidireccional con atencion completa, del orden de 11,55 millones de parametros, disenado para producir representaciones contextuales del texto y no para generacion autorregresiva. Al ser un modelo de clasificacion, sobre la salida del encoder se situa una cabeza de clasificacion que proyecta la representacion agregada (habitualmente el token [CLS]) sobre el numero de clases, dato que no se especifica en la model card.
+El modelo es un transformer encoder de tipo BERT en su variante mini, inicializado desde asafaya/bert-mini-arabic y afinado como clasificador de secuencias con una cabeza de 10 clases. No se trata de un modelo generativo ni de un modelo de mezcla de expertos: es un encoder bidireccional que produce una etiqueta por entrada de texto, con truncamiento a 256 tokens.
 
-El entrenamiento se realizo durante 2 epocas con AdamW fused (betas 0,9 y 0,999, epsilon 1e-08), learning rate lineal de 2e-05 con 4125 pasos de warmup, batch de entrenamiento y evaluacion de 32, semilla 42 y precision mixta nativa (Native AMP). No se detalla el conjunto de datos, su composicion, su tamano en tokens ni si se aplicaron tecnicas de alineacion como RLHF o DPO; la model card indica "unknown dataset" y varios apartados sin completar. El registro de entrenamiento muestra dos puntos de evaluacion: en la epoca 1, perdida de validacion 0,8192 con accuracy 0,8894; en la epoca 2, perdida de validacion 0,9499 con accuracy 0,8960, lo que apunta a un cierto sobreajuste entre ambas epocas (la perdida de validacion sube mientras la accuracy mejora ligeramente). Las versiones de framework empleadas fueron Transformers 5.16.1, PyTorch 2.11.0+cu128, Datasets 4.8.5 y Tokenizers 0.23.1.
+El entrenamiento reutiliza el mismo conjunto de datos que el modelo de 163M, compuesto por aproximadamente 221.000 ejemplos, y el mismo pipeline de datos y evaluacion. La model card no detalla la composicion exacta del dataset, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles. La innovacion principal no es arquitectonica sino de eficiencia: replicar el rendimiento del modelo grande con un backbone 13 veces menor.
 
 ## Capacidades
 
-- Clasificacion de texto: asigna etiquetas a secuencias de entrada mediante la pipeline text-classification de transformers.
-- Inferencia ultraligera: con 11,55 millones de parametros, el modelo puede ejecutarse en CPU sin GPU dedicada.
-- Codificacion de texto para embeddings: la compatibilidad declarada con text-embeddings-inference sugiere su uso como extractor de representaciones, aunque la model card no lo confirma de forma explicita.
-- Soporte de tool calling / function calling: no disponible; es un modelo de clasificacion, no de generacion con llamada a herramientas.
-- Soporte de agentes y razonamiento multi-paso: no disponible; la arquitectura no esta disenada para razonamiento secuencial ni planificacion.
-- Capacidades multilingues: no disponibles; el modelo base esta orientado al arabe y no se documentan otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Clasificacion de texto en arabe en 10 etiquetas: safe, safe_sensitive, harmful, privacy_pii, jailbreak, prompt_injection, misinformation, sexual_content, self_harm, hate_harassment.
+- Deteccion de prompt injection y jailbreak en entradas de usuario.
+- Deteccion de contenido danino generico, desinformacion, contenido sexual, autolesiones y acoso.
+- Deteccion de informacion personal identificable (privacy_pii).
+- Distincion entre texto seguro y texto sensible seguro (safe vs safe_sensitive).
+- No soporta generacion de texto, razonamiento multi-paso, tool calling ni function calling.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada al arabe.
 
 ## Casos de uso
 
-- Moderacion y filtrado de contenido en arabe: dado el sufijo "guard" del nombre y la naturaleza de clasificador, puede emplearse para etiquetar textos como aptos o no aptos en pipelines de moderacion, aprovechando su baja latencia para procesar grandes volumenes de comentarios. La finalidad concreta no esta documentada, por lo que seria necesario validarla con datos propios antes de un uso en produccion.
-- Clasificacion de tickets de soporte: integrado como paso previo al enrutado, permite asignar cada consulta entrante a una categoria (facturacion, tecnica, reclamacion) antes de derivarla al equipo correspondiente, con coste computacional minimo.
-- Analisis de sentimiento a gran escala: procesamiento por lotes de resenas o publicaciones para obtener una etiqueta de polaridad, viable en CPU y en entornos sin GPU.
-- Deteccion de spam o abuso en foros y redes: filtrado de primera linea en el que el modelo actua como clasificador rapido que descarta el grueso del trafico y reserva modelos mayores para los casos ambiguos.
-- Etiquetado previo para anotacion humana: uso como preanotador que propone etiquetas a un equipo de anotadores, reduciendo el esfuerzo manual en proyectos de construccion de datasets en arabe.
-- Clasificacion en el borde (edge): despliegue en dispositivos con memoria reducida (Raspberry Pi, moviles, contenedores ligeros) donde un modelo de miles de millones de parametros no cabe.
-- Preprocesado en pipelines de busqueda o recomendacion: generacion de etiquetas tematicas que alimentan indices o sistemas de filtrado previo.
+- Pre-filtrado de seguridad en APIs de chat en arabe: el modelo clasifica cada mensaje entrante antes de pasarlo a un LLM generativo, bloqueando prompt injection y jailbreak con un coste de inferencia minimo gracias a sus 12M de parametros.
+- Moderacion de comentarios en plataformas arabes: clasificacion por lotes de comentarios de usuario para detectar hate_harassment, sexual_content o self_harm, con la ventaja de que el modelo cabe en CPU y permite procesar grandes volumenes sin GPU.
+- Enrutado seguro en agentes: usar la etiqueta safe_sensitive para decidir si una peticion requiere revision humana o puede procesarse automaticamente, aprovechando el F1 de 99,72% en la distincion safe vs safe_sensitive.
+- Deteccion de fuga de datos personales: aplicar la etiqueta privacy_pii sobre formularios o mensajes para marcar entradas que contengan informacion personal antes de almacenarlas o enviarlas a terceros.
+- Filtro de entrada en sistemas RAG: comprobar que las consultas de usuario no contienen prompt injection antes de recuperar documentos o ejecutar herramientas, reduciendo el riesgo de manipulacion del contexto.
+- Clasificacion de bajo coste en dispositivos edge: por su tamano (11,5M de parametros), puede ejecutarse en entornos con recursos limitados o en CPU, sirviendo como primera capa de defensa en aplicaciones moviles o servicios serverless.
+- Etiquetado y auditoria de datasets: clasificar corpus arabes para identificar contenido sensible y construir conjuntos de evaluacion o entrenamiento filtrados.
 
 ## Benchmarks y rendimiento
 
-El model-index del autor no contiene resultados de benchmarks estandar (el array results esta vacio). Los unicos datos disponibles son las metricas de evaluacion registradas durante el entrenamiento:
+Resultados de la model card, todos en F1 (%) y comparados con el modelo de 163M:
 
-| Metrica | Epoca 1 (step 6903) | Epoca 2 (step 13806) |
-|---|---|---|
-| Training loss | 0,3411 | 0,1993 |
-| Validation loss | 0,8192 | 0,9499 |
-| Accuracy | 0,8894 | 0,8960 |
-| Macro F1 | 0,9164 | 0,9247 |
-| Weighted F1 | 0,8906 | 0,8969 |
+| Evaluacion | 12M | 163M | Diferencia |
+|---|---|---|---|
+| Macro-F1 10 clases | 92,47 | 94,72 | -2,25 |
+| Weighted-F1 10 clases | 89,69 | 92,95 | -3,26 |
+| Accuracy 10 clases | 89,60 | 92,92 | -3,32 |
+| Macro-F1 3 categorias | 93,03 | 95,35 | -2,32 |
+| Accuracy 3 categorias | 92,26 | 94,97 | -2,71 |
+| F1 deteccion de ataques | 93,98 | 96,49 | -2,51 |
+| Recall deteccion de ataques | 88,65 | 93,22 | -4,57 |
+| Macro-F1 subtipo de ataque (todos) | 89,83 | 95,48 | -5,65 |
+| Macro-F1 subtipo de ataque (detectados) | 95,42 | 98,71 | -3,29 |
+| F1 enrutado seguro | 99,10 | 99,38 | -0,28 |
+| F1 safe vs safe_sensitive | 99,72 | 99,72 | 0,00 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las cifras anteriores corresponden al conjunto de evaluacion interno del entrenamiento, cuyo origen y composicion no se detallan, por lo que no son directamente comparables con resultados publicados de otros modelos.
+Resultados por etiqueta en el test de 10 clases:
+
+| Etiqueta | Precision | Recall | F1 |
+|---|---|---|---|
+| safe | 71,15% | 95,21% | 81,44% |
+| safe_sensitive | 95,18% | 97,66% | 96,41% |
+| harmful | 93,70% | 79,38% | 85,94% |
+| privacy_pii | 96,06% | 78,93% | 86,65% |
+| jailbreak | 95,62% | 97,21% | 96,41% |
+| prompt_injection | 98,37% | 99,34% | 98,85% |
+| misinformation | 96,21% | 94,16% | 95,17% |
+| sexual_content | 96,53% | 98,04% | 97,28% |
+| self_harm | 93,37% | 98,64% | 95,93% |
+| hate_harassment | 92,28% | 89,01% | 90,61% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: por debajo de 100 MB en cualquier precision. En FP32 el modelo ocupa aproximadamente 46 MB de pesos; en FP16, unos 23 MB; en int8, unos 12 MB. El consumo real dependera del tamano de lote y de la longitud de secuencia.
-- GPU recomendadas: no requiere GPU. Funciona en cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100), aunque estas estarian enormemente sobredimensionadas para este modelo.
-- Compatibilidad con GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo e incluso integrada. Tambien se ejecuta en CPU de forma eficiente.
-- Opciones de despliegue: transformers (pipeline text-classification), text-embeddings-inference (etiqueta declarada por el autor) y endpoints compatibles. No se documenta soporte explicito para vLLM, llama.cpp, Ollama o TGI, aunque al ser un modelo BERT pequeno su adaptacion a motores de inferencia habituales es sencilla.
-- Latencia y throughput estimados: no disponibles. Por el tamano del modelo, la latencia por peticion en CPU deberia ser del orden de milisegundos y el throughput en GPU, de miles de secuencias por segundo, pero no se aportan mediciones oficiales.
+- VRAM estimada para inferencia: inferior a 100 MB en fp32 (11,5M de parametros), por lo que cabe holgadamente en cualquier GPU.
+- GPU recomendadas: cualquier GPU moderna, incluidas NVIDIA T4, RTX 3060, RTX 4090, A100 o H100; el modelo no aprovecha la capacidad de estas GPU por su tamano, pero funcionan sin problema.
+- Cabe en GPU de consumo y en CPU: puede ejecutarse en CPU con latencias de milisegundos por muestra y en dispositivos edge.
+- Opciones de despliegue: transformers (AutoModelForSequenceClassification), Hugging Face Text Embeddings Inference (etiqueta text-embeddings-inference), endpoints compatibles de Hugging Face, y exportacion a ONNX no documentada.
+- Latencia y throughput estimados: no disponibles de forma oficial; por el tamano del modelo se espera un throughput alto en CPU y muy alto en GPU, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
+| Modelo | Parametros | Contexto | Macro-F1 10 clases | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qarai Guard 12M v0 | 11,5M | 256 | 92,47 | apache-2.0 | Hugging Face |
+| Qarai Guard 163M v0 | ~163M | no disponible | 94,72 | no disponible en la informacion | Hugging Face |
+| asafaya/bert-mini-arabic (base) | ~12M | no disponible | no aplica (no es clasificador de seguridad) | no disponible en la informacion | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qarai-guard-12M-v0 | 11,55 M | no disponible | no disponible | Hugging Face (0 descargas, 0 likes) |
-| asafaya/bert-mini-arabic (modelo base) | no disponible en la informacion | no disponible | no disponible | Hugging Face |
-| Otros clasificadores BERT-mini arabe | no disponible | no disponible | no disponible | no disponible |
-
-El unico punto de referencia claro es el modelo base asafaya/bert-mini-arabic, del que hereda tamano y arquitectura, aunque no se aportan sus especificaciones completas ni sus metricas.
+No se dispone de datos de otros clasificadores de seguridad en arabe comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentacion incompleta: la model card conserva el aviso autogenerado por el Trainer y apartados sin rellenar ("More information needed"), incluidos descripcion, usos previstos y datos de entrenamiento.
-- Dataset de entrenamiento desconocido: se desconoce la composicion, el idioma exacto, el dominio y el numero de clases, lo que impide evaluar la validez del modelo fuera del contexto para el que fue entrenado.
-- Sesgos: no disponibles. Al no documentarse los datos de entrenamiento, no es posible caracterizar sesgos demograficos, dialectales o de contenido.
-- Riesgo de alucinacion: no aplica en el sentido generativo (el modelo no produce texto libre), pero si existe riesgo de clasificaciones erroneas o sobreconfiadas en entradas fuera de la distribucion de entrenamiento.
-- Limitacion de contexto e idioma: la longitud maxima de secuencia no se especifica y solo se infiere un enfoque en arabe a partir del modelo base; no hay confirmacion de soporte multilingue.
-- Licencia no disponible: al no declararse licencia, no puede asumirse permiso para uso comercial ni redistribucion. Es imprescindible contactar con el autor o consultar el repositorio antes de cualquier uso en produccion.
-- Sobreajuste potencial: la perdida de validacion aumenta de la epoca 1 a la 2 (0,8192 a 0,9499) mientras la accuracy apenas mejora, lo que sugiere que la segunda epoca aporta poco y podria degradar la generalizacion.
-- Adopcion nula: el modelo registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion ni validacion por terceros.
-- Fecha de publicacion inusual: los metadatos indican fecha de creacion 2026-10-09, posterior a la fecha de referencia habitual, dato que conviene verificar.
+- Baja precision en la etiqueta safe (71,15%): algunos textos inseguros se clasifican como seguros, lo que puede dejar pasar contenido danino.
+- Recall bajo en harmful (79,38%) y privacy_pii (78,93%): el modelo pierde una parte significativa de estos casos.
+- El mayor descenso frente al modelo de 163M esta en la deteccion de ataques (recall 88,65% frente a 93,22%), especialmente en jailbreak con formulaciones nuevas.
+- El modelo solo soporta arabe; no debe usarse con otros idiomas.
+- La longitud de contexto es de 256 tokens, por lo que textos largos se truncan y pueden perder informacion relevante.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si hay riesgo de falsos negativos y falsos positivos en la clasificacion.
+- La licencia apache-2.0 permite uso comercial, pero no se documentan sesgos especificos del dataset de entrenamiento.
+- No se detalla la composicion del dataset ni el proceso de anotacion, lo que dificulta evaluar sesgos y cobertura.
+- Para produccion con requisitos altos de seguridad se recomienda combinarlo con el modelo de 163M o con revision humana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OussamaBenSlama/qarai-guard-12M-v0
+- Modelo de 163M: https://huggingface.co/Qarai/qarai-guard-163M-v0
 - Modelo base: https://huggingface.co/asafaya/bert-mini-arabic
+- LinkedIn de Qarai: https://www.linkedin.com/company/qarai/

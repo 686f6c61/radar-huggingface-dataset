@@ -2,93 +2,88 @@
 
 ## Resumen
 
-Muse Glimmer 30B Assistant es el modelo borrador (*drafter*) de decodificación especulativa que acompaña a Muse Glimmer 30B, un modelo de lenguaje causal multimodal de 30 mil millones de parámetros publicado por Meta Superintelligence Lab y distribuido en formato KerasHub por el equipo de Keras. No es un modelo generativo autónomo: carece de vocabulario y de cabeza LM, y su única función es proponer bloques de 16 tokens que el modelo objetivo verifica en paralelo, acelerando la generación sin alterar la salida con un muestreador greedy.
+Muse Glimmer 30B es un modelo de lenguaje causal multimodal de 30.000 millones de parámetros publicado por Meta Superintelligence Lab y distribuido en formato KerasHub por el equipo de Keras. Se trata de un destilado de Muse Spark, disenado especificamente para tareas agenticas autonomas en hardware de consumo. El checkpoint concreto de esta ficha, `muse_glimmer_30b_assistant`, no es el modelo principal, sino un drafter de decodificacion especulativa de 2.560 millones de parametros que acompana al modelo de 30B.
 
-El modelo implementa DFlash, una técnica de difusión de bloques (*block-diffusion*) aplicada a decodificación especulativa. Consta de 5 capas y 2,56 mil millones de parámetros, y se condiciona sobre los estados ocultos del modelo objetivo de 30B, del que es destilado. Su relevancia actual radica en que permite reducir la latencia de inferencia de un modelo de 30B en hardware de consumo, un escenario poco habitual en modelos de esta escala.
+El modelo base emplea una arquitectura transformer densa de 52 capas con un patron de atencion repetido [Local, Local, Local, Global] y ventana deslizante de 2048 tokens, atencion GQA con 32 cabezas de consulta y 2 de clave/valor, bloques SwiGLU y RoPE solo en las capas locales. Incorpora un codificador de percepcion ViT-G/14 de aproximadamente 1.800 millones de parametros que permite entrada intercalada de texto e imagenes, con una longitud de contexto de 131.072 tokens o mas.
 
-La ficha cubre exclusivamente el checkpoint `keras/muse_glimmer_30b_assistant`. Cualquier uso productivo requiere cargar también el modelo objetivo `muse_glimmer_30b` y pasar el asistente como argumento `assistant_model` en la llamada a `generate()`.
+La relevancia de este checkpoint radica en que implementa aceleracion por diffusion de bloques: propone bloques de 16 tokens por pasada hacia adelante, condicionado por los estados ocultos del modelo objetivo. Con muestreo greedy, la salida es identica a la decodificacion greedy plana, lo que lo convierte en una pieza util para reducir latencia en despliegues locales sin alterar la distribucion de salida. No debe usarse de forma autonoma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash: red compañera de difusión de bloques para decodificación especulativa, 5 capas, condicionada por los estados ocultos del modelo objetivo |
-| Parametros totales | 2,56B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma independiente; hereda el contexto del objetivo (131.072+ tokens) |
-| Tipos de cuantizacion | no disponible (el ejemplo oficial usa `bfloat16`) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos y código Keras) |
-| Formato de pesos | KerasHub (preset `muse_glimmer_30b_assistant`); tamaño del repo 5,1 GB |
+| Arquitectura | DFlash block-diffusion drafter (5 capas) para decodificacion especulativa sobre Muse Glimmer 30B |
+| Parametros totales | 2,56B (checkpoint assistant); 29,78B en el modelo objetivo `muse_glimmer_30b` |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 131.072+ tokens en el modelo objetivo; el drafter hereda la condicion del objetivo |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (pesos y codigo Keras) |
+| Formato de pesos | KerasHub (preset `keras-hub`); tamano del repo 5,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El asistente es una red de 5 capas que opera como borrador de difusión de bloques: en cada paso hacia adelante propone un bloque de 16 tokens "desnoizado" condicionado por los estados ocultos del modelo objetivo de 30B. El modelo objetivo verifica esos 16 tokens en paralelo; con muestreador greedy la salida es idéntica a la decodificación greedy estándar, de modo que la técnica es una optimización de latencia sin degradación de calidad. El checkpoint expone atributos como `num_layers` y `context_projection_layer_ids` en su backbone, lo que sugiere proyecciones que alinean los estados del objetivo con las capas del borrador.
+El checkpoint `muse_glimmer_30b_assistant` es un drafter de diffusion de bloques de 5 capas que propone bloques de 16 tokens por pasada hacia adelante, condicionado por los estados ocultos del modelo objetivo Muse Glimmer 30B. Se integra exclusivamente en el bucle de generacion del modelo principal mediante el argumento `assistant_model` de `generate()` en KerasHub; no funciona de forma independiente. El modelo objetivo es un decoder causal denso de 52 capas con patron de atencion [Local, Local, Local, Global], ventana deslizante de 2048, GQA con 32 cabezas de consulta y 2 de clave/valor, SwiGLU y RoPE restringido a capas locales, mas un encoder ViT-G/14 de ~1,8B para vision.
 
-El modelo se destila a partir de Muse Spark, igual que el objetivo de 30B. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO específicas para el borrador. El modelo objetivo emplea una arquitectura densa de 52 capas con patrón de atención [Local, Local, Local, Global], ventana deslizante de 2048, GQA con 32 cabezas de consulta y 2 de clave/valor, SwiGLU y RoPE solo en capas locales; el borrador se acopla a ese objetivo, no a un transformer genérico.
+La model card indica que el modelo base fue destilado de Muse Spark y esta orientado a razonamiento multi-paso, uso de herramientas, codificacion agentica y comprension multimodal en despliegues locales. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. La innovacion tecnica destacable es el esquema de decodificacion especulativa con diffusion de bloques: el drafter propone un bloque de 16 tokens denoised por pasada, y con sampler greedy la salida coincide exactamente con la decodificacion greedy del modelo objetivo.
 
 ## Capacidades
 
-- Decodificación especulativa: propone bloques de 16 tokens por paso hacia adelante, verificados en paralelo por el modelo objetivo.
-- Compatibilidad con prompts de texto y multimodales: funciona también con prompts de imagen usando marcadores `<|patch|>`.
-- Compatibilidad con prompts por lotes (*batched prompts*).
-- Preservación exacta de la salida con muestreador greedy respecto a la decodificación no especulativa.
-- No genera texto de forma autónoma: no tiene vocabulario ni cabeza LM; una llamada directa lanza `NotImplementedError`.
-- No soporta tool calling, agentes ni razonamiento multi-paso por sí mismo; esas capacidades residen en el modelo objetivo.
+- Generacion de texto autoregresiva en el modelo objetivo; el checkpoint assistant actua como acelerador de la decodificacion.
+- Razonamiento multi-paso y tareas agenticas (uso de herramientas, planificacion, codificacion agentica) segun la model card del modelo base.
+- Comprension multimodal de imagenes intercaladas con texto mediante el encoder ViT-G/14; el prompt usa un placeholder `<|patch|>` por imagen.
+- Soporte de tool calling / function calling en el modelo objetivo (declarado en la model card).
+- Decodificacion especulativa con bloques de 16 tokens por pasada, condicionada por los estados ocultos del modelo objetivo.
+- Compatibilidad con samplers personalizados (`greedy`, `TopKSampler(k, temperature)`) en KerasHub.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Aceleración de inferencia local de Muse Glimmer 30B: cargar el asistente como `assistant_model` en `generate()` reduce el número de pasos secuenciales del objetivo, lo que resulta adecuado para despliegues en hardware de consumo donde la latencia por token es el cuello de botella.
-- Asistentes conversacionales de baja latencia: en un chatbot multi-turno sobre el objetivo de 30B, el borrador recorta el tiempo hasta el primer token y el tiempo por token percibido por el usuario sin cambiar las respuestas con greedy.
-- Generación de código en pipelines interactivos: al integrarse en un editor o CLI que invoca el modelo de 30B, la decodificación especulativa mantiene la coherencia del objetivo mientras reduce la espera en completados largos.
-- Procesamiento por lotes de prompts: el ejemplo oficial admite listas de prompts, de modo que el asistente acelera tareas de generación masiva (resúmenes, clasificación generativa) ejecutadas sobre el modelo objetivo.
-- Descripción de imágenes en local: con prompts que incluyen `<|patch|>` y un array de imagen, el asistente acelera la generación multimodal del objetivo en escenarios de accesibilidad o etiquetado automático.
-- Evaluación e investigación de decodificación especulativa: al ser un borrador de 5 capas y 2,56B con API KerasHub, sirve para medir tasas de aceptación de bloques y estudiar el equilibrio entre velocidad y verificabilidad en un objetivo de 30B.
-- Despliegue en entornos Keras/JAX/TF/PyTorch: al ser un preset de KerasHub, se integra en stacks que ya usan Keras 3 con backend intercambiable, útil para prototipado rápido en cuadernos y servidores.
+- Aceleracion de inferencia local del modelo Muse Glimmer 30B: el drafter se pasa como `assistant_model` en `generate()` para reducir el numero de pasadas del modelo grande, manteniendo la salida identica con sampler greedy.
+- Despliegue en hardware de consumo: al estar disenado para tareas agenticas en hardware local, el par objetivo + drafter permite servir un modelo de 30B con latencia reducida en equipos con VRAM limitada.
+- Generacion de codigo asistida en pipelines de CI/CD: el modelo objetivo soporta tool calling y codificacion agentica, y el drafter acelera la generacion de parches y tests en bucles automatizados.
+- Agentes autonomos multi-paso: la ventana de 131.072+ tokens del objetivo permite mantener historiales largos de herramientas y observaciones, mientras el drafter reduce el coste por paso.
+- Analisis de imagenes en flujos de trabajo locales: entrada multimodal con `<|patch|>` para describir o razonar sobre imagenes en herramientas de escritorio o notebooks.
+- Prototipado en KerasHub: el preset permite experimentar con decodificacion especulativa y diffusion de bloques en JAX, TensorFlow o PyTorch sin salir del ecosistema Keras.
+- Evaluacion de tecnicas de speculative decoding: el drafter sirve como caso de estudio reproducible de diffusion de bloques condicionada por estados ocultos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas de tasa de aceptación o *speedup* del borrador.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El borrador pesa 2,56B parámetros; en `bfloat16` ocupa aproximadamente 5,1 GB, coherente con el tamaño del repo.
-- VRAM total: la del modelo objetivo de 30B (aproximadamente 60 GB en bf16) más los ~5 GB del asistente; no cabe en una GPU de consumo de 24 GB en bf16 sin cuantización del objetivo.
-- GPU recomendadas: A100 80 GB, H100 80 GB o múltiples RTX 4090/5090 para el objetivo; el asistente por sí solo cabe en cualquier GPU con más de 8 GB.
-- Cabe en GPU de consumo únicamente como componente adicional; el objetivo de 30B requiere cuantización o reparto entre GPUs.
-- Opciones de despliegue: KerasHub con backend JAX, TensorFlow o PyTorch (el ejemplo oficial usa `keras_hub.models.MuseGlimmerAssistantCausalLM.from_preset`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el beneficio depende de la tasa de aceptación de los bloques de 16 tokens, que la model card no cuantifica.
+- VRAM estimada: el drafter de 2,56B ocupa aproximadamente 5,1 GB en bfloat16 (tamano del repo); el modelo objetivo de 29,78B requiere ~60 GB en bfloat16, por lo que se necesita cuantizacion o sharding para hardware de consumo.
+- GPU recomendadas: A100 80 GB o H100 para el modelo objetivo en bfloat16; RTX 4090 (24 GB) solo con cuantizacion agresiva del objetivo.
+- Cabe en GPU de consumo: el drafter si (RTX 4090, 3090, 4080); el objetivo de 30B no en bfloat16.
+- Opciones de despliegue: KerasHub (`keras_hub.models.MuseGlimmerCausalLM` y `MuseGlimmerAssistantCausalLM`) sobre backends JAX, TensorFlow o PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles; la model card solo afirma que el drafter acelera la decodificacion y preserva la salida greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse Glimmer 30B Assistant (este) | 2,56B | hereda del objetivo (131.072+) | Borrador de decodificación especulativa DFlash | Apache 2.0 | KerasHub |
-| Muse Glimmer 30B | 29,78B | 131.072+ | Modelo objetivo multimodal denso | Apache 2.0 | KerasHub |
-| Borradores EAGLE/Medusa típicos | no disponible | no disponible | Decodificación especulativa | variable | variable |
-
-No se dispone de datos de rendimiento comparativo entre este borrador y alternativas de decodificación especulativa. La comparativa se limita a parámetros, contexto, función y licencia.
+No disponible. La informacion proporcionada no incluye modelos comparables de decodificacion especulativa con diffusion de bloques ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin el objetivo `muse_glimmer_30b` no produce texto y lanza `NotImplementedError` si se invoca directamente.
-- Sin vocabulario ni cabeza LM: no puede usarse para clasificación, embeddings ni generación independiente.
-- La aceleración depende de la tasa de aceptación de bloques; no se han publicado métricas de *speedup* real.
-- La equivalencia exacta con greedy solo se garantiza con muestreador greedy; con muestreo estocástico el comportamiento puede diferir.
-- No se documentan sesgos, riesgos de alucinación ni cobertura idiomática propios del borrador; estos deben evaluarse sobre el modelo objetivo.
-- La licencia Apache 2.0 permite uso comercial, pero la model card advierte que el modelo objetivo no debe desplegarse como endpoint sin salvaguardas de sistema adicionales.
-- El soporte multimodal depende del marcador `<|patch|>` y de un encoder ViT-G/14 de ~1,8B en el objetivo; el asistente no procesa imágenes por sí mismo.
-- No hay información sobre cuantización del borrador; el ejemplo oficial solo cubre `bfloat16`.
+- El checkpoint `muse_glimmer_30b_assistant` no debe usarse de forma autonoma: esta disenado exclusivamente como drafter dentro del bucle de generacion del modelo objetivo de 30B.
+- El modelo objetivo no esta pensado para desplegarse como endpoint por si solo sin guardrails de sistema adicionales, segun la model card.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; deben evaluarse antes de produccion.
+- Idiomas soportados no especificados; no se puede garantizar calidad multilingue.
+- Tipos de cuantizacion no documentados; el soporte practico en GPU de consumo depende de conversiones no oficiales.
+- Aunque la licencia es Apache 2.0, la model card advierte que el modelo no debe exponerse como endpoint sin protecciones adicionales.
+- El preset figura como "checkpoints being uploaded" en la model card, por lo que la disponibilidad y estabilidad del artefacto pueden variar.
 
 ## Enlaces
 
-- Hugging Face del asistente: https://huggingface.co/keras/muse_glimmer_30b_assistant
-- Model card del objetivo: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Model card del asistente original: https://huggingface.co/meta-models/Muse-Glimmer-30B-assistant
-- Paper: https://arxiv.org/abs/2610.24628
+- Modelo en Hugging Face: https://huggingface.co/keras/muse_glimmer_30b_assistant
+- Model card del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Documentacion de la API en Keras: https://keras.io/keras_hub/api/models/muse_glimmer/
+- Guia de inicio de KerasHub: https://keras.io/guides/keras_hub/getting_started/
+- Guia de publicacion de modelos KerasHub: https://keras.io/guides/keras_hub/upload/
+- Repositorio de KerasHub: https://github.com/keras-team/keras-hub
+- Licencia del codigo Keras: https://github.com/keras-team/keras-hub/blob/master/LICENSE
 - Licencia de pesos: https://huggingface.co/meta-models/Muse-Glimmer-30B/blob/main/LICENSE
-- Código KerasHub: https://github.com/keras-team/keras-hub
-- Guía de inicio de KerasHub: https://keras.io/guides/keras_hub/getting_started/
-- Guía de publicación de modelos KerasHub: https://keras.io/guides/keras_hub/upload/
 - Keras: https://keras.io/
-- Keras 3: https://keras.io/keras_3/
+- Keras 3 multi-backend: https://keras.io/keras_3/
+- Documentacion de Keras en TensorFlow: https://www.tensorflow.org/guide/keras
+- Wikipedia (Keras): https://en.wikipedia.org/wiki/Keras

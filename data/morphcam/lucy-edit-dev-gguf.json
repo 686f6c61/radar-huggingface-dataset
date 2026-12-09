@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "morphcam/Lucy-Edit-Dev-GGUF",
+  "slug": "morphcam-lucy-edit-dev-gguf",
+  "author": "morphcam",
+  "url": "https://huggingface.co/morphcam/Lucy-Edit-Dev-GGUF",
+  "created_at": "2026-12-09T06:16:23.000Z",
+  "updated_at": "2026-12-09T06:17:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "base_model:decart-ai/Lucy-Edit-Dev-ComfyUI",
+    "base_model:quantized:decart-ai/Lucy-Edit-Dev-ComfyUI",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5000377536,
+  "parameters_human": "5.00B",
+  "storage_bytes": 3440286432,
+  "storage_human": "3.4 GB",
+  "context_length": null,
+  "base_model": "decart-ai/Lucy-Edit-Dev-ComfyUI",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

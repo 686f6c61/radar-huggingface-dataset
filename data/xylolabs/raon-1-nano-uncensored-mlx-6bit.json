@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Raon-1-nano-Uncensored-MLX-6bit",
   "created_at": "2026-11-26T16:41:23.000Z",
-  "updated_at": "2026-12-06T00:32:05.000Z",
+  "updated_at": "2026-12-08T06:32:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 969,
+  "downloads_30d": 982,
   "trending_score": 0,
   "parameters": 3130797136,
   "parameters_human": "3.13B",

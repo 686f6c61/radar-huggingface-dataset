@@ -2,111 +2,106 @@
 
 ## Resumen
 
-AI-Lang 2.0 es un adaptador de razonamiento de tipo PEFT (LoRA ortogonal plegado, denominado OPLoRA) construido sobre el modelo base Qwen/Qwen3.5-4B en cuantizacion 4-bit NF4. Lo desarrolla el proyecto AI-Lang Open Research Project (publicado bajo el identificador sanz7) y su proposito no es tanto competir en precision bruta como explorar un protocolo de razonamiento "nativo de maquina": un lenguaje intermedio compuesto por primitivas discretas (espacio producto Op(16) x Role(8) = 24 slots, tokens [248100..248123]) intercaladas con anclas simbolicas de registro dentro de etiquetas Z. La idea central es reducir el numero de tokens necesarios para resolver problemas matematicos y logicos manteniendo la capacidad general del modelo base.
+AI-Lang 2.0 es un adaptador de razonamiento "machine-native" construido sobre el modelo base Qwen/Qwen3.5-4B mediante PEFT. Lo desarrolla el proyecto AI-Lang Open Research Project (usuario sanz7) y su objetivo es sustituir el razonamiento en lenguaje natural por un protocolo de primitivas discretas compactas intercaladas con anclas simbólicas exactas, de modo que el modelo genere muchas menos tokens al razonar. La propuesta es relevante porque ataca el coste de test-time compute: según el autor, logra un escalado sublineal de tokens (exponente 0.497) y hasta 9.16x de compresión en problemas de nivel 5 de MATH-500.
 
-El adaptador incorpora ademas una capa de enrutamiento dual (modo "ai_lang" para matematicas y logica, modo "text" para QA general) y un mecanismo de evolucion de "macro-operaciones" entre generaciones. Segun la model card, el modelo logra una compresion de 9,16x en MATH-500 nivel 5 y una relacion sublineal entre tokens del lenguaje AI y tokens en ingles (exponente 0,497). El objetivo declarado es el "cero olvido" de inteligencia general, con una mejora de +7,22 puntos porcentuales en la media macro frente al modelo base.
+El adaptador combina un LoRA ortogonal pre-plegado (OPLoRA, r=32, alpha=64) sobre las 128 capas del decodificador de texto con un "dual-track overlay" que entrena filas de embedding y LM-head para un conjunto de 24 slots discretos (producto Op(16) x Role(8)) en el rango de token IDs [248100..248123]. El modelo base se carga en 4 bits NF4 y el adaptador ocupa unos 0.2 GB en el repositorio.
 
-Es relevante ahora porque propone una via distinta al razonamiento de cadena de pensamiento en lenguaje natural: en lugar de generar mas tokens de texto, aprende un vocabulario compacto de primitivas y lo combina con anclas simbolicas, lo que abre lineas de investigacion en interpretabilidad mecanistica, eficiencia en test-time compute y destilacion de razonamiento. El modelo base Qwen3.5-4B aporta la arquitectura transformer y el conocimiento general; el adaptador anade el protocolo AI-Lang.
+Es un modelo de nicho y experimental: declara cero olvido de inteligencia general (+7.22 puntos porcentuales de media macro sobre el base en su auditoría) pero también reconoce explícitamente que pierde precisión frente a cadenas de pensamiento en inglés en modo single-pass. La licencia es Apache-2.0 y los idiomas declarados son inglés y coreano.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-4B) con adaptador PEFT OPLoRA ortogonal plegado |
-| Parametros totales | 4B (modelo base); adaptador LoRA con r=32, alpha=64 sobre 128 capas del decodificador de texto |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit NF4 (cuantizacion del modelo base); pesos del adaptador en safetensors |
-| Idiomas soportados | en, ko |
+| Arquitectura | Adaptador PEFT (OPLoRA ortogonal pre-plegado) sobre transformer decoder de Qwen/Qwen3.5-4B, con overlay de embeddings/LM-head para primitivas discretas |
+| Parámetros totales | No disponible (adaptador r=32, alpha=64 sobre 128 capas; el base es de 4B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el base Qwen3.5-4B la define; no se especifica en la información) |
+| Tipos de cuantización | Base cargado en 4-bit NF4; adaptador en safetensors (FP32 en el overlay) |
+| Idiomas soportados | Inglés (en), coreano (ko) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors, dual_track_overlay.safetensors) |
+| Formato de pesos | safetensors (adapter_model.safetensors, dual_track_overlay.safetensors) + JSON de configuración |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-4B, un transformer decoder-only, mediante LoRA ortogonal plegado (OPLoRA) con rango 32 y alpha 64 sobre 128 capas del decodificador de texto, sin claves visuales. El plegado ortogonal reporta un error maximo de 2,20e-15 (por debajo de 1e-6), lo que indica que la transformacion de los pesos es numericamente estable. Ademas del adaptador, se incluye un overlay dual-track de embeddings y filas de LM-head en FP32 de forma [28, 2560] para los tokens [248096..248123], que anade el vocabulario de primitivas AI-Lang al tokenizador original.
+El modelo es un adaptador sobre Qwen3.5-4B que introduce dos vías de razonamiento: una vía "text" convencional y una vía "ai_lang" que intercala primitivas discretas de producto (16 operadores x 8 roles = 24 slots, IDs [248100..248123]) dentro de bloques delimitados por etiquetas Z, junto con anclas de registro simbólicas (etiquetas REG). El adaptador LoRA se pliega de forma ortogonal sobre las 128 capas del decodificador de texto con un error máximo de ortogonalidad de 2.20e-15, y el overlay entrena filas específicas de embedding y LM-head de dimensión [28, 2560] en FP32.
 
-El entrenamiento emplea GRPO (Group Relative Policy Optimization) sobre un protocolo de razonamiento dual-track: primitivas discretas de producto (Op x Role) combinadas con anclas de registro simbolicas dentro de etiquetas Z. Los datasets citados son openai/gsm8k, DigitalLearningGmbH/MATH-lighteval y google-research-datasets/mbpp. La innovacion tecnica destacable es el escalado sublineal de tokens en test-time (exponente 0,497, kappa 0,503) y la evolucion de macro-operaciones entre generaciones (Gen 0 a Gen 1), con 4 de 4 macro-ops cross-domain promovidas y 8 de 24 atomos activos compartidos entre matematicas y codigo (80% de reutilizacion de primitivas matematicas en codigo). Tambien se incluye un modo de enrutamiento automatico que decide entre "ai_lang" y "text" segun el tipo de consulta.
+El entrenamiento usa GRPO (optimización de política con recompensa) y un mecanismo de evolución de macro-operadores entre generaciones (Gen 0 a Gen 1), con 4 de 4 macro-ops cross-domain promovidas y 8 de 24 átomos activos compartidos entre matemáticas y código (80% de reutilización de primitivas de matemáticas en código). Los datasets citados son GSM8K, MATH-lighteval y MBPP. El autor menciona auditorías causales de 4 vías y un pipeline de evaluación orientado a interpretabilidad mecanicista.
 
 ## Capacidades
 
-- Generacion de texto general en ingles y coreano (idiomas declarados).
-- Razonamiento matematico y logico mediante el protocolo AI-Lang con primitivas discretas y anclas simbolicas.
-- Razonamiento multi-hop (tarea 1B Multi-Hop con 100% de acierto en N=120).
-- Generacion de codigo (evaluado en MBPP, con 45% de acierto y 1,60x de speedup).
-- Enrutamiento dual automatico entre modo AI-Lang (matematicas/logica) y modo texto (QA general).
-- Traza interpretable: el resultado expone trace_pretty con la secuencia de primitivas y anclas de registro.
-- Soporte de evolucion de macro-operaciones entre generaciones del protocolo.
-- Capacidad de auditoria causal de 4 vias (ablacion y cross-swap) para interpretabilidad mecanistica.
-- No se documenta soporte de tool calling, function calling, vision ni audio en la informacion disponible.
+- Generación de texto y razonamiento aritmético y matemático mediante trazas compactas de primitivas discretas.
+- Enrutado automático entre modo "ai_lang" (matemáticas y lógica) y modo "text" (QA general) mediante el parámetro mode="auto".
+- Trazas legibles de razonamiento: el objeto de respuesta expone trace_pretty con las primitivas y anclas simbólicas.
+- Razonamiento multi-hop (100% en la tarea Task 1B Multi-Hop con N=120 según el autor).
+- Generación de código en Python (evaluado en MBPP, con 45.0% de accuracy).
+- Compresión de tokens en tiempo de inferencia (hasta 9.16x en MATH-500 nivel 5, exponente de escalado 0.497).
+- Capacidades multilingües limitadas a inglés y coreano según la model card.
+- No se documenta soporte de tool calling, function calling, visión ni audio.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanistica: el adaptador expone trazas de primitivas y anclas simbolicas, lo que permite auditar que componentes del razonamiento son causalmente responsables mediante los scripts de auditoria de 4 vias incluidos en el repositorio.
-- Razonamiento matematico de bajo coste en test-time: para problemas de GSM8K y MATH-500 donde la latencia importa, el modelo resuelve en 53,9 y 89,2 tokens de media respectivamente, con speedups de 4,68x y 4,23x frente a EN-1024, lo que lo hace adecuado para entornos con presupuesto de computo ajustado.
-- Razonamiento multi-hop en pipelines de agentes: con 100% de acierto en la tarea 1B Multi-Hop y 3,30x de speedup, puede integrarse como subcomponente de razonamiento en sistemas que encadenan consultas logicas.
-- Experimentacion academica con protocolos de lenguaje nativo de maquina: sirve como banco de pruebas para estudiar escalado sublineal de tokens y destilacion de razonamiento a vocabularios compactos.
-- Generacion de codigo asistida con restricciones de latencia: en MBPP logra 1,60x de speedup (1.333,6 ms frente a 2.127,7 ms), util en entornos interactivos donde el tiempo de respuesta es critico, aceptando el trade-off de precision.
-- Despliegue en GPU de consumo: con un pico de VRAM de 6,89 GB en una RTX 5080, es viable en estaciones de trabajo con GPUs consumer de 8 GB o mas, lo que facilita prototipado local sin infraestructura de datacenter.
-- Evaluacion de "cero olvido": util para investigadores que quieran reproducir la auditoria de no-olvido (MMLU, ARC-Challenge, BBH) sobre un adaptador PEFT y comparar con el modelo base.
+- Evaluación de razonamiento matemático de bajo coste: el adaptador permite resolver problemas de GSM8K y MATH-500 generando entre 54 y 89 tokens de media, lo que reduce el coste por consulta frente a cadenas de pensamiento largas en inglés.
+- Investigación en interpretabilidad mecanicista: las trazas con primitivas discretas y anclas de registro permiten auditar qué operaciones usa el modelo, algo útil para estudiar circuitos internos y dependencia causal.
+- Prototipado de pipelines de agentes con presupuesto de tokens ajustado: el enrutado automático entre modo simbólico y texto permite integrar el modelo en flujos donde la latencia y el número de tokens son críticos.
+- Sistemas de tutoría matemática en inglés o coreano: el modelo puede generar una traza paso a paso legible para el estudiante a partir de un enunciado aritmético.
+- Generación de código asistida en entornos con restricciones de VRAM (menos de 8 GB): el adaptador en 4 bits cabe en GPUs de consumo y sirve para autocompletar funciones simples evaluadas con tests.
+- Investigación comparativa sobre escalado de test-time compute: sirve como referencia para medir si el razonamiento simbólico compacto supera o no a las cadenas de pensamiento en texto en distintas distribuciones de problemas.
+- Experimentos de adaptación sin olvido: el adaptador y su auditoría de no-olvido son un caso de estudio para técnicas de adaptación ortogonal que preservan el rendimiento del modelo base en MMLU, ARC-Challenge y BBH.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (single-pass, RTX 5080, pico de VRAM 6,89 GB):
+Resultados declarados por el autor (single-pass, RTX 5080, VRAM pico 6.89 GB):
 
-| Benchmark | Precision | Tokens medios | Latencia (ms) | Speedup vs baseline | Cross-swap drop |
+| Benchmark | Accuracy | Tokens medios | Latencia (ms) | Aceleración vs baseline | Caída cross-swap |
 |---|---:|---:|---:|---|---:|
-| Task 1B Multi-Hop (N=120) | 100,0% | 41,5 | 432,7 | 3,30x vs EN-CoT (1,13x Text-CoT) | +97,5 pp |
-| GSM8K (N=100) | 75,0% | 53,9 | 659,7 | 4,68x vs EN-1024 (2,20x Text-CoT) | +72,0 pp |
-| MATH-500 (N=100, 0/500 leak) | 48,0% | 89,2 | 1.153,5 | 4,23x vs EN-1024 (1,50x Text-CoT) | +42,0 pp |
-| v1 P3 Mix (N=60) | 78,3% | 63,0 | 665,2 | 3,70x vs EN-1024 (1,77x Text-CoT) | +76,7 pp |
-| MBPP Code (N=100, 0 leak) | 45,0% | 118,4 | 1.333,6 | 1,60x vs MBPP EN-CoT (2.127,7 ms) | +4,0 pp |
+| Task 1B Multi-Hop (N=120) | 100.0% | 41.5 | 432.7 | 3.30x vs EN-CoT | +97.5 pp |
+| GSM8K (N=100) | 75.0% | 53.9 | 659.7 | 4.68x vs EN-1024 (2.20x vs Text-CoT) | +72.0 pp |
+| MATH-500 (N=100, 0/500 leak) | 48.0% | 89.2 | 1153.5 | 4.23x vs EN-1024 (1.50x vs Text-CoT) | +42.0 pp |
+| v1 P3 Mix (N=60) | 78.3% | 63.0 | 665.2 | 3.70x vs EN-1024 (1.77x vs Text-CoT) | +76.7 pp |
+| MBPP Code (N=100, 0 leak) | 45.0% | 118.4 | 1333.6 | 1.60x vs MBPP EN-CoT | +4.0 pp |
 
-Auditoria de cero olvido (modo sin restricciones):
+Auditoría de no-olvido (modo sin restricciones):
 
-| Benchmark | AI-Lang 2.0 | Base Qwen3.5-4B | Delta | Stray Z |
-|---|---:|---:|---:|---:|
-| MMLU (200) | 70,0% | 68,5% | +1,5 pp | 0,48% |
-| ARC-Challenge (200) | 94,5% | 91,0% | +3,5 pp | 0,00% |
-| BBH (150) | 64,7% | 48,0% | +16,7 pp | 0,04% |
-
-Notas adicionales: BBH es 1,89x mas rapido (535,4 ms frente a 1.013,7 ms); el plegado OPLoRA (k=16) se aplica limpiamente en 128 capas con max_rho_k = 2,20e-15; en la evolucion Gen 0 a Gen 1 se promueven 4 de 4 macro-ops cross-domain (validacion 42,5% a 45,0%, +2,5 pp, sin rollback).
+| Benchmark | Resultado | Diferencia vs base | Notas |
+|---|---:|---:|---|
+| MMLU (200) | 70.0% | +1.5 pp | 0.48% de etiquetas Z sueltas |
+| ARC-Challenge (200) | 94.5% | +3.5 pp | 0.00% de etiquetas Z sueltas |
+| BBH (150) | 64.7% | +16.7 pp | 1.89x más rápido (535.4 ms vs 1013.7 ms) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: pico de 6,89 GB reportado en la model card con cuantizacion 4-bit NF4; el quickstart indica GPU con 8 GB o mas.
-- GPU recomendadas: RTX 5080 (usada en los benchmarks), asi como cualquier GPU consumer con 8 GB o mas de VRAM.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores; no se documentan requisitos para GPUs de datacenter (A100, H100) pero serian sobradamente suficientes.
-- Opciones de despliegue: la model card documenta un wrapper propio (v2_hangul.infer.AILangReasoner) con carga en 4-bit; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: latencias por consulta entre 432,7 ms (multi-hop) y 1.333,6 ms (MBPP); no se reporta throughput agregado (tokens/s) en la informacion disponible.
+- VRAM estimada: el autor indica un mínimo de 8 GB de VRAM con el base en 4 bits; el pico medido en su evaluación es de 6.89 GB.
+- GPU recomendadas: RTX 5080 (usada en la evaluación); cualquier GPU consumer con 8 GB o más debería poder cargar el modelo en 4 bits.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 8 GB (serie RTX 30/40/50 de gama media-alta).
+- Opciones de despliegue: el autor proporciona un paquete Python propio (v2_hangul.infer.AILangReasoner) con carga vía PEFT y load_in_4bit. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: latencias medidas entre 432.7 ms (multi-hop) y 1333.6 ms (MBPP) por consulta en RTX 5080, según la tabla del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K | MATH-500 | MBPP | Licencia |
+| Modelo | Parámetros | Contexto | GSM8K | MATH-500 | MBPP | Licencia |
 |---|---|---:|---:|---:|---:|---|
-| AI-Lang 2.0 (Qwen3.5-4B) | 4B + adaptador LoRA | no disponible | 75,0% | 48,0% | 45,0% | Apache-2.0 |
-| Text-CoT LoRA (referencia en model card) | no disponible | no disponible | 80,0% | 52,0% | no disponible | no disponible |
-| EN-1024 (baseline en model card) | no disponible | 1.024 tokens | 93,0% | 69,0% | 60,0% | no disponible |
-| Base Qwen3.5-4B | 4B | no disponible | no disponible | no disponible | 60,0% (EN-CoT) | no disponible |
+| AI-Lang 2.0 (Qwen3.5-4B) | 4B + adaptador | No disponible | 75.0% | 48.0% | 45.0% | Apache-2.0 |
+| Base Qwen3.5-4B (EN-CoT) | 4B | No disponible | 93.0% (EN-1024) | 69.0% (EN-1024) | 60.0% | Apache-2.0 |
+| Text-CoT LoRA sobre el mismo base | 4B + LoRA | No disponible | 80.0% | 52.0% | No disponible | No disponible |
 
-La comparativa se limita a las referencias internas de la model card; no se dispone de datos de otros adaptadores publicos comparables en la informacion proporcionada.
+El adaptador prioriza velocidad y compresión de tokens sobre precisión bruta: es entre 1.5x y 4.68x más rápido que las cadenas de pensamiento en inglés, pero pierde entre 4 y 18 puntos porcentuales de accuracy según el benchmark.
 
 ## Limitaciones y advertencias
 
-- Brecha de precision en matematicas: en single-pass, AI-Lang 2.0 queda por detras de Text-CoT LoRA (80,0% / 52,0%) y de EN-1024 (93,0% / 69,0%) en GSM8K y MATH-500 pese a ser entre 1,50x y 4,68x mas rapido; la validez de ecuaciones SymPy en matematicas de competicion nivel 4-5 es solo del 21,1%.
-- Precision en codigo: en MBPP obtiene 45,0% frente al 60,0% del baseline EN-CoT (-15,0 pp), y el analisis causal muestra dependencia debil (ablation_drop = -5,0 pp, cross_swap_drop = +4,0 pp) porque los ejemplos de test filtran estructura superficial al decodificador.
-- Idiomas: solo se declaran ingles y coreano; no hay soporte documentado de castellano ni de otros idiomas.
-- Longitud de contexto: no disponible en la informacion proporcionada, lo que impide garantizar conversaciones o documentos largos.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica de tasas de alucinacion; al ser un adaptador de razonamiento sobre un modelo de 4B, el riesgo persiste y debe mitigarse con verificacion externa.
-- Sesgos: no se documentan evaluaciones de sesgo en la model card.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-4B, que no se detalla en la informacion disponible.
-- Madurez del proyecto: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y depende de un paquete propio (v2_hangul) no estandar; la integracion con stacks convencionales (vLLM, TGI) no esta documentada.
-- Fugas de formato: se reportan trazas residuales de etiquetas Z en MMLU (0,48%) y BBH (0,04%), que pueden requerir post-procesado.
+- Precisión inferior a las cadenas de pensamiento en inglés en modo single-pass: 75.0% vs 93.0% en GSM8K y 48.0% vs 69.0% en MATH-500.
+- Validez de ecuaciones SymPy en matemáticas de competición de nivel 4-5 limitada al 21.1%.
+- En MBPP la dependencia causal de las primitivas es débil (ablation_drop de -5.0 pp y cross_swap_drop de +4.0 pp), lo que sugiere que el modelo se apoya en la estructura superficial del enunciado.
+- Idiomas limitados a inglés y coreano; no se declara soporte de castellano.
+- Riesgo de alucinación no cuantificado en la información disponible; las trazas simbólicas no garantizan corrección.
+- Modelo de nicho y experimental, con 30 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- Requiere el paquete Python propio del autor (v2_hangul) para la inferencia; no se documenta compatibilidad con servidores de inferencia estándar.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene sus propias condiciones que deben verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sanz7/ai-lang-2.0-qwen3.5-4b
-- Repositorio del proyecto (codigo, pipeline de entrenamiento, scripts de auditoria causal y paper v2 de 19 paginas): https://github.com/SYLforge/ai-lang
+- Hugging Face: https://huggingface.co/sanz7/ai-lang-2.0-qwen3.5-4b
+- Repositorio GitHub: https://github.com/SYLforge/ai-lang
+- Release v2.2.0: https://github.com/SYLforge/ai-lang/releases/tag/v2.2.0
+- Adaptador complementario HSRM probe: https://huggingface.co/sanz7/ai-lang-2.2-hsrm-probe
+- Adaptador complementario Gemma 4 E4B: https://huggingface.co/sanz7/ai-lang-2.2-gemma4-e4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset MATH-lighteval: https://huggingface.co/datasets/DigitalLearningGmbH/MATH-lighteval
-- Dataset MBPP: https://huggingface.co/datasets/google-research-datasets/mbpp

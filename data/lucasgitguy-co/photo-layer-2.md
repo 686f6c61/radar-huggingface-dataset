@@ -2,105 +2,113 @@
 
 ## Resumen
 
-Photo-Layer-2 es un modelo de segmentación de imagen especializado en *matting* y separación de capas. Lo desarrolla Lucasgitguy-co y parte del checkpoint DA3-SMALL de depth-anything, sobre el que se añade una rama adicional que estima transparencia (alfa) para rótulos, line art y formas sobre fondos casi uniformes. El objetivo es descomponer una fotografía RGB en capas editables: PNGs de primer plano, un PNG de fondo y un documento OpenRaster listo para abrir en Krita o GIMP.
+Photo-Layer-2 es un modelo de segmentación de imágenes orientado al *matting* (extracción de canal alfa) y a la descomposición de fotografías en capas editables. Lo desarrolla el usuario independiente Lucasgitguy-co y parte del checkpoint de profundidad `depth-anything/DA3-SMALL` como modelo base, sobre el que se añade una rama específica para estimar transparencia en rótulos, line art y formas sobre fondos casi uniformes. Su función es separar una imagen RGB en PNGs de primer plano, un PNG de fondo y un documento OpenRaster listo para editar en Krita o GIMP.
 
-El modelo no es un LLM ni un transformer generativo de texto: es un pipeline de visión por computador para segmentación y matting. Su relevancia reside en que mejora de forma medible la calidad del alfa frente al checkpoint COCO original, reduciendo el error de alfa de 0,03377 a 0,00928 (MAE) en un conjunto de 64 gráficos de 224 píxeles. El repositorio ocupa 0,1 GB y se distribuye con licencia Apache 2.0.
+El modelo se distribuye con pesos en `safetensors` y variantes `onnx`, con licencia Apache-2.0 y un tamaño de repositorio de 0,1 GB, lo que lo sitúa en la categoría de modelos ligeros ejecutables en CPU. La model card reporta que la rama adicional se entrena sobre composiciones RGB de 8 bits con objetivos de alfa recto conocidos, y que el checkpoint local seleccionado (paso 360 de 400) reduce el MAE de alfa de 0,03377 a 0,00928 frente al checkpoint COCO original en 64 gráficos de 224 píxeles.
 
-La ficha se centra en lo que la model card documenta explícitamente. No hay información publicada sobre idiomas, parámetros totales ni benchmarks estándar de texto, por lo que esos campos se marcan como no disponibles.
+Su relevancia actual es práctica: cubre un caso de uso de edición fotográfica (extracción de sujetos y gráficos con alfa limpio) que normalmente requiere pipelines complejos, y lo hace con un modelo pequeño que cabe en un repositorio de 0,1 GB y se puede ejecutar sin GPU dedicada. No es un modelo de lenguaje ni un modelo fundacional generalista: es una herramienta de visión especializada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de segmentación y matting basada en depth-anything/DA3-SMALL (encoder) más una rama de refinamiento en espacio de imagen para estimar alfa |
+| Arquitectura | Red de segmentación/matting derivada de `depth-anything/DA3-SMALL` con rama adicional de estimación de alfa (generador RGBA antialiased inspirado en Layars-1 y red de refinamiento en espacio de imagen) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de 224 píxeles en la ruta foto y resolución nativa en la ruta gráfico) |
-| Tipos de cuantizacion | no disponible (se distribuyen variantes GGUF y MLX, sin detalle de niveles) |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo principal); GGUF y MLX en repos separados |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 224 píxeles para la ruta fotográfica) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos `safetensors` y `onnx`; no se detallan cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; procesa imágenes) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `safetensors` y `onnx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el checkpoint foto entrenado con COCO del proyecto original para detección de sujetos y completado de fondo. Sobre esa base se añade una rama pequeña que estima transparencia para rótulos, line art y formas sobre fondos casi uniformes. Esta rama emplea el generador RGBA con antialiasing de Layars-1 y aprende a partir de composites RGB de 8 bits aplanados con objetivos de alfa recto conocidos. La proyección del decodificador Ming de Layars-1 depende de las características latentes de Ming; Photo-Layer-2 usa el generador y la formulación de pérdida, pero con su propia red de refinamiento en espacio de imagen.
+El modelo parte del checkpoint fotográfico COCO del proyecto original, que aporta detección de sujetos y compleción de fondo, y añade una rama de matting que reutiliza el generador RGBA antialiased de Layars-1 junto con su formulación de pérdida. La proyección del decodificador Ming de Layars-1 depende de las características latentes de Ming, por lo que Photo-Layer-2 emplea el generador y la pérdida, pero con su propia red de refinamiento en espacio de imagen. La ruta fotográfica opera a 224 píxeles y puede separar varios sujetos; la ruta de gráficos calcula el matte por teselas a resolución de origen.
 
-La pérdida combina error de alfa, error de alfa ponderado por bordes y error de color visible sobre negro y blanco. La ejecución local en CPU usó 400 pasos de optimizador, seis gráficos nuevos por paso y 20 gráficos de validación separados para seleccionar checkpoint; se eligió el paso 360. Existe además un flujo de entrenamiento en Modal con una GPU L4 durante un máximo de una hora, 800 pasos a 168 píxeles, con checkpoints cada 40 pasos en el volumen `photo-layer-2-training`. El run local usó PyTorch 2.15.0 y Pillow 13.0.0.
+El entrenamiento local documentado usó 400 pasos de optimizador, seis gráficos nuevos por paso y 20 gráficos de validación separados para seleccionar checkpoint, quedándose con el paso 360. La pérdida combina error de alfa, error de alfa ponderado por bordes y error de color visible sobre negro y blanco. Existe además un entrenamiento en Modal con una GPU L4 durante hasta una hora, 800 pasos a 168 píxeles, con estado comprometido cada 40 pasos y verificación del SHA-256 del checkpoint devuelto.
 
 ## Capacidades
 
-- Separación de una imagen RGB en capas de primer plano editables, fondo y documento OpenRaster.
-- *Matting* con alfa de alta calidad para rótulos, line art y formas sobre fondos uniformes.
-- Detección y extracción de múltiples sujetos en la ruta foto (modelo COCO de 224 píxeles).
-- Estimación del fondo a partir del borde de la imagen cuando el perímetro es suficientemente uniforme, extrayendo una capa de artwork combinada.
-- Cálculo del matte gráfico por teselas a resolución nativa de la imagen.
-- Exportación a formatos compatibles con Krita y GIMP mediante OpenRaster.
-- Soporte de tool calling / function calling: no aplica.
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingües: no aplica.
-- Capacidades especiales: variantes GGUF y MLX para despliegue en otros entornos.
+- Separación de una imagen RGB en capas de primer plano editables (PNG), un fondo (PNG) y un documento OpenRaster.
+- Extracción de múltiples sujetos en la ruta fotográfica mediante el modelo COCO de 224 píxeles.
+- Estimación de transparencia (alfa) para rótulos, line art y formas sobre fondos casi uniformes.
+- Cálculo del matte gráfico por teselas a la resolución de origen de la imagen.
+- Compleción del hueco dejado por el sujeto extraído, con dos modos: relleno desde la estimación de fondo a 224 píxeles (`--fill model`) o repintado con LaMa (`--fill lama`).
+- Exportación a formato OpenRaster compatible con Krita y GIMP.
+- No incluye tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es una herramienta de visión especializada.
 
 ## Casos de uso
 
-- Edición gráfica profesional: separar un cartel o logotipo de su fondo uniforme para obtener un PNG con alfa limpio que se pueda recolocar en una maqueta sin halos. La rama de matting está entrenada específicamente para rótulos y line art, lo que reduce el error de borde frente al checkpoint COCO.
-- Preparación de assets para diseño web: extraer formas y lettering de capturas para generar capas independientes y exportarlas como PNG con transparencia, integrándolas después en un pipeline de build de frontend.
-- Limpieza de fotografía de producto: aislar el sujeto principal de una foto con fondo relativamente uniforme y generar un fondo completado, útil para catálogos de e-commerce.
-- Flujos de trabajo en Krita o GIMP: abrir directamente el `layers.ora` generado para seguir editando capas por separado (primer plano, fondo, artwork) sin volver a segmentar.
-- Automatización por lotes en CPU: el modelo cabe en 0,1 GB y la ejecución local se hizo en CPU, por lo que se puede usar para procesar carpetas de imágenes en servidores sin GPU.
-- Investigación en matting: servir de base reproducible para comparar formulaciones de pérdida de alfa y estrategias de refinamiento en espacio de imagen, con scripts de entrenamiento y evaluación incluidos.
-- Despliegue en Apple Silicon: la variante MLX permite ejecutar la separación de capas en equipos Mac sin depender de CUDA.
+- Edición fotográfica profesional: separar un sujeto del fondo para recolocarlo o retocarlo en Krita o GIMP, aprovechando la exportación directa a OpenRaster y el alfa estimado en los bordes.
+- Diseño gráfico con rótulos y line art: extraer texto o formas dibujadas sobre fondos uniformes con un alfa limpio, gracias a la rama específica entrenada sobre composiciones con alfa recto conocido.
+- Creación de assets para web o apps: generar PNGs de primer plano con transparencia a partir de imágenes de producto sobre fondo plano, usando la ruta de fondo uniforme que estima el color del perímetro.
+- Restauración de composiciones: al extraer un sujeto, rellenar el hueco con LaMa para obtener un fondo coherente y evitar el efecto borroso del relleno a 224 píxeles.
+- Automatización por lotes en CPU: el modelo es ligero (repositorio de 0,1 GB) y la model card reporta 0,03 s por foto con el relleno del modelo y 1,4 s con LaMa en CPU de un M4 MacBook Air, lo que permite procesar lotes sin GPU.
+- Preparación de datasets de segmentación: usar las capas exportadas y las métricas de `fill_eval.py` como referencia para generar pares imagen/máscara en experimentos de matting.
+- Prototipado de herramientas de edición: integrar el CLI `separate.py` en un pipeline propio que consuma los PNGs y el `.ora` generados.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card. Menor es mejor.
+Relleno del hueco (12 fotos de COCO val2017, fotos de unos 640 px de ancho; menor MAE y mayor PSNR es mejor):
 
-| Métrica | Checkpoint COCO original | Photo-Layer-2 |
-|---|---:|---:|
-| Alpha MAE (64 gráficos de 224 px) | 0,03377 | 0,00928 |
-| Boundary-weighted alpha MAE | 0,27684 | 0,06284 |
-| Composite MAE en blanco y negro | 0,01709 | 0,00464 |
-| Exported alpha MAE (32 gráficos) | 0,03211 | 0,00672 |
-| Foreground exports correctos (32 gráficos) | 29 | 32 |
-| Mean mask IoU (4 fotos darktable) | 0,53380 | 0,53380 |
+| Hueco | Relleno | MAE | PSNR (dB) | Tiempo por foto |
+| --- | --- | ---: | ---: | ---: |
+| Detectado por el modelo (IoU 0,54) | model | 0,230 | 11,1 | 0,03 s |
+| Detectado por el modelo (IoU 0,54) | LaMa | 0,201 | 12,2 | 1,4 s |
+| Contorno real | model | 0,228 | 11,2 | no disponible |
+| Contorno real | LaMa | 0,155 | 13,9 | no disponible |
 
-En la comprobación mediante el exportador con 32 gráficos nuevos y cuatro fotos darktable, los exports de primer plano pasaron de 29 a 32 y el MAE de alfa exportado bajó de 0,03211 a 0,00672. En las cuatro fotos con contornos aproximados ambos modelos obtuvieron el mismo IoU medio de máscara (0,53380). El benchmark de gráficos usa fondos uniformes y la misma familia de generador que el entrenamiento, lo que conviene tener en cuenta al extrapolar.
+Calidad de alfa (64 gráficos adicionales de 224 píxeles; menor es mejor):
+
+| Error | Checkpoint COCO original | Photo-Layer-2 |
+| --- | ---: | ---: |
+| MAE de alfa | 0,03377 | 0,00928 |
+| MAE de alfa ponderado por bordes | 0,27684 | 0,06284 |
+| MAE de compuesto sobre negro y blanco | 0,01709 | 0,00464 |
+
+Comprobación a través del exportador (32 gráficos nuevos y cuatro fotos de darktable; menor es mejor):
+
+| Métrica | Original | Photo-Layer-2 |
+| --- | ---: | ---: |
+| Exportaciones de primer plano (gráficos) | 29 | 32 |
+| MAE de alfa exportado | 0,03211 | 0,00672 |
+| IoU medio de máscara (4 fotos) | 0,53380 | 0,53380 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo pesa 0,1 GB, por lo que el modelo es muy ligero y probablemente quepa en GPUs de gama baja, pero no se publica una cifra de VRAM.
-- GPU recomendadas: el entrenamiento documentado usa una NVIDIA L4 en Modal; para inferencia no se especifican modelos concretos.
-- Cabe en GPU de consumo: no se confirma, pero el tamaño del repo (0,1 GB) sugiere que sí en la mayoría de GPUs de consumo; no hay dato oficial.
-- Ejecución en CPU: documentada. El run local de entrenamiento y la comprobación de exports se hicieron en CPU con PyTorch 2.15.0 y Pillow 13.0.0.
-- Opciones de despliegue: script `separate.py` del repositorio, variante GGUF y variante MLX; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB y la model card documenta ejecución en CPU, por lo que la huella es muy reducida.
+- GPU recomendadas: no se especifican; el entrenamiento documentado usa una GPU L4 en Modal durante hasta una hora, pero la inferencia se ha validado en CPU.
+- Cabe en GPU de consumo: sí, con margen amplio, dado el tamaño del modelo; no se detallan modelos concretos de GPU de consumo.
+- Opciones de despliegue: CLI `separate.py` con pesos `safetensors` u `onnx`; el relleno opcional con LaMa descarga `lama_fp32.onnx` (208 MB) desde `Carve/LaMa-ONNX` en una revisión fijada. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: 0,03 s por foto con relleno del modelo y 1,4 s por foto con LaMa, medidos en CPU de un M4 MacBook Air sobre fotos de unos 640 px.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Licencia | Formatos | Datos de rendimiento |
-|---|---|---|---|---|---|
-| Photo-Layer-2 | Segmentación y matting | DA3-SMALL | Apache 2.0 | safetensors, GGUF, MLX | Alpha MAE 0,00928 en 64 gráficos |
-| Checkpoint COCO original (proyecto base) | Segmentación foto | COCO | no disponible en la información | no disponible | Alpha MAE 0,03377 en 64 gráficos |
-| Layars-1 | Generador RGBA con antialiasing | — | no disponible en la información | no disponible | No comparable directamente; se reutiliza su generador y pérdida |
+| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| Photo-Layer-2 | Matting y descomposición en capas | no disponible | 224 px (ruta foto), resolución de origen (matte gráfico) | Apache-2.0 | Hugging Face y GitHub |
+| `depth-anything/DA3-SMALL` (modelo base) | Estimación de profundidad | no disponible | no disponible | no disponible | Hugging Face |
+| Layars-1 (referencia de generador y pérdida) | Generación RGBA / matting | no disponible | no disponible | no disponible | no disponible |
+| LaMa (`Carve/LaMa-ONNX`) | Inpainting | no disponible | 512 × 512 | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos de matting (por ejemplo, familia SAM o similares) en la información proporcionada, por lo que la comparativa se limita a los elementos documentados por el autor.
+No se dispone de datos de benchmarks comparativos directos entre Photo-Layer-2 y estos modelos en la información proporcionada; la comparación se limita a función, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Un gráfico incrustado en una foto con mucho contenido puede agruparse con otros sujetos en lugar de aislarse.
-- Colores de primer plano y fondo similares pueden producir estimaciones de alfa ambiguas.
-- El benchmark de gráficos usa fondos uniformes y la misma familia de generador que el entrenamiento, lo que puede inflar la mejora observada respecto a escenas reales.
-- En las cuatro fotos darktable con contornos aproximados el IoU medio no mejora respecto al checkpoint original (0,53380 en ambos), lo que indica que la ganancia se concentra en gráficos y no necesariamente en fotografía general.
-- No hay información sobre sesgos demográficos o de otro tipo; al ser un modelo de visión, los sesgos dependerían de los datos COCO y de los gráficos sintéticos de entrenamiento.
-- Riesgo de alucinación: no aplica en el sentido de texto, pero sí existe riesgo de completar fondos de forma incorrecta cuando el perímetro no es uniforme.
-- Licencia Apache 2.0: permite uso comercial, pero se debe conservar la atribución del encoder original recogida en NOTICE y LICENSE-DA3.
-- El modelo se creó y actualizó en diciembre de 2026 según los metadatos, con 0 descargas y 0 likes; no hay evidencia de uso en producción ni validación externa.
-- No se documentan idiomas ni contexto textual porque el modelo no procesa lenguaje.
+- Un gráfico incrustado en una foto con fondo cargado puede agruparse con otros sujetos y no separarse correctamente.
+- Colores de primer plano y fondo parecidos pueden producir estimaciones de alfa ambiguas.
+- El relleno del modelo a 224 píxeles deja el hueco borroso a tamaño completo; LaMa trabaja siempre a 512 px, por lo que un sujeto grande en una foto grande (1500 px o más) vuelve más suave que el resto de la imagen.
+- La evaluación de gráficos usa fondos uniformes y la misma familia de generador que el entrenamiento, lo que puede sobreestimar el rendimiento en imágenes reales.
+- En la comprobación con matte detectado, LaMa solo fue mejor en 9 de 12 fotos; con el contorno real fue mejor en las 12.
+- La IoU media de máscara en las cuatro fotos de darktable es 0,53380, idéntica en ambos checkpoints, lo que indica un margen de mejora claro en la detección de sujetos en fotos reales.
+- No se documentan sesgos demográficos ni de otro tipo; al ser un modelo de visión, el riesgo principal es de segmentación incorrecta, no de alucinación textual.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las licencias de las dependencias (LaMa es Apache-2.0; el modelo base y Layars-1 no detallan licencia en la información disponible).
+- El modelo no procesa texto ni lenguaje; no debe evaluarse con métricas de LLM.
 
 ## Enlaces
 
-- Hugging Face (repo principal): https://huggingface.co/Lucasgitguy-co/Photo-Layer-2
-- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Photo-Layer-2-GGUF
-- Variante MLX: https://huggingface.co/Lucasgitguy-co/Photo-Layer-2-MLX
-- Repositorio de código, entrenamiento y evaluación: https://github.com/Gitguy268/photo-layer-2
-- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Photo-Layer-2
+- Repositorio GitHub: https://github.com/Gitguy268/photo-layer-2
+- LaMa ONNX (dependencia opcional): https://huggingface.co/Carve/LaMa-ONNX
+- Repositorio LaMa: https://github.com/advimman/lama
 - Modelo base: https://huggingface.co/depth-anything/DA3-SMALL

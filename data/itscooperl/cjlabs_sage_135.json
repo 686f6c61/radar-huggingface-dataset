@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": 4884480,
   "parameters_human": "4.9M",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "itscooperl/Sonder-Flex-135",
+  "renamed_at": "2026-12-09T08:15:45.619Z",
   "benchmarks": [],
   "sources": []
 }

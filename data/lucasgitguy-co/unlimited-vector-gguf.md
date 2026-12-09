@@ -2,84 +2,82 @@
 
 ## Resumen
 
-Unlimited-Vector es un modelo de autor independiente (Lucasgitguy-co) orientado a la vectorizacion de imagenes a SVG, es decir, a la conversion de mapas de bits en graficos vectoriales editables. Esta ficha cubre la variante GGUF, publicada como contenedor de los tensores entrenados del modelo base Unlimited-Vector. El pipeline declarado es image-to-text y las etiquetas del repositorio apuntan a SVG y vectorization, lo que sitúa al modelo en la categoria de modelos de conversion imagen-a-vector y no en la de un LLM generativo de proposito general.
+Unlimited-Vector es un modelo de conversión de imagen a texto orientado a la vectorización de gráficos: recibe una imagen rasterizada (por ejemplo, un gráfico o un diagrama) y produce una representación vectorial en formato SVG. Lo desarrolla el autor independiente Lucasgitguy-co y se distribuye bajo licencia MIT. El repositorio que nos ocupa, Unlimited-Vector-GGUF, es una réplica en contenedores GGUF de los tensores del checkpoint original, con verificación criptográfica tensor a tensor.
 
-La arquitectura es personalizada (custom_code), no un transformer estandar, y el autor advierte explicitamente de que llama.cpp, Ollama y mlx-lm no pueden ejecutar estos pesos directamente: hay que cargarlos con el script `tensor_export.py` incluido y el codigo del proyecto. El repositorio ocupa 6,7 GB y el dato de parametros reportado en safetensors es de 60.587, un valor que no encaja con el tamano del repositorio y que probablemente refleja un conteo parcial o una peculiaridad del formato de pesos, por lo que debe tratarse con cautela.
+La arquitectura es personalizada, no un transformer estándar de lenguaje, y el pipeline declarado es image-to-text. El recuento de parámetros reportado en safetensors es de 60.587, un valor muy reducido que sugiere una red compacta especializada en la tarea de vectorización más que un modelo generativo de propósito general. El repositorio pesa 6,7 GB y contiene 2.735 tensores distribuidos en 8 ficheros.
 
-Su relevancia es limitada pero concreta: para quien necesite vectorizar graficos, diagramas o charts a SVG con un modelo entrenado especificamente para ello, esta variante GGUF ofrece los tensores originales con verificacion SHA-256 por tensor y una licencia MIT permisiva. No hay datos publicados de benchmarks ni de composicion del dataset de entrenamiento.
+La relevancia de esta ficha es doble: por un lado, documenta una herramienta de nicho para pipelines de vectorización automática; por otro, advierte de una limitación práctica importante, ya que al tratarse de una arquitectura custom los contenedores GGUF no son ejecutables directamente con llama.cpp, Ollama ni mlx-lm, sino que requieren el código del proyecto y su script de exportación de tensores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Personalizada (custom_code), no transformer estandar |
-| Parametros totales | 60.587 (dato reportado en safetensors; no coherente con el tamano del repo, tratar con cautela) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF declarado como contenedor sin perdida (lossless) de los tensores originales; no se documentan niveles de cuantizacion adicionales |
-| Idiomas soportados | no disponible |
+| Arquitectura | Personalizada (custom code), no compatible con runtimes de LLM estándar |
+| Parametros totales | 60.587 (según safetensors) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el autor describe los GGUF como contenedores sin pérdida de los tensores originales) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (contenedor de tensores originales con nombres, formas y dtypes preservados; SHA-256 por tensor en `parameters.json`) |
+| Formato de pesos | GGUF (también existen variantes original, MLX y ONNX) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que la arquitectura es personalizada y que los pesos GGUF son contenedores sin perdida de los tensores entrenados, con los nombres, formas y dtypes originales conservados y verificados mediante SHA-256 tras la escritura. No se especifica si se trata de una red convolucional, un transformer adaptado o un modelo hibrido; el pipeline image-to-text y las etiquetas SVG sugieren una red de conversion imagen-a-vector, probablemente con un cabezal de decodificacion de comandos SVG (el ejemplo de carga usa el nombre `chart-head`).
+La model card no describe la arquitectura interna más allá de calificarla como personalizada. El pipeline declarado es image-to-text y las etiquetas del repositorio apuntan a vectorización SVG, lo que sitúa al modelo en la familia de sistemas de conversión de imagen rasterizada a gráfico vectorial. El repositorio GGUF contiene 2.735 tensores en 8 ficheros, con nombres, formas y dtypes originales preservados, y cada tensor incluye su hash SHA-256 en `parameters.json`, verificado tras la escritura.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El autor remite a `training/` en el repositorio de GitHub para los detalles de entrenamiento y ajuste fino, y a `calibration/README.md` para la calibracion aplicable a este repositorio, con la herramienta lvw-calibrate como utilidad asociada.
+El autor indica que los scripts de entrenamiento, el código y la evaluación están en el repositorio de GitHub del proyecto, y que el directorio `training/` del repositorio explica cómo se entrenó el modelo y cómo ajustarlo finamente. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla ninguna innovación técnica concreta más allá del propio enfoque de vectorización y del empaquetado verificable de los pesos.
 
 ## Capacidades
 
-- Conversion de imagenes a SVG (vectorizacion) como tarea principal, segun el pipeline image-to-text y las etiquetas del repositorio.
-- Generacion de graficos vectoriales editables a partir de entradas raster, con un cabezal especifico (`chart-head`) mencionado en el ejemplo de carga.
-- Carga de pesos en dos ecosistemas: arrays MLX mediante `load_weights` y state dict de PyTorch mediante `torch_state`, lo que facilita integrarlo en pipelines de inferencia propios.
-- Verificacion de integridad de pesos: cada tensor tiene su SHA-256 registrado en `parameters.json`.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision general, audio ni modo thinking.
-- Capacidades multilingues: no disponible (la tarea es grafica, no linguistica).
+- Conversión de imagen a texto en formato SVG: el modelo transforma una entrada visual en una representación vectorial.
+- Vectorización de gráficos y diagramas, según las etiquetas del repositorio (svg, vectorization).
+- Empaquetado de pesos verificable: cada tensor incluye hash SHA-256 comprobado tras la escritura.
+- Exportación a múltiples runtimes: los tensores pueden cargarse como arrays de MLX o como state dict de PyTorch mediante `tensor_export.py`.
+- Disponibilidad en cuatro formatos: original, GGUF, MLX y ONNX (este último para navegador con WebGPU).
+- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, multilingüismo ni modos de pensamiento.
 
 ## Casos de uso
 
-- Vectorizacion de graficos y diagramas tecnicos: el modelo recibe una imagen raster de un chart y produce SVG editable, lo que permite reescalar sin perdida y modificar colores o etiquetas en un editor vectorial. Es adecuado porque el cabezal `chart-head` esta disenado para esta tarea concreta.
-- Digitalizacion de planos y esquemas: convertir bocetos o capturas de planos en SVG permite a estudios de arquitectura e ingenieria reutilizar trazados en CAD o en documentacion web, manteniendo la fidelidad geometrica que un raster no ofrece.
-- Preparacion de assets para web y aplicaciones: generar SVG ligeros a partir de logos o iconos raster reduce el peso de las paginas y mejora la accesibilidad y la adaptabilidad a distintas resoluciones.
-- Limpieza de documentacion heredada: convertir figuras escaneadas de manuales o papers a SVG editable facilita su actualizacion y su inclusion en sistemas de documentacion versionada.
-- Integracion en pipelines de publicacion: cargando los pesos con `torch_state` o `load_weights` en un script propio, se puede encadenar la vectorizacion con validacion de SVG y publicacion automatica en un CMS o repositorio de assets.
-- Investigacion en vectorizacion: al ser pesos sin perdida con verificacion SHA-256 y licencia MIT, sirve como base reproducible para experimentos de comparacion de tecnicas de vectorizacion o para ajuste fino con los scripts de `training/`.
+- Vectorización automática de logotipos e iconos: a partir de un PNG o JPEG rasterizado, el modelo genera un SVG editable que puede integrarse en flujos de diseño y mantener calidad a cualquier escala.
+- Digitalización de diagramas técnicos: conversión de capturas de planos, esquemas o diagramas de flujo a SVG para su posterior edición en herramientas vectoriales.
+- Preparación de activos web: generación de gráficos vectoriales ligeros para sustituir imágenes rasterizadas en sitios web, reduciendo peso y mejorando la escalabilidad.
+- Reconstrucción de gráficos en documentos escaneados: extracción de figuras de PDF o escaneos y conversión a vectores para su reutilización en publicaciones.
+- Integración en pipelines de diseño asistido: el formato ONNX con WebGPU permite ejecutar la vectorización en el navegador, sin enviar imágenes a un servidor.
+- Prototipado e investigación: al ser un modelo pequeño (60.587 parámetros) y con licencia MIT, resulta adecuado para experimentar con técnicas de vectorización y ajuste fino sobre dominios propios.
+- Despliegue en entornos con recursos limitados: el tamaño reducido del modelo y la disponibilidad de variantes MLX y ONNX facilitan su ejecución en hardware modesto o en el cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta una comprobación de integridad: los 2.735 tensores del repositorio GGUF son idénticos, valor a valor, al checkpoint original en el commit `1867ee8`, por lo que los resultados publicados en la model card del modelo base son aplicables a esta copia sin cambios. No se proporcionan métricas de calidad de vectorización, MMLU, HumanEval ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. El repositorio ocupa 6,7 GB, por lo que se necesita al menos ese espacio en disco y, presumiblemente, una cantidad de VRAM del mismo orden para cargar los tensores completos en memoria; no se documenta el desglose por componente.
-- GPU recomendadas: no disponible. Al no ser un transformer estandar y no documentarse requisitos, no se puede recomendar una GPU concreta.
-- Cabe en GPU de consumo: no confirmado. Con 6,7 GB de pesos, una GPU con 8 GB o mas podria ser suficiente en teoria, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: llama.cpp, Ollama y mlx-lm no son compatibles segun el autor. El despliegue requiere el codigo del proyecto y `tensor_export.py`; la variante MLX existe en un repositorio separado.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 60.587 parámetros y un repositorio de 6,7 GB, el espacio en disco es el factor dominante más que la VRAM.
+- GPU recomendadas: no disponibles; el tamaño del modelo sugiere que cualquier GPU moderna es suficiente, pero no se documentan requisitos oficiales.
+- Compatibilidad con GPU de consumo: probable por el reducido número de parámetros, aunque no confirmado en la información disponible.
+- Opciones de despliegue: llama.cpp, Ollama y mlx-lm no pueden ejecutar estos GGUF directamente debido a la arquitectura personalizada. Es necesario usar `tensor_export.py` junto con el código del proyecto. Existe una variante ONNX para navegador con WebGPU y una variante MLX.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Unlimited-Vector (GGUF) | 60.587 reportados (no fiable) | no disponible | Imagen a SVG | MIT | Hugging Face, repo de 6,7 GB |
-| Alternativas de vectorizacion | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (vectorización imagen a SVG) ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Arquitectura personalizada: no se puede ejecutar con llama.cpp, Ollama ni mlx-lm; requiere el codigo del proyecto y el script `tensor_export.py`, lo que anade friccion de integracion.
-- El dato de parametros totales (60.587) no es coherente con un repositorio de 6,7 GB; conviene verificar el conteo real antes de planificar recursos.
-- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto ni cobertura idiomatica; al ser un modelo de imagen a vector, el riesgo principal es la fidelidad geometrica del SVG generado, que no esta evaluada publicamente.
-- No se han publicado benchmarks, por lo que el rendimiento real frente a alternativas es desconocido.
-- La licencia MIT permite uso comercial, pero el autor no documenta restricciones adicionales ni condiciones de atribucion mas alla de las de la propia licencia.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria ni casos de uso reportados.
-- La fecha de creacion del repositorio es 2026-12-06, posterior a la mayoria de los datos de referencia; conviene comprobar si el proyecto sigue activo.
+- Los ficheros GGUF no son ejecutables con llama.cpp, Ollama ni mlx-lm: la arquitectura es personalizada y requiere el código del proyecto y el script `tensor_export.py`.
+- El recuento de parámetros (60.587) es extraordinariamente bajo para un modelo de imagen a texto, lo que limita la complejidad de las tareas que puede abordar.
+- No se documentan los idiomas soportados ni el comportamiento multilingüe.
+- No se detallan sesgos conocidos, riesgo de alucinación ni limitaciones de contexto; al generar SVG, existe riesgo de producir geometrías inválidas o mal formadas que requieran validación posterior.
+- La licencia MIT permite uso comercial, pero conviene revisar las dependencias del código del proyecto y de los scripts de exportación.
+- El modelo base pertenece a un autor independiente con pocas descargas (608) y likes (2), por lo que la comunidad y el soporte son limitados.
+- El repositorio se actualizó por última vez el 8 de diciembre de 2026; verificar la vigencia del código asociado antes de usarlo en producción.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-GGUF
+- Repositorio GGUF: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-GGUF
 - Modelo base: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector
 - Variante MLX: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-MLX
-- Repositorio de codigo, entrenamiento y evaluacion: https://github.com/Gitguy268/unlimited-vector
-- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Variante ONNX: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-ONNX
+- Código, entrenamiento y evaluación: https://github.com/Gitguy268/unlimited-vector
+- Scripts de verificación: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate

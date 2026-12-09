@@ -2,84 +2,106 @@
 
 ## Resumen
 
-`emotion-roberta-large` es un modelo publicado en Hugging Face por el usuario Ahmed-Tarek0 bajo licencia MIT. Por su identificador, se trata presumiblemente de un fine-tuning de la arquitectura RoBERTa en su variante *large* orientado a la clasificación de emociones, una tarea habitual de procesamiento de lenguaje natural dentro del análisis de sentimiento a nivel de documento o de fragmento. La model card publicada no contiene descripción, datos de entrenamiento, métricas ni ejemplos de uso: únicamente declara la licencia MIT.
+emotion-roberta-large es un modelo de clasificación de texto desarrollado por Ahmed-Tarek0 que fine-tunea roberta-large para la detección de seis emociones básicas según el modelo de Paul Ekman: alegría, tristeza, ira, miedo, sorpresa y asco. El modelo parte de los pesos preentrenados de roberta-large (355 millones de parámetros) y se ajusta como clasificador de etiqueta única de seis clases, transformando las 27 emociones finas de GoEmotions en las seis categorías de Ekman.
 
-El repositorio presenta cero descargas y cero interacciones en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-11-20), lo que sugiere una publicación reciente y sin validación por parte de la comunidad. No hay información sobre el conjunto de datos de entrenamiento, el número de etiquetas, el idioma de trabajo ni el rendimiento alcanzado.
+El problema que resuelve es concreto: ofrecer una clasificación emocional ligera y desplegable en entornos con recursos limitados, sin necesidad de un LLM generativo. Frente a alternativas basadas en modelos de lenguaje de gran tamaño, este modelo ofrece inferencia rápida y determinista sobre textos cortos en inglés, con una ventana de entrada de 64 tokens. Es relevante para proyectos de análisis de sentimiento matizado, investigación en psicología computacional y prototipos de moderación o atención al cliente.
 
-Dado que no se dispone de pipeline declarado ni de metadatos de idioma, cualquier evaluaci��n práctica del modelo requiere descargar los pesos y ejecutar una validación propia antes de considerarlo para un uso en producción. La ficha que sigue documenta lo que puede inferirse del identificador y de los metadatos públicos, marcando explícitamente como "no disponible" todo aquello que el autor no ha especificado.
+La arquitectura es un transformer encoder RoBERTa en configuración large, con 24 capas y 355.365.894 parámetros totales. El autor lo presenta explícitamente como un proyecto de estudiante/investigación, no como una herramienta de producción para decisiones clínicas o de alto riesgo. El repositorio ocupa 1,4 GB y los pesos están en formato safetensors.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (encoder transformer), variante *large* segun el identificador; no confirmado en la model card |
-| Parametros totales | no disponible (RoBERTa-large canonico: ~355 M; no confirmado por el autor) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (RoBERTa canonico: 512 tokens; no confirmado por el autor) |
-| Tipos de cuantizacion | no disponible (al ser un encoder, admite cuantizacion int8 y ONNX en la practica, pero el autor no lo documenta) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder (RoBERTa-large) para clasificación de secuencias |
+| Parámetros totales | 355.365.894 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64 tokens (truncado en entrenamiento e inferencia) |
+| Tipos de cuantización | No disponible (pesos safetensors en fp32; cuantización no documentada) |
+| Idiomas soportados | Inglés (declarado en la model card; el campo `languages` de HF está vacío) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se especifica en la model card si se publican safetensors, bin o ambos) |
+| Formato de pesos | safetensors (también compatible con PyTorch vía transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura concreta, los datos de entrenamiento ni el procedimiento de ajuste. El identificador del repositorio apunta a la familia RoBERTa, un encoder transformer basado en BERT con entrenamiento previo sobre corpus de gran escala y sin el objetivo de prediccion de siguiente frase; la variante *large* emplea 24 capas, 16 cabezas de atencion y una dimension oculta de 1024 en su configuracion canonica, aunque el autor no confirma que se haya partido de esa configuracion ni si se ha modificado la cabeza de clasificacion.
+El modelo es un fine-tuning de roberta-large como clasificador de secuencias con cabeza de seis salidas (una por emoción de Ekman). RoBERTa es un transformer encoder basado en BERT con entrenamiento mejorado (más datos, batches mayores, sin NSP, tokenización byte-level BPE). La entrada se trunca a 64 tokens, lo que condiciona el diseño hacia textos cortos: comentarios de Reddit y narrativas emocionales autoinformadas.
 
-Tampoco se documenta el corpus de emociones utilizado, el numero de clases, si hubo congelacion de capas, ni si se aplicaron tecnicas de aumentacion o balanceo de clases. No consta informacion sobre RLHF, DPO ni ninguna innovacion tecnica adicional.
+El entrenamiento combina dos fuentes. Por un lado, GoEmotions, cuyas 27 etiquetas finas se mapean a las seis de Ekman; los ejemplos sin emoción objetivo se descartan y los que abarcan más de una emoción se resuelven hacia la más rara solo en el split de entrenamiento, mientras que validación y test mantienen el descarte para preservar una verdad de referencia inequívoca. Por otro, ISEAR, del que se añaden ejemplos reales de asco y miedo al split de entrenamiento, al ser las clases más escasas en GoEmotions. La configuración incluye batch size 8 con acumulación de gradiente 4 (batch efectivo 32), learning rate 1e-5 con warmup lineal, early stopping sobre macro F1 de validación y una pérdida ponderada por clase amortiguada con alpha=0,5 (raíz del conteo en lugar de inverso de frecuencia), ya que la ponderación inversa completa sobrecorregía la clase asco con recall muy alto y precisión muy baja. El autor compara el modelo con tres arquitecturas secuenciales personalizadas (LSTM, GRU y BiLSTM con atención) entrenadas sobre el mismo split, y roberta-large supera a todas en cada métrica.
 
 ## Capacidades
 
-- Clasificacion de emociones: por el nombre del repositorio, la capacidad esperada es asignar una etiqueta emocional a un texto de entrada; el conjunto concreto de etiquetas no esta documentado.
-- Procesamiento de texto a nivel de fragmento: al tratarse de un encoder tipo RoBERTa, la salida esperada es una distribucion sobre clases, no generacion de texto libre.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no es una capacidad esperable en un encoder de clasificacion.
-- Capacidades multilingues: no disponibles; el autor no declara idiomas.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Clasificación de texto en seis emociones de Ekman: alegría, tristeza, ira, miedo, sorpresa y asco.
+- Salida de probabilidades por clase (softmax sobre seis logits), apta para umbrales ajustables.
+- Integración directa con `transformers` mediante `AutoModelForSequenceClassification` y `pipeline("text-classification")`.
+- Funciona sobre textos cortos en inglés, con truncado a 64 tokens.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- No tiene capacidades multilingües declaradas más allá del inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Moderacion de comunidades y foros: el modelo podria clasificar mensajes de usuario por tono emocional para priorizar la revision humana de contenido potencialmente conflictivo, siempre que una validacion previa confirme el conjunto de etiquetas y su fiabilidad.
-- Analisis de opiniones de producto: clasificacion por emociones de resenas de clientes para segmentar la retroalimentacion y detectar frustracion o satisfaccion de forma agregada.
-- Monitorizacion de redes sociales: etiquetado de publicaciones por carga emocional para estudios de opinion o alertas tempranas de crisis, con la cautela de que el idioma soportado no esta declarado.
-- Enrutamiento de tickets de soporte: uso de la etiqueta emocional como senal auxiliar para derivar casos con alta carga negativa a agentes especializados o a colas prioritarias.
-- Investigacion en psicologia computacional: generacion de etiquetas emocionales a escala sobre corpus de texto para estudios exploratorios, previa validacion contra anotaciones humanas.
-- Preprocesado en pipelines de NLP: como componente de un sistema mayor que combine la senal emocional con otras tareas (topic modeling, deteccion de toxicidad) para enriquecer el analisis.
-- Filtrado de datos de entrenamiento: clasificacion de grandes volumenes de texto para equilibrar la carga emocional de un corpus antes de usarlo en el ajuste de otro modelo.
+- Análisis de sentimiento matizado en redes sociales: clasificar comentarios de Reddit o foros en las seis emociones para agregar tendencias emocionales por comunidad, aprovechando que el modelo fue entrenado precisamente sobre GoEmotions.
+- Enrutamiento de tickets de soporte: detectar ira o frustración en el primer mensaje de un cliente y priorizar o escalar la conversación a un agente humano, usando las probabilidades por clase para definir umbrales.
+- Moderación de contenido asistida: marcar mensajes con alta probabilidad de ira o asco para revisión humana, sin automatizar decisiones disciplinarias dado el carácter de investigación del modelo.
+- Investigación en psicología computacional: etiquetar corpus de narrativas emocionales autoinformadas (tipo ISEAR) para estudios sobre expresión emocional en texto.
+- Análisis de experiencia de cliente: procesar encuestas abiertas y reseñas cortas en inglés para cuantificar la distribución emocional de la respuesta y correlacionarla con métricas de negocio.
+- Filtrado previo en pipelines de datos: primera etapa barata que descarta o etiqueta textos neutros antes de pasarlos a un modelo generativo más costoso, reduciendo el cómputo total.
+- Monitorización de comunidades online: seguimiento en tiempo casi real de la carga emocional de un foro o canal de soporte, desplegando el modelo en CPU para volúmenes moderados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor (no verificados) sobre un split de test de GoEmotions con ejemplos ambiguos o solo neutros descartados:
+
+| Métrica | Valor |
+|---|---|
+| Accuracy | 0,813 |
+| Macro F1 | 0,716 |
+
+Desglose por emoción:
+
+| Emoción | Precisión | Recall | F1 |
+|---|---|---|---|
+| joy | 0,92 | 0,89 | 0,90 |
+| sadness | 0,64 | 0,72 | 0,68 |
+| anger | 0,72 | 0,69 | 0,71 |
+| fear | 0,68 | 0,76 | 0,72 |
+| surprise | 0,72 | 0,77 | 0,74 |
+| disgust | 0,51 | 0,58 | 0,55 |
+
+No se han publicado en la información disponible resultados comparativos con otros modelos de clasificación emocional más allá de la comparación cualitativa con LSTM, GRU y BiLSTM con atención del propio autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; para un encoder de la familia RoBERTa-large en fp32 se situaria en el orden de 1,5-2 GB, y en int8 en torno a 400-600 MB, aunque son estimaciones no confirmadas por el autor.
-- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna (RTX 3060 o superior) seria suficiente para inferencia en fp16 o int8, pero el autor no lo documenta.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano tipico de un encoder *large*, aunque no hay confirmacion oficial.
-- Opciones de despliegue: no disponible; al no declararse formato de pesos, no puede confirmarse la compatibilidad con vLLM, llama.cpp, Ollama o TGI. Para encoders de clasificacion lo habitual seria Hugging Face Transformers o un runtime ONNX.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,4-1,6 GB para los pesos, más activaciones; en la práctica cabe en GPU de 4 GB o menos con batch pequeño.
+- En fp16 la huella de pesos baja a unos 0,7 GB, aunque no hay cuantizaciones documentadas por el autor.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) funciona con solvencia; también A100/H100 para despliegues de alto throughput.
+- Cabe en CPU para volúmenes moderados, dado el tamaño y la ventana de 64 tokens.
+- Opciones de despliegue: `transformers` con PyTorch, `pipeline` de Hugging Face, TorchServe o FastAPI con batching; vLLM y llama.cpp no aplican de forma nativa a un encoder de clasificación, aunque es posible exportar a ONNX para inferencia optimizada.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; con 64 tokens de entrada y 355 M de parámetros, se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ahmed-Tarek0/emotion-roberta-large | no disponible (familia RoBERTa-large) | no disponible | Clasificacion de emociones (presunta) | MIT | Hugging Face |
-| roberta-large (base de Facebook AI) | ~355 M | 512 | Modelo base, sin cabeza de clasificacion | MIT | Hugging Face |
-| j-hartmann/emotion-english-distilroberta-base | ~82 M | 512 | Clasificacion de emociones en ingles (7 clases) | MIT | Hugging Face |
-| bhadresh-savani/bert-base-uncased-emotion | ~110 M | 512 | Clasificacion de emociones en ingles | Apache 2.0 | Hugging Face |
+| emotion-roberta-large (este) | 355 M | 64 tokens | 6 emociones Ekman | MIT | Hugging Face |
+| roberta-base fine-tuned para GoEmotions (variantes comunitarias) | ~125 M | 512 tokens típicos | 27 emociones o mapeos | Variable (MIT/Apache) | Hugging Face |
+| DistilRoBERTa emotion (j-hartmann) | ~82 M | 512 tokens típicos | 7 emociones | MIT/Apache | Hugging Face |
 
-La comparativa con alternativas de la misma categoria no puede completarse con datos de rendimiento porque el autor no publica metricas. Las alternativas citadas se incluyen solo como referencia de categoria y tamano; sus cifras de rendimiento no se reproducen aqui al no haberse aportado en la informacion disponible.
+No se dispone de datos de rendimiento verificables de las alternativas en la información proporcionada para establecer una comparación cuantitativa fiable; la comparativa se limita a parámetros, contexto y licencia. El modelo destaca por su licencia MIT permisiva y por un contexto deliberadamente corto (64 tokens), lo que lo hace más rápido pero menos versátil que alternativas con ventanas de 512 tokens.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion, datos de entrenamiento, metricas ni ejemplos, lo que impide evaluar la calidad del ajuste sin una validacion propia.
-- Conjunto de etiquetas desconocido: no se especifica cuantas clases predice el modelo ni su definicion, lo que bloquea su integracion directa en un pipeline.
-- Idioma no declarado: no puede asumirse que funcione en castellano ni en ningun otro idioma concreto.
-- Riesgo de sesgos: al desconocerse el corpus de entrenamiento, no puede evaluarse el sesgo demografico, cultural o de dominio; los modelos de emociones suelen presentar sesgos notables en textos ironicos, sarcasticos o de registro informal.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificaciones erroneas con alta confianza en entradas fuera de distribucion.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias ni asume responsabilidad sobre el comportamiento del modelo.
-- Estado del repositorio: cero descargas y cero likes en la fecha de consulta, sin validacion de la comunidad; no se recomienda su uso en produccion sin una evaluacion exhaustiva previa.
-- Falta de trazabilidad: no se indica el modelo base exacto ni la version de los pesos de partida, lo que dificulta reproducir el ajuste.
+- El autor lo declara explícitamente como proyecto de estudiante/investigación, no apto para decisiones clínicas, diagnósticas o de alto riesgo.
+- La clase asco es la más débil (F1 0,55) por escasez de ejemplos; se esperan más errores en ella.
+- La ventana de 64 tokens trunca textos largos, lo que puede perder contexto emocional relevante.
+- Entrenado solo con texto en inglés de primera persona (Reddit e ISEAR); el rendimiento fuera de ese dominio o idioma no está validado.
+- Riesgo de sesgo: los datos de Reddit e ISEAR no representan a la población general, y las emociones se mapean de forma simplificada a seis categorías de Ekman, perdiendo matices.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas con alta confianza en textos ambiguos o irónicos.
+- Licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene validar sobre el dominio objetivo antes de producción.
+- No hay resultados de benchmarks verificados de forma independiente; las métricas son declaradas por el autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Ahmed-Tarek0/emotion-roberta-large
+- Hugging Face: https://huggingface.co/Ahmed-Tarek0/emotion-roberta-large
+- Dataset GoEmotions: https://huggingface.co/datasets/go_emotions
+- Dataset ISEAR: https://www.unige.ch/cisa/research/materials-and-online-research/research-material/
+- Repositorio GitHub con código de entrenamiento y comparativa: enlace no disponible (la model card contiene un placeholder sin URL)

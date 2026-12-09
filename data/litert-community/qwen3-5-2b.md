@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Qwen3.5-2B en formato LiteRT-LM es la conversión del checkpoint multimodal Qwen/Qwen3.5-2B de Alibaba al runtime on-device de Google (LiteRT-LM, anteriormente TensorFlow Lite), publicada por la comunidad litert-community. El modelo emplea una arquitectura híbrida propietaria de Qwen3.5 que intercala bloques de atención lineal GatedDeltaNet (regla delta con compuertas) con un pequeño número de bloques de atención completa con compuertas. En esta variante de 2B, 18 capas son de atención lineal y 6 de atención completa, lo que mantiene el estado recurrente de tamano constante y reduce drásticamente el coste de memoria frente a un transformer denso equivalente.
+Qwen3.5-2B en formato LiteRT-LM es la conversión del modelo Qwen3.5-2B de Alibaba al runtime on-device de Google, LiteRT (el nuevo nombre de TensorFlow Lite), publicada por la comunidad litert-community. El objetivo es permitir inferencia local en dispositivos de borde —móviles Android, placas SBC como Raspberry Pi 5— sin depender de servidores, manteniendo la arquitectura híbrida original del modelo. El checkpoint upstream es multimodal (texto e imagen), y este repositorio distribuye dos variantes: una solo texto y otra que incorpora el ViT de 24 capas del checkpoint original.
 
-El repositorio distribuye dos artefactos: una build solo texto (`Qwen3.5-2B_int8.litertlm`, 1,97 GB) y una build con visión (`Qwen3.5-2B-VL_int8.litertlm`, 3,15 GB) que incorpora la torre ViT de 24 capas del checkpoint original con entrada estática de 512×512. La cuantización es int8 dinámica en capas lineales y embedding, dejando en coma flotante las convoluciones, la regla delta y las 36 proyecciones de compuerta/decaimiento `in_proj_a` / `in_proj_b` del GatedDeltaNet, con activaciones declaradas en fp32.
+La arquitectura Qwen3.5 es híbrida: bloques GatedDeltaNet (atención lineal con regla delta con compuertas) intercalados con un número reducido de bloques de atención completa con compuertas. En esta variante de 2B hay 18 capas de atención lineal y 6 de atención completa. Los bloques lineales mantienen un estado recurrente de tamaño constante por capa en lugar de una caché KV creciente, de modo que el consumo de memoria permanece casi plano respecto a la longitud de contexto; solo las 6 capas de atención conservan KV, con un presupuesto de 4096 tokens.
 
-Su relevancia actual reside en que demuestra que un modelo híbrido multimodal de 2B puede ejecutarse íntegramente en dispositivos de consumo con latencias utilizables: 17,5 tok/s de decodificación en GPU de un Galaxy S26 y 4,2 tok/s en CPU de una Raspberry Pi 5 con 4 hilos. La licencia Apache 2.0 y el soporte de LiteRT-LM ≥ 0.15 lo hacen apto para despliegues comerciales en Android, Linux embebido y macOS.
+La relevancia actual radica en que demuestra que un modelo de 2B con capacidades multimodales puede ejecutarse a velocidades interactivas en hardware de consumo: 17,5 tok/s de decodificación en GPU de un Galaxy S26 y 4,2 tok/s en CPU de Raspberry Pi 5 con 4 hilos. El repositorio incluye además notas de revisión y re-cuantización que documentan defectos corregidos, lo que resulta útil para evaluar su madurez para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 18 capas de atención lineal GatedDeltaNet (gated delta rule) + 6 capas de atención completa con compuertas; ViT de 24 capas en la build VL |
-| Parametros totales | 2B (aproximado, según denominación del modelo); no se detalla el desglose exacto |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens de presupuesto KV en las 6 capas de atención; las capas lineales usan estado recurrente de tamano constante |
-| Tipos de cuantizacion | int8 dinámica en lineales y embedding; convs, regla delta y 36 proyecciones `in_proj_a`/`in_proj_b` en float; activaciones fp32; ViT en fp16 con adaptador int8 (build VL) |
-| Idiomas soportados | no disponible (la model card no enumera idiomas; el tokenizador corregido en 2026-10-16 mejora el trato de marcas combinantes en hindi, tailandés, tamil y árabe con harakat) |
+| Arquitectura | Transformer híbrido: GatedDeltaNet (atención lineal con regla delta) + atención completa con compuertas; 18 capas lineales + 6 de atención |
+| Parametros totales | no disponible (modelo base de 2B; el repo ocupa 24,4 GB con ambas variantes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens de presupuesto KV en las 6 capas de atención; las capas lineales usan estado recurrente constante |
+| Tipos de cuantizacion | int8 dinámico en capas lineales y embedding; convoluciones, regla delta y 36 proyecciones de decaimiento/compuerta (`in_proj_a`/`in_proj_b`) en float; activaciones fp32 declaradas; ViT en fp16 con adaptador int8 |
+| Idiomas soportados | no disponible en la información proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); requiere litert-lm ≥ 0.15 |
+| Formato de pesos | `.litertlm` (LiteRT-LM); dos ficheros: texto 1,97 GB y visión 3,15 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura Qwen3.5 es híbrida: combina bloques GatedDeltaNet, una variante de atención lineal basada en la regla delta con compuertas, intercalados con unas pocas capas de atención completa también con compuertas. En esta variante de 2B la proporción es de 18 capas lineales frente a 6 de atención completa. Cada capa lineal mantiene un estado convolucional y recurrente de tamano fijo por capa en lugar de una caché KV que crece con el contexto, de modo que el consumo de memoria permanece prácticamente plano respecto a la longitud de secuencia; solo las 6 capas de atención completa conservan KV, con un presupuesto de 4096 tokens. El checkpoint original es multimodal e incluye una torre ViT de 24 capas y cabezas MTP (multi-token prediction); la build solo texto las descarta siguiendo el contrato de carga `Qwen3_5ForCausalLM` de Qwen, mientras que la build VL incorpora la torre ViT con encoder fp16 y adaptador int8, entrada estática 512×512 y seis firmas de prefill.
+El modelo emplea una arquitectura híbrida en la que los bloques GatedDeltaNet sustituyen la mayor parte de la atención clásica por atención lineal con regla delta con compuertas. Cada capa lineal mantiene un estado recurrente y de convolución de tamaño fijo, lo que evita el crecimiento de la caché KV con el contexto. Solo 6 de las 24 capas conservan atención completa con caché KV, limitada a 4096 tokens. La variante con visión añade el ViT de 24 capas del checkpoint original, con encoder fp16 y adaptador int8, entrada estática de 512×512 y seis firmas de prefill.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) en la documentación proporcionada. La innovación técnica destacable del artefacto es la ruta de conversión: el kernel gated-delta de rango ≤4 es delegable a GPU, y la conversión vía `litert_torch.convert` (antiguo ai-edge-torch) reproduce el modelo PyTorch original con un error de 4e-7 medido en un Galaxy S26 con LiteRT 2.2.0 y Android 16. La recuantización del 2026-10-11 mantiene en float las 36 proyecciones de decaimiento/compuerta para eliminar un bucle de repetición en CPU con aritmética multi-paso en modo thinking off.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO en la información proporcionada. La conversión a LiteRT-LM se realizó con `litert_torch.convert` sin modificar el modelo, y según la model card una conversión de este tipo igualó al original con un error de 4e-7 en un Galaxy S26. La receta de cuantización mantiene en float las 36 proyecciones de decaimiento y compuerta del GatedDeltaNet, decisión tomada tras detectar bucles de repetición en aritmética multi-paso con el backend CPU en la cuantización anterior.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo thinking desactivable (por defecto off).
-- Comprensión de imágenes en la build VL: entrada estática 512×512 procesada por la torre ViT de 24 capas del checkpoint.
-- Generación de código y aritmética; la recuantización corrige el bucle de repetición en aritmética multi-paso sobre backend CPU.
-- Tokenización multilingüe con soporte correcto de marcas combinantes tras la corrección del tokenizador del 2026-10-16 (hindi, tailandés, tamil, árabe con harakat, además de inglés, chino, japonés, coreano y emoji).
-- Plantilla de chat actualizada el 2026-09-21 para aceptar la forma de content-parts de litert-lm 0.18, manteniendo compatibilidad con la forma de cadena.
-- Inferencia on-device con delegación completa de operadores: 25.703 operadores delegados a GPU en el Galaxy S26.
-- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
+- Generación de texto y razonamiento multi-paso, con modo thinking desactivable (por defecto desactivado).
+- Procesamiento de imagen en la variante VL: entrada estática de 512×512 mediante el ViT de 24 capas del checkpoint.
+- Generación de código y tareas de matemáticas, aunque con caveats documentados en el backend CPU para aritmética multi-paso en versiones anteriores.
+- Soporte de plantilla de chat actualizada al formato de partes de contenido de litert-lm 0.18 (la forma de cadena permanece sin cambios).
+- Tokenización multilingüe con el tokenizer del repositorio, que cubre marcas combinantes (`\p{M}`) en hindi, tailandés, tamil y árabe con harakat.
+- Inferencia on-device en Android (GPU y CPU) y en SBC (Raspberry Pi 5).
+- No se documenta soporte de tool calling ni de function calling en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional offline en Android: integrado mediante `com.google.ai.edge.litert:litert`, el modelo sostiene conversaciones multi-turno con un presupuesto KV de 4096 tokens y memoria casi constante gracias a las 18 capas lineales, con 17,5 tok/s de decodificación en GPU de gama alta (Galaxy S26).
-- Descripción y análisis de imágenes en el dispositivo: la build VL acepta imágenes 512×512 y responde en texto sin enviar datos a la nube, adecuado para aplicaciones de accesibilidad o catalogación de fotos con requisitos de privacidad.
-- Procesamiento de lenguaje natural en Raspberry Pi 5: con 4,2 tok/s de decodificación y 5,04 s de TTFT en CPU con 4 hilos, sirve para resúmenes, clasificación y extracción de entidades en entornos embebidos sin acelerador.
-- Transcripción y normalización de texto multilingüe: la corrección del tokenizador permite tratar hindi, tailandés, tamil y árabe con harakat sin desviaciones de segmentación (36 frente a 49 tokens en una frase de prueba en hindi).
-- Automatización de aritmética y cálculo guiado en asistentes de escritorio: con el modo thinking off y la recuantización del 2026-10-11, responde a prompts aritméticos multi-paso sin bucles de repetición en CPU.
-- Prototipado de pipelines de IA generativa en macOS: la build de texto fue verificada con litert-lm 0.18.0 y 0.15.0 en Mac, lo que permite validar la lógica conversacional antes de desplegar en dispositivos.
-- Filtrado y moderación de contenido en el borde: la ventana de 4096 tokens y el bajo coste de memoria permiten clasificar mensajes largos en el propio dispositivo sin infraestructura de servidor.
+- Asistentes locales en Android: integración mediante `com.google.ai.edge.litert:litert` para respuestas sin conexión, con 17,5 tok/s en GPU de Galaxy S26 y TTFT de 520 ms, adecuado para chat conversacional.
+- Descripción de imágenes en el dispositivo: la variante VL procesa imágenes de 512×512 con el ViT incluido, útil para accesibilidad o etiquetado offline sin enviar datos a la nube.
+- Procesamiento de documentos en Raspberry Pi 5: con 4,2 tok/s de decodificación y 5,04 s de TTFT, sirve para resúmenes por lotes o extracción de campos en entornos sin GPU.
+- Aplicaciones de privacidad estricta: al ejecutarse íntegramente en el dispositivo, evita la transmisión de texto e imágenes a servidores externos, relevante en sanidad o finanzas.
+- Prototipado de agentes de borde: el estado recurrente constante permite mantener conversaciones largas sin crecimiento de memoria, aunque limitado a 4096 tokens en las capas de atención.
+- Filtrado y moderación local de contenido: clasificación de texto o imagen en tiempo real en el propio terminal, con latencia de prefill de 450 tok/s en GPU móvil.
+- Evaluación de arquitecturas híbridas: útil para investigadores que comparan atención lineal frente a atención completa en regímenes de memoria restringida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos medidos son de rendimiento en dispositivo:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de rendimiento en dispositivo medidos por el autor son:
 
-| Plataforma | Runtime | Backend | Decode | Prefill | TTFT | Fecha |
-|---|---|---|---|---|---|---|
-| Galaxy S26 | LiteRT-LM 0.16.0 | GPU | 17,5 tok/s | 450 tok/s | 520 ms | 2026-09-05 |
-| Galaxy S26 | LiteRT-LM 0.16.0 | CPU | 19,0 tok/s | 181 tok/s | 1,20 s | 2026-09-05 |
-| Raspberry Pi 5 (4 hilos) | LiteRT-LM 0.16.1 | CPU | 4,2 tok/s | 56 tok/s | 5,04 s | 2026-09-01 |
+| Dispositivo | Backend | Decodificación | Prefill | TTFT |
+|---|---|---|---|---|
+| Galaxy S26 | GPU (LiteRT-LM 0.16.0) | 17,5 tok/s | 450 tok/s | 520 ms |
+| Galaxy S26 | CPU (LiteRT-LM 0.16.0) | 19,0 tok/s | 181 tok/s | 1,20 s |
+| Raspberry Pi 5 (4 hilos) | CPU (LiteRT-LM 0.16.1) | 4,2 tok/s | 56 tok/s | 5,04 s |
 
-Las mediciones en Galaxy S26 corresponden al fichero VL anterior a la recuantización del 2026-10-11 (sha256 `f8821e40…`); los 25.703 operadores quedaron delegados a GPU.
+En el Galaxy S26 con GPU se delegaron las 25.703 operaciones del grafo. Las mediciones corresponden al fichero VL anterior a la re-cuantización del 11 de octubre de 2026.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: aproximadamente 1,97 GB para la build de texto int8 y 3,15 GB para la build VL int8, más el estado recurrente de las capas lineales y la caché KV de las 6 capas de atención (presupuesto de 4096 tokens).
-- GPU recomendadas: no se especifican modelos de escritorio; las mediciones publicadas usan la GPU integrada de un Galaxy S26 (Adreno) con delegación completa de operadores.
-- Cabe en GPU de consumo: el tamano de 2 a 3 GB permite ejecución en GPUs de consumo, aunque no se documentan pruebas en RTX 4090, A100 o H100.
-- CPU: Raspberry Pi 5 con 4 hilos ejecuta la build de texto a 4,2 tok/s; un Galaxy S26 alcanza 19,0 tok/s en CPU.
-- Opciones de despliegue: LiteRT-LM ≥ 0.15 (verificado en 0.15.0, 0.16.0, 0.16.1 y 0.18.0), con backends GPU y CPU; en Android mediante `com.google.ai.edge.litert:litert`; conversión desde PyTorch con `litert_torch.convert`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: TTFT de 520 ms en GPU de Galaxy S26 y de 1,20 s en CPU del mismo dispositivo; 5,04 s en Raspberry Pi 5.
+- VRAM/RAM: el fichero solo texto ocupa 1,97 GB y el VL 3,15 GB; se recomienda al menos 3-4 GB de memoria libre para el primero y 4-5 GB para el segundo, considerando estados y activaciones.
+- GPU recomendadas: no se especifican GPU de escritorio; las mediciones oficiales usan GPU integrada de Galaxy S26. Para servidor no hay datos publicados.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; el formato `.litertlm` está orientado a LiteRT-LM, no a CUDA.
+- Despliegue: runtime LiteRT-LM ≥ 0.15 (probado en 0.15.0, 0.16.0 y 0.18.0); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; en Raspberry Pi 5 la decodificación cae a 4,2 tok/s, apta para tareas por lotes pero no para interacción fluida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B (LiteRT-LM, este) | 2B | 4096 KV en 6 capas de atención | `.litertlm` int8 | Apache 2.0 | Hugging Face, 8.916 descargas |
-| Qwen3.5-0.8B (LiteRT-LM) | 0,8B | no disponible | `.litertlm` int8 | Apache 2.0 | Hugging Face, misma ruta de conversión |
-| Qwen3.5-4B (LiteRT-LM) | 4B | no disponible | `.litertlm` int8 | Apache 2.0 | Hugging Face, misma ruta de conversión |
+| Qwen3.5-2B (LiteRT-LM) | 2B | 4096 tokens KV | `.litertlm` | Apache 2.0 | Hugging Face, litert-community |
+| Qwen3.5-0.8B (LiteRT-LM) | 0,8B | no disponible | `.litertlm` | Apache 2.0 | Hugging Face, litert-community |
+| Qwen3.5-4B (LiteRT-LM) | 4B | no disponible | `.litertlm` | Apache 2.0 | Hugging Face, litert-community |
 | Qwen/Qwen3.5-2B (original) | 2B | no disponible | safetensors | Apache 2.0 | Hugging Face |
 
-Las tres variantes LiteRT-LM comparten la ruta de conversión y el kernel gated-delta delegable a GPU; no se han publicado métricas de calidad que permitan comparar rendimiento entre ellas.
+Las tres variantes de litert-community comparten la misma ruta de conversión y el kernel gated-delta delegable en GPU con rango ≤4. No se dispone de datos de benchmarks comparativos entre ellas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La versión del 2026-08-14 (texto) y la del 2026-08-25 (VL), previas a la recuantización del 2026-10-11, producían respuestas en bucle a aritmética multi-paso en el backend CPU con thinking off; deben descargarse los ficheros posteriores a esa fecha.
-- El autor reconoce que la advertencia sobre el comportamiento de un solo Engine se añadió a la model card el 2026-10-12 pese a estar descrito en un informe abierto desde el 2026-08-06, y que la omisión fue suya.
-- El tokenizador anterior al 2026-10-16 segmentaba de forma distinta el texto con marcas combinantes (49 frente a 36 tokens en hindi, 24 frente a 12 en tailandés, 29 frente a 16 en tamil, 30 frente a 29 en árabe con harakat); debe usarse la versión con `tokenizer.json` del repositorio de Qwen.
-- La ventana de contexto efectiva está limitada a 4096 tokens en las capas de atención; las capas lineales no amplían ese límite.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un modelo de 2B, la fiabilidad en razonamiento complejo es limitada frente a modelos mayores.
-- No se enumeran idiomas soportados oficialmente, lo que dificulta evaluar la cobertura multilingüe más allá de las pruebas de tokenización.
-- La licencia Apache 2.0 permite uso comercial, pero el artefacto depende del runtime LiteRT-LM ≥ 0.15 y de la plataforma Android/Linux; no hay soporte documentado para servidores de inferencia convencionales.
-- El repositorio ocupa 24,4 GB, muy superior al tamano de los ficheros int8, por lo que la descarga completa no es necesaria para el despliegue.
+- Sesgos conocidos: no documentados en la información proporcionada; al ser un modelo derivado de Qwen, cabe esperar los sesgos del corpus original, no evaluados aquí.
+- Riesgo de alucinación: no cuantificado; los modelos de 2B presentan mayor propensión a errores factuales que modelos mayores.
+- Defecto corregido: las versiones anteriores al 11 de octubre de 2026 (sha256 `8ae50271…` y `f8821e40…`) producían bucles de repetición en aritmética multi-paso con el backend CPU y thinking desactivado; deben descargarse los ficheros re-cuantizados.
+- Tokenizer corregido: la sección de tokenizer anterior al 16 de octubre de 2026 dividía incorrectamente texto con marcas combinantes (49 tokens en vez de 36 en hindi, 24 en vez de 12 en tailandés); afecta solo a esos idiomas.
+- Contexto limitado: solo 4096 tokens de presupuesto KV en las 6 capas de atención, aunque las capas lineales no crezcan con el contexto.
+- Dependencia de runtime: requiere litert-lm ≥ 0.15; no es compatible con ecosistemas como llama.cpp o vLLM.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-2B debe verificarse por separado en su repositorio original.
+- Idiomas soportados no declarados: la model card no enumera la cobertura lingüística oficial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/Qwen3.5-2B
+- Repositorio Hugging Face: https://huggingface.co/litert-community/Qwen3.5-2B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Variante 0.8B: https://huggingface.co/litert-community/Qwen3.5-0.8B
 - Variante 4B: https://huggingface.co/litert-community/Qwen3.5-4B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Ficha de rendimiento edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/qwen35-2b-vl-int8/CARD.md
-- Benchmark de runtimes en Apple Silicon y Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Registro de mediciones edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/qwen35-2b-vl-int8/CARD.md
+- Benchmark de runtimes en Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

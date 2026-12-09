@@ -2,79 +2,94 @@
 
 ## Resumen
 
-El modelo `GarchenArchive/wav2vec2-xls-r-300m-rinpoche` es un sistema de reconocimiento automático de voz (ASR) afinado para el idioma tibetano. Desarrollado por el usuario GarchenArchive, parte del modelo base multilingüe `facebook/wav2vec2-xls-r-300m`, al que se le ha aplicado un ajuste fino con una cabeza de clasificación CTC. El objetivo es transcribir audio en tibetano a texto, un idioma de bajos recursos donde los sistemas ASR comerciales suelen tener un rendimiento limitado.
+wav2vec2-xls-r-300m-rinpoche es un modelo de reconocimiento automatico del habla (ASR) para tibetano, publicado por el usuario GarchenArchive en Hugging Face. Se trata de un fine-tuning del checkpoint multilingue facebook/wav2vec2-xls-r-300m, que emplea el paradigma CTC sobre representaciones auto-supervisadas de wav2vec 2.0. El modelo resuelve la transcripcion de audio en tibetano (codigo de idioma `bo`) a texto, una tarea con muy pocos recursos disponibles en comparacion con lenguas mayoritarias.
 
-Arquitectónicamente es un modelo de tipo Wav2Vec2 (Transformer de audio) con 315.572.995 parámetros en total. No se dispone de información sobre la longitud de contexto ni sobre la composición del dataset de entrenamiento. El modelo está etiquetado con la categoría `automatic-speech-recognition` y el idioma `bo` (tibetano). Su acceso en Hugging Face es restringido (gated), por lo que es necesario aceptar las condiciones del repositorio para poder utilizarlo.
+El checkpoint cuenta con 315.572.995 parametros y un repositorio de 6,4 GB, coherente con pesos en formato safetensors y posiblemente con optimizador incluido. El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo. La licencia no esta declarada en la informacion disponible, lo que supone una limitacion importante para uso comercial.
 
-## Especificaciones técnicas
+Por su tamano y arquitectura, es un modelo de gama media disenado para inferencia eficiente, no para competicion en benchmarks de gran escala. Su relevancia radica en cubrir una lengua de bajos recursos (tibetano) con una base solida y ampliamente adoptada como XLS-R, lo que facilita su integracion en pipelines existentes de `transformers` y su adaptacion posterior.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 (XLS-R) |
+| Arquitectura | wav2vec 2.0 (transformer convolucional + encoder Transformer, cabeza CTC) |
 | Parametros totales | 315.572.995 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | tibetano (bo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana tipica de wav2vec 2.0 de ~30 s por segmento, no confirmado en la ficha) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; cuantizacion no declarada) |
+| Idiomas soportados | tibetano (`bo`) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Modelo base | facebook/wav2vec2-xls-r-300m |
+| Pipeline | automatic-speech-recognition |
+| Acceso | restringido (gated) |
+| Tamano del repositorio | 6,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza la arquitectura Wav2Vec2, concretamente la variante XLS-R de 300 millones de parámetros, que fue preentrenada de forma auto-supervisada sobre audio multilingüe. La parte preentrenada se compone de un codificador convolucional que extrae representaciones del audio y un bloque Transformer que modela las dependencias temporales. Para la tarea de reconocimiento de voz, se añade una cabeza de clasificación CTC (Connectionist Temporal Classification) que predice caracteres o unidades de texto.
+El modelo sigue la arquitectura wav2vec 2.0: un extractor de caracteristicas convolucional que procesa la forma de onda cruda, seguido de un encoder Transformer que produce representaciones contextuales, y una cabeza lineal de clasificacion CTC que emite tokens (caracteres o subpalabras) alineados con el audio. La base XLS-R fue preentrenada de forma auto-supervisada sobre audio multilingue (incluyendo lenguas de bajos recursos) mediante enmascaramiento contrastivo, y este checkpoint anade un fine-tuning supervisado sobre datos de tibetano con perdida CTC.
 
-El ajuste fino se ha realizado sobre el modelo base `facebook/wav2vec2-xls-r-300m` con datos de audio en tibetano, pero no se ha publicado información sobre el número de tokens, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se conocen innovaciones técnicas específicas más allá del fine-tuning estándar con CTC.
+No se dispone en la informacion proporcionada de detalles sobre el numero de horas de audio de entrenamiento, la composicion del dataset, el vocabulario CTC, ni si se aplico alguna tecnica adicional como especulacion, atencion lineal o ajuste por RLHF. Tampoco se documentan hiperparametros de entrenamiento ni procesos de validacion. La etiqueta `base_model:finetune` confirma que se trata de un ajuste fino directo del checkpoint XLS-R 300M.
 
 ## Capacidades
 
-- Reconocimiento automático de voz en tibetano: transcribe audio hablado en tibetano a texto.
-- Soporte de pipeline de ASR mediante la librería `transformers` de Hugging Face.
-- Procesamiento de señales de audio de entrada, sin capacidades de generación de texto libre.
-- No soporta tool calling, function calling ni razonamiento multi-step.
-- No incluye capacidades de visión ni generación de texto multimodal.
-- Compatible con la integración en endpoints de Hugging Face (`endpoints_compatible`).
+- Reconocimiento automatico del habla en tibetano (`bo`), con salida de transcripcion mediante decodificacion CTC.
+- Procesamiento de audio de entrada en formato de forma de onda, tipico del pipeline `automatic-speech-recognition` de `transformers`.
+- Compatible con endpoints de Hugging Face (etiqueta `endpoints_compatible`), lo que permite despliegue gestionado.
+- No se documentan capacidades de traduccion, diarizacion, puntuacion automatica, marcas de tiempo ni deteccion de idioma.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni vision.
+- Capacidad multilingue limitada al tibetano segun la etiqueta de idioma del repositorio.
+- No se documenta modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en tibetano: el modelo puede convertir grabaciones de audio en texto, facilitando la documentación de conversaciones en entornos profesionales o académicos.
-- Subtitulado automático de vídeos en tibetano: se puede integrar en flujos de procesamiento de vídeo para generar subtítulos sincronizados, mejorando la accesibilidad del contenido audiovisual.
-- Accesibilidad para personas con discapacidad auditiva: en contextos donde se habla tibetano, el modelo permite convertir discurso en texto en tiempo real, ayudando a personas con problemas de audición a seguir conversaciones o presentaciones.
-- Asistentes de voz para dispositivos en tibetano: al ser un modelo ASR compacto, puede desplegarse en sistemas embebidos o servidores ligeros para activar comandos por voz en aplicaciones de asistencia personal.
-- Análisis de llamadas de servicio al cliente: en empresas que operan en regiones de habla tibetana, el modelo puede transcribir llamadas para su posterior análisis de sentimiento o extracción de información.
-- Documentación de lenguas en peligro: el modelo puede emplearse para transcribir narraciones orales, entrevistas a hablantes nativos o grabaciones de campo, ayudando a preservar y estudiar el idioma tibetano.
+- Transcripcion de ensenanzas y charlas en tibetano: el modelo convierte grabaciones de audio en texto para archivo y busqueda, aprovechando que la base XLS-R esta adaptada a lenguas de bajos recursos y el fine-tuning se ha realizado especificamente sobre tibetano.
+- Digitalizacion de archivos orales: bibliotecas y centros de documentacion pueden transcribir colecciones de audio historico en tibetano para generar indices textuales y facilitar la consulta.
+- Subtitulado de material audiovisual: integrado en un pipeline de ASR, permite generar subtitulos preliminares en tibetano que despues se revisan manualmente.
+- Investigacion linguistica: permite obtener transcripciones a escala para estudios de fonetica, lexico o variacion dialectal del tibetano, con la salvedad de que la calidad depende del dominio de entrenamiento.
+- Asistentes de voz para comunidades tibetanas: entrada de voz en aplicaciones de dictado o busqueda por voz, usando la salida CTC como texto de consulta.
+- Pre-anotacion para corpus: el modelo puede generar transcripciones iniciales que anotadores humanos corrigen, reduciendo el coste de crear corpus de habla tibetana.
+- Prototipado en endpoints gestionados: gracias a la compatibilidad con endpoints de Hugging Face, se puede desplegar una demo sin infraestructura propia, aunque el acceso gated requiere aceptar condiciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 315 millones de parámetros, por lo que en precisión FP32 ocupa aproximadamente 1,26 GB. Con cuantización no disponible en la información, se estima que una GPU con 4 GB de VRAM es suficiente para inferencia básica.
-- GPU recomendadas: tarjetas como RTX 3060, RTX 4060, RTX 4090 o A100/H100 para despliegues de mayor volumen.
-- Compatibilidad con GPU de consumo: sí, es viable ejecutar el modelo en GPUs de gama media para uso individual o en lotes pequeños.
-- Opciones de despliegue: se puede usar con la librería `transformers` mediante el pipeline `automatic-speech-recognition`, o a través de Hugging Face Inference Endpoints. No se mencionan integraciones específicas con vLLM, llama.cpp ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 315,6 M de parametros, en fp32 los pesos ocupan aproximadamente 1,26 GB; en fp16, unos 0,63 GB. A esto hay que sumar memoria para activaciones y buffers de audio, por lo que un entorno con 2-4 GB de VRAM suele ser suficiente para audio de duracion moderada.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es adecuada. Para procesamiento por lotes de audio largo, se recomienda 8 GB o mas (RTX 3070/4070, A10, L4).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas; tambien puede ejecutarse en CPU para volumenes bajos.
+- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`), servidores de inferencia compatibles con modelos CTC, y endpoints de Hugging Face. No se documenta soporte GGUF ni llama.cpp, que no son habituales para wav2vec 2.0.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia cualitativa, un modelo de 300 M en GPU moderna procesa audio en tiempo real o mas rapido, pero no se aportan cifras verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `facebook/wav2vec2-xls-r-300m` | 315.572.995 (aprox.) | no disponible | multilingüe (XLS-R) | no disponible | abierto |
-| `GarchenArchive/wav2vec2-xls-r-300m-rinpoche` | 315.572.995 | no disponible | tibetano | no disponible | restringido (gated) |
+| GarchenArchive/wav2vec2-xls-r-300m-rinpoche | 315,6 M | no disponible | tibetano (`bo`) | no disponible | gated en Hugging Face |
+| facebook/wav2vec2-xls-r-300m | ~317 M | no disponible | multilingue (XLS-R, 128 idiomas) | no disponible en la informacion | publico en Hugging Face |
+| facebook/wav2vec2-large-xlsr-53 | ~317 M | no disponible | 53 idiomas | no disponible en la informacion | publico en Hugging Face |
+| whisper-small | ~244 M | ventana de 30 s | multilingue (99 idiomas, tibetano no confirmado) | MIT (segun la model card de Whisper) | publico en Hugging Face |
 
-No se dispone de información sobre otros modelos ASR específicos para tibetano que permitan una comparación más detallada en términos de rendimiento o benchmarks.
+La comparativa se limita a caracteristicas estructurales; no se dispone de resultados de WER comparables entre estos modelos en tibetano dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio está marcado como gated, por lo que se debe aceptar condiciones adicionales en Hugging Face antes de poder descargar el modelo.
-- Licencia no disponible: al no estar especificada, existe incertidumbre sobre las restricciones de uso comercial o redistribución.
-- Idioma limitado: el modelo está entrenado únicamente para tibetano; no soporta reconocimiento de voz en otros idiomas.
-- Sesgos potenciales: no se documenta la composición del dataset de entrenamiento, por lo que pueden existir sesgos hacia variedades dialectales, acentos o registros específicos del tibetano.
-- Riesgo de errores de transcripción: al ser un modelo ASR basado en CTC, puede cometer errores con palabras poco frecuentes, ruido de fondo o solapamientos de hablantes.
-- Sin información de rendimiento: no se han publicado métricas como WER o CER, lo que impide evaluar su calidad relativa frente a otros sistemas.
-- Formato de pesos: solo se ofrece `safetensors`, sin otras cuantizaciones o formatos optimizados para despliegue en CPU.
+- Licencia no declarada: no se puede asumir permiso para uso comercial; es imprescindible contactar con el autor o revisar el repositorio antes de un despliegue productivo.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la automatizacion de descargas y CI/CD.
+- Idioma unico: el modelo esta etiquetado solo para tibetano (`bo`); no se garantiza comportamiento en otras lenguas ni en code-switching.
+- Riesgo de alucinacion y errores de transcripcion: como todo modelo CTC, puede producir sustituciones, omisiones e inserciones, especialmente con ruido de fondo, acentos o vocabulario fuera del dominio de entrenamiento.
+- Sesgos desconocidos: no se documenta la composicion del dataset de fine-tuning, por lo que se desconocen sesgos dialectales, de genero o de registro.
+- Sin datos de validacion publicados: no hay WER ni metricas que permitan estimar la calidad real; se recomienda evaluar sobre un conjunto propio antes de usarlo.
+- Ventana de audio: wav2vec 2.0 no maneja audio arbitrariamente largo de una sola pasada; es necesario segmentar y gestionar la decodificacion por fragmentos.
+- Sin soporte documentado de puntuacion, mayusculas ni marcas de tiempo; la salida CTC suele requerir postprocesado.
+- Repositorio con actualizacion reciente (2026-10-22) pero pocas descargas (30) y cero likes: comunidad muy pequena, lo que reduce la probabilidad de soporte y de correcciones.
 
 ## Enlaces
 
-- Hugging Face: [https://huggingface.co/GarchenArchive/wav2vec2-xls-r-300m-rinpoche](https://huggingface.co/GarchenArchive/wav2vec2-xls-r-300m-rinpoche)
-- Modelo base: [https://huggingface.co/facebook/wav2vec2-xls-r-300m](https://huggingface.co/facebook/wav2vec2-xls-r-300m)
+- Modelo en Hugging Face: https://huggingface.co/GarchenArchive/wav2vec2-xls-r-300m-rinpoche
+- Modelo base: https://huggingface.co/facebook/wav2vec2-xls-r-300m
+- Paper de wav2vec 2.0: https://arxiv.org/abs/2006.11477
+- Paper de XLS-R: https://arxiv.org/abs/2111.09296
+- Documentacion del pipeline ASR de transformers: https://huggingface.co/docs/transformers/main/en/tasks/asr

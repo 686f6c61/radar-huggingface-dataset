@@ -2,108 +2,100 @@
 
 ## Resumen
 
-GLiNER2.5-Decide-340M-MLX-fp16 es una conversión al formato MLX del modelo fastino/GLiNER2.5-Decide, un codificador de 340 millones de parámetros diseñado específicamente para tomar decisiones estructuradas sobre texto en lugar de generar texto libre. Dado un texto y un esquema de etiquetas definido por el usuario, el modelo devuelve una probabilidad para cada etiqueta (clasificación monoetiqueta) o los fragmentos del texto original que corresponden a cada entidad (extracción de entidades). No genera texto: su salida son puntuaciones, distribuciones de probabilidad y metadatos de factibilidad de restricciones.
+GLiNER2.5-Decide 340M MLX FP16 es una conversión al formato MLX del modelo fastino/GLiNER2.5-Decide, realizada por el usuario aufklarer para permitir inferencia nativa en Apple Silicon a través de la librería speech-swift. No se trata de un modelo generativo: dado un texto y un esquema de etiquetas, devuelve una probabilidad para cada etiqueta (clasificación de etiqueta única) o fragmentos del texto original (extracción de entidades). Es, por tanto, un extractor de información estructurada, no un generador de lenguaje.
 
-Este repositorio concreto lo publica el usuario aufklarer y consiste en una conversión de los pesos originales (revisión `7ee5da4c2415e32259bcdc0b1a7367c32ce8d6f6`) al diseño de MLX, sin reentrenamiento, para inferencia nativa en Apple Silicon a través de la librería speech-swift. El modelo subyacente parte de un codificador DeBERTa-v3-large con cabezas de span y clasificación de GLiNER2, con una ventana de 512 tokens codificados que cubren conjuntamente el esquema de etiquetas y el texto de entrada.
+El modelo subyacente emplea un encoder DeBERTa-v3-large con las cabezas de span y clasificación propias de la familia GLiNER2. Cuenta con 340 millones de parámetros (cifra del modelo original) y una ventana de contexto de 512 tokens codificados, que incluyen conjuntamente el esquema de etiquetas y el texto a analizar. Los pesos se distribuyen en un único fichero safetensors de 972,9 MB en precisión FP16.
 
-Su relevancia actual radica en el coste: tareas repetitivas de enrutamiento, etiquetado o guardarraíles suelen consumir grandes cantidades de tokens de modelos generativos. Un codificador de 340M que corre en CPU o en hardware de Apple, devuelve decisiones con puntuación de confianza y mantiene una fidelidad prácticamente idéntica al modelo PyTorch original (diferencia máxima de confianza de 0,0012 sobre 24 casos de referencia) resulta mucho más barato y determinista para ese tipo de decisiones.
+Su relevancia actual reside en que ofrece una alternativa ligera y de baja latencia para tareas de enrutamiento y extracción de entidades en local sobre hardware Apple, con una fidelidad prácticamente idéntica al modelo PyTorch original (diferencia máxima de confianza de 0,0012 en 24 casos de referencia). Está pensado para integrarse en asistentes y pipelines que necesitan clasificar intenciones o extraer menciones sin depender de un LLM generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v3-large encoder con cabezas de span y clasificacion de GLiNER2 |
-| Parametros totales | 340M (cifra del modelo upstream) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
+| Arquitectura | DeBERTa-v3-large encoder con cabezas de span y clasificación GLiNER2 |
+| Parametros totales | 340M (cifra del modelo original) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens codificados (esquema y texto juntos) |
-| Tipos de cuantizacion | FP16 (pesos y activaciones en float16); no se documentan otras cuantizaciones en esta conversion |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 (pesos del modelo); el codigo de conversion de referencia es MIT |
-| Formato de pesos | safetensors en disposicion MLX (weights.safetensors, 972,9 MB) |
+| Tipos de cuantizacion | FP16 (float16 en pesos y activaciones); esta variante no ofrece otras precisiones |
+| Idiomas soportados | inglés |
+| Licencia | Apache-2.0 (pesos); MIT para el código de conversión de referencia |
+| Formato de pesos | safetensors (MLX), fichero `weights.safetensors` de 972,9 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador basado en DeBERTa-v3-large al que se le añaden las cabezas de GLiNER2: una cabeza de clasificación que produce una probabilidad por etiqueta y una cabeza de span que devuelve fragmentos del texto original para la extracción de entidades. El modelo upstream, GLiNER2.5-Decide, es un modelo de decisión basado en codificador, postentrenado específicamente para la toma de decisiones estructurada: evalúa preguntas tipadas definidas por el usuario y puede decodificar respuestas relacionadas de forma conjunta bajo restricciones explícitas, devolviendo decisiones estructuradas con probabilidades, puntuaciones de confianza y metadatos de factibilidad. Se describe en el artículo GLiNER2 (arXiv:2507.18546).
+La arquitectura combina un encoder DeBERTa-v3-large con las cabezas específicas de GLiNER2 para extracción de spans y clasificación multi-etiqueta. El modelo recibe como entrada el texto y un esquema de etiquetas en una única secuencia de hasta 512 tokens, y produce, según el modo, una probabilidad por etiqueta o los spans del texto original correspondientes a cada etiqueta. Esta variante MLX es una conversión de layout de los pesos sin reentrenamiento: se parte del checkpoint upstream en la revisión `7ee5da4c2415e32259bcdc0b1a7367c32ce8d6f6` y se transforma al formato MLX siguiendo el trabajo gliner2-mlx de Andrew Chen Wang.
 
-Este repositorio en particular no entrena ni ajusta nada: los pesos upstream se convierten a la disposición de MLX sin reentrenamiento, siguiendo el trabajo gliner2-mlx de Andrew Chen Wang, y se empaquetan para la librería speech-swift. No se dispone, en la información proporcionada, de datos sobre número de tokens de entrenamiento, composición del dataset, ni sobre si se emplearon técnicas de RLHF o DPO en el modelo original; esos datos corresponden a la model card upstream y no se detallan aquí.
+No se dispone en la información proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El paper de referencia (arXiv:2507.18546) es la fuente indicada para los detalles metodológicos de GLiNER2. La innovación destacable de esta ficha concreta es la conversión a MLX con fidelidad verificada frente al original: en 24 casos de referencia se obtuvieron etiquetas, spans y offsets idénticos, con una diferencia máxima de confianza de 0,0012 frente a un umbral de tolerancia de 0,005.
 
 ## Capacidades
 
-- Clasificación monoetiqueta: dada una lista de etiquetas, devuelve una probabilidad para cada una.
-- Extracción de entidades (NER): devuelve los spans (menciones) del texto original correspondientes a las etiquetas indicadas.
-- Decodificación conjunta bajo restricciones: puede resolver respuestas relacionadas y devolver metadatos de factibilidad de las restricciones.
-- Salida con puntuaciones de confianza y distribuciones de probabilidad por etiqueta.
-- No genera texto: es un extractor/decisor, no un modelo generativo.
-- Soporte de esquemas de etiquetas definidos por el usuario en tiempo de inferencia.
-- Capacidades multilingües: no disponibles; el modelo está entrenado y etiquetado únicamente para inglés (en).
-- Tool calling / function calling: no disponible como tal; su salida estructurada puede usarse como entrada para lógica de enrutamiento externa.
-- Capacidades de agente multi-paso: no aplica; es un componente de decisión de un solo paso, no un agente.
+- Clasificación de etiqueta única: devuelve una probabilidad para cada etiqueta de un esquema dado (por ejemplo, enrutamiento de intenciones como `create_reminder`, `send_message`, `other`).
+- Extracción de entidades (NER): devuelve spans del texto original para las etiquetas solicitadas, con offsets en UTF-16.
+- Definición dinámica de etiquetas: el esquema de etiquetas se pasa en tiempo de inferencia, sin necesidad de reentrenar.
+- Procesamiento de texto en inglés exclusivamente.
+- No genera texto: es un extractor y clasificador, no un modelo conversacional.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en la información disponible.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y un esquema de categorías (por ejemplo `facturacion`, `tecnico`, `cuenta`, `otro`) y devuelve la probabilidad de cada una. Su ventana de 512 tokens cubre el esquema y el texto, y su latencia de 8,8 ms en Apple M5 Pro lo hace apto para enrutamiento en línea.
-- Clasificación de intenciones en asistentes de voz: integrado mediante speech-swift, permite mapear una frase dictada ("Recuérdame llamar a papá a las seis") a una intención (`create_reminder`, `send_message`, `other`) antes de invocar la acción correspondiente.
-- Extracción de entidades para normalización de datos: extrae spans de tipo `person`, `time`, `date`, etc.; los offsets vienen en UTF-16 y los valores se devuelven como texto para que el código de la aplicación los normalice.
-- Guardarraíles y moderación de contenido: clasificación de mensajes entrantes frente a un esquema de riesgo o política, con puntuación de confianza para decidir si se bloquea, se revisa o se deja pasar.
-- Enrutamiento en pipelines RAG: decidir qué índice, herramienta o submotor debe atender una consulta antes de llamar a un modelo generativo, reduciendo el consumo de tokens de modelos grandes.
-- Etiquetado y triaje de correo o mensajes entrantes: clasificación por departamento, urgencia o tipo de solicitud, con salida determinista y bajo coste sobre CPU.
-- Detección y marcado de PII: extracción de menciones de datos personales en un texto para su anonimización previa a otros procesamientos.
-- Evaluación de respuestas: uso como juez ligero que puntúa si una respuesta cumple un conjunto de etiquetas predefinidas, sin recurrir a un modelo generativo.
+- Enrutamiento de intenciones en asistentes de voz: el modelo clasifica una frase del usuario contra un conjunto de etiquetas de acción (crear recordatorio, enviar mensaje, etc.) con latencias de 8,8 ms de mediana en M5 Pro, lo que permite decidir la acción antes de invocar un LLM generativo.
+- Extracción de entidades en notas y recordatorios: a partir de una frase como "Remind me to call Dad at six PM", extrae menciones de persona y hora para que el código de la aplicación las normalice y las convierta en campos estructurados.
+- Preprocesado de pipelines RAG: clasificar y etiquetar documentos o consultas antes de la recuperación, usando esquemas de etiquetas adaptados al dominio sin reentrenar el modelo.
+- Moderación y triaje de contenido: clasificación rápida de textos entrantes en categorías definidas por el operador, con un coste computacional bajo y ejecución local.
+- Extracción de campos en formularios y correos: identificación de spans correspondientes a nombres, fechas o lugares en texto libre para su posterior validación y almacenamiento.
+- Procesamiento por lotes en local sobre Mac: al ejecutarse con MLX en Apple Silicon con un pico de memoria de 1,58 GB, es viable procesar lotes de clasificación o extracción en un portátil sin GPU dedicada.
+- Integración en aplicaciones Swift nativas: mediante el módulo `GLiNER` de speech-swift o la CLI `speech gliner`, se puede incorporar la clasificación y extracción directamente en apps de macOS/iOS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card sí reporta mediciones operativas y una comprobación de fidelidad frente al modelo PyTorch upstream:
+Los únicos datos de rendimiento publicados en la información disponible son medidas de latencia y memoria en Apple M5 Pro (máquina en reposo, un proceso por variante, modelo cargado una vez, mediana de peticiones completas incluyendo tokenización; 16 casos de enrutamiento con seis etiquetas y 8 casos de extracción con dos etiquetas, cinco llamadas cronometradas tras cinco calentamientos):
 
-| Medicion | Valor |
+| Métrica | Valor |
 |---|---|
-| Fidelidad al modelo upstream (24 casos de referencia) | etiquetas, spans y offsets identicos; diferencia maxima de confianza 0,0012 (umbral 0,005) |
-| Latencia de enrutamiento (16 casos, 6 etiquetas, mediana) | 8,8 ms |
-| Latencia de extraccion (8 casos, 2 etiquetas, mediana) | 10,0 ms |
-| Memoria pico del proceso | 1,58 GB |
-| Hardware de medida | Apple M5 Pro, maquina en reposo, un proceso por variante, modelo cargado una vez |
+| Enrutamiento (mediana) | 8,8 ms |
+| Extracción (mediana) | 10,0 ms |
+| Pico de memoria del proceso | 1,58 GB |
+| Fidelidad al modelo PyTorch upstream (24 casos) | etiquetas, spans y offsets idénticos; diferencia máxima de confianza 0,0012 (umbral 0,005) |
 
-Las mediciones incluyen la tokenizacion y son la mediana de llamadas completas tras cinco calentamientos.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, lo cual es coherente con la naturaleza no generativa del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos FP16 ocupan 972,9 MB; la memoria pico de proceso medida es de 1,58 GB.
-- GPU recomendadas: cualquier GPU capaz de ejecutar MLX o PyTorch; el modelo es lo bastante pequeno para GPUs de gama media. El modelo upstream en PyTorch puede ejecutarse en CUDA.
-- Cabe en GPU de consumo: si; con menos de 2 GB de memoria dedicada es suficiente, e incluso puede ejecutarse en CPU.
-- Apple Silicon: es el objetivo de esta conversion (MLX) y el hardware de referencia medido es un M5 Pro.
-- Opciones de despliegue: esta variante esta pensada para MLX mediante speech-swift (modulo GLiNER y CLI `speech gliner`); el modelo upstream puede desplegarse con otras herramientas PyTorch. No se documentan en la informacion disponible integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: enrutamiento con mediana de 8,8 ms y extraccion con mediana de 10,0 ms (Apple M5 Pro), como se detalla en la seccion de benchmarks.
+- Memoria: pico de proceso de 1,58 GB medido en Apple M5 Pro con la variante FP16; los pesos ocupan 972,9 MB.
+- Hardware objetivo: Apple Silicon (MLX); las medidas de referencia se tomaron en un M5 Pro.
+- GPU dedicadas (A100, H100, RTX 4090): no aplica para esta variante MLX, que está pensada para inferencia nativa en Apple Silicon. Para GPU NVIDIA habría que usar el modelo upstream en PyTorch.
+- Cabe en hardware de consumo Apple: sí, en equipos Apple Silicon con al menos 2 GB de memoria disponible para el proceso.
+- Despliegue: librería MLX, módulo `GLiNER` de speech-swift (Swift) y CLI `speech gliner` con opciones `classify` y `extract` (salida JSON disponible en extracción). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para esta variante.
+- Latencia: 8,8 ms de mediana para enrutamiento con seis etiquetas y 10,0 ms para extracción con dos etiquetas en M5 Pro. No se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Tipo de tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aufklarer/GLiNER2.5-Decide-340M-MLX-fp16 (este) | 340M | 512 tokens | safetensors MLX, FP16 | Apache-2.0 | Conversion para Apple Silicon via MLX; sin reentrenamiento |
-| fastino/GLiNER2.5-Decide (upstream) | 340M | 512 tokens | PyTorch | Apache-2.0 | Modelo original; misma arquitectura y parametros, distinto runtime |
-| Alternativas de clasificacion/NER de proposito general | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| GLiNER2.5-Decide 340M MLX FP16 (esta ficha) | 340M | 512 tokens | Clasificación y extracción NER | Apache-2.0 (MIT para código de conversión) | Hugging Face, formato MLX |
+| fastino/GLiNER2.5-Decide (upstream) | 340M | 512 tokens (según esta conversión) | Clasificación y extracción NER | Apache-2.0 | Hugging Face, PyTorch |
+| Modelos NER encoder-only tipo DeBERTa-v3-large ajustados | ~435M (DeBERTa-v3-large) | 512 tokens | NER fija por conjunto de etiquetas | variable según ajuste | Hugging Face |
 
-No se dispone en la información proporcionada de resultados de benchmarks que permitan comparar el rendimiento frente a otros modelos de clasificación o extracción de entidades de tamaño similar, por lo que no se incluyen cifras comparativas.
+La comparación con alternativas concretas de la misma categoría no está disponible en la información proporcionada más allá del propio modelo upstream, del que esta variante es una conversión directa sin cambios de comportamiento.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo está entrenado y etiquetado exclusivamente para el idioma inglés; no se garantiza su funcionamiento en otros idiomas.
-- No genera texto: cualquier expectativa de respuesta conversacional o generativa queda fuera de su alcance.
-- Las probabilidades son puntuaciones del modelo, no garantías; deben tratarse como señales, no como certezas.
-- Riesgo de alucinación en el sentido de falsos positivos: las menciones extraídas son spans del texto, y valores como fechas u horas se devuelven como texto sin normalizar, por lo que el código de la aplicación debe validarlos y convertirlos.
-- Los offsets de las entidades están expresados en UTF-16, lo que exige cuidado al integrarlos con lenguajes o librerías que usan otro índice de caracteres.
-- Restricciones de licencia: los pesos son Apache-2.0, lo que permite uso comercial; el código de conversión de referencia (gliner2-mlx) es MIT. Debe conservarse la atribución correspondiente.
-- Dependencia de plataforma: esta variante concreta está orientada a MLX y Apple Silicon; para otros entornos conviene partir del modelo upstream en PyTorch.
-- Datos de entrenamiento del modelo original (tokens, composición del dataset, posibles sesgos, uso de RLHF/DPO) no disponibles en la información proporcionada; conviene consultar la model card upstream antes de un despliegue en producción.
-- Cualquier decisión automatizada basada en las puntuaciones del modelo debería incorporar umbrales de confianza y revisión humana en casos de baja certidumbre.
+- El modelo solo soporta inglés; no se documenta cobertura multilingüe.
+- La ventana de contexto es de 512 tokens e incluye tanto el esquema de etiquetas como el texto, por lo que textos largos o esquemas extensos reducen el espacio disponible para el contenido a analizar.
+- No genera texto: no puede usarse para tareas generativas, conversacionales ni de razonamiento libre.
+- Las probabilidades devueltas son puntuaciones del modelo, no garantías; el autor advierte explícitamente de ello.
+- Los spans de entidades son menciones: fechas y horas se devuelven como texto y deben normalizarse en el código de la aplicación.
+- Los offsets son en UTF-16, lo que requiere atención al integrar con lenguajes o librerías que usan otras unidades (por ejemplo, índices de bytes o de puntos de código).
+- Esta variante está atada a MLX y Apple Silicon; no es portable directamente a otros backends sin usar el modelo upstream.
+- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de robustez en la información disponible.
+- Licencia Apache-2.0 para los pesos, lo que permite uso comercial con las obligaciones de la licencia; el código de conversión de referencia es MIT.
+- El modelo tiene un uso muy limitado en la comunidad (20 descargas, 0 likes en el momento de la consulta), por lo que la validación externa es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aufklarer/GLiNER2.5-Decide-340M-MLX-fp16
 - Modelo upstream: https://huggingface.co/fastino/GLiNER2.5-Decide
-- Articulo GLiNER2 (paper): https://arxiv.org/abs/2507.18546
-- Codigo de conversion gliner2-mlx (Andrew Chen Wang): https://github.com/Andrew-Chen-Wang/gliner2-mlx
-- speech-swift (libreria de inferencia en Apple Silicon): https://github.com/soniqo/speech-swift
-- Blog de Fastino sobre GLiNER2.5-Decide: https://fastino.ai/blog/gliner-2-5-decide-open-weight-decision-model
-- MarkTechPost: https://www.marktechpost.com/2026/09/24/fastino-releases-gliner2-5-decide-a-340m-open-weight-decision-model-that-runs-on-cpu/
-- explainx.ai: https://www.explainx.ai/blog/gliner-2-5-decide-fastino-340m-open-weight-decision-model-2026
-- deai.org: https://www.deai.org/news/fastino-gliner2-5-decide-open-weight-decision-model
-- aifuture.org: https://aifuture.org/news/fastino-releases-gliner2-5-decide-a-340m-open-weight-decision-model-that-runs-on-14078
+- Paper GLiNER2: https://arxiv.org/abs/2507.18546
+- Conversión de referencia gliner2-mlx: https://github.com/Andrew-Chen-Wang/gliner2-mlx
+- Librería speech-swift: https://github.com/soniqo/speech-swift

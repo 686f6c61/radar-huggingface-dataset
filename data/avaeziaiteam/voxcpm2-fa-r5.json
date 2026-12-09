@@ -5,7 +5,7 @@
   "author": "avaeziaiteam",
   "url": "https://huggingface.co/avaeziaiteam/VoxCPM2-fa-r5",
   "created_at": "2026-11-11T16:20:16.000Z",
-  "updated_at": "2026-11-11T16:28:59.000Z",
+  "updated_at": "2026-12-06T08:49:35.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-to-speech",
@@ -15,10 +15,6 @@
   ],
   "tags": [
     "safetensors",
-    "text-to-speech",
-    "voxcpm2",
-    "persian",
-    "fa",
     "region:us"
   ],
   "likes": 0,

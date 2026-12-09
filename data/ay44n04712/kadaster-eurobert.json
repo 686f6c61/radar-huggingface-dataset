@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "ay44n04712/kadaster-eurobert",
+  "slug": "ay44n04712-kadaster-eurobert",
+  "author": "ay44n04712",
+  "url": "https://huggingface.co/ay44n04712/kadaster-eurobert",
+  "created_at": "2026-06-24T19:16:05.000Z",
+  "updated_at": "2026-12-09T09:33:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "nl"
+  ],
+  "tags": [
+    "safetensors",
+    "eurobert",
+    "custom_code",
+    "nl",
+    "base_model:EuroBERT/EuroBERT-210m",
+    "base_model:finetune:EuroBERT/EuroBERT-210m",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 7,
+  "trending_score": 0,
+  "parameters": 211766016,
+  "parameters_human": "211.8M",
+  "storage_bytes": 864285705,
+  "storage_human": "864 MB",
+  "context_length": null,
+  "base_model": "EuroBERT/EuroBERT-210m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

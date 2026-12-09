@@ -25,13 +25,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 25,
-  "downloads_30d": 6191,
-  "trending_score": 23,
+  "likes": 26,
+  "downloads_30d": 7176,
+  "trending_score": 24,
   "parameters": 397891136,
   "parameters_human": "397.9M",
-  "storage_bytes": 10164246528,
-  "storage_human": "10.2 GB",
+  "storage_bytes": 14664073856,
+  "storage_human": "14.7 GB",
   "context_length": 262144,
   "base_model": "qvac/VisionPsy2-490M",
   "formats": [

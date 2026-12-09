@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ant-intl/GLM-5.3-Flash-MXFP4",
+  "slug": "ant-intl-glm-5-3-flash-mxfp4",
+  "author": "ant-intl",
+  "url": "https://huggingface.co/ant-intl/GLM-5.3-Flash-MXFP4",
+  "created_at": "2026-12-09T03:49:39.000Z",
+  "updated_at": "2026-12-09T04:59:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "glm5_next",
+    "compressed-tensors",
+    "mxfp4",
+    "fp8",
+    "sglang",
+    "en",
+    "base_model:zai-org/GLM-5.3-Flash-BF16",
+    "base_model:quantized:zai-org/GLM-5.3-Flash-BF16",
+    "license:mit",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 165496249182,
+  "parameters_human": "165.50B",
+  "storage_bytes": 182194237218,
+  "storage_human": "182.2 GB",
+  "context_length": null,
+  "base_model": "zai-org/GLM-5.3-Flash-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

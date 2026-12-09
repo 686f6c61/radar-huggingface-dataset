@@ -5,7 +5,7 @@
   "author": "exalandru",
   "url": "https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ5h-mtp",
   "created_at": "2026-12-05T09:48:03.000Z",
-  "updated_at": "2026-12-05T10:14:38.000Z",
+  "updated_at": "2026-12-08T22:02:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,10 +35,10 @@
   "trending_score": 0,
   "parameters": 30390942355,
   "parameters_human": "30.39B",
-  "storage_bytes": 41829046682,
-  "storage_human": "41.8 GB",
+  "storage_bytes": 46417814266,
+  "storage_human": "46.4 GB",
   "context_length": null,
-  "base_model": "OpenUncensored/Qwen4-35B-A3B-Uncensored",
+  "base_model": "OpenUncensored/Qwen4-35B-A3B-Uncensored, Qwen/Qwen4-35B-A3B",
   "formats": [
     "mlx",
     "safetensors"

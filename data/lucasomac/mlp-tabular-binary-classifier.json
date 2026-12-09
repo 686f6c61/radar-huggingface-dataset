@@ -43,6 +43,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "base_classificacao_binaria (held-out test split)",
+      "metric": null,
+      "value": 0.81
+    }
+  ],
   "sources": []
 }

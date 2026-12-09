@@ -2,94 +2,102 @@
 
 ## Resumen
 
-PrismSQL-9B es un modelo multimodal de tipo imagen-texto-a-texto publicado por el usuario flintglass en Hugging Face, construido como un ajuste fino del modelo base Qwen/Qwen3.5-9B-Base. A pesar del nombre, que sugiere una especialización en SQL, la model card del repositorio reproduce integramente la documentación oficial de Qwen3.5-9B sin aportar detalles sobre el proceso de ajuste, el dataset utilizado ni la tarea concreta para la que fue adaptado. El modelo cuenta con 9.653.104.368 parámetros reales según los pesos en safetensors y un tamaño de repositorio de 20 GB.
+PrismSQL-9B es un modelo especializado en text-to-SQL desarrollado por Flintglass Labs, obtenido mediante ajuste fino del modelo base Qwen/Qwen3.5-9B. Su objetivo es convertir instrucciones en lenguaje natural, junto con un esquema de base de datos SQLite, en consultas SQL correctas y ejecutables. El modelo se distribuye bajo licencia Apache 2.0 y esta pensado para integrarse en pipelines donde la precision de ejecucion SQL es critica.
 
-La arquitectura subyacente es la de Qwen3.5-9B: un transformer causal con codificador de visión, que combina capas de atención lineal Gated DeltaNet con capas de atención con compuerta (Gated Attention) en un esquema híbrido, y que incorpora un mecanismo de predicción multi-token (MTP) entrenado con varios pasos. El contexto nativo es de 262.144 tokens, extensible hasta 1.010.000 tokens según la documentación del modelo base.
+La propuesta tecnica principal es su metodo de entrenamiento: GRPO on-policy con verificacion de ejecucion real en un motor SQLite en memoria. Cada rollout de entrenamiento se ejecuta contra el DDL e INSERTs del esquema y se compara por equivalencia de conjunto de resultados con la consulta de referencia, sin jueces LLM ni destilacion de modelos propietarios. El modelo reporta un 82,00% de precision de ejecucion SQLite en 1.000 consultas de evaluacion y un 74,51% en consultas SQL complejas, con una media de 28,6 tokens generados por consulta.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo derivado de una familia reciente con arquitectura híbrida eficiente; por otro, advierte de que la información disponible sobre el ajuste específico es prácticamente nula, lo que limita seriamente su evaluación para uso en producción. La licencia declarada es Apache 2.0, heredada del modelo base.
+El modelo tiene 9.653.104.368 parametros en formato safetensors, un repositorio de 20 GB y se publica junto con una version GGUF y un adaptador LoRA PEFT independiente. Es relevante ahora porque demuestra que un modelo de 9B puede acercarse a baselines de mayor tamano en tareas de generacion SQL verificable, manteniendo un coste de inferencia bajo y una licencia permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con codificador de visión; híbrido de Gated DeltaNet (atención lineal) y Gated Attention; FFN con dimensión intermedia 12288; MTP multi-paso |
+| Arquitectura | Transformer (derivada de Qwen3.5, familia qwen3_5) |
 | Parametros totales | 9.653.104.368 |
-| Parametros activos | no disponible (no se declara configuración MoE en la información del repositorio; la model card del base menciona MoE disperso de forma genérica, pero no se aportan cifras de parámetros activos) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible en el repositorio; la model card del base declara 201 idiomas y dialectos |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF disponible en flintglass/PrismSQL-9B-GGUF (niveles no especificados) |
+| Idiomas soportados | en, multilingual (sin listado detallado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio separado; adaptador PEFT LoRA en lora/ |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-9B emplea una arquitectura híbrida poco habitual: 32 capas organizadas en 8 bloques de la forma 3 × (Gated DeltaNet → FFN) seguidos de 1 × (Gated Attention → FFN). Las capas Gated DeltaNet usan 32 cabezas de atención lineal para V y 16 para QK, con dimensión de cabeza 128. Las capas Gated Attention usan 16 cabezas para Q y 4 para KV, con dimensión de cabeza 256 y dimensión de RoPE de 64. La dimensión oculta es 4096 y el vocabulario tiene 248.320 entradas (con padding). El modelo incorpora además un módulo MTP entrenado con múltiples pasos, orientado a decodificación especulativa y a mejorar el throughput.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9,65 mil millones de parametros. Sobre esa base se aplica un ajuste fino con GRPO (variante de PPO con clipping) en regimen on-policy y con recompensa verificada por ejecucion (RLVR). La innovacion central es que cada rollout se ejecuta en un motor SQLite en memoria aislado, usando el DDL y los INSERT del esquema, y la recompensa se calcula comparando el conjunto de resultados normalizado con el de la consulta de referencia. No se emplea LLM-as-a-judge ni destilacion de modelos propietarios.
 
-Según la model card del base, el entrenamiento combina preentrenamiento y postentrenamiento, con fusión temprana de tokens multimodales, aprendizaje por refuerzo escalado en entornos multiagente y una infraestructura de entrenamiento que declara cerca del 100 % de eficiencia multimodal respecto al entrenamiento solo de texto. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si el ajuste fino de PrismSQL-9B empleó RLHF, DPO o supervisión directa; toda esa información relativa al ajuste específico está ausente del repositorio.
+Los datos de entrenamiento provienen de conjuntos Apache 2.0: flintglass/PrismSQL-Hard-Corpus y gretelai/synthetic_text_to_sql. El autor advierte que el split de test de PrismSQL-Hard comparte el mismo pipeline generador sintetico que el split de entrenamiento (esquemas y consultas disjuntos, pero no OOD humano independiente), lo que debe tenerse en cuenta al interpretar los resultados. No se detalla el numero total de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: procesa entradas de imagen y texto y genera respuestas textuales (pipeline image-text-to-text).
-- Comprensión visual: al heredar el codificador de visión del base, puede describir imágenes, responder preguntas sobre ellas y extraer información visual.
-- Razonamiento, código y matemáticas: la model card del base declara paridad con Qwen3 y superioridad frente a Qwen3-VL en benchmarks de razonamiento, programación, agentes y comprensión visual.
-- Soporte multilingüe: el base declara 201 idiomas y dialectos, aunque el repositorio derivado no confirma qué idiomas conserva tras el ajuste.
-- Compatibilidad con tool calling y function calling: no confirmada explícitamente para este ajuste; el ecosistema del base (transformers, vLLM, SGLang, KTransformers) la hace plausible, pero no está documentada.
-- Capacidades de agente y razonamiento multi-paso: el base fue entrenado con RL en entornos multiagente; no hay evidencia de que el ajuste las preserve.
-- Modo de razonamiento extendido (etiquetas think): presente en la familia Qwen3.5 según la documentación del base; no verificado en este repositorio.
+- Generacion de consultas SQLite a partir de lenguaje natural y un esquema DDL.
+- Razonamiento sobre estructuras relacionales: joins simples y multiples, agregaciones, subconsultas y funciones de ventana.
+- Salida concisa: media de 28,6 tokens por consulta, lo que reduce latencia y coste.
+- Soporte de conversacion multi-turno mediante plantilla de chat (apply_chat_template).
+- Capacidad multimodal declarada por el tag image-text-to-text del modelo base, aunque no se documenta su uso en la model card.
+- Soporte multilingue declarado (en y multilingual), sin listado de idiomas concreto.
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso.
+- No se documenta modo thinking ni etiquetas think.
 
 ## Casos de uso
 
-- Extracción de datos estructurados a partir de capturas de pantalla o documentos escaneados: el pipeline image-text-to-text permite enviar una imagen de una tabla o formulario y obtener texto estructurado, aprovechando el codificador de visión y el contexto largo para concatenar múltiples páginas.
-- Asistente de consultas sobre bases de datos con contexto documental extenso: con 262.144 tokens nativos, se puede inyectar un esquema completo de base de datos junto con documentación y ejemplos de consultas en un único prompt, aunque la calidad específica en SQL de este ajuste no está documentada.
-- Análisis de documentación técnica con imágenes: manuales, diagramas de arquitectura y capturas de paneles de monitorización pueden procesarse conjuntamente con texto gracias al contexto largo y a la entrada multimodal.
-- Prototipado de agentes multimodales: la compatibilidad declarada con vLLM y SGLang facilita desplegar el modelo como backend de un agente que reciba imágenes y texto, siempre que se valide previamente el comportamiento del ajuste.
-- Generación asistida de informes a partir de gráficos: el modelo puede recibir una gráfica y un conjunto de instrucciones textuales para redactar un resumen, aprovechando la ventana de contexto para incluir el histórico de conversación.
-- Investigación sobre ajustes finos de la familia Qwen3.5: al ser un derivado con licencia Apache 2.0 y pesos safetensors, sirve como caso de estudio para comparar el comportamiento del base frente al ajuste, aunque la ausencia de documentación del proceso limita las conclusiones.
+- Asistentes de analitica para bases SQLite: el modelo traduce preguntas de negocio a consultas ejecutables sobre el esquema, con verificacion previa en un entorno de pruebas antes de lanzarlas en produccion.
+- Generacion de consultas en herramientas BI internas: integrado como endpoint de text-to-SQL, permite a usuarios no tecnicos obtener resultados sin escribir SQL, con la ventaja de su alta precision en joins y agregaciones.
+- Automatizacion de tests de datos: el modelo puede generar consultas de validacion (conteos, comprobaciones de integridad, agregaciones) a partir de descripciones, reduciendo el trabajo manual en pipelines de calidad de datos.
+- Migracion y refactorizacion de consultas: dado un esquema y una consulta de referencia en lenguaje natural, produce SQL compatible con SQLite para reemplazar consultas legadas o adaptar logica entre entornos.
+- Educacion y formacion en SQL: sirve como generador de ejemplos y soluciones sobre esquemas didacticos, con salidas cortas y faciles de revisar.
+- Copiloto en editores y notebooks: al ser un modelo de 9B con salida breve, puede desplegarse en local o en GPU consumer para autocompletar consultas mientras el analista escribe el esquema.
+- Generacion de datos sinteticos de consultas: util para crear pares pregunta-SQL sobre esquemas propios y ampliar conjuntos de evaluacion internos.
 
 ## Benchmarks y rendimiento
 
-La model card incluida en el repositorio reproduce la tabla de benchmarks del modelo base Qwen3.5-9B frente a GPT-OSS-120B, GPT-OSS-20B, Qwen3-Next-80B-A3B-Thinking y Qwen3-30BA3B-Thinking-2507. Los datos corresponden al base, no al ajuste PrismSQL-9B, y no hay benchmarks publicados específicos de este último.
+Evaluacion de ejecucion SQLite en memoria sobre 1.000 consultas (temperature=0, equivalencia de conjunto de resultados):
 
-| Benchmark | GPT-OSS-120B | GPT-OSS-20B | Qwen3-Next-80B-A3B-Thinking | Qwen3-30BA3B-Thinking-2507 | Qwen3.5-9B (base) | Qwen3.5-4B |
-|---|---|---|---|---|---|---|
-| MMLU-Pro | 80,8 | 74,8 | 82,7 | 80,9 | 82,5 | 79,1 |
-| MMLU-Redux | 91,0 | 87,8 | 92,5 | 91,4 | no disponible en el extracto | no disponible en el extracto |
+| Modelo | Overall SQLite Exec | Complex SQL | Macro Complexity | Single Join | Multi-Join | Aggregation | Subqueries | Window Fns | Avg Tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen/Qwen3.5-4B (Base) | 78,80% | 68,41% | 61,84% | 70,0% | 58,8% | 71,0% | 71,4% | 45,5% | 31,2 |
+| Qwen/Qwen3.5-9B (Base) | 80,00% | 68,85% | 64,44% | 75,0% | 64,7% | 68,8% | 69,4% | 40,9% | 30,1 |
+| Inkling-2-Mini (Base) | 77,50% | 67,10% | 61,19% | 72,1% | 52,9% | 68,3% | 69,4% | 36,4% | 266,3 |
+| flintglass/PrismSQL-4B (4,5B) | 80,60% | 71,24% | 63,64% | 77,9% | 64,7% | 71,4% | 73,5% | 40,9% | 28,1 |
+| flintglass/Inkling-2-Mini-PrismSQL (26,4B MoE) | 81,00% | 71,68% | 66,00% | 78,6% | 58,8% | 71,4% | 71,4% | 50,0% | 113,0 |
+| flintglass/PrismSQL-9B (9B) | 82,00% | 74,51% | 65,86% | 80,7% | 70,6% | 75,9% | 71,4% | 45,5% | 28,6 |
 
-No se han publicado resultados de benchmarks del ajuste PrismSQL-9B en la información disponible.
+Baselines adicionales citados en leaderboard.json sobre PrismSQL-Hard: GPT-OSS-120B 92,61%, Qwen3.8-27B 91,91%, Gemma-4-31B-IT 91,49%, Qwen3.6-35B-A3B 90,38%, DeepSeek-V3.2 89,68% (marcados con daga en la model card; metodologia no detallada).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión nativa (BF16): aproximadamente 19,3 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda un mínimo de 24 GB.
-- Cuantización a 8 bits: alrededor de 10 GB de pesos, viable en GPUs de 16-24 GB.
-- Cuantización a 4 bits: alrededor de 5-6 GB de pesos, viable en GPUs de consumo como RTX 4060 Ti 16 GB o RTX 4070 en adelante, siempre que existan pesos cuantizados publicados (no confirmado en el repositorio).
-- GPUs recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 para inferencia en BF16; GPUs de 16 GB o menos requieren cuantización.
-- Opciones de despliegue: transformers, vLLM, SGLang y KTransformers según la model card del base; llama.cpp y Ollama no están confirmados para esta arquitectura híbrida.
-- Latencia y throughput: no disponibles; la arquitectura híbrida con atención lineal y MTP está diseñada para alto throughput, pero no se aportan cifras medidas para este repositorio.
+- VRAM estimada en bf16: aproximadamente 19-20 GB de pesos, mas overhead de activaciones y KV cache; se recomienda 24 GB o mas.
+- En cuantizacion GGUF de 8 bits: en torno a 10-11 GB; en 4 bits: en torno a 6-7 GB (estimacion orientativa, no publicada por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16; RTX 3090/4080 y GPUs de 12-16 GB para cuantizaciones GGUF.
+- Cabe en GPU consumer: si, en RTX 4090 a bf16 y en GPUs de 8-16 GB con GGUF cuantizado.
+- Opciones de despliegue: transformers (documentado), llama.cpp, Ollama y LM Studio mediante el repositorio GGUF; vLLM y TGI no estan documentados explicitamente.
+- Latencia y throughput: no disponibles; la salida media de 28,6 tokens por consulta sugiere baja latencia en generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| PrismSQL-9B | 9,65 B | 262.144 (extensible a 1,01 M) | Apache 2.0 | Hugging Face, 22 descargas | Ajuste sin documentación de proceso ni benchmarks propios |
-| Qwen3.5-9B (base) | 9 B | 262.144 (extensible a 1,01 M) | Apache 2.0 | Hugging Face, oficial | Modelo de referencia con benchmarks publicados |
-| Qwen3.5-4B | 4 B | no disponible | Apache 2.0 | Hugging Face, oficial | Versión menor de la misma familia; MMLU-Pro 79,1 |
-| GPT-OSS-20B | 20 B | no disponible | no disponible | no disponible | MMLU-Pro 74,8 según la tabla del base |
+| Modelo | Parametros | Contexto | Overall SQLite Exec | Complex SQL | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| PrismSQL-9B | 9,65B | no disponible | 82,00% | 74,51% | Apache 2.0 | HF (safetensors, GGUF, LoRA) |
+| PrismSQL-4B | 4,5B | no disponible | 80,60% | 71,24% | Apache 2.0 | HF |
+| Inkling-2-Mini-PrismSQL | 26,4B MoE | no disponible | 81,00% | 71,68% | Apache 2.0 | HF |
+| Qwen/Qwen3.5-9B (base) | 9B | no disponible | 80,00% | 68,85% | Apache 2.0 | HF |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación del ajuste: no se describe el dataset, el método de entrenamiento ni la tarea objetivo, lo que impide evaluar si el modelo cumple lo que su nombre sugiere (especialización en SQL).
-- La model card del repositorio es una copia de la del base Qwen3.5-9B; no aporta información sobre cambios de comportamiento, sesgos introducidos o capacidades perdidas.
-- Riesgo de alucinación: inherente a los modelos generativos de este tamaño; sin benchmarks específicos no puede acotarse.
-- Idiomas: el repositorio no declara idiomas soportados; la cobertura de 201 idiomas corresponde al base y podría no mantenerse tras el ajuste.
-- Licencia Apache 2.0: permite uso comercial, pero el titular del ajuste no ofrece garantías ni soporte; conviene verificar la licencia del base enlazada en la model card.
-- Contexto extendido: la extensión hasta 1.010.000 tokens requiere técnicas adicionales y no está garantizada su calidad más allá de los 262.144 tokens nativos.
-- Despliegue: la arquitectura híbrida con Gated DeltaNet puede no estar soportada por todas las herramientas de inferencia; verificar compatibilidad con llama.cpp u Ollama antes de planificar producción.
-- Popularidad mínima (22 descargas, 0 likes) y fecha de creación posterior a la de esta ficha: indica un modelo sin validación comunitaria.
+- El conjunto de evaluacion PrismSQL-Hard comparte pipeline generador sintetico con el split de entrenamiento; los resultados pueden no reflejar rendimiento en consultas SQL escritas por humanos fuera de distribucion.
+- Los baselines de leaderboard.json (GPT-OSS-120B, Qwen3.8-27B, Gemma-4-31B-IT, etc.) no detallan metodologia ni condiciones de evaluacion en la informacion disponible.
+- Especializado en SQLite; no se garantiza correccion en otros dialectos SQL (PostgreSQL, MySQL, T-SQL) sin validacion adicional.
+- Riesgo de alucinacion en nombres de tablas, columnas o funciones no presentes en el esquema; se recomienda validar la consulta contra el DDL antes de ejecutarla.
+- No se documentan sesgos especificos ni evaluaciones de robustez multilingue, pese a declarar soporte multilingual.
+- La longitud de contexto no esta publicada; consultas con esquemas muy grandes pueden superar la ventana efectiva.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; verificar la licencia del modelo base Qwen3.5-9B y de los datasets de entrenamiento antes de un despliegue en produccion.
+- El tag image-text-to-text del modelo base no implica que PrismSQL-9B conserve capacidades de vision utiles; no se documentan.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/flintglass/PrismSQL-9B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B-Base
-- Licencia del base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
-- Blog oficial de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
+- Modelo en Hugging Face: https://huggingface.co/flintglass/PrismSQL-9B
+- GGUF: https://huggingface.co/flintglass/PrismSQL-9B-GGUF
+- PrismSQL-4B: https://huggingface.co/flintglass/PrismSQL-4B
+- Inkling-2-Mini-PrismSQL: https://huggingface.co/flintglass/Inkling-2-Mini-PrismSQL
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismSQL-Hard-Corpus
+- Dataset complementario: https://huggingface.co/datasets/gretelai/synthetic_text_to_sql

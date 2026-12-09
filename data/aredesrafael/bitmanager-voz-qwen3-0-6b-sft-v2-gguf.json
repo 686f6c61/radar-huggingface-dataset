@@ -5,7 +5,7 @@
   "author": "aredesrafael",
   "url": "https://huggingface.co/aredesrafael/bitmanager-voz-qwen3-0.6b-sft-v2-gguf",
   "created_at": "2026-12-08T14:14:53.000Z",
-  "updated_at": "2026-12-08T14:15:27.000Z",
+  "updated_at": "2026-12-08T16:07:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 596049920,
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "aredesrafael/qwen3-0.6b-ptbr-form-fill-sft-v2-gguf",
+  "renamed_at": "2026-12-09T06:14:03.942Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,104 +2,90 @@
 
 ## Resumen
 
-NBR-1B-Portuguese-MCQ-GGUF es un repositorio de conversión de formatos: contiene tres cuantizaciones GGUF del modelo `limajr/NBR-1B-Portuguese-MCQ`, un modelo de lenguaje en portugués de 1.279.887.360 parámetros (aproximadamente 1,28 B) publicado por el usuario limajr. El repositorio no aporta pesos nuevos ni entrenamiento adicional: el autor, guicybercode, se limita a convertir los pesos originales a GGUF mediante `convert_hf_to_gguf.py` y a generar variantes Q4_K_M, Q8_0 y F16 con `llama-quantize` de llama.cpp. Todo el mérito del modelo corresponde a los autores originales, y la licencia Apache-2.0 se mantiene.
+NBR-1B-Portuguese-MCQ-GGUF es una conversión a formato GGUF del modelo limajr/NBR-1B-Portuguese-MCQ, un modelo de lenguaje causal de 1.279.887.360 parámetros (aproximadamente 1,28 mil millones) especializado en portugués, con orientación declarada hacia preguntas de opción múltiple (MCQ). El repositorio lo publica el usuario guicybercode, que actúa únicamente como conversor de formato: el desarrollo del modelo original corresponde a limajr. La relevancia de esta ficha reside en que permite ejecutar el modelo en CPU sin Python ni GPU, mediante llama.cpp u Ollama, lo que rebaja la barrera de entrada para experimentación local en portugués.
 
-Su relevancia es práctica: permite ejecutar un modelo de 1,28 B en portugués en CPU o en GPUs de consumo gracias a un fichero Q4_K_M de solo 835 MB, sin necesidad de infraestructura de inferencia más pesada. El nombre del modelo sugiere un ajuste orientado a preguntas de opción múltiple (MCQ) en portugués, aunque la model card no documenta el proceso de entrenamiento, los datos utilizados ni la ventana de contexto.
+El paquete incluye tres cuantizaciones generadas con llama.cpp a partir de una conversión previa a F16: Q4_K_M (835 MB), Q8_0 (1,36 GB) y F16 (2,56 GB). El repositorio ocupa 4,8 GB en total. La licencia es Apache-2.0, heredada del modelo original, lo que facilita el uso comercial y la redistribución con atribución.
 
-Conviene tratarlo con cautela: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, no se han publicado benchmarks sobre los ficheros cuantizados y la propia prueba de humo del autor (una completion sin plantilla de chat) produce errores factuales evidentes, como afirmar que la capital de Brasil es São Paulo.
+No se han publicado resultados de benchmarks para estas cuantizaciones. El único control realizado por el autor es un "smoke test" de carga y generación con temperatura 0, que confirma que los ficheros producen texto en portugués pero que, según el propio autor, no constituye una evaluación. Cualquier decisión de producción debe basarse en la model card del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no especificada en la model card; el modelo base es de tipo text-generation con 1,28 B de parametros) |
-| Parametros totales | 1.279.887.360 (~1,28 B) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (835 MB), Q8_0 (1,36 GB), F16 (2,56 GB) |
-| Idiomas soportados | portugues (pt) |
+| Arquitectura | Transformer causal (causal-lm); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 1.279.887.360 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, F16 |
+| Idiomas soportados | Portugues (pt), con etiqueta adicional pt-br |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (el modelo base se distribuye en safetensors) |
+| Formato de pesos | GGUF (los pesos originales en safetensors pertenecen al modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base: la model card del repositorio cuantizado solo declara `pipeline_tag: text-generation`, el idioma `pt` y el tamano de 1,28 B de parametros. No se especifica si se trata de un transformer decoder-only denso, ni la familia de la que deriva, ni la longitud de contexto nativa, ni la composicion del vocabulario o del tokenizador. Tampoco se documentan las dimensiones de las capas, el numero de cabezas de atencion ni el uso de tecnicas como GQA, RoPE o decodificacion especulativa.
+El modelo base es un causal language model de aproximadamente 1,28 mil millones de parametros, etiquetado como modelo pequeno de lenguaje ("small-language-model") y orientado a portugues. La informacion disponible no detalla la arquitectura interna (numero de capas, dimensiones de atencion, tipo de normalizacion ni uso de atencion agrupada), el volumen de tokens de entrenamiento, la composicion del corpus ni si se aplicaron fases de RLHF o DPO. Tampoco se especifica la longitud de contexto nativa.
 
-Respecto al entrenamiento, no hay informacion sobre el numero de tokens, la composicion del corpus, la posible fase de instruccion (SFT), ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El sufijo "MCQ" del nombre apunta a un ajuste para responder preguntas de opcion multiple en portugues, pero se trata de una inferencia a partir de la denominacion y no de un dato documentado. La unica innovacion tecnica verificable en este repositorio es la propia conversion a GGUF y la generacion de las tres cuantizaciones con llama.cpp (compilado en Linux x86_64 sobre CPU), lo que habilita inferencia en CPU y en GPUs de gama baja.
+La contribucion de este repositorio es exclusivamente de formato: se ejecuto `convert_hf_to_gguf.py` sobre el modelo base para obtener F16 y, a partir de ahi, `llama-quantize` para generar Q4_K_M y Q8_0 con llama.cpp master sobre Linux x86_64. No hay reentrenamiento, destilacion ni ajuste posterior. La innovacion practica es la disponibilidad de pesos GGUF listos para inferencia en CPU, con compatibilidad declarada con llama.cpp, Ollama y text-generation-inference.
 
 ## Capacidades
 
-- Generacion de texto en portugues: es la unica capacidad declarada explicitamente por el autor (`language: pt`, `pipeline_tag: text-generation`).
-- Respuesta a preguntas de opcion multiple: presumiblemente el objetivo del ajuste segun el nombre del modelo, aunque no hay evaluacion publicada que lo confirme.
-- Inferencia local ligera: los ficheros GGUF funcionan con llama.cpp y con los runners compatibles (Ollama, llama-cpp-python, LM Studio).
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que el repositorio puede servirse mediante la infraestructura de Hugging Face.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; sin datos que lo respalden.
-- Capacidades multilingues: no disponibles; el modelo esta etiquetado solo para portugues.
-- Vision, audio o modo "thinking": no disponibles.
+- Generacion de texto en portugues (variante brasileña segun las etiquetas del repositorio).
+- Respuesta a preguntas de opcion multiple (MCQ), proposito declarado en el nombre del modelo base.
+- Inferencia local en CPU sin dependencias de Python ni GPU.
+- Compatibilidad con llama.cpp mediante `llama-completion` y con Ollama.
+- Soporte de plantilla de chat: no confirmado; el smoke test se ejecuto como completion en bruto sin plantilla de chat.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponibles.
+- Vision, audio o modo thinking: no disponibles.
+- Capacidades multilingues: limitadas al portugues segun la etiqueta de idioma del repositorio.
 
 ## Casos de uso
 
-- Clasificacion y respuesta de preguntas tipo test en portugues: el modelo puede puntuar o generar respuestas a items de opcion multiple en entornos educativos o de evaluacion, que es el uso que sugiere su denominacion. Requiere validacion previa contra un conjunto de referencia, dado que no hay benchmarks publicados.
-- Prototipado rapido en local: con 835 MB en Q4_K_M se puede levantar un servicio de generacion de texto en un portatil sin GPU para probar plantillas de prompt, tokenizadores y flujos de integracion antes de invertir en un modelo mayor.
-- Generacion de texto en portugues en entornos con recursos muy limitados: despliegue en dispositivos edge, contenedores pequeños o funciones serverless con poca RAM, donde un modelo de 1,28 B en Q4_K_M es viable y uno de 7 B no lo seria.
-- Filtrado y preprocesado de corpus en portugues: uso como modelo auxiliar para tareas de etiquetado, deduplicacion semantica o generacion de datos sinteticos a pequeña escala, aceptando la perdida de calidad frente a modelos mayores.
-- Base para experimentos de cuantizacion y evaluacion: util como caso de estudio para medir la degradacion entre F16, Q8_0 y Q4_K_M en una lengua concreta, ya que el repositorio incluye las tres variantes del mismo modelo.
-- Educacion e investigacion sobre modelos pequeños: analisis de capacidades emergentes, sesgos y alucinacion en modelos de ~1 B entrenados en una unica lengua romance, con la ventaja de que la inferencia es reproducible en hardware asequible.
+- Evaluacion de MCQ en portugues: el modelo puede usarse como linea base para experimentos de respuesta a preguntas de opcion multiple en entornos academicos, ejecutandose en portatiles sin GPU gracias a la cuantizacion Q4_K_M de 835 MB.
+- Prototipado offline en CPU: equipos sin acceso a GPU pueden desplegar el modelo con Ollama para validar ideas de producto en portugues antes de invertir en infraestructura.
+- Generacion de texto asistida en aplicaciones de escritorio: al caber en memoria RAM convencional, permite integrar autocompletado o redaccion breve en herramientas locales sin conexion.
+- Filtrado y clasificacion de texto en portuguess: utilizable como generador de etiquetas o respuestas cortas en pipelines de procesamiento por lotes donde el coste por token es critico.
+- Educacion y demostraciones: sirve para ensenar el funcionamiento de la cuantizacion GGUF y de llama.cpp en cursos, comparando la calidad de salida entre Q4_K_M, Q8_0 y F16.
+- Pruebas de regresion de infraestructura: su tamano reducido lo hace adecuado para validar despliegues de llama.cpp, Ollama o TGI en entornos CI antes de mover modelos mayores.
+- Investigacion sobre modelos pequenos en portugues: punto de partida para estudiar el comportamiento de modelos de ~1B parametros en una lengua con menos recursos, siempre que se complemente con evaluaciones propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ejecuto ninguna evaluacion sobre los ficheros cuantizados y remite a la model card del modelo original para las mediciones de los autores. La unica prueba incluida es una "smoke test" de completion cruda (prompt `A capital do Brasil é`, 48 tokens, temperatura 0, sin plantilla de chat), cuyo objetivo declarado es unicamente comprobar que los ficheros cargan y producen texto en portugues; el propio autor advierte de que no constituye una evaluacion.
-
-| Prueba | Fichero | Resultado observado | Valoracion |
-|---|---|---|---|
-| Completion cruda, 48 tokens, temp. 0 | Q4_K_M | "A capital do Brasil é a cidade de São Paulo..." y continuacion divagatoria sobre economia y poblacion | Error factual: la capital es Brasilia; salida incoherente |
-| Completion cruda, 48 tokens, temp. 0 | Q8_0 | "A capital do Brasil é a cidade de São Paulo" seguido de repeticiones sobre nombres de presidentes y fin de texto | Error factual y degeneracion con repeticion |
-
-Comparacion con modelos similares: no disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ejecutaron benchmarks sobre los ficheros cuantizados y que el smoke test solo verifica la carga y la generacion de texto en portugues. Como referencia cualitativa, con el prompt "A capital do Brasil é" y temperatura 0, la salida de Q4_K_M responde "Sao Paulo" (incorrecto; la capital es Brasilia) y continua con texto divagatorio; la salida de Q8_0 tambien responde "Sao Paulo" y deriva en contenido politico. Estos resultados no constituyen una evaluacion y sugieren precaucion sobre la fiabilidad factual del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculo a partir del tamano de fichero mas overhead de contexto, no publicado por el autor):
-  - Q4_K_M: en torno a 1,0-1,3 GB.
-  - Q8_0: en torno a 1,6-1,9 GB.
-  - F16: en torno a 2,8-3,2 GB.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM puede ejecutar la variante F16; una GTX 1650, RTX 3050, RTX 4060 o superior es suficiente para las tres cuantizaciones. Para servir varias peticiones concurrentes con contexto largo son preferibles tarjetas con 8-16 GB (RTX 4070/4080, L4, A10). No se requiere A100 ni H100.
-- Cabe en GPU consumer: si, en todas las cuantizaciones, incluso en iGPU con memoria unificada para Q4_K_M.
-- Cabe en CPU: si; el autor construyo y probo los ficheros en Linux x86_64 sobre CPU, y la variante Q4_K_M de 835 MB se ejecuta comodamente en cualquier portatil actual.
-- Opciones de despliegue: llama.cpp (`llama-completion`, `llama-server`), Ollama, llama-cpp-python, LM Studio, y cualquier runtime compatible con GGUF. Para vLLM o TGI no hay confirmacion de soporte en la informacion disponible.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM/RAM estimada: Q4_K_M requiere aproximadamente 0,9-1,2 GB de RAM; Q8_0 alrededor de 1,5-1,8 GB; F16 en torno a 2,8-3,2 GB (incluyendo overhead de contexto y runtime).
+- GPU recomendadas: no son necesarias; cualquier GPU con al menos 4 GB de VRAM puede alojar la version F16. Para CPU, basta con un procesador x86_64 moderno.
+- Compatibilidad con GPU de consumo: si, practicamente cualquier GPU de consumo reciente puede ejecutar las tres cuantizaciones; el modelo esta pensado para CPU.
+- Opciones de despliegue: llama.cpp (`llama-completion`, `llama-quantize`), Ollama y text-generation-inference (segun etiquetas del repositorio).
+- Latencia y throughput: no disponibles en la informacion proporcionada. Con 1,28B parametros en Q4_K_M sobre CPU, se espera una generacion interactiva en hardware de escritorio, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparacion con alternativas de la misma categoria no esta disponible. Como referencia interna, la unica comparacion posible es entre las tres cuantizaciones del mismo repositorio y el modelo base del que derivan:
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| NBR-1B-Portuguese-MCQ-GGUF | 1,28B | No disponible | Portugues | Apache-2.0 | GGUF |
+| limajr/NBR-1B-Portuguese-MCQ (base) | 1,28B | No disponible | Portugues | Apache-2.0 | Safetensors |
+| Modelos pequenos multilingues de ~1B (p. ej. familia Qwen o Llama) | ~1-1,5B | Variable | Multiples | Variable | GGUF, safetensors |
 
-| Modelo / variante | Parametros | Contexto | Formato | Tamano | Licencia | Estado |
-|---|---|---|---|---|---|---|
-| NBR-1B-Portuguese-MCQ (base, limajr) | 1,28 B | no disponible | safetensors | no disponible | Apache-2.0 | Publicado; sin evaluacion verificada en esta ficha |
-| NBR-1B-Portuguese-MCQ-GGUF F16 | 1,28 B | no disponible | GGUF | 2,56 GB | Apache-2.0 | Conversion; sin benchmarks |
-| NBR-1B-Portuguese-MCQ-GGUF Q8_0 | 1,28 B | no disponible | GGUF | 1,36 GB | Apache-2.0 | Conversion; sin benchmarks |
-| NBR-1B-Portuguese-MCQ-GGUF Q4_K_M | 1,28 B | no disponible | GGUF | 835 MB | Apache-2.0 | Conversion; sin benchmarks |
-| Alternativas de ~1 B en portugues | no disponible | no disponible | no disponible | no disponible | no disponible | No identificadas en la informacion disponible |
+La comparacion cuantitativa con alternativas no esta disponible: no hay benchmarks publicados de este modelo ni datos de rendimiento que permitan situarlo frente a otros modelos de ~1B parametros. La ventaja diferencial frente al modelo base es el formato GGUF y la ejecucion en CPU; frente a modelos multilingues genericos, la especializacion en portugues es la unica diferencia documentada.
 
 ## Limitaciones y advertencias
 
-- Calidad factual muy limitada: la propia prueba de humo del autor produce un error factual flagrante (situa la capital de Brasil en Sao Paulo) tanto en Q4_K_M como en Q8_0, lo que desaconseja su uso en tareas que requieran precision factual sin verificacion externa.
-- Degeneracion de la salida: la muestra de Q8_0 encadena repeticiones y termina en un token de fin de texto en 48 tokens, indicativo de incoherencia y bucles en generacion libre.
-- Ausencia total de evaluacion: no hay benchmarks del modelo base ni de las cuantizaciones en la informacion disponible; no se puede afirmar nada sobre su rendimiento relativo frente a alternativas.
-- Adopcion nula y validacion comunitaria inexistente: 0 descargas y 0 likes en el momento de la consulta; el repositorio no ha sido contrastado por terceros.
-- Monolingue: etiquetado solo para portugues; no hay evidencia de capacidades en castellano, ingles u otras lenguas. Riesgo de respuestas degradadas fuera del portugues.
-- Ventana de contexto desconocida: al no documentarse la longitud de contexto, no se puede disenar un caso de uso con prompts largos ni garantizar el comportamiento mas alla de unas pocas lineas.
-- Trazabilidad del entrenamiento inexistente: se desconoce el corpus, el proceso de ajuste y si hubo alineacion; no es posible evaluar sesgos de forma sistematica. Cabe esperar sesgos inhererentes al corpus portugues utilizado, pero no estan documentados.
-- Riesgo de alucinacion: alto, coherente con un modelo denso de ~1 B sin evaluacion publicada; cualquier salida debe validarse en produccion.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion y conservacion del aviso de licencia; el repositorio no anade restricciones, pero conviene verificar la licencia del modelo base por si hubiera cambiado.
-- Naturaleza del repositorio: es solo una conversion de formato; los problemas del modelo original se heredan integramente y no deben atribuirse al cuantizador.
-- No recomendado como modelo de produccion para atencion al cliente, generacion de codigo o tareas agenticas sin una evaluacion propia previa y, previsiblemente, sin un modelo de mayor tamano como alternativa.
+- Fiabilidad factual baja segun el propio smoke test: el modelo afirma que la capital de Brasil es Sao Paulo, un error factual basico.
+- Riesgo elevado de alucinacion y de derivas tematicas, incluyendo contenido politico no solicitado en las salidas de ejemplo.
+- No se han publicado evaluaciones de sesgo, toxicidad ni seguridad.
+- Longitud de contexto desconocida; no se recomienda su uso en tareas que requieran ventanas largas sin verificacion previa.
+- Cobertura limitada al portugues; el rendimiento en castellano u otras lenguas no esta documentado y probablemente sea deficiente.
+- El repositorio es una conversion de terceros: los creditos y la responsabilidad sobre el comportamiento del modelo recaen en limajr, no en guicybercode.
+- Aunque la licencia Apache-2.0 permite uso comercial, la falta de evaluaciones y los errores factuales observados desaconsejan su despliegue en produccion sin una validacion exhaustiva y salvaguardas.
+- No se ha confirmado la existencia de plantilla de chat; el uso como asistente conversacional puede requerir ingenieria de prompt adicional.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizaciones GGUF): https://huggingface.co/guicybercode/NBR-1B-Portuguese-MCQ-GGUF
+- Repositorio GGUF: https://huggingface.co/guicybercode/NBR-1B-Portuguese-MCQ-GGUF
 - Modelo base: https://huggingface.co/limajr/NBR-1B-Portuguese-MCQ
-- llama.cpp (herramientas de conversion y cuantizacion): https://github.com/ggml-org/llama.cpp
-- Paper, blog, demo o repositorio adicional del autor: no disponible
-- La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo; los enlaces encontrados no guardan relacion con el y se han descartado.
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com
+- Text generation inference: https://github.com/huggingface/text-generation-inference

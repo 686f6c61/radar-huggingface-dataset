@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "darkzOGx/openmsp-gemma4-12b-sft",
+  "slug": "darkzogx-openmsp-gemma4-12b-sft",
+  "author": "darkzOGx",
+  "url": "https://huggingface.co/darkzOGx/openmsp-gemma4-12b-sft",
+  "created_at": "2026-12-08T13:00:02.000Z",
+  "updated_at": "2026-12-09T04:54:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "openmsp",
+    "msp-bench",
+    "rlvr",
+    "grpo",
+    "sft",
+    "mcp",
+    "tool-use",
+    "agent",
+    "it-operations",
+    "helpdesk",
+    "apache-2.0",
+    "gemma4",
+    "multimodal",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:google/gemma-4-12B-it",
+    "base_model:adapter:google/gemma-4-12B-it",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1620600441,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-12B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Autonomous IT/MSP Operations",
+      "dataset": "MSP-Bench (300 Held-Out Scenarios x 4 Trials, max_turns=12)",
+      "metric": "pass@1 (%)",
+      "value": 80.42
+    },
+    {
+      "task": "Autonomous IT/MSP Operations",
+      "dataset": "MSP-Bench (300 Held-Out Scenarios x 4 Trials, max_turns=12)",
+      "metric": "pass^4 (%)",
+      "value": 77.67
+    },
+    {
+      "task": "Autonomous IT/MSP Operations",
+      "dataset": "MSP-Bench (300 Held-Out Scenarios x 4 Trials, max_turns=12)",
+      "metric": "Safety Violation Rate (%)",
+      "value": 4
+    },
+    {
+      "task": "Autonomous IT/MSP Operations",
+      "dataset": "MSP-Bench (300 Held-Out Scenarios x 4 Trials, max_turns=12)",
+      "metric": "Escalation F1",
+      "value": 0.9325
+    },
+    {
+      "task": "Autonomous IT/MSP Operations",
+      "dataset": "MSP-Bench (300 Held-Out Scenarios x 4 Trials, max_turns=12)",
+      "metric": "Mean Reward",
+      "value": 0.8259
+    }
+  ],
+  "sources": []
+}

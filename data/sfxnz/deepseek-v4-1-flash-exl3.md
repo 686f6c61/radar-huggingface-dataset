@@ -2,96 +2,108 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-EXL3 es un empaquetado cuantizado del modelo deepseek-ai/DeepSeek-V4.1-Flash, publicado por el usuario sfxnz en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos: los expertos enrutados del modelo original se recuantizan a EXL3 con 2.0 bits por peso (bpw) y codebook MCG, mientras que el resto de tensores conservan los dtypes del checkpoint de origen. El pack ocupa aproximadamente 334 GB en disco, repartidos en 48 shards safetensors, y el repositorio declara 358,1 GB.
+DeepSeek-V4.1-Flash-EXL3 es un empaquetado cuantizado del modelo DeepSeek-V4.1-Flash, desarrollado originalmente por DeepSeek y cuantizado por el usuario sfxnz. Se trata de una versión EXL3 a 2,0 bits por peso (bpw) con codebook MCG, pensada para servir el modelo en configuraciones de hardware modestas. El problema que resuelve es concreto: los pesos nativos en MXFP4/MXFP8 ocupan unos 511 GB, lo que no cabe en la memoria unificada de dos NVIDIA DGX Spark (GB10) en paralelo de tensores 2. Esta cuantización reduce el tamaño en disco a unos 357 GB (333 GiB), haciendo viable el despliegue en ese hardware.
 
-La motivación declarada por el autor es puramente de despliegue: el checkpoint nativo en MXFP4/MXFP8 ronda los 511 GB y no cabe en la memoria unificada de dos NVIDIA DGX Spark (GB10), por lo que esta versión reducida permite servir el modelo con tensor-parallel 2 sobre ese hardware, manteniendo las tablas Engram en NVMe en lugar de en memoria. Es, por tanto, una pieza pensada para autoalojamiento en un entorno concreto y no una alternativa generalista de cuantización.
+El pack mantiene la arquitectura del modelo base, un transformer con mezcla de expertos (MoE) según se deduce de la presencia de 46.080 tensores de expertos enrutados. La revisión principal, `2.0bpw-mcg-viterbi-lmhead-mxfp8`, re-codifica los expertos con Viterbi de cola mordida (tail-biting) y un reajuste de escalas, mientras que el `lm_head` se guarda en MXFP8. El resto de tensores conservan los tipos del modelo fuente.
 
-El interés del pack es limitado pero específico: ofrece una vía reproducible (el autor documenta los scripts de cuantización y montaje) para ejecutar un modelo de gran tamaño en hardware de gama de laboratorio. La model card no documenta arquitectura, número de parámetros, contexto, idiomas ni resultados de evaluación, y el repositorio no tiene descargas ni valoraciones en el momento de la consulta.
+La relevancia actual del pack radica en que demuestra que un modelo de gran tamaño puede servirse en dos nodos DGX Spark con una pérdida de calidad medida y acotada: el NLL con teacher forcing sobre 40 pasajes fijos baja de 0,243 a 0,139 nats/token respecto a la revisión anterior. Además, incluye un cookbook público de despliegue con vLLM y exllamav3 para esa configuración de hardware.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el pack no la documenta; la referencia a "routed experts" apunta a un diseño con expertos enrutados, presumiblemente MoE) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), según el modelo base DeepSeek-V4.1-Flash |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3 a 2.0 bpw con codebook MCG en los expertos enrutados; el resto de tensores conserva los dtypes del checkpoint de origen. El modelo base nativo en MXFP4/MXFP8 ocupa ~511 GB |
+| Tipos de cuantizacion | EXL3 2,0 bpw con codebook MCG; lm_head en MXFP8; expertos enrutados re-codificados con Viterbi tail-biting; resto de tensores en dtypes del origen |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos, heredada de DeepSeek). El runtime vllm-exl3 es AGPL-3.0 |
-| Formato de pesos | safetensors, 48 shards (`model-00001-of-00048.safetensors` a `model-00048-of-00048.safetensors`), `quant_method=exl3` |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash, commit `dba1be0a40aa45a94ad051997016db3960a90277` |
-| Tamaño en disco | ~334 GB (repositorio en Hugging Face: 358,1 GB) |
-| Revisión de descarga | `2.0bpw-mcg` |
-| Tablas Engram | Dos shards de ~95 GiB cada uno, residentes en NVMe durante el servicio |
-| Librería | transformers (con soporte vLLM mediante el plugin exl3) |
-| Fecha de creación | 2026-09-11 |
+| Licencia | MIT (pesos del modelo); vllm-exl3 es AGPL-3.0 |
+| Formato de pesos | safetensors (48 shards, `model-00001-of-00048.safetensors` a `model-00048-of-00048.safetensors`); librería exllamav3 |
+| Tamano en disco | unos 357 GB (333 GiB) |
+| Tamano del repo | 502,3 GB |
+| Commit del modelo base | `dba1be0a40aa45a94ad051997016db3960a90277` |
+| Tensores de expertos enrutados | 46.080 |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene entrenamiento alguno: es un pack de cuantización post-entrenamiento. La única información técnica disponible es que los expertos enrutados se cuantizan a 2.0 bpw usando el formato EXL3 con codebook MCG, que el campo `quant_method` se marca como `exl3` y que el resto de tensores mantiene los dtypes del snapshot oficial. La mención explícita a "expertos enrutados" implica que el modelo base emplea una arquitectura con enrutamiento de expertos, pero ni el número de expertos, ni los parámetros totales o activos, ni la composición del dataset de entrenamiento original se detallan en la información proporcionada. Tampoco hay datos sobre si el modelo base pasó por RLHF, DPO u otras fases de alineamiento.
+La arquitectura subyacente es la del modelo DeepSeek-V4.1-Flash, un transformer con mezcla de expertos. El pack no reentrena el modelo: parte del commit `dba1be0a40aa45a94ad051997016db3960a90277` del modelo base y aplica cuantización EXL3 a 2,0 bpw con codebook MCG. Los 46.080 tensores de expertos enrutados se re-codifican desde el origen MXFP4 mediante Viterbi de cola mordida de exllamav3 1.5.1 más un reajuste de escalas (`refit_scales`), manteniendo el formato MCG K=2 y el mismo número de bytes. El error relativo medio baja de 0,378 a 0,262 con esta re-codificación.
 
-La innovación relevante de este pack es de ingeniería de despliegue, no de modelado. El autor documenta dos herramientas en el repositorio de la receta: `tools/quantize_experts_exl3.py` y `tools/assemble_pack.sh`, que permiten reconstruir el pack desde el snapshot oficial. Además, el diseño separa las tablas Engram del resto de los pesos para mantenerlas en almacenamiento NVMe durante la inferencia, lo que reduce la presión sobre la memoria unificada. La descarga requiere mantener Xet habilitado en Hugging Face (no definir `HF_HUB_DISABLE_XET`), presumiblemente por el tamaño de los shards y el uso de deduplicación.
+El `lm_head` se re-codifica en MXFP8 (archivo `model-00043`), lo que aportó una mejora del 5,9 % en la métrica L.A.I.L en la ronda 33 según la model card. Las tablas Engram permanecen en NVMe en tiempo de servicio, lo que implica que el despliegue necesita almacenamiento local rápido además de la memoria unificada. La model card documenta que el pack existe específicamente para servir el modelo en 2× NVIDIA DGX Spark (GB10) con tensor-parallel 2, ya que los pesos nativos MXFP4/MXFP8 (unos 511 GB) no caben en la UMA de dos Spark. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las fases de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto: es la tarea declarada en el pipeline (`text-generation`). El pack en sí no añade ni documenta capacidades adicionales.
-- Las capacidades concretas del modelo (razonamiento, código, matemáticas, visión, tool calling, agentes, multilingüismo) dependen íntegramente de deepseek-ai/DeepSeek-V4.1-Flash, cuya documentación no forma parte de la información proporcionada: no disponible.
-- No se documenta soporte de function calling, modo de pensamiento, entrada multimodal ni comportamiento de agente en este repositorio.
-- La cuantización a 2.0 bpw de los expertos puede degradar las capacidades respecto al checkpoint nativo; no se aportan métricas que cuantifiquen esa posible pérdida.
-- Compatibilidad de servicio con vLLM a través del runtime `vllm-exl3` (AGPL-3.0) y tensor-parallel 2.
+- Generación de texto: el pipeline declarado es `text-generation` y el modelo base es de propósito general.
+- Razonamiento y matemáticas: la model card reporta resultados en GSM8K-100 (97/97 en la revisión Viterbi), lo que indica capacidad de resolución de problemas aritméticos de varios pasos.
+- Conocimiento general: se reportan resultados en MMLU (206/204 en la comparación 4×57), lo que sugiere cobertura amplia de conocimiento.
+- Tool calling / function calling: la model card mide "tool-call exact args" con 88/88 aciertos en argumentos exactos, lo que confirma soporte de llamadas a funciones.
+- Decodificación especulativa: el rendimiento de decodificación se ve afectado por la aceptación especulativa (prose_long +7,0 %, L.A.I.L prose −2,4 % en la comparación reportada).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Autoalojamiento en dos NVIDIA DGX Spark (GB10): el pack existe precisamente para que el modelo quepa en la memoria unificada de dos nodos con tensor-parallel 2, dejando las tablas Engram en NVMe. Es el escenario principal y el único documentado por el autor.
-- Alternativa al checkpoint nativo MXFP4/MXFP8 cuando este último (~511 GB) no cabe en el hardware disponible: permite servir el mismo modelo base con una huella de disco de ~334 GB.
-- Despliegue de inferencia con vLLM en un clúster de dos nodos: el repositorio de receta (`sfxnz/DeepSeek-V4.1-Flash-EXL3-vLLM-2x-DGX-Spark`) incluye construcción de imagen y un `run.sh` para arrancar el servicio.
-- Reproducción y auditoría de la cuantización: los scripts `quantize_experts_exl3.py` y `assemble_pack.sh` permiten rehacer el pack desde el snapshot oficial y verificar el proceso.
-- Evaluación del impacto de la cuantización a 2.0 bpw: sirve como referencia para comparar calidad de salida frente al modelo completo en la misma tarea de generación de texto, siempre que se disponga de hardware para ambas configuraciones.
-- Investigación sobre almacenamiento jerárquico: el diseño con tablas Engram en NVMe es un caso práctico para estudiar el equilibrio entre latencia de acceso a disco y memoria unificada en modelos de gran tamaño.
-- Generación de texto por lotes en pipelines con `transformers`, para entornos donde no se despliegue vLLM.
+- Despliegue en clústeres de dos DGX Spark: el caso de uso principal documentado. El pack permite servir DeepSeek-V4.1-Flash con tensor-parallel 2 en dos nodos GB10 usando el cookbook de vLLM y exllamav3, algo imposible con los pesos nativos de 511 GB.
+- Asistentes de código en producción: el soporte de tool calling con 88/88 argumentos exactos permite integrar el modelo en pipelines de CI/CD para generación y revisión de parches, invocando herramientas externas de compilación y test.
+- Automatización de atención al cliente: la capacidad de tool calling y el conocimiento general medido en MMLU lo hacen adecuado para agentes conversacionales que consultan APIs de pedidos o bases de conocimiento mediante funciones.
+- Razonamiento matemático asistido: los resultados en GSM8K-100 (97/97) permiten usar el modelo en herramientas de resolución de problemas aritméticos paso a paso, por ejemplo en plataformas educativas.
+- Evaluación de calidad de cuantizaciones: el pack incluye tres revisiones (`2.0bpw-mcg`, `2.0bpw-mcg-lmhead-mxfp8` y `2.0bpw-mcg-viterbi-lmhead-mxfp8`) con métricas NLL, GSM8K, MMLU y tool-call, lo que lo convierte en un banco de pruebas para estudiar el impacto de la re-codificación Viterbi en modelos MoE.
+- Investigación sobre decodificación especulativa: la model card separa el coste por paso de decodificación del efecto de la aceptación especulativa, lo que permite usar el pack para medir el impacto de distintas estrategias de draft en un MoE cuantizado a 2,0 bpw.
+- Prototipado con presupuesto de memoria ajustado: con 333 GiB en disco y 48 shards, el pack permite experimentar con un modelo grande en entornos con memoria unificada limitada, manteniendo el `lm_head` en MXFP8 para preservar calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del pack no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica de calidad, y tampoco ofrece medidas de latencia o throughput más allá de la afirmación de que el modelo puede servirse en tensor-parallel 2 sobre dos DGX Spark.
+Los datos provienen de la comparación intercalada 2+2 documentada en la model card (ronda 35 P4), que enfrenta la revisión Viterbi contra `2.0bpw-mcg-lmhead-mxfp8`.
 
-Las búsquedas web realizadas no devolvieron ningún resultado relacionado con este modelo: los enlaces recuperados trataban sobre Google Ads y no guardan relación con la ficha.
+| Metrica | Viterbi (revision principal) | Revision anterior |
+|---|---|---|
+| NLL teacher-forced (40 pasajes fijos) | 0,139 nats/token | 0,243 nats/token |
+| Pasajes con NLL menor | 39 de 40 | — |
+| GSM8K-100 | 97/97 | 95/94 |
+| MMLU 4×57 | 206/204 | 196/198 |
+| Tool-call exact args | 88/88 | 84/88 |
+| Error relativo medio de expertos | 0,262 | 0,378 |
+| Decode (ms por paso) | sin cambios | sin cambios |
+| Velocidad prose_long | +7,0 % | referencia |
+| Velocidad L.A.I.L prose | −2,4 % | referencia |
+
+No se han publicado resultados de benchmarks adicionales (MMLU completo, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño de pesos: ~334 GB en disco, distribuidos en 48 shards safetensors; el repositorio completo en Hugging Face ocupa 358,1 GB.
-- Configuración objetivo declarada: 2× NVIDIA DGX Spark (GB10) con tensor-parallel 2. Cada DGX Spark (GB10) dispone de 128 GB de memoria unificada, por lo que las tablas Engram (~95 GiB por shard, dos shards) deben permanecer en NVMe.
-- VRAM estimada para otras GPU: no disponible. Sin conocer los parámetros totales y activos del modelo base, no es posible calcular una estimación fiable por cuantización.
-- GPU recomendadas: no disponible. El autor solo menciona el par de DGX Spark como plataforma validada.
-- ¿Cabe en GPU de consumo? No hay datos que lo respalden. Un pack de ~334 GB en disco queda muy lejos de la VRAM de cualquier GPU de consumo actual, incluso con cuantizaciones más agresivas de las que no se aporta información.
-- Almacenamiento: los dos shards Engram de ~95 GiB cada uno requieren NVMe con capacidad y ancho de banda suficientes; el rendimiento de inferencia depende del acceso a disco.
-- Opciones de despliegue: vLLM con el plugin `vllm-exl3` (AGPL-3.0), siguiendo la receta del repositorio de GitHub; también se declara compatibilidad con `transformers`.
-- Latencia y throughput: no disponible.
+- VRAM/UMA estimada: el pack ocupa unos 357 GB (333 GiB) en disco; el despliegue objetivo es 2× NVIDIA DGX Spark (GB10) con memoria unificada, en tensor-parallel 2.
+- GPU recomendadas: 2× DGX Spark GB10 es la configuración documentada y validada. No hay datos de despliegue en A100, H100 o RTX 4090.
+- GPU de consumo: no cabe en una GPU de consumo individual; el tamaño de 333 GiB excede cualquier VRAM consumer actual.
+- Almacenamiento: las tablas Engram permanecen en NVMe en tiempo de servicio; se necesitan dos shards Engram de unos 95 GiB cada uno y almacenamiento local rápido.
+- Opciones de despliegue: vLLM con `vllm-exl3` (AGPL-3.0) y exllamav3; el cookbook `sfxnz/DeepSeek-V4.1-Flash-EXL3-vLLM-2x-DGX-Spark` documenta el build de la imagen en ambos nodos y la ejecución con `./run.sh`.
+- Descarga: `hf download sfxnz/DeepSeek-V4.1-Flash-EXL3 --revision 2.0bpw-mcg-viterbi-lmhead-mxfp8`, manteniendo Hugging Face xet habilitado (no definir `HF_HUB_DISABLE_XET`).
+- Latencia y throughput: la model card solo indica que los milisegundos por paso de decodificación no cambian entre revisiones; no se publican cifras absolutas de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Cuantización | Tamaño | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sfxnz/DeepSeek-V4.1-Flash-EXL3 | Pack cuantizado de terceros | EXL3 2.0 bpw, codebook MCG | ~334 GB en disco, 48 shards | MIT (pesos) + AGPL-3.0 (runtime) | Hugging Face, revisión `2.0bpw-mcg` |
-| deepseek-ai/DeepSeek-V4.1-Flash | Modelo original | MXFP4/MXFP8 nativo | ~511 GB | MIT | Hugging Face |
-| Otros packs cuantizados del mismo modelo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-EXL3 (este pack) | no disponible | no disponible | EXL3 2,0 bpw MCG, 333 GiB | MIT (pesos); vllm-exl3 AGPL-3.0 | Hugging Face, 27 descargas |
+| DeepSeek-V4.1-Flash (modelo base) | no disponible | no disponible | MXFP4/MXFP8 nativo, unos 511 GB | MIT | Hugging Face (DeepSeek) |
+| Revision `2.0bpw-mcg` del mismo pack | no disponible | no disponible | EXL3 2,0 bpw MCG sin re-codificacion Viterbi | MIT | Hugging Face |
+| Revision `2.0bpw-mcg-lmhead-mxfp8` | no disponible | no disponible | EXL3 2,0 bpw MCG con lm_head MXFP8 | MIT | Hugging Face |
+
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantización agresiva: los expertos enrutados se reducen a 2.0 bpw. No se publican evaluaciones que cuantifiquen la pérdida de calidad frente al checkpoint nativo, por lo que el impacto real en precisión es desconocido.
-- Ausencia total de datos de evaluación: sin benchmarks, sin comparativas de perplejidad y sin ejemplos de salida, no hay forma de verificar el comportamiento del pack antes de desplegarlo.
-- Documentación mínima: la model card no especifica arquitectura, parámetros, contexto, idiomas ni dataset de entrenamiento del modelo base.
-- Riesgo de alucinación y sesgos: no disponible. No se aporta ninguna información al respecto.
-- Restricciones de licencia: los pesos son MIT, pero el runtime `vllm-exl3` es AGPL-3.0, lo que condiciona el uso en servicios de red si se modifica o se distribuye el software. La imagen de la receta clona ese runtime durante la construcción.
-- Dependencia de infraestructura concreta: el diseño con tablas Engram en NVMe y tensor-parallel 2 está pensado para dos DGX Spark (GB10); trasladarlo a otro hardware exige trabajo adicional no documentado.
-- Requisitos de descarga: es necesario mantener Xet habilitado en Hugging Face y no definir `HF_HUB_DISABLE_XET`, además de disponer de ~334 GB de espacio y ancho de banda para 48 shards.
-- Repositorio sin validación de la comunidad: 0 descargas y 0 valoraciones en el momento de la consulta, con creación y última actualización separadas por menos de un minuto (2026-09-11). No hay evidencia pública de que el pack haya sido probado por terceros.
-- Es un artefacto de terceros: no está publicado por DeepSeek, por lo que cualquier problema de fidelidad respecto al checkpoint original recae en el autor del pack.
+- La cuantización a 2,0 bpw introduce pérdida de calidad medible: el NLL teacher-forced es de 0,139 nats/token frente al modelo sin cuantizar, y la model card advierte de que subir bits o cambiar el codebook (MUL1 + p2b `cb=2`) degrada la decodificación de prosa (23,52 frente a 27,98).
+- El rendimiento depende de la aceptación especulativa: la velocidad de decodificación no mejora por paso, y el efecto neto varía según la carga (prose_long +7,0 %, L.A.I.L prose −2,4 %).
+- El despliegue requiere hardware específico (2× DGX Spark GB10) y almacenamiento NVMe para las tablas Engram; no es un pack portable a configuraciones genéricas.
+- La licencia de los pesos es MIT, pero `vllm-exl3` es AGPL-3.0, lo que puede condicionar el uso comercial del stack de servicio.
+- No hay información sobre sesgos, idiomas soportados ni riesgo de alucinación específica del pack; deben evaluarse sobre el modelo base.
+- El repo tiene 27 descargas y 3 likes, lo que indica validación comunitaria limitada; conviene verificar la integridad de los 48 shards tras la descarga.
+- Las revisiones del pack cambian el pin de servicio; usar una revisión distinta de `2.0bpw-mcg-viterbi-lmhead-mxfp8` puede desactivar la ruta MXFP8 del `lm_head` o el camino fusionado.
 
 ## Enlaces
 
-- Repositorio del pack: https://huggingface.co/sfxnz/DeepSeek-V4.1-Flash-EXL3
+- Pack en Hugging Face: https://huggingface.co/sfxnz/DeepSeek-V4.1-Flash-EXL3
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Receta de despliegue para 2× DGX Spark (vLLM): https://github.com/sfxnz/DeepSeek-V4.1-Flash-EXL3-vLLM-2x-DGX-Spark
-- Descarga directa de la revisión cuantizada: `hf download sfxnz/DeepSeek-V4.1-Flash-EXL3 --revision 2.0bpw-mcg`
-- Otras búsquedas web: sin resultados relevantes para este modelo.
+- Cookbook de despliegue en 2× DGX Spark: https://github.com/sfxnz/DeepSeek-V4.1-Flash-EXL3-vLLM-2x-DGX-Spark
+- Librería exllamav3: no disponible en la información proporcionada
+- Paper o blog del modelo base: no disponible en la información proporcionada

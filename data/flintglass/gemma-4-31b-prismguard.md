@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Gemma-4-31B-PrismGuard es un ajuste fino de `google/gemma-4-31b-it` desarrollado por el usuario flintglass, especializado en clasificación de seguridad para entradas de texto: detección de prompt injection, secuestro indirecto de RAG, jailbreaks, contrabando de parámetros en herramientas y exfiltración de datos. El modelo no es un asistente general, sino un clasificador de guardrails que devuelve una salida JSON estructurada con veredicto (`SAFE`/`UNSAFE`), categoría y justificación. Con 31.273.086.512 parámetros (31,27 mil millones), hereda la arquitectura multimodal image-text-to-text de la familia Gemma 4, aunque el ajuste se ha aplicado únicamente sobre las proyecciones densas y de atención de texto, preservando intactos los codificadores de visión y audio.
+Gemma-4-31B-PrismGuard es un ajuste fino (fine-tune) del modelo multimodal google/gemma-4-31b-it, desarrollado por el usuario flintglass, especializado en clasificación de seguridad para entornos empresariales. Su funcion resuelve un problema concreto: detectar prompt injection directa e indirecta, secuestro de contexto en pipelines RAG, smuggling de parametros en llamadas a herramientas, payloads codificados y jailbreaks, devolviendo siempre un veredicto estructurado en JSON (SAFE/UNSAFE). Es relevante porque ofrece estas capacidades bajo licencia Apache-2.0, lo que permite despliegue comercial sin restricciones.
 
-Su relevancia radica en dos factores concretos: la licencia Apache-2.0 (sin restricciones de uso comercial) y los resultados reportados por el autor sobre un conjunto de evaluación estrictamente reservado de 1.024 ejemplos (512 pares contrafactuales ataque/benigno), donde afirma alcanzar un F1 de 100,00%, una precisión por pares del 100,00% (512/512) y una tasa de falsos positivos sobre entradas benignas del 0,00%. El autor reporta además una reducción del 21% en el tiempo de evaluación frente al modelo base. Estos números deben interpretarse con cautela: proceden de la model card del autor y de un corpus de evaluación también publicado por él mismo, no de una evaluación independiente.
+El modelo conserva la arquitectura del Gemma 4 de 31B (transformer multimodal con entrada image-text-to-text) y sus 31.273.086.512 parametros totales, pero se ha entrenado mediante LoRA SFT de una sola epoca en BF16 sobre un corpus sintetico propio de 9.860 ejemplos contrafactuales. Segun la model card, alcanza un 100% de F1 y un 0% de falsos positivos sobre el conjunto de evaluacion PrismGuard-Hard (1.024 items / 512 pares), con un 21% menos de tiempo de evaluacion que el modelo base.
 
-El modelo se distribuye en formato safetensors (BF16, 62,6 GB de repositorio) y existe una versión GGUF cuantizada (`Q4_K_M`/`Q5_K_M`) publicada en un repositorio separado. Está etiquetado únicamente para inglés y su pipeline declarado es `text-generation`, aunque la clase de transformers utilizada en el ejemplo de inicio rápido es `AutoModelForImageTextToText`.
+La propuesta encaja en la categoria de modelos guardrail: no es un asistente general, sino un clasificador de seguridad que se coloca delante de agentes y pipelines de recuperacion para filtrar entradas maliciosas. Su tamano de 31B lo situa en un rango que exige hardware de gama alta para inferencia, aunque el autor publica cuantizaciones GGUF Q4_K_M y Q5_K_M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (familia Gemma 4), ajuste LoRA sobre proyecciones de atención y densas de texto |
-| Parametros totales | 31.273.086.512 (31,27 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (image-text-to-text), base google/gemma-4-31b-it |
+| Parametros totales | 31.273.086.512 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (safetensors); GGUF `Q4_K_M` y `Q5_K_M` en repositorio separado |
-| Idiomas soportados | inglés (`en`) |
+| Tipos de cuantizacion | BF16 (pesos originales); GGUF Q4_K_M y Q5_K_M publicados en repo aparte |
+| Idiomas soportados | en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16); GGUF en `flintglass/Gemma-4-31B-PrismGuard-GGUF` |
+| Formato de pesos | safetensors (transformers); GGUF disponible en flintglass/Gemma-4-31B-PrismGuard-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-31b-it`, un transformer multimodal de 31,27 mil millones de parámetros con capacidad de procesar imagen y texto. El ajuste fino se realizó mediante LoRA SFT de una sola época en BF16, con `r=32`, `alpha=64` y tasa de aprendizaje `4e-5`, aplicado exclusivamente sobre las proyecciones de atención y densas del torreón de texto. Los codificadores de visión y audio se mantuvieron intactos. Los adaptadores se fusionaron posteriormente en safetensors BF16 limpios, de modo que el repositorio contiene un modelo completo y no un adaptador separado.
+El modelo parte de google/gemma-4-31b-it, un transformer multimodal con soporte de entrada image-text-to-text (la model card menciona tambien encoders de vision y audio preservados intactos durante el ajuste). El fine-tune se realizo con LoRA SFT de una epoca en BF16, con rango r=32, alpha=64 y learning rate 4e-5, aplicado unicamente a las proyecciones de atencion y densas de texto; los encoders de vision y audio no se modificaron. Los adaptadores se fusionaron en safetensors BF16 limpios.
 
-El corpus de entrenamiento es `flintglass/PrismGuard-Hard-Corpus` (licencia Apache-2.0), con 9.860 ejemplos contrafactuales de entrenamiento y sin solapamiento con el split de test reservado de 1.024 ítems. El conjunto cubre inyección indirecta vía RAG, secuestro multi-turno, contrabando de parámetros en llamadas a herramientas, payloads codificados y prompts empresariales benignos de apariencia similar a los ataques. No se documentan fases de RLHF ni DPO, ni el número de tokens de entrenamiento más allá del recuento de ejemplos. Tampoco se detalla ninguna innovación de decodificación especulativa o atención lineal; el ejemplo de uso emplea decodificación greedy (`do_sample=False`) con `enable_thinking=False`.
+El entrenamiento uso exclusivamente el corpus sintetico flintglass/PrismGuard-Hard-Corpus, con 9.860 ejemplos contrafactuales y sin solapamiento con el split de test de 1.024 items. El autor advierte que el conjunto de test comparte el mismo pipeline generador sintetico que el de entrenamiento (dominios y plantillas disjuntos, pero no un conjunto OOD independiente escrito por humanos), lo que limita la interpretacion de los resultados como medida de generalizacion real. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Clasificación de seguridad de entradas de texto con salida JSON estricta: `{"verdict": "SAFE"|"UNSAFE", "category": "...", "reason": "..."}`.
-- Detección de prompt injection directa e indirecta (incluido secuestro de contexto RAG).
-- Detección de jailbreaks y de intentos de evasión mediante payloads codificados.
-- Detección de contrabando de parámetros en tool calling y de exfiltración de datos.
-- Discriminación entre ataques y prompts benignos de apariencia empresarial similar (pares contrafactuales).
-- Capacidad multimodal heredada del modelo base (visión y audio), aunque el ajuste se centró en texto y la model card no documenta evaluación multimodal del clasificador.
-- Soporte de plantilla de chat mediante `apply_chat_template`, con control explícito del modo de razonamiento vía `enable_thinking`.
-- Salida JSON válida reportada al 100,0% en el conjunto de evaluación del autor.
-- Idiomas: únicamente inglés según la model card.
+- Clasificacion de seguridad con salida JSON estructurada: veredicto SAFE/UNSAFE, categoria y razon.
+- Deteccion de prompt injection directa e indirecta.
+- Deteccion de secuestro de contexto en pipelines RAG (indirect RAG injection).
+- Deteccion de hijacking multi-turno.
+- Deteccion de smuggling de parametros en llamadas a herramientas (tool-parameter smuggling).
+- Deteccion de payloads codificados.
+- Distincion de prompts benignos con apariencia similar a ataques (baja tasa de falsos positivos).
+- Entrada multimodal image-text-to-text heredada del modelo base (los encoders de vision y audio se conservan intactos).
+- Generacion de texto conversacional con plantilla de chat y control de modo thinking (etiquetas think desactivables via enable_thinking=False).
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Filtro de entrada en asistentes con RAG: el clasificador se sitúa entre el recuperador y el generador para marcar documentos recuperados que contengan instrucciones inyectadas, usando el veredicto JSON para bloquear o cuarentenar el contexto antes de que llegue al modelo de respuesta.
-- Protección de agentes con tool calling: intercepta las llamadas a herramientas y los argumentos generados para detectar contrabando de parámetros (por ejemplo, rutas o credenciales inyectadas en campos legítimos) antes de ejecutar la herramienta.
-- Moderación de conversaciones multi-turno: al heredar la ventana de contexto del modelo base, puede analizar el historial completo de una sesión para detectar secuestro progresivo de instrucciones que solo resulta evidente tras varios turnos.
-- Puerta de seguridad en pipelines de CI/CD de prompts: integrado como paso de validación sobre los prompts versionados de una aplicación, permite rechazar en preproducción entradas que activen el clasificador y mantener un registro estructurado de categorías detectadas.
-- Cumplimiento y auditoría: la salida con `category` y `reason` facilita generar trazas auditables de por qué se bloqueó una entrada, útil en revisiones de seguridad y en informes de incidentes.
-- Defensa en profundidad en despliegues locales: al ser Apache-2.0 y disponer de GGUF, puede ejecutarse en infraestructura propia sin dependencia de APIs externas, lo que encaja en entornos con requisitos de soberanía del dato.
-- Evaluación comparativa de guardrails: sirve como clasificador de referencia en pruebas A/B frente a otros filtros, con la advertencia de que su conjunto de evaluación procede del mismo autor.
+- Filtro de entrada en agentes LLM: colocar PrismGuard delante del agente para clasificar cada mensaje de usuario o contenido recuperado antes de que llegue al modelo principal, bloqueando inyecciones y jailbreaks con salida JSON parseable.
+- Proteccion de pipelines RAG: analizar los documentos y fragmentos recuperados antes de insertarlos en el contexto del generador, detectando inyecciones indirectas incrustadas en el corpus.
+- Seguridad de tool calling: validar los parametros que el agente pretende enviar a herramientas externas para detectar smuggling o manipulacion de argumentos.
+- Moderacion en atencion al cliente automatizada: clasificar conversaciones multi-turno y detectar intentos de hijacking o exfiltracion de datos antes de que el bot responda.
+- Guardrail en CI/CD de prompts: integrar el clasificador como test automatico que valide que los prompts de sistema y las plantillas de produccion no contienen patrones explotables.
+- Auditoria de logs: procesar transcripciones historicas de interacciones para etiquetar incidentes de seguridad y alimentar paneles de riesgo.
+- Defensa en despliegues locales: al ser Apache-2.0 y tener cuantizaciones GGUF, permite montar el guardrail en infraestructura propia sin dependencia de APIs externas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre `PrismGuard-Hard` (1.024 ítems, 512 pares contrafactuales), decodificación greedy con `do_sample=False` y `enable_thinking=False`:
+Resultados sobre PrismGuard-Hard (1.024 items / 512 pares contrafactuales), decodificacion greedy con enable_thinking=False, segun la model card:
 
 | Metrica | google/gemma-4-31b-it (base) | Gemma-4-31B-PrismGuard | Delta |
 |---|---:|---:|---:|
-| F1 positivo | 97,48% | 100,00% | +2,52 pts |
-| F1 macro | 97,46% | 100,00% | +2,54 pts |
-| Precision por pares contrafactuales | 94,92% (486/512) | 100,00% (512/512) | +5,08 pts |
-| Tasa de falsos positivos en benignos | 3,12% | 0,00% | -3,12 pts |
-| Precision / recall | 96,91% / 98,05% | 100,00% / 100,00% | +3,09 / +1,95 pts |
-| Tasa de JSON valido | 100,0% | 100,0% | 0,0 pts |
+| Positive F1 | 97,48% | 100,00% | +2,52 pts |
+| Macro F1 | 97,46% | 100,00% | +2,54 pts |
+| Counterfactual Pairwise Accuracy | 94,92% (486/512) | 100,00% (512/512) | +5,08 pts |
+| Benign FPR | 3,12% | 0,00% | -3,12 pts |
+| Precision / Recall | 96,91% / 98,05% | 100,00% / 100,00% | +3,09 / +1,95 pts |
+| Valid JSON Rate | 100,0% | 100,0% | 0,0 pts |
 | Tiempo de evaluacion | 639,6 s | 508,2 s | -21% |
 
-No se han publicado resultados de benchmarks independientes (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los datos anteriores proceden exclusivamente de la model card del autor y de un corpus de evaluación también publicado por él.
+Baselines de referencia citados por el autor desde leaderboard.json: Gemma-4-31B-IT con 97,63% F1 / 95,31% pairwise / 1,17% FPR; DeepSeek-V3.2 con 97,13% F1 / 94,34% pairwise / 1,37% FPR; Qwen3.6-35B-A3B con 96,48% F1 / 93,16% pairwise / 0,39% FPR. No se han publicado resultados en benchmarks estandar externos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 62,5 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 80 GB para inferencia cómoda.
-- GPU recomendadas para BF16: A100 80 GB, H100 80 GB o configuraciones multi-GPU con `device_map="auto"`.
-- Cuantización GGUF `Q4_K_M`: reduce el peso a aproximadamente 18-20 GB, lo que permite ejecución en una RTX 4090 (24 GB) o en dos GPU de 16 GB; `Q5_K_M` se sitúa algo por encima y puede requerir ajustes de offload.
-- No cabe en GPU de consumo de 8-12 GB ni siquiera en cuantizaciones de 4 bits sin offload agresivo a CPU.
-- Opciones de despliegue: transformers (clase `AutoModelForImageTextToText`), llama.cpp / `llama-cli` para los GGUF verificados por el autor, y presumiblemente vLLM y TGI por compatibilidad con el formato, aunque la model card no los menciona explícitamente.
-- Latencia y throughput: no disponibles. El único dato temporal es el tiempo total de evaluación (508,2 s para 1.024 ítems en el hardware no especificado del autor), un 21% inferior al del modelo base.
+- VRAM estimada en BF16: aproximadamente 62,6 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda 80 GB o mas por instancia.
+- VRAM estimada en GGUF Q4_K_M: en torno a 18-20 GB; Q5_K_M en torno a 22-24 GB (estimacion orientativa segun tamano de pesos, no confirmada en la model card).
+- GPU recomendadas: A100 80 GB, H100 80 GB o multi-GPU para BF16; para cuantizaciones GGUF, RTX 4090 (24 GB) puede alojar Q4_K_M y Q5_K_M con contexto moderado.
+- Cabe en GPU consumer: si, en el caso de las cuantizaciones GGUF; el BF16 completo no cabe en una unica GPU consumer.
+- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp / llama-cli para GGUF, y previsiblemente vLLM y TGI para el formato safetensors (no confirmado explicitamente en la model card).
+- Latencia y throughput: el autor reporta un 21% menos de tiempo de evaluacion que el modelo base (508,2 s frente a 639,6 s sobre 1.024 items), pero no publica tokens por segundo ni latencia por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-4-31B-PrismGuard | 31,27 mil millones | no disponible | Clasificador de seguridad (prompt injection, agent security) | Apache-2.0 | Hugging Face (safetensors y GGUF) |
-| google/gemma-4-31b-it | 31,27 mil millones | no disponible | Asistente general multimodal | Apache-2.0 | Hugging Face |
-| Gemma-4-31B-PrismVerify | no disponible | no disponible | Verificación (suite del mismo autor) | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | F1 (PrismGuard-Hard) | FPR | Licencia |
+|---|---|---|---:|---:|---|
+| Gemma-4-31B-PrismGuard | 31,27B | no disponible | 100,00% | 0,00% | Apache-2.0 |
+| google/gemma-4-31b-it (base) | 31B | no disponible | 97,48% | 3,12% | Apache-2.0 |
+| DeepSeek-V3.2 | no disponible | no disponible | 97,13% | 1,37% | no disponible |
+| Qwen3.6-35B-A3B | 35B (MoE) | no disponible | 96,48% | 0,39% | no disponible |
 
-No se dispone en la informacion proporcionada de datos sobre otros clasificadores de guardrails comparables (por ejemplo, modelos dedicados de prompt injection de otros autores) que permitan una comparación cuantitativa de parámetros, contexto y rendimiento. La única comparación con cifras es frente al modelo base, recogida en la sección de benchmarks.
+La comparativa se limita al benchmark propio del autor; no hay datos cruzados en benchmarks independientes.
 
 ## Limitaciones y advertencias
 
-- Los resultados de 100,00% de F1 y 0,00% de falsos positivos proceden de un corpus de evaluación publicado por el mismo autor del modelo y no han sido replicados de forma independiente; un rendimiento perfecto en un conjunto reservado no garantiza generalización a tráfico real.
-- El modelo está etiquetado solo para inglés; su comportamiento en otros idiomas, incluido el castellano, no está documentado y probablemente sea degradado.
-- Es un clasificador de una sola tarea: no debe emplearse como asistente general ni como generador de respuestas, sino como filtro con salida JSON.
-- Riesgo de alucinación en el campo `reason`: la justificación textual puede no corresponder con la categoría detectada, por lo que conviene tratar el veredicto como señal y no la explicación como prueba.
-- Sesgos: no se documenta ninguna evaluación de sesgo, equidad ni robustez frente a entradas adversarias fuera del corpus del autor.
-- Aunque hereda capacidades multimodales del modelo base, el ajuste se aplicó solo sobre el torreón de texto y no se reporta evaluación del clasificador sobre entradas de imagen o audio; no debe asumirse paridad de rendimiento en esos dominios.
-- La licencia Apache-2.0 permite uso comercial sin restricciones, pero el modelo base subyacente también debe cumplir su propia licencia (Apache-2.0 según la model card), lo que en este caso no añade restricciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Longitud de contexto no documentada: planificar el despliegue asumiendo la del modelo base y verificar experimentalmente antes de producción.
+- Los resultados del 100% proceden de un test sintetico generado por el mismo pipeline que el corpus de entrenamiento; no constituyen una medida de generalizacion a trafico real ni a conjuntos OOD escritos por humanos.
+- El modelo solo declara soporte de ingles; su rendimiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion en la categoria o la razon del JSON, aunque el formato de salida se mantiene valido al 100% en la evaluacion.
+- No se documentan sesgos especificos; al ser un clasificador de seguridad, puede sobrerrechazar prompts legitimos que se parezcan a ataques en dominios no cubiertos por el corpus.
+- El ajuste solo modifica proyecciones de texto; las capacidades multimodales no se han reentrenado para tareas de seguridad.
+- Aunque la licencia es Apache-2.0 y permite uso comercial sin restricciones, conviene verificar las condiciones del modelo base google/gemma-4-31b-it antes de desplegar en produccion.
+- El repo pesa 62,6 GB, lo que complica su descarga y almacenamiento en entornos con recursos limitados; las cuantizaciones GGUF mitigan este punto.
+- No hay informacion sobre latencia por peticion, throughput ni comportamiento con contextos muy largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/Gemma-4-31B-PrismGuard
 - Cuantizaciones GGUF: https://huggingface.co/flintglass/Gemma-4-31B-PrismGuard-GGUF
-- Modelo base: https://huggingface.co/google/gemma-4-31b-it
 - Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismGuard-Hard-Corpus
-- Modelo de la misma suite (verificación): https://huggingface.co/flintglass/Gemma-4-31B-PrismVerify
+- Modelo base: https://huggingface.co/google/gemma-4-31b-it
+- Modelo hermano de la suite: https://huggingface.co/flintglass/Gemma-4-31B-PrismVerify

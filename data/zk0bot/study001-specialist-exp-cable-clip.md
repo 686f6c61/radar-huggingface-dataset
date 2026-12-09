@@ -2,84 +2,82 @@
 
 ## Resumen
 
-Study 001 — specialist_exp cable_clip es un artefacto de investigación publicado por el usuario zk0bot en Hugging Face. Se trata de un ajuste fino (fine-tuning) de tipo "expert-only" del modelo base lerobot/smolvla_base, entrenado específicamente para la tarea denominada cable_clip. Con 450.046.176 parámetros y un tamaño de repositorio de 0,9 GB, el modelo se distribuye en formato safetensors bajo licencia Apache 2.0.
+`zk0bot/study001-specialist-exp-cable-clip` es un checkpoint de investigación publicado por el usuario zk0bot dentro del proyecto zk0 (Study 001). Se trata de una variante "expert-only" del especialista en la tarea de robótica `cable_clip` (cortar un cable), derivada de `lerobot/smolvla_base` mediante un ajuste fino de 3.000 pasos sobre 50 demostraciones del conjunto ArmnetBench. El modelo solo entrena las capas de "action expert" (un ámbito de 155 tensores), no la totalidad de los pesos, y se adoptó como línea base "justa" de referencia para comparar contra las variantes centralizada y federada del mismo estudio.
 
-El modelo forma parte del "Study 001", un estudio interno cuyo objetivo declarado es establecer una línea base ("fair specialist baseline") para tareas de manipulación robótica especializadas. Según la model card, el entrenamiento consistió en 3.000 pasos sobre un alcance de 155 tensores (expert-only), partiendo de lerobot/smolvla_base, y alcanzó una pérdida final de entrenamiento de 0,142. El autor advierte explícitamente de que este no es el modelo final distribuido: el modelo "enviado" o de producción es ivelin/zk0-smolvla-fl, y los especialistas con ajuste completo (full-FT) siguen siendo la referencia de techo para el estudio.
+Con 450.046.176 parámetros y un repositorio de 0,9 GB en formato safetensors, es un modelo de política visuomotora (vision-language-action) empaquetado con el formato de LeRobot, no un modelo de lenguaje generativo. Su relevancia es acotada: es un artefacto de estudio y respaldo de checkpoint, no el modelo que se distribuye en producción, que según la propia model card es `ivelin/zk0-smolvla-fl`.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un artefacto de investigación reproducible, no de un modelo de propósito general. Resulta útil para quienes investigan el ajuste eficiente de modelos visión-lenguaje-acción (VLA) en robótica, concretamente la familia SmolVLA de LeRobot, y para comparar estrategias de entrenamiento parcial frente a ajuste completo. No debe confundirse con un modelo de chat o de generación de texto: su dominio es la robótica de manipulación.
+La información pública es escasa: no hay pipeline declarado, ni idiomas, ni resultados de benchmarks, ni detalles sobre la composición del dataset más allá de las 50 demostraciones mencionadas. La licencia es Apache 2.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de lerobot/smolvla_base; modelo VLA de la familia SmolVLA) |
+| Arquitectura | no disponible (derivado de `lerobot/smolvla_base`; política VLA con capas de action expert) |
 | Parámetros totales | 450.046.176 |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (con `config.json`, `train_config.json`, `tokenizer/` y ficheros de procesador de LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo. Lo único confirmado es que se obtiene por ajuste fino de lerobot/smolvla_base, un modelo de la familia SmolVLA orientado a tareas de visión-lenguaje-acción en robótica. El ajuste se realizó en modo "expert-only" sobre un alcance de 155 tensores, lo que sugiere que solo se actualizó un subconjunto de los parámetros del modelo base, presumiblemente las capas específicas de la tarea o del experto, manteniendo congelado el resto del backbone. Esta estrategia reduce el coste computacional y el riesgo de olvido catastrófico frente a un ajuste completo.
+El modelo parte de `lerobot/smolvla_base`, una política visuomotora del ecosistema LeRobot orientada a control robótico a partir de instrucciones en lenguaje natural e imágenes. La variante publicada aquí aplica un ajuste fino "expert-only": se entrenan únicamente las capas de action expert, un ámbito de 155 tensores, dejando el resto de los pesos congelados. El entrenamiento consistió en 3.000 pasos sobre 50 demostraciones de la tarea `cable_clip` del conjunto ArmnetBench, con una pérdida final de entrenamiento de 0,142.
 
-El entrenamiento constó de 3.000 pasos y finalizó con una pérdida de 0,142. No se especifican el número de tokens, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO; en el contexto de un modelo VLA de robótica, estos datos no serían directamente aplicables en su acepción habitual. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La model card indica que este artefacto no es el modelo final y que los especialistas con ajuste completo representan la referencia de rendimiento superior para el estudio.
+No se documentan en la información disponible ni el número de tokens, ni la composición detallada del dataset, ni si hubo etapas de RLHF o DPO (poco probables en un modelo de política robótica). La decisión de adoptar esta configuración como línea base "fair" se fecha el 2026-11-22, y el objetivo declarado es servir de referencia de techo medida bajo el mismo ámbito de entrenamiento que las variantes centralizada y federada del estudio.
 
 ## Capacidades
 
-- Ejecución de la tarea específica cable_clip, presumiblemente una tarea de manipulación robótica de pinzado o sujeción de cables.
-- Ajuste especializado sobre un modelo base VLA (visión-lenguaje-acción), lo que implica capacidad de procesar entradas visuales y producir acciones motoras.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No consta modo de razonamiento (thinking mode), visión general, audio ni otras capacidades especiales más allá de la tarea para la que fue entrenado.
+- Ejecución de una única tarea robótica de manipulación: `cable_clip` (cortar un cable).
+- Política visuomotora: procesa observaciones visuales e instrucciones para producir acciones de control.
+- Empaquetado compatible con LeRobot (tokenizer y ficheros de procesador incluidos).
+- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión general, tool calling, agentes multi-paso ni multilingüismo.
+- No se menciona ningún modo especial (thinking, audio, etc.).
 
 ## Casos de uso
 
-- Investigación comparativa de estrategias de ajuste: sirve como línea base "expert-only" frente a especialistas con ajuste completo, permitiendo medir la brecha de rendimiento entre ambas estrategias en la tarea cable_clip.
-- Reproducibilidad de experimentos: al estar publicado con licencia Apache 2.0 y formato safetensors, permite replicar el entrenamiento de 3.000 pasos y verificar la pérdida final de 0,142 reportada por el autor.
-- Evaluación de transferencia desde SmolVLA: útil para estudiar cuánto conocimiento del modelo base lerobot/smolvla_base se conserva tras un ajuste parcial de 155 tensores.
-- Prototipado de pipelines de robótica con LeRobot: puede integrarse en flujos de evaluación de políticas de manipulación antes de pasar al modelo de producción ivelin/zk0-smolvla-fl.
-- Docencia y formación en VLA: como ejemplo didáctico de ajuste eficiente de un modelo de visión-lenguaje-acción en un dominio acotado.
-- Auditoría de artefactos de investigación: permite inspeccionar la estructura de pesos y el alcance del ajuste (155 tensores) para validar la metodología del Study 001.
+- Línea base de comparación en estudios de aprendizaje federado: sirve como referencia de techo para medir la brecha de las variantes centralizada y federada del Study 001 sobre la misma tarea y el mismo ámbito de entrenamiento.
+- Reproducción de experimentos de ajuste fino selectivo: permite estudiar el efecto de entrenar solo las capas de action expert (155 tensores) frente al ajuste completo del especialista `zk0bot/study001-specialist-cable-clip`.
+- Evaluación de políticas VLA en manipulación de precisión: la tarea de corte de cable exige control fino, por lo que el checkpoint es útil para analizar el comportamiento de SmolVLA en tareas delicadas.
+- Punto de partida para ajustes posteriores: al conservar el empaquetado LeRobot, puede reutilizarse como inicialización en nuevos entrenamientos sobre ArmnetBench.
+- Auditoría de checkpoints de investigación: el repositorio incluye configuraciones de modelo y de entrenamiento, lo que facilita verificar hiperparámetros y ámbito de pesos entrenados.
+- Docencia y divulgación sobre pipelines de robótica con LeRobot: un checkpoint pequeño (0,9 GB) y de licencia permisiva es adecuado para demostrar el flujo completo de entrenamiento e inferencia de una política VLA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado es la pérdida final de entrenamiento de 0,142 tras 3.000 pasos, que no constituye un benchmark comparable con métricas estándar de evaluación.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado es la pérdida final de entrenamiento de 0,142 tras 3.000 pasos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 450 millones de parámetros, una estimación orientativa en fp16 sería de aproximadamente 0,9 GB de pesos, más overhead de activaciones y del codificador visual del modelo VLA; en cuantización de 8 bits podría reducirse a unos 0,45 GB, aunque no se documentan cuantizaciones soportadas.
-- GPU recomendadas: no disponibles en la documentación. Por tamaño, el modelo cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores, siempre que el pipeline de inferencia VLA lo permita.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño de 0,9 GB del repositorio, aunque no está confirmado por el autor.
-- Opciones de despliegue: no documentadas. Al ser un modelo de robótica de la familia SmolVLA, el entorno natural sería LeRobot; no consta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 450 millones de parámetros en safetensors (0,9 GB de repositorio), la inferencia en precisión nativa requiere del orden de 1-2 GB de VRAM, aunque esta cifra es una estimación y no un dato publicado.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: por tamaño, previsiblemente cabe en GPUs de consumo con suficiente VRAM, pero no se confirma en la documentación.
+- Opciones de despliegue: el empaquetado es de LeRobot (tokenizer y procesador incluidos); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son el entorno natural para una política VLA.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Estado |
 |---|---|---|---|---|---|
-| study001-specialist-exp-cable-clip | 450.046.176 | no disponible | apache-2.0 | Hugging Face (zk0bot) | Especialista expert-only, tarea cable_clip |
-| lerobot/smolvla_base | no disponible | no disponible | no disponible | Hugging Face (lerobot) | Modelo base del que deriva |
-| ivelin/zk0-smolvla-fl | no disponible | no disponible | no disponible | Hugging Face (ivelin) | Modelo de producción según la model card |
-
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+| `zk0bot/study001-specialist-exp-cable-clip` | 450.046.176 | no disponible | `cable_clip` (expert-only) | Apache 2.0 | Artefacto de estudio |
+| `zk0bot/study001-specialist-cable-clip` | no disponible | no disponible | `cable_clip` (ajuste completo) | no disponible | Especialista de referencia (techo) |
+| `ivelin/zk0-smolvla-fl` | no disponible | no disponible | no disponible | no disponible | Modelo distribuido en producción |
+| `lerobot/smolvla_base` | no disponible | no disponible | Política VLA base | no disponible | Modelo base de partida |
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que este no es el modelo distribuido en producción; el modelo final es ivelin/zk0-smolvla-fl.
-- Es un artefacto de investigación acotado a la tarea cable_clip; no es un modelo de propósito general ni un chatbot.
-- No se documentan sesgos conocidos, pero al ser un ajuste especializado sobre un dominio robótico concreto, su comportamiento fuera de ese dominio es impredecible.
-- Riesgo de alucinación: no aplicable en el sentido habitual de generación de texto; en robótica el riesgo equivalente es la ejecución de acciones incorrectas, no evaluado en la documentación.
-- Limitaciones de contexto e idioma: no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base lerobot/smolvla_base puede tener condiciones propias que conviene verificar antes de un uso comercial.
-- Solo se actualizaron 155 tensores; el resto de pesos provienen del modelo base, lo que puede limitar la adaptación a variaciones de la tarea.
-- No hay métricas de evaluación publicadas más allá de la pérdida de entrenamiento (0,142), por lo que no es posible validar su rendimiento real en producción.
+- Es un artefacto de estudio y respaldo de checkpoint; no es el modelo que se distribuye en producción (`ivelin/zk0-smolvla-fl`).
+- Especializado en una sola tarea (`cable_clip`); no debe esperarse generalización a otras tareas de manipulación.
+- El ajuste solo cubre las capas de action expert (155 tensores); el resto de los pesos permanece en el estado del modelo base.
+- No se documentan sesgos, riesgos de alucinación ni evaluaciones de robustez; al ser una política robótica, el riesgo relevante es de ejecución física incorrecta, no de generación de texto.
+- No hay información sobre idiomas soportados ni sobre el rendimiento fuera del conjunto de entrenamiento.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, la ausencia de evaluación independiente desaconseja su uso en producción sin validación propia.
+- El repositorio tiene un uso muy bajo (56 descargas, 0 likes) y no cuenta con validación de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zk0bot/study001-specialist-exp-cable-clip
+- Especialista de ajuste completo: https://huggingface.co/zk0bot/study001-specialist-cable-clip
+- Modelo distribuido en producción: https://huggingface.co/ivelin/zk0-smolvla-fl
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Modelo de producción: https://huggingface.co/ivelin/zk0-smolvla-fl

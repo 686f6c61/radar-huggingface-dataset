@@ -2,53 +2,57 @@
 
 ## Resumen
 
-`gru_100m_h-task-outputs` es un conjunto de checkpoints de un modelo del mundo (world model) de plasmas de tokamak entrenado con una arquitectura GRU y un presupuesto de 100 millones de parametros. Lo publica el usuario `fusion-world-model` en Hugging Face, con libreria PyTorch y licencia CC BY-SA 4.0. Su proposito no es la generacion de texto ni el razonamiento general, sino la prediccion de series temporales de variables de plasma en dispositivos de fusion, dentro de un pipeline de investigacion que combina modelos del mundo con controladores entrenados por refuerzo (PPO congelado).
+`gru_100m_h-task-outputs` es un conjunto de checkpoints de un modelo del mundo (world model) de plasmas de tokamak entrenado con una red neuronal recurrente de tipo GRU. Lo publica el usuario `fusion-world-model` en Hugging Face y forma parte de un trabajo de investigacion sobre prediccion de la evolucion de plasmas en reactores de fusion. El modelo aprende la dinamica temporal de descargas de tokamak a partir de bases de datos experimentales publicas, lo que lo hace relevante para la comunidad de fusion por confinamiento magnetico que necesita estimar el comportamiento del plasma antes de ejecutar un disparo real.
 
-El repositorio contiene el checkpoint elegido (`final.pt`, configuracion de indice 6 entre 20 configuraciones buscadas), dos replicas con semillas alternativas (`seed_1.pt`, `seed_2.pt`), el fichero de configuracion de entrenamiento, el registro de seleccion, un manifiesto con hashes SHA-256 y un directorio `e4/` con los controladores de la Evaluacion 4 entrenados sobre el modelo del mundo congelado. Incluye ademas un checkpoint de una receta anterior (`old_recipe/final.pt`) que no corresponde al modelo reportado en el paper.
+La arquitectura es una GRU de dos capas con dropout de 0,1 y un presupuesto de 100 millones de parametros. La receta de entrenamiento se etiqueta como "(h) reward-only", y el checkpoint principal se selecciono mediante una regla de seleccion entre 25 configuraciones exploradas. El repositorio incluye el checkpoint elegido, dos replicas con semillas distintas, la configuracion de entrenamiento y el registro de la seleccion.
 
-La relevancia es acotada y muy especializada: es material reproducible de un articulo cientifico sobre modelado de plasmas en tokamaks, no un modelo de proposito general. No hay model card con especificaciones de contexto, idiomas o cuantizacion, ni se han publicado resultados de benchmarks en la informacion disponible.
+Es un modelo de nicho orientado a investigacion, no a produccion general: no es un modelo de lenguaje, no procesa texto ni imagenes, y sus pesos se distribuyen en formato PyTorch nativo (`.pt`). Su interes radica en ser un ejemplo reproducible de modelado de series temporales fisicas con datos de acceso abierto y licencia compartible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GRU (red neuronal recurrente con compuertas), 2 capas segun la configuracion ganadora del piloto de diseno |
+| Arquitectura | GRU (2 capas, dropout 0,1, warmup de 4.000 pasos) |
 | Parametros totales | 100M (presupuesto declarado) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de series temporales, no de lenguaje) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | PyTorch (`.pt`); el repo pesa 1.6 GB |
+| Formato de pesos | PyTorch (`.pt`) |
+| Tamano del repositorio | 1,2 GB |
+| Libreria | pytorch |
+| Pipeline | no disponible |
+| Fecha de creacion | 2026-11-15 |
+| Ultima actualizacion | 2026-11-17 |
+| Descargas | 31 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una GRU recurrente con dos capas y dropout 0.1, con un calentamiento de learning rate de 4.000 pasos en la receta reportada. El modelo se entrena como world model de plasmas de tokamak: aprende a predecir la evolucion de las variables del plasma a partir de datos experimentales de varios dispositivos. La receta etiquetada como (h) es "reward-only", es decir, los checkpoints publicados corresponden a los outputs de la tarea de recompensa del pipeline.
+El modelo es una red recurrente GRU de dos capas con dropout de 0,1 y un calentamiento (warmup) de 4.000 pasos, con un presupuesto de 100 millones de parametros. La configuracion concreta corresponde al indice 6 de las 25 configuraciones evaluadas durante la busqueda, seleccionada por la regla de seleccion del propio estudio; el archivo `selection.json` recoge las puntuaciones de esa seleccion. El checkpoint principal es `final.pt`, y `seed_1.pt` y `seed_2.pt` son la misma configuracion reentrenada con semillas distintas, lo que permite estimar la varianza entre ejecuciones.
 
-Los datos de entrenamiento proceden de cinco fuentes de bases de datos de fusion, con atribucion explicita en la model card: FAIR-MAST (UKAEA) bajo CC BY-SA 4.0, la base de datos de confinamiento H-mode HDB5 (DB5.2.3) bajo CC BY 4.0, el release publico de 2008 de la base de perfiles multi-tokamak de ITPA (PR08), la Open Density Limit Database de Alcator C-Mod (datos CC BY, codigo MIT) y la base de datos de transicion L-H de TCV bajo CC BY 4.0. La model card no indica el numero de tokens ni la composicion exacta del dataset.
-
-El proceso de seleccion entreno 20 configuraciones y aplico una regla de seleccion registrada en `selection.json`; la configuracion de indice 6 quedo primera. El checkpoint del paper es la revision `release-2026.11.13rc2` (commit `7ad698d056304b7e14bd6cec17255f1cb00ebc5b`). La receta anterior (`old_recipe/`) usaba un suelo mas bajo sobre la dispersion predicha, sin tope en la verosimilitud y sin calentamiento de learning rate; no es el modelo reportado. No se documentan tecnicas como decodificacion especulativa o atencion lineal.
+La receta de entrenamiento se identifica como "(h) reward-only (the task outputs)". Los datos proceden de varias bases de datos publicas de fusion: FAIR-MAST (UKAEA), la base de datos internacional de confinamiento H-mode HDB5 (DB5.2.3), la release publica de 2008 de la base de perfiles multi-tokamak PR08 del ITPA, la Open Density Limit Database de Alcator C-Mod y la base de datos de transicion L-H de TCV (conjunto limitado). El modelo se entrena para predecir la salida de la tarea a partir de la dinamica del plasma; no se documentan en la informacion disponible el numero exacto de tokens, la composicion detallada del dataset ni si hubo RLHF o DPO, algo esperable en un modelo de series temporales fisicas y no de lenguaje.
 
 ## Capacidades
 
-- Prediccion de series temporales de variables de plasma en tokamaks (world model).
-- Modelado de dinamica de confinamiento en modo H y de transiciones L-H.
-- Modelado de limites de densidad del plasma.
-- Generacion de trayectorias simuladas para entrenar controladores por refuerzo (PPO) sobre el modelo congelado.
-- Evaluacion de controladores en el mundo aprendido (directorio `e4/`, uno por tarea y semilla).
-- Reproducibilidad de resultados cientificos mediante checkpoints, configuracion y manifiesto con SHA-256.
-- No soporta tool calling, function calling, agentes, vision, audio ni generacion de lenguaje natural.
-- Capacidades multilingues: no aplicable.
+- Modelado de series temporales de plasmas de tokamak: aprende la evolucion temporal de variables fisicas del plasma a partir de datos experimentales.
+- Prediccion de la salida de la tarea de world model definida por el estudio (receta "h").
+- Reproducibilidad experimental: incluye tres checkpoints (final y dos semillas) para evaluar la estabilidad del entrenamiento.
+- Trazabilidad de la seleccion: `selection.json` documenta las puntuaciones que justifican la eleccion del checkpoint.
+- Integridad de artefactos: `manifest.json` contiene ruta, tamano y SHA-256 de cada archivo.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingues, vision ni audio; no es un modelo de lenguaje.
+- No dispone de modo thinking ni de etiquetas think.
 
 ## Casos de uso
 
-- Investigacion en fusion por confinamiento magnetico: usar el world model para predecir la evolucion del plasma bajo distintas condiciones operativas y comparar con datos experimentales de FAIR-MAST, HDB5 o TCV.
-- Entrenamiento de controladores por refuerzo en simulacion: el directorio `e4/` demuestra el flujo de entrenar politicas PPO sobre el modelo congelado antes de transferirlas a un entorno real o a un simulador fisico de mayor fidelidad.
-- Estudio de transiciones L-H: modelar la transicion entre regimenes de confinamiento con los datos de TCV incluidos en el entrenamiento.
-- Analisis de limites de densidad: emplear el modelo para explorar el comportamiento cerca del limite de densidad usando la Open Density Limit Database de Alcator C-Mod.
-- Reproduccion de resultados publicados: cargar la revision `release-2026.11.13rc2` para replicar las filas GRU del paper con la configuracion exacta reportada.
-- Analisis de sensibilidad a la semilla: comparar `final.pt` con `seed_1.pt` y `seed_2.pt` para estimar la varianza del entrenamiento y la robustez del world model.
-- Auditoria de pipelines de datos cientificos: el manifiesto con rutas, tamanos y SHA-256 permite verificar la integridad de los artefactos en entornos de investigacion reproducibles.
+- Prediccion de la evolucion de descargas en tokamak: dado un estado inicial del plasma y una secuencia de actuaciones, el modelo estima la trayectoria temporal de las variables de salida, lo que permite planificar disparos sin consumir tiempo de maquina.
+- Estudio de transiciones de confinamiento: con datos de la base L-H de TCV, el modelo puede emplearse para analizar la dinamica de la transicion L-H y comparar predicciones con medidas experimentales.
+- Analisis de limites de densidad: entrenado con la Open Density Limit Database de Alcator C-Mod, sirve para explorar el comportamiento del plasma cerca del limite de densidad.
+- Validacion cruzada entre maquinas: al combinar FAIR-MAST, HDB5 y PR08, permite estudiar la transferibilidad del modelo entre distintos tokamaks y regimes.
+- Reproduccion de resultados cientificos: los checkpoints `final.pt`, `seed_1.pt` y `seed_2.pt` permiten replicar el experimento y medir la variabilidad entre semillas.
+- Docencia e investigacion en control de fusion: el modelo sirve como banco de pruebas de bajo coste para tecnicas de modelado de mundo y control predictivo en plasmas.
+- Auditoria de artefactos de ML cientifico: `manifest.json` y `selection.json` facilitan la verificacion de integridad y la revision de la metodologia de seleccion.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +60,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 100M parametros en precision completa (fp32) el peso ronda los 400 MB, y en fp16 unos 200 MB, aunque estos calculos no los aporta la model card.
-- GPU recomendadas: no disponibles.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de 100M parametros, pero no se confirma en la informacion disponible.
-- Opciones de despliegue: no documentadas; los pesos son ficheros PyTorch (`.pt`) guardados por el codigo de entrenamiento, por lo que requieren cargarse con PyTorch y la definicion de modelo correspondiente.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio completo ocupa 1.6 GB.
+- VRAM estimada para inferencia: no disponible; con 100M parametros y pesos en precision completa (fp32), el modelo ocuparia del orden de 400 MB, pero no se documenta la precision de entrenamiento ni el formato de inferencia.
+- GPU recomendadas: no disponible. Un modelo de 100M parametros es viable en GPU de consumo, pero no se especifican modelos concretos.
+- Cabe en GPU de consumo: probablemente si, dado el tamano, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: no disponible; los pesos son archivos PyTorch (`.pt`) guardados por el codigo de entrenamiento, sin integracion documentada con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de world models de plasmas de tokamak ni datos de rendimiento de alternativas.
+No disponible. No se han proporcionado modelos comparables de la misma categoria (world models de plasmas de tokamak con arquitectura GRU) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: no es un modelo de lenguaje ni de proposito general; no debe evaluarse con benchmarks tipo MMLU o HumanEval.
-- La model card no documenta sesgos, riesgos de alucinacion ni limitaciones de contexto; al ser un modelo de series temporales, el riesgo principal es la extrapolacion fuera de la distribucion de los datos de entrenamiento (dispositivos y regimenes cubiertos por FAIR-MAST, HDB5, PR08, Alcator C-Mod y TCV).
-- `old_recipe/final.pt` no es el modelo reportado en el paper; usarlo como si lo fuera produce resultados no comparables.
-- La licencia CC BY-SA 4.0 es copyleft: obliga a atribucion y a compartir bajo la misma licencia las obras derivadas, lo que condiciona el uso comercial y la integracion en productos propietarios.
-- Los datos subyacentes tienen licencias heterogeneas (CC BY-SA 4.0, CC BY 4.0, CC BY sin version declarada, MIT para codigo y PR08 sin licencia formal pero con requisito de citacion); cualquier redistribucion debe respetar cada una.
-- El repositorio tiene 0 descargas y 0 likes, y no consta pipeline declarado; no hay evidencia de uso en produccion.
-- No se especifican requisitos de version de PyTorch ni el codigo de definicion del modelo, lo que puede dificultar la carga de los checkpoints.
-- Fechas de creacion y actualizacion (noviembre de 2026) y etiquetas de revision (`release-2026.11.13rc2`) que conviene verificar contra el repositorio antes de citar.
+- Es un modelo de dominio especifico (plasmas de tokamak) y no un modelo de lenguaje: no debe evaluarse con benchmarks de texto, codigo o razonamiento general.
+- La model card no documenta sesgos, tasas de alucinacion ni limites de contexto; al ser un modelo fisico, el riesgo principal es la extrapolacion fuera de la distribucion de los datos de entrenamiento.
+- El rendimiento depende de la cobertura y calidad de las bases de datos de origen (FAIR-MAST, HDB5, PR08, Alcator C-Mod, TCV); los regimenes poco representados pueden predecirse con menor fidelidad.
+- La licencia CC BY-SA 4.0 impone atribucion y compartir igual: los trabajos derivados deben distribuirse bajo la misma licencia, lo que puede condicionar su uso en productos propietarios.
+- Los datos de PR08 no tienen licencia formal y se proporcionan "tal cual", con la condicion de citar el paper; conviene revisar las obligaciones de atribucion antes de publicar resultados.
+- El repositorio declara 31 descargas y 0 likes, y el nombre del modelo cambio el 17 de noviembre de 2026 (antes designaba un GRU de diseno inicial ya retirado); verificar la revision `paper` (commit `0875544131275e18d1d837f5577fdea382c8ee37`) para reproducir exactamente los resultados del paper.
+- No se documentan requisitos de hardware, latencia ni procesos de cuantizacion, lo que dificulta planificar un despliegue en produccion.
+- El tag `paper` no se mueve, pero el resto de archivos en `main` pueden cambiar; fijar el commit para garantizar reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fusion-world-model/gru_100m_h-task-outputs
-- Revision del paper: https://huggingface.co/fusion-world-model/gru_100m_h-task-outputs/tree/release-2026.11.13rc2
+- Revision `paper` (commit): https://huggingface.co/fusion-world-model/gru_100m_h-task-outputs/tree/0875544131275e18d1d837f5577fdea382c8ee37
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- FAIR-MAST, Jackson et al. 2025, IEEE Trans. Plasma Sci. 53, 2440: doi:10.1109/TPS.2025.3583419
-- FAIR-MAST, Jackson et al. 2024, SoftwareX 27, 101869: doi:10.1016/j.softx.2024.101869
-- HDB5, Verdoolaege et al. 2021, Nucl. Fusion 61, 076006: doi:10.1088/1741-4326/abdb91
-- PR08, Roach et al. 2008, Nucl. Fusion 48, 125001: doi:10.1088/0029-5515/48/12/125001
-- Open Density Limit Database (MIT PSFC): https://github.com/MIT-PSFC/open_density_limit_database
-- TCV L-H transition database, Labit y Pau (2025): doi:10.5281/zenodo.14996664
-- TCV, Labit et al., Plasma Phys. Control. Fusion (2025): doi:10.1088/1361-6587/adc8ce
+- FAIR-MAST (UKAEA), Jackson et al. 2025, IEEE Trans. Plasma Sci. 53, 2440: https://doi.org/10.1109/TPS.2025.3583419
+- FAIR-MAST, Jackson et al. 2024, SoftwareX 27, 101869: https://doi.org/10.1016/j.softx.2024.101869
+- HDB5, Verdoolaege et al. 2021, Nucl. Fusion 61, 076006: https://doi.org/10.1088/1741-4326/abdb91
+- PR08, Roach et al. 2008, Nucl. Fusion 48, 125001: https://doi.org/10.1088/0029-5515/48/12/125001
+- Open Density Limit Database (Alcator C-Mod): https://github.com/MIT-PSFC/open_density_limit_database
+- TCV L-H transition database, Labit y Pau (2025), Zenodo: https://doi.org/10.5281/zenodo.14996664
+- TCV, Labit et al., Plasma Phys. Control. Fusion (2025): https://doi.org/10.1088/1361-6587/adc8ce

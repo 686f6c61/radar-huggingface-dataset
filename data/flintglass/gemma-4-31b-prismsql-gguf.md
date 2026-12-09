@@ -2,85 +2,87 @@
 
 ## Resumen
 
-Gemma-4-31B-PrismSQL es un modelo especializado en text-to-SQL desarrollado por el usuario flintglass, afinado a partir de la familia Gemma 4 de Google. Resuelve el problema de traducir preguntas en lenguaje natural a consultas SQL ejecutables sobre esquemas relacionales, con especial enfasis en SQLite y cargas analiticas. El autor lo presenta como el nuevo referente open source en su categoria, con un 94,00 % en el conjunto out-of-distribution PrismSQL-Hard y un 83,60 % en el SQLite-1000 original.
+Gemma-4-31B-PrismSQL es un modelo de lenguaje especializado en generación de SQL (text-to-SQL) construido sobre la familia Gemma 4 de Google y ajustado por el desarrollador independiente flintglass. El modelo resuelve el problema de traducir preguntas en lenguaje natural a consultas SQL ejecutables, con un enfoque declarado en dialectos analíticos como SQLite. La versión aquí descrita es la cuantización GGUF publicada por el mismo autor para su ejecución local mediante llama.cpp y Ollama.
 
-Esta ficha cubre la variante GGUF publicada para inferencia local con llama.cpp y Ollama, que incluye dos cuantizaciones verificadas: Q4_K_M (18 GB) y Q5_K_M (21 GB). El modelo base en safetensors tiene 30.697.345.596 parametros (aproximadamente 31B) y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El modelo base cuenta con 30.697.345.596 parámetros (aproximadamente 30,7 mil millones), lo que lo sitúa en la gama de modelos densos de gran tamaño. El autor reporta resultados destacados en su propio conjunto de evaluación PrismSQL-Hard (94,00% OOD) y en SQLite-1000 (83,60%), con una media macro de 88,80% sobre dos suites. Estas cifras proceden de la model card del autor y no han sido verificadas de forma independiente en la información disponible.
 
-Su relevancia actual radica en que ofrece un rendimiento de estado del arte en text-to-SQL con un tamano que cabe en una unica GPU de 24 GB en cuantizacion Q4_K_M, lo que lo hace viable para despliegues on-premise en entornos de analitica donde la privacidad del esquema y los datos es un requisito.
+La relevancia actual del modelo radica en su orientación a un caso de uso muy concreto (generación de SQL para analítica) con licencia Apache 2.0, lo que facilita su adopción comercial. La publicación de cuantizaciones GGUF verificadas con llama-cli permite desplegarlo en hardware de consumo, algo poco habitual en modelos de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4; detalles especificos no disponibles) |
-| Parametros totales | 30.697.345.596 (aproximadamente 31B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M (GGUF) |
+| Arquitectura | Transformer (familia Gemma 4); detalles especificos no disponibles |
+| Parametros totales | 30.697.345.596 (aprox. 30,7 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (18 GB) y Q5_K_M (21 GB) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); safetensors en el modelo base |
+| Formato de pesos | GGUF (repo de cuantizaciones); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de su pertenencia a la familia Gemma 4, un transformer decoder-only. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset de afinado ni si se aplicaron tecnicas de RLHF o DPO. El modelo base flintglass/Gemma-4-31B-PrismSQL es un fine-tuning especializado en generacion de SQL, y esta publicacion es unicamente su conversion a formato GGUF para inferencia con llama.cpp, verificada con llama-cli segun el autor.
+La informacion disponible no detalla la arquitectura interna mas alla de su pertenencia a la familia Gemma 4, que emplea transformers densos. El modelo es un ajuste fino (fine-tuning) del modelo base flintglass/Gemma-4-31B-PrismSQL, que a su vez parte de la familia Gemma 4 de Google. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas de RLHF o DPO.
 
-La innovacion principal es el enfoque de especializacion: en lugar de un modelo generalista, se ha optimizado para producir exclusivamente SQL valido dado un esquema y una pregunta, con evaluacion en seis categorias analiticas (segun la model card, "6-for-6 Analytical Sweep"). No se documentan tecnicas como decodificacion especulativa o atencion lineal.
+La innovacion principal declarada es la especializacion en text-to-SQL con enfasis en SQLite y consultas analiticas, evaluada mediante suites propias (PrismSQL-Hard y SQLite-1000). Las cuantizaciones GGUF han sido verificadas con llama-cli segun el autor, lo que aporta cierta garantia de funcionalidad en el ecosistema llama.cpp. No se dispone de informacion sobre innovaciones arquitectonicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de SQL a partir de lenguaje natural y un esquema DDL proporcionado.
-- Especializacion en dialecto SQLite y consultas analiticas (agregaciones, joins, subconsultas).
-- Generacion de texto y razonamiento general heredados del modelo base Gemma 4.
-- Formato conversacional (tag `conversational` en Hugging Face).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de SQL a partir de lenguaje natural, con enfasis en el dialecto SQLite y consultas analiticas.
+- Generacion de texto general heredada del modelo base Gemma 4.
+- Razonamiento orientado a la traduccion de preguntas a consultas ejecutables.
+- Compatibilidad con llama.cpp y Ollama para inferencia local.
+- Endpoints compatibles (tag endpoints_compatible) para integracion en servicios.
+- Capacidad conversacional (tag conversational).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Asistente de analitica self-service: el modelo traduce preguntas de negocio en SQL sobre un esquema SQLite, permitiendo a usuarios no tecnicos consultar datos sin escribir codigo.
-- Integracion en herramientas BI: generar consultas para dashboards a partir de preguntas en lenguaje natural, con el modelo ejecutandose localmente en una GPU de 24 GB en Q4_K_M.
-- Automatizacion de informes periodicos: dado un esquema fijo de ventas o finanzas, producir consultas de agregacion para informes recurrentes con temperatura 0 para determinismo.
-- Entornos con requisitos de privacidad: al ejecutarse on-premise via llama.cpp u Ollama, el esquema y los datos no salen de la infraestructura del cliente.
-- Prototipado de pipelines de datos: generar consultas de exploracion sobre nuevos datasets para acelerar el analisis inicial.
-- Educacion y formacion en SQL: mostrar la traduccion de una pregunta a SQL como material didactico, dado el alto acierto en benchmarks analiticos.
-- Evaluacion de calidad de esquemas: usar el modelo para detectar preguntas que no son respondibles con un esquema dado (limitacion a validar, no documentada).
+- Asistente de analitica de datos: el modelo traduce preguntas de negocio en lenguaje natural ("top 3 regiones por ventas totales") a consultas SQLite ejecutables, adecuado por su especializacion declarada y sus resultados en SQLite-1000.
+- Integracion en herramientas BI: permite a usuarios no tecnicos generar consultas sobre bases SQLite sin conocer SQL, gracias a la salida restringida a SQL puro indicada en el quickstart.
+- Automatizacion de informes: generar consultas analiticas recurrentes (agregaciones, agrupaciones, filtros) sobre esquemas conocidos, con temperatura 0 para salidas deterministas.
+- Despliegue local en estaciones de trabajo: la cuantizacion Q4_K_M (18 GB) cabe en GPU de 24 GB o Apple Silicon de 32 GB, lo que permite usarlo en entornos con requisitos de privacidad de datos sin enviar esquemas a la nube.
+- Prototipado de pipelines text-to-SQL: sirve como componente de referencia para evaluar y comparar estrategias de generacion de SQL antes de pasar a produccion.
+- Educacion y formacion: ayuda a estudiantes a comprender como se traduce una pregunta analitica a una consulta SQL concreta sobre un esquema dado.
+- Pruebas de integracion en CI/CD: dado su formato GGUF y compatibilidad con llama.cpp, puede incorporarse en pruebas automatizadas que validen la generacion de SQL frente a esquemas de ejemplo.
 
 ## Benchmarks y rendimiento
 
+Los unicos datos disponibles proceden de la model card del autor y no han sido verificados de forma independiente:
+
 | Benchmark | Resultado |
 |---|---|
-| PrismSQL-Hard (OOD) | 94,00 % |
-| SQLite-1000 original | 83,60 % |
-| Media macro de 2 suites | 88,80 % |
+| PrismSQL-Hard (OOD) | 94,00% |
+| SQLite-1000 (original) | 83,60% |
+| Media macro (2 suites) | 88,80% |
 
-El autor afirma que estos resultados lo sitúan como el numero 1 open source en text-to-SQL en el momento de publicacion. No se proporcionan comparaciones numericas con otros modelos en la informacion disponible, por lo que no se pueden verificar posiciones relativas.
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ni comparaciones numericas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 18 GB para Q4_K_M y 21 GB para Q5_K_M, mas overhead de contexto KV cache.
-- GPU recomendadas: A100 40/80 GB, H100, L40S, RTX 4090 (24 GB) para Q4_K_M; para Q5_K_M se recomienda 24 GB o mas con margen.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) con Q4_K_M; en Apple Silicon con 32 GB de memoria unificada segun el autor.
+- VRAM estimada: aproximadamente 18 GB para Q4_K_M y 21 GB para Q5_K_M, mas overhead de contexto y KV cache.
+- GPU recomendadas: el autor indica que Q4_K_M funciona en GPU de 24 GB (por ejemplo, RTX 4090, A10G, L4 de 24 GB) y en Apple Silicon de 32 GB.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB con la cuantizacion Q4_K_M; Q5_K_M requiere margen adicional.
 - Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, y cualquier runtime compatible con GGUF.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa numerica fiable. Como referencia cualitativa, la categoria de text-to-SQL open source incluye modelos especializados de 7B a 70B, pero sin resultados publicados en esta ficha no se pueden contrastar parametros, contexto ni rendimiento.
+No se dispone en la informacion proporcionada de datos numericos de modelos comparables de text-to-SQL (parametros, contexto, rendimiento y licencia) que permitan una comparacion rigurosa. Se indica por tanto: no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta verificado.
-- Especializado en SQLite; la calidad en otros dialectos (PostgreSQL, MySQL, BigQuery) no esta documentada y podria degradarse.
-- Riesgo de alucinacion: puede generar columnas o tablas inexistentes si el esquema no se proporciona de forma completa y explicita en el prompt.
-- La longitud de contexto no esta publicada, lo que impide garantizar el manejo de esquemas muy grandes.
-- Los benchmarks son autodeclarados por el autor; no se han verificado de forma independiente en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene revisar los terminos del modelo base Gemma 4 de Google, ya que las condiciones de la familia Gemma pueden imponer restricciones adicionales.
-- En produccion, validar siempre el SQL generado antes de ejecutarlo contra bases de datos reales (riesgo de consultas destructivas o costosas).
+- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado principalmente en ingles, puede presentar sesgos linguisticos y culturales de ese corpus.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir SQL sintacticamente valido pero semanticamente incorrecto o referenciar tablas y columnas inexistentes; se recomienda validar las consultas antes de ejecutarlas.
+- Limitaciones de idioma: los metadatos solo declaran ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Limitaciones de contexto: la longitud de contexto no se especifica en la informacion disponible, lo que dificulta planificar su uso con esquemas de base de datos grandes.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de la familia Gemma 4 subyacente por si imponen terminos adicionales.
+- Caveat para produccion: los benchmarks son autoinformados por el autor y no verificados de forma independiente; la especializacion esta centrada en SQLite, por lo que otros dialectos (PostgreSQL, MySQL, etc.) pueden rendir peor.
+- Las cuantizaciones Q4_K_M y Q5_K_M introducen perdida de precision respecto al modelo en safetensors; validar el impacto en la exactitud del SQL generado.
 
 ## Enlaces
 

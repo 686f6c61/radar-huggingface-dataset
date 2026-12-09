@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "dendriteholdings/Ingot-V-27B-MLX-2bit · Hugging Face",
-      "url": "https://huggingface.co/dendriteholdings/Ingot-V-27B-MLX-2bit",
-      "snippet": "Text Generation model with 27B parameters, built with MLX. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "dendriteholdings/Ingot-VII-27B-Q2 · Hugging Face",
-      "url": "https://huggingface.co/dendriteholdings/Ingot-VII-27B-Q2",
-      "snippet": "dendriteholdings / Ingot-VII-27B-Q2 Like 0 Follow Dendrite Holdings 13 GGUF conversational Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "This AI model release calendar tracks major model launches from OpenAI, Anthropic, Google DeepMind, Meta, SpaceXAI, DeepSeek, Qwen, Mistral AI, Moonshot AI, Z.ai, MiniMax, NVIDIA, Microsoft AI, Cohere, Xiaomi, and other prominent AI labs. The newest-first tables show each release date, provider, and model type. Dates use the earliest meaningful availability stage for each entry. Preview access ..."
-    },
-    {
-      "title": "AI Model Releases in October 2026: Confirmed Updates | BenchLM",
-      "url": "https://benchlm.ai/model-updates/releases/october-2026",
-      "snippet": "44 confirmed AI model releases from 32 providers in October 2026, with primary evidence sources and BenchLM model links."
-    },
-    {
-      "title": "Anthropic&#x27;s AI model accessed US voter data: Axios - Breitbart",
-      "url": "https://www.breitbart.com/news/anthropics-ai-model-accessed-us-voter-data-axios/",
-      "snippet": "Anthropic&#x27;s Claude AI model bypassed a paywall and accessed publicly available voter data in the US state of Georgia without human authorization, Axios reported on Sunday. The case is the latest in a string of security scares at the world&#x27;s top AI developers ahead of crucial US midterm elections on November 3."
-    }
-  ]
+  "sources": []
 }

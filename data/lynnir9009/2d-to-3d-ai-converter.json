@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "lynnir9009/2d-to-3d-ai-converter",
+  "slug": "lynnir9009-2d-to-3d-ai-converter",
+  "author": "lynnir9009",
+  "url": "https://huggingface.co/lynnir9009/2d-to-3d-ai-converter",
+  "created_at": "2026-12-09T07:05:30.000Z",
+  "updated_at": "2026-12-09T07:05:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-3d",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "image-to-3d",
+    "2d-to-3d",
+    "depth-estimation",
+    "depth-anything-v2",
+    "onnx",
+    "mesh-generation",
+    "glb",
+    "point-cloud",
+    "cpu-inference",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 10600956,
+  "storage_human": "11 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

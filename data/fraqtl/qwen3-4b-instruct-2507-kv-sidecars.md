@@ -2,100 +2,103 @@
 
 ## Resumen
 
-fraQtl/qwen3-4b-instruct-2507-kv-sidecars es un artefacto de compresión de KV-cache, no un modelo de lenguaje independiente. Consiste en un conjunto de sidecars calibrados (por capa y por cabeza KV) que definen una base propia (eigenbasis) para almacenar las claves y valores de atención en un formato comprimido, consumidos por el runtime propietario fraQtl integrado en vLLM. El modelo base es Qwen/Qwen3-4B-Instruct-2507, cuyos pesos no se modifican ni redistribuyen.
+fraQtl KV-Cache Compression Sidecars para Qwen3-4B-Instruct-2507 es un conjunto de artefactos de calibración (sidecars) que permite al runtime propietario `fraqtl` comprimir la caché KV de vLLM y servir más usuarios concurrentes con contexto largo en una sola GPU. No es un modelo de lenguaje nuevo: es un adaptador de infraestructura que se acopla al modelo base Qwen/Qwen3-4B-Instruct-2507 sin modificar sus pesos. El autor es fraQtl, un proyecto independiente que publica tanto los sidecars (Apache 2.0) como el wheel del runtime (propietario, gratuito para evaluación y verificación).
 
-La propuesta resuelve el cuello de botella de memoria del KV-cache en inferencia con contexto largo: según los datos publicados, permite servir nueve usuarios concurrentes con ventana de 128K en una sola A100-80GB, frente a dos usuarios con fp16 estándar, manteniendo una tasa de decodificación agregada de 134.1 tok/s (2× la de fp16). La compresión combina un subespacio protegido de alta precisión (rank 16 de 128 para K, rank 32 de 128 para V) con una cola INT4, sin truncar el rango lógico (128). La relevancia actual radica en que aborda directamente el coste por token del KV-cache en cargas de trabajo de agentes, RAG y chatbots con contextos extensos, un problema crítico en despliegues con vLLM.
+El problema que resuelve es el coste de memoria de la caché KV en despliegues de contexto largo. Según la model card, en una A100-80GB con el modelo base, fp16 sostiene 2 usuarios a ~128K de contexto sin preempción (66,6 tok/s agregados) y FP8 sostiene 5 (117,6 tok/s de pico). Con los sidecars fraQtl se alcanzan 9 usuarios concurrentes a ~128K con 134,1 tok/s agregados, es decir, 4,5 veces los usuarios de fp16 y 1,8 veces los de FP8.
 
-El repositorio incluye recibos de reproducción independientes y un script para verificar los resultados en infraestructura alquilada (Modal o Docker). El runtime es propietario pero gratuito para verificación y evaluación; los sidecars y los recibos se publican bajo Apache 2.0.
+La relevancia actual está en cargas de trabajo de tipo chatbot, RAG y agentes con contextos muy grandes, donde el cuello de botella es la capacidad de la caché KV y no la potencia de cómputo. El modelo base Qwen3-4B-Instruct-2507 aporta una ventana nativa de 262K tokens y soporte de inglés y chino; los sidecars se validaron con recibos reproducibles a 8K, 32K y 128K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sidecars de eigenbasis de KV-cache (subespacio protegido rank 16/128 K, 32/128 V + cola INT4), consumidos por runtime fraQtl para vLLM. Modelo base: Qwen3-4B-Instruct-2507 (transformer) |
-| Parametros totales | No aplica (artefacto de compresion; el modelo base tiene 4B parametros) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Verificada a 8K, 32K y 128K; ventana nativa del modelo base (262K) sin overrides de RoPE |
-| Tipos de cuantizacion | INT4 para la cola de dimensiones residuales; alta precision (fp16/fp8) para el subespacio protegido. Receta: sm80_k16prot_k112i4_v32prot_v96i4_rv128 |
-| Idiomas soportados | en, zh (heredados del modelo base) |
-| Licencia | Apache 2.0 (sidecars y recibos); runtime fraQtl propietario (gratuito para verificacion); modelo base bajo su propia licencia |
-| Formato de pesos | No disponible (sidecars calibrados; formato no especificado en la model card) |
+| Arquitectura | Sidecars de eigenbase calibrados por capa y por cabeza KV (K + V) para atención de páginas comprimidas; modelo base Qwen3-4B-Instruct-2507 (transformer denso) |
+| Parametros totales | 4B (modelo base); los sidecars son artefactos de calibración de tamaño reducido |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262K nativa del modelo base; recibos a 8K, 32K y 128K; 256K no receiptado |
+| Tipos de cuantizacion | El runtime comprime K/V con subespacio protegido (rango 16 de 128 para K, rango 32 de 128 para V) más colas de baja precisión; rango lógico 128, sin truncamiento. Comparativas frente a fp16 y FP8 |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Sidecars y recibos: Apache 2.0. Pesos base: licencia propia de Qwen. Runtime `fraqtl`: propietario, gratuito para verificación y evaluación |
+| Formato de pesos | Artefactos de calibración (sidecars K/V); pesos base en el repositorio de Qwen. El repositorio ocupa 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo de lenguaje, sino un conjunto de sidecars que definen una transformación de compresión para el KV-cache. La arquitectura de compresión inserta una "membrana" entre el modelo y el KV-cache paginado de vLLM: en escritura, K y V se almacenan en páginas comprimidas que consisten en un subespacio protegido calibrado (mantenido a alta precisión) más una cola INT4 sobre las dimensiones restantes. El rango lógico se conserva íntegro (128), no se trunca nada. En lectura, el kernel de atención consume las páginas comprimidas directamente a velocidad de tensor-core, sin paso de descompresión previo, lo que evita penalizar el ancho de banda de decodificación.
+El mecanismo no entrena el modelo base ni modifica sus pesos. fraQtl interpone una "membrana de compresión" entre el modelo y la caché KV paginada de vLLM. En escritura, K y V se almacenan en un formato de página comprimida: un subespacio protegido calibrado que se mantiene en alta precisión (rango 16 de 128 para K, rango 32 de 128 para V, por capa y por cabeza KV) más colas de baja precisión en las dimensiones restantes. V se comprime de forma más agresiva que K porque el error en V se ve amplificado por el softmax. El rango lógico se mantiene en 128, sin truncar dimensiones. En lectura, el kernel de atención consume las páginas comprimidas directamente a velocidad de tensor cores, sin paso de descompresión previa, de modo que la ganancia de capacidad no penaliza el ancho de banda de decodificación.
 
-La calibración de los subespacios protegidos se realizó con el conjunto wikitext-2-raw-v1 (split de test), usando 16 secuencias de 1024 tokens, por capa y por cabeza KV. El método de calibración no se publica; los sidecars son los artefactos calibrados suficientes para ejecutar y verificar los resultados. El runtime fraQtl se integra en vLLM mediante el mecanismo estándar de plugins externos (`vllm.general_plugins`), registrándose en cada worker del motor. No se aplicaron técnicas de entrenamiento como RLHF o DPO porque no se entrena el modelo base.
+La calibración de los sidecars se realizó sobre wikitext-2-raw-v1 (split de test), con 16 secuencias de 1024 tokens por capa y por cabeza KV; no se usaron datos de tareas, benchmarks ni contenido de pruebas de recuperación. El método exacto de calibración del subespacio protegido y el formato exacto de las colas no están publicados. La integración se hace mediante el mecanismo estándar de plugins fuera de árbol de vLLM (`vllm.general_plugins`), sobre vLLM 0.20.2 con torch 2.11.0, en Linux y sobre microarquitectura NVIDIA Ampere (SM80 / A100); Hopper y Blackwell no están soportados todavía.
 
 ## Capacidades
 
-- Compresión de KV-cache con preservación del rango lógico (rank 128) y sin truncado de dimensiones.
-- Aumento de concurrencia en inferencia con contexto largo: 9 usuarios simultáneos a 128K en una A100-80GB, frente a 2 con fp16.
-- Tasa de decodificación agregada superior: 134.1 tok/s frente a 66.6 tok/s de fp16 en el mismo escenario.
-- Recuperación exacta de información en test de aguja en el pajar (needle-in-a-haystack): 9/9 agujas localizadas a distintas profundidades del contexto.
-- Integración con vLLM 0.20.2 mediante plugin estándar, sin modificar los pesos del modelo base.
-- Soporte de la ventana nativa de Qwen3 (262K) sin overrides de RoPE; verificado hasta 128K.
-- Compatibilidad con hardware NVIDIA Ampere (SM80 / A100); no soporta Hopper ni Blackwell.
-- Reproducibilidad: script incluido para verificar los recibos en infraestructura alquilada (Modal o Docker).
+- Compresión de caché KV en producción: reduce el coste de memoria por token de contexto y multiplica el número de usuarios concurrentes servidos por GPU.
+- Contexto largo verificado: recibos a 8K, 32K y 128K, con recuperación de aguja en pajar (needle-in-a-haystack) de 9/9 passkeys en colocaciones que cubren del 0 al 100 % del contexto.
+- Concurrencia alta: 9 usuarios simultáneos a ~128K en una A100-80GB con 134,1 tok/s agregados de decodificación y 14,9 tok/s por usuario.
+- Integración transparente con vLLM: el backend se registra en cada proceso worker del motor mediante el entry point de plugins, sin cambios en el código de la aplicación.
+- Sin modificaciones del modelo base: los pesos de Qwen3-4B-Instruct-2507 no se alteran ni se redistribuyen.
+- Herencia del modelo base: generación de texto, razonamiento, código y capacidades multilingües en inglés y chino de Qwen3-4B-Instruct-2507.
+- Verificación reproducible: script `fraqtl_repro_receipts.py` con ejecución en Modal o Docker local para reproducir las cifras de batch-1.
+- Testigo de roundtrip byte-exacto sobre el formato de almacenamiento, sin fallbacks de kernel ni errores CUDA en las pruebas reportadas.
 
 ## Casos de uso
 
-- Servicio de chatbots con contexto largo: permite atender más usuarios simultáneos con ventanas de 128K en una sola GPU, reduciendo el coste por usuario en despliegues de producción con vLLM.
-- Sistemas RAG con grandes bases documentales: el KV-cache comprimido permite mantener más documentos en contexto sin agotar la memoria, mejorando la precisión de las respuestas basadas en recuperación.
-- Cargas de trabajo agénticas multi-turno: agentes que necesitan mantener historiales extensos y múltiples herramientas activas se benefician de la mayor capacidad de contexto por GPU.
-- Evaluación de modelos con ventanas largas en entornos de investigación: el artefacto permite ejecutar pruebas de recuperación y razonamiento con contexto de 128K en hardware estándar de datacenter.
-- Optimización de costes en inferencia servida: al aumentar la densidad de usuarios por GPU, se reduce el número de instancias necesarias para un mismo nivel de tráfico.
-- Verificación de técnicas de compresión de KV-cache: el repositorio sirve como referencia reproducible para equipos que evalúan alternativas a fp8 o cuantización de KV estándar.
+- Chatbots de atención al cliente con historial largo: el modelo base gestiona conversaciones multi-turno y los sidecars permiten mantener muchos historiales de ~128K simultáneos en una sola A100, reduciendo el número de GPUs necesarias para el mismo SLA de concurrencia.
+- Sistemas RAG con muchos documentos en contexto: al comprimir la caché KV, se pueden inyectar más fragmentos recuperados por consulta sin agotar el pool de tokens, lo que mejora la cobertura documental por petición.
+- Agentes con razonamiento multi-paso y contexto acumulado: las trayectorias de agente crecen rápidamente; la compresión permite sostener sesiones largas sin preempción ni recomputación de prefijo.
+- Servicio de código asistido sobre repositorios grandes: el modelo base cubre generación de código y los sidecars permiten adjuntar varios ficheros de contexto en cada petición manteniendo concurrencia.
+- Procesamiento por lotes de documentos largos en inglés y chino: resúmenes, extracción de entidades y clasificación sobre textos de decenas de miles de tokens con mayor densidad de peticiones por GPU.
+- Evaluación y benchmarking de infraestructura: los recibos y el script de reproducción permiten a un equipo de plataforma validar la ganancia de concurrencia y latencia antes de adoptar el runtime en producción.
+- Despliegues con presupuesto de memoria ajustado: equipos que ya sirven con vLLM en A100 y necesitan más contexto o más usuarios sin adquirir hardware adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que el artefacto no modifica los pesos del modelo base. Los datos de rendimiento publicados se centran en capacidad de concurrencia y throughput de decodificación, verificados en una A100-80GB con vLLM 0.20.2, contexto 131,040, CUDA graphs activados y prefix caching desactivado:
+Datos de la model card (A100-80GB, mismo modelo, backend personalizado de vLLM, CUDA graphs activados, prefix caching desactivado, pool KV de 1.255.376 tokens):
 
-| Brazo | Usuarios @128K | Decodificacion agregada | Por usuario |
+| Armazón | Usuarios a ~128K | Decodificación agregada | Por usuario |
 |---|---|---|---|
-| fp16 (vLLM estandar) | 2 | 66.6 tok/s | ~33 |
-| FP8-KV (`kv_cache_dtype=fp8`) | ~4-5 | ~105 tok/s | ~24 |
-| fraQtl (bit-plane pages) | 9 | 134.1 tok/s | 14.9 |
+| fp16 | 2 (sin preempción) | 66,6 tok/s | ~33 tok/s |
+| FP8 | 5 (sin preempción) | 117,6 tok/s (pico a 4 usuarios) | ~29 tok/s en pico |
+| fraQtl D2 | 9 | 134,1 tok/s | 14,9 tok/s |
 
-KV pool: 1,255,376 tokens. Test de aguja: 9 claves distintas a profundidades 0.0, 0.1, 0.25, 0.25, 0.4, 0.5, 0.75, 0.9 y 1.0 — 9/9 encontradas. Sin fallbacks de kernel, sin errores CUDA y con roundtrip byte-exacto en el formato de almacenamiento. Un recibo de calidad previo (misma familia de recetas) reporta 63/63 agujas localizadas en NIAH con paridad fp16, con ruido de transcripción de IDs (~5%) y fallos simétricos en seguimiento de estado de 3 saltos (~17%), sin brecha en F1 en LongBench multi-hop.
+Detalles de la prueba: la comprobación de recuperación usó prompts de 131.040 tokens por usuario (+32 generados); la pasada de tiempos usó prompts de 125.795 tokens por usuario con 1.024 tokens de decodificación cada uno (9.216 en total). Las líneas base se midieron con prompts de 130.048 tokens (diferencia del 0,76 %). Rejilla de agujas con nueve passkeys distintos en profundidades 0,0 / 0,1 / 0,25 / 0,25 / 0,4 / 0,5 / 0,75 / 0,9 / 1,0: 9/9 encontrados. Receta ejecutada: K con 16 dimensiones protegidas, V con 32 dimensiones protegidas, colas de baja precisión, rango lógico 128. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU: NVIDIA Ampere (SM80), específicamente A100-80GB para los recibos publicados. No soporta Hopper (SM90) ni Blackwell (SM100).
-- VRAM: el artefacto reduce el consumo de KV-cache; el requisito exacto de VRAM depende del modelo base (4B) y de la longitud de contexto. Los recibos usan un pool de KV de 1,255,376 tokens en 80GB.
-- No cabe en GPUs de consumo (RTX 4090, etc.) según la información disponible; el runtime solo soporta SM80.
-- Opciones de despliegue: vLLM 0.20.2 (torch 2.11.0) con el wheel del runtime fraQtl instalado vía plugin; Linux como sistema operativo.
-- Latencia y throughput: 14.9 tok/s por usuario en el escenario de 9 usuarios a 128K; 134.1 tok/s agregados en decodificación.
+- GPU objetivo: NVIDIA Ampere SM80, validado en A100-80GB. Hopper y Blackwell no están soportados en esta versión.
+- VRAM: el pool KV medido es de 1.255.376 tokens en una A100-80GB; la ganancia frente a fp16 y FP8 se mide en usuarios concurrentes, no en reducción de VRAM absoluta.
+- No cabe en GPU de consumo: el runtime exige SM80 y vLLM 0.20.2; no hay soporte documentado para RTX 4090 (Ada, SM89) ni para GPUs de menor VRAM.
+- Despliegue: vLLM 0.20.2 con torch 2.11.0 sobre Linux, instalando el wheel del runtime mediante `pip install` y el mecanismo `vllm.general_plugins`.
+- Reproducción: script `fraqtl_repro_receipts.py` con Modal (coste estimado de ~15 USD de tiempo de A100 alquilada) o fallback con Docker local (`--local`).
+- Latencia y throughput: 14,9 tok/s por usuario a 9 usuarios concurrentes y ~128K; 134,1 tok/s agregados en ese escenario.
+- Almacenamiento: el repositorio de sidecars ocupa 0,0 GB; los pesos base se descargan aparte desde Qwen.
 
 ## Comparativa con modelos similares
 
-No hay artefactos de compresión de KV-cache directamente comparables en la información proporcionada. Las alternativas de referencia son las cuantizaciones estándar de KV-cache en vLLM:
+| Solución | Parámetros | Contexto | Concurrencia a ~128K (A100-80GB) | Throughput agregado | Licencia |
+|---|---|---|---|---|---|
+| fraQtl D2 sobre Qwen3-4B-Instruct-2507 | 4B | 262K nativa, recibos a 128K | 9 usuarios | 134,1 tok/s | Sidecars Apache 2.0; runtime propietario |
+| Qwen3-4B-Instruct-2507 en fp16 | 4B | 262K nativa | 2 usuarios | 66,6 tok/s | Licencia de Qwen |
+| Qwen3-4B-Instruct-2507 en FP8 | 4B | 262K nativa | 5 usuarios | 117,6 tok/s (pico) | Licencia de Qwen |
+| Mistral-7B-Instruct-v0.3 con kit fraQtl | 7B | No disponible en la información | No disponible | No disponible | Sidecars Apache 2.0; runtime propietario |
 
-| Aspecto | fraQtl sidecars | fp16 (vLLM estandar) | FP8-KV (vLLM) |
-|---|---|---|---|
-| Usuarios @128K en A100-80GB | 9 | 2 | ~4-5 |
-| Decodificacion agregada | 134.1 tok/s | 66.6 tok/s | ~105 tok/s |
-| Calidad de recuperacion (NIAH) | 9/9 agujas | No reportado | No reportado |
-| Licencia | Apache 2.0 (sidecars) + runtime propietario | Apache 2.0 (vLLM) | Apache 2.0 (vLLM) |
-| Disponibilidad | Repositorio publico con recibos | Publico | Publico |
-
-El autor también publica un kit similar para Mistral-7B-Instruct-v0.3, lo que sugiere aplicabilidad a otros modelos base, aunque no se proporcionan datos comparativos.
+La comparación relevante es contra las líneas base del mismo modelo y GPU, ya que los sidecars no compiten con otros modelos sino con modos de cuantización de la caché KV. El kit equivalente para Mistral-7B-Instruct-v0.3 se menciona como modelo compañero, pero no se aportan cifras en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El runtime fraQtl es propietario; aunque es gratuito para verificación y evaluación, su uso en producción puede estar sujeto a términos adicionales no especificados.
-- Solo soporta hardware NVIDIA Ampere (SM80 / A100); no hay soporte para Hopper, Blackwell ni GPUs de consumo.
-- La calibración se realizó exclusivamente con wikitext-2-raw-v1 (16 secuencias de 1024 tokens); no se han publicado evaluaciones de robustez en otros dominios.
-- No hay claims de contexto de 256K; la verificación se limita a 128K, aunque la ventana nativa del modelo base es de 262K.
-- Los recibos de calidad reportan ruido de transcripción de IDs (~5%) y fallos simétricos en seguimiento de estado sintético de 3 saltos (~17%), aunque sin brecha en LongBench multi-hop.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; la validación independiente se limita a los recibos incluidos.
-- No se publican benchmarks de calidad del modelo (MMLU, HumanEval, etc.) porque el artefacto no altera los pesos; la evaluación se centra en capacidad y throughput.
+- El runtime `fraqtl` es propietario: los sidecars son Apache 2.0, pero la ejecución en producción depende de un binario/wheel con licencia propia, gratuita solo para verificación y evaluación. Conviene revisar la licencia antes de un despliegue comercial.
+- El método de calibración del subespacio protegido y el formato exacto de las colas no están publicados, lo que limita la auditabilidad técnica del mecanismo de compresión.
+- Soporte de hardware restringido: solo Ampere SM80 (A100); sin soporte para Hopper, Blackwell ni GPUs de consumo.
+- Dependencia de versión: validado únicamente con vLLM 0.20.2 y torch 2.11.0; otras versiones pueden no estar soportadas.
+- Contexto de 256K no receiptado; las cifras verificadas llegan a 128K.
+- Idiomas limitados a inglés y chino, heredados del modelo base.
+- Riesgo de alucinación y sesgos heredados de Qwen3-4B-Instruct-2507, no evaluados en esta ficha.
+- La compresión introduce pérdida controlada en las colas de baja precisión; la recuperación se verificó con needle-in-a-haystack, pero no hay evaluación publicada sobre tareas de razonamiento o código bajo compresión.
+- Cifras de rendimiento procedentes de la propia model card; la reproducción independiente requiere ejecutar el script de recibos y disponer de una A100.
+- El repositorio tiene un volumen de descargas muy bajo (37) y un solo like, lo que indica poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio del artefacto: https://huggingface.co/fraQtl/qwen3-4b-instruct-2507-kv-sidecars
-- Runtime fraQtl (wheel + procedencia): https://huggingface.co/fraQtl/fraqtl-sm80-runtime
-- Kit para Mistral-7B-Instruct-v0.3: https://huggingface.co/fraQtl/mistral-7b-instruct-v0.3-kv-sidecars
+- Repositorio Hugging Face: https://huggingface.co/fraQtl/qwen3-4b-instruct-2507-kv-sidecars
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Recibos de reproduccion (en el repositorio): `receipts/repro_2026_07_06/` y `receipts/batch9_128k_2026-08-14/`
-- Script de reproduccion: `fraqtl_repro_receipts.py` (incluido en el repositorio)
+- Runtime y procedencia de la build: https://huggingface.co/fraQtl/fraqtl-sm80-runtime
+- Licencia del runtime: https://huggingface.co/fraQtl/fraqtl-sm80-runtime/blob/main/LICENSE
+- Recibos de reproducción independiente: https://huggingface.co/fraQtl/qwen3-4b-instruct-2507-kv-sidecars/tree/main/receipts/repro_2026_07_06
+- Modelo compañero Mistral-7B-Instruct-v0.3: https://huggingface.co/fraQtl/mistral-7b-instruct-v0.3-kv-sidecars

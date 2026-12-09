@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 30,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 706048,
   "parameters_human": "706048",
@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "WEB.DE Login - ganz einfach",
-      "url": "https://anmelden.web.de/",
-      "snippet": "WEB.DE Login: E-Mail-Adresse anmelden oder einloggen – kompakte Anleitung zum WEB.DE Login und schnelle Hilfe bei Login …"
-    },
-    {
-      "title": "WEB.DE - kostenlose E-Mail-Adresse, FreeMail & Nachrichten",
-      "url": "https://web.de/",
-      "snippet": "Sichere Kommunikation, aktuelle Nachrichten und nützliche Online-Services - alles an einem Ort. Einfach, kostenlos und zuverlässig."
-    },
-    {
-      "title": "WEB.DE - kostenlose E-Mail-Adresse, FreeMail & Nachrichten",
-      "url": "https://web.de/consent-management/",
-      "snippet": "Bitte rufen Sie https://web.de erneut auf. Weiter zur Homepage"
-    },
-    {
-      "title": "WEB.DE – MillionenKlick",
-      "url": "https://millionenklick.web.de/",
-      "snippet": "Täglich kostenlos tippen - 1 Million Euro gewinnen: Einfach Tipp abgeben, an jeder Ziehung teilnehmen und mit ein wenig Glück …"
-    },
-    {
-      "title": "WEB.DE Club - Login",
-      "url": "https://club.web.de/",
-      "snippet": "WEB.DE Club Center Neuigkeiten, Vorteile und exklusive Angebote für Club-Mitglieder finden Sie im Club Center. Klicken Sie einfach …"
-    }
-  ]
+  "sources": []
 }

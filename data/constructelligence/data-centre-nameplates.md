@@ -2,91 +2,101 @@
 
 ## Resumen
 
-Data Centre Nameplates es un pipeline de OCR especializado en la lectura de placas de características (nameplates) de equipos de infraestructura crítica de centros de datos, desarrollado por constructelligence. No es un modelo de lenguaje: se trata de una librería de extracción de información construida sobre Tesseract.js 5 (modelo LSTM de inglés preentrenado, sin ajuste fino) más un analizador determinista de campos etiquetados y un comparador contra un equipment schedule. Su función es responder a una pregunta concreta que el OCR genérico no resuelve: si la unidad fotografiada coincide con la que especifica el pliego de equipos.
+`constructelligence/data-centre-nameplates` es un motor de extraccion de informacion especializado en placas de caracteristicas (nameplates) de equipos de infraestructura critica para centros de datos. Lo desarrolla Constructelligence, empresa de software de inteligencia para construccion, y se publica como modelo "lite" de su tier comercial. No es un modelo generativo: es un pipeline determinista de OCR (Tesseract.js 5, LSTM en ingles, sin fine-tuning) combinado con un parser de campos etiquetados, un modelo de errores de OCR y guardas de rango numerico, empaquetado con `library_name: custom` y pipeline `image-to-text`.
 
-El sistema extrae 13 campos (fabricante, modelo, número de serie, tensión, fase, Hz, kVA, kW, amperios, MCA, MOCP, refrigerante y fecha de fabricación) a partir de la imagen de la placa, reconoce 13 familias de equipos (UPS, generador, ATS/STS, switchgear, transformador, PDU/RPP, panelboard, busway, batería, CDU, chiller, CRAH/CRAC y bomba) y emite un veredicto de coincidencia o discrepancia campo a campo, además de generar un registro de activos exportable a CSV.
+El problema que resuelve es concreto: en la construccion y puesta en marcha de un centro de datos, leer una placa y comprobar si la unidad entregada coincide con la especificada en el equipment schedule. El sistema extrae 35 campos agrupados en cinco categorias (identificacion, electrico, refrigeracion, racks de servidor/IT y mecanico) sobre 55 tipos de equipo (UPS, PDU, switchgear, generadores, transformadores, busway, baterias, CRAH, chiller, racks), y compara cada campo contra el schedule con folding de codigos (`O/0`, `I/L/1`, `S/5`, `B/8`, `Z/2`) y una senal de compatibilidad de voltaje.
 
-Es relevante porque todo el procesamiento ocurre en el dispositivo (navegador, Node o edge), sin GPU, sin servidor y sin egreso de datos: una fotografía de infraestructura en producción nunca sale del terminal que la tomó. Está publicado bajo licencia Apache-2.0, soporta únicamente inglés y no declara parámetros, contexto ni cuantizaciones por no ser un modelo neuronal de propósito general.
+Su relevancia actual esta en el despliegue: todo el pipeline corre en navegador, Node o edge, sin GPU, sin servidor y sin egress de datos, de modo que una foto de infraestructura en produccion no sale del dispositivo. Licencia Apache-2.0, idioma ingles, sin pesos de red neuronal propios mas alla del modelo Tesseract preentrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de OCR + extraccion determinista: Tesseract.js 5 (LSTM de ingles preentrenado) seguido de analizador de campos etiquetados y comparador de schedule |
-| Parametros totales | no disponible (el autor no publica recuento de parametros del modelo LSTM de Tesseract) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (entrada de imagen, sin ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible (el pipeline usa el modelo preentrenado de Tesseract.js sin cuantizacion declarada) |
+| Arquitectura | Pipeline determinista: OCR Tesseract.js 5 (LSTM ingles preentrenado) + parser de campos etiquetados + modelo de errores de OCR + guardas de rango numerico |
+| Parametros totales | no disponible (no es un modelo neuronal entrenado por el autor; usa Tesseract preentrenado sin fine-tuning) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesamiento por imagen, no por secuencia de texto) |
+| Tipos de cuantizacion | no disponible (no hay pesos cuantizables del autor) |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (libreria custom sobre tesseract.js@5; el autor no especifica formato de pesos) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no disponible (libreria `custom`; tamano del repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer ni un modelo de lenguaje, sino una cadena de procesamiento determinista. La primera etapa es OCR mediante `tesseract.js@5` con el modelo LSTM de inglés preentrenado; no se ha realizado ajuste fino. El OCR devuelve líneas de texto con una puntuación de confianza por línea. A continuación, un analizador de campos etiquetados recorre esas líneas buscando marcadores conocidos (`MODEL`, `S/N`, `MVA`, `MCA`, `MOCP`, `FLA`, `VOLTS`, `REFRIGERANT`, `MFG DATE`) y normaliza los valores: las tensiones se interpretan como `480Y/277`, `13.8 kV` o `208/120`, y se descartan falsos positivos (por ejemplo, `480/277` sin palabra de tensión no se considera una tensión, ni `R-513A` o un peso de carga se interpretan como amperios). Las líneas con confianza cercana a cero, típicas de metal cepillado o texturas de fondo, se eliminan antes del análisis.
+El sistema no entrena una red neuronal propia. La capa de vision es Tesseract.js 5 con el modelo LSTM de ingles preentrenado, sin fine-tuning. Sobre esa salida OCR se aplica un parser determinista de campos etiquetados que convierte texto de placa en pares clave-valor (por ejemplo, `INPUT: 480Y/277 VAC 3 PH 60 HZ` se descompone en `voltage=480Y/277 V`, `phase=3`, `hz=60`; `RATING: 750 KVA / 675 KW` en `kva=750`, `kw=675`). Un modelo de errores de OCR repara confusiones tipicas de rotulacion serifada (`V`→`Vv`, `K`→`X`, `HZ`→`Hw`, codigos partidos tras puntuacion como `NPX- 750- 480`), y guardas de rango numerico rechazan ruido fuera de rango (`0 KVA`, un amperio espurio).
 
-Sobre esa extracción actúan dos componentes adicionales. Un clasificador de tipo de equipo identifica la familia a partir del vocabulario de la placa (UPS, generador, ATS, switchgear, transformador, PDU/RPP, panelboard, busway, batería, CDU, chiller, CRAH/CRAC, bomba). Por último, el comparador de schedule ordena las etiquetas candidatas: una coincidencia de número de serie prevalece; en su defecto domina la similitud de modelo, con fabricante y tipo de equipo como desempate. Las comparaciones de códigos pliegan caracteres confundibles por OCR (`O/0`, `I/L/1`, `S/5`, `B/8`, `Z/2`) e ignoran la puntuación, de modo que un error de lectura no genera un falso desajuste, mientras que una variante real de tensión (`NPX-750-415` frente a `NPX-750-480`) sí falla. El resultado es un veredicto por campo (`ok`, `mismatch`, `unread`) y un estado global (`verified`, `partial`, `mismatch`, `unmatched`, `missing`). No hay RLHF ni DPO, ya que no existe componente generativo entrenable.
+La capa de comparacion contra el equipment schedule aplica folding de codigos (`O/0`, `I/L/1`, `S/5`, `B/8`, `Z/2`) e ignora puntuacion, de forma que una lectura erronea no genera un falso mismatch, mientras que una variante real de voltaje (`NPX-750-415` frente a `NPX-750-480`) si falla. Un voltaje compartido entre placa y fila del schedule actua como senal positiva. Antes del OCR hay una puerta de calidad de foto (desenfoque, reflejo, oscuridad, resolucion) con caracter advisory. El conjunto de evaluacion es un corpus etiquetado de placas de construccion de centros de datos (n = 1000, split `clean`).
 
 ## Capacidades
 
-- Extraccion OCR de 13 campos de placa: fabricante, modelo, serial, tension, fase, Hz, kVA, kW, amperios, MCA, MOCP, refrigerante y fecha de fabricacion.
-- Conversion de texto de placa en campos estructurados, no en parrafos libres (por ejemplo, `INPUT: 480Y/277 VAC 3 PH 60 HZ` se descompone en `voltage`, `phase` y `hz`).
-- Tolerancia a errores tipicos de OCR en rotulacion de placas: reparacion de `V`/`Vv`, `K`/`X` (`XVA`), `HZ`/`Hw` y codigos partidos tras su puntuacion (`NPX- 750- 480`).
-- Reconocimiento automatico de 13 familias de equipos a partir del texto de la placa.
-- Verificacion contra equipment schedule con ranking de candidatos por serial, modelo, fabricante y tipo.
-- Plegado de caracteres confundibles (`O/0`, `I/L/1`, `S/5`, `B/8`, `Z/2`) en la comparacion de codigos, con deteccion de variantes reales de tension.
-- Generacion de un registro de activos exportable a CSV.
-- Ejecucion integra en el dispositivo (navegador, Node o edge), sin GPU, sin servidor y sin egreso de datos.
-- No dispone de tool calling, function calling, modo agente ni razonamiento multi-paso, por no ser un modelo generativo.
-- Capacidad multilingue limitada al ingles.
+- Extraccion de 35 campos de placa en cinco grupos: identificacion, electrico, refrigeracion, racks de servidor/IT y mecanico.
+- Cobertura de 55 tipos de equipo, con la redaccion del dispositivo priorizada sobre la familia.
+- Conversion de texto OCR en campos estructurados, no en parrafos.
+- Reparacion de errores tipicos de OCR en rotulacion de placas y rechazo de valores fuera de rango.
+- Verificacion campo a campo contra el equipment schedule, con marcado de mismatches en lugar de aprobacion silenciosa.
+- Construccion de asset register y exportacion a CSV.
+- Puerta de calidad de foto (desenfoque, reflejo, oscuridad, resolucion) antes del OCR.
+- Ejecucion en navegador, Node y edge, sin GPU, sin servidor y sin egress de datos.
+- Capacidades multilingues: no disponibles (solo ingles).
+- Tool calling, agentes y razonamiento multi-paso: no disponibles (no es un modelo generativo).
 
 ## Casos de uso
 
-- Puesta en marcha (commissioning) de un CPD: el tecnico fotografía la placa de cada UPS, PDU o switchgear y el sistema devuelve un veredicto de coincidencia contra el pliego, senalando la tension o el modelo que no cuadra antes de energizar el equipo.
-- Control de calidad de entregas en obra: se verifica que la unidad recibida corresponde a la especificada (`NPX-750-480`) y no a una variante de tension distinta, evitando el coste de devolucion e instalacion de un equipo incorrecto.
-- Construccion de un registro de activos (asset register): las lecturas se exportan a CSV y alimentan inventarios o sistemas CMMS, cubriendo el caso frecuente de equipos que nunca llegan a registrarse.
-- Auditoria de sala de datos en operacion: al ejecutarse en el navegador del propio telefono, las fotografias de infraestructura en produccion no se suben a ningun servicio externo, lo que facilita cumplir politicas de privacidad y seguridad.
-- Verificacion de completitud del schedule: el estado `missing` (planificado pero no escaneado) permite detectar que falta un equipo por fotografiar o por instalar en una sala concreta.
-- Inspeccion con conectividad limitada: al no requerir servidor ni GPU, el pipeline funciona en campo, en plantas con red restringida o en modo offline, sobre Node o directamente en el navegador.
-- Integracion en flujos de QA automatizados (AEC): el parser determinista puede invocarse desde scripts de Node para procesar lotes de fotografias y generar informes de conformidad.
+- Puesta en marcha de UPS y PDU: el tecnico fotografia la placa desde el movil y el sistema devuelve voltaje, fase, frecuencia y rating, comparandolos con el schedule para detectar una unidad entregada a tension incorrecta antes de energizar.
+- Verificacion de switchgear y generadores en obra: cada placa se contrasta con la fila correspondiente del equipment schedule; una variante de voltaje real (`NPX-750-415` frente a `NPX-750-480`) falla aunque el codigo de modelo coincida con folding.
+- Auditoria de asset register: a medida que se leen placas se construye el registro de activos y se exporta a CSV, evitando que un equipo quede fuera del registro por un fallo de transcripcion manual.
+- QA de refrigeracion (CRAH, chiller): extraccion de campos de refrigeracion y mecanicos para comprobar capacidad y configuracion frente a lo especificado.
+- Inventario de racks de servidor: lectura de placas de rack e IT dentro del mismo motor, con los campos del grupo racks de servidor/IT.
+- Despliegue en obra sin conectividad ni servidor: al correr en navegador o Node sin GPU ni egress, encaja en entornos donde no se permite subir fotos de infraestructura en produccion a la nube.
+- Triaje de calidad fotografica: la puerta advisory descarta fotos desenfocadas, con reflejo u oscuras antes de gastar OCR, reduciendo falsos negativos en campo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos declarados por el autor en el model-index (no verificados), sobre el corpus `constructelligence/nameplate-corpus`, split `clean`, n = 1000:
+
+| Metrica | Valor | Verificado |
+|---|---|---|
+| Exact-plate accuracy (clean) | 0.941 | No |
+| Micro-F1 (clean) | 0.997 | No |
+| Micro-F1 (character-error stress) | 0.897 | No |
+
+La model card indica que el Micro-F1 bajo estres de errores de caracter era 79.9% y paso a 89.7%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el pipeline no requiere GPU.
-- GPU recomendadas: ninguna; la inferencia de Tesseract.js se ejecuta en CPU.
-- Compatibilidad con GPU de consumo: no aplica, funciona sin GPU en cualquier equipo de consumo.
-- Opciones de despliegue: navegador, Node.js y entornos edge; distribuido como libreria custom sobre tesseract.js@5. No se declara soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- VRAM: no aplica; el pipeline no usa GPU.
+- GPU recomendadas: ninguna; corre en CPU dentro del navegador, Node o edge.
+- Cabe en cualquier dispositivo consumer con navegador moderno capaz de ejecutar Tesseract.js 5; no requiere GPU dedicada.
+- Opciones de despliegue: navegador (demo en Hugging Face Spaces), Node, edge; sin servidor ni clave de API.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo / herramienta | Tipo | Campos estructurados de placa | Verificacion contra schedule | Idiomas | Licencia | Ejecucion local |
-|---|---|---|---|---|---|---|
-| Data Centre Nameplates | OCR + parser determinista | Si (13 campos, 13 tipos de equipo) | Si | en | apache-2.0 | Si (navegador/Node/edge, sin GPU) |
-| Tesseract.js (OCR directo) | OCR generico | No | No | Multiples | Apache-2.0 | Si (navegador/Node) |
-| PaddleOCR | OCR generico + deteccion de layout | No (no especifico de placas) | No | Multiples | Apache-2.0 | Si |
-| Servicios cloud de Document AI (por ejemplo, Azure o AWS) | OCR gestionado con extraccion | Extraccion configurable | No especifico de equipos de CPD | Multiples | Propietaria (servicio de pago) | No (requiere nube) |
+| Modelo | Tipo | Campos / alcance | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| constructelligence/data-centre-nameplates | OCR + parser determinista + verificacion de schedule | 35 campos, 55 tipos de equipo | no aplica | Apache-2.0 | Hugging Face, demo en Spaces |
+| OCR generico (p. ej. Tesseract.js sin capa de extraccion) | OCR puro | texto libre, sin campos ni verificacion | no aplica | Apache-2.0 (Tesseract) | amplia |
+| Modelos VLM/document-AI generativos | generativos multimodales | extraccion variable, requiere GPU | variable | variable | variable |
 
-No se dispone de datos de rendimiento comparativo publicados por el autor para establecer una comparacion cuantitativa.
+La comparacion directa con alternativas concretas no esta disponible en la informacion proporcionada; el propio autor situa este kit como tier "lite" frente a sus modelos de produccion, de mayor tamano.
 
 ## Limitaciones y advertencias
 
-- El sistema esta limitado al idioma ingles; no soporta placas en otros idiomas.
-- La precision depende de Tesseract.js sobre metal cepillado o fondos texturizados; aunque se descartan lineas de baja confianza, el OCR puede fallar en fotografias con poca luz, angulo oblicuo o reflejos.
-- Las marcas y modelos no incluidos en las ~44 marcas reconocidas como palabras completas pueden clasificarse como "la linea que parece una empresa", con riesgo de asignacion incorrecta de fabricante.
-- El veredicto puede arrojar `unread` o `partial` cuando el OCR no captura un campo; no equivale a una verificacion completa.
-- El ajuste tolerante de codigos (`O/0`, `I/L/1`, etc.) reduce falsos desajustes, pero en teoria podria enmascarar diferencias reales si dos codigos validos solo difieren en esos caracteres.
-- Al ser un analizador determinista y no un modelo generativo, no presenta alucinacion de texto libre, pero tampoco maneja formatos de placa muy alejados de las convenciones asumidas.
-- No declara datos de benchmarks ni de latencia, por lo que su idoneidad en produccion a gran escala debe validarse con pruebas propias.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar la licencia del modelo LSTM de Tesseract.js subyacente en la distribucion final.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion por parte de la comunidad.
+- Solo ingles; no soporta placas en otros idiomas.
+- Es un tier "lite" de evaluacion e investigacion; los modelos de produccion del autor son un tier separado y mayor.
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados; no hay validacion independiente.
+- El OCR es Tesseract preentrenado sin fine-tuning, por lo que la precision depende de la calidad de la foto; la puerta de calidad es advisory, no bloqueante.
+- Riesgo de mismatch o falso positivo si la placa y el schedule difieren en redaccion no cubierta por el folding de codigos.
+- No es un modelo generativo: no hace razonamiento, tool calling ni agentes.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar los terminos del tier de produccion si se requiere mayor cobertura.
+- El repo pesa 0.0 GB, coherente con un pipeline que depende de Tesseract.js en tiempo de ejecucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/constructelligence/data-centre-nameplates
 - Demo en Spaces: https://huggingface.co/spaces/constructelligence/data-centre-nameplates
-- Tesseract.js: https://github.com/naptha/tesseract.js
+- Constructelligence: https://constructelligence.co/
+- Herramientas open source: https://constructelligence.co/open-source/
+- ConstructBench AI benchmark: https://constructelligence.co/constructbench/
+- Todos los modelos: https://huggingface.co/constructelligence
+- Corpus de evaluacion: constructelligence/nameplate-corpus (referenciado en el model-index)

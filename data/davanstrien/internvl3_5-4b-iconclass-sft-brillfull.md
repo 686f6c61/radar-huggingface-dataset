@@ -2,88 +2,103 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA de ajuste fino (SFT) sobre el modelo multimodal `OpenGVLab/InternVL3_5-4B-HF`, desarrollado por Daniel van Strien (davanstrien), Machine Learning Librarian en Hugging Face. El adaptador está especializado en la clasificación de imágenes según el sistema de clasificación Iconclass, un estándar utilizado en el ámbito del patrimonio cultural y la historia del arte para describir y recuperar imágenes. El modelo resultante permite a un VLM de propósito general realizar una tarea de clasificación visual altamente específica y estructurada.
+`davanstrien/internvl3_5-4b-iconclass-sft-brillfull` es un adaptador LoRA sobre el modelo vision-language `OpenGVLab/InternVL3_5-4B-HF`, publicado por el usuario davanstrien (Hugging Face). No se trata de un modelo base entrenado desde cero, sino de un ajuste fino supervisado (SFT) orientado a una tarea muy concreta: la clasificación de imagenes segun el sistema Iconclass, una taxonomia jerarquica estandarizada para describir el contenido tematico de obras de arte y material visual.
 
-El adaptador se entrenó con el framework ms-swift sobre el dataset `davanstrien/iconclass-vlm-brillfull`, que contiene 86.216 filas de entrenamiento. La arquitectura base, InternVL3.5-4B, es un modelo de lenguaje multimodal (MLLM) de la familia InternVL, que combina un codificador visual con un LLM de 4.000 millones de parámetros. El adaptador LoRA tiene un tamaño de repositorio de 0,1 GB, lo que indica que es un ajuste ligero que no modifica los pesos del modelo base, sino que añade un pequeño conjunto de parámetros entrenables.
+El adaptador se entrena con la libreria ms-swift sobre el dataset `davanstrien/iconclass-vlm-brillfull` (86 216 filas de entrenamiento, configuracion `sft`), con una sola epoca, learning rate de 1e-4, rango LoRA 8 y alpha 32, torre de vision congelada y una longitud maxima de 2560 tokens con hasta 6 tiles de imagen (1 003 520 pixeles). El resultado es un checkpoint de aproximadamente 0,1 GB que requiere cargar el modelo base InternVL3.5-4B para funcionar.
 
-La relevancia de este modelo radica en su aplicación práctica para instituciones culturales, bibliotecas digitales y proyectos de digitalización masiva. Automatizar la asignación de códigos Iconclass es una tarea que tradicionalmente requería expertos humanos, y este adaptador demuestra que es posible transferir esta capacidad a un modelo de código abierto con un coste de entrenamiento relativamente bajo. El modelo se publica con una licencia no especificada en la información disponible, aunque el modelo base InternVL3.5-4B se distribuye bajo licencia Apache 2.0.
+Su relevancia es acotada pero clara: demuestra un flujo reproducible de ajuste fino de un VLM de 4 000 millones de parametros para una taxonomia especializada, ejecutable en GPUs de consumo medio mediante Hugging Face Jobs (flavor `a10g-large`). Es una pieza de investigacion aplicada al patrimonio cultural, no un modelo generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | InternVL3.5-4B (MLLM: vision tower + LLM) con adaptador LoRA |
-| Parametros totales | 4.000 millones (modelo base) + parámetros LoRA (rank 8, alpha 32) |
-| Parametros activos | no disponible (adaptador LoRA, no es MoE) |
-| Longitud de contexto | 2560 tokens (max length de entrenamiento) |
-| Tipos de cuantizacion | no disponible (el adaptador se usa sobre el modelo base en precisión completa o cuantizado) |
-| Idiomas soportados | no disponible (hereda los del modelo base, que soporta multilingüismo) |
-| Licencia | no disponible (el modelo base es Apache 2.0) |
-| Formato de pesos | safetensors (adaptador LoRA, librería PEFT) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer vision-language InternVL3.5 |
+| Parametros totales | No disponible para el adaptador; el modelo base es de 4B (segun su denominacion) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 2560 tokens de longitud maxima durante el entrenamiento; contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Rango LoRA / alpha | 8 / 32 |
+| Dataset de entrenamiento | davanstrien/iconclass-vlm-brillfull (86 216 filas, config `sft`) |
+| Epocas | 1,0 |
+| Learning rate | 0,0001 |
+| Batch efectivo | 16 (batch 2, grad accum 8) |
+| Max tiles / pixeles | 6 tiles / 1 003 520 pixeles |
+| Torre de vision | Congelada |
+| Loss de entrenamiento final | 0,4829 |
+| Loss de evaluacion | 0,4838 |
+| Tiempo de entrenamiento | 1023,1 minutos |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es InternVL3.5-4B, un MLLM de la familia InternVL3.5 que combina un codificador visual (vision tower) con un LLM de 4.000 millones de parámetros. La arquitectura general de InternVL3.5 introduce mejoras sobre InternVL3 en percepción multimodal, razonamiento y capacidades de agente, incluyendo soporte para tool usage, GUI agents y análisis de imágenes industriales. En este adaptador, la vision tower se mantiene congelada durante el entrenamiento, lo que reduce el coste computacional y preserva las capacidades visuales preentrenadas.
+El adaptador se aplica sobre `OpenGVLab/InternVL3_5-4B-HF`, un modelo vision-language de la familia InternVL3.5 de OpenGVLab. InternVL combina una torre de vision (encoder de imagenes con division en tiles) con un modelo de lenguaje de tipo transformer causal; en este ajuste la torre de vision permanece congelada y solo se entrenan los modulos LoRA insertados en el componente linguistico. El pipeline de entrenamiento utiliza ms-swift y el recipe `swift-vlm-sft.py` de uv-scripts, ejecutado en Hugging Face Jobs con flavor `a10g-large`.
 
-El entrenamiento se realizó con ms-swift sobre el dataset `davanstrien/iconclass-vlm-brillfull`, con 86.216 filas de entrenamiento y configuración SFT. Los hiperparámetros clave son: 1 época, learning rate de 0,0001, LoRA rank 8 y alpha 32, batch efectivo de 16, longitud máxima de 2560 tokens y 1.003.520 píxeles por imagen. La pérdida final de entrenamiento fue 0,4829 y la pérdida de evaluación 0,4838, lo que sugiere un ajuste sin sobreajuste significativo. El tiempo total de entrenamiento fue de 1.023,1 minutos en una GPU A10G (flavor a10g-large) mediante Hugging Face Jobs.
+El entrenamiento consistio en una unica epoca de SFT sobre 86 216 filas del dataset `iconclass-vlm-brillfull`, con longitud maxima de 2560 tokens, hasta 6 tiles de imagen por muestra (1 003 520 pixeles), batch efectivo de 16 y evaluacion sobre el 0,5 % de los datos (`eval-ratio 0.005`). No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La loss final de entrenamiento (0,4829) y la de evaluacion (0,4838) son practicamente identicas, lo que sugiere ausencia de sobreajuste apreciable en una sola epoca, aunque tambien un margen limitado de mejora.
 
 ## Capacidades
 
-- Clasificación de imágenes según el sistema Iconclass, asignando códigos jerárquicos a obras de arte, ilustraciones y fotografías.
-- Comprensión visual de imágenes de alta resolución (hasta 1.003.520 píxeles, equivalente a aproximadamente 1024x1024 píxeles).
-- Generación de texto descriptivo y razonamiento multimodal heredado del modelo base InternVL3.5-4B.
-- Capacidad de seguir instrucciones en formato conversacional multimodal (image + text prompt).
-- Soporte de tool calling y agentes, heredado del modelo base InternVL3.5.
-- Multilingüismo, heredado del modelo base (aunque no se especifican idiomas concretos en la información del adaptador).
+- Clasificacion de imagenes segun la taxonomia Iconclass: el adaptador esta especializado en asignar codigos Iconclass a partir del contenido visual de una imagen.
+- Comprension visual general heredada del modelo base InternVL3.5-4B, incluyendo descripcion de imagenes y respuesta a preguntas visuales, aunque el ajuste puede degradar el rendimiento fuera de dominio.
+- Procesamiento de imagenes de alta resolucion gracias al esquema de tiles (hasta 6 tiles, ~1M pixeles) del modelo base.
+- Generacion de texto condicionada a imagen, con el modelo base actuando como decodificador.
+- Soporte de tool calling y function calling: no documentado para este adaptador; depende del modelo base y no se ha verificado tras el ajuste.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: no disponibles (no se especifican idiomas del adaptador ni del dataset).
+- Modo thinking, vision adicional o audio: no documentados.
 
 ## Casos de uso
 
-- Catalogación automática de colecciones de museos: el modelo puede asignar códigos Iconclass a imágenes de obras de arte, reduciendo el tiempo de catalogación manual por parte de conservadores y bibliotecarios.
-- Digitalización de archivos históricos: instituciones con grandes volúmenes de imágenes escaneadas pueden procesar lotes completos para generar metadatos estructurados en formato Iconclass.
-- Enriquecimiento de bibliotecas digitales: plataformas como Europeana o bibliotecas nacionales pueden usar el modelo para mejorar la búsqueda y recuperación de imágenes mediante clasificación semántica estandarizada.
-- Investigación en historia del arte: los investigadores pueden consultar colecciones clasificadas automáticamente para encontrar obras que comparten temas, motivos o iconografías específicas.
-- Validación y control de calidad: el modelo puede usarse como herramienta de verificación para detectar errores en clasificaciones existentes o para sugerir códigos alternativos en casos ambiguos.
-- Formación y educación: el modelo puede integrarse en herramientas docentes para que estudiantes de historia del arte practiquen la identificación de iconografía con retroalimentación automática.
+- Catalogacion automatizada de fondos de arte: el adaptador asigna codigos Iconclass a imagenes de colecciones digitalizadas, reduciendo el trabajo manual de documentacion en museos y bibliotecas. Es adecuado porque el entrenamiento se ha realizado especificamente sobre pares imagen-etiqueta Iconclass.
+- Enriquecimiento de metadatos en repositorios patrimoniales: integrado en un pipeline de ingesta, el modelo puede preetiquetar lotes de imagenes antes de la revision por documentalistas, aprovechando la ventana de 2560 tokens para incluir contexto textual junto a la imagen.
+- Busqueda visual semantica en archivos historicos: los codigos Iconclass generados permiten indexar y filtrar imagenes por tema iconografico, habilitando busquedas del tipo "representaciones de la Anunciacion" sin metadatos previos.
+- Investigacion en humanidades digitales: clasificacion a escala de corpus visuales para estudios de iconografia comparada, con la ventaja de que el adaptador es ligero (0,1 GB) y se puede versionar junto al modelo base.
+- Prototipado rapido en proyectos de vision-language especializados: sirve como referencia reproducible (recipe de uv-scripts, Hugging Face Jobs) para equipos que quieran adaptar InternVL3.5-4B a sus propias taxonomias.
+- Educacion y demostraciones de ajuste fino de VLMs: el flujo completo (dataset, hiperparametros, script de entrenamiento) es replicable en una GPU A10G en aproximadamente 17 horas, lo que lo hace util como caso de estudio docente.
+- Clasificacion asistida en aplicaciones de archivo fotografico o documental: con revision humana posterior, para preclasificar material no catalogado y priorizar el trabajo de especialistas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la pérdida de entrenamiento (0,4829) y evaluación (0,4838), sin métricas de precisión, exactitud o comparación con otros modelos en la tarea de clasificación Iconclass.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la loss de entrenamiento (0,4829) y la loss de evaluacion (0,4838) sobre una particion del 0,5 % del dataset, sin comparacion con otros modelos ni metricas de exactitud de clasificacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base InternVL3.5-4B requiere aproximadamente 8-10 GB de VRAM en FP16, más el overhead del adaptador LoRA. Con cuantización (por ejemplo, 4-bit), puede reducirse a unos 4-5 GB.
-- GPU recomendadas: una GPU con al menos 8 GB de VRAM (por ejemplo, RTX 3070/3080, RTX 4060 Ti, A10G) es suficiente para inferencia en FP16. Para entrenamiento, se usó una A10G (24 GB).
-- Sí cabe en GPUs de consumo: una RTX 3060 de 12 GB o superior puede ejecutar el modelo en FP16; con cuantización 4-bit, incluso una RTX 4060 de 8 GB podría ser suficiente.
-- Opciones de despliegue: el adaptador se usa con el framework ms-swift (`swift infer`), pero también puede cargarse con la librería PEFT de Hugging Face sobre el modelo base. Para producción, se puede servir con vLLM o TGI si se fusiona el adaptador con el modelo base.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: el adaptador es de 0,1 GB, pero requiere cargar el modelo base InternVL3.5-4B. En precision bf16/fp16 se estiman en torno a 8-9 GB solo para los pesos del LLM, mas el encoder de vision y las activaciones de imagen, lo que situa el total tipico por encima de 12 GB.
+- GPU recomendadas: A10G (24 GB) o superiores para entrenamiento; A100 o H100 para mayor throughput en produccion. El entrenamiento documentado se ejecuto en `a10g-large` en 1023 minutos.
+- GPU de consumo: es viable en RTX 4090 (24 GB) en bf16 con margen ajustado, y en RTX 3090 (24 GB) con cuantizacion. En GPUs de 16 GB o menos probablemente sea necesario cuantizar el modelo base.
+- Opciones de despliegue: ms-swift (`swift infer` con `--adapters`), transformers + PEFT, y previsiblemente vLLM o TGI cargando el adaptador sobre el modelo base (no verificado en la informacion disponible). llama.cpp/Ollama requeririan conversion del adaptador a GGUF, no documentada.
+- Latencia y throughput: no disponibles. El tiempo de entrenamiento (1023 min para 1 epoca sobre ~86k filas en A10G) da una idea del orden de magnitud del coste computacional, no de la inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Especialización |
-|---|---|---|---|---|
-| internvl3_5-4b-iconclass-sft-brillfull (este) | 4B + LoRA | 2560 tokens | no disponible | Clasificación Iconclass |
-| OpenGVLab/InternVL3_5-4B-HF (base) | 4B | no disponible | Apache 2.0 | Multimodal general |
-| OpenGVLab/InternVL3_5-30B-A3B-Instruct | 30B (3B activos) | no disponible | Apache 2.0 | Multimodal general, MoE |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| davanstrien/internvl3_5-4b-iconclass-sft-brillfull | 4B (base) + LoRA r=8 | 2560 tokens (entrenamiento) | Clasificacion Iconclass | no disponible | Hugging Face |
+| OpenGVLab/InternVL3_5-4B-HF | 4B | no disponible | Vision-language general | no disponible | Hugging Face |
+| Otros adaptadores Iconclass sobre VLMs | no disponible | no disponible | Clasificacion Iconclass | no disponible | no disponible |
 
-No se dispone de otros adaptadores LoRA públicos especializados en Iconclass para comparar directamente. La comparativa se limita a modelos base de la misma familia, que no están especializados en esta tarea concreta.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada; la comparacion se limita a parametros y proposito.
 
 ## Limitaciones y advertencias
 
-- El adaptador se ha entrenado con una sola época sobre un dataset específico; puede no generalizar bien a imágenes fuera de dominio o a estilos artísticos no representados en el dataset de entrenamiento.
-- La licencia del adaptador no está especificada, lo que genera incertidumbre sobre su uso comercial. El modelo base es Apache 2.0, pero el adaptador podría tener restricciones adicionales.
-- El modelo puede alucinar códigos Iconclass o asignar códigos incorrectos en imágenes ambiguas o de baja calidad. Se recomienda supervisión humana para aplicaciones críticas.
-- La longitud de contexto de 2560 tokens puede ser limitante para tareas que requieran procesar múltiples imágenes o prompts muy largos.
-- No se han publicado métricas de rendimiento (precisión, recall, F1) sobre la tarea de clasificación, por lo que no es posible evaluar su calidad de forma objetiva.
-- El adaptador depende del modelo base InternVL3.5-4B; si el modelo base se actualiza o elimina, el adaptador podría dejar de funcionar.
+- Especializacion estrecha: el adaptador esta entrenado unicamente para Iconclass; su uso como VLM generalista puede degradar el rendimiento respecto al modelo base.
+- Una sola epoca y rango LoRA bajo (8): la capacidad de adaptacion es limitada y la loss de evaluacion (0,4838) apenas difiere de la de entrenamiento, lo que no permite concluir sobre la calidad real de clasificacion.
+- Evaluacion insuficiente: no se reportan metricas de exactitud, F1 ni comparaciones con baselines, por lo que no se puede afirmar su calidad en produccion.
+- Sesgos conocidos: no documentados; el dataset de entrenamiento (Iconclass) tiene un sesgo intrinseco hacia iconografia de la tradicion artistica occidental.
+- Riesgo de alucinacion: inherente al modelo base; en clasificacion puede generar codigos Iconclass plausibles pero incorrectos, especialmente en imagenes ambiguas o fuera de la distribucion del dataset.
+- Limitaciones de contexto e idioma: la longitud maxima de entrenamiento es 2560 tokens; no se especifican idiomas soportados ni se garantiza un rendimiento multilingue.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe verificarse la licencia del modelo base y del dataset antes de cualquier despliegue productivo.
+- Dependencia del modelo base: el adaptador no funciona de forma autonoma y requiere descargar InternVL3.5-4B, con los requisitos de hardware y las condiciones de licencia asociadas.
+- Fecha de creacion futura en los metadatos (2026-08-26): conviene verificar la integridad y vigencia del repositorio antes de usarlo.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/davanstrien/internvl3_5-4b-iconclass-sft-brillfull
+- Modelo en Hugging Face: https://huggingface.co/davanstrien/internvl3_5-4b-iconclass-sft-brillfull
 - Modelo base: https://huggingface.co/OpenGVLab/InternVL3_5-4B-HF
 - Dataset de entrenamiento: https://huggingface.co/datasets/davanstrien/iconclass-vlm-brillfull
-- Repositorio GitHub de InternVL: https://github.com/OpenGVLab/InternVL
-- Blog de InternVL3: https://internvl.github.io/blog/2025-04-11-InternVL-3.0/
-- Modelo InternVL3.5-241B-A28B: https://huggingface.co/OpenGVLab/InternVL3_5-241B-A28B/blob/main/README.md
-- Modelo InternVL3.5-30B-A3B-Instruct: https://huggingface.co/OpenGVLab/InternVL3_5-30B-A3B-Instruct
-- Perfil de GitHub del autor: https://github.com/davanstrien
-- Receta de entrenamiento (uv-scripts): https://huggingface.co/datasets/uv-scripts/finetune/raw/main/swift-vlm-sft.py
+- ms-swift (libreria de entrenamiento): https://github.com/modelscope/ms-swift
+- Recipe de entrenamiento: https://huggingface.co/datasets/uv-scripts/finetune/raw/main/swift-vlm-sft.py
+- uv-scripts: https://huggingface.co/uv-scripts
+- Documentacion de Hugging Face Jobs: https://huggingface.co/docs/huggingface_hub/guides/jobs

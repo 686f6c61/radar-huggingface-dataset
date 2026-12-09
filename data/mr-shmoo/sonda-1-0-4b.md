@@ -2,108 +2,125 @@
 
 ## Resumen
 
-sonda-1.0-4B es un modelo de decisión de 4.205.751.296 parámetros (unos 4,2 B) publicado por el usuario Mr-Shmoo en Hugging Face bajo licencia Apache-2.0. No es un modelo conversacional ni de generación de texto, pese a que el pipeline declarado sea `text-generation`: recibe evidencia (`state`) y una pregunta tipada —sí/no (`noul`), elección o puntuación— junto con sus opciones, y devuelve en una única pasada hacia delante una probabilidad calibrada por opción, sin generar tokens. La salida se lee directamente de los logits de las letras de las opciones y se ajusta con temperaturas por tipo de pregunta definidas en la configuración del servidor.
+Sonda-1.0-4B es un modelo de decisión de 4.205.751.296 parámetros desarrollado por Mr-Shmoo, afinado a partir de Qwen3.5-4B mediante una cadena de fine-tuning con LoRA sobre el modelo intermedio JevK5 de alibiserikbay. A diferencia de un modelo conversacional, no genera texto: recibe un conjunto de evidencias (`state`) y una pregunta tipada (sí/no, elección múltiple o puntuación) junto con sus opciones, y devuelve en un único forward pass una probabilidad calibrada para cada opción, leyendo los logits de las letras que identifican las respuestas. Está orientado a la clasificación y a la toma de decisiones automática en polaco e inglés, y se sirve mediante el proyecto sonda-server, que aplica temperaturas de calibración por tipo de pregunta.
 
-El modelo deriva de la familia Qwen3.5-4B: parte de `alibiserikbay/JevK5` (Qwen3.5-4B más LoRA fusionado), pasa por `sonda-0.1` y llega a `sonda-1.0` mediante una segunda fusión de LoRA. Está entrenado exclusivamente en polaco e inglés (etiquetas de idioma `pl` y `en`) y está pensado para desplegarse con `sonda-server`, un servidor Apache-2.0 que expone la API TypeSafe `/v1/systemone`.
+El modelo es relevante porque aborda un nicho concreto —la inferencia de decisiones binarias o multietiqueta con probabilidades calibradas y sin coste de decodificación autorregresiva—, lo que reduce la latencia frente a un LLM generativo que deba producir una respuesta textual y parsearla después. Su licencia Apache-2.0 y su compatibilidad con vLLM lo hacen desplegable en infraestructura propia.
 
-Su relevancia reside en el enfoque: en lugar de un LLM generativo que razona en lenguaje natural, ofrece clasificación y estimación de probabilidad calibrada en un solo paso, con una ECE muy baja (0,028 en inglés y 0,027 en polaco) en el conjunto de evaluación propio del autor, lo que lo hace útil para enrutado, triaje y verificación de reglas donde importa la fiabilidad de la probabilidad, no la fluidez del texto.
+La información pública disponible es limitada: la model card no detalla la composición exacta del dataset de entrenamiento ni los hiperparámetros del fine-tuning, y las descargas registradas son 32. Se trata de un modelo de nicho, con evaluación centrada en benchmarks propios de decisión (PriorBench Jev, conjunto bilingüe propio y Decision Index 0.2.1).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (etiqueta de arquitectura `qwen3_5_text`), derivado de Qwen3.5-4B |
-| Parametros totales | 4.205.751.296 (4,2 B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos en safetensors, sin cuantizaciones GGUF/AWQ/GPTQ declaradas) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-4B), tag `qwen3_5_text` |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Versión NVFP4 publicada (generada con AutoRound 0.16); otros formatos no disponibles |
 | Idiomas soportados | Polaco (pl) e inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tamano del repositorio: 8,4 GB) |
+| Formato de pesos | Safetensors (librería transformers); repo de 8,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia Qwen3.5 (etiqueta `qwen3_5_text`) con unos 4,2 B de parámetros. No es un modelo MoE ni híbrido SSM, y no se documenta ninguna innovación de decodificación especulativa ni atención lineal. La particularidad funcional está en la cabeza de lectura: en lugar de generar texto, el modelo produce una probabilidad calibrada por opción leyendo los logits de las letras de las opciones en una sola pasada, siguiendo el prompt de decisión y el readout de una pasada adaptados de SemIf (MIT). La calibración se aplica a posteriori con temperaturas por tipo de pregunta.
+La arquitectura subyacente es la de Qwen3.5-4B, un transformer decoder-only de aproximadamente 4.200 millones de parámetros, según el tag `qwen3_5_text` y la lineage declarada en la model card. Sobre esa base se aplicó primero un LoRA y se fusionó para dar JevK5 v0.2 (`alibiserikbay/JevK5`), después otro LoRA para sonda-0.1 y un tercero para sonda-1.0. Todas las etapas mantienen licencia Apache-2.0.
 
-El entrenamiento se realizó en dos fases documentadas. `sonda-0.1` se entrenó con 34.901 registros (conjunto de preguntas en inglés y polaco) y `sonda-1.0` añadió 1.929 registros adicionales sobre el anterior, en ambos casos mediante LoRA entrenado y fusionado con los pesos base. La ascendencia declarada es: base Qwen3.5-4B (Qwen team, Apache-2.0) → JevK5 v0.2 (`alibiserikbay/JevK5`, Qwen3.5-4B + LoRA fusionado, Apache-2.0) → sonda-0.1 → sonda-1.0. No se especifica la composición exacta del dataset, el número total de tokens ni si se empleó RLHF o DPO.
+El entrenamiento de sonda-0.1 empleó 34.901 registros con preguntas en inglés y polaco; sonda-1.0 se afinó sobre 1.929 registros adicionales, también en ambos idiomas. La innovación principal no está en la arquitectura sino en el uso: el modelo se explota como clasificador de opciones, extrayendo los logits de las letras de respuesta en un único paso y aplicando temperaturas de calibración por tipo de pregunta definidas en `sonda.json`/`sonda.conf`. No se documentan en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Decisión binaria (`noul`): devuelve P(sí) para una instrucción verificable sobre el estado proporcionado.
-- Elección entre opciones (`choice`): devuelve un vector de probabilidades sobre un conjunto de alternativas.
-- Puntuación (`score`): devuelve un nivel esperado junto con su distribución de probabilidades.
-- Inferencia en una sola pasada hacia delante, sin generación de tokens en la respuesta.
-- Calibración por tipo de pregunta mediante temperaturas configurables (`sonda.conf` / `sonda.json`).
-- Lectura de hasta 16 opciones por pasada; los runtimes pueden combinar varias pasadas para listas mayores.
-- Comparación de valores y aplicación de reglas definidas sobre la evidencia.
+- Clasificación binaria tipada (`noul`): devuelve P(sí) para una pregunta concreta dado un estado de evidencia.
+- Elección múltiple (`choice`): devuelve una distribución de probabilidades sobre las opciones proporcionadas.
+- Puntuación ordinal (`score`): devuelve el nivel esperado junto con la distribución de probabilidades.
+- Probabilidades calibradas por tipo de pregunta mediante temperaturas específicas.
+- Inferencia en un solo forward pass, sin generación de tokens de respuesta.
 - Soporte bilingüe polaco e inglés.
-- Exposición mediante API TypeSafe `/v1/systemone` en `sonda-server`.
-- Tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (el diseño es de decisión en una pasada).
-- Modo "thinking", visión o audio: no disponible (no documentado).
+- Integración con tool calling implícita vía API TypeSafe `/v1/systemone` del servidor sonda-server.
+- Despliegue compatible con vLLM (modo `--typesafe-compat`) y con transformers.
+- No es un modelo de chat ni de generación de texto libre.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: enviar el texto del ticket como `state` y una pregunta `noul` del tipo "el cliente solicita un reembolso, no una sustitución" para enrutar automáticamente al equipo correcto con una probabilidad calibrada.
-- Enrutado de solicitudes con etiquetas cerradas: usar el tipo `choice` para clasificar la intención entre un conjunto fijo de categorías (facturación, envío, devoluciones) y aplicar un umbral de confianza antes de derivar a humano.
-- Verificación de reglas de negocio: comprobar si un caso cumple una política (por ejemplo, elegibilidad de una promoción) comparando los valores ya calculados y presentes en el `state`.
-- Priorización de riesgo: emplear el tipo `score` para asignar un nivel esperado (bajo, medio, alto) a casos de fraude o impago, aprovechando el ECE bajo (0,027–0,028) para priorizar revisiones.
-- Moderación con probabilidad explícita: clasificar contenido como conforme o no conforme mediante `noul`, usando la probabilidad como señal de confianza en lugar de una etiqueta dura.
-- Preanotación para revisión humana: generar etiquetas y probabilidades sobre lotes de documentos en polaco e inglés, dejando los casos de menor confianza a revisión manual, dado el bajo error de calibración.
-- Análisis de satisfacción con escala ordinal: aplicar el tipo `score` a comentarios de clientes para obtener una distribución sobre niveles en lugar de una única nota.
-- Automatización de flujos documentales con evidencia larga: enviar el estado completo del expediente y varias preguntas tipadas en una misma llamada al servidor para poblar campos estructurados.
+- Moderación de contenido con criterios tipados: dado un texto como `state`, formular preguntas sí/no sobre si infringe cada política y usar la probabilidad calibrada para fijar umbrales de revisión humana.
+- Triaje de tickets de soporte en polaco e inglés: clasificar cada incidencia en categorías (facturación, envío, devolución) mediante preguntas `choice` sobre el texto del ticket, aprovechando la calibración para priorizar casos ambiguos.
+- Enrutamiento de solicitudes en atención al cliente: decidir con `noul` si un cliente pide reembolso, cambio o información, como en el ejemplo de la model card, y derivar al flujo adecuado.
+- Puntuación de riesgo o severidad: usar preguntas `score` para asignar niveles ordinales (por ejemplo, gravedad de una reclamación) con distribución de probabilidad asociada.
+- Extracción de decisiones en pipelines de datos: clasificar registros estructurados o semiestructurados con evidencia textual y obtener etiquetas probabilísticas aptas para agregación posterior.
+- Evaluación automática de respuestas: comprobar con preguntas sí/no si una respuesta generada cumple criterios definidos, usando la probabilidad calibrada como señal de calidad.
+- Filtrado previo en sistemas RAG: decidir si un documento recuperado es relevante para una consulta antes de pasarlo a un LLM generativo, reduciendo coste de contexto.
 
 ## Benchmarks y rendimiento
 
-PriorBench Jev cases (`priorbench/jev`, MIT; 2.853 peticiones distintas con respuesta definida por reglas; 2 de octubre de 2026; servido por sonda-server). El modelo solo se entrenó en polaco e inglés, por lo que el francés queda fuera de sus idiomas de entrenamiento.
+Resultados publicados en la model card (fecha de ejecución indicada en cada caso; no se han verificado de forma independiente).
+
+PriorBench Jev cases (2.853 peticiones; subconjunto de 120 registros en inglés):
 
 | Modelo | Idioma | Registros | Accuracy | NLL | ECE |
 |---|---|---|---|---|---|
-| jev | Inglés | 120 | 98,3 % | 0,048 | 0,027 |
-| sonda-1.0 | Inglés | 120 | 97,5 % | 0,096 | 0,025 |
+| jev | Inglés | 120 | 98,3% | 0,048 | 0,027 |
+| sonda-1.0 | Inglés | 120 | 97,5% | 0,096 | 0,025 |
 
-Conjunto de evaluación propio del autor en polaco e inglés: 327 + 327 preguntas de decisión (sí/no, elección y puntuación; versiones en polaco e inglés de los mismos casos, los mismos registros para todos los modelos). Puntuación = 100 × (0,5 · accuracy + 0,3 · e^−NLL + 0,2 · (1 − ECE)), promediada sobre las celdas idioma × tipo de pregunta.
+Conjunto bilingüe propio (327 + 327 preguntas, mismas para todos los modelos):
 
-| Modelo | Accuracy EN | Accuracy PL | NLL EN / PL | ECE EN / PL | Puntuación |
+| Modelo | Accuracy EN | Accuracy PL | NLL EN / PL | ECE EN / PL | Score |
 |---|---|---|---|---|---|
-| Jev (`jev-latest`, API TypeSafe, 1 de octubre de 2026) | 99,1 % | 97,9 % | 0,068 / 0,082 | 0,046 / 0,047 | 95,9 |
-| sonda-pl-1.0 (este modelo) | 97,2 % | 95,4 % | 0,101 / 0,138 | 0,028 / 0,027 | 93,4 |
-| JevK5 v0.3.3 (`alibiserikbay/JevK5`) | 93,3 % | 92,4 % | 0,159 / 0,213 | 0,073 / 0,065 | 87,7 |
+| Jev (`jev-latest`) | 99,1% | 97,9% | 0,068 / 0,082 | 0,046 / 0,047 | 95,9 |
+| sonda-pl-1.0 (este modelo) | 97,2% | 95,4% | 0,101 / 0,138 | 0,028 / 0,027 | 93,4 |
+| JevK5 v0.3.3 | 93,3% | 92,4% | 0,159 / 0,213 | 0,073 / 0,065 | 87,7 |
 
-Nota del autor: Jev es el modelo alojado de TypeSafe (versión vigente en la fecha indicada) y reporta probabilidades redondeadas a dos decimales, lo que afecta ligeramente a su NLL y ECE.
+Decision Index 0.2.1 (38 benchmarks públicos en inglés, ~120.000 peticiones, corregido por azar; ejecutado el 3 de octubre de 2026 con pesos NVFP4):
+
+| Modelo | Decision Index | Conocimiento y razonamiento | Lenguaje | Recuperación y clasificación | Herramientas y automatización | Artes y gusto |
+|---|---|---|---|---|---|---|
+| Jev 1.13 (TypeSafe) | 57,9 | 51,4 | 62,0 | 55,4 | 75,1 | 37,7 |
+| JPT-4B | 43,0 | 28,7 | 52,5 | 45,0 | 57,2 | 25,8 |
+| sonda-1.0 (NVFP4) | 42,6 | 27,2 | 48,0 | 45,7 | 61,3 | 28,0 |
+| Jet v6.2 | 42,6 | 28,7 | 43,9 | 48,2 | 62,9 | 27,0 |
+| Decider 4B | 40,7 | 25,7 | 46,0 | 44,7 | 58,6 | 25,0 |
+| JevK5 v0.3.3 | 38,8 | 23,5 | 43,3 | 46,2 | 52,1 | 27,8 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 10 GB de memoria de GPU según el README del autor para servir el modelo con `sonda-server`.
-- Requisitos de sistema del servidor: Linux con GPU NVIDIA y CUDA, Python 3.11 o superior.
-- Pesos en safetensors de 8,4 GB, compatibles con una GPU de consumo: cabe en RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 4080/4070 Ti Super (16 GB) y, al filo del límite, en GPUs de 12 GB si el runtime no exige el pico de 10 GB documentado más overhead.
-- Opciones de despliegue: `sonda-server` (Apache-2.0) con PyTorch y transformers; el servidor incluye ejemplos en `http://localhost:8090/`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: aproximadamente 10 GB de memoria de GPU para el servidor sonda-server con los pesos en precisión estándar, según la model card.
+- GPU recomendadas: GPU NVIDIA con CUDA; no se especifican modelos concretos en la información disponible.
+- Cabe en GPU de consumo: no confirmado explícitamente; 10 GB de VRAM encajan en tarjetas de 12 GB o más, pero la model card no lo certifica.
+- Despliegue: sonda-server (Apache-2.0, Python 3.11+, PyTorch + transformers) o vLLM en Docker con `--typesafe-compat`; el modo vLLM reserva por defecto el 25% de la memoria de GPU (`SONDA_GPU_MEMORY_UTILIZATION`) y tarda varios minutos en arrancar por el tuning de kernels y CUDA graphs.
+- Throughput: vLLM ofrece varias veces el rendimiento del servidor estándar con muchos clientes concurrentes; no se publican cifras concretas de latencia ni tokens por segundo (no aplica generación de tokens).
+- El modo vLLM requiere NVIDIA Container Toolkit (CDI) o `--gpus all`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Accuracy EN / PL | ECE EN / PL | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| sonda-1.0-4B (este modelo) | 4,2 B | pl, en | 97,2 % / 95,4 % | 0,028 / 0,027 | Apache-2.0 | Pesos en Hugging Face, servidor sonda-server |
-| JevK5 v0.3.3 (`alibiserikbay/JevK5`) | no disponible | pl, en | 93,3 % / 92,4 % | 0,073 / 0,065 | Apache-2.0 (según la tabla de linaje) | Pesos en Hugging Face |
-| Jev (`jev-latest`) | no disponible | no disponible (evaluado en EN y PL) | 99,1 % / 97,9 % | 0,046 / 0,047 | no disponible | Modelo alojado por TypeSafe vía API TypeSafe |
+| Modelo | Parámetros | Contexto | Decision Index | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sonda-1.0 | 4,2B | No disponible | 42,6 (NVFP4) | Apache-2.0 | Hugging Face + sonda-server |
+| Jev 1.13 (TypeSafe) | No disponible | No disponible | 57,9 | No disponible (servicio hospedado) | API TypeSafe |
+| JPT-4B | 4B (por nombre) | No disponible | 43,0 | No disponible | No disponible |
+| Jet v6.2 | No disponible | No disponible | 42,6 | No disponible | No disponible |
+| Decider 4B | 4B (por nombre) | No disponible | 40,7 | No disponible | No disponible |
+| JevK5 v0.3.3 | No disponible | No disponible | 38,8 | Apache-2.0 | Hugging Face |
+
+Sonda-1.0 se sitúa en la zona media del Decision Index, por debajo del modelo hospedado Jev 1.13 pero por delante de JevK5 v0.3.3, su antecesor directo. Destaca en calibración (ECE de 0,028/0,027 en el conjunto bilingüe propio), el mejor valor de la comparativa en ese eje.
 
 ## Limitaciones y advertencias
 
-- Sin aritmética: el modelo no suma, divide, convierte unidades ni cuenta días. Los valores derivados (totales, importes por persona, fechas) deben calcularse en el código y enviarse ya resueltos dentro del `state`.
-- Conteo de palabras en listas: rendimiento débil, en torno al 40–67 % en PriorBench según el propio autor.
-- Idiomas: entrenado únicamente en polaco e inglés. Otros idiomas funcionan solo parcialmente (el francés queda explícitamente fuera, según el README).
-- Listas de opciones largas: una pasada lee como máximo 16 opciones; para más alternativas hay que combinar varias pasadas desde el runtime.
-- No es un modelo de chat ni de generación de texto: usarlo como LLM conversacional no es su propósito declarado, aunque la etiqueta del pipeline sea `text-generation`.
-- Alucinación y calibración fuera de dominio: la probabilidad está calibrada en el conjunto de evaluación del autor; no hay garantía de calibración en dominios distintos a los de entrenamiento.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Licencia: Apache-2.0, permite uso comercial. Es obligatorio conservar `LICENSE` y `NOTICE` con los pesos; "Qwen" y "JevK5" indican el origen del modelo, no este producto.
-- Atribuciones obligatorias: Qwen3.5-4B (Qwen team, Apache-2.0), JevK5 (sus autores, Apache-2.0) y el prompt de decisión y readout de una pasada adaptados de SemIf (TheoLeeCJ, MIT).
-- Madurez: el repositorio registra 0 descargas y 0 "likes" en el momento de la consulta; los resultados de evaluación son mayoritariamente autoinformados por el autor.
-- Caveat de producción: el modelo requiere el servidor `sonda-server` para interpretar los logits de las letras de las opciones y aplicar las temperaturas; no es un uso directo con `transformers` sin esa capa.
+- No es un modelo de chat ni de generación de texto: usarlo como LLM conversacional produce resultados incorrectos por diseño.
+- Solo entrenado en polaco e inglés; el francés y otros idiomas quedan fuera de su ámbito, como reconoce la propia model card.
+- Riesgo de alucinación en el sentido de asignar probabilidades altas a opciones incorrectas cuando la evidencia es ambigua o está fuera de distribución; la calibración se midió en conjuntos propios y puede no transferir a dominios nuevos.
+- Los benchmarks publicados proceden del propio autor o de kits vinculados al ecosistema Jev; no hay evaluación independiente disponible.
+- La versión NVFP4 usada en el Decision Index puede diferir en precisión de los pesos safetensors originales.
+- El rendimiento depende de las temperaturas de calibración de `sonda.conf`/`sonda.json`; un despliegue sin ellas pierde la calibración declarada.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia de la base Qwen3.5-4B y de JevK5, ambas declaradas Apache-2.0 en la lineage.
+- Existe una versión posterior, Sonda 1.1, publicada por el mismo autor; la 1.0 puede quedar sin mantenimiento.
+- El proyecto tiene muy poca tracción (32 descargas, 0 likes), lo que reduce la probabilidad de soporte comunitario y de corrección de errores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mr-Shmoo/sonda-1.0-4B
-- Modelo base: https://huggingface.co/alibiserikbay/JevK5
-- Servidor de inferencia sonda-server (Apache-2.0): https://github.com/sonda-ml/sonda-server
-- Conjunto de evaluación PriorBench Jev (MIT): https://github.com/priorbench/jev
+- Versión posterior Sonda 1.1: https://huggingface.co/Mr-Shmoo/sonda-1.1-4B
+- Servidor sonda-server: https://github.com/sonda-ml/sonda-server
+- Modelo base JevK5: https://huggingface.co/alibiserikbay/JevK5
+- PriorBench Jev: https://github.com/priorbench/jev
+- Decision Index (board): https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Decision Index (kit): https://github.com/apolinario/decision-index
+- vLLM: https://github.com/vllm-project/vllm
+- AutoRound: https://github.com/intel/auto-round

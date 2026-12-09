@@ -5,7 +5,7 @@
   "author": "lyber-ai",
   "url": "https://huggingface.co/lyber-ai/Ling-3.2-flash-UNCENSORED-FP8",
   "created_at": "2026-12-08T01:26:13.000Z",
-  "updated_at": "2026-12-08T02:07:15.000Z",
+  "updated_at": "2026-12-08T04:18:13.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,7 +44,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 572572234288,

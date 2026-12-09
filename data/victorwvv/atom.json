@@ -5,7 +5,7 @@
   "author": "VictorWvv",
   "url": "https://huggingface.co/VictorWvv/ATOM",
   "created_at": "2026-12-07T16:28:47.000Z",
-  "updated_at": "2026-12-07T16:32:03.000Z",
+  "updated_at": "2026-12-08T08:31:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "3d-question-answering",
+    "arxiv:2612.11495",
     "license:apache-2.0",
     "region:us"
   ],

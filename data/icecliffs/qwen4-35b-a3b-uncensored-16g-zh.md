@@ -2,50 +2,52 @@
 
 ## Resumen
 
-`icecliffs/Qwen4-35B-A3B-Uncensored-16G-zh` es un repositorio alojado en Hugging Face por el usuario icecliffs. Por el nombre se infiere que se trata de una variante del modelo Qwen4 de Alibaba, con una arquitectura de mezcla de expertos (MoE) de 35 mil millones de parametros totales y aproximadamente 3 mil millones de parametros activos por token (el sufijo "A3B"). El sufijo "Uncensored" sugiere un ajuste fino orientado a eliminar las restricciones de alineamiento del modelo base, "16G" podria referirse al tamano de los pesos cuantizados y "zh" al enfoque en chino.
+Qwen4-35B-A3B-Uncensored-16G-zh es una re-cuantización en formato GGUF del modelo Qwen4-35B-A3B-Uncensored, una variante sin censura del modelo multimodal Qwen4-35B-A3B de Alibaba. El autor del repositorio, icecliffs, parte del trabajo de AtomicChat (que aplicó una dirección anti-rechazo sobre los pesos originales) y genera una versión de precisión mixta optimizada específicamente para Macs con Apple Silicon y 16 GB de memoria unificada, como el M1 Pro.
 
-La model card publicada no contiene mas informacion que la linea de licencia Apache 2.0. No se aportan datos sobre arquitectura, datos de entrenamiento, capacidades, benchmarks ni requisitos de hardware. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado el 6 de diciembre de 2026.
+El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35B parámetros totales y 3B activos por token, de arquitectura multimodal y licencia Apache 2.0. La innovación del repositorio reside en la receta de cuantización: parte de los pesos oficiales Q8_0, replica la asignación de precisión por tensor del IQ2_XXS de AtomicChat, pero recalcula la matriz de importancia (imatrix) con un corpus predominantemente en chino (11 categorías de noticias financieras, políticas y sociales, más wikitext-2 en inglés y código Python/JS/TS). Las tablas de memoria PLE se mantienen en Q4_0 y se leen bajo demanda desde el SSD.
 
-Dado que no existe documentacion tecnica verificable, esta ficha se limita a describir lo que puede deducirse del identificador del repositorio y advierte explicitamente de la ausencia de datos contrastables. Cualquier uso en produccion requeriria una evaluacion independiente del modelo.
+El resultado es un GGUF de 23,1 GB de repositorio que, gracias a la carga perezosa de las tablas de embeddings, cabe en unos 12,4 GiB de presupuesto de memoria de la GPU integrada, lo que permite ejecutar un MoE de 35B en hardware de consumo Apple. El modelo está pensado para inferencia local mediante llama.cpp (versión b12977 o superior) y expone una API compatible con OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere MoE por el sufijo "A3B") |
-| Parametros totales | no disponible (se infiere 35B por el nombre) |
-| Parametros activos | no disponible (se infiere ~3B por el nombre) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el sufijo "zh" sugiere enfasis en chino) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer MoE multimodal (base Qwen4-35B-A3B) |
+| Parametros totales | 56.376.690.560 (según safetensors del repo) |
+| Parametros activos | 3B (según model card del modelo base) |
+| Longitud de contexto | 6144 tokens en la configuración recomendada (ampliable según llama.cpp) |
+| Tipos de cuantizacion | GGUF de precisión mixta (receta por tensor tipo IQ2_XXS con imatrix en chino; PLE en Q4_0; KV cache q4_0) |
+| Idiomas soportados | No disponible de forma oficial; la imatrix está calculada sobre corpus chino e inglés |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 23,1 GB); safetensors del modelo base con 56.376.690.560 parámetros |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del repositorio sugiere una arquitectura de mezcla de expertos con 35 mil millones de parametros totales y 3 mil millones activos, pero no hay confirmacion oficial. Tampoco se detallan los datos de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras etapas de alineamiento. El termino "Uncensored" indica que el ajuste fino habria revertido total o parcialmente el alineamiento del modelo base, pero se desconoce el metodo exacto.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y aproximadamente 3B activos por token, de naturaleza multimodal. Sobre ese base, AtomicChat aplicó una modificación de dirección anti-rechazo (anti-refusal direction, AD) que altera el comportamiento del modelo para que responda a peticiones que la versión original rechazaría. Esta modificación no implica un reentrenamiento completo, sino una intervención sobre los pesos.
 
-No hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal, atencion con ventana deslizante ni estrategias de enrutamiento de expertos. Tampoco se documenta el proceso de cuantizacion que justificaria el sufijo "16G".
+La contribución de este repositorio es exclusivamente de cuantización: no se introduce ningún entrenamiento nuevo. El autor parte de los pesos Q8_0 oficiales y aplica una receta de precisión por tensor idéntica a la del IQ2_XXS de AtomicChat, pero sustituye la imatrix original por una calculada con un corpus de 2,5 MB de texto predominantemente chino (11 categorías de noticias) combinado con wikitext-2 en inglés y código fuente en Python, JavaScript y TypeScript. Las tablas de memoria PLE se mantienen en Q4_0 y se leen bajo demanda desde disco (unos 2 KB por token) mediante el modo `--lazy-mode` de llama.cpp, lo que reduce drásticamente el uso de memoria en tiempo de ejecución.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada en cualquier modelo de lenguaje, pero no verificada en este repositorio.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el sufijo "zh" sugiere un enfasis en chino, pero no se confirma.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y respuesta a instrucciones (modelo de tipo chat).
+- Capacidades multimodales heredadas del modelo base Qwen4-35B-A3B (visión, según la model card del base).
+- Generación de código, con imatrix calculada parcialmente sobre Python, JavaScript y TypeScript.
+- Comprensión reforzada de chino, dado el corpus de la imatrix (noticias financieras, políticas y sociales).
+- Comportamiento sin censura: responde a peticiones que el modelo original rechazaría.
+- Servidor compatible con la API de OpenAI a través de llama-server (`/v1`).
+- Soporte de plantillas Jinja (`--jinja`) y métricas (`--metrics`).
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion comparativa de variantes sin censura: el modelo podria emplearse en entornos de investigacion para estudiar como afecta la eliminacion del alineamiento al comportamiento del modelo base, siempre que se disponga de una evaluacion independiente previa.
-- Generacion de texto en chino: si el sufijo "zh" es correcto, podria usarse para tareas de redaccion o resumen en chino, aunque sin datos de calidad verificados.
-- Experimentacion con arquitecturas MoE de ~3B activos: util para estudiar el equilibrio entre coste de inferencia y capacidad en entornos de investigacion.
-- Pruebas de robustez y seguridad: un modelo sin censura sirve como referencia para medir la eficacia de filtros y clasificadores de contenido.
-- Despliegue en entornos con recursos limitados: si los pesos cuantizados de "16G" son correctos, cabria en GPUs de gama alta de consumo, aunque no se confirma.
-- Fine-tuning adicional: la licencia Apache 2.0 permite adaptaciones, pero la ausencia de documentacion obliga a validar el modelo antes de cualquier uso.
+- Inferencia local en Mac de 16 GB: el caso de uso principal del repositorio. Un desarrollador con M1 Pro puede ejecutar un MoE de 35B en local gracias a la carga perezosa de las tablas PLE desde el SSD, sin necesidad de GPU dedicada.
+- Asistente conversacional privado: al ejecutarse íntegramente en local con llama-server y API compatible con OpenAI, permite integrar el modelo en aplicaciones de chat sin enviar datos a servicios externos.
+- Procesamiento de texto en chino: la imatrix calculada sobre noticias financieras, políticas y sociales en chino mejora la calidad en ese dominio frente a cuantizaciones con imatrix genérica, lo que lo hace adecuado para resumen y análisis de noticias en ese idioma.
+- Generación y revisión de código: la inclusión de Python, JavaScript y TypeScript en el corpus de calibración permite usar el modelo como asistente de programación local en entornos con recursos limitados.
+- Prototipado de aplicaciones con modelos MoE: sirve para experimentar con arquitecturas de mezcla de expertos y cuantizaciones agresivas en hardware de consumo antes de desplegar en infraestructura mayor.
+- Investigación sobre alineación y censura: al ser una variante sin censura, permite estudiar el comportamiento de modelos con direcciones anti-rechazo aplicadas y comparar con la versión original.
+- Despliegue en entornos con almacenamiento rápido: el requisito de SSD local (o NVMe externo por USB, según el autor) lo hace viable en portátiles y equipos compactos para tareas de inferencia interactiva.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Si los pesos cuantizados ocupan aproximadamente 16 GB (por el sufijo "16G"), cabrian en GPUs con 24 GB de VRAM en cuantizacion de 4 bits.
-- GPU recomendadas: no disponible. Por tamano, un modelo de 35B totales con 3B activos requeriria al menos una RTX 4090 (24 GB) en cuantizacion agresiva, o una A100/H100 para precision completa.
-- Compatibilidad con GPU de consumo: probable en cuantizacion de 4 bits si el tamano de 16 GB es correcto, pero no confirmado.
-- Opciones de despliegue: no disponible. En principio seria compatible con llama.cpp, Ollama o vLLM si los pesos estuvieran en formatos estandar, pero no se documenta.
-- Latencia y throughput: no disponible.
+- VRAM/memoria unificada estimada: unos 12,4 GiB de presupuesto en la GPU integrada, con las tablas PLE (10,73 GiB) leídas bajo demanda desde el SSD.
+- Hardware objetivo: Apple Silicon con 16 GB de memoria unificada (probado en M1 Pro según el autor).
+- Cabe en GPU de consumo: sí, en Macs con Apple Silicon de 16 GB; no se documenta soporte para GPUs NVIDIA de consumo en la información disponible.
+- Almacenamiento: el modelo debe residir en un SSD rápido local (el autor indica que un NVMe externo por USB también funciona).
+- Software: llama.cpp versión b12977 o superior, con soporte de `--lazy-mode`.
+- Configuración recomendada: `-ngl 40` (40 capas en GPU, el máximo antes de OOM en 16 GB), `-c 6144`, `-fa on`, KV cache `q4_0`, `-t 6`, `--load-mode mmap`, `--lazy-mode on`, `-ot per_layer_token_embd=CPU`.
+- Contexto reducido a 2048 tokens para mayor velocidad según el autor.
+- Latencia y throughput: no disponibles de forma numérica en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| icecliffs/Qwen4-35B-A3B-Uncensored-16G-zh | no disponible (~35B) | no disponible (~3B) | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3-30B-A3B | 30B | 3B | 262144 | Apache 2.0 | Hugging Face |
-| Mixtral 8x7B | 46,7B | 12,9B | 32768 | Apache 2.0 | Hugging Face |
-| DeepSeek-V2-Lite | 15,7B | 2,4B | 32768 | MIT | Hugging Face |
-
-La comparativa se basa en modelos publicos con arquitectura MoE de tamano similar. No se dispone de datos de rendimiento del modelo evaluado para establecer una comparacion cuantitativa.
+| icecliffs/Qwen4-35B-A3B-Uncensored-16G-zh | 56,4B totales / 3B activos | 6144 (config. recomendada) | Apache 2.0 | GGUF | Re-cuantización con imatrix en chino para Mac 16 GB |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B totales / 3B activos | No disponible | Apache 2.0 | GGUF (IQ2_XXS) | Versión sin censura de referencia, imatrix original |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | Apache 2.0 | safetensors | Modelo base multimodal con censura estándar |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card sustantiva, benchmarks ni datos de entrenamiento.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir evaluacion publicada.
-- El calificativo "Uncensored" implica la posible eliminacion de filtros de seguridad, con el consiguiente riesgo de generar contenido danino, sesgado o ilegal.
-- Sesgos conocidos: no disponible, aunque los modelos sin alineamiento suelen reproducir sesgos de los datos de entrenamiento sin mitigacion.
-- Limitaciones de idioma: no confirmadas; el sufijo "zh" sugiere un enfoque en chino que podria degradar el rendimiento en castellano.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad legal sobre el contenido generado.
-- Repositorio sin descargas ni validacion de la comunidad: no hay evidencia de que el modelo funcione segun lo que sugiere su nombre.
-- No apto para produccion sin una evaluacion independiente exhaustiva.
+- Modelo sin censura: responde a peticiones que el modelo original rechazaría; el usuario es responsable del uso y debe operar en entornos legales y conformes.
+- La cuantización agresiva (receta tipo IQ2_XXS) degrada la calidad frente a los pesos Q8_0 o de mayor precisión; no se han publicado evaluaciones cuantitativas de esa pérdida.
+- La imatrix está sesgada hacia chino y código; el rendimiento en otros idiomas puede ser inferior al de cuantizaciones con calibración más equilibrada.
+- El contexto recomendado de 6144 tokens es reducido para tareas que requieran ventanas largas; ampliarlo incrementa el uso de memoria y puede provocar OOM en 16 GB.
+- Requiere llama.cpp b12977 o superior y el modo `--lazy-mode`; no funciona en versiones anteriores ni en otros motores de inferencia sin adaptación.
+- El rendimiento depende críticamente de la velocidad del SSD: las tablas PLE se leen por token, por lo que un almacenamiento lento degrada la latencia.
+- No se documentan resultados de benchmarks ni evaluación de sesgos en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero las implicaciones del comportamiento sin censura en producción recaen sobre el usuario.
+- El repositorio tiene un volumen de descargas bajo (336) y un solo like, lo que sugiere poca validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/icecliffs/Qwen4-35B-A3B-Uncensored-16G-zh
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/icecliffs/Qwen4-35B-A3B-Uncensored-16G-zh
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Versión sin censura de referencia: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- llama.cpp (motor de inferencia): https://github.com/ggml-org/llama.cpp

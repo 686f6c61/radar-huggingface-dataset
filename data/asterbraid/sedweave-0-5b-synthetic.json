@@ -5,7 +5,7 @@
   "author": "asterbraid",
   "url": "https://huggingface.co/asterbraid/sedweave-0.5b-synthetic",
   "created_at": "2026-12-08T20:56:37.000Z",
-  "updated_at": "2026-12-08T20:59:36.000Z",
+  "updated_at": "2026-12-08T22:40:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

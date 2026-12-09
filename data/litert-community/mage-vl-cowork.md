@@ -2,97 +2,106 @@
 
 ## Resumen
 
-Mage-VL-Cowork es un agente de uso de ordenador (computer-use agent) de 4B de parámetros desarrollado por Microsoft, publicado en su forma original como `microsoft/Mage-VL-Cowork`. El repositorio `litert-community/Mage-VL-Cowork` es una conversión de ese modelo al formato LiteRT-LM (`.litertlm`) realizada por la comunidad mediante la herramienta `hf-to-litertlm`, orientada a inferencia on-device en GPUs de Apple y de dispositivos Android.
+Mage-VL-Cowork es un agente de uso de ordenador (computer-use) de 4B de parametros desarrollado originalmente por Microsoft y convertido al formato LiteRT-LM (`.litertlm`) por la comunidad litert-community para su ejecucion en dispositivos de borde. El modelo combina un codificador visual de 24 capas con un decodificador de texto Qwen3-4B, y esta entrenado para responder a cada paso con su razonamiento, una linea de accion y una llamada a herramienta con coordenadas normalizadas de 0 a 999 sobre la captura de pantalla.
 
-El modelo combina un codificador visual de 24 capas con un decodificador de texto Qwen3-4B, y está entrenado para resolver tareas de interacción con interfaces gráficas paso a paso: recibe una captura de pantalla y una instrucción, y devuelve su razonamiento, una línea `Action:` de una frase y una llamada a herramienta `computer_use` con coordenadas normalizadas de 0 a 999. Cada petición procesa una única captura redimensionada a 1920 × 1088 píxeles (2.040 tokens de imagen) dentro de una ventana total de 4.096 tokens.
+La relevancia de esta conversion radica en que permite ejecutar un agente GUI multimodal completamente en local sobre GPU de movil y portatil, sin depender de la nube. En una Mac M4 Max el modelo procesa una captura de pantalla y emite la siguiente accion en 10,3 segundos; en un iPhone 18 Pro en 26,16 segundos; y en un Galaxy S26 en 50,75 segundos con la variante de vision en CPU. El repositorio ocupa 14,0 GB e incluye dos artefactos de pesos que se diferencian en donde se ejecuta el codificador visual.
 
-Su relevancia actual radica en que demuestra que un agente GUI de 4B puede ejecutarse íntegramente en hardware de consumo y en teléfonos de gama alta, con tiempos de respuesta de decenas de segundos por paso, sin depender de servidores. La conversión a LiteRT-LM permite desplegarlo en Mac, iPhone y dispositivos Android con aceleración GPU.
+El modelo acepta una captura por peticion, reescalada a 1920 x 1088 pixeles (2.040 tokens de imagen), y opera con una ventana total de 4.096 tokens que cubre el prompt de sistema, la captura, la instruccion del usuario, los pasos anteriores y la respuesta. Esta pensado exclusivamente para ingles y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language: codificador visual de 24 capas + decodificador de texto Qwen3-4B (transformer denso) |
-| Parametros totales | 4B (decodificador de texto); total del conjunto no disponible |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4.096 tokens (incluye prompt de sistema, captura, instrucción, pasos previos y respuesta) |
-| Tipos de cuantizacion | Decodificador con pesos int4 (blockwise, 128 por bloque), tabla de embeddings int8, codificador visual y adaptador en fp32 (variante principal) o fp16 (variante `vision-fp16`) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Vision-language: codificador visual de 24 capas + decodificador de texto Qwen3-4B |
+| Parametros totales | 4B (decodificador); tamano del codificador visual no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (incluye prompt de sistema, imagen, instruccion, historial y respuesta) |
+| Tipos de cuantizacion | Decodificador int4 (blockwise, 128 por bloque); tabla de embeddings int8; codificador visual fp32 (archivo principal) o fp16 (archivo vision-fp16) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); dos ficheros: 3,80 GB (GPU/GPU) y 3,20 GB (GPU/CPU) |
+| Formato de pesos | `.litertlm` (LiteRT-LM 0.19.0) |
+| Tokens de imagen | 2.040 por captura (1920 x 1088 pixeles) |
+| Tamano de los artefactos | 3,80 GB (`Mage-VL-Cowork.litertlm`) y 3,19 GB (`Mage-VL-Cowork_vision-fp16.litertlm`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo visión-lenguaje compuesto por un codificador visual de 24 capas y un adaptador que proyecta las características visuales al espacio del decodificador de texto Qwen3-4B. La conversión a LiteRT-LM comprime el decodificador a int4 con cuantización por bloques de 128 pesos, mantiene una caché KV de 4.096 tokens y ejecuta las activaciones en fp16 sobre la GPU mediante un camino exacto de rotary position embedding. La tabla de embeddings se almacena en int8. El codificador visual y el adaptador conservan precisión fp32 en la variante principal (declarada para GPU) y fp16 en la variante orientada a la ruta fp16 de XNNPACK.
+La arquitectura es un modelo vision-language compuesto por dos modulos: un codificador visual de 24 capas que procesa la captura de pantalla reescalada a 1920 x 1088 pixeles (generando 2.040 tokens de imagen) y un decodificador de texto Qwen3-4B que genera la respuesta del agente. La salida sigue un formato estructurado en tres partes: el razonamiento del modelo entre etiquetas think, una linea `Action:` con una frase descriptiva y un bloque `<tool_call>` con la accion y las coordenadas normalizadas de 0 a 999.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El modelo está entrenado específicamente para el formato de salida de agente GUI: razonamiento entre etiquetas think, una línea `Action:` y una llamada a herramienta `<tool_call>` con coordenadas de 0 a 999. El preprocesado de imagen aplica orientación EXIF y redimensiona la captura a 1920 × 1088 con interpolación bicúbica, sin padding.
+En la conversion a LiteRT-LM, el decodificador usa pesos int4 con cuantizacion por bloques de 128 elementos y una cache KV de 4.096 tokens, ejecutada en GPU con activaciones fp16 a traves de una ruta exacta de rotary-position. La tabla de embeddings se cuantiza a int8. El codificador visual y el adaptador usan pesos fp32 en el archivo principal (con activaciones fp32 declaradas para GPU) o pesos fp16 en la variante optimizada para la ruta fp16 de XNNPACK. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Comprensión de capturas de pantalla de interfaces gráficas y generación de la siguiente acción del agente.
-- Razonamiento explícito paso a paso antes de actuar (etiquetas think).
-- Generación de llamadas a herramienta en formato `computer_use` con acción, coordenadas normalizadas (0-999) y botón.
-- Soporte de acciones de clic y, por extensión del esquema, otras acciones de interacción GUI.
-- Gestión de contexto multi-paso: incorpora pasos anteriores como una línea cada uno dentro de la ventana de 4.096 tokens.
-- Capacidad monolingüe en inglés.
-- Inferencia on-device en GPU de Apple (Metal) y Android, con ruta alternativa de codificador visual en CPU.
+- Generacion de razonamiento explicito antes de cada accion, delimitado por etiquetas think.
+- Comprension de capturas de pantalla de interfaces graficas y localizacion de elementos por coordenadas normalizadas (0-999).
+- Emision de llamadas a herramienta estructuradas en formato `<tool_call>` con nombre de funcion `computer_use`, accion (`click`), coordenadas y boton del raton.
+- Planificacion de un paso de agente GUI por peticion, con historial de pasos anteriores condensado en una linea por paso.
+- Capacidad multimodal image-text-to-text (pipeline oficial del repositorio).
+- Soporte de instrucciones en lenguaje natural para guiar la navegacion de interfaces.
+- Ejecucion on-device en GPU de movil (Metal, GPU de Android) y en CPU como alternativa.
+- No dispone de soporte documentado de audio, tool calling generico fuera del esquema `computer_use`, ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Automatización de tareas de escritorio en Mac: el modelo lee una captura de la pantalla y emite la siguiente acción de clic, lo que permite construir agentes que naveguen por menús y paneles de configuración sin intervención manual, con 10,3 s por paso en un M4 Max.
-- Asistentes de accesibilidad en iPhone: al ejecutarse en Metal con 26,16 s por petición desde un iPhone 18 Pro en frío, puede guiar a usuarios con dificultades motoras a través de flujos de interfaz.
-- Agentes GUI en Android de gama alta: la variante `vision-fp16` con decodificador en GPU y codificador en CPU funciona en Galaxy S26 (50,75 s por paso), habilitando automatización de tareas en aplicaciones nativas.
-- Pruebas automatizadas de interfaces: el modelo puede generar secuencias de clics sobre capturas reales para validar flujos de UI en pipelines de QA, sustituyendo scripts frágiles basados en selectores.
-- Soporte remoto asistido: dado que procesa la captura y devuelve la acción con su razonamiento, puede alimentar sistemas que expliquen al usuario qué hacer a continuación en una aplicación concreta.
-- Investigación en agentes computer-use: su tamaño de 4B y su formato de salida estructurado lo hacen útil como banco de pruebas para estudiar planificación multi-paso y razonamiento visual en entornos controlados.
-- Automatización de tareas repetitivas en aplicaciones de escritorio: con instrucciones en inglés y capturas sucesivas, puede encadenar pasos para completar formularios o cambiar ajustes del sistema.
+- Automatizacion de tareas de escritorio: el modelo recibe una captura y una instruccion y devuelve la siguiente accion de clic, lo que permite construir bucles de agente que navegan menus, dialogos y paneles de configuracion sin intervencion humana.
+- Agentes GUI en movil: con la variante `vision-fp16` puede ejecutarse en un Galaxy S26 con el decodificador en GPU y el codificador visual en CPU, habilitando asistentes que operan la interfaz del propio telefono en local.
+- Testing automatizado de interfaces: integrado en pipelines de QA, el modelo puede recorrer flujos de UI a partir de capturas y verificar que los elementos esperados son alcanzables, emitiendo las coordenadas de cada interaccion.
+- Asistencia a usuarios con accesibilidad: un agente que interpreta la pantalla y sugiere o ejecuta la accion necesaria para completar una tarea descrita en lenguaje natural, con el razonamiento visible para el usuario.
+- Prototipado de agentes computer-use sin infraestructura cloud: al ejecutarse en una Mac M4 Max en 10,3 segundos por paso, permite iterar sobre prompts y flujos de agente en local con coste cero de inferencia.
+- Automatizacion de tareas administrativas repetitivas: rellenar formularios, abrir paneles de ajustes o navegar entre secciones de una aplicacion siguiendo instrucciones de alto nivel, con la accion concreta devuelta en coordenadas normalizadas.
+- Investigacion en agentes multimodales: su formato de salida estructurado (razonamiento, accion y tool call) facilita la evaluacion y el analisis de trazas de agente en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento proporcionados son mediciones de latencia por peticion en distintos dispositivos:
 
-Los únicos datos de rendimiento proporcionados son tiempos de inferencia medidos por el autor de la conversión:
-
-| Plataforma | Configuración | Tiempo por petición |
+| Dispositivo | Configuracion | Latencia por peticion |
 |---|---|---|
-| Mac M4 Max | GPU (decodificador + visión) | 10,3 s (arranque a salida) |
+| Mac M4 Max | Decodificador GPU + vision GPU | 10,3 s |
 | Mac M4 Max | CPU | 56-62 s |
-| iPhone 18 Pro | GPU Metal, desde frío | 26,16 s (sin creación del motor) |
+| iPhone 18 Pro | Decodificador GPU + vision GPU (Metal) | 26,16 s (desde frio, sin creacion del motor) |
 | iPhone 18 Pro | CPU | 85,36 s |
-| Galaxy S26 | GPU decodificador + CPU visión (fp16) | 50,75 s desde frío |
-| Galaxy S26 | Todo en CPU | 159,7-182,7 s (arranque en caliente) |
-| Pixel 11 Pro | GPU (decodificador + visión) | 106,97 s de media tras 7 min de reposo |
-| Pixel 11 Pro | Visión en CPU | 79,83 s desde frío; 151,99-184,28 s en caliente |
+| Galaxy S26 | Decodificador GPU + vision CPU (archivo fp16) | 50,75 s (desde frio) |
+| Galaxy S26 | Todo en CPU | 159,7-182,7 s (desde caliente) |
+| Pixel 11 Pro | Decodificador GPU + vision GPU | 106,97 s de media (tras 7 min de reposo) |
+| Pixel 11 Pro | Vision en CPU | 79,83 s desde frio; 151,99-184,28 s desde caliente |
 
-Las cuatro configuraciones principales superaron la misma prueba de 120 capturas de pantalla según la model card.
+El archivo principal paso una prueba de 120 capturas de pantalla en las cuatro configuraciones indicadas. La etapa de vision en el Pixel 11 Pro tardo 29,28-35,25 s en GPU y 79,83 s en CPU desde frio.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el fichero principal ocupa 3,80 GB y la variante fp16 3,20 GB; la memoria necesaria en ejecución no está especificada, pero debe acomodar pesos int4, embeddings int8, codificador visual fp32/fp16 y caché KV de 4.096 tokens.
-- GPU recomendadas: Apple M4 Max (Metal), iPhone 18 Pro, Pixel 11 Pro y Galaxy S26 según las pruebas del autor; no se documentan resultados en A100, H100 ni RTX 4090.
-- GPU de consumo: el modelo cabe en hardware móvil de gama alta y en Mac con Apple Silicon; no hay datos sobre GPUs de escritorio NVIDIA.
-- Despliegue: exclusivamente mediante LiteRT-LM 0.19.0 (librería `litert-lm`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: entre 10,3 s (M4 Max GPU) y 106,97 s (Pixel 11 Pro GPU) por paso; el throughput no se especifica.
+- VRAM/almacenamiento: los artefactos ocupan 3,80 GB (archivo principal) y 3,19 GB (archivo vision-fp16); el repositorio completo son 14,0 GB.
+- GPU recomendadas: Mac M4 Max (GPU Metal), iPhone 18 Pro (Metal), Pixel 11 Pro (GPU), Galaxy S26 (GPU para decodificador). En Mac la GPU es claramente superior a la CPU (10,3 s frente a 56-62 s).
+- Cabe en hardware de consumo: si, en telefonos de gama alta recientes y en portatiles Apple Silicon; no se documenta soporte en GPU de escritorio NVIDIA.
+- Opciones de despliegue: runtime LiteRT-LM 0.19.0, con el script `cowork_step.py` como referencia de integracion; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: entre 10,3 s (Mac M4 Max) y 106,97 s (Pixel 11 Pro) por peticion segun dispositivo y backend; el rendimiento empeora en ejecuciones consecutivas sin reposo.
+- Limitacion de hardware: en el Galaxy S26 el codificador visual en GPU termina el proceso, por lo que es obligatorio usar la variante fp16 con vision en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones de modelos alternativos comparables, por lo que la comparativa cuantitativa no está disponible. Como referencia cualitativa, el modelo original `microsoft/Mage-VL-Cowork` comparte arquitectura y licencia con esta conversión, diferenciándose únicamente en el formato de pesos (original frente a `.litertlm` cuantizado para LiteRT-LM).
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mage-VL-Cowork (LiteRT-LM) | 4B | 4.096 tokens | Agente GUI on-device | Apache 2.0 | Hugging Face (litert-community) |
+| microsoft/Mage-VL-Cowork | 4B | no disponible | Agente GUI (original) | Apache 2.0 | Hugging Face (microsoft) |
+| Alternativas de agente GUI de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe en inglés: las instrucciones y el razonamiento están entrenados solo en ese idioma.
-- Ventana de contexto de 4.096 tokens que debe acomodar prompt de sistema, captura (2.040 tokens), instrucción, pasos previos y respuesta, lo que limita la longitud del historial de interacción.
-- Procesa una única captura por petición redimensionada a 1920 × 1088; capturas de otras proporciones se deforman por el estiramiento sin padding.
-- El modelo puede alucinar elementos de interfaz o coordenadas incorrectas; la model card no documenta tasas de error ni sesgos conocidos.
-- Restricciones de plataforma: el codificador visual en GPU provoca el cierre del proceso en Galaxy S26, lo que obliga a usar la variante fp16 con visión en CPU en ese dispositivo.
-- Los tiempos de inferencia en móviles empeoran notablemente en ejecuciones sucesivas o con arranque en caliente.
-- Licencia Apache 2.0: permite uso comercial, pero no se documentan garantías ni condiciones adicionales del modelo base más allá de la licencia indicada.
-- No hay información sobre sesgos, robustez frente a capturas adversarias ni comportamiento en producción a gran escala.
+- Solo soporta ingles; no se documentan capacidades multilingues.
+- Ventana de contexto de 4.096 tokens que debe cubrir prompt de sistema, imagen (2.040 tokens), instruccion, historial y respuesta, lo que limita la longitud del historial de pasos.
+- Procesa una unica captura por peticion; no admite multiples imagenes en una misma solicitud.
+- La captura debe reescalarse a 1920 x 1088 pixeles (bicubic, sin padding) y aplicarse la orientacion EXIF antes de la inferencia, lo que impone un preprocesado obligatorio.
+- Riesgo de alucinacion en la localizacion de elementos y en el razonamiento previo a la accion; las coordenadas normalizadas requieren conversion a pixeles y validacion.
+- En el Galaxy S26 el codificador visual en GPU provoca el fin del proceso, por lo que hay que usar la variante fp16 con vision en CPU.
+- El rendimiento degrada en ejecuciones consecutivas sin reposo (el Pixel 11 Pro necesita 7 minutos de reposo para su media de 106,97 s).
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base es de Microsoft y la conversion es de la comunidad litert-community; conviene verificar la procedencia de los pesos originales.
+- No se documentan sesgos conocidos, pero al ser un modelo entrenado para interfaces en ingles puede fallar en UIs con texto en otros idiomas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/litert-community/Mage-VL-Cowork
-- Modelo base: https://huggingface.co/microsoft/Mage-VL-Cowork
-- Herramienta de conversión hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
-- Script de ejemplo cowork_step.py: https://github.com/john-rocky/hf-to-litertlm/blob/main/magevlcowork_work/cowork_step.py
-- LiteRT-LM (Google AI Edge): https://github.com/google-ai-edge/LiteRT-LM
+- Modelo base original: https://huggingface.co/microsoft/Mage-VL-Cowork
+- Herramienta de conversion hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
+- Script de referencia cowork_step.py: https://github.com/john-rocky/hf-to-litertlm/blob/main/magevlcowork_work/cowork_step.py
+- Runtime LiteRT-LM de Google: https://github.com/google-ai-edge/LiteRT-LM

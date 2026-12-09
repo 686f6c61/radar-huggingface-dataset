@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nerology/Nero-XS-1.1",
+  "renamed_at": "2026-12-09T08:16:38.364Z",
   "benchmarks": [
     {
       "task": "Zero-shot multiple-choice language modeling",

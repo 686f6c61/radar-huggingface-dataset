@@ -26,8 +26,8 @@
     "whisper-large-v3-turbo",
     "ctranslate2",
     "fr",
-    "base_model:Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton",
-    "base_model:finetune:Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton",
+    "base_model:Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v0",
+    "base_model:finetune:Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v0",
     "license:mit",
     "model-index",
     "region:us"

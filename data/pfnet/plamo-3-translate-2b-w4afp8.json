@@ -5,7 +5,7 @@
   "author": "pfnet",
   "url": "https://huggingface.co/pfnet/plamo-3-translate-2b-W4AFP8",
   "created_at": "2026-10-27T06:58:28.000Z",
-  "updated_at": "2026-11-19T14:25:53.000Z",
+  "updated_at": "2026-12-09T04:51:16.000Z",
   "license": "plamo-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "translation",
@@ -136,7 +136,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 160,
+  "downloads_30d": 142,
   "trending_score": 0,
   "parameters": 2878595584,
   "parameters_human": "2.88B",
@@ -156,16 +156,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "pfnet/plamo-3-translate-2b-W4AFP8 · Hugging Face",
-      "url": "https://huggingface.co/pfnet/plamo-3-translate-2b-W4AFP8",
-      "snippet": "PLaMo 3 Translate delivers world-class quality in both Japanese–English and multilingual translation. Even the 2B model outperforms the translation-specialized LLMs we compared against on every metric in the figure below."
-    },
-    {
-      "title": "PLaMo 3 Translate - a pfnet Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/pfnet/plamo-3-translate",
-      "snippet": "PLaMo 3 Translate: translation-specialized LLMs (0.8B / 2B / 8B / 31B) in BF16 and quantized formats (FP8, W4A16, W4AFP8, NVFP4, GGUF, MLX-4bit)."
-    }
-  ]
+  "sources": []
 }

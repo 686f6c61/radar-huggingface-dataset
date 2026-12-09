@@ -2,82 +2,88 @@
 
 ## Resumen
 
-Luca207/deepseek_ocr_finetuned2 es un modelo de visión y lenguaje (VLM) finetuneado a partir del modelo DeepSeek-OCR de DeepSeek-AI. El modelo base utiliza la arquitectura DeepSeek-VL2 y está orientado a tareas de reconocimiento óptico de caracteres (OCR), con un enfoque de compresión óptica de contextos. Este finetune fue creado por el desarrollador Luca207 y entrenado dos veces más rápido gracias a la librería Unsloth junto con la librería TRL de Hugging Face.
+Luca207/deepseek_ocr_finetuned2 es un ajuste fino del modelo DeepSeek-OCR de DeepSeek AI, publicado por el usuario Luca207 en Hugging Face. Se trata de un modelo multimodal especializado en extraccion de texto a partir de imagenes de documentos, construido sobre la arquitectura deepseek_vl_v2 (vision-language) y distribuido con licencia Apache 2.0. El modelo base, DeepSeek-OCR, esta disenado para tareas de reconocimiento optico de caracteres (OCR) y comprension de documentos, y este ajuste fino busca adaptar ese comportamiento a un caso de uso concreto no documentado en la model card.
 
-El modelo tiene un total de 3.336.106.240 parámetros, lo que lo sitúa en la categoría de 3.000 millones (3B). El peso de los archivos safetensors es de 6,7 GB, un tamaño que permite su ejecución en GPUs de consumo con suficiente memoria de video. La licencia es Apache 2.0, lo que facilita su uso comercial y su integración en proyectos de producción.
+El repositorio contiene 3.336.106.240 parametros (aproximadamente 3,3 mil millones) en formato safetensors, con un tamano total de 8,8 GB. El pipeline declarado es feature-extraction y los tags incluyen transformers, text-generation-inference, unsloth y deepseek_vl_v2, ademas de custom_code, lo que implica que la carga del modelo requiere codigo personalizado del repositorio base. El ajuste se realizo con Unsloth y la libreria TRL de Hugging Face, segun indica el autor.
 
-Aunque la ficha de modelo publicada no detalla las capacidades específicas del finetune ni sus datos de entrenamiento, se presenta como una variante afinada para OCR y extracción de características, útil como punto de partida para aplicaciones de reconocimiento de texto en imágenes.
+La relevancia de este modelo es limitada en terminos de adopcion (30 descargas y 0 likes en el momento de la consulta), pero resulta interesante como ejemplo de fine-tuning ligero sobre un OCR multimodal de ultima generacion. Al no publicarse detalles del dataset de ajuste ni resultados de evaluacion, su utilidad practica debe validarse empiricamente antes de considerarlo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DeepSeek-VL2 (VLM basado en transformer) |
-| Parametros totales | 3.336.106.240 |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo solo incluye pesos en safetensors sin cuantizar) |
-| Idiomas soportados | Inglés (según metadatos y model card) |
+| Arquitectura | deepseek_vl_v2 (vision-language transformer, custom code) |
+| Parametros totales | 3.336.106.240 (3,3 B) |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion via transformers/bitsandbytes y potencialmente GGUF, no confirmado) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en DeepSeek-OCR, que a su vez hereda la arquitectura DeepSeek-VL2. Se trata de un modelo multimodal de visión y lenguaje que procesa imágenes y texto de manera conjunta. No se han publicado en la información disponible detalles sobre la composición del dataset de finetune, el número de tokens de entrenamiento ni si se aplicaron técnicas como RLHF o DPO durante el ajuste.
+El modelo se basa en la arquitectura deepseek_vl_v2, una familia de modelos vision-language de DeepSeek que combina un codificador visual con un transformer de lenguaje para tareas de comprension de imagenes y documentos. El modelo base DeepSeek-OCR esta orientado especificamente a la conversion de imagenes de documentos en texto estructurado. El ajuste fino se realizo con Unsloth y TRL, lo que sugiere el uso de tecnicas de entrenamiento eficiente en memoria (probablemente LoRA o QLoRA), aunque la model card no especifica el metodo exacto, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-El desarrollador indica explícitamente que el modelo fue entrenado con Unsloth y Hugging Face TRL, y que el finetune se realizó sobre el modelo base deepseek-ai/DeepSeek-OCR. La única innovación técnica destacable en la información disponible es el uso de Unsloth para acelerar el entrenamiento.
+No se dispone de informacion sobre innovaciones tecnicas adicionales introducidas por este ajuste respecto al modelo base. El tag custom_code indica que la implementacion requiere el codigo del repositorio original de DeepSeek-OCR para cargarse correctamente en transformers.
 
 ## Capacidades
 
-- Extracción de características (feature extraction) según el pipeline indicado en Hugging Face.
-- Reconocimiento óptico de caracteres (OCR) como función principal heredada del modelo base.
-- Procesamiento multimodal de imágenes y texto gracias a la arquitectura DeepSeek-VL2.
-- No se dispone de información que confirme soporte de tool calling, function calling, razonamiento multi-paso, generación de código ni matemáticas.
-- No se dispone de información sobre capacidades de agentes, vision activa, audio o modo de pensamiento.
+- Extraccion de texto de imagenes de documentos (OCR) como capacidad principal heredada del modelo base.
+- Comprension de documentos visuales (layout, tablas, formularios) segun las capacidades del modelo base DeepSeek-OCR.
+- Generacion de texto a partir de entradas multimodales (imagen + texto).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo language del repositorio.
+- Modo thinking, vision o audio especial: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Digitalización de documentos históricos: el modelo puede extraer texto de imágenes escaneadas de archivos antiguos, facilitando su indexación y búsqueda en repositorios digitales.
-- Reconocimiento de texto en facturas y recibos: la capacidad de OCR del modelo permite automatizar la captura de importes, fechas y conceptos en facturas para su integración en sistemas contables.
-- Procesamiento de placas de matrícula o señales de tráfico: en sistemas de visión por computador, el modelo puede leer texto en escenas reales capturadas por cámaras, aunque se requeriría una validación específica para ese dominio.
-- Extracción de texto de capturas de pantalla y documentos de apoyo: útil en asistentes virtuales que necesitan leer contenido de imágenes o PDFs escaneados para responder preguntas.
-- Automatización de la entrada de datos en entornos administrativos: al leer formularios en papel, el modelo puede convertir la información a texto estructurado para su posterior procesamiento.
-- Doblaje o subtitulado de contenido visual: si el modelo se usa con un sistema de traducción externo, puede extraer texto superpuesto o en cartelas de vídeo para generar subtítulos.
+- Digitalizacion de facturas y albaranes: el modelo puede procesar imagenes de documentos contables y extraer campos estructurados, aprovechando su herencia del OCR de DeepSeek para tareas de back-office.
+- Procesamiento de formularios escaneados: integrado en un pipeline de captura documental, permitiria convertir formularios en texto para su validacion automatica, siempre que el ajuste fino haya sido entrenado con ese tipo de documentos.
+- Extraccion de texto de articulos academicos o informes en PDF renderizados como imagen: util para construir bases de conocimiento a partir de documentos no digitalizados.
+- Automatizacion de entrada de datos en sistemas legacy: el modelo puede leer capturas de pantalla o escaneos y generar texto que alimente APIs o bases de datos.
+- Preprocesamiento para pipelines RAG: convertir documentos escaneados en texto indexable antes de pasarlos a un modelo de embeddings.
+- Prototipado de lectores de recibos o tickets: gracias a su tamano moderado (3,3 B) y licencia Apache 2.0, puede desplegarse en entornos de desarrollo sin coste de licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion (ni sobre el modelo base ni sobre el ajuste fino).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tener aproximadamente 3.336 millones de parámetros, los pesos en FP16 ocupan unos 6,7 GB. Se requiere al menos 8 GB de VRAM para una ejecución directa, y más si se cargan capas adicionales o se procesan imágenes de alta resolución.
-- GPU recomendadas: tarjetas con 8 GB o más, como RTX 3060 de 12 GB, RTX 4070, RTX 4080, RTX 4090, o GPUs de centro de datos como A100 y H100.
-- Sí cabe en una GPU de consumo: por ejemplo, una RTX 3060 de 12 GB puede ejecutar el modelo en FP16 sin necesidad de cuantización adicional.
-- Opciones de despliegue: vLLM (soporta Transformers y safetensors), Ollama, llama.cpp si se convierten los pesos a GGUF, y Hugging Face Text Generation Inference (TGI).
-- Latencia y throughput: no disponible, al no haberse publicado mediciones de rendimiento.
+- VRAM estimada para inferencia en FP16: aproximadamente 6,7 GB solo para pesos (3,3 B x 2 bytes), mas overhead de activaciones y del codificador visual; se recomienda al menos 10-12 GB.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 4-5 GB para pesos; en 4 bits, en torno a 2-3 GB, mas overhead.
+- GPU recomendadas: A100 40 GB o H100 para lotes grandes y baja latencia; RTX 4090 (24 GB) para inferencia comoda en FP16; RTX 3090 (24 GB) tambien viable.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 4090, 3090, 4080 (16 GB) y posiblemente en GPUs de 12 GB con cuantizacion.
+- Opciones de despliegue: transformers con custom_code (requiere confiar en el codigo del repositorio), text-generation-inference segun el tag, y potencialmente vLLM si el modelo base lo soporta (no confirmado). llama.cpp/Ollama no confirmados por falta de pesos GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Luca207/deepseek_ocr_finetuned2 | 3.336M | No disponible | Apache 2.0 | Hugging Face |
-| deepseek-ai/DeepSeek-OCR (modelo base) | 3B (aprox.) | No disponible | MIT | Hugging Face / GitHub |
-| vinhnx90/deepseek-orc-3b-persian-detection-f16-vllm | 3B (aprox.) | No disponible | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Luca207/deepseek_ocr_finetuned2 | 3,3 B | no disponible | Apache 2.0 | Hugging Face (30 descargas) | Ajuste fino no documentado |
+| deepseek-ai/DeepSeek-OCR | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face (modelo base oficial) | Modelo base, mas documentado y con soporte oficial |
+| Otros OCR multimodales (p. ej. modelos vision-language de ~3 B) | ~3 B | variable | variable | variable | No se dispone de datos comparativos concretos en la informacion proporcionada |
 
-El finetune aquí descrito mantiene la misma arquitectura y tamaño que el modelo base DeepSeek-OCR, pero difiere en la licencia (Apache 2.0 frente a MIT) y en el autor. No se conocen datos de benchmarks que permitan comparar su rendimiento con otras alternativas.
+La comparacion cuantitativa con alternativas no es posible con los datos disponibles; se recomienda evaluar el modelo base oficial frente a este ajuste antes de decidir.
 
 ## Limitaciones y advertencias
 
-- El modelo solo aparece etiquetado con el idioma inglés, lo que puede limitar su rendimiento en otros idiomas.
-- No se dispone de una evaluación formal publicada; por tanto, no hay datos objetivos sobre sesgos, precisión o tasa de alucinación.
-- Al ser un finetune no verificado por el equipo original de DeepSeek, su calidad puede variar según el dataset de ajuste y la tarea concreta.
-- La licencia Apache 2.0 permite el uso comercial, pero el usuario es responsable de cumplir las condiciones de atribución y de la gestión de posibles patentes.
-- El modelo no incluye cuantizaciones precalculadas, lo que puede dificultar su despliegue en dispositivos con poca memoria si no se convierte previamente a GGUF u otro formato optimizado.
-- Para tareas de producción se recomienda realizar una validación exhaustiva con datos propios antes de su integración.
+- Model card practicamente vacia: no se documenta el dataset de ajuste, el metodo de entrenamiento ni los objetivos, lo que impide conocer que comportamiento se ha modificado respecto al modelo base.
+- Riesgo de sobreajuste o regresion: al ser un ajuste fino sin evaluacion publicada, puede haber perdido capacidades generales del modelo base.
+- Sesgos conocidos: no documentados; al entrenarse presumiblemente con datos del autor, pueden existir sesgos de dominio o de idioma.
+- Riesgo de alucinacion: inherente a los modelos generativos; en OCR puede traducirse en texto inventado en zonas ilegibles o ruidosas.
+- Limitacion de idioma: el repositorio declara solo ingles, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base y el codigo custom_code tengan licencias compatibles y que se cumplan sus terminos.
+- Requiere custom_code: la carga implica ejecutar codigo remoto del repositorio, lo que anade un riesgo de seguridad en produccion.
+- Adopcion muy baja (30 descargas, 0 likes): sin validacion comunitaria, no se recomienda para produccion sin evaluacion propia.
+- Fecha de creacion inusual (2026-09-05): conviene verificar la integridad y procedencia del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Luca207/deepseek_ocr_finetuned2
-- Repositorio del modelo base en GitHub: https://github.com/deepseek-ai/DeepSeek-OCR
-- Página de búsqueda de modelos finetuneados de DeepSeek-OCR en Hugging Face: https://huggingface.co/models?other=base_model%3Afinetune%3Adeepseek-ai%2FDeepSeek-OCR
+- Modelo en Hugging Face: https://huggingface.co/Luca207/deepseek_ocr_finetuned2
+- Modelo base DeepSeek-OCR: https://huggingface.co/deepseek-ai/DeepSeek-OCR
 - Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Libreria TRL de Hugging Face: https://github.com/huggingface/trl

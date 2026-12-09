@@ -2,110 +2,102 @@
 
 ## Resumen
 
-Mat-TTS v2 es un modelo de síntesis de voz (text-to-speech) en ruso desarrollado por el usuario matreek, sucesor de Mat-TTS v1. Se trata de un sistema paralelo de generación de voz que combina conceptos discretos multiescala con Conditional Flow Matching (CFM), bajo una arquitectura denominada NCM-CFM. El modelo opera a 24 kHz con vocoder Vocos y fue entrenado desde cero sobre 1.110,7 horas de audiolibros de estudio, habla moderna limpia y diálogos emocionales.
+Mat-TTS v2 es un modelo de síntesis de voz (text-to-speech) en ruso desarrollado por el usuario matreek, sucesor de Mat-TTS v1. Se trata de un modelo entrenado desde cero sobre 1.110,7 horas de audiolibros de estudio, voz moderna limpia y diálogos emocionales, y emplea una arquitectura propia denominada NCM-CFM (Next-Concept Modeling con Conditional Flow Matching). Genera audio a 24 kHz mediante el vocoder Vocos y predice 894 tokens acústicos discretos en nueve escalas de grueso a fino.
 
-El modelo resuelve el problema de la síntesis de voz en ruso de alta calidad con clonación zero-shot y control de estrés silábico, un aspecto crítico en ruso donde la posición del acento cambia el significado de las palabras. Su innovación principal es la generación paralela next-scale: predice 894 tokens acústicos discretos en 9 escalas de grueso a fino, lo que le permite alcanzar velocidades de aproximadamente 9-10 veces tiempo real en una RTX 4070 (RTF 0,096-0,110) y funcionar más rápido que tiempo real en CPU con cuantización INT8 (RTF 0,77).
+El modelo destaca por su velocidad de inferencia: funciona entre 9 y 10 veces más rápido que el tiempo real en una RTX 4070 (RTF de 0,096 a 0,110) y supera el tiempo real en CPU con cuantización INT8 (RTF de 0,77). Además, incorpora clonación de voz zero-shot sin necesidad de transcripción de referencia, un prior de 168 narradores de estudio para generar voces reproducibles mediante semilla, y soporte explícito de acentuación rusa con override manual.
 
-Con 353,9 millones de parámetros y un repositorio de 3,1 GB, el modelo se distribuye en cuatro formatos listos para producción (FP32, BF16, INT8 PyTorch y ONNX INT8-híbrido), todos en formato safetensors sin pickle. Es relevante ahora porque ofrece clonación de voz sin transcripción de referencia, 168 voces de estudio deterministas por semilla y despliegue sin PyTorch mediante ONNX, lo que reduce significativamente la barrera de integración en producción.
+Con 353,9 millones de parámetros y un tamaño de repositorio de 3,1 GB, es un modelo ligero y desplegable en hardware de consumo. Su relevancia actual reside en que combina generación paralela de tokens acústicos, flow matching y múltiples formatos de despliegue (FP32, BF16, INT8 y ONNX INT8) en un único paquete, lo que facilita su integración tanto en entornos con GPU como en inferencia CPU sin PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NCM-CFM (conceptos discretos multiescala + Conditional Flow Matching), generación paralela next-scale |
+| Arquitectura | NCM-CFM (Next-Concept Modeling con Conditional Flow Matching), generacion paralela multiescala con tokens acusticos discretos y vocoder Vocos |
 | Parametros totales | 353.945.538 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantizacion | FP32, BF16, INT8 (PyTorch), ONNX INT8-híbrido |
-| Idiomas soportados | ruso (ru) |
+| Longitud de contexto | no disponible (modelo TTS; entrada de texto por fragmentos, sin ventana de contexto declarada) |
+| Tipos de cuantizacion | FP32, BF16, INT8 (PyTorch) y ONNX INT8-hybrid |
+| Idiomas soportados | Ruso (ru) |
 | Licencia | openrail |
-| Formato de pesos | safetensors (FP32, BF16, INT8), ONNX (INT8-híbrido) |
-| Frecuencia de muestreo | 24 kHz |
-| Vocoder | Vocos |
-| Tokens acústicos por generación | 894 tokens en 9 escalas [2, 4, 8, 16, 32, 64, 128, 256, 384] |
-| Fonemas | 60 (G2P Avanesov determinista) |
-| Acento ruso | RUAccent (turbo3.1) con overrides manuales con `+` |
-| Voces de estudio | 168 narradores (prior GMM) |
-| Vector de identidad de voz | 512-dim WeSpeaker CAM++ LM |
-| Prompt acústico de clonación | 32 tokens (Perceiver) |
+| Formato de pesos | safetensors (FP32, BF16, INT8) y ONNX (INT8-hybrid) |
 
 ## Arquitectura y entrenamiento
 
-Mat-TTS v2 emplea una arquitectura NCM-CFM que combina un esquema de conceptos discretos multiescala con Conditional Flow Matching. El modelo predice 894 tokens acústicos discretos organizados en 9 escalas de resolución creciente ([2, 4, 8, 16, 32, 64, 128, 256, 384]), generándolos de forma paralela en lugar de autorregresiva secuencial. Incorpora un mecanismo de doble auto-reranking CTC auxiliar controlado por el parámetro `n_candidates`, que permite generar múltiples candidatos y seleccionar el mejor. La síntesis final se realiza con el vocoder Vocos a 24 kHz.
+Mat-TTS v2 emplea la arquitectura NCM-CFM, que combina Next-Concept Modeling con Conditional Flow Matching. El modelo predice 894 tokens acústicos discretos organizados en nueve escalas de grueso a fino ([2, 4, 8, 16, 32, 64, 128, 256, 384]) de forma paralela, con un mecanismo dual de autoclasificación CTC que reordena candidatos (`n_candidates`). La síntesis final se realiza con el vocoder Vocos a 24 kHz. El front-end de texto utiliza RUAccent (turbo3.1) y un G2P determinista Avanesov con 60 fonemas, con soporte de overrides de acentuación explícitos mediante el símbolo `+`.
 
-El entrenamiento se realizó desde cero sobre 1.110,7 horas de audio, combinando cuatro datasets: Vikhrmodels/ToneBooksPlus (audiolibros), lab260/biggest_ru_book_balalaika (audiolibros rusos), lab260/espeech_balalaika y langswap/dialogs-ru-emotional-conversations (diálogos emocionales). El sistema de texto utiliza RUAccent (turbo3.1) para la predicción de acento y un G2P determinista Avanesov con 60 fonemas, permitiendo overrides manuales de estrés mediante el carácter `+`. La clonación de voz extrae un vector de identidad de 512 dimensiones mediante WeSpeaker CAM++ LM y un prompt acústico de 32 tokens vía Perceiver, integrado directamente en el checkpoint CFM (stage1_encoder incluido). No se especifica en la información disponible si se aplicaron etapas de RLHF o DPO.
+El modelo se entrenó desde cero sobre 1.110,7 horas de audio, compuestas por audiolibros de estudio, voz moderna limpia y diálogos emocionales, con datasets como Vikhrmodels/ToneBooksPlus, lab260/biggest_ru_book_balalaika, lab260/espeech_balalaika y langswap/dialogs-ru-emotional-conversations. La clonación de voz zero-shot extrae un vector de identidad de 512 dimensiones mediante WeSpeaker CAM++ LM y un prompt acústico de 32 tokens con un Perceiver; el codificador de etapa 1 (stage1_encoder) está embebido directamente en el checkpoint CFM. No se detalla en la información disponible si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en ruso a 24 kHz con calidad de estudio.
-- Generación paralela next-scale: 894 tokens acústicos en 9 escalas con doble auto-reranking CTC (`n_candidates`).
-- Clonación de voz zero-shot sin transcripción de referencia, a partir de clips limpios de 3-10 s en `.wav`, `.flac` o `.mp3`.
-- Voces de estudio deterministas: 168 narradores (masculinos y femeninos) seleccionables por `--voice-seed` y `--gender` sin audio de referencia.
-- Control de acento ruso con RUAccent (turbo3.1) y overrides manuales de estrés con `+` (por ejemplo, `з+амок` frente a `зам+ок`).
-- Fonemización determinista con G2P Avanesov de 60 fonemas.
-- Control de velocidad de habla mediante el parámetro `speed`.
-- Despliegue sin PyTorch mediante ONNX INT8-híbrido para inferencia en CPU.
-- No se mencionan en la información disponible capacidades de tool calling, agentes, visión ni audio de entrada más allá de la referencia de clonación.
+- Generación de voz en ruso a 24 kHz con vocoder Vocos.
+- Generación paralela multiescala de tokens acústicos con autoclasificación CTC dual.
+- Clonación de voz zero-shot sin transcripción de referencia, a partir de clips limpios de 3 a 10 segundos en `.wav`, `.flac` o `.mp3`.
+- Prior de 168 narradores de estudio para generar voces masculinas o femeninas reproducibles mediante `--voice-seed` y `--gender`, sin audio de referencia.
+- Control explícito de acentuación rusa mediante el símbolo `+` (por ejemplo, `з+амок` frente a `зам+ок`).
+- Conversión de texto a fonemas con RUAccent (turbo3.1) y G2P determinista Avanesov de 60 fonemas.
+- Inferencia en CPU sin PyTorch mediante el formato ONNX INT8-hybrid.
+- No se declaran capacidades de tool calling, agentes, visión, audio de entrada distinto a la referencia de clonación ni modo de razonamiento.
 
 ## Casos de uso
 
-- Audiolibros y narración profesional: el modelo ofrece 168 voces de estudio deterministas por semilla, ideales para narración consistente de capítulos largos sin necesidad de audio de referencia, con calidad de 24 kHz y vocoder Vocos.
-- Clonación de voz para doblaje y localización: con clips de referencia de 3-10 s y sin transcripción, se puede replicar la identidad vocal de un actor para doblar contenido al ruso manteniendo coherencia de personaje.
-- Asistentes de voz y atención al cliente en ruso: la velocidad de inferencia (RTF 0,096-0,110 en RTX 4070, RTF 0,77 en CPU INT8) permite respuestas en tiempo real en sistemas conversacionales con despliegue ONNX sin PyTorch.
-- Síntesis para accesibilidad y lectura de contenido: conversión de texto a voz de alta calidad para lectores de pantalla, con control de acento que garantiza pronunciación correcta de palabras ambiguas en ruso.
-- Generación de contenido educativo y científico: el modelo maneja vocabulario técnico (muestras de ciencia y noticias) con pronunciación controlada, adecuado para cursos, podcasts y divulgación.
-- Producción de diálogos emocionales: entrenado con diálogos emocionales, puede generar conversaciones multi-voz para videojuegos, audiodramas o contenido de entretenimiento.
-- Integración en pipelines de CI/CD para generación de audio por lotes: los formatos INT8 (383 MB) y ONNX (584 MB) permiten despliegue en contenedores ligeros y procesamiento por lotes en CPU sin GPU.
+- Audiolibros y narración larga: el modelo se entrenó sobre audiolibros de estudio y ofrece 168 voces de narrador reproducibles mediante semilla, lo que permite mantener una voz coherente a lo largo de capítulos extensos.
+- Locución de noticias y boletines: con RTF de 0,096 a 0,110 en RTX 4070, puede generar boletines completos en segundos y encaja en pipelines de publicación automatizada.
+- Clonación de voz para doblaje y contenido personalizado: a partir de un clip de referencia de 3 a 10 segundos y sin transcripción, se puede replicar la identidad de un locutor concreto para vídeos, pódcasts o demos.
+- Asistentes de voz en ruso para atención al cliente: el modelo sintetiza respuestas con voces estables y acentuación controlada, adecuado para integrarse en sistemas de IVR o chatbots de voz.
+- Accesibilidad y lectura de textos: conversión de documentos, artículos o libros a audio en ruso con control de pronunciación mediante overrides de acento, útil para lectores de pantalla y aplicaciones de accesibilidad.
+- Generación de diálogos emocionales para videojuegos y formación: el entrenamiento incluye diálogos emocionales, lo que permite producir líneas de personaje con distintos narradores y géneros.
+- Despliegue en entornos sin GPU: el formato ONNX INT8-hybrid (RTF de 0,51 a 0,66 en CPU) permite servir TTS en servidores sin acelerador gráfico o en dispositivos de borde.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor | Condiciones |
 |---|---|---|
-| RTF en RTX 4070 | 0,096-0,110 | FP32/BF16, `n_candidates` por defecto |
-| RTF en CPU | 0,77 | INT8, `n_candidates=1` |
-| RTF en CPU (ONNX) | 0,51-0,66 | ONNX INT8-híbrido, sin PyTorch |
-| VRAM pico en GPU | 3,64 GB | FP32 |
-| SNR máximo | 35 (unidad no especificada) | FP32 |
+| RTF en RTX 4070 | 0,096 – 0,110 | FP32/BF16, `n_candidates` por defecto |
+| RTF en CPU (INT8) | 0,77 | `n_candidates=1` |
+| RTF en CPU (ONNX INT8-hybrid) | 0,51 – 0,66 | Inferencia sin PyTorch |
+| Velocidad relativa | 9 – 10x tiempo real | RTX 4070 |
+| Pasos CFM en benchmark | 16 | `cfm_steps=16` |
+| Candidatos en benchmark | 6 | `n_candidates=6` |
 
-No se han publicado resultados de benchmarks comparativos (MOS, WER, similitud de hablante) en la información disponible.
+No se han publicado resultados de benchmarks objetivos de calidad (MOS, WER, similitud de hablante) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 3,64 GB en FP32 (pico); menor en BF16 e INT8.
-- GPU recomendadas: RTX 4070 (RTF 0,096-0,110), cualquier GPU con al menos 4 GB de VRAM para FP32.
-- Cabe en GPU de consumo: sí, en RTX 4070 y tarjetas con 4 GB o más de VRAM.
-- Opciones de despliegue: PyTorch (FP32, BF16, INT8 con safetensors) y ONNX Runtime (INT8-híbrido, sin PyTorch).
-- Latencia y throughput: más rápido que tiempo real en RTX 4070 (aproximadamente 9-10x) y en CPU con INT8 (RTF 0,77) y ONNX (RTF 0,51-0,66).
-- Tamaños de checkpoint: FP32 1,29 GB (1.291,9 MB), BF16 675 MB, INT8 PyTorch 383 MB, ONNX INT8-híbrido 584 MB.
+- VRAM estimada: no se declara un pico de VRAM por bundle en la informacion disponible; los tamanos de checkpoint son 1,29 GB (FP32), 675 MB (BF16), 383 MB (INT8) y 584 MB (ONNX INT8-hybrid).
+- GPU recomendadas: RTX 4070 como referencia declarada para RTF de 0,096 a 0,110; el modelo es lo bastante ligero para GPUs de consumo de gama media.
+- Cabe en GPU de consumo: si, dado el tamano de los checkpoints (inferior a 1,3 GB en FP32).
+- Opciones de despliegue: PyTorch con safetensors (FP32, BF16, INT8) y ONNX Runtime para CPU sin PyTorch.
+- Latencia y throughput: RTF de 0,096 a 0,110 en RTX 4070; RTF de 0,77 en CPU con INT8 (`n_candidates=1`); RTF de 0,51 a 0,66 en CPU con ONNX INT8-hybrid.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Mat-TTS v2 | 353,9 M | ruso, 24 kHz | openrail | Hugging Face, 4 formatos |
-| Mat-TTS v1 | no disponible | ruso | openrail | Hugging Face (predecesor) |
-| Alternativas TTS ruso zero-shot | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks objetivos ni de comparaciones directas con otros modelos TTS en la informacion proporcionada. Como referencia cualitativa de categoria (TTS en ruso con clonacion zero-shot), podrian considerarse alternativas como Silero TTS o modelos multilingues tipo XTTS, pero no se han aportado cifras comparables en esta ficha.
 
-No se dispone en la información proporcionada de datos de benchmarks ni especificaciones de modelos alternativos comparables de la misma categoría (TTS ruso zero-shot). La comparación cuantitativa con otros sistemas queda como no disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mat-TTS v2 | 353.945.538 | no disponible | openrail | Hugging Face (safetensors, ONNX) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ruso; no se ha entrenado ni validado para otros idiomas.
-- La clonación de voz requiere clips limpios de 3-10 s; audio ruidoso o con solapamiento puede degradar la calidad de la identidad capturada.
-- Riesgo de alucinación acústica y artefactos en textos fuera de dominio o con puntuación atípica; no se han publicado métricas de WER ni MOS en la información disponible.
-- Sesgos potenciales derivados del corpus de entrenamiento (audiolibros y diálogos), que puede sobrerrepresentar ciertos registros y estilos de habla.
-- La licencia openrail impone restricciones de uso; es responsabilidad del integrador revisar las condiciones para uso comercial y para la clonación de voces de terceros.
-- El uso de clonación de voz plantea riesgos éticos y legales (suplantación de identidad); se recomienda consentimiento explícito de la persona cuya voz se clona.
-- El control de acento depende de RUAccent y del G2P Avanesov; palabras ambiguas o neologismos pueden requerir overrides manuales con `+`.
-- Los datos de benchmarks comparativos y de calidad perceptual no están publicados, lo que limita la evaluación objetiva frente a alternativas.
+- Solo soporta ruso; no se declaran capacidades multilingues.
+- Es un modelo TTS, no un modelo de lenguaje: no admite tool calling, agentes ni razonamiento multi-paso.
+- La clonacion zero-shot requiere clips limpios de 3 a 10 segundos; audio ruidoso o de baja calidad puede degradar la similitud de la voz clonada.
+- Riesgo de alucinacion acustica y de pronunciacion incorrecta en palabras ambiguas; el control de acento mediante `+` es manual y no automatico.
+- No se han publicado metricas objetivas de calidad (MOS, WER, similitud de hablante) en la informacion disponible, lo que dificulta evaluar su robustez en produccion.
+- La licencia openrail impone condiciones de uso; debe revisarse antes de un uso comercial, especialmente en lo relativo a clonacion de voz y datos de entrenamiento.
+- El uso de clonacion de voz plantea riesgos de suplantacion de identidad y requiere consentimiento explicito del hablante de referencia.
+- El modelo fue creado y actualizado en diciembre de 2026 segun los metadatos del repositorio; conviene verificar la vigencia de los enlaces y pesos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/matreek/mat-tts-v2
-- Mat-TTS v1 (predecesor): https://huggingface.co/matreek/mat-tts-v1
+- Modelo predecesor Mat-TTS v1: https://huggingface.co/matreek/mat-tts-v1
 - Dataset Vikhrmodels/ToneBooksPlus: https://huggingface.co/datasets/Vikhrmodels/ToneBooksPlus
 - Dataset lab260/biggest_ru_book_balalaika: https://huggingface.co/datasets/lab260/biggest_ru_book_balalaika
 - Dataset lab260/espeech_balalaika: https://huggingface.co/datasets/lab260/espeech_balalaika
 - Dataset langswap/dialogs-ru-emotional-conversations: https://huggingface.co/datasets/langswap/dialogs-ru-emotional-conversations
-- Muestras de audio FP32, BF16 e INT8: https://huggingface.co/matreek/mat-tts-v2/tree/main/samples
-- Pesos ONNX: https://huggingface.co/matreek/mat-tts-v2/tree/main/onnx
+- Muestras de audio FP32: https://huggingface.co/matreek/mat-tts-v2/resolve/main/samples/fp32/02_female_audiobook.wav
+- Muestras de audio BF16: https://huggingface.co/matreek/mat-tts-v2/resolve/main/samples/bf16/02_female_audiobook.wav
+- Muestras de audio INT8: https://huggingface.co/matreek/mat-tts-v2/resolve/main/samples/int8/02_female_audiobook.wav
+- Clip de referencia para clonacion: https://huggingface.co/matreek/mat-tts-v2/resolve/main/samples/ref/ref_dima.wav

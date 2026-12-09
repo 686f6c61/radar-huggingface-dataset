@@ -2,108 +2,104 @@
 
 ## Resumen
 
-aether-models/qwen3-1.7b es un empaquetado del modelo Qwen/Qwen3-1.7B preparado por el autor aether-models para el SDK Aether en iOS y macOS 27 o superior. No se trata de un modelo nuevo: es una conversion del checkpoint original de PyTorch (revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`, licencia Apache-2.0) al formato Core AI (`.aimodel`) mediante la herramienta Aether forge, con receta `qwen3-1.7b@2` y pesos cuantizados a int8 lineal por canal (8 bits por peso). Los ficheros de tokenizador son los del modelo de origen.
+Qwen3-1.7B es un modelo de lenguaje de 1.700 millones de parámetros desarrollado por Alibaba Qwen, aquí distribuido por aether-models como un bundle empaquetado para el SDK Aether, orientado a dispositivos Apple (iOS y macOS 27+). El repositorio no contiene los pesos originales en PyTorch, sino una conversión al formato Core AI (`.aimodel`) generada por la herramienta Aether forge mediante la receta `qwen3-1.7b@2`, con cuantización int8 linear per-channel (8 bits por peso).
 
-El interes del paquete es de despliegue, no de investigacion: resuelve el problema de ejecutar un modelo de lenguaje de 1,7 mil millones de parametros en el dispositivo, sin conexion, sobre GPU de Apple tanto en movil como en escritorio. El repositorio publica tres variantes (`macos-any-gpu`, `ios-any-gpu` e `ios-h18p-gpu`), todas de 1,74 GB de descarga, y acompania un directorio `verification/` con registros de evaluacion ligados al digest del bundle. La variante `ios-h18p-gpu` se distribuye ya compilada, mientras que las otras dos se especializan en la primera carga.
+La relevancia de esta ficha radica en que ejemplifica el patrón de distribución de modelos para inferencia on-device en el ecosistema Apple: variantes compiladas para GPU de macOS e iOS, verificación por digest del bundle y pruebas de aceptación documentadas. El modelo base Qwen3-1.7B es un transformer denso con modo de razonamiento (etiquetas think) y licencia Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
 
-El modelo base es un transformer denso de la familia Qwen3, lo que situa al paquete en la categoria de modelos pequenos orientados a inferencia local. En el momento de redactar esta ficha el repositorio registra 0 descargas y 0 me gusta, y se publico el 23 de septiembre de 2026. La informacion disponible del autor es exhaustiva en lo relativo a empaquetado, cuantizacion y verificacion, pero escasa en lo relativo a arquitectura detallada, contexto o idiomas.
+El tamaño del repositorio es de 5,2 GB, mientras que cada variante descargable ocupa 1,74 GB. La información pública sobre el modelo base (contexto, idiomas, datos de entrenamiento) no se detalla en la model card de este bundle; los datos que figuran a continuación proceden de la model card del bundle y, cuando se indica, del modelo base referenciado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso heredado de Qwen/Qwen3-1.7B; empaquetado Core AI (`.aimodel`). El detalle de capas, cabezas de atencion y dimension oculta no esta disponible en la informacion proporcionada |
-| Parametros totales | No disponible en la informacion proporcionada; el modelo de origen se denomina Qwen3-1.7B |
-| Parametros activos | No aplica (el modelo base es denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | int8 lineal por canal (8 bits por peso); existe un export sin cuantizar usado como referencia, no publicado |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Apache-2.0 (se incluye el fichero `LICENSE` del modelo de origen) |
-| Formato de pesos | Core AI (`.aimodel`), convertido desde PyTorch por Aether forge (receta `qwen3-1.7b@2`). Descarga por variante: 1,74 GB. Tamano total del repositorio: 5,2 GB |
-
-Variantes publicadas:
-
-| Variante | Plataforma | Arquitectura de destino | Compute | Compilada | Descarga |
-|---|---|---|---|---|---|
-| `macos-any-gpu` | macOS | cualquiera | GPU | No (se especializa en la primera carga) | 1,74 GB |
-| `ios-any-gpu` | iOS | cualquiera | GPU | No (se especializa en la primera carga) | 1,74 GB |
-| `ios-h18p-gpu` | iOS | h18p | GPU | Si | 1,74 GB |
+| Arquitectura | Transformer denso (modelo base Qwen3-1.7B); empaquetado Core AI `.aimodel` |
+| Parámetros totales | 1.700 millones (1,7B) |
+| Parámetros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la model card del bundle |
+| Tipos de cuantización | int8 linear per-channel (8 bits por peso) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (heredada de Qwen/Qwen3-1.7B) |
+| Formato de pesos | Core AI `.aimodel` (no safetensors ni GGUF en este repo) |
+| Variantes | `macos-any-gpu`, `ios-any-gpu`, `ios-h18p-gpu` |
+| Tamaño por variante | 1,74 GB |
+| Plataformas | macOS 27+, iOS 27+ |
+| Revisión del modelo base | `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e` |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en los materiales proporcionados sobre el proceso de entrenamiento del modelo (numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineamiento). Lo unico documentado es la cadena de transformacion: el checkpoint PyTorch de Qwen/Qwen3-1.7B se convierte a formato Core AI con la receta `qwen3-1.7b@2` y se cuantiza a int8 lineal por canal. El tokenizador no se modifica respecto al original.
+El bundle no documenta el entrenamiento del modelo, ya que es una conversión del checkpoint Qwen/Qwen3-1.7B publicado por Alibaba Qwen. La arquitectura subyacente es un transformer denso de 1,7B parámetros; la model card del bundle no aporta detalles sobre número de capas, dimensión oculta, cabezas de atención ni composición del dataset de preentrenamiento. Tampoco se documentan fases de RLHF o DPO en esta ficha.
 
-La innovacion tecnica del paquete esta en el propio pipeline de conversion y en su sistema de verificacion. El autor publica registros en `verification/` asociados por digest del bundle, con niveles T2 (fixture de texto estricto) y T3 (tareas de evaluacion como `gsm8k-test-100` y `copy-fidelity-v1`), y compara siempre contra un export sin cuantizar del mismo modelo sobre el mismo fixture. El perfil cuantizado exige, ademas, que el export sin cuantizar pase el T2 estricto. Es un enfoque de validacion poco habitual en repositorios de modelos y permite auditar el impacto real de la cuantizacion int8. Las variantes `macos-any-gpu` e `ios-any-gpu` se especializan para el hardware concreto en la primera carga, mientras que `ios-h18p-gpu` llega ya compilada para ese objetivo.
+La innovación técnica de este repositorio es el pipeline de conversión y verificación: los pesos se transforman de PyTorch a Core AI con cuantización int8 linear per-channel, y cada variante se valida mediante un sistema de tiers. El tier T2 aplica 19 pruebas estrictas sobre un fixture común (`13a4fa523908f7c0`), y el tier T3 añade evaluaciones funcionales como `gsm8k-test-100` y `copy-fidelity-v1`. Las variantes `macos-any-gpu` e `ios-any-gpu` no vienen compiladas y se especializan en la primera carga; la variante `ios-h18p-gpu` está compilada para el chip H18P.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el ejemplo de la model card muestra uso tanto por linea de comandos (`aether run qwen3-1.7b --prompt "Hello"`) como mediante API Swift (`aether.chat("qwen3-1.7b")` con `respond(to:)`).
-- Razonamiento aritmetico basico: la variante `macos-any-gpu` obtiene un 78,0% en 100 items de GSM8K, por encima del 73,0% de la referencia sin cuantizar.
-- Fidelidad de copia: 100,0% en el conjunto `copy-fidelity-v1` (50 items), tanto en la variante cuantizada como en la referencia, lo que indica que la cuantizacion no degrada la reproduccion literal de texto.
-- Inferencia en el dispositivo sin conexion: las tres variantes se ejecutan con compute GPU en iOS y macOS, y al menos una verificacion T2 paso en modo `cpuOnly` sobre macOS.
-- Capacidades especificas del modelo base (tool calling, modo de razonamiento explicito, vision, audio): no estan documentadas en la informacion proporcionada para este paquete.
-- Soporte multilingue: no disponible en la informacion proporcionada para este paquete.
+- Generación de texto conversacional y de propósito general, heredada del modelo base Qwen3-1.7B.
+- Modo de razonamiento del modelo base Qwen3, con etiquetas think (según la familia Qwen3; no se detalla explícitamente en esta model card).
+- Razonamiento matemático verificado: la prueba T3 `gsm8k-test-100` obtiene 78,0 % frente al 73,0 % de la referencia sin cuantizar.
+- Fidelidad de copia verificada: `copy-fidelity-v1` alcanza 100,0 %, igual que la referencia.
+- Inferencia on-device en GPU de iPhone y Mac mediante el SDK Aether.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Visión y audio: no disponible (el pipeline declarado es text-generation).
 
 ## Casos de uso
 
-- Asistente conversacional integrado en una app de iOS: el paquete `ios-any-gpu` ocupa 1,74 GB y se ejecuta sobre GPU del dispositivo, lo que permite ofrecer chat de texto sin enviar datos del usuario a un servidor y sin depender de conectividad.
-- Procesado de texto privado en macOS: notas, correos o documentos que no deben salir del equipo pueden resumirse o reescribirse con la variante `macos-any-gpu`, que ademas ha demostrado funcionar en modo `cpuOnly` cuando no hay GPU disponible o se quiere liberar el acelerador.
-- Generacion de texto en primer plano dentro de una app de productividad: la API Swift (`aether.chat(...).respond(to:)`) permite insertar el modelo en un flujo asincrono nativo y mostrar la respuesta como texto plano, lo que encaja en editores, clientes de correo o herramientas de notas.
-- Autocompletado y reescritura en aplicaciones de escritura: el 100% de fidelidad de copia en `copy-fidelity-v1` sugiere que el modelo es fiable en tareas de transformacion literal del texto de entrada, como reformatear, citar o reescribir sin alterar contenido.
-- Resolucion de problemas aritmeticos sencillos en herramientas educativas: el 78,0% en GSM8K sobre 100 items lo situa como candidato para ejercicios de primaria o secundaria ejecutados localmente, siempre con supervision del resultado.
-- Prototipado y pruebas de integracion del SDK Aether: al ser un bundle autocontenido con comandos de ejecucion directa, sirve para validar que la cadena `aether run` y la API Swift funcionan antes de adoptar modelos mayores en la misma infraestructura.
-- Distribucion de funcionalidad de IA en apps sin coste de servidor: al ser un modelo de 1,74 GB con licencia Apache-2.0, puede incluirse en el binario o descargarse en el primer arranque de una aplicacion comercial sin obligaciones de atribucion mas alla de las de Apache-2.0.
-- Evaluacion de cuantizacion en producto: los registros de `verification/` permiten a un equipo comparar su propio conjunto de pruebas contra las cifras publicadas y decidir si int8 es suficiente o necesita el export sin cuantizar.
+- Asistentes conversacionales on-device en iOS: el bundle `ios-any-gpu` permite ejecutar un modelo de 1,7B en la GPU del iPhone sin conexión de red, con 1,74 GB de descarga y verificación T2 superada en un iPhone18,2 con build 24A437.
+- Funciones de escritura y resumen en aplicaciones macOS: la variante `macos-any-gpu` se especializa en la primera carga y puede integrarse en apps de macOS 27+ mediante el SDK Aether para tareas de generación de texto local.
+- Razonamiento matemático ligero en el dispositivo: el resultado de 78,0 % en `gsm8k-test-100` lo hace adecuado para resolver problemas aritméticos y de varios pasos en apps educativas o de productividad, sin enviar datos a la nube.
+- Procesamiento de texto con requisitos de privacidad: al ejecutarse íntegramente en el dispositivo, es apto para aplicaciones sanitarias, legales o financieras donde el texto no puede salir del terminal.
+- Prototipado rápido con el SDK Aether: el comando `aether run qwen3-1.7b --prompt "Hello"` y la API Swift `aether.chat("qwen3-1.7b")` permiten integrar el modelo en un proyecto en pocas líneas.
+- Tareas de copia y transformación de texto fiel: la puntuación del 100 % en `copy-fidelity-v1` respalda usos como reescritura controlada, extracción de campos o normalización de texto donde la fidelidad al original es crítica.
+- Distribución de modelos en apps iOS con compilación anticipada: la variante `ios-h18p-gpu`, ya compilada, reduce el tiempo de primera carga en dispositivos con chip H18P.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Variante | Resultado | Referencia sin cuantizar | Tamano de muestra | Dispositivo y SO |
-|---|---|---|---|---|---|
-| `gsm8k-test-100` (GPU) | `macos-any-gpu` | 78,0% | 73,0% | 100 items | Mac17,6, macOS 26A428 |
-| `copy-fidelity-v1` (cpuOnly) | `macos-any-gpu` | 100,0% | 100,0% | 50 items | Mac17,6, macOS 26A428 |
-| Fixture T2 interno (target) | `ios-any-gpu` | 18/19 estricto | 19/19 estricto | fixture `13a4fa523908f7c0` | iPhone18,2, iOS 24A437 |
-| Fixture T2 interno (target) | `ios-h18p-gpu` | 18/19 estricto | 19/19 estricto | fixture `13a4fa523908f7c0` | iPhone18,2, iOS 24A437 |
-| Fixture T2 interno (cpuOnly) | `macos-any-gpu` | 18/19 estricto | 19/19 estricto | fixture `13a4fa523908f7c0` | Mac17,6, macOS 26A428 |
-| Fixture T2 interno (GPU) | referencia sin cuantizar, no publicada | 19/19 estricto | No aplica | fixture `13a4fa523908f7c0` | Mac17,6 / iPhone18,2 |
+Los únicos datos publicados en la model card son las pruebas de verificación del bundle, no benchmarks estándar del modelo base.
 
-Observaciones: la diferencia de 1 punto en el fixture T2 interno (18/19 frente a 19/19) es el unico coste medido de la cuantizacion int8 en la informacion publicada. El resultado de GSM8K de la variante cuantizada supera al de la referencia, pero con solo 100 items esa diferencia de 5 puntos entra dentro del ruido estadistico y no debe interpretarse como una mejora real. No se han publicado resultados de benchmarks externos adicionales (MMLU, HumanEval, MATH u otros) en la informacion disponible.
+| Prueba | Variante | Resultado | Referencia sin cuantizar | Ítems |
+|---|---|---|---|---|
+| T2 estricta | `ios-any-gpu` | 18/19 | 19/19 | fixture `13a4fa523908f7c0` |
+| T2 estricta | `ios-h18p-gpu` | 18/19 | 19/19 | fixture `13a4fa523908f7c0` |
+| T2 estricta | `macos-any-gpu` (cpuOnly) | 18/19 | 19/19 | fixture `13a4fa523908f7c0` |
+| `gsm8k-test-100` | `macos-any-gpu` (gpu) | 78,0 % | 73,0 % | 100 |
+| `copy-fidelity-v1` | `macos-any-gpu` (cpuOnly) | 100,0 % | 100,0 % | 50 |
+
+No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en terminos de VRAM de GPU dedicada. El paquete esta dirigido exclusivamente a plataformas Apple, por lo que la magnitud relevante es el espacio de almacenamiento y memoria unificada: 1,74 GB de descarga por variante y un repo completo de 5,2 GB.
-- GPU recomendadas: no se indican modelos concretos. El autor declara compatibilidad con "cualquier GPU" en macOS e iOS, con especializacion automatica en la primera carga para `macos-any-gpu` e `ios-any-gpu`.
-- Compatibilidad con hardware de consumo: si, es su objetivo. Se ha verificado en iPhone18,2 (iOS, build 24A437) y en Mac17,6 (macOS, build 26A428), ademas de una ejecucion `cpuOnly` sobre macOS.
-- Opciones de despliegue: SDK Aether con la herramienta Aether forge y el runtime Core AI. La ejecucion se realiza con `aether run qwen3-1.7b --prompt "..."` o mediante la API Swift (`import Aether`, `aether.chat(...)`). No hay soporte documentado para vLLM, llama.cpp, Ollama, TGI ni otros runners, dado que el formato de pesos es propietario (`.aimodel`).
-- Latencia y throughput: no disponibles en la informacion proporcionada. Los registros de verificacion solo incluyen resultados de calidad, no medidas de velocidad.
+- VRAM/almacenamiento: cada variante ocupa 1,74 GB en disco; el repositorio completo, 5,2 GB. Al ser inferencia on-device con Core AI, el consumo se gestiona por el runtime del sistema, no por VRAM de GPU dedicada.
+- GPU compatibles: cualquier GPU en macOS (variante `macos-any-gpu`) y cualquier GPU en iOS (variante `ios-any-gpu`); la variante `ios-h18p-gpu` está compilada específicamente para el chip H18P.
+- Dispositivos verificados: iPhone18,2 con iOS build 24A437 y Mac17,6 con macOS build 26A428.
+- Cabe en hardware de consumo: sí, está diseñado para iPhone y Mac de consumo; no requiere GPU de servidor.
+- Opciones de despliegue: SDK Aether (CLI `aether run` y API Swift `Aether.chat`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato es `.aimodel` y no GGUF ni safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Los datos de contexto, licencia y disponibilidad de los modelos alternativos proceden de su documentacion publica y no forman parte de la informacion proporcionada por el autor de este repositorio; se incluyen como orientacion y deben verificarse antes de tomar decisiones.
-
-| Modelo | Parametros | Contexto | Formato y despliegue | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| aether-models/qwen3-1.7b | No disponible (base Qwen3-1.7B) | No disponible | Core AI (`.aimodel`), 1,74 GB por variante; solo SDK Aether en iOS/macOS | Apache-2.0 | Publicado, 0 descargas y 0 me gusta en el momento de la consulta |
-| Qwen/Qwen3-1.7B (original) | 1,7 mil millones (denso) | 32.768 tokens nativos, ampliables a 131.072 con YaRN | PyTorch/safetensors y cuantizaciones GGUF; vLLM, llama.cpp, Ollama | Apache-2.0 | Ampliamente disponible |
-| Llama-3.2-1B-Instruct | 1,24 mil millones (denso) | 128.000 tokens | safetensors, GGUF; llama.cpp, Ollama, vLLM | Licencia comunitaria de Llama 3.2 | Ampliamente disponible |
-| Gemma-3-1B-IT | 1.000 millones (denso) | 32.000 tokens | safetensors, GGUF; llama.cpp, Ollama, vLLM | Terminos de uso de Gemma | Ampliamente disponible |
+| aether-models/qwen3-1.7b | 1,7B | no disponible | Apache-2.0 | Core AI `.aimodel` | iOS/macOS 27+ vía SDK Aether |
+| Qwen/Qwen3-1.7B (base) | 1,7B | no disponible en esta ficha | Apache-2.0 | safetensors (PyTorch) | Hugging Face, ecosistema estándar |
+| Alternativas de ~1-2B on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La diferencia clave del paquete de aether-models no es de rendimiento sino de encaje: solo se ejecuta sobre el SDK Aether en plataformas Apple. Frente a las alternativas, ofrece un artefacto ya cuantizado y verificado por variante de dispositivo, pero pierde portabilidad a Linux, CUDA y a todo el ecosistema de runners.
+La comparación directa con otras alternativas de la misma categoría no está disponible en la información proporcionada. La diferencia principal frente al modelo base es el formato y la cuantización int8, no la arquitectura.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada. Al heredar los pesos de Qwen3-1.7B, arrastra los sesgos del modelo base, que no se han reevaluado en este empaquetado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de tasa de alucinacion. El fixture interno T2 exige 19 comprobaciones estrictas y la variante cuantizada solo supera 18, lo que indica una degradacion medible, aunque sea minima en esa prueba.
-- Limitaciones de contexto e idioma: no disponibles. Los tags del repositorio no incluyen lista de idiomas y no se declara longitud de contexto.
-- Cuantizacion irreversible: los pesos publicados son int8 lineal por canal y el export sin cuantizar no se distribuye. Quien necesite precision completa tendra que partir del modelo base y repetir la conversion.
-- Dependencia de plataforma: el formato `.aimodel` y el SDK Aether atan el modelo a iOS y macOS 27 o superior. No hay ruta documentada a CUDA, Linux ni a runtimes estandar.
-- Primera carga: las variantes `macos-any-gpu` e `ios-any-gpu` requieren una especializacion en el primer uso, lo que implica un coste de arranque no cuantificado. La variante `ios-h18p-gpu` evita ese paso pero solo para el objetivo h18p.
-- Estado del repositorio: 0 descargas y 0 me gusta en el momento de la consulta, sin historial de uso de terceros que permita validar el comportamiento en produccion.
-- Muestra de evaluacion reducida: GSM8K se midio sobre 100 items y `copy-fidelity-v1` sobre 50, tamanos que no permiten conclusiones firmes sobre calidad general.
-- Licencia: Apache-2.0 permite uso comercial sin restricciones adicionales, siempre que se conserve el aviso de licencia y el fichero `LICENSE` incluido; hay que verificar la atribucion al modelo base Qwen3.
-- Fecha de publicacion inusual: el repositorio figura como creado el 23 de septiembre de 2026, dato que conviene contrastar.
+- El bundle solo es utilizable con el SDK Aether en iOS y macOS 27+; no es compatible con runtimes estándar como transformers, vLLM o llama.cpp sin reconversión.
+- La cuantización int8 reduce la precisión: la verificación T2 estricta baja de 19/19 en la referencia sin cuantizar a 18/19 en las tres variantes cuantizadas.
+- El resultado de GSM8K (78,0 %) supera a la referencia (73,0 %) en esta prueba concreta, pero se trata de una muestra de 100 ítems y no debe generalizarse como mejora sistemática.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas en la información proporcionada.
+- La licencia Apache-2.0 permite uso comercial, pero conviene conservar el archivo `LICENSE` incluido y verificar las condiciones del modelo base Qwen3-1.7B.
+- Las variantes `macos-any-gpu` e `ios-any-gpu` requieren especialización en la primera carga, lo que añade latencia inicial; solo `ios-h18p-gpu` viene compilada.
+- El repositorio tiene 28 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es muy limitada.
+- No hay información sobre el contexto máximo soportado en este bundle; para aplicaciones con ventanas largas debe consultarse la model card del modelo base.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/aether-models/qwen3-1.7b
+- Hugging Face del bundle: https://huggingface.co/aether-models/qwen3-1.7b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Repositorio no encontrado en la busqueda web. Las consultas realizadas devolvieron unicamente resultados no relacionados con el modelo: articulos sobre el eter como elemento clasico y como figura de la mitologia griega, un mod de Minecraft llamado The Aether y un cliente de Skyblock. No se localizaron paper, blog tecnico, repositorio de codigo ni demo asociados a aether-models, al SDK Aether o al formato Core AI.
+- Revisión del modelo base: `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`
+- Paper, blog, repositorio o demo del SDK Aether: no disponible en la información proporcionada.

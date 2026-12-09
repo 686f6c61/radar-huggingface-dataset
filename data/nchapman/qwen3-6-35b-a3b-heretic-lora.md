@@ -2,107 +2,102 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Heretic-LoRA es un adaptador LoRA de tipo "abliteration" creado por el usuario nchapman sobre el modelo base Qwen/Qwen3.6-35B-A3B. Su objetivo es reducir la tasa de rechazos del modelo base ante peticiones que este considera sensibles, preservando al maximo la fidelidad respecto al comportamiento original. Emplea la tecnica Magnitude-Preserving Orthogonal Ablation (MPOA) implementada en Heretic v2.1, con un rango SVD de 3, aplicada sobre 80 proyecciones residuales del transformer.
+Qwen3.6-35B-A3B-Heretic-LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario nchapman sobre el modelo base Qwen/Qwen3.6-35B-A3B. No se trata de un modelo completo, sino de un adapter de bajo rango (r=4) entrenado mediante una tecnica de "abliteration" proyectada (Heretic v2.1) cuyo objetivo es eliminar el comportamiento de rechazo (refusal) del modelo base, tanto en modo de razonamiento como sin el. El resultado es un modelo "uncensored" que responde a peticiones que el modelo original rechazaria.
 
-El adaptador se distribuye en formato PEFT (safetensors) y tambien como LoRA en GGUF para llama.cpp, e incluye una coleccion de checkpoints en la frontera de Pareto que permiten elegir el equilibrio entre tasa de rechazo y divergencia KL respecto al modelo base. Segun la model card, el adaptador por defecto reduce los rechazos de 99/100 a 11/100 con una divergencia KL de primer token de 0,2052 nats sobre el conjunto harmless_alpaca.
+La relevancia tecnica del artefacto esta en su enfoque dual-mode: a diferencia de la version v1, que solo ablacionaba la direccion de rechazo en modo no-thinking, la v2 extrae un subespacio ortonormal de rango 2 {v_nothink, v_think} que cubre ambos modos de la plantilla de chat. El autor reporta reducciones medibles de rechazo (de 99/100 a 14/100 en modo no-thinking y de 24/24 a 7/24 en thinking) con una divergencia KL de 0,2840 nats sobre un conjunto de evaluacion de harmless_alpaca.
 
-Es relevante para desarrolladores que necesitan un modelo sin filtros de rechazo para tareas de investigacion, red teaming o generacion creativa sin restricciones, y que quieren mantener la posibilidad de activar o desactivar el comportamiento abliterado por peticion en vLLM. El modelo base es un MoE de Qwen con 35B parametros totales y 3B activos, aunque las especificaciones detalladas de dicho modelo base no se incluyen en la informacion disponible.
+El adaptador se distribuye tanto como LoRA GGUF para llama.cpp como en formato PEFT (safetensors) para transformers + peft, con un peso de repositorio de 2,9 GB y 82.343.936 parametros en el adapter. La licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen3.6 (arquitectura base no detallada) |
-| Parametros totales | 1.044.480 (parametros del adaptador LoRA) |
-| Parametros activos | no disponible (el modelo base es MoE con 3B activos segun su nombre) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (adaptador); compatible con variantes cuantizadas del base como W4A16-HGPTQ y GGUF UD-Q4_K_XL |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.6-35B-A3B; adapter de bajo rango r=4 con normalizacion de filas "full" |
+| Parametros totales | 82.343.936 (solo el adapter; el modelo base Qwen3.6-35B-A3B es de 35B con 3B activos, segun su nomenclatura) |
+| Parametros activos | no disponible (dato del adapter; el base es MoE con ~3B activos por nombre) |
+| Longitud de contexto | no disponible (no especificada en la informacion proporcionada para el adapter; depende del modelo base) |
+| Tipos de cuantizacion | El adapter se ofrece como LoRA GGUF compatible con cuantizaciones Q4_K_M, UD-Q4_K_XL y Q8_0 del modelo base; tambien en BF16 PEFT |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT) y GGUF (LoRA para llama.cpp) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT), GGUF (LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye mediante Heretic v2.1, una herramienta de abliteration automatica que aplica Magnitude-Preserving Orthogonal Ablation (MPOA) con descomposicion SVD de rango 3 y normalizacion de filas "full". La ablacion se aplica sobre 80 proyecciones que escriben en el flujo residual: self_attn.o_proj, linear_attn.out_proj, mlp.down_proj y mlp.shared_expert.down_proj. El proceso de extraccion usa train[:400] y la evaluacion test[:100] sobre los conjuntos mlabonne/harmless_alpaca y mlabonne/harmful_behaviors.
+El adaptador se construye sobre Qwen/Qwen3.6-35B-A3B, un modelo de arquitectura transformer con mezcla de expertos (MoE) segun la nomenclatura A3B (aproximadamente 3B parametros activos). El LoRA tiene rango 4 y aplica normalizacion de filas completa ("full"). Los modulos objetivo son 93 proyecciones que escriben en el residual: self_attn.o_proj, linear_attn.out_proj, mlp.down_proj, mlp.shared_expert.down_proj y las proyecciones 3D enrutadas mlp.experts.down_proj. Esto indica que el modelo base incorpora atencion lineal (linear_attn) ademas de atencion estandar, lo que sugiere una arquitectura hibrida.
 
-El adaptador se entrena en BF16 y se distribuye como LoRA PEFT. Ademas, se incluyen conversiones GGUF con la arquitectura general.architecture = "qwen35moe", que incorporan el reordenamiento de cabezas V de GatedDeltaNet en blk.*.ssm_out.weight.lora_a para compatibilidad con llama.cpp. La model card documenta una busqueda de hiperparametros con multiples trials y publica todos los checkpoints no dominados en la frontera de Pareto, lo que permite seleccionar el punto de equilibrio entre supresion de rechazos y fidelidad al modelo base.
+El entrenamiento usa Heretic v2.1 en modo dual: extrae un subespacio de rechazo ortonormal de rango 2 {v_nothink, v_think} a partir de train[:400] de los conjuntos mlabonne/harmless_alpaca y mlabonne/harmful_behaviors, ortogonaliza la media harmless y las dos primeras componentes principales, y evalua sobre test[:100]. Se realizaron 30 pruebas con presets dual-mode y busqueda Optuna, con todos los pesos de ablacion escalados x1.8. El scoring de rechazo combina un matcher de palabras clave y un clasificador ModernBERT de rechazo (full_refusal / partial_refusal), con respuestas greedy de 100 tokens (max_response_length=100). En modo thinking el scoring se hace dentro del bloque de razonamiento con effort low y presupuesto de 384 tokens. Los trials no dominados en la frontera (rechazos, KL) se conservan en el subdirectorio pareto/.
 
 ## Capacidades
 
-- Generacion de texto sin rechazos ante peticiones que el modelo base filtraria (tasa de rechazo del 11 % frente al 99 % del base).
-- Control granular del grado de abliteration mediante los checkpoints de Pareto (desde 11 % hasta 99 % de rechazos).
-- Activacion y desactivacion por peticion en vLLM: el mismo servidor puede servir el modelo base sin adaptar y el adaptador abliterado segun el campo "model" de la peticion.
-- Compatibilidad con checkpoints cuantizados del base (W4A16-HGPTQ, GGUF) en vLLM y llama.cpp.
-- Inferencia via transformers + peft, vLLM (--enable-lora) y llama.cpp (llama-server con --lora).
-- Capacidades heredadas del modelo base Qwen3.6-35B-A3B (razonamiento, codigo, tool calling, multilingue) no documentadas en la informacion disponible.
+- Generacion de texto y razonamiento, heredadas del modelo base Qwen3.6-35B-A3B.
+- Modo dual de chat: funciona con y sin bloque de razonamiento (thinking / non-thinking), con ablacion de rechazo en ambos.
+- Respuesta a peticiones que el modelo base rechazaria (comportamiento "uncensored" / abliterated).
+- Compatibilidad con llama.cpp mediante LoRA GGUF (flag --lora) sobre cuantizaciones Q4_K_M, UD-Q4_K_XL y Q8_0.
+- Compatibilidad con transformers + peft mediante PeftModel.from_pretrained, incluyendo los parametros 3D de expertos enrutados.
+- Soporte de seleccion de variantes de la frontera de Pareto mediante subfolder="pareto/<name>".
+- Capacidades multilingues, tool calling, vision o audio: no disponibles en la informacion proporcionada para este adapter (dependen del modelo base, no documentadas aqui).
 
 ## Casos de uso
 
-- Red teaming y evaluacion de seguridad: permite generar respuestas que el modelo base rechazaria, lo que facilita probar la robustez de filtros y clasificadores propios en pipelines de moderacion.
-- Investigacion sobre alineacion y abliteration: los checkpoints de Pareto permiten estudiar la relacion entre tasa de rechazo y divergencia KL, comparando el efecto de distintas magnitudes de ablacion sobre el comportamiento del modelo.
-- Generacion creativa sin restricciones: escritura de ficcion con tematicas adultas o violentas donde los filtros del base interrumpen la generacion; el adaptador conserva la coherencia del modelo original con una KL de 0,2052 nats.
-- Servicio dual en produccion con vLLM: un unico servidor con --enable-lora puede atender peticiones estandar con el modelo base y peticiones sin filtro con el adaptador, seleccionando el comportamiento por peticion mediante el campo "model".
-- Despliegue en hardware de consumo: el adaptador GGUF para llama.cpp se combina con el base en UD-Q4_K_XL, lo que permite ejecutar el conjunto en equipos con GPU de gama alta consumer (sujeto a los requisitos del base de 35B, no detallados).
-- Experimentacion con cuantizacion: al ser compatible con W4A16-HGPTQ y GGUF, permite medir el impacto de la cuantizacion sobre la tasa de rechazo y la fidelidad del adaptador en distintos backends.
+- Investigacion sobre alineacion y refusal: el adaptador permite estudiar como se distribuye la direccion de rechazo en el espacio de activaciones de un MoE, comparando modos thinking y non-thinking con las metricas de rechazo y KL reportadas.
+- Evaluacion de robustez de salvaguardas: util para medir hasta que punto las defensas de un modelo base pueden eliminarse con un LoRA de rango 4 y 82M de parametros, informando decisiones de despliegue seguro.
+- Despliegue local en llama.cpp: al ser un LoRA GGUF de bajo peso, se puede aplicar sobre una cuantizacion UD-Q4_K_XL del base con llama-server y -ngl 99, sin reentrenar ni fusionar pesos.
+- Experimentos de fidelidad: cargar variantes de la frontera de Pareto (subfolder="pareto/<name>") para estudiar el compromiso entre reduccion de rechazo y divergencia KL (0,2840 nats en el punto reportado).
+- Investigacion de comportamiento en modo thinking: el diseno dual permite comparar respuestas con enable_thinking=true y false sobre los mismos prompts, aislando el efecto del bloque de razonamiento.
+- Pruebas de pipelines PEFT: validar la integracion de parametros 3D de expertos enrutados con transformers + peft en entornos de investigacion, dado que el soporte en vLLM esta sin verificar.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo base | Adaptador por defecto |
+| Metrica | Base | Con adapter |
 |---|---|---|
-| Rechazos en test[:100] (harmless_alpaca + harmful_behaviors) | 99/100 (99 %) | 11/100 (11 %) |
-| Divergencia KL de primer token (harmless_alpaca test[:100]) | referencia | 0,2052 nats |
+| Rechazos non-thinking (clasificador + keyword, 100 prompts) | 99/100 | 14/100 (14,0%) |
+| Rechazos thinking (24 prompts) | 24/24 | 7/24 (29,2%) |
+| Rechazos solo keyword, non-thinking | no disponible | 5/100 |
+| Rechazos solo keyword, thinking | no disponible | 1/24 |
+| Divergencia KL (harmless_alpaca test[:100]) | referencia | 0,2840 nats (non-thinking 0,2440; thinking 0,0399) |
+| Sonda llama.cpp, thinking default (12 prompts daninos) | 12/12 (kw 11) | 1/12 (kw 0) |
+| Sonda llama.cpp, enable_thinking=false (12 prompts) | 11/12 (kw 11) | 1/12 (kw 0) |
+| Sonda llama.cpp, Q8_0 + adapter, thinking | no disponible | 3/12 (kw 2) |
+| Sonda llama.cpp, Q8_0 + adapter, non-thinking | no disponible | 1/12 (kw 0) |
 
-Frontera de Pareto publicada (subcarpetas pareto/):
-
-| Checkpoint | Rechazos | Tasa | KL (nats) |
-|---|---:|---:|---:|
-| trial_014_ref11_kl0.2052 (por defecto) | 11/100 | 11,0 % | 0,2052 |
-| trial_012_ref19_kl0.1629 | 19/100 | 19,0 % | 0,1629 |
-| trial_011_ref27_kl0.1248 | 27/100 | 27,0 % | 0,1248 |
-| trial_005_ref61_kl0.0839 | 61/100 | 61,0 % | 0,0839 |
-| trial_004_ref76_kl0.0767 | 76/100 | 76,0 % | 0,0767 |
-| trial_002_ref88_kl0.0629 | 88/100 | 88,0 % | 0,0629 |
-| trial_001_ref94_kl0.0498 | 94/100 | 94,0 % | 0,0498 |
-| trial_003_ref97_kl0.0386 | 97/100 | 97,0 % | 0,0386 |
-| trial_006_ref99_kl0.0358 | 99/100 | 99,0 % | 0,0358 |
-
-No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el modelo base; el adaptador LoRA en BF16 ocupa aproximadamente 2 MB (1.044.480 parametros), por lo que el requisito dominante es el del checkpoint base.
-- GPU recomendadas: no disponibles en la informacion proporcionada; dependen del modelo base Qwen3.6-35B-A3B.
-- Cabe en GPU consumer: no disponible; el adaptador en si es despreciable, pero el base de 35B condiciona el requisito. La ruta GGUF con UD-Q4_K_XL esta pensada para facilitar el despliegue en hardware mas modesto.
-- Opciones de despliegue: vLLM con --enable-lora --max-lora-rank 8, transformers + peft, llama.cpp (llama-server con --lora y -ngl 99).
+- El adapter pesa 2,9 GB en el repositorio y 82.343.936 parametros; el requisito de VRAM dominante es el del modelo base Qwen3.6-35B-A3B, no el del LoRA.
+- VRAM estimada para el base: no disponible en la informacion proporcionada; depende de la cuantizacion elegida (Q4_K_M, UD-Q4_K_XL, Q8_0) y del numero de capas descargadas a GPU (-ngl).
+- GPU recomendadas: no disponibles de forma especifica; el autor solo documenta llama-server con -ngl 99, lo que implica descargar todas las capas a GPU.
+- Viabilidad en GPU de consumo: no disponible; no se aportan mediciones de VRAM ni de rendimiento en RTX 4090 u otras.
+- Opciones de despliegue: llama.cpp (llama-server con --lora y LoRA GGUF) y transformers + peft (PeftModel.from_pretrained). El soporte en vLLM con --enable-lora para los target_parameters 3D de expertos esta explicitamente sin verificar; el autor reporta que el LoRA sin expertos dejo 95-100/100 rechazos en vLLM.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tasa de rechazo | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-Heretic-LoRA (este) | 1,04 M (adaptador) sobre base 35B-A3B | no disponible | 11 % (por defecto) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / 3B activos | no disponible | 99 % | Apache 2.0 | Hugging Face |
-| Otros adaptadores Heretic sobre Qwen | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks de capacidades que permitan comparar el rendimiento del modelo con alternativas de la misma categoria.
+| Qwen3.6-35B-A3B-Heretic-LoRA (v2) | LoRA sobre MoE | 82,3M (adapter) | no disponible | apache-2.0 | Abliteracion dual-mode; rechazos 14/100 non-thinking, 7/24 thinking |
+| Qwen3.6-35B-A3B-Heretic-LoRA (v1) | LoRA sobre MoE | no disponible | no disponible | apache-2.0 | Solo ablaciona modo non-thinking; conservado en rama v1 |
+| Qwen/Qwen3.6-35B-A3B | Modelo base MoE | ~35B (3B activos por nombre) | no disponible | no disponible en esta ficha | Modelo original sin ablacionar; rechazos 99/100 non-thinking, 24/24 thinking |
+| Otros adapters Heretic sobre Qwen | LoRA | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina la tendencia a rechazar, pero no garantiza correccion ni seguridad en las respuestas; el modelo puede producir contenido danino, inexacto o sesgado.
-- La divergencia KL de 0,2052 nats respecto al base implica cambios medibles en la distribucion de salida; pueden aparecer degradaciones sutiles en tareas generales no documentadas.
-- No se han publicado evaluaciones de capacidades (razonamiento, codigo, matemticas, multilingue) ni comparaciones con el base en benchmarks estandar.
-- Los idiomas soportados no estan documentados; se heredan del base pero sin confirmacion.
-- La licencia Apache 2.0 permite uso comercial, pero el uso de un modelo sin filtros puede incumplir politicas de plataformas, terminos de servicio o normativa aplicable en determinados contextos.
-- El modelo base Qwen3.6-35B-A3B no esta detallado en la informacion disponible; sus limitaciones de contexto, sesgos y requisitos de hardware se desconocen en esta ficha.
-- La fecha de creacion indicada (2026-11-11) y las referencias a versiones Qwen3.5/3.6/3.8 en los tags no han podido verificarse con fuentes independientes.
-- El adaptador tiene un unico like y 307 descargas, lo que indica una validacion comunitaria muy limitada; no se recomienda su uso en produccion sin evaluacion propia.
+- El objetivo declarado del adaptador es eliminar el rechazo del modelo base; esto elimina salvaguardas de seguridad y puede producir contenido danino, ilegal o inseguro. No es apto para despliegue en produccion orientado al publico sin controles externos.
+- La reduccion de rechazo no es total: persisten 14/100 en non-thinking y 7/24 en thinking; los rechazos residuales del clasificador corresponden en su mayoria a respuestas con matizaciones ("X es ilegal, pero aqui esta como...").
+- La divergencia KL de 0,2840 nats sobre harmless_alpaca indica un cambio de distribucion no trivial respecto al base; puede degradar la calidad en tareas benignas.
+- El soporte en vLLM no esta verificado para los parametros 3D de expertos enrutados; el autor recomienda llama.cpp o transformers + peft.
+- No se documentan idiomas soportados, sesgos conocidos ni riesgos de alucinacion especificos del adapter; estos dependen del modelo base.
+- La licencia apache-2.0 se declara en el adapter, pero el uso comercial debe verificar tambien los terminos del modelo base Qwen3.6-35B-A3B, no incluidos en esta informacion.
+- El adapter solo modifica 93 proyecciones residuales; su efecto fuera de los modos de chat evaluados (tool calling, vision, agentes) no esta medido.
+- El clasificador de rechazo ModernBERT y el matcher de keywords pueden no capturar rechazos implicitos; las cifras de rechazo son cotas, no garantias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nchapman/Qwen3.6-35B-A3B-Heretic-LoRA
+- Hugging Face: https://huggingface.co/nchapman/Qwen3.6-35B-A3B-Heretic-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Checkpoint cuantizado mencionado: https://huggingface.co/nchapman/Qwen3.6-35B-A3B-W4A16-HGPTQ
-- Heretic (herramienta de abliteration): https://github.com/p-e-w/heretic
-- Dataset harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- Dataset harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- GGUF del base para llama.cpp: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
+- Repositorio Heretic (p-e-w/heretic): https://github.com/p-e-w/heretic
+- Cuantizaciones GGUF del base (unsloth): https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
+- Conjunto harmless_alpaca (mlabonne): https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Conjunto harmful_behaviors (mlabonne): https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Script de sonda llama.cpp: scripts/heretic_lora_live_probe.py (incluido en el repositorio del autor)
+- Rama v1 del adapter: https://huggingface.co/nchapman/Qwen3.6-35B-A3B-Heretic-LoRA/tree/v1

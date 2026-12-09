@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ELRazz/whyspersync-cleanup-GGUF",
+  "slug": "elrazz-whyspersync-cleanup-gguf",
+  "author": "ELRazz",
+  "url": "https://huggingface.co/ELRazz/whyspersync-cleanup-GGUF",
+  "created_at": "2026-12-09T11:05:45.000Z",
+  "updated_at": "2026-12-09T11:06:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "dictation",
+    "self-correction",
+    "text-cleanup",
+    "text-generation",
+    "en",
+    "base_model:spokenly/cleanup-1",
+    "base_model:finetune:spokenly/cleanup-1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 639442880,
+  "storage_human": "639 MB",
+  "context_length": 32768,
+  "base_model": "spokenly/cleanup-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

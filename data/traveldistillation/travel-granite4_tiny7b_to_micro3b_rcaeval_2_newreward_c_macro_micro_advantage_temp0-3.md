@@ -2,86 +2,86 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA entrenado mediante DPO (Direct Preference Optimization) sobre el modelo base `granite-4.0-h-micro` de IBM. El autor, identificado como TravelDistillation, lo ha generado en el contexto de un experimento de destilación de preferencias desde un modelo mayor (`granite-4.0-h-tiny`) hacia uno más pequeño, utilizando un conjunto de pares de preferencia denominado `preference_pairs_RCAEval_2_granite-4.0-h-micro_to_granite-4.0-h-tiny`. El identificador del modelo sugiere además el uso de una función de recompensa con componentes macro y micro, y una temperatura de muestreo de 0.3 durante la generación de pares.
+Travel-granite4_tiny7b_to_micro3b_RCAEval_2_newReward_C_Macro_Micro_advantage_temp0.3 es un adaptador LoRA entrenado mediante DPO (Direct Preference Optimization) sobre el modelo base granite-4.0-h-micro de IBM. Lo publica el usuario TravelDistillation como parte de un conjunto de experimentos denominado TRaVel, orientado a la destilacion de preferencias entre un modelo mayor (granite-4.0-h-tiny, 7B) y uno menor (granite-4.0-h-micro, 3B) sobre el conjunto de datos RCAEval.
 
-El interés de esta ficha es limitado pero relevante para quien investigue técnicas de alineamiento y destilación de preferencias sobre la familia Granite 4.0. El adaptador no es un modelo autónomo: requiere cargar el modelo base `granite-4.0-h-micro` y aplicar los pesos LoRA. La información pública es muy escasa: la model card está generada automáticamente por el Trainer de TRL, no declara licencia ni idiomas, y no incluye resultados de evaluación.
+El artefacto no es un modelo completo, sino un adaptador PEFT de aproximadamente 6,4 GB en formato safetensors que debe combinarse con el modelo base para su uso. Su relevancia es acotada: se trata de un experimento de investigacion sobre destilacion de preferencias y evaluacion de fallos en sistemas (RCAEval, root cause analysis), no de un modelo listo para produccion. La model card es practicamente vacia y no declara licencia, idiomas ni resultados de evaluacion.
 
-No se dispone de datos sobre arquitectura interna más allá de lo que implica el modelo base (etiqueta `granitemoehybrid`), ni de parámetros totales, contexto o composición del dataset de preferencias. El repositorio ocupa 6,4 GB, coherente con un adaptador LoRA sobre un modelo de varios miles de millones de parámetros en precisión alta, aunque el tamaño exacto de los pesos del adaptador no se detalla.
+La nomenclatura del identificador revela la configuracion experimental: recompensa basada en metricas macro y micro, ventaja calculada sobre esas metricas y temperatura de muestreo 0,3 durante la generacion de pares de preferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre modelo base `granite-4.0-h-micro` (etiqueta `granitemoehybrid`) |
-| Parametros totales | no disponible (depende del modelo base `granite-4.0-h-micro`) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Adaptador LoRA sobre granite-4.0-h-micro (arquitectura granitemoehybrid del modelo base) |
+| Parametros totales | No disponible (el adaptador LoRA no declara su numero de parametros; el modelo base es granite-4.0-h-micro) |
+| Parametros activos | No disponible (depende del modelo base, no declarado en la informacion) |
+| Longitud de contexto | No disponible (heredada del modelo base, no declarada) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion aplicaria al modelo base tras la fusion) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con DPO (Direct Preference Optimization) usando la librería TRL, sobre el modelo base `granite-4.0-h-micro`. La etiqueta `granitemoehybrid` del repositorio sugiere que el modelo base pertenece a la familia Granite 4.0 de IBM, que combina componentes MoE con arquitectura híbrida, aunque no se detalla la configuración concreta. El adaptador es de tipo LoRA y se carga mediante PEFT.
+El adaptador se entrena sobre granite-4.0-h-micro, un modelo de la familia Granite 4 de IBM con arquitectura hibrida MoE (etiqueta granitemoehybrid en Hugging Face). El adaptador en si es un LoRA de rango no declarado, entrenado con DPO mediante la libreria TRL. El dataset de preferencias es data/preference_pairs_RCAEval_2_granite-4.0-h-micro_to_granite-4.0-h-tiny, generado presumiblemente comparando respuestas del modelo micro con las del modelo tiny sobre tareas de RCAEval (analisis de causa raiz en sistemas).
 
-Los hiperparámetros declarados en la model card son: learning rate 5e-05, batch size de entrenamiento 1 con acumulación de gradientes de 8 (batch efectivo 8), una única época, scheduler coseno con warmup del 10 %, semilla 42 y optimizador AdamW (betas 0.9/0.999, epsilon 1e-08). El dataset de entrenamiento es `data/preference_pairs_RCAEval_2_granite-4.0-h-micro_to_granite-4.0-h-tiny`, presumiblemente pares de preferencia generados comparando respuestas del modelo micro frente al tiny. No se documenta el número de tokens, la composición del dataset ni si hubo etapas previas de SFT.
+Los hiperparametros declarados son: learning rate 5e-05, batch de entrenamiento 1 con acumulacion de gradientes de 8 (batch efectivo 8), optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler coseno con 10 por ciento de warmup, una sola epoca y semilla 42. El entrenamiento se realizo con PEFT 0.21.2, Transformers 5.19.0, PyTorch 2.13.0+cu132, Datasets 5.1.0 y Tokenizers 0.23.3. No se documentan innovaciones tecnicas adicionales ni detalles sobre el volumen de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Granite 4.0.
-- Alineamiento por preferencias mediante DPO, orientado a mejorar la calidad de respuesta según la función de recompensa definida por el autor (componentes macro y micro).
-- Capacidad potencial de tool calling y razonamiento multi-paso, si el modelo base las soporta (no confirmado en la información disponible).
-- Capacidades multilingües: no disponibles en la información del repositorio.
-- No se documentan modos especiales (thinking, visión, audio) en este adaptador.
+- Generacion de texto conversacional, heredada del modelo base granite-4.0-h-micro.
+- Ajuste especifico hacia preferencias en tareas de analisis de causa raiz (RCAEval), segun el dataset de entrenamiento.
+- Soporte de tool calling y function calling: no disponible en la informacion (depende del modelo base, no verificado para este adaptador).
+- Razonamiento multi-paso y agentes: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Modo thinking, vision o audio: no disponible en la informacion.
 
 ## Casos de uso
 
-- Investigación en destilación de preferencias: el adaptador sirve como artefacto reproducible para estudiar cómo se transfieren preferencias desde un modelo mayor (tiny) a uno menor (micro) mediante DPO, con hiperparámetros y dataset documentados.
-- Experimentos de alineamiento con DPO sobre la familia Granite: útil para comparar curvas de recompensa y estabilidad de entrenamiento frente a otras configuraciones (temperatura, función de recompensa, tamaño de batch).
-- Evaluación de adaptadores LoRA de bajo rango: al ser un adaptador PEFT, permite probar técnicas de merge, cuantización y despliegue sin reentrenar el modelo base.
-- Reproducción de pipelines TRL: la configuración de hiperparámetros permite replicar el entrenamiento en entornos con GPUs modestas (batch efectivo 8, una época).
-- Base para fine-tuning posterior: puede servir como punto de partida para adaptaciones específicas de dominio sobre `granite-4.0-h-micro`.
-- Análisis de robustez de DPO con temperatura baja (0.3): útil para estudiar cómo afecta la temperatura de muestreo en la generación de pares de preferencia a la calidad final del adaptador.
+- Investigacion en destilacion de preferencias: el adaptador sirve como artefacto reproducible para estudiar como un modelo de 3B puede aproximarse a las preferencias de uno de 7B mediante DPO, usando el dataset de pares publicado.
+- Experimentos de analisis de causa raiz: puede evaluarse sobre tareas de diagnostico de fallos en sistemas, que es el dominio de RCAEval, comparando su salida con la del modelo tiny que genero las preferencias.
+- Baseline en estudios de alineacion: util como punto de comparacion frente a otros adaptadores de la coleccion TRaVel que varian recompensa, temperatura o metrica de ventaja.
+- Reproduccion de pipelines DPO: los hiperparametros completos permiten replicar el entrenamiento con TRL y PEFT en entornos de investigacion.
+- Evaluacion de recompensas macro y micro: el identificador sugiere el uso de metricas agregadas; puede emplearse para validar si una recompensa basada en macro/micro mejora la calidad de las respuestas en tareas estructuradas.
+- Prototipado interno de asistentes de diagnostico: con las cautelas oportunas, puede probarse en entornos controlados para generar hipotesis de causa raiz a partir de trazas y logs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` del repositorio declara una entrada sin resultados (`results: []`), y la model card no incluye métricas de evaluación.
+No se han publicado resultados de benchmarks en la informacion disponible. El model-index del autor contiene una entrada sin resultados (results vacio).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base `granite-4.0-h-micro`; no disponible en la información del repositorio.
-- GPU recomendadas: no disponible; dependerá del tamaño del modelo base y de la cuantización elegida.
-- Compatibilidad con GPU de consumo: no confirmada; requiere evaluar el modelo base (la etiqueta `micro` sugiere un tamaño contenido, pero no se especifica).
-- Opciones de despliegue: PEFT + Transformers (carga del adaptador sobre el modelo base); compatible potencialmente con vLLM, TGI y llama.cpp si el modelo base lo está, aunque no se documenta.
+- VRAM estimada para inferencia: no disponible de forma directa; depende del modelo base granite-4.0-h-micro tras fusionar el adaptador. El repositorio del adaptador ocupa 6,4 GB en disco.
+- GPU recomendadas: no disponibles en la informacion. Para el modelo base de 3B se requeriria una GPU con suficiente VRAM para el peso completo o cuantizado; no se documenta.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion.
+- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT/Transformers; para servirlo es necesario cargar el modelo base y aplicar el adaptador. No se documenta soporte verificado en vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Travel-granite4_tiny7b_to_micro3b_RCAEval_2 (este) | no disponible (adaptador LoRA) | no disponible | no disponible | Hugging Face (0 descargas) |
-| granite-4.0-h-micro (base) | no disponible | no disponible | no disponible | Hugging Face |
-| granite-4.0-h-tiny (origen de preferencias) | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Este adaptador (Travel-granite4_tiny7b_to_micro3b_RCAEval_2...) | No disponible (LoRA sobre granite-4.0-h-micro) | No disponible | No disponible | Hugging Face, 29 descargas | Adaptador DPO experimental, model card vacia |
+| granite-4.0-h-micro (modelo base) | No disponible en la informacion | No disponible | No disponible | Hugging Face | Modelo completo de IBM; arquitectura granitemoehybrid |
+| granite-4.0-h-tiny (modelo profesor) | No disponible en la informacion | No disponible | No disponible | Hugging Face | Modelo de 7B segun el identificador del experimento |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría (adaptadores DPO sobre Granite u otros modelos pequeños alineados).
+No se dispone de datos suficientes para comparar rendimiento numerico con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y contiene secciones vacías ("More information needed"): no hay descripción de usos previstos ni limitaciones declaradas por el autor.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; hay que remitirse a la licencia del modelo base `granite-4.0-h-micro`.
-- No se documentan idiomas soportados; el comportamiento multilingüe es incierto.
-- No hay resultados de evaluación: no se puede verificar que el DPO haya mejorado la calidad respecto al modelo base.
-- Riesgo de alucinación y sesgos: no evaluado en este adaptador; hereda los del modelo base, que no están documentados aquí.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día: no hay evidencia de uso comunitario ni validación externa.
-- El adaptador no es un modelo autónomo: requiere el modelo base y la librería PEFT para funcionar; un despliegue sin el base fallará.
-- La temperatura de 0.3 en la generación de pares de preferencia puede sesgar la distribución de respuestas hacia lo más probable, limitando la diversidad del alineamiento.
+- La model card esta generada automaticamente y no documenta usos previstos, limitaciones ni datos de evaluacion.
+- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse la licencia del modelo base granite-4.0-h-micro de IBM.
+- No se declaran idiomas soportados; el comportamiento multilingue no esta verificado.
+- Riesgo de alucinacion inherente al modelo base y no cuantificado para este adaptador.
+- El adaptador se entrena sobre un dataset especifico de RCAEval; puede sobreajustarse a ese dominio y degradar el rendimiento general del modelo base.
+- El identificador sugiere un experimento concreto (temperatura 0,3, recompensa macro/micro); los resultados no son extrapolables a otras configuraciones.
+- No hay benchmarks publicados que respalden mejoras frente al modelo base o al profesor.
+- El repositorio incluye solo el adaptador; es imprescindible disponer del modelo base para su uso, y la compatibilidad exacta con la version del modelo base no esta verificada.
+- El nombre del modelo base en la model card es "models/granite-4.0-h-micro", una ruta local, lo que sugiere que el autor no enlaza al repositorio oficial de Hugging Face.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TravelDistillation/Travel-granite4_tiny7b_to_micro3b_RCAEval_2_newReward_C_Macro_Micro_advantage_temp0.3
-- Modelo base: https://huggingface.co/models/granite-4.0-h-micro
-- Dataset de preferencias: https://huggingface.co/datasets/data/preference_pairs_RCAEval_2_granite-4.0-h-micro_to_granite-4.0-h-tiny
-- PEFT: https://github.com/huggingface/peft
-- TRL: https://github.com/huggingface/trl
-- Transformers: https://github.com/huggingface/transformers
+- Adaptador en Hugging Face: https://huggingface.co/TravelDistillation/Travel-granite4_tiny7b_to_micro3b_RCAEval_2_newReward_C_Macro_Micro_advantage_temp0.3
+- Modelo base referenciado: https://huggingface.co/models/granite-4.0-h-micro
+- Dataset de preferencias: data/preference_pairs_RCAEval_2_granite-4.0-h-micro_to_granite-4.0-h-tiny (referenciado en la model card, sin URL publica verificada)
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.

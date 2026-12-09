@@ -2,109 +2,104 @@
 
 ## Resumen
 
-ABook music student es un analizador musical de audio desarrollado por el proyecto ABook (autor NGDtuanh) para estimar el estado emocional de pistas de musica de fondo. No es un modelo generativo: es un cabezal de regresion lineal que se apoya en la torre de audio del modelo CLAP de LAION (`laion/clap-htsat-unfused`) para producir, por pista, tres ejes afectivos (valence, energy/arousal y tension, en rango −1..1), trece intensidades emocionales independientes (peacefulness, tenderness, nostalgia, sadness, joy, playful, power, wonder, tension, fear, anger, mystery, moved, en rango 0..1), una medida de lo poco intrusiva que resulta la musica bajo una narracion y una familia de estilo.
+ABook music student es un analizador musical de audio puro desarrollado por el usuario NGDtuanh para el proyecto ABook, una aplicacion de audiolibros. Cuando un oyente importa su propia musica de fondo, el modelo estima el estado de animo de cada pista para emparejarla automaticamente con las escenas del audiolibro. El modelo no es un transformer generativo, sino un pipeline de extraccion de caracteristicas acusticas y cabezas lineales de regresion construido sobre el codificador de audio de CLAP.
 
-El modelo resuelve un problema concreto de ABook: cuando un oyente importa su propia musica de fondo, el sistema necesita emparejar cada pista con las escenas de un audiolibro. En lugar de entrenar un modelo grande de reconocimiento de emociones musicales, el proyecto adopta una estrategia de destilacion: un "teacher" (que fusiona embeddings de audio, caracteristicas acusticas y texto de la ficha de la pista leido por un LLM) genera etiquetas, y el "student" aprende a imitarlo usando solo audio.
+Tecnicamente, el repositorio empaqueta la torre de audio de laion/clap-htsat-unfused (28,2 millones de parametros, almacenada en fp16) junto con una cabeza lineal entrenada por el proyecto que combina el embedding CLAP con 42 caracteristicas acusticas clasicas (tempo, modo, roughness, loudness, MFCC). El resultado por pista incluye valencia, energia (arousal) y tension en el rango -1 a 1, trece intensidades emocionales independientes en 0 a 1, una medida de lo discreta que resulta la musica bajo un narrador y una familia de estilo.
 
-El resultado ocupa 28.240.152 parametros (unos 56 MB en fp16, repo de 0,1 GB) y se distribuye bajo licencia Apache-2.0, con pesos en safetensors y una variante ONNX fp16 pensada para dispositivos sin PyTorch (escritorio solo-reproductor, Android). Es relevante ahora porque demuestra que un cabezal pequeno sobre un encoder de audio congelado puede aproximarse a un sistema multimodal mucho mas complejo a una fraccion del coste de inferencia.
+El repositorio incluye ademas variantes ONNX para dispositivos sin PyTorch, una ruta de valencia de mayor calidad basada en MuQ-MuLan-large para equipos con memoria suficiente y un componente de texto (Qwen3-0.6B truncado a 14 capas) que estima el estado de animo de las escenas del libro. Es relevante por su enfoque practico de "estudiante destilado de profesor" para un caso de uso muy concreto: alineacion automatica de banda sonora con narrativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Torre de audio CLAP HTSAT (Hierarchical Token-Semantic Audio Transformer) congelada mas cabezal lineal "student" |
-| Parametros totales | 28.240.152 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible como contexto textual; procesa ventanas de audio de 10 s (la embedding final es la media de tres ventanas de 10 s) |
-| Tipos de cuantizacion | fp16 (safetensors en fp16, ONNX con pesos fp16) |
-| Idiomas soportados | no disponible (modelo de audio, sin entrada de texto para inferencia) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, ONNX (opset 17), NPZ (cabezal) |
+| Arquitectura | Torre de audio HTSAT de CLAP (laion/clap-htsat-unfused) + cabeza lineal sobre embedding CLAP y 42 caracteristicas acusticas |
+| Parametros totales | 28.240.152 (torre de audio CLAP); la cabeza lineal se almacena aparte en NPZ |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 3 ventanas de 10 s por pista (20 %, 50 % y 80 % de la duracion); entrada mel [batch, 1, 1001, 64] |
+| Tipos de cuantizacion | fp16 (safetensors y ONNX); fp32 en la ruta MuQ (ONNX) |
+| Idiomas soportados | no disponibles (modelo de audio; el componente de texto se entrena con novelas web traducidas al vietnamita) |
+| Licencia | mixta: Apache-2.0 y CC BY-NC 4.0 (mixed-apache-2.0-and-cc-by-nc-4.0) |
+| Formato de pesos | safetensors, ONNX (opset 17 y 18), NPZ |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura reutiliza tal cual la torre de audio (con su proyeccion) de `laion/clap-htsat-unfused`, almacenada en fp16 y sin modificaciones, con la licencia Apache-2.0 original de LAION. Sobre esa embedding de audio (dimension 512, media de tres ventanas de 10 s) se anade un cabezal lineal entrenado por el proyecto ABook que concatena 42 caracteristicas acusticas clasicas (tempo, modo, roughness, loudness, MFCC, entre otras). El fichero `student_head.npz` tambien guarda dos vectores de texto CLAP precalculados: uno para distinguir fondo frente a primer plano y otro para las familias de estilo.
+El nucleo es el codificador de audio HTSAT de CLAP, que produce un embedding de 512 dimensiones a partir de espectrogramas mel. El proyecto no reentrena esta torre: la reutiliza tal cual en fp16 y entrena encima una cabeza lineal que recibe la media de los embeddings de tres ventanas de 10 segundos mas 42 caracteristicas acusticas clasicas. La cabeza se entrena como "estudiante" de un "profesor" que fusiona el embedding CLAP, las caracteristicas acusticas y una lectura por LLM del texto de la pagina de cada pista (titulo, descripcion, etiquetas, comentarios). El profesor se calibro con las etiquetas humanas de "sensacion" de la biblioteca Incompetech de Kevin MacLeod.
 
-El entrenamiento es una destilacion de un "teacher" a un "student". El teacher opera sobre el catalogo de pistas y fusiona tres senales: la embedding de audio CLAP, las caracteristicas acusticas y una lectura mediante LLM del texto de la propia pagina de la pista (titulo, descripcion, etiquetas, comentarios). Ese teacher se calibro con las etiquetas humanas de "sensacion" de la libreria Incompetech de Kevin MacLeod (CC BY 4.0). El student aprende despues a reproducir esas salidas usando solo audio.
-
-No se documentan en la informacion disponible ni el numero de tokens de entrenamiento ni tecnicas de RLHF o DPO, que no aplican a este tipo de modelo de regresion sobre audio. La innovacion principal es la destilacion multimodal-a-audio y una variante "student-A" totalmente desacoplada de PyTorch: la misma torre de audio exportada a ONNX (opset 17, fp16, entrada `input_features` [batch,1,1001,64], salida `audio_embeds` [batch,512]) junto con un cabezal solo-CLAP. El front-end mel (configuracion de `ClapFeatureExtractor` en `preprocessor_config.json`) es reimplementable en numpy o Kotlin, y el autor afirma que coincide con transformers dentro de 1e-5 dB.
+El repositorio incorpora ademas una ruta de valencia de mayor fidelidad basada en la torre de audio de MuQ-MuLan-large exportada a ONNX (fp32, 1,27 GB, entrada wav de 240.000 muestras a 24 kHz), que se combina con vectores de texto precalculados para cuatro prompts positivos y cuatro negativos mediante una transformacion calibrada sobre 4.763 candidatos del catalogo. Para el lado del texto, se usa Qwen3-0.6B truncado a sus primeras 14 de 28 capas, con pooling medio de la salida de la capa 14 en ventanas de 2.048 tokens, y dos cabezas ridge: una por escena (centrada por capitulo) y otra por capitulo. Las etiquetas de escena proceden de 12.426 pasajes etiquetados por un LLM mas 478 escenas verificadas por humanos, sobre traducciones al vietnamita de novelas web.
 
 ## Capacidades
 
-- Estimacion de afecto musical en tres ejes continuos: valence, energy (arousal) y tension, cada uno en rango −1..1.
-- Prediccion de trece intensidades emocionales independientes en rango 0..1: peacefulness, tenderness, nostalgia, sadness, joy, playful, power, wonder, tension, fear, anger, mystery y moved.
-- Puntuacion de "no intrusividad" de la musica bajo una narracion (clasificacion fondo frente a primer plano mediante un vector de texto CLAP precalculado).
-- Asignacion de una familia de estilo a cada pista.
-- Especificamente disenado para musica instrumental de fondo; no detecta voces ni esta pensado para ello.
-- Funciona solo con audio: no requiere texto de la ficha de la pista en tiempo de inferencia.
-- Capacidad de ejecucion sin PyTorch mediante la variante ONNX (student-A), orientada a escritorio y Android.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni capacidades de agente, al no ser un modelo de lenguaje.
+- Estimacion de valencia, energia (arousal) y tension por pista, cada una en el rango -1 a 1.
+- Prediccion de 13 intensidades emocionales independientes en 0 a 1: peacefulness, tenderness, nostalgia, sadness, joy, playful, power, wonder, tension, fear, anger, mystery y moved.
+- Medicion de lo discreta que resulta una pieza musical bajo una narracion (utilidad para musica de fondo).
+- Clasificacion en una familia de estilo musical.
+- Analisis de estado de animo de escenas de texto (valencia, energia, tension) mediante el componente Qwen3 truncado y cabezas ridge.
+- Inferencia sin PyTorch mediante la ruta ONNX (opset 17, fp16), con front end mel reimplementable en numpy o Kotlin con precision de 1e-5 dB respecto a transformers.
+- No soporta generacion de texto, codigo, vision, tool calling ni razonamiento multi-paso: es un modelo de analisis, no un LLM.
 
 ## Casos de uso
 
-- Emparejamiento musica-escena en audiolibros: ABook usa las puntuaciones de valence, energy y tension para seleccionar la pista de fondo que mejor encaja con el tono de cada escena narrada, ajustando la eleccion a lo largo del capitulo.
-- Seleccion automatica de musica de fondo para video: un editor puede ordenar y filtrar una biblioteca musical por intensidad emocional y por no intrusividad, evitando pistas que compitan con la locucion.
-- Curacion de bibliotecas musicales: etiquetado masivo de un catalogo con mood, estilo y ejes afectivos, lo que permite busquedas por sensacion en lugar de solo por genero o artista.
-- Generacion de listas de reproduccion por estado de animo: agrupar pistas por perfiles emocionales concretos (por ejemplo, alta nostalgia y baja tension) para contextos de concentracion, relax o ejercicio.
-- Publicidad y montaje audiovisual: puntuar candidatos musicales segun el arco emocional deseado del anuncio y descartar los que interfieran con la voz en off.
-- Integracion en aplicaciones moviles o de escritorio ligeras: gracias a la variante ONNX fp16 y a un cabezal entrenado, puede ejecutarse en dispositivos sin PyTorch y con un coste de memoria minimo.
-- Investigacion en reconocimiento de emociones musicales: el modelo sirve como referencia destilada para comparar tecnicas de prediccion de valence, energy y tension en conjuntos como DEAM o Eerola & Vuoskoski 2011.
-- Sistemas de recomendacion con conciencia emocional: incorporar los ejes continuos como caracteristicas de entrada en motores de recomendacion que ajusten la musica al estado de animo del usuario.
+- Sincronizacion automatica de banda sonora en audiolibros: el modelo analiza cada pista importada por el usuario y la empareja con escenas segun valencia y tension, gracias a la ventana de tres fragmentos de 10 s que cubre la pieza completa.
+- Seleccion de musica discreta para narracion: la salida de "unobtrusiveness" permite filtrar pistas que competirian con la voz del narrador en produccion de audiolibros.
+- Etiquetado emocional de catalogos musicales: procesamiento por lotes de bibliotecas completas para generar metadatos de estado de animo y estilo, con la cabeza lineal ligera como opcion de bajo coste.
+- Analisis de estado de animo de texto narrativo: el componente Qwen3 truncado estima la valencia y tension de cada escena de un capitulo, util para adaptar la musica al arco narrativo.
+- Despliegue en dispositivos moviles o escritorio sin PyTorch: la ruta ONNX fp16 y el front end mel en Kotlin permiten ejecutar el analisis en Android o en reproductores de escritorio ligeros.
+- Investigacion en recuperacion musical por emocion: la combinacion de CLAP y MuQ-MuLan con escala de valencia calibrada sirve como linea base reproducible para tareas de music emotion recognition.
+- Prototipado de sistemas de recomendacion musical: las 13 dimensiones emocionales y la familia de estilo permiten construir espacios de similitud afectiva entre pistas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card. El "teacher" es el sistema multimodal de referencia y el "student" es este modelo. Los valores de AUC corresponden a 10 clases emocionales.
-
-| Comparacion | AUC | Notas |
-|---|---|---|
-| Teacher | 0,904 | Sistema multimodal de referencia |
-| Student | 0,880 | 97 % del AUC del teacher sobre pistas Incompetech no vistas |
-| Student-A (ONNX) | 96,5 % del AUC del teacher | Variante sin PyTorch |
-
-Correlacion de Pearson en conjuntos externos no usados en entrenamiento:
-
-| Conjunto | Valence | Energy | Tension |
-|---|---|---|---|
-| Eerola & Vuoskoski 2011 (bandas sonoras) | 0,65 | 0,74 | 0,77 |
-| DEAM | 0,32 | 0,69 | no disponible |
-
-El autor indica ademas que, sobre 20 pistas, la ruta ONNX coincide con la ruta PyTorch dentro de 0,0005 en cada salida, y que el front-end mel reproduce transformers dentro de 1e-5 dB.
+| Metrica | Resultado |
+|---|---|
+| AUC del estudiante frente al profesor (10 clases emocionales, pistas Incompetech retenidas) | 0,880 vs 0,904 (97 % del profesor) |
+| AUC de la cabeza ONNX respecto al profesor | 97,7 % |
+| Correlacion de Pearson en bandas sonoras de cine (valencia) | 0,664 |
+| Correlacion de Pearson en bandas sonoras de cine (energia) | 0,740 |
+| Correlacion de Pearson en bandas sonoras de cine (tension) | 0,767 |
+| Valencia combinada CLAP + MuQ en 1.185 pistas MTG-Jamendo (happy/sad) | r 0,672 (CLAP sola: 0,511) |
+| Coincidencia de la ruta ONNX con la ruta PyTorch en 20 pistas | 0,0005 en todas las salidas |
+| Coincidencia del front end mel con transformers | 1e-5 dB |
+| Correlacion media intra-capitulo (valencia y tension, 20 capitulos de 4 libros) | 0,27 (frente a 0,14 de qwen3.5:4b) |
+| Rendimiento de MuQ-MuLan en CPU | 0,93 s por clip de 10 s con 4 hilos, pico de 1,5 GiB de RAM |
+| Rendimiento del componente de texto | ~840 tokens/s en 6 hilos de CPU en bf16 (~18 s por hora de audio) |
 
 ## Requisitos de hardware
 
-- Inferencia con 28,24 millones de parametros; en fp16 el peso ocupa aproximadamente 56 MB, por lo que el modelo cabe holgadamente en cualquier GPU de consumo e incluso en CPU.
-- VRAM estimada: del orden de unos pocos cientos de MB incluyendo activaciones de la torre HTSAT y el front-end mel; no se dispone de cifras oficiales de VRAM maxima.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU moderna (RTX 3060 o superior, e incluso integradas) es suficiente.
-- Cabe en GPU de consumo: si, con margen amplio, y tambien en dispositivos moviles mediante la variante ONNX fp16.
-- Opciones de despliegue: `transformers` (ruta PyTorch con `model.safetensors`) y ONNX Runtime (ruta `clap_audio_fp16.onnx` mas `student_head_A.npz`). No aplica despliegue con vLLM, TGI, Ollama o llama.cpp al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Torre CLAP en fp16: aproximadamente 56 MB de pesos (28,2 M de parametros), inferencia viable en CPU y en cualquier GPU consumer.
+- Ruta MuQ-MuLan: ONNX fp32 de 1,27 GB, con pico de 1,5 GiB de RAM y 0,93 s por clip de 10 s en 4 hilos de CPU; recomendable en equipos con memoria suficiente, no imprescindible.
+- Componente de texto Qwen3-0.6B truncado a 14 capas en bf16: cabe holgadamente en GPU consumer de 8 GB o menos, y funciona en CPU a ~840 tokens/s con 6 hilos.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU con al menos 4-8 GB de VRAM es suficiente para la ruta completa.
+- Opciones de despliegue: transformers (ruta PyTorch), ONNX Runtime (ruta sin torch para escritorio y Android), reimplementacion del front end mel en numpy o Kotlin.
+- Latencia: la ruta ONNX de audio es la mas ligera; la ruta MuQ anade ~1 s por clip de 10 s en CPU. No se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar contra el propio sistema de referencia (teacher) y el modelo base del que se hereda la torre de audio. No se aportan datos verificables de otros modelos publicos de reconocimiento de emociones musicales, por lo que los huecos se dejan como "no disponible".
-
-| Modelo | Parametros | Contexto | Uso | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ABook music student | 28.240.152 | Ventanas de audio de 10 s (media de tres) | Reconocimiento de emociones musicales (destilado) | apache-2.0 | Hugging Face (NGDtuanh/abook-music-student) |
-| laion/clap-htsat-unfused | no disponible | no disponible | Encoder audio-texto CLAP (modelo base) | Apache-2.0 (segun el autor) | Hugging Face |
-| Teacher de ABook (multimodal) | no disponible | no disponible | Fusion de audio, caracteristicas y texto de ficha; no publicado | no disponible | no disponible |
+| ABook music student | 28,2 M (CLAP) + cabeza | 3 ventanas de 10 s | Music emotion recognition y estilo | Mixta Apache-2.0 / CC BY-NC 4.0 | Hugging Face, ONNX |
+| laion/clap-htsat-unfused | ~150 M (torre completa) | audio de 10 s | Embeddings audio-texto zero-shot | Apache-2.0 | Hugging Face |
+| OpenMuQ/MuQ-MuLan-large | no disponible | clips de 10 s a 24 kHz | Representacion musical autosupervisada | CC BY-NC 4.0 | Hugging Face |
+| Qwen/Qwen3-0.6B | 0,6 B | 32.768 tokens (modelo completo) | LLM generativo | Apache-2.0 | Hugging Face |
+
+La comparativa es aproximada: ABook music student no compite en la misma categoria que CLAP o MuQ, sino que los reutiliza como extractores y anade cabezas de regresion especificas para el estado de animo. No se dispone de datos de benchmarks comparativos directos con otros sistemas de music emotion recognition en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado unicamente con musica instrumental de fondo; su comportamiento con pistas vocales o con generos fuera de ese dominio no esta garantizado.
-- La deteccion de voz no se realiza ni se pretende: el sistema asume que la musica importada es una eleccion del usuario.
-- El propio autor senala que valence es el eje mas dificil: la correlacion de Pearson cae a 0,32 en DEAM y a 0,65 en Eerola & Vuoskoski 2011, frente a valores mas altos en energy y tension.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de predicciones erroneas en ejes afectivos, especialmente valence, al tratarse de un modelo de regresion.
-- La calibracion de referencia proviene de la biblioteca Incompetech (Kevin MacLeod), lo que puede introducir sesgos hacia el estilo de esa coleccion.
-- No se declaran sesgos demograficos ni culturales especificos en la informacion disponible, pero la composicion del dataset de calibracion no se detalla.
-- Licencia Apache-2.0, permisiva para uso comercial, aunque la torre de audio deriva de `laion/clap-htsat-unfused` y el fichero heredado se mantiene bajo la licencia original de LAION.
-- Al ser un cabezal lineal que depende de la embedding CLAP, su calidad esta ligada a la del modelo base y a la fidelidad del front-end mel en despliegues sin PyTorch.
-- El autor afirma que el metodo y las cifras completas estan en `_internal/docs/MUSIC_RESEARCH.md` dentro del repositorio de ABook, no en la model card de Hugging Face.
+- El modelo es un analizador de emocion musical, no un LLM: no genera texto, codigo ni mantiene conversaciones.
+- La licencia es mixta: la torre CLAP es Apache-2.0, pero la ruta MuQ-MuLan-large es CC BY-NC 4.0 y restringe el uso a fines no comerciales. Cualquier despliegue comercial debe evitar la ruta MuQ o negociar licencia.
+- La cabeza lineal se entrena sobre etiquetas derivadas de un profesor con lectura por LLM y calibracion en la biblioteca Incompetech, lo que puede introducir sesgos hacia el estilo y la produccion de ese catalogo.
+- Las etiquetas de escena de texto proceden de traducciones al vietnamita de novelas web; la generalizacion a otros idiomas y generos no esta validada.
+- La correlacion intra-capitulo de valencia y tension es modesta (0,27), por lo que las predicciones deben tratarse como senal orientativa, no como ground truth.
+- El componente de texto usa Qwen3-0.6B truncado a 14 capas con la normalizacion final sustituida por identidad; no es equivalente al modelo completo y puede degradarse en textos fuera de dominio.
+- No se publican resultados de benchmarks en la informacion disponible para tareas estandar de MIR (por ejemplo, clasificacion de genero o estado de animo en MTG-Jamendo mas alla de la valencia).
+- El repositorio tiene 36 descargas y 0 likes en el momento de la consulta; es un proyecto de nicho con mantenimiento dependiente de un unico autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NGDtuanh/abook-music-student
-- Repositorio ABook: https://github.com/ntanhpro1221/ABook
-- Modelo base: https://huggingface.co/laion/clap-htsat-unfused
-- Libreria de calibracion Incompetech (Kevin MacLeod, CC BY 4.0): https://incompetech.com
-- Paper de CLAP (documentacion del modelo base): no disponible en la informacion proporcionada
+- Modelo base CLAP: https://huggingface.co/laion/clap-htsat-unfused
+- Modelo base MuQ-MuLan-large: https://huggingface.co/OpenMuQ/MuQ-MuLan-large
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Repositorio del proyecto ABook: https://github.com/ntanhpro1221/ABook
+- Biblioteca Incompetech (Kevin MacLeod): https://incompetech.com
+- Paper de MuQ (Zhu et al., 2025): no disponible como enlace directo en la informacion proporcionada

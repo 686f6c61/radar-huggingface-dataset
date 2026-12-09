@@ -1,117 +1,98 @@
 # ixim/Image21-INT8
 
-# ixim/Image21-INT8
-
 ## Resumen
 
-Image21-INT8 es una conversion comunitaria del modelo de generacion y edicion de imagenes Qwen/Qwen-Image-2.1 a precision INT8 mediante bitsandbytes. Lo publica el usuario ixim como derivado independiente y no oficial: no lo ha publicado el equipo de Qwen, ni Hugging Face, ni ModelScope. Su objetivo es reducir el peso en disco y el consumo de memoria en inferencia manteniendo la calidad del modelo base en BF16 dentro de lo razonable, algo relevante para equipos que quieren ejecutar generacion de imagenes de gran tamano en una sola GPU de gama alta.
+Image21-INT8 es una conversión comunitaria del modelo de difusión Qwen-Image-2.1 (desarrollado por Qwen, el equipo de modelos de Alibaba) al formato INT8 mediante bitsandbytes. Lo publica el usuario ixim en Hugging Face y su propósito es reducir el coste de memoria de un modelo de generación y edición de imágenes de aproximadamente 7.100 millones de parámetros, manteniendo los pesos en 8 bits. No es un lanzamiento oficial de Qwen, sino una derivación independiente que hereda la licencia qwen-research del modelo base.
 
-El modelo se distribuye en formato diffusers como pipeline QwenImage21Pipeline, con pesos safetensors y dos ficheros JSON que describen la cuantizacion de cada componente. Los pesos suman 7.116.566.528 parametros y el repositorio ocupa 18,7 GB, frente a los 33,1 GB (GB decimales) del checkpoint BF16 del modelo base. La cuantizacion se aplica con bitsandbytes LLM.int8 y umbral de outliers 6,0 sobre las capas lineales elegibles del transformer de generacion y del codificador de texto Qwen3-VL; el VAE, las normalizaciones, los embeddings, el codificador de vision, la cabeza de salida y las capas de condicionamiento y proyeccion excluidas permanecen en coma flotante.
+El modelo resuelve dos tareas dentro del pipeline `QwenImage21Pipeline` de diffusers: text-to-image y edición de imágenes por instrucciones, incluyendo la generación de imágenes con canal alfa (RGBA) y la eliminación de fondos con transparencia real. La cuantización a INT8 resulta relevante para equipos con VRAM limitada, ya que el repositorio ocupa 18,9 GB frente a los aproximadamente 28 GB que exigiría un checkpoint en BF16 con el mismo número de parámetros.
 
-La relevancia practica del modelo esta en su perfil medido en una RTX 5090: 12,09 GiB de memoria CUDA maxima asignada frente a 19,08 GiB en BF16, y una latencia media de llamada de 20,21 s frente a 26,44 s en BF16 sobre la misma muestra de 14 salidas emparejadas a 1024x1024. El autor advierte explicitamente de que el modelo no esta afinado ni calibrado, de que no es un pipeline W8A8 puro ni una conversion FP8 o GGUF, y de que el menor almacenamiento no implica por si mismo una inferencia mas rapida.
+La model card documenta una revisión de la evaluación de edición fechada el 24 de septiembre de 2026 en la que los pesos no cambian, pero se corrige el protocolo de semillas y se retira la recomendación previa de generar a 2048 px con decodificación VAE por teselas. Esa revisión, junto con los avisos sobre artefactos residuales, conviene tenerla presente antes de adoptar el modelo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No detallada en la informacion disponible; pipeline de difusion (denoising) con transformer de generacion y codificador de texto Qwen3-VL, empaquetado en diffusers como QwenImage21Pipeline |
-| Parametros totales | 7.116.566.528 (7,12 mil millones), segun el recuento de safetensors |
-| Parametros activos | No disponible (no se documenta una arquitectura MoE) |
-| Longitud de contexto | No disponible (modelo de generacion de imagenes; no se especifica limite de tokens de prompt) |
-| Tipos de cuantizacion | bitsandbytes LLM.int8 (INT8) con umbral de outliers 6,0 en las capas lineales elegibles; resto de componentes en coma flotante. No hay GGUF, FP8 ni W8A8 puro |
+| Arquitectura | modelo de difusión para imágenes (pipeline `QwenImage21Pipeline` en diffusers); detalles internos no disponibles |
+| Parametros totales | 7.116.566.528 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | INT8 (bitsandbytes); el modelo base admite BF16 |
 | Idiomas soportados | en, zh |
-| Licencia | other / qwen-research (heredada del modelo base Qwen/Qwen-Image-2.1) |
-| Formato de pesos | safetensors (18,7 GB de repositorio) mas dos ficheros JSON de configuracion de cuantizacion por componente |
-| Tarea | text-to-image (generacion y edicion de imagenes, incluida transparencia RGBA) |
-| Modelo base | Qwen/Qwen-Image-2.1 (revision b3179ad355be050328e483a9dfdd9e60cd62adfa) |
-| Relacion con el base | quantized |
-| Autoria | ixim (conversion comunitaria, no oficial) |
-| Descargas / me gusta | 0 descargas / 1 me gusta en el momento de la consulta |
-| Fecha de creacion | 20 de septiembre de 2026 |
-| Resoluciones documentadas | 1024x1024 en la evaluacion; receta de edicion a 2048 px |
+| Licencia | qwen-research (etiqueta `license: other` en Hugging Face) |
+| Formato de pesos | safetensors (con cuantización bitsandbytes) |
+| Libreria | diffusers |
+| Tamano del repositorio | 18,9 GB |
+| Tarea | text-to-image y edición de imágenes (RGBA) |
+| Descargas / likes | 27 / 1 |
+| Fecha de creacion | 2026-09-20 |
+| Ultima actualizacion | 2026-09-26 |
 
 ## Arquitectura y entrenamiento
 
-No se ha realizado ningun entrenamiento ni ajuste fino: Image21-INT8 es una conversion de pesos del checkpoint Qwen-Image-2.1 a INT8. El autor indica que no se uso ningun conjunto de datos de calibracion. La cuantizacion se aplica componente a componente: las capas lineales elegibles del transformer de generacion y del codificador de texto Qwen3-VL usan bitsandbytes LLM.int8 con umbral de outliers 6,0, en un esquema de precision mixta en el que el tratamiento de outliers se hace en coma flotante. Quedan fuera de la cuantizacion el VAE, las normalizaciones, los embeddings, el codificador de vision, la cabeza de salida y determinadas capas de condicionamiento y proyeccion. La cobertura exacta se documenta en dos ficheros JSON incluidos en el repositorio.
+La información disponible no detalla la arquitectura interna del modelo base Qwen-Image-2.1: no se especifica si emplea un transformer de difusión estándar, un esquema MMDiT o variantes híbridas, ni se documentan el número de tokens de entrenamiento, la composición del dataset o si hubo fases de ajuste por preferencias. Lo que sí consta es que el pipeline de diffusers asociado es `QwenImage21Pipeline` y que el modelo maneja entradas y salidas con canal alfa, lo que implica un tratamiento específico de la transparencia en la generación.
 
-El runtime probado por el autor usa Python 3.13, PyTorch 2.10.0+cu128 y una version de Diffusers fijada a un commit concreto, con una RTX 5090 como hardware de referencia. El repositorio incluye un cargador propio (scripts/runtime.py) que carga y descarga secuencialmente los dos componentes INT8 y mueve sus tensores auxiliares durante el offload; el autor senala que llamar solo a enable_model_cpu_offload() deja tensores INT8 residentes en CUDA en ese stack. El pipeline admite parametros como true_cfg_scale y use_kv_cache, y para edicion a 2048 px se indica ajustar conjuntamente width, height y output_resolution y activar el tiling del VAE. Para transparencia se debe usar el formato de prompt RGBA del modelo original y guardar en PNG.
+La contribución de esta ficha es la cuantización: los pesos se han convertido a INT8 con bitsandbytes, una técnica de cuantización de precisión reducida que disminuye el espacio en memoria y el ancho de banda necesario para mover los pesos, a cambio de una posible pérdida de fidelidad. La model card indica explícitamente que los pesos no cambiaron en la revisión del 24 de septiembre de 2026, solo el protocolo de evaluación y los valores por defecto de inferencia. No se documentan innovaciones arquitectónicas propias de esta conversión; el trabajo del autor se limita a la cuantización y a la evaluación comparativa BF16 frente a INT8.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a partir de prompts en ingles y chino, con resolucion evaluada de 1024x1024.
-- Edicion de imagenes, incluida la receta de edicion a 2048 px documentada por el autor, con ajuste conjunto de resolucion de entrada y de salida.
-- Edicion con multiples referencias: la model card menciona este escenario como no evaluado, lo que implica que la capacidad existe en el pipeline, pero sin resultados publicados.
-- Generacion con transparencia (canal alfa / RGBA) usando el formato de prompt del modelo original y guardando en PNG.
-- Control de la guia de clasificador sin clasificador mediante true_cfg_scale, con valor 1,0 en el ejemplo de la model card.
-- Cache de clave-valor opcional (use_kv_cache) en la llamada de inferencia.
-- Carga y descarga secuencial de los componentes INT8 mediante el cargador incluido, pensada para reducir el pico de memoria.
-- Soporte de tool calling / function calling: no aplica (modelo de generacion de imagenes).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades de vision, audio o modo thinking propias: no documentadas.
+- Generación de imágenes a partir de texto (text-to-image) en inglés y chino.
+- Edición de imágenes guiada por instrucciones en lenguaje natural, con preservación del sujeto y del fondo cuando la instrucción lo exige.
+- Generación y edición con canal alfa (RGBA), incluyendo eliminación real de fondo con transparencia.
+- Control de la semilla de generación y de la semilla de la imagen de origen de forma independiente, con rechazo explícito de colisiones conocidas entre ambas.
+- Control de la resolución de la imagen de referencia y de las dimensiones de salida mediante parámetros separados (`--resolution`, `--width`, `--height`).
+- Soporte de decodificación VAE por teselas como opción de ahorro de memoria, no como mejora de calidad.
+- Soporte de KV cache y de CPU offload del modelo en el pipeline de inferencia.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general o audio; el alcance es generación y edición de imágenes.
 
 ## Casos de uso
 
-- Despliegue en una sola GPU de gama alta: con 12,09 GiB de memoria CUDA maxima asignada en la evaluacion del autor, el modelo permite servir generacion de imagenes de 7,12 mil millones de parametros en una unica tarjeta, sin repartir el modelo entre varias GPU.
-- Prototipado rapido de producto grafico: la menor huella en disco (18,7 GB frente a 33,1 GB del BF16) acelera la descarga y el almacenamiento en multiples entornos de desarrollo o en imagenes de contenedor.
-- Generacion de ilustraciones con fondo transparente: usando el formato de prompt RGBA y guardando PNG, se pueden producir activos con canal alfa listos para composicion en diseno grafico o interfaces.
-- Edicion de imagenes a 2048 px: la receta de edicion documentada permite reemplazar fondos o retocar escenas a resolucion alta, con tiling del VAE para ajustar el consumo de memoria.
-- Contenido bilingue en ingles y chino: la combinacion de prompts en en y zh cubre campañas o catalogos dirigidos a esos dos mercados, con el codificador de texto Qwen3-VL sin cuantizar en su totalidad.
-- Comparacion de derivados cuantizados: el propio autor publica pares BF16/INT8 con la misma semilla, lo que sirve como material de partida para decidir si la perdida de fidelidad del INT8 es aceptable en un flujo concreto.
-- Evaluacion de infraestructura de inferencia: los datos de latencia y memoria publicados permiten estimar coste por imagen y dimensionar nodos antes de invertir en una integracion.
+- Edición de producto para catálogo de comercio electrónico: cambiar el color o el material de un objeto (por ejemplo, una taza) manteniendo iluminación y fondo, usando una semilla de edición independiente de la de origen para evitar la reproducción del ruido original.
+- Eliminación de fondos con transparencia real: generar PNG con canal alfa para fichas de producto, avatares o material de marketing, aprovechando la capacidad RGBA del pipeline.
+- Sustitución de fondos en fotografía de retrato o de naturaleza: reemplazar un fondo por otro (por ejemplo, nieve) conservando el sujeto principal, con la advertencia de que la preservación no es perfecta en todos los casos.
+- Prototipado rápido de conceptos visuales en equipos con GPU de gama media: la versión INT8 reduce el requisito de VRAM frente al checkpoint BF16, lo que permite iterar en estaciones de trabajo con 24 GB o menos.
+- Generación de ilustraciones bilingües para mercados anglófono y sinófono: el modelo declara soporte de inglés y chino, útil para materiales localizados en ambos idiomas.
+- Automatización de variantes creativas en pipelines de diseño: integrar el script de inferencia en un flujo por lotes que aplique instrucciones de edición sobre una misma imagen base con semillas controladas y reproducibles.
+- Evaluación comparativa de cuantización: usar los conjuntos de muestras BF16 e INT8 incluidos en el repositorio para medir la degradación introducida por la cuantización antes de decidir el despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID, CLIP o OCR) en la informacion disponible. El autor presenta una evaluacion informal propia, no oficial y no ciega, con 14 salidas emparejadas en 7 casos a 1024x1024 sobre una RTX 5090:
-
-| Metrica | BF16 | INT8 |
-|---|---:|---:|
-| Ficheros de pesos (GB decimales) | 33,116 | 18,632 |
-| Latencia media de llamada (s) | 26,44 | 20,21 |
-| Memoria CUDA maxima asignada (GiB) | 19,08 | 12,09 |
-
-El autor advierte de que la muestra es pequena, de que corresponde a una unica configuracion de hardware y software, y de que no es una clasificacion estandarizada ni una garantia de calidad, velocidad o memoria. Las diferencias de pixeles miden deriva, no calidad semantica.
+No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, SSIM u otros) en la información disponible. La model card incluye una evaluación cualitativa de edición con cinco casos y dos semillas independientes (1000042 y 1000123), comparando BF16 e INT8 a 1024 px, 40 pasos, CFG=1, con KV cache, CPU offload y VAE sin teselas, pero el autor la describe como muestras informales y no como un benchmark oficial. Tampoco se ofrecen cifras de latencia o throughput en esa revisión, ya que la captura de latentes estaba activada con fines de diagnóstico.
 
 ## Requisitos de hardware
 
-- Memoria CUDA maxima medida: 12,09 GiB en INT8 y 19,08 GiB en BF16, en el stack probado (PyTorch 2.10.0+cu128 sobre RTX 5090).
-- Espacio en disco: 18,7 GB de repositorio en INT8 frente a 33,116 GB de ficheros de pesos en BF16.
-- GPU de referencia probada: NVIDIA RTX 5090. No se han evaluado otras GPU, otras arquitecturas de atencion ni otros backends.
-- Encaje en GPU de consumo: la unica tarjeta de consumo documentada es la RTX 5090; no hay datos publicados para tarjetas de 24 GB o menos, por lo que no puede confirmarse su encaje con la informacion disponible.
-- Software: Python 3.13, PyTorch 2.10.0+cu128, torchvision 0.25.0 y un requirements.txt que fija Diffusers a un commit concreto.
-- Despliegue: diffusers con el cargador incluido scripts/runtime.py, que carga y descarga secuencialmente los dos componentes INT8. No se debe recuantizar en tiempo de carga.
-- Latencia y throughput: latencia media de llamada de 20,21 s en INT8 y 26,44 s en BF16 sobre la muestra descrita; no se publica throughput agregado.
-- Compatibilidad con ComfyUI: no evaluada segun la model card. No aplican vLLM, llama.cpp, Ollama ni TGI, ni existe checkpoint GGUF.
+- VRAM estimada para inferencia: el repositorio INT8 ocupa 18,9 GB en disco; en ejecución se necesita espacio adicional para activaciones, latentes y el VAE, por lo que conviene reservar un margen por encima de los pesos. No se publica una cifra oficial de VRAM pico.
+- GPU recomendadas: no disponibles de forma oficial. Por tamaño de pesos, encajan GPU profesionales con 24 GB o más (A100, H100, L40S, RTX 4090) y, con CPU offload activado, tarjetas de menor capacidad.
+- ¿Cabe en GPU de consumo? Con 18,9 GB de pesos en INT8, una RTX 4090 (24 GB) es la opción de consumo más realista; en tarjetas de 16 GB o menos sería necesario el offload a CPU, con la penalización de velocidad correspondiente.
+- Opciones de despliegue: diffusers con el pipeline `QwenImage21Pipeline` y bitsandbytes para la carga INT8; el script `scripts.infer` incluido en el repositorio. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este tipo de modelo de difusión.
+- Latencia y throughput: no disponibles. La model card renuncia explícitamente a reclamar mejoras de velocidad en la revisión de evaluación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Latencia media medida (s) | Memoria CUDA maxima (GiB) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ixim/Image21-INT8 | 7.116.566.528 | bitsandbytes LLM.int8, umbral 6,0 | 20,21 | 12,09 | qwen-research (other) | Hugging Face, diffusers |
-| Qwen/Qwen-Image-2.1 (BF16, base) | no disponible de forma independiente en esta informacion | Ninguna (BF16) | 26,44 | 19,08 | qwen-research | Hugging Face, diffusers |
+| Modelo | Parametros | Precision | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Image21-INT8 (esta ficha) | 7.116.566.528 | INT8 (bitsandbytes) | edicion a 1024 px en la suite evaluada; 2048 px con teselas desaconsejado | qwen-research | Hugging Face, diffusers |
+| Qwen/Qwen-Image-2.1 (base) | no disponible en la informacion | BF16 | misma familia de pipeline | qwen-research | Hugging Face, oficial |
+| Otras conversiones comunitarias de Qwen-Image | no disponible en la informacion | no disponible | no disponible | qwen-research | no disponible |
 
-No se dispone de informacion sobre otros derivados cuantizados comparables del mismo modelo base, ni sobre alternativas de otros desarrolladores, en los datos proporcionados.
+La comparación directa con alternativas de otros fabricantes (FLUX, Stable Diffusion 3.5, etc.) no está disponible en la información proporcionada, por lo que no se incluyen cifras que no puedan verificarse.
 
 ## Limitaciones y advertencias
 
-- Conversion comunitaria: no es una publicacion oficial de Qwen, Hugging Face o ModelScope. El autor lo declara expresamente.
-- Sin calibracion ni ajuste fino: no se uso conjunto de datos de calibracion, por lo que la calidad del INT8 depende del umbral de outliers fijado (6,0) y del esquema de precision mixta.
-- No es W8A8 puro, ni FP8, ni GGUF: si el flujo de trabajo requiere alguno de esos formatos, este checkpoint no sirve.
-- Menor almacenamiento no implica mayor velocidad: la propia model card lo advierte, aunque en su medicion concreta la latencia media resulto inferior en INT8.
-- Errores cualitativos observados por el autor en ambos niveles de precision: sobrenitidez y cambio de contraste en la edicion de un jersey a 1024 px, texto de pie de pagina no deseado en un poster en chino, y fallo del reemplazo de fondo de un bosque nevado a 2048 px.
-- Evaluacion limitada: 14 salidas emparejadas en 7 casos, con semillas 42 y 123, sobre una unica configuracion de hardware y software. No es un estudio ciego ni incluye FID, CLIP u OCR.
-- Escenarios no evaluados: edicion con multiples referencias a escala, otras GPU y backends de atencion, y compatibilidad con ComfyUI.
-- Idiomas: solo se declaran en y zh. No se documenta soporte de castellano ni de otros idiomas.
-- Sesgos: no se documenta ninguna evaluacion de sesgos ni de representacion demografica en la informacion disponible.
-- Riesgo de alucinacion: no aplica en el sentido textual, pero si existe riesgo de deriva respecto al prompt, artefactos y baja fidelidad en detalles finos (texto, tipografias, manos y estructuras similares) en ambos niveles de precision.
-- Restricciones de licencia: la licencia es other / qwen-research. No se detallan los terminos en la informacion disponible; el nombre sugiere un enfoque de uso de investigacion, por lo que cualquier uso comercial debe verificarse contra el fichero LICENSE del repositorio antes de desplegar.
-- Operativa: no se deben recuantizar los pesos en tiempo de carga, y llamar solo a enable_model_cpu_offload() deja tensores INT8 residentes en CUDA en el stack probado; hay que usar el cargador incluido.
-- Repositorio con 0 descargas y 1 me gusta: no hay validacion independiente por parte de la comunidad en el momento de la consulta.
+- Es una conversión comunitaria, no una versión oficial de Qwen; el soporte y la validación corren a cargo del autor de la conversión.
+- La cuantización INT8 puede introducir degradación de calidad frente a BF16; la propia model card conserva un control fallido en el que una manzana verde cambia a amarilla con la semilla 1000123 en ambas precisiones.
+- La recomendación anterior de generar a 2048 px con decodificación VAE por teselas queda retirada: se detectaron manchas verticales atribuidas al tiling del VAE en el ejemplo auditado. El tiling sigue disponible como opción de memoria, no como garantía de calidad.
+- Reutilizar la semilla de la imagen de origen al editar puede reproducir el ruido original y confundir la evaluación; se debe usar una semilla de edición independiente.
+- La preservación del sujeto y del detalle fino no es perfecta: en muestras revisadas se pierden ramas o detalle de un pájaro ya presentes en la edición fallida.
+- Idiomas declarados limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- Licencia qwen-research: conviene revisar sus términos antes de cualquier uso comercial, ya que las licencias de investigación suelen imponer restricciones.
+- Riesgo de sesgos y de alucinación visual inherente a los modelos generativos; no se documentan evaluaciones de sesgo en la información disponible.
+- No se publican cifras de latencia ni de VRAM pico, lo que dificulta el dimensionamiento previo de infraestructura.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ixim/Image21-INT8
-- Modelo base Qwen/Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Fichero de licencia del repositorio: https://huggingface.co/ixim/Image21-INT8/blob/main/LICENSE
-- Cargador incluido en el repositorio: https://huggingface.co/ixim/Image21-INT8/blob/main/scripts/runtime.py
-- Ejemplos de evaluacion emparejada BF16/INT8: https://huggingface.co/ixim/Image21-INT8/tree/main/evaluation
-- Resultados de la busqueda web: sin enlaces relevantes para este modelo; los resultados obtenidos corresponden a paginas sobre la estacion de metro Dongjiaotou de Shenzhen y no guardan relacion con la ficha.
+- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Discusión sobre semillas en diffusers: https://github.com/huggingface/diffusers/issues/14824
+- Auditoría visual de la evaluación: https://huggingface.co/ixim/Image21-INT8/resolve/main/evaluation/editing-v2/AUDIT.md
+- Comparativa interactiva: https://huggingface.co/ixim/Image21-INT8/resolve/main/evaluation/editing-v2/comparison.html
+- Resultados de búsqueda web sobre "ixim": no relevantes para este modelo (corresponden a una sociedad francesa, un grupo de trabajo del Consejo de la UE y una web de estilo de vida; no guardan relación con el autor del modelo).

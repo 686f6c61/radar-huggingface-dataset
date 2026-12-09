@@ -1,84 +1,90 @@
 # waxal-benchmarking/voxcpm2-multilang10-full
 
 ## Resumen
-voxcpm2-multilang10-full es un checkpoint alojado en Hugging Face por el usuario waxal-benchmarking. Por la nomenclatura del repositorio, remite a la familia VoxCPM2 (familia VoxCPM de sintesis de voz de OpenBMB) y al proyecto Waxal, un esfuerzo de evaluacion comparativa (benchmarking) centrado en lenguas con pocos recursos. El sufijo "multilang10" apunta a un ajuste sobre diez idiomas y "full" a un ajuste fino completo de los pesos, en lugar de un adaptador LoRA. Ninguno de estos extremos viene confirmado en la metadata publica del repositorio.
 
-El dato duro disponible es el recuento de parametros leido de los safetensors: 2.290.029.120 (unos 2,29 mil millones). El repositorio ocupa 1.099,6 GB, un tamano muy superior al que corresponderia a un unico checkpoint de ese tamano (en fp32 serian unos 9,2 GB), lo que sugiere que contiene multiples versiones por idioma, estados intermedios de entrenamiento o artefactos adicionales. No se han publicado ni la licencia, ni el pipeline, ni los idiomas exactos, ni la longitud de contexto.
+VoxCPM2 Multilang10 Full es un ajuste fino completo del modelo de síntesis de voz VoxCPM2 de OpenBMB, desarrollado por LyngualLabs dentro del proyecto WAXAL para dotar de capacidad TTS a diez lenguas africanas de bajos recursos. El modelo parte de un transformer de aproximadamente 2.290 millones de parámetros con arquitectura de difusión autorregresiva (diffusion-AR) sin tokenizador de texto, y añade un mecanismo de etiquetas de idioma (`<lang:XX>`) registradas como tokens reales en el tokenizador y en la tabla de embeddings de texto.
 
-Dada la escasez de informacion tecnica en la ficha del repositorio, en los apartados siguientes se distingue de forma explicita entre los datos confirmados y aquellos que solo pueden inferirse de la nomenclatura. Todo lo no verificable se marca como "no disponible".
+La relevancia del checkpoint es doble: por un lado, demuestra una receta reproducible de ajuste fino multilingüe con remuestreo por temperatura raíz cuadrada para equilibrar diez idiomas con hasta 5,5x de diferencia en horas de audio; por otro, cubre lenguas como yoruba, suajili, kinyarwanda, igbo, hausa, wolaytta, dholuo, amharés, oromo y sidama, para las que apenas existen sistemas TTS abiertos de calidad. La licencia Apache 2.0 y el formato safetensors facilitan su reutilización tanto en investigación como en productos comerciales.
 
-## Especificaciones tecnicas
+Se trata de un checkpoint de investigación, no de un modelo pulido para producción: el propio autor advierte que aún no ha pasado por su pipeline automatizado de evaluación (CER vía ASR y DNSMOS) y que el ajuste fino completo sobre voz leída probablemente degrada el control de diseño de voz del modelo base.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura "voxcpm2" remite a la familia VoxCPM2 de sintesis de voz) |
-| Parametros totales | 2.290.029.120 (aprox. 2,29 mil millones) |
-| Parametros activos | no disponible (no consta que sea un modelo de tipo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre del repositorio indica 10 idiomas; no se detallan cuales) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer diffusion-AR (autorregresiva con difusión) sin tokenizador de texto, con codec AudioVAE congelado |
+| Parámetros totales | 2.290.029.120 (~2,29 B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos en safetensors; el repo ocupa 27,9 GB) |
+| Idiomas soportados | Yoruba (yo), suajili (sw), kinyarwanda (rw), igbo (ig), hausa (ha), wolaytta (wal), dholuo (luo), amharés (am), oromo (om), sidama (sid) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería `voxcpm`) |
 
 ## Arquitectura y entrenamiento
-La metadata de Hugging Face no incluye informacion sobre arquitectura, volumen de tokens de entrenamiento, composicion del dataset ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se especifica el regimen de entrenamiento ni el numero de pasos. No hay, por tanto, datos confirmados sobre estos extremos.
 
-Atendiendo unicamente a la nomenclatura, el modelo derivaria de VoxCPM2, dentro de la familia VoxCPM de OpenBMB, que trabaja con generacion de habla sin tokenizer (representaciones de audio continuas generadas por un modelo de lenguaje con decodificador asociado) y soporta clonacion de voz con audio de referencia. El sufijo "full" apunta a un ajuste fino completo y "multilang10" a un entrenamiento multilingue sobre diez lenguas, en linea con el enfoque de Waxal sobre idiomas africanos. Estas afirmaciones son inferencias a partir del nombre del repositorio y no estan verificadas por la informacion disponible, por lo que deben tomarse con cautela.
+El modelo hereda la arquitectura de VoxCPM2: un sistema TTS sin tokenizador de texto que combina un decoder autorregresivo con un proceso de difusión para generar los tokens acústicos, y un codec AudioVAE que permanece congelado durante el ajuste fino. Sobre esta base, el equipo añadió diez tokens `<lang:XX>` al tokenizador, redimensionó la tabla de embeddings de texto con inicialización por media y entrenó todos los parámetros restantes en modo full fine-tuning.
+
+El entrenamiento se realizó sobre la colección AfroNet, con 2.724.675 filas de entrenamiento tras remuestreo y 4.950 filas de validación reservadas. Para corregir el desequilibrio entre idiomas (de 1.038,7 h de yoruba a 188,2 h de sidama) se aplicó remuestreo con peso proporcional a la raíz cuadrada de las horas, reduciendo los idiomas grandes al 79–97 % y sobremuestreando los pequeños hasta 1,8x. Se ejecutaron 42.000 pasos (aproximadamente 0,99 épocas) con batch efectivo de 66 en 2× NVIDIA H200 mediante `torchrun` y DDP, learning rate de 1e-5 y 100 pasos de warmup. Un OOM de CUDA en el paso 15.000 obligó a reanudar con batch por GPU reducido de 4 a 3, grad-accum de 8 a 11, tope de tokens por batch de 8192 a 6144 y el allocator `expandable_segments` de PyTorch.
 
 ## Capacidades
-- Sintesis de voz a partir de texto (text-to-speech): capacidad presumible segun la nomenclatura "voxcpm2"; no confirmada de forma explicita en la metadata.
-- Clonacion de voz a partir de muestras de referencia: posible en la familia VoxCPM; no confirmado para este checkpoint.
-- Cobertura multilingue: el nombre del repositorio sugiere diez idiomas, sin que se enumeren en la informacion disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (control de emocion, prosodia, vision, audio de entrada): no disponible.
+
+- Síntesis de voz (text-to-speech) en diez lenguas africanas, con etiqueta de idioma obligatoria al inicio del texto (`<lang:yo>`, `<lang:sw>`, etc.).
+- Clonación de voz mediante `prompt_wav_path` y `prompt_text` (transcripción literal del clip de referencia), igual que el modelo base.
+- Generación controlada por CFG (`cfg_value`, por defecto 2.0) y número de pasos de inferencia (`inference_timesteps`, por defecto 22).
+- Soporte de texto con ortografía nativa de cada lengua (por ejemplo, yoruba con diacríticos).
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente TTS.
+- No se documentan capacidades de visión, audio de entrada (salvo el prompt de clonación) ni modo thinking.
 
 ## Casos de uso
-Los siguientes escenarios presuponen que el modelo realiza sintesis de voz multilingue, condicion que no puede confirmarse con la informacion del repositorio. Se enuncian a modo orientativo.
 
-- Lectura de contenido y audiolibros: sintesis de texto largo a voz en varios idiomas, adecuada si el modelo mantiene una prosodia estable en pasajes extensos; requiere verificar la longitud de contexto real, que aqui no se especifica.
-- Locucion para video y podcast: generacion de narraciones con voces consistentes entre tomas, util en produccion de contenido multilingue.
-- Sistemas de respuesta de voz interactiva (IVR) y asistentes: sintesis de respuestas en tiempo casi real, condicionada a la latencia que ofrezca el modelo, dato no disponible.
-- Doblaje y localizacion: generacion de pistas de voz en los diez idiomas cubiertos, si la calidad es homogenea entre lenguas.
-- Accesibilidad: lectura de pantalla y conversion de documentos a audio para personas con discapacidad visual.
-- Ampliacion de datasets de voz: generacion de audio sintetico para proyectos de reconocimiento o sintesis de habla en lenguas con pocos recursos, que es el contexto propio del proyecto Waxal.
-- Evaluacion comparativa (benchmarking): uso como modelo de referencia dentro de comparativas de TTS multilingue, que parece ser el proposito del espacio de nombres "waxal-benchmarking".
+- Audiolibros y contenido educativo en lenguas africanas: el modelo permite sintetizar textos largos en yoruba, suajili o amharés con una sola etiqueta de idioma, cubriendo idiomas donde la oferta TTS comercial es escasa.
+- Accesibilidad y lectura de pantalla: integración en aplicaciones de lectura para usuarios de wolaytta, dholuo, sidama u oromo, con voces clonadas a partir de grabaciones de referencia para mantener consistencia de marca o de locutor.
+- Locución para medios locales: generación de voces para radio comunitaria o podcasts en kinyarwanda, igbo o hausa, usando clonación de voz con un clip de referencia del locutor habitual.
+- Preservación lingüística: creación de corpus de audio sintético para lenguas de bajos recursos, útil para aumentar datos de entrenamiento de sistemas ASR o de traducción.
+- Prototipado de asistentes de voz: gracias a la licencia Apache 2.0, se puede integrar en demos y productos internos de atención al ciudadano en suajili o hausa sin restricciones de uso comercial.
+- Investigación en TTS multilingüe: el checkpoint sirve como referencia de receta de ajuste fino con remuestreo balanceado y tokens de idioma, replicable en otras familias de lenguas.
+- Evaluación comparativa de voces: al existir un modelo hermano de 28 idiomas, permite estudiar el compromiso entre cobertura lingüística y calidad por lengua.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que este checkpoint aún no ha pasado por su pipeline automatizado de evaluación (CER basado en ASR con Meta Omnilingual ASR y puntuación de naturalidad DNSMOS), por lo que cualquier impresión de calidad es informal y basada en escucha.
 
 ## Requisitos de hardware
-Estimaciones derivadas del recuento de parametros (2,29 mil millones); no proceden de documentacion oficial del modelo.
 
-- VRAM para pesos unicamente: en fp32 unos 9,2 GB; en fp16 o bf16 unos 4,6 GB; en int8 unos 2,3 GB; en int4 unos 1,2 GB.
-- VRAM total en inferencia: hay que sumar activaciones y, si aplica, cache de atencion; para TTS suele ser un margen moderado sobre los pesos.
-- GPU recomendadas: A100, H100 o L40S para lotes grandes y despliegue en servidor; RTX 4090 o RTX 3090 para uso intensivo en una sola tarjeta.
-- Compatibilidad con GPU de consumo: si los pesos caben en int8 o fp16, el modelo entra en tarjetas como RTX 3060 de 12 GB, RTX 4070, RTX 4080 y RTX 4090. No se dispone de requisitos oficiales que lo confirmen.
-- Opciones de despliegue: no disponible. No se confirma soporte para vLLM, llama.cpp, Ollama ni TGI; en modelos de sintesis de voz lo habitual es inferencia en PyTorch, con exportacion a ONNX como alternativa.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 2,29 B parámetros en precisión completa (fp32) se necesitan aproximadamente 9,2 GB solo para pesos; en fp16/bf16 unos 4,6 GB; en cuantizaciones de 8 bits o 4 bits el requisito bajaría, aunque no se documentan formatos GGUF ni cuantizaciones oficiales.
+- GPU recomendadas: el entrenamiento se realizó en 2× NVIDIA H200; para inferencia se recomienda al menos una GPU con 16 GB o más (A100, H100, L40S, RTX 4090).
+- Cabe en GPU de consumo: probablemente sí en RTX 4090 (24 GB) y posiblemente en GPUs de 12–16 GB con cuantización, aunque no hay datos oficiales.
+- Opciones de despliegue: la librería `voxcpm` con `VoxCPM.from_pretrained`; se requiere `optimize=False` porque `torch.compile` (ruta por defecto) falla en algunos entornos como HF ZeroGPU Spaces. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El coste depende de `inference_timesteps` (22 por defecto) y del uso o no de `torch.compile`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Formato | Notas |
+| Modelo | Parámetros | Idiomas | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| voxcpm2-multilang10-full | 2,29 mil millones (confirmado) | 10 segun nomenclatura, sin detallar | no disponible | safetensors | Repositorio de 1.099,6 GB; sin benchmarks publicados |
-| VoxCPM (OpenBMB) | aprox. 0,5 mil millones | chino e ingles, principalmente | no verificada en esta ficha | safetensors | Modelo base de la familia; soporta clonacion de voz |
-| CosyVoice 2 (Alibaba) | aprox. 0,5 mil millones | chino e ingles | no verificada en esta ficha | safetensors | Enfoque de sintesis con control de prosodia |
-| F5-TTS | aprox. 0,34 mil millones | chino e ingles | MIT | safetensors | Basado en flow matching, sin tokenizer |
+| waxal-benchmarking/voxcpm2-multilang10-full | ~2,29 B | 10 africanos | No disponible | Apache 2.0 | Hugging Face |
+| waxal-benchmarking/voxcpm2-multilang28-full | No disponible (mismo base VoxCPM2) | 28 africanos | No disponible | Apache 2.0 | Hugging Face |
+| openbmb/VoxCPM2 (base) | ~2 B | Multilingüe general (inferido por ortografía) | No disponible | No disponible en la información | Hugging Face |
 
-Los datos de parametros de los modelos comparados son aproximados y pueden variar segun la version; las cifras no verificadas en la documentacion oficial se han marcado como tales.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Licencia no disponible: no puede determinarse si se permite el uso comercial. Debe consultarse la ficha del repositorio antes de cualquier despliegue en produccion.
-- Idiomas no especificados: aunque el nombre indica diez lenguas, no se enumeran, por lo que no puede confirmarse la cobertura real ni la calidad por idioma.
-- Ausencia de benchmarks: no hay metricas publicadas (MOS, WER, similitud de hablante) que permitan valorar la calidad de la sintesis.
-- Riesgo de artefactos y alucinaciones acusticas: en modelos de sintesis de voz es comun la aparicion de ruido, repeticiones o prosodia incorrecta en entradas largas o atipicas; no se dispone de informacion sobre el comportamiento concreto de este checkpoint.
-- Sesgos de datos: al ser un ajuste orientado a lenguas con pocos recursos, puede heredar sesgos de acento, genero o registro del corpus de entrenamiento, extremo no documentado.
-- Tamano del repositorio: 1.099,6 GB dificultan la descarga y el almacenamiento; conviene seleccionar solo los ficheros necesarios.
-- Contexto desconocido: sin la longitud de contexto, no puede garantizarse estabilidad en entradas de texto extensas.
-- Uso etico: la clonacion de voz exige consentimiento explicito de la persona cuya voz se replica y cumple de la normativa aplicable en materia de datos y derechos de imagen.
+
+- Checkpoint de investigación sin evaluación automatizada: no hay CER ni DNSMOS publicados para este modelo concreto.
+- El ajuste fino completo sobre voz leída probablemente reduce el control de diseño de voz por prompt de texto y la generación en idiomas no entrenados, según hallazgos previos en ajustes de una sola lengua sobre la misma base; no se ha verificado formalmente cuánto sobrevive.
+- La etiqueta `<lang:XX>` es obligatoria: omitirla puede degradar la pronunciación, ya que el modelo base no tiene mecanismo nativo de selección de idioma.
+- Riesgo de alucinación acústica y de pronunciación incorrecta en textos con ortografía atípica o mezcla de idiomas.
+- La calidad de traducción y transcripción varía por idioma según el propio autor; los idiomas con menos horas (sidama, oromo, amharés, dholuo, wolaytta) parten de menos datos.
+- Sesgos de los datos de origen: la colección AfroNet y los corpus de voz leída pueden no representar variedades dialectales, habla espontánea ni voces infantiles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los datos de origen pueden tener condiciones adicionales que conviene revisar antes de producción.
+- `optimize=False` es obligatorio en algunos entornos, lo que reduce la velocidad de inferencia; no se documentan cuantizaciones ni despliegues optimizados.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/waxal-benchmarking/voxcpm2-multilang10-full
 
-No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo o demos.
+- Modelo en Hugging Face: https://huggingface.co/waxal-benchmarking/voxcpm2-multilang10-full
+- Modelo base VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
+- Modelo hermano de 28 idiomas: https://huggingface.co/waxal-benchmarking/voxcpm2-multilang28-full
+- Demo en vivo (Space): https://huggingface.co/spaces/Professor/voxcpm-multilingual-demo
+- Organización WAXAL: https://huggingface.co/waxal-benchmarking
+- LyngualLabs: https://lynguallabs.org
+- Colección AfroNet (datos de origen): https://huggingface.co/Professor

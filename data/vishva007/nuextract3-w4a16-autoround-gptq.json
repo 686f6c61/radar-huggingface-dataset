@@ -5,7 +5,7 @@
   "author": "Vishva007",
   "url": "https://huggingface.co/Vishva007/NuExtract3-W4A16-AutoRound-GPTQ",
   "created_at": "2026-08-31T11:07:32.000Z",
-  "updated_at": "2026-11-07T18:05:36.000Z",
+  "updated_at": "2026-12-04T10:19:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,8 +32,8 @@
     "4-bit",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 48,
+  "likes": 1,
+  "downloads_30d": 114,
   "trending_score": 0,
   "parameters": 4539265536,
   "parameters_human": "4.54B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenTensorLab/NuExtract3-W4A16-AutoRound-GPTQ",
+  "renamed_at": "2026-12-09T05:33:32.903Z",
   "benchmarks": [],
   "sources": []
 }

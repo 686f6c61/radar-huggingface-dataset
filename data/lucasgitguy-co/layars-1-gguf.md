@@ -2,86 +2,84 @@
 
 ## Resumen
 
-Layars-1-GGUF es la distribucion en formato GGUF del modelo Layars-1, desarrollado por el usuario Lucasgitguy-co. Segun la model card, no se trata de un modelo de lenguaje convencional sino de un adaptador entrenado de pequeno tamano que se aplica sobre un modelo base fijado (pinned base model) definido en el fichero `adapter.json`, y cuyo dominio de aplicacion apunta a capas de imagen con canal alfa (RGBA) y componentes VAE, a juzgar por las etiquetas del repositorio (image-layers, rgba, vae).
+Layars-1-GGUF es la distribucion en formato GGUF del modelo Layars-1, publicado por el desarrollador independiente Lucasgitguy-co. Segun los metadatos del repositorio, no se trata de un modelo de lenguaje generativo al uso, sino de un contenedor de pesos orientado a "image-layers" y "rgba", con un VAE asociado y un pequeno adaptador entrenado que se aplica sobre un modelo base fijo definido en el archivo `adapter.json`. El repositorio declara un total de 10.372 parametros en safetensors y solo dos tensores en un unico archivo, lo que confirma que el contenido es un adaptador de tamano minimo y no un transformer completo.
 
-El dato de parametros totales registrado en safetensors es de 10.372, una cifra extraordinariamente baja que confirma que el artefacto es un adaptador o modulo auxiliar y no una red neuronal de gran escala. La model card advierte explicitamente de que llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente: el adaptador requiere el script `adapter_runtime.py` para aplicarse sobre el modelo base. Por tanto, el formato GGUF aqui no implica compatibilidad con el ecosistema estandar de inferencia GGUF.
+La relevancia de esta ficha es limitada y conviene ser explicito: no hay pipeline declarado, no hay idiomas declarados, no hay resultados de benchmarks propios y la propia model card advierte que llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente. El paquete GGUF existe como formato de distribucion de los pesos del adaptador, no como un modelo listo para inferencia con las herramientas habituales de la comunidad.
 
-El interes practico del repositorio es acotado y experimental: sirve como empaquetado reproducible de un adaptador para pipelines de generacion o manipulacion de imagenes por capas, con licencia MIT. No hay informacion publica sobre idiomas, benchmarks ni rendimiento, y el repositorio registra cero descargas y cero likes en el momento de la consulta.
+Por tanto, esta ficha documenta lo que el autor declara y marca como "no disponible" todo aquello que no aparece en la informacion proporcionada. Cualquier evaluacion de capacidades generativas, razonamiento o codigo queda fuera del alcance de los datos publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre modelo base fijado (Layars-1); dominio declarado: image-layers, rgba, vae |
-| Parametros totales | 10.372 (segun safetensors del repositorio) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el repositorio se declara como version GGUF del adaptador); niveles concretos no disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador sobre modelo base fijo (definido en `adapter.json`); orientado a image-layers y RGBA con VAE asociado. No es un transformer de lenguaje estandar |
+| Parametros totales | 10.372 (segun safetensors) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (formato del repositorio); niveles concretos no disponibles |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF; existe tambien variante MLX y formato original |
+| Formato de pesos | GGUF (con variantes original y MLX en repos separados) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base ni del adaptador. La model card indica que el repositorio contiene un adaptador entrenado de pequeno tamano en formato GGUF o MLX, acompanado del script `adapter_runtime.py`, que lo aplica al modelo base fijado nombrado en `adapter.json`. Las etiquetas del repositorio (image-layers, rgba, vae) sugieren un uso orientado a capas de imagen con canal alfa y a componentes de autoencoder variacional, pero no se detalla la topologia concreta.
+La informacion disponible describe el modelo como un adaptador pequeno entrenado que se aplica mediante `adapter_runtime.py` sobre el modelo base fijado en `adapter.json`. Los tags del repositorio (image-layers, rgba, vae) apuntan a un uso relacionado con capas de imagen y representaciones RGBA, con un VAE implicado, aunque la model card no detalla la topologia interna ni el rol exacto de cada componente. El repositorio GGUF contiene dos tensores en un unico archivo; uno de ellos se almacena con los ejes en orden GGUF, pero los valores son identicos al checkpoint original.
 
-Sobre el entrenamiento, la model card remite a la carpeta `training/` del repositorio de GitHub para explicar como se entreno el modelo y como reajustarlo, y a `calibration/README.md` para la calibracion aplicable. No se especifican numero de tokens, composicion del dataset, ni si hubo RLHF, DPO u otras tecnicas de alineacion. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El autor indica que los scripts de entrenamiento, codigo y evaluacion estan en el repositorio de GitHub `Gitguy268/layars-1`, y que la calibracion y el proceso de fine-tuning se documentan en las carpetas `calibration/` y `training/` del propio repo de Hugging Face. No se especifican numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO. La verificacion publicada el 2026-12-08 afirma que los dos tensores del repo GGUF son identicos valor a valor al checkpoint original en el commit `fafaeb8`, por lo que los resultados del modelo original se trasladan sin cambios a esta copia.
 
 ## Capacidades
 
-- Aplicacion de un adaptador entrenado sobre el modelo base Layars-1 mediante `adapter_runtime.py`.
-- Procesamiento orientado a capas de imagen con canal alfa (RGBA), segun las etiquetas del repositorio.
-- Integracion con componentes VAE, segun la etiqueta vae del repositorio.
-- Distribucion en dos formatos de runtime: GGUF y MLX (repositorio separado).
-- Generacion de texto: no disponible en la informacion proporcionada.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
+- Distribucion de pesos en GGUF de un adaptador de imagen (image-layers, RGBA) con VAE asociado, segun los tags del repositorio.
+- Aplicacion del adaptador sobre un modelo base fijo mediante `adapter_runtime.py`; no es un modelo autonomo.
+- Verificacion de integridad de pesos respecto al checkpoint original (identicos valor a valor).
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingues: no disponibles (no se declara ningun idioma).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles; los tags sugieren trabajo con imagenes, pero no se documenta una capacidad de vision de proposito general.
 
 ## Casos de uso
 
-- Investigacion sobre adaptadores de bajo numero de parametros: el repositorio permite estudiar como se empaqueta y aplica un adaptador de 10.372 parametros sobre un modelo base fijado, util para experimentos academicos sobre eficiencia de adaptacion.
-- Pipeline de composicion de imagenes por capas: las etiquetas image-layers y rgba apuntan a un uso en flujos de generacion o edicion de imagenes con transparencia, donde el adaptador se aplicaria sobre el modelo base para producir capas separadas.
-- Integracion con VAE en flujos de difusion: la etiqueta vae sugiere su uso como modulo auxiliar en pipelines que codifican o decodifican representaciones latentes de imagen.
-- Reproducibilidad de experimentos: al fijar el modelo base en `adapter.json` y publicar los scripts de entrenamiento en GitHub, el repositorio sirve para replicar resultados en entornos controlados.
-- Despliegue en Apple Silicon mediante la variante MLX: el repositorio Layars-1-MLX permite ejecutar el adaptador en hardware de Apple, adecuado para prototipado local.
-- Base para fine-tuning propio: la carpeta `training/` del repositorio de GitHub documenta como reajustar el adaptador, lo que permite adaptarlo a dominios especificos de capas de imagen.
-- Evaluacion de compatibilidad de runtimes: util para comprobar las limitaciones de llama.cpp y mlx-lm frente a arquitecturas no estandar, ya que la model card advierte de que no pueden ejecutar esta arquitectura directamente.
+- Investigacion sobre adaptadores de imagen: el paquete permite reproducir el adaptador sobre el modelo base fijado en `adapter.json` usando `adapter_runtime.py`, util para estudiar tecnicas de capas de imagen y representaciones RGBA.
+- Verificacion de integridad de pesos: el script `verify_pair.py` del repo de GitHub permite comprobar que la copia GGUF coincide valor a valor con el checkpoint original, util en auditorias de distribucion de modelos.
+- Experimentacion con VAE y capas RGBA: los tags indican un VAE implicado, por lo que el paquete puede servir para probar flujos de composicion de capas con canal alfa en pipelines de investigacion.
+- Distribucion ligera de pesos: con solo dos tensores y 10.372 parametros, el repo es adecuado para probar el formato GGUF como contenedor de adaptadores pequenos en entornos con recursos limitados.
+- Reproduccion de resultados del modelo original: dado que los pesos son identicos al commit `fafaeb8`, sirve para replicar las evaluaciones publicadas en la model card de Layars-1 sin depender del checkpoint original.
+- Integracion en flujos MLX: existe un repo MLX separado (`Layars-1-MLX`) para quienes trabajen en el ecosistema de Apple Silicon, aunque la model card advierte que mlx-lm no ejecuta esta arquitectura directamente.
+- Fine-tuning sobre el adaptador: la carpeta `training/` documenta como reentrenar el adaptador, lo que permite adaptarlo a variantes del modelo base o a nuevos datasets de imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a los resultados de la model card de Layars-1, que no se incluyen en los datos proporcionados; no se reproducen aqui para no inventar cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con 10.372 parametros en el adaptador, el peso del adaptador es despreciable; el requisito real vendria determinado por el modelo base Layars-1, cuyas especificaciones no se detallan.
+- VRAM estimada para inferencia: no disponible; con 10.372 parametros el adaptador en si es minimo, pero requiere cargar el modelo base fijado en `adapter.json`, cuyo tamano no se especifica.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del modelo base y del runtime `adapter_runtime.py`.
-- Opciones de despliegue: `adapter_runtime.py` (runtime propio del autor); llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente segun la model card. La variante MLX esta pensada para el ecosistema MLX de Apple.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base y del runtime.
+- Opciones de despliegue: `adapter_runtime.py` (runtime propio del autor); llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente segun la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores de capas de imagen con canal alfa), y las cifras de parametros y contexto del modelo base no se detallan, por lo que cualquier comparacion cuantitativa seria especulativa.
+No disponible. No se han proporcionado modelos comparables de la misma categoria (adaptadores de imagen con VAE y capas RGBA distribuidos en GGUF) ni datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente; el GGUF no es portable al ecosistema estandar de inferencia GGUF.
-- El adaptador requiere el modelo base fijado en `adapter.json`; no es un modelo autonomo y no funciona de forma aislada.
-- El numero de parametros registrado (10.372) es muy bajo, lo que limita cualquier expectativa de capacidad generativa general.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en dominios abiertos.
-- No se documentan idiomas soportados ni longitud de contexto.
-- El repositorio registra cero descargas y cero likes, sin evidencia de validacion por parte de la comunidad.
-- Aunque la licencia es MIT, conviene verificar las condiciones del modelo base Layars-1 antes de un uso comercial, ya que el adaptador depende de el.
-- No hay benchmarks publicados; no se recomienda su uso en produccion sin una evaluacion propia.
-- El contenido de la model card remite a documentacion externa (carpetas `calibration/` y `training/` del repositorio de GitHub) que no se ha podido verificar en la informacion proporcionada.
+- No es un modelo de lenguaje: no hay evidencia de capacidades de generacion de texto, razonamiento, codigo o matematicas.
+- No se puede ejecutar con llama.cpp ni mlx-lm; requiere el runtime propio `adapter_runtime.py` y el modelo base fijado en `adapter.json`.
+- Dependencia critica del modelo base: si el modelo base no esta disponible o cambia, el adaptador no funciona.
+- Sin idiomas declarados ni pipeline definido, lo que impide evaluar su comportamiento en tareas de NLP.
+- Riesgo de alucinacion: no evaluable con la informacion disponible; no hay benchmarks publicados en este repositorio.
+- Sesgos conocidos: no documentados.
+- Licencia MIT: permite uso comercial y modificacion, pero conviene verificar las licencias del modelo base y del VAE implicados, que pueden imponer restricciones adicionales.
+- Madurez baja: 56 descargas y 0 likes en el momento de la consulta, con repositorio creado en diciembre de 2026; no hay evidencia de uso en produccion.
+- La model card esta en ingles y no documenta limitaciones de contexto ni de idioma.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/Lucasgitguy-co/Layars-1-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/Lucasgitguy-co/Layars-1
+- Repositorio GGUF: https://huggingface.co/Lucasgitguy-co/Layars-1-GGUF
+- Modelo original: https://huggingface.co/Lucasgitguy-co/Layars-1
 - Variante MLX: https://huggingface.co/Lucasgitguy-co/Layars-1-MLX
 - Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/layars-1
-- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Herramientas de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Scripts de verificacion (verify_container.py / verify_pair.py): https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep

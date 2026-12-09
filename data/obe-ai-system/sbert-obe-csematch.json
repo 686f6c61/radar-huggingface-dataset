@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 22713216,
   "parameters_human": "22.7M",
@@ -54,32 +54,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Ordre de l'Empire britannique — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Ordre_de_l%27Empire_britannique",
-      "snippet": "4e classe : officier de l'Empire britannique (Officer of the British Empire) (OBE) ; 5e classe : membre de l'Empire britannique (Member …"
+      "task": "CO Matching (Top-1 Accuracy)",
+      "dataset": "OBE_Augmented_Dataset — Unique_Master_Questions",
+      "metric": "Top-1 Accuracy (Fine-Tuned)",
+      "value": 0.824
     },
     {
-      "title": "Order of the British Empire - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Order_of_the_British_Empire",
-      "snippet": "In 2019, comedian John Oliver turned down an offer of appointment as an OBE, which would have been part of the Queen's New …"
+      "task": "CO Matching (Top-1 Accuracy)",
+      "dataset": "OBE_Augmented_Dataset — Unique_Master_Questions",
+      "metric": "Top-3 Accuracy (Fine-Tuned)",
+      "value": 0.954
     },
     {
-      "title": "OBE — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/OBE",
-      "snippet": "Code OBE est un code qui peut signifier : Aéroport du comté d'Okeechobee aux États-Unis, selon la liste des codes AITA des …"
-    },
-    {
-      "title": "Que signifie OBE? - Abbreviation Finder",
-      "url": "https://www.abbreviationfinder.org/fr/acronyms/obe.html",
-      "snippet": "En résumé, OBE est une abréviation qui peut désigner différents termes selon le contexte, et son interprétation peut varier selon …"
-    },
-    {
-      "title": "Qu'est-ce qu'une OBE? - NDE (Near Death Experience) et Science",
-      "url": "https://nde.medicalistes.fr/obe/",
-      "snippet": "Nov 21, 2023 · Une expérience hors du corps (OBE en anglais pour Out of Body Experience) Une OBE, ou Out-of-Body Experience …"
+      "task": "CO Matching (Top-1 Accuracy)",
+      "dataset": "OBE_Augmented_Dataset — Unique_Master_Questions",
+      "metric": "Macro F1-Score (Fine-Tuned)",
+      "value": 0.7957
     }
-  ]
+  ],
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "superstition123",
   "url": "https://huggingface.co/superstition123/SENTRON-A1-MUSIC",
   "created_at": "2026-12-08T12:59:13.000Z",
-  "updated_at": "2026-12-08T13:03:47.000Z",
+  "updated_at": "2026-12-08T17:12:55.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
     "hi"
   ],
   "tags": [
+    "safetensors",
     "musicgen",
     "text-to-music",
     "sentron",
@@ -27,15 +28,17 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 10,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "parameters": 588990022,
+  "parameters_human": "589.0M",
+  "storage_bytes": 1234681300,
+  "storage_human": "1.2 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

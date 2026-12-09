@@ -131,11 +131,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 237287469869,
+  "storage_bytes": 237287303664,
   "storage_human": "237.3 GB",
   "context_length": null,
   "base_model": "pfnet/plamo-3-translate-31b",

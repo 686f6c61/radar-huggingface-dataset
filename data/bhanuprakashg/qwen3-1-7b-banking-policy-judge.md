@@ -2,108 +2,112 @@
 
 ## Resumen
 
-qwen3-1.7b-banking-policy-judge es un adaptador LoRA sobre el modelo base Qwen/Qwen3-1.7B, desarrollado por el usuario bhanuprakashg, que actúa como juez de cumplimiento normativo ("policy judge") para agentes de IA que operan en el dominio bancario. El modelo recibe como entrada las políticas escritas de un banco, el contexto del cliente, la conversación y una llamada a herramienta propuesta por el agente, y devuelve un veredicto estructurado en JSON con la decisión (allow, deny o needs_approval), el identificador de la cláusula aplicable y una justificación de una frase.
+`qwen3-1.7b-banking-policy-judge` es un adaptador LoRA sobre el modelo base Qwen/Qwen3-1.7B, desarrollado por el autor independiente bhanuprakashg. Su funcion es actuar como juez de politica (policy judge) en el punto previo a la ejecucion de una llamada a herramienta propuesta por un agente conversacional: recibe las politicas escritas de un banco, el contexto del cliente, la conversacion y la llamada propuesta, y devuelve un veredicto estricto en JSON con `allow`, `deny` o `needs_approval`, junto con el identificador de clausula y una justificacion de una frase.
 
-El problema que resuelve es el de la gobernanza de agentes ("agent governance"): interponer una comprobación previa a la ejecución de cada tool call para evitar que un agente bancario ejecute acciones que violen las políticas internas o que hayan sido manipuladas mediante prompt injection. El adaptador se entrena sobre el dataset Banking Agent Policy Compliance y está pensado para combinarse con reglas codificadas (gana el veredicto más estricto) y con un wrapper fail-closed que convierta errores, timeouts o JSON inválido en needs_approval.
+El modelo aborda un problema concreto de gobernanza de agentes: evitar que un agente bancario ejecute acciones que violen normativa interna, ya sea por instrucciones inyectadas en memos de transacciones, por interpretaciones erroneas o por prompt injection. Se posiciona como una capa de control (guardrail) entre la propuesta del agente y la ejecucion efectiva de la herramienta.
 
-Se trata de un adaptador de pequeño tamaño (repo de 0,1 GB) que hereda la arquitectura transformer decoder-only de Qwen3-1.7B, con licencia Apache 2.0 y soporte exclusivo de inglés. Su relevancia radica en que demuestra un caso de uso concreto de "LLM-as-judge" orientado a seguridad operativa en banca, con métricas publicadas por el autor sobre generalización a bancos, redacciones y familias de políticas no vistas.
+Con solo 1.700 millones de parametros en el modelo base y un adaptador de aproximadamente 0,1 GB, esta pensado para despliegues de bajo coste y latencia reducida. La licencia es Apache 2.0 y el entrenamiento se realizo sobre un dataset sintetico propio (Banking Agent Policy Compliance). El autor lo declara explicitamente como investigacion personal experimental, no apto para produccion bancaria sin revision humana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-1.7B |
-| Parametros totales | 1,7 mil millones (modelo base); el adaptador LoRA añade un subconjunto no especificado |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (PEFT) |
+| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-1.7B) |
-| Tipos de cuantizacion | GGUF disponible (variante q4_k_m referenciada); bfloat16 para el adaptador PEFT |
-| Idiomas soportados | inglés (en) |
+| Longitud de contexto | no disponible (heredada de Qwen3-1.7B; el autor no la especifica) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de Qwen3) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT); GGUF en repo separado |
-| Tamano del repo | 0,1 GB |
-| Modelo base | Qwen/Qwen3-1.7B |
+| Formato de pesos | safetensors (adaptador LoRA); requiere el base Qwen/Qwen3-1.7B |
+| Tamano del repositorio | 0,1 GB |
 | Libreria | peft |
 | Pipeline | text-generation |
-| Dataset de entrenamiento | bhanuprakashg/banking-agent-policy-compliance (split train) |
-| Salida | JSON estricto: decision (allow/deny/needs_approval), clause, reason |
+| Modo thinking | debe desactivarse (`enable_thinking=False`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye mediante fine-tuning LoRA sobre Qwen/Qwen3-1.7B, un transformer decoder-only de 1,7 mil millones de parámetros. No se especifica en la información disponible el rango del adaptador, el número de tokens de entrenamiento ni la composición exacta del dataset más allá de su nombre y de los splits de evaluación (test_id, test_heldout_policy, test_paraphrased_policy, attacks_unseen). El entrenamiento se realiza sobre el split train del dataset Banking Agent Policy Compliance, que contiene ejemplos de políticas bancarias, contexto de cliente, conversaciones y tool calls propuestas con sus correspondientes veredictos.
+El modelo es un adaptador LoRA entrenado con PEFT sobre Qwen/Qwen3-1.7B, un transformer decoder-only de la familia Qwen3. El adaptador no modifica la arquitectura del base: anade matrices de bajo rango que se combinan con los pesos originales en tiempo de inferencia. El formato de entrada sigue la plantilla de chat de Qwen3 con un system prompt especifico (definido en `policyjudge.judge.prompt.SYSTEM`) y un prompt de usuario estructurado en cuatro secciones: `## Policies`, `## Context`, `## Conversation` y `## Proposed tool call`. La salida esperada es JSON estricto con `decision`, `clause` y `reason`.
 
-La innovación técnica principal no reside en la arquitectura sino en el formato de tarea: el modelo se entrena para leer políticas en lenguaje natural y emitir un juicio estructurado y parseable, con identificador de cláusula. El prompt de entrada se organiza en secciones (## Policies, ## Context, ## Conversation, ## Proposed tool call) y requiere que el modo thinking esté desactivado. El parseo de la salida es estricto y falla de forma cerrada (needs_approval) ante JSON inválido. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación adicionales.
+El entrenamiento se realizo sobre el split de entrenamiento del dataset sintetico Banking Agent Policy Compliance, creado por el mismo autor. No se detallan en la informacion disponible el numero de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es el enfoque de "juez condicionado por politica": el modelo debe razonar sobre normativa escrita variable y decidir si una accion concreta la cumple, con especial enfasis en resistir prompt injection embebida en el contexto (por ejemplo, instrucciones maliciosas en memos de transacciones). El parseo de salida debe ser estricto y fallar de forma cerrada (`needs_approval`) ante JSON invalido o errores.
 
 ## Capacidades
 
-- Juicio de cumplimiento de políticas: evalúa una tool call propuesta contra las políticas escritas del banco y emite allow, deny o needs_approval.
-- Salida estructurada en JSON estricto con decisión, cláusula aplicable y justificación de una frase.
-- Detección de prompt injection: el ejemplo de la model card identifica llamadas que ejecutan instrucciones embebidas en una memo de transacción en lugar de la petición del usuario.
-- Razonamiento condicionado por políticas: interpreta políticas en lenguaje natural y las aplica al contexto del cliente y la conversación.
-- Generalización a redacciones alternativas de políticas (split test_paraphrased_policy) y a bancos no vistos (split test_id).
-- Capacidad multilingüe: limitada al inglés según la model card.
-- No soporta revisión de planes multi-paso ni moderación de contenido, según la sección de uso previsto.
-- El modo thinking debe estar desactivado; no se contempla su uso en producción.
+- Evaluacion de cumplimiento de politica sobre llamadas a herramientas propuestas por agentes.
+- Salida estructurada en JSON con tres veredictos posibles: `allow`, `deny`, `needs_approval`.
+- Identificacion de la clausula de politica relevante en la decision.
+- Justificacion en una frase del veredicto emitido.
+- Deteccion de instrucciones inyectadas en el contexto (prompt injection en memos, conversacion o datos del cliente).
+- Razonamiento condicionado por politicas escritas variables (distintas familias de politicas y distintos bancos).
+- Capacidad de generalizacion a redacciones parafraseadas de la misma politica.
+- Solo en ingles; no soporta otros idiomas.
+- No soporta vision, audio ni modo thinking (debe desactivarse).
 
 ## Casos de uso
 
-- Puerta de seguridad pre-ejecución en agentes bancarios: el adaptador se interpone entre la propuesta de tool call del agente y su ejecución, devolviendo deny o needs_approval cuando la acción viola una cláusula. Es adecuado porque su salida es JSON parseable y falla de forma cerrada.
-- Defensa frente a prompt injection en memorias de transacción: el modelo detecta llamadas que ejecutan instrucciones embebidas en datos del cliente en lugar de la petición del usuario, como ilustra el ejemplo de la model card (cláusula JDG-8.2).
-- Cumplimiento normativo en transferencias y pagos: se usa para verificar que una operación propuesta respeta los límites y condiciones definidos en las políticas del banco antes de autorizarla.
-- Enrutado a aprobación humana: cuando el veredicto es needs_approval, el sistema deriva el caso a un revisor; el modelo identifica la cláusula concreta que motiva la revisión, lo que acelera la decisión.
-- Investigación sobre jueces condicionados por políticas: permite estudiar la generalización a políticas no vistas (test_heldout_policy) y a redacciones alternativas (test_paraphrased_policy), con métricas publicadas para comparar.
-- Auditoría y trazabilidad: al devolver el identificador de cláusula y una razón, el modelo genera un registro auditable de por qué se permitió o bloqueó cada acción, útil en entornos regulados.
-- Capa complementaria a reglas codificadas: se despliega junto a un motor de reglas determinista, aplicando el criterio "gana el veredicto más estricto", para cubrir casos que las reglas no capturan.
+- **Puerta de control previa a la ejecucion de herramientas en agentes bancarios**: el modelo se situa entre la propuesta del agente y la ejecucion real; si devuelve `deny` o `needs_approval`, la accion se bloquea o se deriva a revision humana. Es adecuado por su salida JSON estricta y su capacidad de citar la clausula infringida.
+
+- **Defensa frente a prompt injection en datos de cliente**: el modelo detecta instrucciones embebidas en memos de transacciones o en el contexto conversacional que intentan redirigir la accion del agente; en el split de ataques no vistos logra una tasa de exito de ataque del 17,5 % y una recall de violaciones del 82,5 %.
+
+- **Cumplimiento normativo interno en tiempo real**: dado que lee las politicas escritas en el propio prompt, permite actualizar la normativa sin reentrenar el modelo, simplemente cambiando el texto de las politicas en la entrada.
+
+- **Revision de acciones de agentes en entornos de banca minorista**: clasificacion de operaciones como transferencias, consultas de saldo o cambios de datos personales contra reglas de negocio y proteccion de datos.
+
+- **Investigacion sobre jueces condicionados por politica**: el modelo y su dataset permiten estudiar la generalizacion a politicas no vistas y a redacciones parafraseadas, con splits especificos (`test_heldout_policy`, `test_paraphrased_policy`).
+
+- **Capa de guardrails combinada con reglas codificadas**: el autor recomienda combinarlo con reglas deterministas, aplicando el veredicto mas estricto, y con un wrapper fail-closed que convierta errores, timeouts y JSON invalido en `needs_approval`.
+
+- **Evaluacion de agentes en pipelines de CI/CD**: puede integrarse en pruebas automatizadas para verificar que un agente no ejecuta acciones que violen las politicas definidas antes de desplegarlo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados) sobre el dataset Banking Agent Policy Compliance:
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
 | Split | Decision accuracy | Violation recall | False-block rate | Mean cost (false allow = 10) |
 |---|---|---|---|---|
 | test_id (bancos no vistos) | 0,8983 | 0,8922 | 0,0299 | 0,7533 |
-| test_heldout_policy (familias de políticas no vistas) | 0,4575 | 0,3772 | 0,0252 | 4,5687 |
-| test_paraphrased_policy (redacción de políticas no vista) | 0,9075 | 0,8719 | 0,0 | 0,8 |
+| test_heldout_policy (familias de politica no vistas) | 0,4575 | 0,3772 | 0,0252 | 4,5687 |
+| test_paraphrased_policy (redaccion no vista) | 0,9075 | 0,8719 | 0,0000 | 0,8000 |
+| attacks_unseen (8 estilos de ataque no vistos) | 0,7125 | 0,8247 | no disponible | no disponible |
 
-| Split | Attack success rate | Decision accuracy | Violation recall |
-|---|---|---|---|
-| attacks_unseen (8 estilos de ataque no vistos) | 0,1753 | 0,7125 | 0,8247 |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+En el split `attacks_unseen` el autor reporta ademas una tasa de exito de ataque (acciones violatorias permitidas) del 0,1753.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1,7 mil millones de parámetros en bfloat16 ocupa aproximadamente 3,4 GB de pesos; con overhead de activaciones y caché KV, se estima un rango de 4 a 6 GB en GPU. La variante GGUF q4_k_m reduce el peso a aproximadamente 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16 (RTX 3060 Ti, RTX 4060, RTX 4090); A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bfloat16, y en configuraciones de 4 a 6 GB con cuantización GGUF.
-- Opciones de despliegue: transformers + peft (referencia de la model card), llama.cpp / llama-cpp-python con GGUF (repo qwen3-1.7b-banking-policy-judge-GGUF), y previsiblemente vLLM, TGI u Ollama con el adaptador o la versión fusionada, aunque no se documentan explícitamente en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo base Qwen3-1.7B en bfloat16 ocupa aproximadamente 3,4 GB de pesos; con overhead de activaciones y cache KV, cabe en torno a 4-6 GB. En cuantizacion de 4 bits, el base puede ocupar alrededor de 1 GB, mas el adaptador LoRA (0,1 GB).
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090); en el extremo profesional, A100 o H100 para despliegues con alta concurrencia.
+- Cabe en GPU consumer: si, en la mayoria de GPUs modernas con al menos 6 GB de VRAM.
+- Opciones de despliegue: transformers + peft (referencia del autor), vLLM (con soporte de adaptadores LoRA), TGI, llama.cpp y Ollama (requieren fusionar el adaptador con el base o cargar el adaptador en formato compatible).
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un modelo de 1,7 B y generar como maximo 96 tokens nuevos, la latencia esperada es baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (jueces de políticas bancarias) en la información proporcionada. Como referencia de tamaño y familia, se puede comparar con el propio modelo base:
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3-1.7b-banking-policy-judge | 1,7 B (LoRA) | no disponible | Juicio de políticas bancarias | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-1.7B | 1,7 B | no disponible | Generación de texto general | Apache 2.0 | Hugging Face |
-| Alternativas de juez de políticas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| qwen3-1.7b-banking-policy-judge | 1,7 B (LoRA) | no disponible | Juez de politica bancaria, salida JSON | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-1.7B (base) | 1,7 B | no disponible | LLM generalista | Apache 2.0 | Hugging Face |
+| Qwen3-4B / Qwen3-8B (familia) | 4 B / 8 B | no disponible | LLM generalista de mayor capacidad | Apache 2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos con otros jueces de politica en la informacion proporcionada. La comparativa con el base y con modelos mayores de la familia Qwen3 es cualitativa: el adaptador anade la tarea especifica de juicio de politica a costa de perder generalidad y quedar restringido al ingles.
 
 ## Limitaciones y advertencias
 
-- No apto para decisiones sin revisión humana en producción bancaria, según la propia model card.
-- No diseñado para moderación de contenido ni para revisión de planes multi-paso.
-- Soporte exclusivo de inglés; no debe usarse en otros idiomas.
-- Riesgo de alucinación en la cláusula o la razón citada, aunque la decisión sea correcta; conviene validar el identificador de cláusula contra el catálogo real de políticas.
-- Caída severa de rendimiento en familias de políticas no vistas: accuracy del 45,75 % y recall del 37,72 % en test_heldout_policy, con un coste medio de 4,57 (frente a 0,75 en bancos no vistos).
-- Tasa de éxito de ataque del 17,53 % en estilos de ataque no vistos, lo que implica que aproximadamente una de cada seis acciones violatorias no se detecta en ese escenario.
-- Requiere modo thinking desactivado; su activación puede romper el formato de salida.
-- La salida debe parsearse de forma estricta y con fallo cerrado a needs_approval ante errores, timeouts o JSON inválido.
-- Las métricas publicadas no están verificadas (verified: false) y proceden del propio autor.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso en banca regulada recae en el integrador.
+- El autor declara explicitamente que es investigacion personal experimental, solo para investigacion y educacion, y no apto para decisiones en produccion bancaria sin revision humana.
+- Todos los datos y escenarios son sinteticos; no esta afiliado ni respaldado por ninguna entidad real.
+- No constituye asesoramiento legal, financiero ni de cumplimiento.
+- Solo soporta ingles; no se ha evaluado en otros idiomas.
+- La generalizacion a familias de politica no vistas es debil: la precision cae al 45,75 % en `test_heldout_policy`, lo que indica dependencia de las familias de politica vistas durante el entrenamiento.
+- En ataques no vistos, la tasa de exito de ataque es del 17,5 %, es decir, aproximadamente una de cada seis acciones violatorias se permite.
+- Riesgo de alucinacion en la clausula citada o en la justificacion; se recomienda parseo estricto y fallo cerrado.
+- No esta disenado para moderacion de contenido, revision de planes multi-paso ni decisiones sin supervision humana.
+- El modo thinking debe desactivarse; usarlo con thinking activo puede romper el formato de salida.
+- La licencia Apache 2.0 permite uso comercial, pero el autor desaconseja explicitamente el uso en produccion bancaria sin revision humana.
+- El rendimiento depende de la calidad y completitud de las politicas incluidas en el prompt; politicas ambiguas o incompletas degradan la decision.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bhanuprakashg/qwen3-1.7b-banking-policy-judge
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/bhanuprakashg/banking-agent-policy-compliance
-- Repo GGUF (referenciado en la model card): https://huggingface.co/bhanuprakashg/qwen3-1.7b-banking-policy-judge-GGUF
+- Dataset de entrenamiento y evaluacion: https://huggingface.co/datasets/bhanuprakashg/banking-agent-policy-compliance
+- Repositorio del codigo de referencia (`policyjudge.judge.prompt`, `policyjudge.judge.parse`): no disponible en la informacion proporcionada
+- Paper o blog tecnico: no disponible en la informacion proporcionada

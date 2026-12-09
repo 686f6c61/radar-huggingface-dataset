@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Pictograph-SceneParse150-M es un modelo de segmentación de instancias publicado por Pictograph Research, construido sobre la arquitectura RF-DETR Seg Medium (familia DETR, transformers con predicción de conjuntos) y distribuido exclusivamente en formato ONNX. Resuelve el problema del *scene parsing*: dado un RGB, devuelve máscaras de instancia con polígono, caja envolvente, clase y confianza sobre un vocabulario de 150 clases de escenas (interiores y exteriores: pared, edificio, cielo, suelo, coche, persona, mesa, etc.). Es relevante porque ofrece un detector-segmentador de tamano medio con licencia permisiva (BSD 3-Clause), resolución de entrada fija de 432x432 y un repo de solo 0,1 GB, lo que lo hace desplegable en CPU o en GPUs de gama baja mediante ONNX Runtime.
+PG-SceneParse150-M es un modelo de segmentación de instancias desarrollado por Pictograph Research, obtenido mediante fine-tuning del modelo base Roboflow RF-DETR Seg Medium sobre el conjunto de datos ADE-20K. Está diseñado para el análisis de escenas interiores y exteriores, segmentando hasta 150 clases semánticas que abarcan elementos arquitectónicos (paredes, techos, ventanas, puertas), mobiliario (mesas, sillas, sofás, armarios), elementos naturales (árboles, cielo, agua, montañas) y objetos cotidianos. El modelo resuelve la tarea de comprender la composición espacial de una fotografía, devolviendo máscaras poligonales por instancia con sus cajas delimitadoras y puntuaciones de confianza.
 
-El modelo declara 26,4 % de mAP y 41,4 % de mAP@50 sobre su conjunto de evaluación, métricas no verificadas de forma independiente según la propia model card. Se entrenó durante 12 épocas sobre 22.207 imágenes a 432x432, con tamano de lote 4 y tasa de aprendizaje 0,0002.
+Arquitectónicamente se apoya en RF-DETR Seg Medium, un transformer de detección en tiempo real con cabecera de segmentación, distribuido como pesos ONNX en precisión FP32 con una resolución de entrada fija de 432x432 píxeles. El repositorio ocupa aproximadamente 0,1 GB y se distribuye bajo licencia BSD 3-Clause, lo que permite uso comercial sin restricciones significativas.
 
-Su interés practico esta en el pipeline de pre-anotacion y en aplicaciones de visión por computador que necesitan máscaras por instancia con latencia baja y sin dependencia de un framework de deep learning completo: basta ONNX Runtime más el SDK de Pictograph para el pre/post-procesado. No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni razonamiento multi-paso.
+Su relevancia actual radica en que ofrece una alternativa ligera y desplegable en CPU (vía ONNX Runtime) para segmentación de escenas con un vocabulario amplio de 150 clases, algo poco habitual en modelos de este tamaño. Con 35 descargas y una única interacción en Hugging Face, se trata de un modelo de nicho orientado a pipelines de visión por computador que necesitan etiquetado estructural de imágenes sin depender de GPUs dedicadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RF-DETR Seg Medium (transformer tipo DETR con cabeza de segmentación de instancias) |
-| Parametros totales | no disponible (el repo ocupa 0,1 GB con pesos FP32, coherente con un modelo de tamano medio) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la entrada es una imagen de 432x432) |
-| Tipos de cuantizacion | no disponible; solo se publican pesos en FP32, sin variantes INT8/FP16 |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades linguisticas) |
+| Arquitectura | RF-DETR Seg Medium (detection transformer con cabecera de segmentación) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 432x432) |
+| Tipos de cuantización | FP32 (pesos ONNX en precisión completa); no se documentan otras |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | BSD 3-Clause |
 | Formato de pesos | ONNX (`pictograph-sceneparse150-m.onnx`) + `config.json` |
 
-Otros datos: tarea `image-segmentation` / segmentación de instancias, 150 clases, salida con polígonos, cajas y confianza, repo de 0,1 GB, version 1.0.0.
-
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia RF-DETR en su variante Seg Medium, una arquitectura de detección-segmentación basada en transformers con predicción de conjuntos (sin anclas ni NMS en el diseño original de DETR) y una cabeza que produce máscaras por instancia. La model card indica `base_model: roboflow/rf-detr-base` y la etiqueta `rf-detr-seg-medium`; los detalles del backbone, el número de capas y el total de parámetros no se especifican en la información disponible.
+El modelo parte de RF-DETR Seg Medium, un detector transformer en tiempo real que combina un backbone de extracción de características con un decoder transformer y una cabecera de segmentación de instancias. La salida se compone de máscaras por instancia que el SDK de Pictograph poligoniza, junto con cajas delimitadoras y puntuaciones de confianza. La entrada es una imagen RGB de 432x432 píxeles en formato NCHW float32, con la normalización especificada en el `config.json` del repositorio.
 
-El entrenamiento se realizó sobre 22.207 imágenes con entrada de 432x432 píxeles, 12 épocas, batch size 4, learning rate 0,0002 y precisión FP32, dando lugar a la versión 1.0.0. El vocabulario de 150 clases coincide con el del benchmark MIT SceneParse150/ADE20K (la model card solo lista las 60 primeras: wall, building, sky, floor, tree, ceiling, road, bed, windowpane, grass, etc.). No se documenta el uso de RLHF, DPO ni técnicas de destilación; tampoco se detalla la composición del dataset ni si hubo aumentos de datos o congelación de capas. La innovación practica del artefacto es el empaquetado: pesos ONNX listos para inferencia con ONNX Runtime y un SDK que reproduce exactamente el pre/post-procesado del autor.
+El entrenamiento se realizó mediante fine-tuning sobre ADE-20K, un conjunto de 22.207 imágenes anotadas con 150 clases de escena. Los hiperparámetros documentados son: 12 épocas, batch size de 4, learning rate de 0.0002 y precisión FP32. No se especifica en la información disponible el número total de tokens de entrenamiento (no aplica a visión), la composición detallada del dataset más allá de su tamaño, ni si se emplearon técnicas de aumento de datos o regularización adicionales. Tampoco se documenta el uso de RLHF/DPO, algo esperable en un modelo de visión. La versión del modelo es 1.0.0.
 
 ## Capacidades
 
-- Segmentación de instancias en imágenes RGB con salida de máscara poligonizada, caja envolvente, nombre de clase y confianza.
-- Reconocimiento de 150 categorías de escena, incluyendo interiores (wall, floor, ceiling, bed, sofa, cabinet, table, chair, sink, bathtub) y exteriores (sky, road, sidewalk, grass, mountain, sea, sand, field, tree, building, skyscraper).
-- Clases de movilidad y entorno viario: car, road, sidewalk, path, runway, railing, fence, stairs.
-- Objetos y personas: person, box, signboard, screen_door, mirror, lamp, rug, cushion, pillow.
-- Inferencia en CPU o GPU a través de ONNX Runtime (FP32), sin necesidad de PyTorch.
-- Integración con el SDK de Pictograph (`load_model`, `InstanceSegmentationModel`, `predict`) para obtener objetos `InstanceSegmentationResult` con polígonos y cajas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades de visión-lenguaje (VQA, captioning) ni audio.
+- Segmentación de instancias en imágenes con 150 clases de escena (primeras 60 documentadas: pared, edificio, cielo, suelo, árbol, techo, carretera, cama, ventana, hierba, armario, acera, persona, tierra, puerta, mesa, montaña, planta, cortina, silla, coche, agua, cuadro, sofá, estantería, casa, mar, espejo, alfombra, campo, sillón, asiento, valla, escritorio, roca, armario ropero, lámpara, bañera, barandilla, cojín, base, caja, columna, cartel, cómoda, mostrador, arena, lavabo, rascacielos, chimenea, nevera, grada, camino, escaleras, pista, vitrina, mesa de billar, almohada, puerta mosquitera, escalinata).
+- Detección de objetos con cajas delimitadoras asociadas a cada instancia segmentada.
+- Salida de máscaras poligonales (polígonos con anillos exteriores) listas para integración en pipelines de anotación o visualización.
+- Inferencia en CPU mediante ONNX Runtime, sin requerir GPU.
+- Integración con el SDK de Pictograph, que aplica el preprocesado y postprocesado exactos del modelo.
+- Despliegue como endpoint alojado o API a través de la plataforma Pictograph.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües (es un modelo puramente visual).
 
 ## Casos de uso
 
-- Pre-anotacion de datasets de segmentación: el modelo genera polígonos y cajas por instancia sobre imágenes nuevas, que un equipo de etiquetado revisa y corrige; con 26,4 % de mAP sirve como acelerador del etiquetado, no como sustituto de la revisión humana.
-- Análisis de fotografía inmobiliaria: detección y medición aproximada de estancias y mobiliario (wall, floor, bed, sofa, table, cabinet, windowpane) para generar descripciones estructuradas o planos esquemáticos a partir de fotos, aprovechando que la entrada 432x432 mantiene el coste por imagen bajo.
-- Etiquetado automático y búsqueda visual en bibliotecas de imágenes: indexar por clase dominante y por instancias (sky, sea, mountain, building, person) para filtros y motores de búsqueda internos.
-- Edición fotográfica asistida: segmentación de cielo, suelo, agua y vegetación (sky, floor, water, grass, tree, plant) para sustituir fondos o aplicar ajustes locales por máscara.
-- Mapas semánticos para robótica y navegación indoor: al devolver máscaras por instancia de floor, wall, door, table, chair y stairs, se puede construir una rejilla de ocupación semántica a partir del flujo de vídeo, procesando cada frame con ONNX Runtime en la propia CPU del robot o en una GPU embebida.
-- Automatización de inventario en obra o industria: conteo de column, wall, fence, box, cabinet y counter en inspecciones periódicas, con la ventaja de una licencia BSD 3-Clause que permite uso comercial sin royalties.
-- Prototipado rápido de APIs de visión: desplegar el endpoint alojado de Pictograph o autoalojarlo con ONNX Runtime para validar un producto de segmentación antes de invertir en un modelo propio.
+- Anotación automática de datasets de interiorismo y arquitectura: el modelo segmenta paredes, suelos, techos, ventanas y mobiliario en fotografías de habitaciones, generando máscaras poligonales que pueden precargarse en herramientas de etiquetado para revisión humana, reduciendo el tiempo de anotación manual.
+- Análisis de escenas para realidad aumentada: la segmentación de superficies como suelo, paredes y mesas permite a aplicaciones de RA identificar planos de apoyo y regiones donde colocar objetos virtuales, usando las máscaras y cajas delimitadoras como entrada geométrica.
+- Moderación y clasificación de contenido visual: la detección de personas, camas, bañeras o piscinas en imágenes permite filtrar o etiquetar contenido sensible en plataformas de compartición de fotos, aprovechando las 150 clases del vocabulario.
+- Automatización de inventario inmobiliario: a partir de fotografías de viviendas, el modelo identifica y localiza electrodomésticos (nevera), mobiliario (sofá, mesa, armario) y elementos estructurales (ventana, puerta, escaleras), alimentando fichas de propiedades de forma semiautomática.
+- Segmentación para edición fotográfica asistida: las máscaras por instancia de cielo, árbol, agua o edificio permiten aplicar reemplazos de fondo o ajustes selectivos de color en herramientas de retoque, con la ventaja de operar en CPU sin infraestructura GPU.
+- Análisis de escenas urbanas y exteriores: la detección de carretera, acera, coche, edificio, rascacielos y valla posibilita estudios de accesibilidad o planificación urbana a partir de fotografías de calle, con salida estructurada por instancia.
+- Preprocesado para pipelines de visión en dispositivos de borde: al ejecutarse en ONNX Runtime sobre CPU, el modelo puede desplegarse en servidores sin GPU o en entornos con recursos limitados para tareas de indexación y búsqueda visual.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente, campo `verified: false`), sobre un conjunto de evaluación sin nombre publico:
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Metrica | Valor |
-|---|---:|
-| mAP | 0,2639 (26,4 %) |
-| mAP@50 | 0,4141 (41,4 %) |
+| Métrica | Valor |
+|---|---|
+| mAP | 26,39 % |
+| mAP@50 | 41,41 % |
 
-No se han publicado en la información disponible resultados desglosados por clase, curvas precision-recall, latencia ni comparaciones con Mask R-CNN o SegFormer sobre el mismo split. Tampoco se indica el tamano del conjunto de evaluación.
+Evaluados sobre el conjunto de datos ADE-20K para la tarea de segmentación de instancias. No se han publicado en la información disponible resultados comparativos con otros modelos sobre el mismo conjunto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con pesos FP32 y un repo de 0,1 GB, la inferencia cabe holgadamente en menos de 1 GB de memoria, pero es una estimación derivada, no un dato del autor.
-- GPU recomendadas: no especificadas. Por tamano y resolución de entrada (432x432 FP32), cualquier GPU consumer con al menos 2 GB es suficiente en la practica: GTX 1650, RTX 3050/3060, RTX 4060/4090. Para lotes grandes en servidor, A100 o H100 estan sobredimensionadas para este modelo.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con soporte CUDA y en iGPU modernas vía ONNX Runtime; también en CPU.
-- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider` o `CUDAExecutionProvider`), SDK de Pictograph (`pip install "pictograph[inference]"`), API alojada de Pictograph y endpoints gestionados desde su plataforma. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión.
-- Latencia y throughput: no disponibles. La model card solo indica que el modelo corre en FP32 con `onnxruntime` y que el post-procesado arquitectónico lo resuelve el SDK.
+- VRAM estimada: no disponible de forma explícita; al ser un modelo de 0,1 GB en FP32 y entrada de 432x432, la huella de memoria es reducida y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el modelo está pensado para ejecutarse también en CPU. GPU de gama alta (A100, H100) no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.), aunque su diseño prioriza la inferencia en CPU.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), SDK de Pictograph (`pip install "pictograph[inference]"`), endpoint alojado en Pictograph. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión ONNX).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Arquitectura | Parametros | Contexto/entrada | mAP | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Pictograph-SceneParse150-M | Segmentación de instancias, 150 clases | RF-DETR Seg Medium, ONNX | no disponible | 432x432 | 26,4 % (mAP@50 41,4 %) | BSD 3-Clause | Hugging Face + Pictograph |
-| roboflow/rf-detr-base (modelo base declarado) | Detección/segmentación | RF-DETR | no disponible | no disponible | no disponible en la información | no disponible en la información | Hugging Face |
-| aisuko/ft-segformer-with-sceneparse150 | Segmentación semántica, scene_parse_150 | SegFormer (nvidia/mit-b0) | no disponible | no disponible | no disponible en la información | no disponible en la información | Hugging Face |
-| Modelos del devkit MIT SceneParse150 | Segmentación semántica | FCN y variantes | no disponible | no disponible | no disponible en la información (remite a la validación del benchmark) | solo investigación | GitHub CSAILVision |
+No se dispone de datos de benchmarks de modelos comparables sobre ADE-20K en la información proporcionada. Como referencia cualitativa, se puede comparar con el modelo base y con alternativas genéricas de segmentación:
 
-Diferencias clave: frente a los modelos del devkit MIT (restringidos a investigación), este modelo es BSD 3-Clause y por tanto apto para uso comercial; frente a SegFormer, produce instancias separadas con polígono en lugar de un mapa semántico denso, lo que cambia el tipo de consumidor aguas abajo. No hay datos publicados que permitan comparar cifras entre estas alternativas en igualdad de condiciones.
+| Modelo | Tipo | Clases | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PG-SceneParse150-M | RF-DETR Seg Medium fine-tuned | 150 | 432x432 | BSD 3-Clause | ONNX en Hugging Face |
+| Roboflow RF-DETR Seg Medium | RF-DETR Seg Medium base | no disponible | no disponible | no disponible | Hugging Face / Roboflow |
+| Segment Anything (SAM) | Segmentación promptable | sin clases semánticas | variable | Apache 2.0 (versión original) | Público |
+
+La comparación cuantitativa de rendimiento con SAM u otros segmentadores no está disponible en la información proporcionada, ya que las métricas publicadas se limitan al mAP sobre ADE-20K y no hay resultados de terceros sobre el mismo conjunto.
 
 ## Limitaciones y advertencias
 
-- Rendimiento moderado: 26,4 % de mAP implica máscaras imprecisas y perdidas de instancia frecuentes; no es adecuado como único componente en un sistema critico sin revisión humana o un modelo de mayor precision.
-- Métricas no verificadas (`verified: false`); el conjunto de evaluación no esta identificado ni su tamano documentado, por lo que la cifra no es directamente comparable con resultados publicos sobre el *val split* oficial de SceneParse150.
-- La model card solo enumera 60 de las 150 clases; el resto del vocabulario no esta documentado en la información disponible, lo que complica el mapeo de salidas.
-- Clases visualmente confundibles (wall/column/building, floor/earth/field, sidewalk/path/road, sea/water) generan errores sistematicos de clasificación en escenas ambiguas.
-- Resolución de entrada fija de 432x432: los objetos pequenos (signboard, lamp, cushion, mirror) se degradan por reescalado en imágenes de alta resolución; conviene recortar o usar ventanas deslizantes.
-- Sesgo de dominio: entrenado con 22.207 imágenes de escenas tipo ADE20K; el rendimiento caera en dominios alejados (imagen médica, satelital, industrial, documentos).
-- La clase `person` existe en el vocabulario: no debe usarse para identificación biométrica ni vigilancia sin base legal; el modelo no reconoce identidades, solo región de persona.
-- Riesgo de falsos positivos y alucinación de instancias en imágenes con texturas repetitivas o poca luz; no hay calibración de confianza publicada.
-- Solo FP32: no hay pesos cuantizados oficiales, lo que limita despliegues en hardware muy restringido.
-- El post-procesado es específico de la arquitectura; usar el ONNX en crudo sin el SDK exige reimplementar el decodificado de máscaras y cajas.
-- Licencia BSD 3-Clause: permite uso comercial y modificación, pero obliga a conservar el aviso de copyright y la clausula de no endorsement; conviene revisar la atribucion a Pictograph en productos derivados.
-- Sin soporte linguistico, de agentes ni de herramientas: no encaja en pipelines conversacionales.
+- El mAP global de 26,39 % es moderado; la precisión por clase puede variar notablemente y las clases poco representadas en ADE-20K probablemente rindan peor.
+- Solo se documentan las primeras 60 de las 150 clases en la model card; el resto no está listado, lo que dificulta auditar el vocabulario completo.
+- Resolución de entrada fija de 432x432: objetos pequeños o escenas muy detalladas pueden perder precisión por el reescalado.
+- Riesgo de alucinación de instancias: como todo modelo de detección, puede generar máscaras espurias o falsos positivos en imágenes fuera de la distribución de ADE-20K (escenas interiores y exteriores comunes).
+- Sesgos potenciales derivados del dataset ADE-20K: la distribución de escenas, estilos arquitectónicos y contextos culturales del conjunto de entrenamiento condiciona el rendimiento en dominios no representados.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni razonamiento multi-step; cualquier uso conversacional requiere un modelo adicional.
+- La licencia BSD 3-Clause permite uso comercial, pero conviene revisar las condiciones del modelo base (Roboflow RF-DETR Seg Medium) y del dataset ADE-20K para asegurar el cumplimiento en producción.
+- El postprocesado de las máscaras (poligonización y decodificación) es específico de la arquitectura; usar ONNX Runtime en crudo requiere reimplementar el decoding, por lo que se recomienda el SDK de Pictograph.
+- No se documentan latencias ni throughput, por lo que las estimaciones de rendimiento en producción deben medirse empíricamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pictograph/pictograph-sceneparse150-m
-- Ficha en Pictograph (demo en navegador y API alojada): https://pictograph.io/models/pictograph-research/pictograph-sceneparse150-m
-- Documentación del SDK de Pictograph: https://pictograph.io/docs
-- Guía de inferencia local: https://pictograph.io/docs/local-inference
+- Página del modelo en Pictograph: https://pictograph.io/models/pictograph-research/pictograph-sceneparse150-m
+- Organización Pictograph Research: https://pictograph.io/org/pictograph-research
+- Documentación del SDK y guía de inferencia local: https://pictograph.io/docs/local-inference
+- Documentación general del SDK: https://pictograph.io/docs
+- Dataset ADE-20K: https://huggingface.co/datasets/pictograph/ade-20k
+- Modelo base Roboflow RF-DETR Seg Medium: https://huggingface.co/Roboflow/rf-detr-seg-medium
+- Paper RF-DETR (arXiv:2511.09554): https://arxiv.org/abs/2511.09554
 - Licencia BSD 3-Clause: https://opensource.org/license/bsd-3-clause
-- Modelo base declarado: https://huggingface.co/roboflow/rf-detr-base
-- Alternativa comparable (SegFormer fine-tuned en scene_parse_150): https://huggingface.co/aisuko/ft-segformer-with-sceneparse150
-- Devkit MIT SceneParse150: https://github.com/CSAILVision/sceneparsing
-- Dataset scene_parse150 en TensorFlow Datasets: https://www.tensorflow.org/datasets/catalog/scene_parse150
-- Sitio del benchmark MIT Scene Parsing: http://sceneparsing.csail.mit.edu/sceneparsing/README.md

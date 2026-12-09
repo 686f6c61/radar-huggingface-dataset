@@ -2,103 +2,95 @@
 
 ## Resumen
 
-AllenGXM/zen-ingress-1-3b-sft-merged es un ajuste fino supervisado (SFT) del modelo Qwen2.5-3B-Instruct, publicado por el usuario AllenGXM bajo licencia Apache-2.0. El repositorio contiene únicamente pesos en formato safetensors (6,2 GB) y una model card mínima generada a partir de la plantilla de Unsloth, sin documentación adicional sobre el dataset, la metodología de entrenamiento ni los objetivos del ajuste. Se trata, por tanto, de un experimento de fine-tuning de bajo perfil: en el momento de la consulta acumula 0 descargas y 0 likes.
+Zen Ingress 1-3B (SFT Merged) es un modelo de lenguaje causal de 3.085.938.688 parametros (~3,09 mil millones) desarrollado por ZenithLLM y publicado en Hugging Face bajo el identificador AllenGXM/zen-ingress-1-3b-sft-merged. Se trata de un fine-tuning supervisado (SFT) de la primera etapa sobre Qwen/Qwen2.5-3B-Instruct, con foco declarado en razonamiento matematico, resolucion analitica de problemas paso a paso y seguimiento estructurado de instrucciones. El autor lo presenta como "Stage 1" de un pipeline de alineamiento que culmina en una version posterior entrenada con DPO.
 
-El modelo parte de unsloth/qwen2.5-3b-instruct-unsloth-bnb-4bit, una variante cuantizada a 4 bits del Qwen2.5-3B-Instruct preparada para entrenamiento eficiente con Unsloth. El sufijo "sft-merged" del nombre sugiere que se entrenó un adaptador LoRA sobre esa base y posteriormente se fusionó (merged) en los pesos completos, dando lugar a un checkpoint de aproximadamente 3.085.938.688 parámetros en precisión completa. La arquitectura subyacente es la de la familia Qwen2: un transformer decoder-only denso.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-3B-Instruct, con pesos fusionados (merged) en precision completa y publicados en formato safetensors. El repositorio ocupa 6,2 GB, coherente con un modelo de 3B en bf16/fp16. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
-Su relevancia práctica es limitada tal y como está publicado: no hay benchmarks, no se detalla la composición del dataset de SFT y el único idioma declarado en los tags es el inglés. Resulta útil principalmente como ejemplo reproducible de un pipeline de fine-tuning con Unsloth y TRL, o como punto de partida para quien quiera inspeccionar un merge de LoRA sobre Qwen2.5-3B, más que como modelo listo para producción.
+Su relevancia practica es limitada pero concreta: sirve como referencia para quien quiera reproducir o auditar el pipeline de fine-tuning de ZenithLLM, como punto de partida para experimentos de SFT sobre Qwen2.5-3B, o como modelo pequeno de razonamiento desplegable en hardware de consumo. Con solo 25 descargas y 1 like en el momento de la consulta, es un artefacto de investigacion mas que un modelo de produccion consolidado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), densa |
+| Arquitectura | Transformer decoder-only (Qwen2.5), pesos fusionados tras SFT |
 | Parametros totales | 3.085.938.688 (~3,09 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | No disponible; los pesos publicados estan en safetensors y el tamano del repo (6,2 GB) es coherente con bf16/fp16 |
-| Idiomas soportados | Ingles (unico idioma declarado en los tags y en la model card) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors |
-| Modelo base | unsloth/qwen2.5-3b-instruct-unsloth-bnb-4bit |
-| Libreria | transformers |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-3B-Instruct, no confirmada por el autor) |
+| Tipos de cuantizacion | No disponible para este checkpoint; el autor remite a GGUF IQ4_NL y Q5_K_M en la version DPO |
+| Idiomas soportados | Ingles (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (repositorio de 6,2 GB) |
+| Libreria | Transformers |
 | Pipeline | text-generation |
-| Tamano del repositorio | 6,2 GB |
-| Fecha de creacion | 2026-09-24 |
-| Descargas / likes | 0 / 0 |
+| Modelo base | Qwen/Qwen2.5-3B-Instruct |
+| Dataset de entrenamiento | ZenithLLM/zen-ingress-dataset |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen2, un transformer decoder-only denso con atención causal, normalización RMSNorm y codificaciones posicionales rotatorias (RoPE), en su variante de aproximadamente 3.090 millones de parametros. No se dispone de informacion sobre el numero de capas, la dimension oculta, el numero de cabezas de atencion ni la configuracion exacta de atencion con consultas agrupadas (GQA), ya que la model card no publica ningun detalle de configuracion y no se ha podido verificar la ficha del checkpoint base desde la informacion disponible.
+La arquitectura es la de Qwen2.5-3B-Instruct sin modificaciones estructurales: un transformer decoder-only con atencion por causalidad estandar, normalizacion RMSNorm, activaciones SwiGLU y embeddings RoPE. El autor no documenta cambios en la configuracion del modelo base, por lo que se asume que la ventana de contexto, el tokenizador y la estructura de capas son las del checkpoint original de Qwen.
 
-En cuanto al entrenamiento, la unica informacion aportada es que el modelo se entreno "2x faster" con Unsloth y la libreria TRL de Hugging Face, lo que implica un ajuste supervisado (SFT) mediante LoRA o QLoRA sobre la base cuantizada a 4 bits. El termino "merged" del identificador indica que los pesos del adaptador se fusionaron en el modelo completo antes de la publicacion. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, la tasa de aprendizaje ni ningun otro hiperparametro. Tampoco se documenta ninguna innovacion tecnica adicional mas alla del uso de Unsloth para acelerar el entrenamiento.
+El entrenamiento corresponde a una etapa 1 de SFT sobre el dataset propietario ZenithLLM/zen-ingress-dataset, con los pesos resultantes fusionados en precision completa. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, la mezcla de tareas ni si se aplicaron tecnicas adicionales como empaquetado de secuencias, enmascaramiento selectivo de perdida o decodificacion especulativa. Tampoco se documentan hiperparametros (learning rate, epochs, batch size) ni la infraestructura utilizada. La innovacion tecnica declarada se limita al enfasis en razonamiento matematico y resolucion paso a paso; el alineamiento por preferencias (DPO) se reserva para la version posterior del pipeline.
 
 ## Capacidades
 
-La informacion disponible es muy limitada; solo se puede afirmar con certeza lo siguiente:
-
-- Generacion de texto conversacional, dado que el pipeline declarado es text-generation y los tags incluyen "conversational".
-- Compatibilidad con text-generation-inference (TGI) y con Hugging Face Inference Endpoints, segun los tags "text-generation-inference" y "endpoints_compatible".
-- Carga directa mediante la libreria transformers.
-- Al derivar de Qwen2.5-3B-Instruct, es previsible que herede capacidades de razonamiento basico, generacion de codigo, matematicas sencillas y soporte de tool calling del modelo base, pero no hay ninguna confirmacion en la informacion proporcionada de que el ajuste SFT las preserve o las modifique.
-- Capacidades multilingues: no confirmadas. El unico idioma declarado es el ingles, por lo que el comportamiento en castellano u otros idiomas es desconocido.
-- Vision, audio y modos de razonamiento explicito (thinking mode): no disponibles.
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-3B-Instruct.
+- Razonamiento matematico y resolucion de problemas paso a paso, foco declarado del fine-tuning.
+- Seguimiento de instrucciones estructuradas, segun la model card.
+- Generacion de codigo basica, como capacidad heredada del modelo base (no reforzada explicitamente en este SFT).
+- Soporte de tool calling y function calling: no confirmado por el autor para este checkpoint; el modelo base Qwen2.5-3B-Instruct lo soporta, pero el fine-tuning puede haber alterado este comportamiento.
+- Capacidades de agente y razonamiento multi-paso: no documentadas especificamente.
+- Capacidades multilingues: limitadas al ingles segun la model card, aunque el modelo base tenia cobertura multilingue amplia.
+- Modo thinking explicito, vision o audio: no disponibles.
 
 ## Casos de uso
 
-Dado que no hay benchmarks ni documentacion funcional, los casos siguientes son escenarios plausibles para un modelo denso de 3 B parametros ajustado por SFT, no aplicaciones validadas por el autor:
-
-- Experimentacion academica con pipelines de fine-tuning: el modelo sirve como ejemplo completo de un flujo Unsloth + TRL con merge de adaptador, util para reproducir y auditar la tecnica.
-- Generacion de texto conversacional en ingles de proposito general: con 3,09 B parametros puede ejecutarse en hardware modesto y responder a prompts multi-turno simples, aunque sin garantias de calidad medidas.
-- Prototipado rapido de asistentes de dominio: al partir de una base instruida y estar ajustado por SFT, es razonable probarlo como punto de partida para tareas acotadas (clasificacion de intenciones, reformulacion de texto) antes de invertir en un modelo mayor.
-- Despliegue en entornos sin GPU de gama alta: su tamano permite servir el modelo en una unica GPU de consumo, lo que facilita demos internas y pruebas de concepto.
-- Base para posteriores ajustes: al estar en safetensors y con licencia Apache-2.0, puede utilizarse como punto de partida para un segundo ciclo de fine-tuning o para destilacion.
-- Evaluacion comparativa de merges de LoRA: util para estudiar como afecta la fusion del adaptador al comportamiento respecto al modelo base original.
-- Integracion en pipelines de HF Inference Endpoints: el tag endpoints_compatible indica que puede desplegarse directamente en la infraestructura gestionada de Hugging Face.
+- Experimentacion academica con SFT: el checkpoint permite reproducir y auditar el pipeline de ZenithLLM comparando el modelo base con la version SFT y con la version DPO posterior, util para estudiar el efecto del fine-tuning supervisado en modelos de 3B.
+- Prototipado de tutoria matematica: con enfasis declarado en resolucion paso a paso, puede emplearse en entornos de demostracion para generar explicaciones de ejercicios de algebra o aritmetica, siempre con validacion humana del resultado.
+- Generacion de cadenas de razonamiento para sintesis de datos: util como generador de trazas de solucion en ingles que luego se filtran y se usan para entrenar modelos mayores o para construir datasets de evaluacion.
+- Despliegue en hardware de consumo para demos: con ~3,09 B de parametros y pesos en safetensors de 6,2 GB, cabe en GPUs consumer de 8-12 GB en cuantizaciones de 4-8 bits, lo que permite demos locales de razonamiento sin infraestructura cloud.
+- Base para fine-tuning especifico de dominio: al estar bajo Apache 2.0 y partir de Qwen2.5-3B, sirve como punto de partida para adaptaciones a dominios concretos (finanzas cuantitativas, fisica basica) con recursos modestos.
+- Evaluacion comparativa de tecnicas de alineamiento: permite contrastar SFT frente a DPO sobre el mismo dataset y base, midiendo degradacion o mejora en tareas de matematicas y seguimiento de instrucciones.
+- Filtrado y clasificacion de problemas matematicos: puede usarse para etiquetar o reformular enunciados en ingles dentro de pipelines de curacion de datasets, con supervision posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna metrica (MMLU, HumanEval, GSM8K, MT-Bench ni similares) y el repositorio no aporta informes de evaluacion. Tampoco existen datos de latencia o throughput declarados por el autor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, GSM8K, HumanEval, MATH ni comparaciones cuantitativas con el modelo base o con la version DPO.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM que siguen se derivan del numero de parametros (3,09 B) y no de mediciones publicadas por el autor:
-
-- Pesos en bf16/fp16: aproximadamente 6,2 GB solo para los pesos, mas el cache KV y el overhead del runtime; en la practica se recomienda un minimo de 8 GB de VRAM.
-- Pesos en int8: aproximadamente 3,1 GB de pesos; manejable en GPUs con 5-6 GB de VRAM.
-- Pesos en 4 bits (GGUF Q4, GPTQ o AWQ): aproximadamente 1,8-2 GB de pesos; puede ejecutarse en GPUs de 4 GB, aunque con margen ajustado para contextos largos.
-- GPU recomendadas: para bf16, una RTX 3060 de 12 GB, RTX 4070, RTX 4090 o cualquier GPU de datacenter (A10G, L4, A100, H100) funciona sin problema. Para cuantizacion de 4 bits basta con una GTX 1650 de 4 GB o una RTX 3050 de 6 GB.
-- Cabe en GPU de consumo: si. Practicamente cualquier GPU moderna con 6 GB o mas puede alojar el modelo en bf16 o cuantizado.
-- Opciones de despliegue: transformers (formato nativo safetensors), text-generation-inference y Hugging Face Inference Endpoints (soportados por los tags). Para llama.cpp u Ollama seria necesario convertir previamente los pesos a GGUF, ya que el repositorio no incluye ficheros GGUF.
-- Latencia y throughput: no disponible. No hay mediciones publicadas.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 6,2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, 8-10 GB para secuencias cortas.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 3,5-4 GB para pesos.
+- VRAM estimada en cuantizacion de 4 bits: alrededor de 2-2,5 GB para pesos, con margen para contexto moderado en GPUs de 6-8 GB.
+- GPU recomendadas: NVIDIA RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para inferencia comoda; A100 o H100 solo si se busca throughput alto o lotes grandes.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas en cuantizacion de 4-8 bits; en bf16 requiere al menos 10-12 GB para evitar offloading.
+- Opciones de despliegue: transformers (formato nativo del repositorio), llama.cpp u Ollama tras conversion a GGUF, vLLM y TGI si se convierte y valida la configuracion. El autor solo publica GGUF para la version DPO, no para este checkpoint.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos provienen de sus fichas oficiales y no de la informacion proporcionada sobre este repositorio; se incluyen como referencia de categoria.
+| Modelo | Parametros | Contexto | Foco | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zen Ingress 1-3B SFT Merged | ~3,09 B | No disponible | Razonamiento matematico, SFT | Apache 2.0 | Hugging Face, 25 descargas |
+| Qwen2.5-3B-Instruct (base) | ~3,09 B | No confirmado en esta ficha | Instrucciones generales, multilingue | Apache 2.0 | Ampliamente disponible |
+| ZenithLLM zen-ingress-1-3b-dpo-merged | ~3,09 B | No disponible | Razonamiento alineado con DPO, GGUF incluidos | Apache 2.0 (segun model card referenciada) | Hugging Face |
+| Modelos de 3B de la familia Llama 3.2 | ~3,2 B | No confirmado en esta ficha | Instrucciones generales | Licencia Llama | Ampliamente disponible |
 
-| Modelo | Parametros | Contexto declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AllenGXM/zen-ingress-1-3b-sft-merged | ~3,09 B | no disponible | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-3B-Instruct | ~3,09 B | 32.768 tokens (segun ficha oficial; ampliable con YaRN) | Apache-2.0 | Hugging Face, ampliamente desplegado |
-| Llama-3.2-3B-Instruct | ~3,21 B | 128.000 tokens (segun ficha oficial) | Llama 3.2 Community License | Hugging Face, muy popular |
-| Phi-3.5-mini-instruct | ~3,82 B | 128.000 tokens (segun ficha oficial) | MIT | Hugging Face, ampliamente usado |
-
-No es posible comparar rendimiento en tareas porque el modelo objeto de la ficha no publica ninguna metrica. Frente a las alternativas, su principal desventaja es la ausencia total de evaluacion y de documentacion de entrenamiento; su ventaja es la licencia Apache-2.0 sin restricciones adicionales y su integracion directa con transformers y TGI.
+La comparacion cuantitativa de rendimiento no esta disponible: no hay benchmarks publicados para este checkpoint ni para la version DPO en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks ni validacion humana publicada, por lo que se desconoce si el ajuste SFT mejora o degrada el comportamiento respecto al modelo base.
-- Opacidad del dataset: no se especifica con que datos se entreno, lo que impide auditar sesgos, licencias de los datos o posibles contaminaciones.
-- Riesgo de alucinacion: con 3,09 B parametros, la propension a inventar hechos en consultas abiertas es alta, especialmente en tareas de conocimiento factual.
-- Idioma: solo se declara ingles. El rendimiento en castellano u otros idiomas no esta verificado y podria degradarse respecto al modelo base.
-- Contexto desconocido: la longitud de contexto efectiva del checkpoint publicado no esta documentada; asumir el contexto del modelo base sin verificarlo puede provocar fallos silenciosos en produccion.
-- Licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de copyright y la atribucion correspondiente. Conviene comprobar tambien las condiciones del modelo base.
-- Madurez: 0 descargas y 0 likes indican que el modelo no ha sido validado por terceros; no existe evidencia de uso en produccion.
-- Naturaleza experimental: se trata de un ejercicio de fine-tuning personal sin mantenimiento declarado ni versionado posterior.
+- Sesgos conocidos: no documentados por el autor; al derivar de Qwen2.5-3B-Instruct y entrenarse con un dataset propietario no descrito, los sesgos heredados y los introducidos por el SFT son desconocidos.
+- Riesgo de alucinacion: elevado en un modelo de 3B orientado a matematicas; las cadenas de razonamiento pueden contener pasos plausibles pero incorrectos, por lo que requiere verificacion en cualquier uso real.
+- Limitaciones de contexto e idioma: solo se declara ingles; el contexto maximo no se especifica y no debe asumirse el de Qwen2.5-3B-Instruct sin verificacion empirica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni documenta la procedencia del dataset de SFT, lo que traslada al usuario la responsabilidad de auditar la licencia de los datos.
+- Caveat de produccion: es un checkpoint intermedio ("Stage 1 SFT"), no la version final alineada; el propio autor remite a la version DPO para uso preferente.
+- Sin cuantizaciones GGUF propias: el repositorio solo contiene safetensors, lo que obliga a convertir manualmente para llama.cpp u Ollama.
+- Madurez baja: 25 descargas y 1 like indican ausencia de validacion por parte de la comunidad; no hay informes independientes de calidad.
+- Riesgo de sobreajuste al dataset de matematicas: posible degradacion de capacidades generales del modelo base, no medida por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AllenGXM/zen-ingress-1-3b-sft-merged
-- Modelo base: https://huggingface.co/unsloth/qwen2.5-3b-instruct-unsloth-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Libreria TRL de Hugging Face: https://github.com/huggingface/trl
+- Version DPO referenciada por el autor: https://huggingface.co/ZenithLLM/zen-ingress-1-3b-dpo-merged
+- Dataset de entrenamiento: https://huggingface.co/datasets/ZenithLLM/zen-ingress-dataset
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct

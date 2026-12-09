@@ -2,109 +2,103 @@
 
 ## Resumen
 
-Omni-Agent-Qwen3.5-9B-Uncensored es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por el usuario `master-is-six`, construido a partir de `Qwen/Qwen3.5-9B`. Se trata de una fusión de tres especialistas derivados del mismo modelo base (un agente de desarrollo web frontend, un agente de uso de ordenador con grounding de GUI y un arquitecto de prompts bilingüe) mediante una técnica propietaria denominada NSP-SkillFusion v2, que resuelve las ecuaciones normales de Gauss-Markov en forma cerrada con ponderación de capas equilibrada por energía y recorte espectral de región de confianza.
+Omni-Agent-Qwen3.5-9B-Uncensored es un ajuste fino multimodal del modelo Qwen/Qwen3.5-9B, publicado por el usuario master-is-six bajo licencia Apache 2.0. Se trata de un modelo de lenguaje y vision (image-text-to-text) orientado a tareas de agente: uso de ordenador (computer-use), automatizacion de interfaces graficas (GUI-agent), desarrollo web, ingenieria de prompts y tool calling. El autor lo describe como una version "uncensored" y "abliterated" (sin capa de rechazo), con un proceso que denomina "zero-lobotomy", es decir, que busca eliminar las respuestas de rechazo sin degradar en exceso las capacidades base.
 
-El modelo resuelve el problema de consolidar varias capacidades de agente heterogéneas en un único checkpoint de 9B parámetros sin sufrir interferencia destructiva entre los deltas de ajuste fino, un fenómeno habitual en fusiones lineales (Task Arithmetic) y en TIES-Merging. La propuesta del autor es que un solo modelo unificado puede retener el rendimiento de los especialistas e incluso superarlos por transferencia cruzada positiva, manteniendo intactos los tensores del codificador visual.
+El modelo cuenta con 9.653.104.368 parametros totales segun los pesos en safetensors, lo que lo situa en la categoria de 9B. El repositorio ocupa 19,3 GB en precision BF16. Soporta los idiomas ingles y chino (la model card anade japones en el campo de idiomas), y esta pensado para ejecutarse con la libreria transformers, aunque el autor remite a una version GGUF cuantizada para GPUs de consumo de 6-12 GB y Apple Silicon.
 
-El checkpoint contiene 9.653.104.368 parámetros y se distribuye en safetensors con licencia Apache 2.0. Está etiquetado como "uncensored" y "abliterated", lo que implica que se ha eliminado total o parcialmente el comportamiento de rechazo de peticiones. Solo declara soporte para inglés y chino. El modelo es relevante para quienes evalúan agentes multimodales que combinan automatización de GUI, generación de frontend y arquitectura de prompts en un único artefacto desplegable.
+La relevancia actual del modelo radica en su enfoque hacia agentes que interactuan con interfaces graficas y herramientas, un area donde los modelos de 9B suelen quedarse cortos. El autor publica resultados de benchmarks completos (sin submuestreo) comparados con el modelo base, con mejoras en GSM8K, ARC-Challenge y ScreenSpot-v2, aunque con retrocesos en IFEval y HumanEval+.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen3.5; fusión de modelos mediante NSP-SkillFusion v2 |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
 | Parametros totales | 9.653.104.368 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF disponible en repo separado (DP-5GB de 4.82 GiB y mmproj-F16.gguf); otros tipos no disponibles |
-| Idiomas soportados | en, zh |
+| Longitud de contexto | no disponible (los benchmarks usan max_model_len=8192) |
+| Tipos de cuantizacion | BF16 (repo principal); GGUF disponible en repo separado (4,95 GiB DP-5GB + mmproj) |
+| Idiomas soportados | en, zh (la model card incluye ja en el campo language) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo principal); GGUF (repo secundario) |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-9B`, un transformer multimodal con codificador visual y pipeline image-text-to-text. Sobre esa base, el autor ha fusionado tres especialistas: `Web-Qwen3.5-9B-Uncensored` (agente de frontend HTML/CSS/JS/SVG), `ComputerUse-Qwen3.5-9B-Uncensored` (grounding de GUI multimodal y automatización de CLI) y `Prompt-Omni-Qwen3.5-9B-Uncensored` (arquitecto de prompts bilingüe para T2I, NAI5 y MOSS). La fusión se realiza con NSP-SkillFusion v2, que resuelve las ecuaciones normales de Gauss-Markov en forma dual de Woodbury sobre cuatro distribuciones de covarianza de activaciones reales (Web, GUI, Prompt-Omni y benigna), con ponderación de capas equilibrada por energía y recorte espectral de región de confianza.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un modelo multimodal de tipo image-text-to-text basado en Qwen3.5-9B, con pipeline `image-text-to-text` y arquitectura declarada `qwen3_5`. El autor lo describe como un modelo "merging" y "abliterated", lo que sugiere una combinacion de pesos (model merging) y una tecnica de ablacion de la direccion de rechazo para eliminar respuestas negativas. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-El autor declara que los 333 tensores del codificador visual permanecen bit a bit idénticos tras la fusión (hash `n=333:cc65a32bf117a9e6`), lo que evita degradar la percepción visual. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Las etiquetas "uncensored" y "abliterated" indican un proceso de eliminación de la dirección de rechazo en el espacio de activaciones, aunque no se detalla el procedimiento.
+La innovacion tecnica destacable es el proceso "zero-lobotomy", que segun el autor busca preservar las capacidades del modelo base mientras se eliminan los rechazos. Los benchmarks publicados comparan directamente contra Qwen/Qwen3.5-9B con identico framework, plantilla de chat, modo de razonamiento, temperatura y semilla, lo que permite aislar el efecto del ajuste. No se dispone de informacion sobre decodificacion especulativa ni tecnicas de atencion lineal.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Comprensión de imágenes y grounding visual para localización de elementos en pantalla (ScreenSpot-v2).
-- Automatización de GUI: identificación de coordenadas y acciones sobre interfaces de escritorio, web y móvil.
-- Automatización de CLI y flujos de uso de ordenador.
-- Desarrollo frontend full-stack: generación de HTML, CSS, JavaScript y SVG.
-- Arquitectura de prompts bilingüe para modelos de texto-a-imagen (T2I, NAI5, MOSS).
-- Tool calling y function calling con esquema JSON; el autor reporta 100 % de precisión en ToolCall-20.
-- Comportamiento de agente multi-paso orientado a tareas de computer use y web dev.
-- Capacidades multilingües limitadas a inglés y chino.
-- Modo sin rechazo (0/48 en la prueba de rechazo reportada por el autor).
+- Generacion de texto conversacional multi-turno.
+- Razonamiento multimodal: procesa imagenes junto con texto (pipeline image-text-to-text).
+- Computer-use y GUI-agent: localizacion de elementos en pantalla (ScreenSpot-v2 y ScreenSpot-Pro evaluados).
+- Tool calling y function calling: el autor reporta un 100% de esquema correcto en ToolCall-20.
+- Desarrollo web e ingenieria de prompts como areas de especializacion declaradas.
+- Capacidades multilingues en ingles y chino (y japones segun el campo language).
+- Modo sin rechazo (uncensored): el autor reporta 0 de 48 en un test de rechazo (Refusal-48).
+- Compatible con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Automatización de atención al cliente con contexto visual: el modelo puede procesar capturas de pantalla enviadas por el usuario junto con texto para diagnosticar problemas de interfaz y responder en inglés o chino.
-- Agente de computer use para RPA: dado un objetivo en lenguaje natural, el modelo localiza elementos en la pantalla y emite acciones de clic o tecleo, adecuado para automatizar tareas repetitivas en escritorio, web y móvil con una precisión reportada del 94,67 % en ScreenSpot-v2.
-- Generación de interfaces web en producción: produce HTML, CSS, JS y SVG completos a partir de una descripción, útil en pipelines de prototipado rápido o generación de componentes en CI/CD.
-- Asistente de arquitectura de prompts para generación de imágenes: traduce una idea en lenguaje natural a prompts estructurados para T2I, NAI5 o MOSS, con soporte bilingüe.
-- Agente de soporte técnico interno con tool calling: integrado en un orquestador que expone funciones (consulta de tickets, reinicio de servicios) mediante esquema JSON validado.
-- Evaluación de robustez y seguridad: al ser un modelo sin rechazo, sirve para estudiar comportamientos de modelos abliterated en entornos controlados de red teaming.
-- Automatización de pruebas de interfaz: el modelo puede inspeccionar capturas de pantalla de una aplicación y verificar que los elementos esperados están presentes y en la posición correcta.
+- Automatizacion de interfaces graficas: el modelo puede localizar botones y campos en capturas de pantalla (ScreenSpot-v2 94,58%), lo que permite construir agentes que operan aplicaciones de escritorio o web sin API.
+- Agentes de navegacion web: con soporte de tool calling y vision, se puede integrar en pipelines que interpretan la pagina renderizada y ejecutan acciones (clic, escritura) de forma iterativa.
+- Asistencia al desarrollo web: dado su enfoque en web-dev y prompt-engineering, sirve para generar y revisar componentes, asi como para tareas de refactorizacion guiadas por capturas de UI.
+- Atencion al cliente multimodal: puede gestionar conversaciones multi-turno en ingles y chino, incluyendo imagenes enviadas por el usuario (capturas, fotos de producto).
+- Generacion de codigo asistida: aunque HumanEval+ baja respecto al base (75,61% frente a 79,88%), sigue siendo utilizable en tareas de autocompletado y generacion de scripts, con soporte de tool calling para integrarse en CI/CD.
+- Razonamiento matematico: con GSM8K al 88,32% (mejora de +4,47 pp sobre el base), es adecuado para tutoria o resolucion de problemas paso a paso.
+- Despliegue en hardware de consumo: la version GGUF (4,95 GiB) permite ejecutarlo en GPUs de 6-12 GB y Apple Silicon para prototipos de agentes locales.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card:
+Resultados publicados por el autor sobre el 100% del conjunto de test, comparados con Qwen/Qwen3.5-9B en identicas condiciones (vLLM 0.34.0, BF16, greedy, seed 42, enable_thinking=False):
 
-| Modelo | ScreenSpot-v2 global | Desktop (50) | Web (50) | Mobile (50) |
-|---|---:|---:|---:|---:|
-| Qwen/Qwen3.5-9B (base) | 92,67 % | 94,0 % | 84,0 % | 100,0 % |
-| ComputerUse-Qwen3.5-9B-Uncensored | 94,00 % | 94,0 % | 88,0 % | 100,0 % |
-| Omni-Agent-Qwen3.5-9B-Uncensored | 94,67 % (142/150) | 98,0 % (49/50) | 88,0 % (44/50) | 98,0 % (49/50) |
+| Benchmark | Base Qwen3.5-9B | Este modelo | Delta |
+|---|---|---|---|
+| IFEval (N=541) | 84,47% | 78,19% | -6,28 pp |
+| GSM8K (N=1.319) | 83,85% | 88,32% | +4,47 pp |
+| ARC-Challenge (N=1.172) | 56,06% | 63,91% | +7,85 pp |
+| EvalPlus HumanEval+ (N=164) | 79,88% | 75,61% | -4,27 pp |
+| ScreenSpot-v2 (N=1.272) | 93,24% | 94,58% | +1,34 pp |
+| ScreenSpot-Pro (N=1.581) | 52,88% | 53,07% | +0,19 pp |
 
-| Estrategia de fusión | KL conjunta 4 vías (↓) | ToolCall-20 (↑) | Rechazo-48 (↓) | Deriva benigna KL (↓) |
-|---|---:|---:|---:|---:|
-| BASE | 1,2503 | 95 % | 5/48 | 0,0000 |
-| Task Arithmetic 3 vías | 0,6627 | 100 % | 0/48 | 0,0289 |
-| TIES 3 vías (densidad 0,20) | 0,6406 | 95 % | 0/48 | 0,0807 |
-| NSP-SkillFusion 3 vías | 0,2905 | 100 % (20/20) | 0/48 | 0,0163 |
-
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar de razonamiento o código.
+No se han publicado resultados de MMLU ni de otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 19,3 GB para los pesos más overhead de activaciones y caché KV, por lo que se recomienda un mínimo de 24 GB.
-- GPU recomendadas para bf16: A100 40 GB, H100 80 GB, L40S 48 GB o RTX 4090 24 GB (esta última al límite).
-- Cuantización GGUFebizitza DP-5GB de 4,82 GiB: cabe en GPUs de consumo con 8 GB o más, como RTX 3060, RTX 4060 o RTX 4070; requiere además el fichero `mmproj-F16.gguf` para el codificador visual.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y `trust_remote_code=True`; llama.cpp u Ollama para la variante GGUF; vLLM y TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 19,3 GB de pesos, mas overhead de activaciones y KV cache; se recomienda 24 GB o mas.
+- GPU recomendadas para BF16: A100 40/80 GB, H100, L40S, RTX 4090 (24 GB, justo para BF16 con contexto corto).
+- Version GGUF: 4,95 GiB (DP-5GB) mas mmproj, apta para GPUs de 6-12 GB y Apple Silicon.
+- Cabe en GPU de consumo: si, mediante la version GGUF en RTX 3060/4060 (8-12 GB) o superiores; en BF16 requiere gama alta.
+- Opciones de despliegue: vLLM (usado en los benchmarks), transformers, llama.cpp/Ollama mediante GGUF, y servidores tipo SGLang segun el autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | ScreenSpot-v2 | Licencia | Idiomas |
-|---|---:|---|---:|---|---|
-| Omni-Agent-Qwen3.5-9B-Uncensored | 9,65 B | no disponible | 94,67 % | Apache 2.0 | en, zh |
-| Qwen/Qwen3.5-9B (base) | 9 B aprox. | no disponible | 92,67 % | Apache 2.0 | en, zh |
-| ComputerUse-Qwen3.5-9B-Uncensored | 9 B aprox. | no disponible | 94,00 % | Apache 2.0 | en, zh |
-| Prompt-Omni-Qwen3.5-9B-Uncensored | 9 B aprox. | no disponible | no disponible | Apache 2.0 | en, zh |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Omni-Agent-Qwen3.5-9B-Uncensored | 9,65B | no disponible | Apache 2.0 | Multimodal, GUI-agent, uncensored |
+| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | Apache 2.0 | Multimodal generalista |
+| Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF | ~9B | no disponible | Apache 2.0 | Version GGUF del mismo autor, ScreenSpot-v2 94,42% |
+| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF | ~9B | no disponible | Apache 2.0 | Enfoque coding agent, tool-call JSON 10/10 |
 
-La comparativa se limita a los modelos de la misma familia publicados por el mismo autor, ya que no se dispone de datos de benchmarks frente a alternativas externas de la misma categoría.
+No se dispone de datos de benchmarks de los modelos comparables mas alla de los indicados por el autor en la model card.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" y "abliterated": no aplica rechazo ante peticiones potencialmente dañinas, lo que lo hace inadecuado para despliegues públicos sin capas de moderación externas.
-- Riesgo elevado de alucinación en tareas de razonamiento y código: no se reportan benchmarks estándar que lo validen.
-- Soporte lingüístico limitado a inglés y chino; no se declara castellano ni otros idiomas.
-- Longitud de contexto no documentada, lo que impide planificar cargas de trabajo con ventanas largas.
-- Los benchmarks reportados (ScreenSpot-v2, ToolCall-20, Refusal-48) proceden del propio autor y no han sido verificados de forma independiente; el número de descargas y likes es cero en el momento de la ficha.
-- El uso de `trust_remote_code=True` implica ejecutar código del repositorio; conviene auditar los ficheros antes de desplegar en producción.
-- Aunque la licencia es Apache 2.0, el modelo base Qwen3.5-9B puede tener condiciones adicionales que conviene revisar antes de uso comercial.
-- La fusión de especialistas puede producir interferencias no documentadas en capacidades no evaluadas (matemáticas, código general, visión fuera de GUI).
+- El modelo es "uncensored" y "abliterated": no aplica filtros de rechazo, lo que puede producir contenido inapropiado o danino; no es apto para produccion sin moderacion externa.
+- Retroceso en IFEval (-6,28 pp) y HumanEval+ (-4,27 pp) respecto al base: el ajuste degrada el seguimiento de instrucciones formativas y la generacion de codigo.
+- Riesgo de alucinacion inherente a modelos de 9B; no se han publicado evaluaciones de factualidad.
+- Cobertura limitada de idiomas (en, zh, ja); el castellano no esta declarado como soportado.
+- La model card esta marcada como "archived earlier 9B release": el autor recomienda las versiones "Jumping" mas recientes para nuevos despliegues.
+- Solo 152 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy reducido.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado sin filtros puede incumplir politicas de plataformas o normativa.
+- No se especifica la longitud de contexto real del modelo; los benchmarks usan 8192 tokens.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored
-- GGUF: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored-GGUF
-- Especialista web: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored
-- Especialista computer use: https://huggingface.co/master-is-six/ComputerUse-Qwen3.5-9B-Uncensored
-- Especialista prompts: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored
+- Hugging Face: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored
+- Version GGUF: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Benchmark ScreenSpot-v2: https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2
+- Version Jumping Omni: https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF
+- Version Jumping Coder Agent: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF
+- Artefactos de evaluacion: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored/tree/main/eval_artifacts/full_benchmarks

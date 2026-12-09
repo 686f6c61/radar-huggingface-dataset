@@ -5,7 +5,7 @@
   "author": "Smite79",
   "url": "https://huggingface.co/Smite79/MiniMax-H3-Longvideos",
   "created_at": "2026-08-14T23:10:54.000Z",
-  "updated_at": "2026-12-08T02:52:31.000Z",
+  "updated_at": "2026-12-09T04:33:52.000Z",
   "license": "gpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-video",
@@ -14,11 +14,6 @@
     "en"
   ],
   "tags": [
-    "minimax-h3",
-    "comfyui",
-    "comfyui-custom-node",
-    "video",
-    "license:gpl-3.0",
     "region:us"
   ],
   "likes": 142,

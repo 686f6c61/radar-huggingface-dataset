@@ -2,96 +2,100 @@
 
 ## Resumen
 
-obe-ai-system/sbert-obe-csematch es un repositorio de modelo publicado en Hugging Face por el usuario obe-ai-system bajo licencia MIT. En los datos disponibles en el momento de redactar esta ficha, el repositorio acumula 0 descargas y 0 "likes", no tiene etiqueta de pipeline asignada, no declara idiomas soportados y su model card contiene únicamente la línea de licencia (`license: mit`), sin ninguna documentación técnica adicional.
+sbert-obe-csematch es un modelo de embeddings de frases (sentence transformer de tipo bi-encoder) desarrollado por obe-ai-system para una tarea muy concreta: el emparejamiento semantico entre preguntas de examen y resultados de aprendizaje (Course Outcomes, CO) en el marco de la educacion basada en resultados (Outcome-Based Education, OBE) aplicada a ingenieria informatica. El modelo transforma preguntas y descripciones de CO en un espacio vectorial denso compartido de 384 dimensiones, de modo que la similitud coseno entre ambos permite asignar automaticamente cada pregunta al resultado de curso correspondiente.
 
-El identificador del repositorio sugiere que se trata de un modelo de la familia Sentence-BERT ("sbert"), probablemente orientado a similitud o emparejamiento semántico ("csematch"). Es importante subrayar que esto es una inferencia a partir del nombre del repositorio y no está confirmado por ninguna fuente publicada por el autor.
+Se trata de un ajuste fino de sentence-transformers/all-MiniLM-L6-v2, un transformer BERT de 6 capas, 12 cabezas de atencion y 384 dimensiones ocultas, con 22,7 millones de parametros totales y una longitud maxima de secuencia de 256 tokens. La version publicada corresponde a la iteracion v3.0 del ciclo de aprendizaje continuo del autor, entrenada sobre un dataset ampliado de 7.009 filas y 6.387 pares pregunta-CO, con una mejora declarada de la precision Top-1 del 54,6 % al 82,4 % respecto a la version anterior.
 
-La búsqueda web realizada no devuelve información sobre este modelo: las coincidencias encontradas corresponden a la Orden del Imperio Británico (OBE) y a las experiencias fuera del cuerpo (out-of-body experience), y no guardan relación alguna con el repositorio. En consecuencia, no es posible evaluar la arquitectura, el tamaño, el entrenamiento ni el rendimiento del modelo con los datos actuales.
+Su relevancia es acotada pero clara: no compite como modelo generalista, sino como componente especializado de un sistema mayor de evaluacion academica y acreditacion. Para equipos que construyan herramientas de mapeo curricular, analitica de evaluacion o generacion de informes de acreditacion en ingles, ofrece un encoder pequeno, rapido y desplegable en GPU de consumo que resuelve una tarea de recuperacion de informacion concreta con metricas declaradas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el identificador "sbert" sugiere Sentence-BERT; sin confirmar) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no se ha confirmado que sea un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (la model card no declara idiomas) |
-| Licencia | MIT |
-| Formato de pesos | No disponible |
+| Arquitectura | Sentence Transformer bi-encoder (BERT, 6 capas, 12 cabezas, 384 dimensiones ocultas) con mean pooling y normalizacion L2 |
+| Parametros totales | 22.713.216 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura del modelo. La model card no describe si se trata de un transformer, un MoE, un modelo de espacio de estados o una arquitectura híbrida, ni si es un bi-encoder, un cross-encoder o un modelo generativo. Tampoco se especifica la dimensión de los embeddings, el número de capas ni el vocabulario.
+El modelo es un bi-encoder clasico: una torre BERT de 6 capas y 384 dimensiones ocultas (heredada de all-MiniLM-L6-v2) seguida de una capa de pooling de media y una normalizacion L2 que produce embeddings densos de 384 dimensiones. La similitud entre pregunta y CO se calcula mediante producto escalar o similitud coseno, lo que permite precalcular los embeddings de los CO y reducir la inferencia en produccion a una unica codificacion de la consulta mas una busqueda vectorial.
 
-No hay datos sobre el conjunto de entrenamiento: ni número de tokens, ni composición del corpus, ni si hubo ajuste por instrucciones, RLHF, DPO u otra técnica de alineamiento. Tampoco se documentan innovaciones técnicas como atención lineal, decodificación especulativa o cuantización nativa. La única información verificable es la licencia MIT declarada en el repositorio.
+El entrenamiento sigue un esquema de aprendizaje continuo (warm-start) sobre los pesos de una version previamente ajustada del autor, no desde el modelo base. Se uso la funcion de perdida MultipleNegativesRankingLoss con negativos duros en el lote, AdamW con learning rate 2e-5, weight decay 0,01, 4 epocas, batch size 32 y 80 pasos de warmup sobre un total de 800 pasos. El dataset OBE_Augmented_Dataset contiene 7.009 filas (preguntas de examen originales, tests de clase y variantes aumentadas) y se dividio 90/10 con agrupacion por pares (nombre de curso, CO) para evitar fuga de datos entre entrenamiento y validacion. El entrenamiento completo declara unas 2,4 minutos en una NVIDIA RTX 4050 con 6,4 GB de VRAM a 184,7 muestras por segundo, y una perdida final de entrenamiento de 0,6683.
 
 ## Capacidades
 
-No se ha publicado información que permita confirmar ninguna capacidad concreta del modelo. A partir de los datos disponibles:
-
-- Generación de texto: no confirmada.
-- Razonamiento, código o matemáticas: no confirmado.
-- Soporte de tool calling o function calling: no confirmado.
-- Soporte de agentes o razonamiento multi-paso: no confirmado.
-- Capacidades multilingües: no confirmadas (el repositorio no declara idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no confirmadas.
-- Obtención de embeddings o puntuaciones de similitud semántica: hipótesis derivada del nombre "sbert"/"csematch", sin confirmar por el autor.
+- Generacion de embeddings de frases de 384 dimensiones, normalizados L2, optimizados para similitud coseno.
+- Emparejamiento semantico pregunta-CO en el dominio de ingenieria informatica (estructuras de datos, redes, sistemas operativos, bases de datos, teoria de la computacion, etc.).
+- Recuperacion de informacion densa (dense retrieval) sobre catalogos cerrados de resultados de aprendizaje.
+- Extraccion de caracteristicas (feature-extraction) y busqueda vectorial sobre corpus preindexados.
+- Capacidad multilingue limitada al ingles; no se declaran otros idiomas.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un encoder, no un modelo generativo.
+- No dispone de modo de razonamiento explicito, vision ni audio.
+- El modelo incluye un widget de ejemplo con pares pregunta-CO que ilustra el tipo de correspondencia esperada.
 
 ## Casos de uso
 
-No existe información suficiente para recomendar casos de uso reales. Los escenarios siguientes son hipotéticos y solo serían aplicables si el modelo resultase ser un codificador de frases orientado a similitud semántica, tal y como sugiere su nombre; ninguno está verificado:
-
-- Búsqueda semántica en documentación interna: si el modelo generase embeddings de frases, podría indexar manuales y recuperar pasajes por similitud semántica en lugar de por coincidencia léxica.
-- Deduplicación de tickets de soporte: un codificador de similitud permitiría agrupar incidencias equivalentes redactadas con palabras distintas.
-- Enrutado de peticiones en atención al cliente: comparar la consulta entrante con ejemplos etiquetados para asignarla al departamento correspondiente.
-- Detección de paráfrasis y plagio: comparar pares de textos y umbralizar la puntuación de similitud para marcar posibles duplicados.
-- Recomendación de contenido: calcular vecinos más cercanos entre el ítem consultado y un catálogo previamente vectorizado.
-- Evaluación de respuestas en pipelines de RAG: medir la similitud entre la respuesta generada y la respuesta de referencia, o entre la pregunta y los fragmentos recuperados.
-- Filtrado de datos de entrenamiento: descartar pares de ejemplos casi idénticos antes de un ajuste fino.
-
-En todos los casos, la viabilidad depende de datos que el autor no ha publicado (dimensionalidad de los embeddings, idiomas soportados, licencia del modelo base y métricas de calidad).
+- Mapeo automatico de preguntas de examen a resultados de curso: el modelo codifica cada pregunta y la compara contra los CO validos del curso correspondiente, devolviendo el candidato mas probable con precision Top-1 declarada del 82,4 % y Top-3 del 95,4 %; es adecuado porque el espacio de candidatos es pequeno y cerrado por curso.
+- Asistencia a la acreditacion academica: dado un banco de preguntas historico, el modelo clasifica cada item segun el CO que evalua y genera la matriz de cobertura curricular exigida en informes de acreditacion, reduciendo la revision manual.
+- Construccion de buscadores semanticos de resultados de aprendizaje: indexando los CO de todos los cursos en una base vectorial (FAISS, Qdrant, pgvector), el modelo permite consultas en lenguaje natural del tipo "que resultado cubre el diseno de datapath" y devuelve los CO mas proximos.
+- Deteccion de huecos de cobertura en un examen: comparando los embeddings de las preguntas de una prueba con la lista de CO del curso, se identifican resultados no evaluados y se sugiere donde anadir items.
+- Deduplicacion y agrupacion de preguntas: la similitud coseno entre embeddings permite detectar preguntas casi identicas en bancos grandes y agruparlas por tema mediante clustering, con un margen de separacion declarado de 0,214.
+- Clasificacion de material docente y preguntas de estudiantes: integrado en un chatbot academico, el modelo enruta la consulta del alumno al resultado de aprendizaje o al recurso del curso mas relevante antes de invocar un LLM generativo.
+- Preetiquetado en pipelines de anotacion: genera candidatos de CO para que un docente humano valide, acelerando la creacion de datasets etiquetados en nuevas asignaturas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados declarados por el autor en el model-index (N=500, seed=42, 23 cursos), comparando el modelo ajustado con el base all-MiniLM:
+
+| Metrica | Modelo base (all-MiniLM) | sbert-obe-csematch | Delta |
+|---|---|---|---|
+| Top-1 Accuracy | 54,60 % | 82,40 % | +27,80 puntos (+50,9 %) |
+| Top-3 Accuracy | 88,60 % | 95,40 % | +6,80 puntos (+7,7 %) |
+| Macro F1-Score | 47,90 % | 79,57 % | +31,67 puntos (+66,1 %) |
+| Margen de separacion coseno | 0,089 | 0,214 | +0,125 (+139,6 %) |
+
+Estos valores no estan verificados de forma independiente (verified: false en el model-index) y proceden de una evaluacion sobre el propio dataset del autor, por lo que deben interpretarse como resultados internos y no como una comparacion neutral con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el número de parámetros no es posible calcular el consumo de memoria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable. Si el modelo resultase ser un bi-encoder tipo BERT-base (~110 millones de parámetros), cabría en cualquier GPU de consumo con 4 GB o más de VRAM en fp32 y en menos de 1 GB en int8; esta estimación es condicional y no está confirmada por el autor.
-- Opciones de despliegue: no disponible. Si fuese un modelo Sentence-BERT, las vías habituales serían `sentence-transformers`, `optimum`/ONNX Runtime, Hugging Face TEI o `fastembed`; ninguna está confirmada para este repositorio.
-- Latencia y throughput: no disponible.
+- VRAM para inferencia: inferior a 1 GB en fp32 para los 22,7 millones de parametros; en la practica, unos 0,5-1 GB incluyendo buffers y batch pequeno.
+- GPU recomendadas: cualquier GPU con 4 GB o mas; el autor entreno en una RTX 4050 con 6,4 GB. Para servir a gran escala, A10G, L4 o T4 son suficientes.
+- Cabe holgadamente en GPU de consumo: RTX 3050, RTX 4060, GTX 1660 y superiores; tambien funciona en CPU para volumenes moderados.
+- Opciones de despliegue: sentence-transformers (Python), Hugging Face Text Embeddings Inference (el tag text-embeddings-inference indica compatibilidad), endpoints de Hugging Face, y exportacion a ONNX para inferencia optimizada. Tambien es posible convertirlo a GGUF para llama.cpp, aunque el autor no publica esa variante.
+- Latencia y throughput: el autor reporta 184,7 muestras por segundo en entrenamiento con una RTX 4050; en inferencia, con secuencias cortas y batch, se esperan miles de embeddings por segundo en GPU moderna y cientos en CPU. No se publican cifras oficiales de latencia en produccion.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconoce la tarea, el tamaño y el rendimiento de este modelo. A modo de referencia de categoría (modelos de embeddings de frases de uso común), la tabla siguiente muestra alternativas consolidadas, sin que ello implique comparabilidad con `sbert-obe-csematch`:
+| Modelo | Parametros | Contexto | Dimensiones | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| sbert-obe-csematch | 22,7 M | 256 tokens | 384 | Apache 2.0 | Especifico de dominio OBE/CSE |
+| all-MiniLM-L6-v2 | 22,7 M | 256 tokens | 384 | Apache 2.0 | Embeddings generalistas en ingles |
+| all-MiniLM-L12-v2 | 33,4 M | 256 tokens | 384 | Apache 2.0 | Embeddings generalistas, 12 capas |
+| BGE-small-en-v1.5 | 33,4 M | 512 tokens | 384 | MIT | Embeddings generalistas, mejor retrieval |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| obe-ai-system/sbert-obe-csematch | No disponible | No disponible | MIT | Hugging Face, 0 descargas |
-| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | 256 tokens | Apache-2.0 | Hugging Face, ampliamente usado |
-| sentence-transformers/all-mpnet-base-v2 | 109 M | 384 tokens | Apache-2.0 | Hugging Face, ampliamente usado |
-| BAAI/bge-small-en-v1.5 | 33 M | 512 tokens | MIT | Hugging Face, con benchmarks MTEB publicados |
-
-Los valores de los tres modelos de referencia son datos públicos de sus respectivas fichas; los de `sbert-obe-csematch` figuran como no disponibles porque el autor no los ha publicado.
+Frente a los encoders generalistas, este modelo pierde polivalencia pero gana en la tarea concreta de emparejamiento pregunta-CO, segun los datos del propio autor. Para cualquier uso fuera del dominio OBE de ingenieria informatica en ingles, all-MiniLM-L6-v2, all-MiniLM-L12-v2 o BGE-small-en-v1.5 son alternativas mas robustas y con mayor soporte de la comunidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card solo contiene la licencia, por lo que no hay información sobre datos de entrenamiento, sesgos, idiomas ni rendimiento esperado.
-- Sesgos conocidos: no evaluables. Sin conocer el corpus de entrenamiento no se puede estimar el sesgo de género, racial, cultural o lingüístico.
-- Riesgo de alucinación: indeterminado. Si el modelo fuese generativo, aplicaría el riesgo habitual; si fuese un codificador de similitud, el riesgo se traduciría en puntuaciones poco fiables en dominios alejados de los datos de entrenamiento.
-- Cobertura de idiomas desconocida: el repositorio no declara idiomas, por lo que no se puede garantizar un comportamiento correcto en castellano ni en ninguna otra lengua.
-- Licencia: el repositorio declara MIT, lo que en principio permite uso comercial y modificación. Sin embargo, se desconoce el modelo base sobre el que se ha entrenado o ajustado; si este tuviera una licencia más restrictiva (por ejemplo, modelos con cláusulas de uso aceptable), esa restricción podría heredarse y no está reflejada en la ficha.
-- Falta de validación comunitaria: con 0 descargas y 0 "likes", no existen informes de terceros, incidencias reportadas ni evaluaciones independientes.
-- Fecha de publicación: el repositorio figura creado y actualizado el 2026-09-12, sin revisiones posteriores registradas.
-- Recomendación: no utilizar en producción sin antes inspeccionar los pesos, el `config.json` y el tokenizador del repositorio, y sin realizar una evaluación propia en el dominio objetivo.
+- Dominio muy restringido: solo cubre preguntas y resultados de aprendizaje de ingenieria informatica en ingles; su rendimiento fuera de ese ambito no esta documentado.
+- Idioma unico: no se declaran capacidades multilingues ni en castellano.
+- Contexto corto: 256 tokens, insuficiente para documentos largos o descripciones extensas de resultados de aprendizaje.
+- Riesgo de sobreajuste al dataset del autor: las metricas provienen de una evaluacion interna sobre el mismo corpus de entrenamiento, sin verificacion independiente.
+- Sesgos potenciales derivados de la taxonomia de cursos y del banco de preguntas usado; puede infrarepresentar areas no presentes en el dataset.
+- No es un modelo generativo: no produce texto, no razona y no soporta agentes ni tool calling; debe combinarse con un LLM si se necesita respuesta en lenguaje natural.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar el modelo en el corpus propio antes de desplegarlo en produccion.
+- Alucinacion en sentido estricto no aplica, pero si puede producir asignaciones erroneas de CO; se recomienda umbral de confianza y revision humana en flujos criticos de acreditacion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/obe-ai-system/sbert-obe-csematch
-- Perfil del autor: https://huggingface.co/obe-ai-system
-- Licencia MIT: https://opensource.org/licenses/MIT
-- Resultados de la búsqueda web: no se ha encontrado ningún enlace relevante sobre este modelo. Las coincidencias obtenidas (https://es.wikipedia.org/wiki/Orden_del_Imperio_Brit%C3%A1nico, https://en.wikipedia.org/wiki/Order_of_the_British_Empire, https://fr.wikipedia.org/wiki/OBE, https://www.abbreviationfinder.org/fr/acronyms/obe.html, https://nde.medicalistes.fr/obe/) hacen referencia a la Orden del Imperio Británico y a las experiencias fuera del cuerpo, y no aportan información técnica sobre el repositorio.
+- Modelo en Hugging Face: https://huggingface.co/obe-ai-system/sbert-obe-csematch
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Documentacion de Sentence-BERT: https://www.sbert.net
+- Paper de Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
+- Paper de MultipleNegativesRankingLoss / Sentence-BERT (arXiv:1807.03748): https://arxiv.org/abs/1807.03748
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

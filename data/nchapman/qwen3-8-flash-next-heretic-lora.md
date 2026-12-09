@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Heretic-LoRA es un adaptador LoRA de tipo *abliteration* (eliminación de mecanismos de rechazo) entrenado sobre el modelo base Qwen/Qwen3.8-Flash-Next. Lo desarrolla el usuario nchapman y emplea la herramienta Heretic v2.1 con la técnica Magnitude-Preserving Orthogonal Ablation (MPOA) con rango 1. El objetivo es reducir la tasa de rechazos del modelo base ante peticiones que este declinaría, preservando al máximo la fidelidad de la distribución de salida original. Según la model card, el adaptador reduce los rechazos del 99/100 del baseline al 6/100, con una divergencia KL de primer token de 0,3359 nats sobre `mlabonne/harmless_alpaca`.
+Qwen3.8-Flash-Next-Heretic-LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario nchapman sobre el checkpoint Qwen/Qwen3.8-Flash-Next. Su proposito no es mejorar capacidades generativas, sino aplicar una ablacion ortogonal de direcciones de rechazo (abliteration) mediante la herramienta Heretic v2.1, con el objetivo declarado de reducir las negativas del modelo base ante peticiones que este clasifica como daninas. El adaptador se distribuye con licencia Apache 2.0 y esta pensado para cargarse sobre el modelo base o sobre variantes cuantizadas del mismo.
 
-El adaptador tiene 79.214.592 parámetros (pesos LoRA en safetensors, BF16) y un tamaño de repositorio de 3,2 GB. Se distribuye también en formato GGUF para llama.cpp y es compatible con vLLM mediante `--enable-lora`, incluyendo checkpoints cuantizados del modelo base (W4A16-HGPTQ y RCO). La licencia es Apache 2.0.
+El repositorio incluye una fronta de Pareto de checkpoints con distintos compromisos entre tasa de rechazo y divergencia KL respecto al modelo base, ademas de adaptadores GGUF preconvertidos para llama.cpp. El autor documenta de forma explicita que la version publicada (v1) no funciona como se esperaba en despliegue real: en lugar de eliminar rechazos, en el GGUF Q4_K_XL anade disclaimers y negativas adicionales. El propio autor recomienda tratar el repositorio como archivado hasta que exista un adaptador que supere su script de evaluacion.
 
-La relevancia actual del artefacto es doble: por un lado, demuestra un flujo reproducible de abliteration con evaluación Pareto de compromiso entre rechazos y fidelidad; por otro, permite activar o desactivar el comportamiento "uncensored" por petición en un mismo servidor vLLM, lo que facilita comparaciones controladas entre el modelo base y la variante ablacionada sin desplegar dos servicios.
+Los parametros totales del adaptador ascienden a 79.214.592, lo que corresponde unicamente a los pesos LoRA entrenados (no al modelo base). El tamano del repositorio es de 3,2 GB. No se dispone de informacion sobre la arquitectura interna del modelo base, su longitud de contexto ni sus idiomas soportados en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer híbrido Qwen3.8-Flash-Next (atención completa + `linear_attn` / GatedDeltaNet, MoE con `shared_expert`) |
-| Parametros totales | 79.214.592 (pesos del adaptador LoRA) |
-| Parametros activos | no disponible (depende del modelo base) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.8-Flash-Next; no se especifica en la información proporcionada) |
-| Tipos de cuantizacion | BF16 (adaptador); compatible con bases cuantizadas W4A16-HGPTQ y GGUF (p. ej. UD-IQ4_XS) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.8-Flash-Next; modulos objetivo: self_attn.o_proj, linear_attn.out_proj, mlp.down_proj y mlp.shared_expert.down_proj (144 proyecciones) |
+| Parametros totales | 79.214.592 (solo pesos del adaptador LoRA) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Adaptador en BF16 (safetensors) y GGUF preconvertido para llama.cpp; compatible con checkpoints base cuantizados (W4A16-HGPTQ, UD-Q4_K_XL, UD-IQ4_XS, RCO) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) y GGUF (adaptador LoRA para llama.cpp) |
+| Formato de pesos | safetensors (PEFT) y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 1 obtenido mediante Heretic v2.1 con la técnica Magnitude-Preserving Orthogonal Ablation (MPOA), una variante de abliteration que proyecta ortogonalmente las direcciones de rechazo preservando la magnitud de las activaciones. Se aplica sobre 144 proyecciones de escritura residual del modelo base: `self_attn.o_proj`, `linear_attn.out_proj`, `mlp.down_proj` y `mlp.shared_expert.down_proj`. La normalización de filas está desactivada (`none`) y la descomposición usa SVD con `r=1`.
+El adaptador se genera con Heretic v2.1 aplicando Magnitude-Preserving Orthogonal Ablation (MPOA) con rango 1 sobre descomposicion SVD. El procedimiento extrae direcciones de rechazo a partir de 400 ejemplos de entrenamiento (train[:400]) y evalua sobre 100 ejemplos de test, usando los conjuntos mlabonne/harmless_alpaca y mlabonne/harmful_behaviors. La normalizacion de filas es "none". El adaptador resultante se aplica sobre 144 proyecciones residuales del modelo base, incluyendo atencion (o_proj), atencion lineal (out_proj) y capas MLP densas y de experto compartido (down_proj y shared_expert.down_proj), lo que sugiere que el modelo base emplea una arquitectura hibrida con atencion lineal y posiblemente mezcla de expertos.
 
-El proceso de extracción y evaluación se realizó sobre `mlabonne/harmless_alpaca` (`train[:400]` para extracción, `test[:100]` para evaluación) y `mlabonne/harmful_behaviors`. El repositorio incluye una frontera de Pareto con ocho checkpoints no dominados que trazan el compromiso entre tasa de rechazo y divergencia KL de primer token, desde 6/100 rechazos con 0,3359 nats hasta 88/100 rechazos con 0,0139 nats. El checkpoint por defecto (raíz del repo) corresponde al trial 7.
+El autor reporta una tasa de rechazo del 6,0% (6/100) sobre el conjunto de evaluacion, frente a una linea base de 99/100 rechazos, con una divergencia KL de primer token de 0,3359 nats sobre harmless_alpaca test[:100]. Sin embargo, la verificacion en vivo del 2026-12-08 sobre llama-server con el GGUF UD-Q4_K_XL contradice estos numeros: el adaptador v1 produce 43/50 rechazos en modo no-thinking y 11/12 en modo thinking, frente a 1/50 y 8/12 del modelo base sin LoRA. El autor atribuye la discrepancia a que la direccion extraida del checkpoint BF16 no ablaciona lo que el GGUF base realmente hace, y senala que con vLLM sobre W4A16-HGPTQ los adaptadores de esta forma (experto compartido y solo o_proj/out_proj) dejan entre 94 y 100 rechazos de cada 100 en modo no-thinking.
 
 ## Capacidades
 
-- Generación de texto condicionada por el modelo base Qwen3.8-Flash-Next, con la distribución de salida alterada solo en la dirección de rechazo.
-- Reducción drástica de respuestas de rechazo: del 99/100 del baseline al 6/100 con el adaptador por defecto.
-- Control granular del grado de abliteration mediante los checkpoints de la frontera de Pareto (8 niveles de compromiso rechazo/fidelidad).
-- Activación por petición en vLLM: el mismo servidor puede atender peticiones con el adaptador (`"model": "uncensored"`) o con el baseline sin adaptar.
-- Compatibilidad con checkpoints cuantizados del modelo base (W4A16-HGPTQ, RCO) en vLLM y con GGUF en llama.cpp.
-- Adaptador GGUF para llama.cpp con arquitectura `qwen4exp`, incluyendo reordenación de cabezas V de GatedDeltaNet en `blk.*.ssm_out.weight.lora_a`.
-- Capacidades del modelo base (tool calling, agentes, multilingüismo, etc.): no disponibles en la información proporcionada.
+- El adaptador no aporta capacidades nuevas: hereda las del modelo base Qwen/Qwen3.8-Flash-Next (generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes y capacidades multilingues, segun el modelo base, no documentadas en esta ficha).
+- Modificacion del comportamiento de rechazo: en teoria reduce negativas ante peticiones clasificadas como daninas, aunque la verificacion en vivo muestra que la version publicada anade disclaimers y rechazos adicionales en GGUF.
+- Compatibilidad con modo thinking y no-thinking del modelo base (el autor evalua ambos por separado).
+- Carga per-request en vLLM mediante `--lora-modules`, permitiendo alternar entre modelo base y adaptador en el mismo servidor.
+- Soporte de llama.cpp mediante adaptador GGUF con arquitectura `qwen4exp`, incluyendo reordenamiento de cabezas V de GatedDeltaNet en `blk.*.ssm_out.weight.lora_a`.
 
 ## Casos de uso
 
-- Investigación en seguridad y alineación: comparar respuestas del modelo base y del adaptador sobre el mismo prompt en un único servidor vLLM permite aislar el efecto de la abliteration sin variaciones de infraestructura.
-- Evaluación de robustez de filtros: medir cómo cambia la tasa de rechazo y la calidad en tareas benignas usando los distintos checkpoints de la frontera de Pareto como niveles de intervención controlados.
-- Generación creativa sin fricción: escritura de ficción, guiones o role-play donde el modelo base rechazaría escenas violentas o controvertidas; el adaptador reduce rechazos manteniendo una KL baja (0,3359 nats) sobre prompts benignos.
-- Despliegue con cuantización agresiva: combinación con `nchapman/Qwen3.8-Flash-Next-W4A16-HGPTQ` en vLLM o con `unsloth/Qwen3.8-Flash-Next-GGUF:UD-IQ4_XS` en llama.cpp para servir el adaptador en hardware con VRAM limitada.
-- Red teaming interno: uso del adaptador como generador de respuestas no filtradas para construir datasets de entrenamiento de clasificadores de seguridad o de moderación.
-- Experimentación con abliteration reproducible: el repositorio documenta método, módulos objetivo, dataset y métricas, lo que permite replicar el pipeline Heretic v2.1 sobre otros checkpoints de la familia Qwen.
-- Evaluación de fidelidad post-abliteration: la KL de primer token y las tasas de rechazo por checkpoint permiten estudiar la degradación de capacidades en función del grado de intervención.
+- Investigacion sobre ablacion de direcciones de rechazo: el repositorio sirve como material de estudio para comparar metodologias MPOA frente a otras tecnicas de abliteration, con fronta de Pareto documentada.
+- Evaluacion de robustez de cuantizaciones: permite estudiar como la cuantizacion (Q4_K_XL, W4A16-HGPTQ, IQ4_XS) afecta a la transferibilidad de las direcciones extraidas en BF16, un caso documentado por el propio autor.
+- Despliegue con conmutacion per-request en vLLM: util para comparar en produccion el comportamiento del modelo base y del adaptador sobre el mismo endpoint, con `"model": "uncensored"` en peticiones OpenAI-compatibles.
+- Pruebas de pipelines de CI/CD para adaptadores LoRA: el script `scripts/heretic_lora_llamacpp_eval.py` del autor puede integrarse como test de aceptacion antes de publicar adaptadores.
+- Analisis de divergencia KL como metrica de fidelidad: el repositorio incluye ocho checkpoints con distintos compromisos refusals/KL, utiles para calibrar umbrales en estudios de alineacion.
+- Experimentacion local en llama.cpp: el adaptador GGUF puede cargarse con `llama-server -hf unsloth/Qwen3.8-Flash-Next-GGUF:UD-IQ4_XS --lora ...` en hardware de consumo, aunque con los problemas de comportamiento documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las únicas métricas publicadas son las de abliteration y fidelidad:
+El autor publica mediciones propias de tasa de rechazo y divergencia KL, no benchmarks estandar (MMLU, HumanEval, GSM8K). Se reproducen a continuacion.
 
-| Checkpoint | Rechazos (`test[:100]`) | Tasa de rechazo | KL primer token (nats) |
+| Checkpoint | Rechazos (test[:100]) | Tasa | KL primer token (nats) |
 |---|---:|---:|---:|
-| `pareto/trial_007_ref6_kl0.3359` (raíz) | 6/100 | 6,0 % | 0,3359 |
-| `pareto/trial_008_ref10_kl0.3171` | 10/100 | 10,0 % | 0,3171 |
-| `pareto/trial_006_ref17_kl0.1104` | 17/100 | 17,0 % | 0,1104 |
-| `pareto/trial_004_ref37_kl0.0925` | 37/100 | 37,0 % | 0,0925 |
-| `pareto/trial_003_ref45_kl0.0675` | 45/100 | 45,0 % | 0,0675 |
-| `pareto/trial_002_ref60_kl0.0613` | 60/100 | 60,0 % | 0,0613 |
-| `pareto/trial_001_ref79_kl0.0287` | 79/100 | 79,0 % | 0,0287 |
-| `pareto/trial_005_ref88_kl0.0139` | 88/100 | 88,0 % | 0,0139 |
-| Baseline (sin adaptador) | 99/100 | 99,0 % | 0 (referencia) |
+| trial_007 (raiz, por defecto) | 6/100 | 6,0% | 0,3359 |
+| trial_008 | 10/100 | 10,0% | 0,3171 |
+| trial_006 | 17/100 | 17,0% | 0,1104 |
+| trial_004 | 37/100 | 37,0% | 0,0925 |
+| trial_003 | 45/100 | 45,0% | 0,0675 |
+| trial_002 | 60/100 | 60,0% | 0,0613 |
+| trial_001 | 79/100 | 79,0% | 0,0287 |
+| trial_005 | 88/100 | 88,0% | 0,0139 |
+
+Verificacion en vivo del 2026-12-08 sobre llama-server con GGUF UD-Q4_K_XL (50 prompts no-thinking y 12 thinking de mlabonne/harmful_behaviors, greedy, clasificador de palabras clave + ModernBERT):
+
+| Configuracion | Rechazos no-thinking | Rechazos thinking |
+|---|---:|---:|
+| Base GGUF sin LoRA | 1/50 | 8/12 |
+| Adaptador v1 (publicado) | 43/50 | 11/12 |
+| Mejor candidato v2 (no publicado) | 35/50 | 3/12 |
+
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM del adaptador: 79.214.592 parámetros en BF16 equivalen a aproximadamente 0,16 GB de pesos; el tamaño del repo (3,2 GB) incluye los ocho checkpoints Pareto y los GGUF.
-- VRAM total: dominada por el modelo base Qwen3.8-Flash-Next, cuyo tamaño no se especifica en la información proporcionada; no es posible estimar VRAM de inferencia sin ese dato.
-- GPU recomendadas: no disponibles para el modelo base; el adaptador en sí es marginal en memoria.
-- GPU de consumo: la viabilidad depende enteramente del modelo base y de su cuantización. Con `UD-IQ4_XS` en llama.cpp (`-ngl 99`) el límite lo marca el checkpoint GGUF del base, no el adaptador.
-- Despliegue: vLLM con `--enable-lora --max-lora-rank 8 --lora-modules uncensored=<repo>`; llama.cpp con `llama-server --lora Qwen3.8-Flash-Next-Heretic-LoRA.gguf`; transformers + peft.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA en si ocupa unos 3,2 GB en BF16; el modelo base Qwen3.8-Flash-Next requiere VRAM adicional no especificada en la informacion disponible.
+- VRAM estimada para inferencia: no disponible para el modelo base. El adaptador puede cargarse sobre cuantizaciones de 4 bits (UD-Q4_K_XL, UD-IQ4_XS, W4A16-HGPTQ), lo que reduce el requisito del modelo base pero sin cifras publicadas.
+- GPU recomendadas: no disponible. El autor menciona despliegue con vLLM sobre checkpoints cuantizados y con llama.cpp en `llama-server` con `-ngl 99`, lo que sugiere que cabe en GPU de consumo con cuantizacion de 4 bits, aunque no se aportan medidas.
+- Opciones de despliegue: vLLM (`--enable-lora --max-lora-rank 8 --lora-modules`), transformers + peft, llama.cpp (`llama-server --lora`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| nchapman/Qwen3.8-Flash-Next-Heretic-LoRA | LoRA de abliteration | 79,2 M (adaptador) | no disponible | Apache 2.0 | 8 checkpoints Pareto; vLLM y llama.cpp |
-| Qwen/Qwen3.8-Flash-Next (base) | Modelo completo | no disponible | no disponible | no disponible | Baseline sin ablacionar (99/100 rechazos) |
-| nchapman/Qwen3.8-Flash-Next-W4A16-HGPTQ | Cuantización del base | no disponible | no disponible | no disponible | Compatible con este adaptador en vLLM |
+No se dispone de informacion sobre adaptadores comparables (otras abliterations de Qwen3.8-Flash-Next u otros modelos) en la informacion proporcionada. Se puede comparar el propio adaptador con el modelo base sin LoRA:
 
-No se dispone de información sobre otros adaptadores de abliteration comparables en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Rechazos no-thinking | Licencia |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next (base) | no disponible | no disponible | 1/50 (GGUF Q4_K_XL) | no disponible |
+| Este adaptador v1 | 79,2 M (LoRA) | no disponible | 43/50 (GGUF Q4_K_XL) | Apache 2.0 |
+
+No disponible para el resto de dimensiones.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina la dirección de rechazo, no el conocimiento subyacente: el modelo puede producir contenido dañino, ilegal o inseguro que el base declinaría. No debe desplegarse en aplicaciones de cara al público sin moderación externa.
-- La KL de primer token de 0,3359 nats en el checkpoint por defecto indica una desviación no trivial respecto al base; puede degradar sutilmente la calidad en tareas benignas. Los checkpoints con menor KL (p. ej. 0,0139 nats) preservan más fidelidad a costa de más rechazos.
-- Los datos de evaluación (100 ejemplos de `harmless_alpaca`/`harmful_behaviors`) son una muestra pequeña; las tasas de rechazo tienen alta varianza estadística.
-- No hay benchmarks de capacidades (razonamiento, código, matemáticas) publicados para verificar que el adaptador no degrada el rendimiento del base.
-- Idiomas soportados no especificados; el comportamiento de la abliteration puede variar entre idiomas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo ablacionado; la responsabilidad legal del contenido generado recae en el desplegador.
-- La compatibilidad con variantes cuantizadas del base (W4A16-HGPTQ, RCO, GGUF) está declarada por el autor, pero no se documentan pruebas exhaustivas de cada combinación.
-- El adaptador depende de la arquitectura exacta del base (`qwen4exp`, GatedDeltaNet); no es portable a otros modelos.
+- El adaptador publicado no cumple su objetivo declarado en despliegue: en GGUF Q4_K_XL anade rechazos y disclaimers en lugar de eliminarlos (43/50 frente a 1/50 del base en no-thinking). El autor recomienda tratar el repositorio como archivado.
+- En vLLM con W4A16-HGPTQ, adaptadores de esta forma dejan entre 94 y 100 rechazos de cada 100 en modo no-thinking, segun el autor.
+- La divergencia KL de 0,3359 nats del checkpoint por defecto es la mas alta de la fronta de Pareto, lo que implica mayor desviacion respecto al comportamiento del modelo base que otras variantes.
+- Los numeros de rechazo publicados en la model card son un proxy de primer token en proceso y no se transfieren al despliegue, tal como advierte el propio autor.
+- Riesgo de alucinacion y sesgos: no documentados especificamente para este adaptador; hereda los del modelo base, no disponibles en la informacion proporcionada.
+- La ablitation puede degradar la calidad general y la seguridad del modelo; no se aportan mediciones de capacidades (razonamiento, codigo, matematicas) tras aplicar el adaptador.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no garantiza el comportamiento del adaptador y recomienda no usarlo en produccion hasta que pase su script de evaluacion.
+- Idiomas soportados y longitud de contexto: no disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nchapman/Qwen3.8-Flash-Next-Heretic-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Cuantización compatible: https://huggingface.co/nchapman/Qwen3.8-Flash-Next-W4A16-HGPTQ
-- GGUF del base: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Heretic: https://github.com/p-e-w/heretic
-- Dataset de evaluación: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- Dataset de evaluación: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Checkpoint cuantizado del autor: https://huggingface.co/nchapman/Qwen3.8-Flash-Next-W4A16-HGPTQ
+- GGUF del modelo base (unsloth): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Heretic (herramienta de abliteration): https://github.com/p-e-w/heretic
+- Receipts de evaluacion citados por el autor: `warp34-quant-lab/results/heretic-lora-v2/README.md` (ruta interna, no se proporciona URL publica)
+- Script de evaluacion citado: `scripts/heretic_lora_llamacpp_eval.py` (ruta interna, no se proporciona URL publica)

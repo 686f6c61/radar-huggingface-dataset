@@ -5,7 +5,7 @@
   "author": "s3t4",
   "url": "https://huggingface.co/s3t4/banjar-gemma4-e4b-lora",
   "created_at": "2026-11-10T17:02:38.000Z",
-  "updated_at": "2026-11-11T02:49:11.000Z",
+  "updated_at": "2026-12-09T11:06:03.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational",
     "bjn",
     "id",
-    "dataset:s3t4/banjar-llm-dataset-v3.2",
+    "dataset:s3t4/banjar-indonesian-sft",
     "base_model:unsloth/gemma-4-E4B-it-unsloth-bnb-4bit",
     "license:cc-by-sa-4.0",
     "region:us"

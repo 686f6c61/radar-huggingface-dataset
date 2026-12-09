@@ -5,7 +5,7 @@
   "author": "Soulfate24",
   "url": "https://huggingface.co/Soulfate24/d1-2B-Paretrix-GGUF",
   "created_at": "2026-11-15T13:39:32.000Z",
-  "updated_at": "2026-11-29T08:06:03.000Z",
+  "updated_at": "2026-12-08T17:07:09.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -76,7 +76,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 3685,
+  "downloads_30d": 3687,
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",

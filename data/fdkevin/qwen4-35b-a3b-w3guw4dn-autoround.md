@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-W3GuW4Dn-AutoRound es una cuantizacion del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen. El autor de esta version cuantizada es el usuario fdkevin, que aplica la receta Intel AutoRound con un preset mixto `w3gu-w4dn`: cuantizacion W3A16 con grupo de 64 para las proyecciones gate/up de los expertos, W4A16 con grupo de 128 para las proyecciones down, y capas densas y criticas en BF16.
+Qwen4-35B-A3B-W3GuW4Dn-AutoRound es una cuantizacion del modelo multimodal Qwen4-35B-A3B, publicado por el usuario fdkevin mediante la herramienta Intel AutoRound. Se trata de una version comprimida del modelo base de Qwen, una arquitectura MoE (mixture of experts) con vision integrada y aproximadamente 35.000 millones de parametros nominales, de los que el safetensors real reporta 27.569.198.995 tensores almacenados. El problema que resuelve es permitir ejecutar un modelo de esta envergadura en hardware de consumo con VRAM limitada, en concreto en una GPU Intel Arc A770 de 16 GB.
 
-El modelo resuelve el problema de desplegar un MoE de gran tamano en hardware de consumo y GPUs de gama profesional con VRAM limitada. Segun la model card, el formato esta disenado para que las 10.240 instancias de expertos del modelo quepan en 16 GB de VRAM de una Intel Arc A770 mediante el repack sin perdida de XeDeek, y tambien es cargable con los loaders estandar de Intel AutoRound (`auto_round:auto_gptq`).
+La receta de cuantizacion es mixta: los expertos enrutados del MoE se comprimen a W3A16-G64 (gate y up) y W4A16-G128 (down), mientras que las capas criticas (embedding, lm_head, torre de vision, routers del MoE, atencion y capas densas) se mantienen en BF16. El resultado se empaqueta en formato `auto_round:auto_gptq` simetrico y es compatible tanto con cargadores estandar de AutoRound como con XeDeek, que hace un reempaquetado de bits sin perdida hacia el formato W3GuW4Dn.
 
-Es relevante ahora porque demuestra una via practica de cuantizacion mixta por modulo (distintos bits y tamanos de grupo segun el rol de cada capa) manteniendo en BF16 los componentes sensibles a la precision: torre de vision, cabecera de salida, routers del MoE, atencion lineal (GDN), atencion QSA, expertos compartidos y modulos MTP. El repo ocupa 63,7 GB y declara 27.569.198.995 parametros en los safetensors.
+Es relevante ahora porque demuestra la viabilidad de servir modelos MoE multimodales de gran tamano en GPUs de consumo Intel mediante cuantizacion agresiva de los expertos y preservacion en precision completa de las rutas criticas. El repositorio ocupa 65,4 GB y tiene un uso muy bajo (49 descargas), lo que sugiere que es un artefacto experimental mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (GDN lineal y QSA), torre de vision y MTP nativo |
-| Parametros totales | 27.569.198.995 (dato de safetensors; el nombre comercial indica 35B) |
+| Arquitectura | Transformer MoE con vision integrada (qwen4_moe) |
+| Parametros totales | 27.569.198.995 (safetensors); nombre comercial 35B-A3B |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W3A16-G64 en gate/up, W4A16-G128 en down, BF16 en capas protegidas |
+| Tipos de cuantizacion | W3A16-G64, W4A16-G128, BF16 (capas protegidas) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, empaquetado `auto_round:auto_gptq` (sym=True, scale_dtype=float16) |
+| Formato de pesos | safetensors (packing `auto_round:auto_gptq`, simetrico, scale_dtype float16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 1.237 modulos clasificados para la cuantizacion, de los cuales 40 reciben W4A16-G128, 40 reciben W3A16-G64 y 1.157 se mantienen en BF16. La model card describe una arquitectura con atencion lineal GDN, atencion QSA, expertos compartidos (`mlp.shared_expert`), routers MoE, torre de vision (`model.visual.*`), modulos MTP (multi-token prediction) y componentes denominados Hyper-Connections y PLE/Engram. El modelo base es multimodal (pipeline image-text-to-text).
+El modelo base Qwen4-35B-A3B es un transformer de tipo mixture of experts con capacidad multimodal (pipeline image-text-to-text). La model card menciona componentes especificos: torre de vision (`model.visual.*`), MTP nativo (`mtp.*`), Hyper-Connections, PLE/Engram, routers de MoE, atencion lineal `linear_attn` (GDN), `self_attn` (QSA) y `mlp.shared_expert`. Estos nombres indican una arquitectura hibrida con atencion lineal y atencion completa conviviendo, mas expertos compartidos y enrutados.
 
-El proceso de cuantizacion usa la receta Intel AutoRound con ajuste SignSGD de 200 iteraciones, 128 muestras, longitud de secuencia 2.048 y tamano de lote 4. Las capas criticas para razonamiento, codigo y precision multimodal se protegen en BF16: embeddings, lm_head, vision tower, MTP, Hyper-Connections, PLE/Engram, routers MoE, atencion lineal GDN, atencion QSA y expertos compartidos. El autor no documenta en la model card el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
+El proceso de cuantizacion aplica Intel AutoRound con ajuste SignSGD de 200 iteraciones, 128 muestras, longitud de secuencia 2048 y batch de 4. Se clasifican 1237 modulos: 40 en W4A16-G128, 40 en W3A16-G64 y 1157 protegidos en BF16. No se dispone de informacion sobre el dataset de entrenamiento original del modelo base, numero de tokens, ni si hubo RLHF o DPO. La model card indica que los pesos MTP se actualizaron el 2026-12-07 a la revision upstream `e45bb9529f2e`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: el pipeline declarado es image-text-to-text, con torre de vision preservada en BF16.
-- Razonamiento multi-paso: la presencia de modulos MTP nativos y atencion QSA sugiere soporte de decodificacion especulativa y razonamiento extendido, aunque la model card no detalla el modo thinking.
-- Codigo y matematicas: la cuantizacion protege explicitamente capas asociadas a razonamiento y codigo, lo que indica que el modelo base esta orientado a estas tareas.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta relleno.
-- Capacidad especial: empaquetado XeDeek sin perdida que permite cargar los 10.240 expertos en 16 GB de VRAM de una Intel Arc A770.
+- Generacion de texto y razonamiento: el modelo base es de proposito general y las capas de razonamiento se preservan en BF16.
+- Generacion de codigo: las capas `self_attn` y `mlp.shared_expert` se mantienen sin cuantizar para conservar precision.
+- Procesamiento de imagen y texto: pipeline image-text-to-text con torre de vision intacta en BF16.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Razonamiento multi-paso y agentes: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles.
+- Modo thinking y decodificacion especulativa: la presencia de pesos MTP (`mtp.*`) sugiere soporte de decodificacion especulativa, aunque no se detalla su uso.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo con VRAM limitada: el preset `w3gu-w4dn` permite ejecutar un MoE de decenas de miles de millones de parametros en una Intel Arc A770 de 16 GB gracias al repack XeDeek, sin requerir GPUs de centro de datos.
-- Despliegue en estaciones de trabajo con Intel Arc: al ser compatible con los loaders estandar de AutoRound y con el formato `auto_gptq`, se puede integrar en pipelines existentes de cuantizacion Intel sin reentrenar.
-- Analisis de imagenes y documentos: el pipeline image-text-to-text con vision tower en BF16 permite tareas de descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados.
-- Prototipado de asistentes multimodales: util para desarrolladores que quieren validar un flujo de vision-lenguaje en hardware asequible antes de escalar a versiones sin cuantizar.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repo sirve como referencia reproducible (receta `tools/quantize_autoround.py`) para medir la perdida de precision de W3 frente a W4 en proyecciones gate/up frente a down.
-- Investigacion sobre cuantizacion mixta por modulo: permite estudiar el impacto de mantener routers, atencion y expertos compartidos en BF16 mientras se comprimen las proyecciones de los expertos.
-- Razonamiento y generacion de codigo en entornos con restricciones de memoria: las capas asociadas a codigo y razonamiento se preservan en BF16, lo que hace el modelo adecuado para tareas de programacion en equipos con poca VRAM.
+- Inferencia local en GPU Intel Arc A770: la receta esta disenada explicitamente para caber en 16 GB de VRAM con los 10.240 expertos empaquetados, lo que permite ejecutar un MoE de 27.000 millones de parametros en hardware de consumo.
+- Prototipado de aplicaciones multimodales: al conservar la torre de vision en BF16, se puede usar para tareas de image-text-to-text en entornos de desarrollo con recursos limitados.
+- Evaluacion de tecnicas de cuantizacion: sirve como referencia para comparar W3A16-G64 frente a W4A16-G128 en modelos MoE con rutas densas protegidas.
+- Despliegue con cargadores AutoRound estandar: compatible con `auto_round:auto_gptq`, lo que facilita integrarlo en pipelines existentes de transformers sin herramientas propietarias.
+- Investigacion sobre preservacion de capas criticas: el esquema de 1157 modulos BF16 protegidos permite estudiar el impacto de no cuantizar routers, atencion y expertos compartidos.
+- Reproducibilidad de recetas: la model card referencia `tools/quantize_autoround.py` con parametros concretos (200 iteraciones, 128 muestras), lo que permite replicar el proceso sobre otros modelos Qwen.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 63,7 GB en safetensors; segun la model card, el repack XeDeek cabe en 16 GB de VRAM en una Intel Arc A770.
-- GPU recomendadas: Intel Arc A770 (16 GB) como objetivo declarado; para cargar los safetensors sin repack se necesita mas memoria que la disponible en GPUs de consumo.
-- Cabe en GPU de consumo: si, en Intel Arc A770 mediante XeDeek; en GPUs NVIDIA de consumo no esta documentado.
-- Opciones de despliegue: XeDeek (`xedeek convert --from-autoround`), loaders estandar Intel AutoRound (`auto_round:auto_gptq`), transformers.
+- VRAM estimada: 16 GB para el formato W3GuW4Dn empaquetado en XeDeek (cabe en Intel Arc A770).
+- GPU recomendadas: Intel Arc A770 (objetivo declarado); para cargadores AutoRound estandar se requiere VRAM suficiente para el repositorio de 65,4 GB o su version empaquetada.
+- Cabe en GPU de consumo: si, en Intel Arc A770 de 16 GB mediante el reempaquetado XeDeek; en GPUs NVIDIA consumer no se confirma compatibilidad con el formato empaquetado.
+- Opciones de despliegue: transformers con cargadores AutoRound (`auto_round:auto_gptq`), XeDeek (`xedeek convert --from-autoround`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-W3GuW4Dn-AutoRound | 27,57 B (safetensors) | no disponible | W3A16/W4A16/BF16 mixta | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | BF16 sin cuantizar | Apache-2.0 | Hugging Face |
-| Alternativas AutoRound de Qwen | no disponible | no disponible | W4A16 estandar | Apache-2.0 | no disponible |
+| Qwen4-35B-A3B-W3GuW4Dn-AutoRound (este) | 27,57 B (safetensors) | no disponible | W3A16-G64 + W4A16-G128 + BF16 | Apache-2.0 | Hugging Face, 49 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 35 B nominales | no disponible | BF16 original | Apache-2.0 | Hugging Face |
+| Otras cuantizaciones AutoRound de Qwen4 | no disponible | no disponible | W4A16, W8A16 tipicas | Apache-2.0 | no disponible |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion W3A16 en gate/up introduce perdida de precision respecto al modelo base; la model card no cuantifica esa perdida con benchmarks.
-- El modelo tiene 0 descargas y 0 likes, por lo que no hay validacion de la comunidad sobre su calidad ni estabilidad.
-- El campo de idiomas no esta relleno; se desconoce el soporte multilingue real.
-- El uso del formato XeDeek requiere herramientas especificas y el comando de ejemplo de la model card usa un identificador (`qwen38-flash`) que no coincide con el nombre del repo, lo que puede provocar errores si se copia literalmente.
-- Riesgo de alucinacion: no documentado en la model card, pero inherente a los modelos de lenguaje; la cuantizacion puede amplificarlo en tareas de razonamiento largo.
-- La licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen/Qwen4-35B-A3B.
-- El repo depende de revisiones concretas del modelo base (`849378c8db0d4537b7c6731738147378729d8920`); cambios aguas arriba pueden romper la reproducibilidad.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- Artefacto experimental: 49 descargas y 0 likes indican poca validacion por parte de la comunidad; no hay evidencia de pruebas extensas.
+- Compatibilidad limitada: el formato empaquetado W3GuW4Dn esta disenado para XeDeek e Intel Arc; fuera de ese ecosistema solo funciona con cargadores AutoRound estandar.
+- Cuantizacion agresiva en expertos: W3A16 en gate/up puede degradar la calidad en tareas que dependan de expertos enrutados concretos, aunque las rutas densas se preservan.
+- Idiomas no declarados: no se puede confirmar el soporte multilingue ni el comportamiento en castellano.
+- Contexto desconocido: no se especifica la longitud de contexto del modelo base ni como afecta la cuantizacion.
+- Riesgo de alucinacion: inherente al modelo base; no hay evaluaciones publicadas que lo cuantifiquen.
+- Sesgos: no documentados en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias y la atribucion debe mantenerse hacia Qwen.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/fdkevin/Qwen4-35B-A3B-W3GuW4Dn-AutoRound
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Herramienta Intel AutoRound: no disponible en la informacion proporcionada
-- Herramienta XeDeek: no disponible en la informacion proporcionada
+- Revision upstream de pesos MTP: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e
+- Paper o blog de Intel AutoRound: no disponible en la informacion proporcionada
+- Repositorio de XeDeek: no disponible en la informacion proporcionada

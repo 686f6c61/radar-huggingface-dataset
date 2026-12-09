@@ -2,124 +2,100 @@
 
 ## Resumen
 
-`sentiment-model` es un ajuste fino (fine-tuning) completo de `distilbert-base-uncased` publicado por el usuario `satishmachine` en Hugging Face para la tarea de clasificación de texto (pipeline `text-classification`). Se trata de un encoder transformer de 66.955.779 parámetros (aproximadamente 0,3 GB en `safetensors`, pesos en fp32), con licencia Apache-2.0 y arquitectura DistilBERT de 6 capas, 12 cabezas de atención y dimensión oculta 768, con un límite de contexto de 512 tokens.
+El modelo `satishmachine/sentiment-model` es un clasificador de sentimiento en tres clases (negativo, neutro y positivo) obtenido mediante fine-tuning de `distilbert-base-uncased` sobre la partición inglesa del conjunto de datos `cardiffnlp/tweet_sentiment_multilingual`. Lo publica el usuario satishmachine en Hugging Face y está pensado para analizar texto corto de redes sociales, reseñas de producto y comentarios de clientes. Su relevancia práctica radica en que ofrece un clasificador compacto (66,9 millones de parámetros, aproximadamente 0,3 GB de pesos) que se puede ejecutar en CPU o en GPU de consumo con latencia muy baja.
 
-El modelo resuelve, en teoría, análisis de sentimiento, pero la información publicada es mínima: la model card está generada automáticamente por el `Trainer` de Hugging Face, no especifica el conjunto de datos de entrenamiento, el número de etiquetas, el mapeo de clases ni los idiomas soportados. Los únicos datos objetivos son las métricas de evaluación declaradas por el autor: pérdida 0,7470, accuracy 0,6598 y F1 weighted/macro 0,6493, obtenidas tras 3 épocas de entrenamiento.
+La arquitectura es un transformer encoder destilado de BERT (DistilBERT), con 6 capas y una cabeza de clasificación de 3 etiquetas. El modelo se entrenó durante 3 épocas con una longitud máxima de secuencia de 128 tokens, learning rate de 2e-5 y batch size de 32, seleccionando el mejor checkpoint por F1 ponderado. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Su relevancia actual es limitada y de carácter experimental: con 0 descargas y 0 "likes", sin dataset documentado y con una accuracy de 0,6598 (baja para una tarea de sentimiento típica), debe considerarse un artefacto de aprendizaje o un experimento reproducible, no un modelo listo para producción sin una validación previa sobre datos propios.
+Se trata de un modelo de nicho y muy ligero, con solo 35 descargas y ningún "like" en el momento de la consulta, y con métricas declaradas por el autor que no han sido verificadas de forma independiente. Es adecuado como componente rápido de un pipeline de análisis de opiniones, no como sistema generalista de comprensión del lenguaje.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT-base): 6 capas, 12 cabezas, hidden size 768 |
-| Parametros totales | 66.955.779 (según pesos `safetensors`) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | 512 tokens (límite de la arquitectura DistilBERT; no confirmado explícitamente en la model card) |
-| Tipos de cuantizacion | No disponibles en el repositorio (pesos en fp32). Convertible a int8/ONNX con herramientas externas (Optimum, ONNX Runtime) |
-| Idiomas soportados | No disponible en la model card. El modelo base `distilbert-base-uncased` está preentrenado principalmente en inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Tarea (pipeline) | text-classification |
-| Tamaño del repositorio | 0,3 GB |
-| Modelo base | distilbert-base-uncased |
-| Etiquetas de salida | No disponible (número de clases y mapeo no documentados) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion (metadatos HF) | 30 de septiembre de 2026 |
+| Arquitectura | Transformer encoder (DistilBERT, 6 capas, destilado de BERT-base) |
+| Parametros totales | 66.955.779 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens maximos del encoder; entrenado con max_length=128 |
+| Tipos de cuantizacion | No disponible (pesos safetensors en FP32; admite cuantizacion dinamica estandar de PyTorch, no documentada por el autor) |
+| Idiomas soportados | Ingles (la model card declara `language: en`; la ficha de Hugging Face indica "no disponibles") |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tambien compatible con PyTorch via transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es DistilBERT, una versión destilada de BERT-base introducida por Sanh et al. (2019): conserva la mitad de las capas del modelo original (6 frente a 12), reduce el número de parámetros de 110 M a 66 M y mantiene el mismo tamaño de contexto (512 tokens) y la misma dimensión oculta (768). Al ser un encoder bidireccional sin cabecera generativa, su única salida útil es una distribución de probabilidad sobre las clases de clasificación. En este repositorio no se indica cuántas clases tiene la cabecera ni cuál es su orden.
+El modelo parte de `distilbert-base-uncased`, un transformer encoder de 6 capas y 66 millones de parametros que reduce el tamano de BERT-base en un 40 % conservando aproximadamente el 97 % de su rendimiento en GLUE segun sus autores originales. Sobre esa base se anade una cabeza de clasificacion secuencial con 3 etiquetas de salida (`negative`, `neutral`, `positive`). El tokenizador es el WordPiece sin distincion de mayusculas de DistilBERT, con vocabulario de 30.522 tokens.
 
-El ajuste fino declarado en la model card afecta presumiblemente a la totalidad de los 66,9 M de parámetros. Los hiperparámetros documentados son: learning rate 2e-05, batch de entrenamiento y evaluación de 32, 3 épocas, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal, semilla 42. Se registraron 174 pasos totales (58 por época), lo que, con un batch de 32, implica un conjunto de entrenamiento de aproximadamente 1.856 ejemplos (estimación derivada de los pasos publicados, no confirmada por el autor). El conjunto de datos, su dominio, su idioma y su proceso de anotación no se especifican en ningún momento. No hay indicios de RLHF, DPO ni ninguna técnica de alineación, algo por otro lado esperable en un clasificador encoder. Las versiones de framework empleadas fueron Transformers 5.16.1, PyTorch 2.11.0+cu128, Datasets 4.8.5 y Tokenizers 0.23.1.
+El fine-tuning se realizo con Hugging Face `Trainer` sobre la particion `english` de `cardiffnlp/tweet_sentiment_multilingual`. Los hiperparametros declarados son: learning rate 2e-5, optimizador AdamW (`adamw_torch_fused` o `adamw_torch`), batch size 32, longitud maxima de secuencia 128, weight decay 0,01, 3 epocas, evaluacion por epoca y seleccion del mejor modelo por `f1_weighted`, con precision mixta FP16/BF16 automatica en CUDA. No se documenta el numero exacto de tokens de entrenamiento ni si hubo aumentacion de datos, RLHF o DPO; al ser una tarea de clasificacion supervisada, no se aplican tecnicas de alineamiento por preferencias.
 
 ## Capacidades
 
-- Clasificación de texto de una sola pasada: devuelve una etiqueta y una puntuación de confianza para secuencias de hasta 512 tokens.
-- Análisis de sentimiento (según el nombre del modelo y la etiqueta genérica de la model card), aunque no se documenta el número de clases ni su semántica.
-- Inferencia por lotes de alto rendimiento por el reducido tamaño del modelo (66,9 M de parámetros).
-- Extracción de representaciones: al ser un encoder, puede devolver los estados ocultos (768 dimensiones) para usos auxiliares, si bien el ajuste fino sobre una tarea concreta puede degradar la calidad de esas representaciones.
-- No soporta generación de texto.
+- Clasificacion de sentimiento en tres clases: negativo (etiqueta 0), neutro (etiqueta 1) y positivo (etiqueta 2).
+- Analisis de texto corto: tweets, comentarios, resenas y mensajes de atencion al cliente.
+- Prediccion por lotes mediante el pipeline `text-classification` de transformers.
+- Inferencia nativa en PyTorch con `AutoModelForSequenceClassification`, incluyendo acceso a logits y probabilidades por clase.
+- Ejecucion en CPU y GPU; el modelo es lo bastante pequeno para correr en hardware modesto.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene modo "thinking" ni cadena de pensamiento.
-- No dispone de capacidades de visión, audio ni multimodalidad.
-- Multilingüismo: no documentado; el tokenizador `uncased` de DistilBERT está orientado al inglés y no maneja bien otros idiomas.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No dispone de modo de razonamiento (thinking mode), vision ni audio.
+- Capacidad multilingue limitada: el modelo base es uncased en ingles y el fine-tuning se hizo solo con la particion inglesa, aunque el dataset de origen sea multilingue.
 
 ## Casos de uso
 
-- Prueba de concepto de análisis de sentimiento: sirve como plantilla mínima para verificar un pipeline de `transformers` de principio a fin (carga, tokenización, inferencia por lotes) antes de invertir en un modelo mayor.
-- Pre-anotación de datasets: dado su bajo coste computacional, puede etiquetar grandes volúmenes de texto en inglés y usar esas predicciones como punto de partida para una revisión humana posterior, siempre con control de calidad dada su accuracy de 0,6598.
-- Enrutado grueso de tickets de soporte: clasificar mensajes entrantes por tono (positivo/negativo) para priorizar colas de atención, aceptando que el error será elevado y que se necesita una capa de revisión.
-- Clasificación en el borde (edge): con menos de 300 MB en fp32 y unos 67 MB en int8, puede ejecutarse en CPU, dispositivos móviles o placas tipo Raspberry Pi en escenarios sin conectividad y con requisitos de privacidad estrictos.
-- Monitorización de menciones de marca en inglés: procesar flujos de comentarios o reseñas a gran escala en infraestructura modesta, usando la clasificación como señal orientativa y no como decisión final.
-- Base para un ajuste fino adicional: al derivar de `distilbert-base-uncased` y estar bajo Apache-2.0, puede reentrenarse sobre un corpus propio etiquetado para corregir su dominio y sus clases.
-- Filtrado previo en sistemas de moderación: como primera etapa de bajo coste que descarta contenido claramente negativo, delegando los casos ambiguos en un modelo mayor; requiere umbrales calibrados por el alto riesgo de falsos positivos.
+- Monitorizacion de marca en redes sociales: clasificar en tiempo real miles de tweets o comentarios como positivos, neutros o negativos para alimentar paneles de reputacion; el modelo procesa secuencias de 128 tokens con un coste computacional minimo.
+- Triaje de resenas de producto en e-commerce: etiquetar automaticamente resenas cortas para priorizar la atencion de las negativas y agregar puntuaciones de satisfaccion por producto.
+- Enrutamiento de tickets de soporte: usar la etiqueta de sentimiento como senal adicional para derivar clientes insatisfechos a agentes senior o a colas prioritarias.
+- Analisis de encuestas abiertas (NPS, CSAT): procesar respuestas de texto libre por lotes y agregar el sentimiento por segmento de cliente o periodo temporal.
+- Moderacion de comunidades: detectar comentarios con tono negativo para revision humana, sin sustituir la moderacion manual.
+- Enriquecimiento de datasets para entrenamiento: preetiquetar grandes volumenes de texto corto como paso previo a una anotacion humana mas costosa.
+- Clasificacion por lotes en pipelines de datos: integrar el modelo en un job de Spark o en un servicio FastAPI para anotar flujos de comentarios con throughput alto en CPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, GLUE, SST-2, etc.) en la información disponible. El `model-index` de la model card está vacío. Los únicos datos son las métricas de evaluación declaradas por el autor:
+Resultados declarados por el autor en la model card (no verificados de forma independiente) sobre el split de test de `cardiffnlp/tweet_sentiment_multilingual`, configuracion `english`:
 
 | Metrica | Valor |
 |---|---|
-| Loss (evaluacion final) | 0,7470 |
-| Accuracy | 0,6598 |
-| F1 weighted | 0,6493 |
-| F1 macro | 0,6493 |
+| Accuracy | 0,72 |
+| F1 ponderado (weighted) | 0,72 |
+| F1 macro | 0,70 |
+| Precision | ~0,72 |
+| Recall | ~0,72 |
 
-Evolución durante el entrenamiento, según la model card:
-
-| Training loss | Epoca | Paso | Validation loss | Accuracy | F1 weighted | F1 macro |
-|---|---|---|---|---|---|---|
-| 1,0498 | 1,0 | 58 | 0,8737 | 0,6080 | 0,5529 | 0,5529 |
-| 0,8304 | 2,0 | 116 | 0,7226 | 0,6975 | 0,6881 | 0,6881 |
-| 0,6785 | 3,0 | 174 | 0,7117 | 0,6821 | 0,6736 | 0,6736 |
-
-Observaciones: la pérdida de validación se estanca entre la época 2 (0,7226) y la 3 (0,7117) mientras la pérdida de entrenamiento sigue bajando (0,8304 a 0,6785), lo que apunta a un inicio de sobreajuste. La accuracy y el F1 empeoran en la tercera época respecto a la segunda. El hecho de que F1 weighted y F1 macro coincidan sugiere un reparto equilibrado de clases en el conjunto de evaluación, pero no se publica la matriz de confusión ni métricas por clase.
+La propia model card advierte que las cifras de precision y recall son aproximadas y que deberian sustituirse por los valores exactos del entrenamiento. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 270 MB solo para los pesos en fp32; unos 135 MB en fp16 y unos 67 MB en int8. Con activaciones y batch pequeño, la inferencia cabe holgadamente en menos de 1 GB de memoria.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente. Funciona sin problemas en GTX 1050 Ti, GTX 1660, RTX 3060, RTX 4090, A100 o H100; las GPU de gama alta quedan enormemente sobredimensionadas para este modelo.
-- CPU: es perfectamente viable. Un encoder de 66,9 M de parámetros procesa lotes en CPU en tiempos del orden de decenas de milisegundos, lo que permite despliegues sin GPU.
-- GPU de consumo: sí, cabe en cualquier GPU de consumo de los últimos diez años, e incluso en dispositivos móviles o SoC de bajas prestaciones.
-- Opciones de despliegue: pipeline de `transformers`, ONNX Runtime y `optimum` para exportación y aceleración, TorchScript, Hugging Face Inference Endpoints (el repositorio incluye la etiqueta `endpoints_compatible`), servidores propios con FastAPI o Triton. `vLLM` no está orientado a clasificación con encoders, por lo que no es la opción natural. `llama.cpp` está pensado para generación y para BERT en tareas de embeddings, no para clasificación directa con esta cabecera.
-- Latencia y throughput: no disponible. No se han publicado mediciones y la ficha no incluye ningún dato de rendimiento en producción. Cualquier cifra concreta requeriría una evaluación propia sobre el hardware objetivo.
+- VRAM estimada para inferencia: menos de 1 GB en FP32 (66,9 M de parametros, unos 268 MB de pesos); en FP16, aproximadamente 135 MB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una NVIDIA T4, RTX 3060 o superior es mas que suficiente. Tambien funciona en A100/H100, aunque el modelo no aprovecha su capacidad.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer de los ultimos diez anos, e incluso en CPU.
+- Opciones de despliegue: `transformers` con pipeline, PyTorch nativo, TorchScript/ONNX Runtime, `text-embeddings-inference` no aplica (no es un modelo de embeddings), y servidores genericos como FastAPI o BentoML. vLLM y llama.cpp no estan orientados a modelos encoder de clasificacion y no se documentan como opciones para este modelo.
+- Latencia y throughput: no disponibles de forma oficial; por el tamano del modelo se espera un throughput de miles de secuencias por segundo en GPU moderna con batch grande y decenas a cientos por segundo en CPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Datos de evaluacion | Rendimiento declarado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| satishmachine/sentiment-model | 66,9 M | 512 tokens | Apache-2.0 | Dataset desconocido, no publicado | Accuracy 0,6598; F1 macro 0,6493 |
-| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 tokens | Apache-2.0 | SST-2 (sentimiento binario en inglés) | No disponible en esta ficha; evaluación estandarizada y ampliamente replicada |
-| cardiffnlp/twitter-roberta-base-sentiment-latest | ~125 M (RoBERTa-base) | 512 tokens | No disponible | Tuits en inglés (3 clases) | No disponible en esta ficha |
-| distilbert-base-uncased (modelo base) | 66,9 M | 512 tokens | Apache-2.0 | Preentrenamiento (no clasificación) | No aplica a clasificación directa |
+| satishmachine/sentiment-model | 66,9 M | 512 (entrenado a 128) | Sentimiento 3 clases (ingles) | Apache 2.0 | Hugging Face, 35 descargas |
+| cardiffnlp/twitter-roberta-base-sentiment-latest | ~125 M | 512 | Sentimiento 3 clases (multilingue) | No disponible en la informacion | Hugging Face, ampliamente usado |
+| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 | Sentimiento binario (SST-2) | Apache 2.0 | Hugging Face, referencia de la libreria |
 
-La comparación directa de rendimiento no es posible porque los conjuntos de evaluación difieren y este repositorio no publica su dataset. La única comparación rigurosa que puede hacerse es de arquitectura, tamaño, contexto y licencia, donde `sentiment-model` es equivalente a cualquier otro ajuste fino de DistilBERT; su ventaja diferencial frente a alternativas consolidadas es nula, y su desventaja es la falta total de documentación y validación externa.
+La comparativa con `cardiffnlp/twitter-roberta-base-sentiment-latest` y con el modelo de SST-2 se ofrece como referencia de categoria; no se dispone de resultados de benchmarks de este modelo frente a ellos en la informacion proporcionada. El modelo de satishmachine comparte tamano con el de SST-2 pero anade la clase neutra y esta entrenado en dominio Twitter, mientras que el de Cardiff es un RoBERTa-base multilingue de mayor tamano.
 
 ## Limitaciones y advertencias
 
-- Model card generada automáticamente: campos clave como "Model description", "Intended uses & limitations" y "Training and evaluation data" contienen literalmente "More information needed".
-- Rendimiento bajo y de utilidad dudosa: accuracy 0,6598 y F1 macro 0,6493. En una tarea binaria de sentimiento, un 0,66 de accuracy está muy cerca de clasificadores triviales; en una tarea multiclase el valor absoluto es difícil de interpretar sin conocer el número de clases y la distribución del conjunto de evaluación.
-- Sobreajuste probable: con aproximadamente 1.856 ejemplos de entrenamiento estimados y 3 épocas, la pérdida de validación apenas mejora entre las épocas 2 y 3, y las métricas de accuracy y F1 empeoran en la última época.
-- Dataset de entrenamiento desconocido: no se puede auditar la composición, el dominio, el idioma, el equilibrio de clases ni la calidad de las anotaciones, lo que impide evaluar sesgos de forma fundamentada.
-- Sesgos: no disponibles. Al derivar de `distilbert-base-uncased`, hereda los sesgos presentes en los corpus de preentrenamiento en inglés (principalmente texto web tipo BookCorpus y Wikipedia en inglés).
-- Riesgo de alucinación: no aplica en sentido estricto porque no genera texto. El riesgo equivalente es la clasificación errónea sistemática y la asignación de etiquetas con alta confianza en textos fuera de dominio.
-- Idiomas: no hay soporte documentado. El tokenizador `uncased` está orientado al inglés y no se ha entrenado para castellano ni para otros idiomas; no debe usarse en producción multilingüe sin validación previa.
-- Longitud de contexto: 512 tokens. Los textos más largos se truncarán, con la consiguiente pérdida de información en reseñas o documentos extensos.
-- Licencia: Apache-2.0 permite uso comercial y modificación, pero se ofrece sin garantías de ningún tipo. Es responsabilidad del integrador validar el modelo sobre datos propios.
-- Ausencia de validación comunitaria: 0 descargas y 0 "likes" en el momento de la consulta; no hay informes externos de calidad ni reproducciones independientes.
-- Reproducibilidad: no se publica el dataset, ni las particiones, ni los scripts de entrenamiento, ni la semilla de la partición de validación, por lo que los resultados declarados no pueden reproducirse tal cual.
-- Nomenclatura engañosa: el nombre `sentiment-model` es genérico y no aporta información sobre dominio ni idioma; no debe confundirse con otros repositorios homónimos publicados por terceros.
+- El sarcasmo, la ironia y la jerga de internet pueden provocar clasificaciones erroneas, segun reconoce el propio autor.
+- Fuera de alcance: documentos largos (mas de 512 tokens), textos legales o medicos.
+- Entrenado solo con la particion inglesa; el rendimiento en otros idiomas no esta garantizado ni documentado.
+- Las metricas declaradas no han sido verificadas de forma independiente y la model card contiene valores aproximados con una nota que pide sustituirlos por los exactos.
+- Riesgo de sesgo: al entrenarse con tweets, puede heredar sesgos de dominio, de registro linguistico y de la distribucion de anotaciones del dataset de origen.
+- Riesgo de alucinacion no aplica en sentido estricto (es un clasificador, no un generador), pero si existe riesgo de sobreconfianza en las probabilidades de salida.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene conservar el aviso de licencia y la atribucion.
+- Modelo de nicho con muy poca adopcion (35 descargas, 0 likes) y sin mantenimiento documentado; para produccion conviene validar con un conjunto propio antes de desplegarlo.
+- El identificador del modelo aparece de forma inconsistente entre la ficha (`satishmachine/sentiment-model`) y los ejemplos de la model card (`satishmachine/distillbert-sentiment-model`), lo que puede causar errores al cargarlo; verificar el ID real antes de integrarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/satishmachine/sentiment-model
 - Modelo base: https://huggingface.co/distilbert-base-uncased
-- Búsqueda general de modelos de análisis de sentimiento en Hugging Face (resultado de web, no específico de este modelo): https://huggingface.co/models?search=sentiment-analysis
-- Repositorio homónimo de otro autor, sin relación con este modelo: https://huggingface.co/sagarstpatil/sentiment-model
-- Proyecto de análisis de sentimiento con LSTM y ensemble (resultado de web, no relacionado): https://github.com/Bairavi05/Sentiment-Analysis
-- Paquete `sentiment.ai` para R/Python (resultado de web, no relacionado): https://github.com/BenWiseman/sentiment.ai
-- Calendario de lanzamientos de modelos de IA (resultado de web, no relacionado): https://www.scriptbyai.com/ai-model-release-calendar/
-
-Nota: ninguno de los resultados de búsqueda web consultados documenta ni evalúa el modelo `satishmachine/sentiment-model`; no se han encontrado paper, blog técnico, demo ni repositorio asociados.
+- Dataset de entrenamiento: https://huggingface.co/datasets/cardiffnlp/tweet_sentiment_multilingual
+- Paper de XLM-T (citado en la model card): Barbieri et al., "XLM-T: Multilingual Language Models in Twitter for Sentiment Analysis and Beyond", LREC 2022.

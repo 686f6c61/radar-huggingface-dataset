@@ -2,91 +2,101 @@
 
 ## Resumen
 
-MinVoid-1.7 es un modelo publicado en Hugging Face por el usuario Sqersters bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción técnica: únicamente incluye el campo de licencia en el frontmatter YAML, sin información sobre arquitectura, tamaño, datos de entrenamiento, capacidades o uso previsto. El repositorio no dispone de pipeline declarado, idiomas soportados ni métricas de uso (cero descargas y cero likes en el momento de la consulta), y fue creado y actualizado en la misma fecha (24 de noviembre de 2026), lo que sugiere una publicación inicial sin documentación posterior.
+MinVoid-1.7 es un modelo de lenguaje causal de nivel de byte (byte-level) de tan solo 2,98 millones de parametros, entrenado desde cero por el autor independiente Sqersters. No emplea tokenizador: el texto de entrada se codifica directamente como bytes UTF-8, con un vocabulario de 258 simbolos (bytes 0-255 mas BOS y EOS). Se trata de un decoder-only transformer de 9 capas con 512 tokens de contexto, pensado como experimento de investigacion sobre modelos de lenguaje extremadamente pequenos.
 
-Por tanto, no es posible determinar qué problema resuelve, qué arquitectura emplea ni cuál es su contexto máximo a partir de la información disponible. La ficha se limita a reflejar los metadatos verificables del repositorio y a señalar explícitamente los datos ausentes, que son la mayoría de los relevantes para evaluar el modelo.
+El modelo incorpora dos innovaciones arquitectonicas: GLA (Grouped Latent Attention), que reduce el KV cache almacenando latentes, y XSA (Exclusive Self-Attention), que resta a la salida de atencion su proyeccion sobre el vector de valor propio. El entrenamiento cubre 2.000 millones de tokens con un optimizador hibrido FastNorMuon+AdamW y se realizo en una unica GPU de consumo AMD RX 7600 XT con ROCm.
 
-La relevancia práctica de esta ficha es limitada: sin model card, sin benchmarks y sin ejemplos de uso, cualquier evaluación seria requiere descargar los pesos y caracterizarlos empíricamente. Se recomienda precaución antes de considerar el modelo para producción.
+Su relevancia es fundamentalmente academica y experimental: demuestra que es posible entrenar modelos byte-level desde cero en hardware asequible y sirve como banco de pruebas para tecnicas de atencion eficiente. No esta pensado para uso en produccion ni para tareas reales de generacion de texto de calidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Decoder-only transformer con GLA (Grouped Latent Attention) y XSA (Exclusive Self-Attention) |
+| Parametros totales | 2.984.000 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (entrenado principalmente con texto en ingles) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (con codigo custom en `modeling_minvoid.py`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada. La model card no incluye ninguna sección descriptiva más allá del campo `license: apache-2.0`.
+El modelo es un transformer decoder-only de 9 capas con `d_model` de 128, 4 cabezas de consulta (`d_head` 32) y 2 cabezas latentes en GLA (`d_latent` 64), lo que reduce el KV cache a 128 valores por token y capa. Aplica RMSNorm sobre q y k antes de RoPE (theta 10000), usa FFN SwiGLU con hidden de 704 (5,5x `d_model`), normalizacion RMSNorm en bloque paralelo (una norma compartida alimenta atencion y FFN) e inicializacion estilo muP. Las embeddings de entrada y salida estan atadas.
 
-Tampoco hay indicios de innovaciones técnicas destacables (atención lineal, decodificación especulativa, modos de razonamiento extendido) ni referencias a papers o repositorios asociados. Toda la información de esta sección debe considerarse no disponible.
+El entrenamiento cubre 1.999.994.880 tokens con batch de 32 y secuencia de 512, en bf16 con schedule coseno. Emplea el optimizador hibrido FastNorMuon+AdamW: NorMuon (lr 0,02, momentum/beta2 0,95, weight decay 0,01) sobre los pesos 2D ocultos con Newton-Schulz por lotes agrupados por forma, y Adam (lr 6e-4) sobre la embedding atada y las ganancias de norma. El corpus mezcla texto en ingles: light novels, TinyStories, wikitext-103, wikipedia-markdown, OASST1, datos de instruccion alpaca/dolly, conversaciones cotidianas, problemas matematicos estilo GSM8K, MathInstruct, OpenMathReasoning-CoT, diccionarios, citas y datos de ciencia/QA (sciq, openbookqa, qasc, commonsense_qa, camel-ai, squad, boolq, trivia_qa, cosmopedia-100k). Los splits de evaluacion se excluyen y el corpus se escribe en fragmentos barajados de ~4 MB. Se entreno en una AMD RX 7600 XT con ROCm.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad específica en la model card.
-- No hay confirmación de soporte de generación de texto, razonamiento, código o matemáticas.
-- No hay confirmación de soporte de tool calling o function calling.
-- No hay confirmación de capacidades de agente o razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües ni de idiomas cubiertos.
-- No hay confirmación de modalidades adicionales (visión, audio, thinking mode).
+- Generacion de texto causal a nivel de byte, sin tokenizador.
+- Razonamiento basico y respuesta a preguntas de cultura general muy limitada por su tamano.
+- Aritmetica simple y problemas matematicos de palabras (entrenado con GSM8K-style y MathInstruct).
+- Datos de ciencia y QA de opcion multiple (sciq, openbookqa, qasc, commonsense_qa).
+- Capacidad multilingue: no disponible; el corpus es predominantemente en ingles.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo thinking, vision o audio: no disponible.
+- Generacion mediante `generate_bytes` con temperatura y top-k.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información sobre arquitectura, tamaño, contexto o capacidades. Los siguientes escenarios son genéricos y requerirían validación empírica previa:
-
-- Evaluación interna controlada: desplegar el modelo en un entorno aislado y ejecutar una batería de pruebas de generación de texto para caracterizar su comportamiento antes de cualquier uso real.
-- Clasificación y etiquetado de texto: solo si las pruebas empíricas confirman que el modelo produce salidas coherentes en tareas de clasificación; sin datos que lo respalden.
-- Generación de texto en prototipos: uso experimental en aplicaciones de bajo riesgo donde los errores sean tolerables y revisables por humanos.
-- Investigación comparativa: incluir el modelo como baseline en estudios de evaluación de modelos open source, dado que su licencia Apache 2.0 facilita el uso académico.
-- Fine-tuning experimental: la licencia permisiva permite adaptar los pesos a dominios específicos, siempre que se validen primero los requisitos de hardware.
-- Análisis de robustez y seguridad: estudiar el comportamiento del modelo frente a prompts adversarios como parte de un pipeline de red teaming.
-
-En todos los casos, la ausencia de documentación obliga a realizar una caracterización previa del modelo antes de integrarlo en cualquier flujo de producción.
+- Investigacion sobre modelos byte-level: sirve como referencia reproducible para estudiar como aprenden los modelos sin tokenizador y con vocabulario de 258 simbolos, partiendo de un entrenamiento documentado en hardware de consumo.
+- Estudio de atencion eficiente: GLA y XSA son componentes poco comunes; el modelo permite medir su impacto en calidad y en tamano de KV cache frente a atencion estandar en un regimen de parametros muy bajo.
+- Banco de pruebas de optimizadores: el hibrido FastNorMuon+AdamW se puede reproducir y comparar con AdamW puro en un entorno controlado y de bajo coste.
+- Generacion de texto de relleno o sintetico para pruebas de pipelines: util para validar integraciones de `transformers` con `trust_remote_code` y pesos safetensors sin coste de inferencia significativo.
+- Educacion y divulgacion: ejemplo didactico de entrenamiento end-to-end de un LM desde cero, con corpus, hiperparametros y evaluacion publicados.
+- Experimentos de destilacion o inicializacion: su tamano minimo permite usarlo como punto de partida en estudios de scaling o como alumno en destilacion.
+- Evaluacion de arneses: util para probar `lm-evaluation-harness` y protocolos como ArithMark-3 en modelos de muy bajo rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados 0-shot segun el protocolo de Open SLM Leaderboard, publicados por el autor:
+
+| Benchmark | Puntuacion |
+|---|---|
+| HellaSwag (acc_norm) | 28,57 |
+| ARC-Easy (acc_norm) | 28,91 |
+| ARC-Challenge (acc_norm) | 20,99 |
+| Combined ARC | 24,95 |
+| PIQA (acc_norm) | 52,94 |
+| ArithMark-3 (acc_norm) | 31,70 |
+| Int Index | 4,49 |
+
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del número de parámetros, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no confirmadas; sin conocer el formato de pesos no es posible verificar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en bf16 (2,98 M de parametros); cabe holgadamente en cualquier GPU moderna e incluso en CPU.
+- GPU recomendadas: cualquier GPU con soporte de `transformers`; el autor entreno en una AMD RX 7600 XT (8 GB) con ROCm, por lo que la inferencia es viable en ese mismo hardware.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo (GTX 1050 en adelante) e incluso en CPU.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (carga `modeling_minvoid.py`); el repositorio incluye `run.py` para ejecucion directa. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia muy baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el tamaño, la arquitectura y las capacidades del modelo. La siguiente tabla recoge únicamente los metadatos verificables frente a la ausencia de datos de alternativas concretas:
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia de categoria, los modelos byte-level de muy bajo parametraje (por ejemplo variantes de TinyStories o modelos de menos de 10 M de parametros) son el grupo natural de comparacion, pero no se aportan cifras de parametros, contexto, rendimiento ni licencia de alternativas concretas.
 
-| Aspecto | MinVoid-1.7 | Alternativa comparable |
-|---|---|---|
-| Parámetros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Rendimiento | no disponible | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Disponibilidad | Hugging Face (0 descargas) | no disponible |
-
-No se identifica un modelo comparable con criterio técnico a partir de la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MinVoid-1.7 | 2,98 M | 512 | Apache-2.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card está vacía de contenido técnico: no hay descripción, ejemplos ni instrucciones de uso.
-- Se desconoce el tamaño del modelo, lo que impide estimar requisitos de hardware y costes de inferencia.
-- No hay información sobre sesgos conocidos ni sobre el dataset de entrenamiento, por lo que no se puede evaluar el riesgo de sesgo.
-- El riesgo de alucinación es indeterminable sin evaluación empírica.
-- No se han documentado los idiomas soportados ni la longitud de contexto, lo que impide validar su idoneidad para tareas multilingües o de contexto largo.
-- La licencia Apache 2.0 permite uso comercial, modificación y redistribución, pero el autor no ofrece garantías ni documentación sobre el origen de los datos de entrenamiento, lo que puede plantear riesgos de cumplimiento.
-- Cero descargas y cero likes indican ausencia de validación por parte de la comunidad; no hay evidencia de que el modelo funcione correctamente.
-- No se debe utilizar en producción sin una caracterización previa exhaustiva y una revisión legal de la procedencia de los datos.
+- Rendimiento muy bajo en tareas estandar: PIQA 52,94 y HellaSwag 28,57 estan proximos al azar; no es apto para generacion de texto util en produccion.
+- Riesgo elevado de alucinacion y de texto incoherente, especialmente fuera de los dominios del corpus (light novels, TinyStories, QA cientifico).
+- Contexto muy limitado (512 tokens) y vocabulario de 258 simbolos, lo que implica secuencias largas en bytes y mayor coste relativo por token de texto.
+- Idiomas: el corpus es predominantemente en ingles; el rendimiento en castellano no esta evaluado y probablemente sea muy deficiente.
+- Sesgos conocidos: no documentados por el autor; al entrenarse con corpus mixtos de internet y light novels, puede reproducir sesgos de esas fuentes.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene revisar `modeling_minvoid.py` antes de usarlo en entornos sensibles.
+- Licencia Apache-2.0 permite uso comercial, pero el rendimiento del modelo hace inviable su uso en produccion real.
+- No se documentan cuantizaciones oficiales ni soporte en runtimes de inferencia habituales (llama.cpp, vLLM), lo que limita su despliegue fuera de `transformers`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sqersters/MinVoid-1.7
-- No se han encontrado papers, blogs, repositorios ni demos asociados en la información disponible.
+- Paper FastNorMuon: https://arxiv.org/abs/2510.05491
+- Paper Grouped Latent Attention (GLA): https://arxiv.org/abs/2505.21487
+- Paper Exclusive Self-Attention (XSA): https://arxiv.org/abs/2603.09078
+- Open SLM Leaderboard: no disponible como enlace directo en la informacion proporcionada

@@ -2,96 +2,104 @@
 
 ## Resumen
 
-k8s-rca-qwen3.5-4b es un adaptador LoRA (Low-Rank Adaptation) desarrollado por Sandeshparjanya sobre el modelo base Qwen/Qwen3.5-4B. Su proposito es el analisis de causa raiz (root-cause analysis, RCA) de fallos en pods de Kubernetes: recibe un paquete de diagnostico de un pod que falla (estado de kubectl, eventos y logs) y devuelve un objeto JSON estricto con una de 15 categorias de causa raiz, una explicacion breve citando la evidencia y una correccion concreta. El adaptador es pequeno y puede ejecutarse en local, de modo que los logs de los pods no tienen que salir de la red del operador.
+k8s-rca-qwen3.5-4b es un adaptador LoRA desarrollado por Sandeshparjanya sobre el modelo base Qwen/Qwen3.5-4B. Su proposito es el diagnostico automatizado de fallos en pods de Kubernetes: recibe un paquete de diagnostico (salida de `kubectl get pod`, eventos y logs del contenedor) y devuelve un objeto JSON estricto con una categoria de causa raiz entre 15 posibles, una explicacion breve citando la evidencia y un comando o cambio de YAML como propuesta de solucion. El modelo esta pensado para uso asistencial por parte de equipos SRE y platform engineering, con la ventaja de poder ejecutarse localmente para que los logs no salgan de la red corporativa.
 
-El modelo se enmarca en el reto "Adaptive Intelligence Challenge" de Adaption y esta orientado a triaje asistido para equipos SRE y de plataforma. La relevancia actual reside en su enfoque de privacidad (inferencia local/offline) y en su formato de salida estrictamente estructurado, que facilita la integracion en herramientas de diagnostico. Segun el autor, alcanza un 100 % de exactitud de categoria en sus examenes internos de laboratorio, frente al 92,0 % y 84,2 % del Qwen3.5-4B sin entrenar con el mismo prompt.
+El adaptador se publica bajo licencia Apache 2.0, ocupa 0.4 GB en el repositorio y esta orientado exclusivamente al idioma ingles. Segun el autor, alcanza un 100% de precision de categoria en dos examenes internos de capturas reales de laboratorio (150 y 57 casos), frente al 92.0% y 84.2% del modelo base sin entrenar con el mismo prompt. Existe tambien una variante menor sobre Qwen3.5-2B y una version cuantizada en GGUF Q4_K_M lista para Ollama y llama.cpp.
 
-Existe tambien una variante menor entrenada sobre Qwen3.5-2B y una version cuantizada en GGUF Q4_K_M (2,7 GB) lista para Ollama y llama.cpp. La licencia es Apache 2.0.
+La relevancia del modelo radica en su especializacion: no es un modelo generalista, sino un componente de triaje para un dominio muy concreto (fallos de un unico pod), lo que permite integrarlo en herramientas de CLI o en flujos de guardia sin depender de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3.5-4B |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base Qwen3.5-4B tiene 4B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-4B) |
-| Tipos de cuantizacion | Q4_K_M (GGUF publicado); bfloat16 en el adaptador original |
-| Idiomas soportados | en (solo ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF (Q4_K_M) |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3.5-4B) |
+| Parametros totales | No disponible (el adaptador LoRA ocupa 0.4 GB; el modelo base Qwen3.5-4B no detalla parametros en la informacion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M disponible en el repositorio GGUF (2.7 GB); el adaptador PEFT se distribuye en safetensors |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF Q4_K_M (version cuantizada) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA aplicado sobre Qwen/Qwen3.5-4B, un transformer decoder-only. El adaptador liberado utiliza claves de solo texto (`base_model.model.model.layers.*`), de modo que carga sobre `AutoModelForCausalLM`. El autor advierte que, si se carga la descarga cruda de Adaption, PEFT ignora silenciosamente los pesos LoRA a menos que se ejecute `scripts/adaption/fix_adapter_keys.py`.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado mediante la libreria PEFT sobre el modelo base Qwen/Qwen3.5-4B, un transformer decoder-only de la familia Qwen3.5. El adaptador se publica con claves de texto (`base_model.model.model.layers.*`) para que cargue directamente sobre `AutoModelForCausalLM`. El autor advierte que la descarga original de la plataforma Adaption requiere ejecutar `scripts/adaption/fix_adapter_keys.py` para que PEFT no ignore silenciosamente los pesos LoRA.
 
-El entrenamiento se realizo sobre el dataset `Sandeshparjanya/k8s-pod-failure-rca`, generado a partir de capturas reales de un cluster de laboratorio de un solo nodo. El prompt de entrada es fijo y se construye con `scripts.prompt.build_prompt`: una instruccion de sistema que enumera las 15 categorias, seguida del paquete de diagnostico y del token `JSON:`. La generacion reportada uso decodificacion greedy y el modelo base debe invocarse con el chat template y el modo de razonamiento desactivado (`enable_thinking=False`). No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO.
+El entrenamiento se realizo sobre el dataset `Sandeshparjanya/k8s-pod-failure-rca`, generado a partir de capturas de laboratorio con el script `scripts/lab/capture.sh`. El prompt de entrenamiento es fijo: una instruccion de sistema que enumera las 15 categorias, seguida del paquete de diagnostico y la marca `JSON:`. El modelo se entreno con el modo thinking desactivado (`enable_thinking=False`) y se evalua con decodificacion greedy. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Analisis de causa raiz de fallos de pods de Kubernetes a partir de estado, eventos y logs.
-- Clasificacion en 15 categorias: `image_not_found`, `image_pull_auth`, `oom_killed`, `app_crash_startup`, `missing_config_ref`, `bad_command`, `liveness_probe_failure`, `readiness_probe_failure`, `insufficient_resources`, `scheduling_constraints`, `volume_mount_failure`, `permission_denied`, `dependency_unreachable`, `init_container_failure`, `ephemeral_storage_eviction`.
-- Generacion de salida JSON estricta con categoria, causa raiz y correccion concreta (comando kubectl o cambio de YAML).
-- Generacion de texto conversacional (pipeline text-generation) en ingles.
-- Uso local y offline: CLI, Ollama o transformers.
-- Capacidades multilingues: solo ingles (los logs en otros idiomas quedan fuera de alcance).
-- No dispone de vision, audio, tool calling ni modo de razonamiento extendido segun la informacion disponible.
+- Generacion de texto especializada en diagnostico de fallos de pods de Kubernetes.
+- Clasificacion en 15 categorias de causa raiz: `image_not_found`, `image_pull_auth`, `oom_killed`, `app_crash_startup`, `missing_config_ref`, `bad_command`, `liveness_probe_failure`, `readiness_probe_failure`, `insufficient_resources`, `scheduling_constraints`, `volume_mount_failure`, `permission_denied`, `dependency_unreachable`, `init_container_failure`, `ephemeral_storage_eviction`.
+- Salida estructurada en JSON estricto con tres campos: `category`, `root_cause` y `fix`.
+- Capacidad de citar evidencia de los logs y eventos para justificar la causa raiz.
+- Generacion de comandos `kubectl` o cambios de YAML como propuesta de solucion.
+- Uso local y offline, sin envio de logs a servicios externos.
+- Soporte de despliegue via transformers + PEFT, Ollama, llama.cpp y CLI propia.
+- No soporta tool calling ni function calling de forma nativa.
+- No soporta agentes ni razonamiento multi-paso mas alla del formato fijo de prompt-respuesta.
+- Capacidades multilingues limitadas al ingles; no se entreno para logs en otros idiomas.
+- No dispone de vision ni audio.
 
 ## Casos de uso
 
-- Triaje asistido de pods que fallan: dado el paquete de diagnostico de un pod, el modelo sugiere la categoria de causa raiz y una primera correccion, acelerando la respuesta del SRE.
-- Diagnostico con privacidad de logs: al ejecutarse en local (Ollama o transformers), los logs de produccion no salen de la red del operador, lo que encaja con entornos regulados.
-- Formacion de estudiantes y SRE junior: el modelo explica la causa raiz citando la evidencia, lo que sirve como material didactico sobre patrones de fallo en Kubernetes.
-- Integracion en CLI de operaciones: el script `tools/k8s_rca.py` recoge el bundle con kubectl y muestra categoria, causa raiz y correccion, integrable en flujos de guardia.
-- Analisis offline de capturas previas: con `--bundle-file` y `--json` se pueden procesar bundles guardados sin conexion para auditoria posterior.
-- Automatizacion de informes de incidentes: la salida JSON estricta permite agregar diagnosticos de multiples pods en paneles o tickets sin postprocesado complejo.
-- Despliegue en hardware modesto: la variante GGUF Q4_K_M (2,7 GB) permite ejecutar el diagnostico en estaciones de trabajo sin GPU dedicada.
+- Triaje asistencial en guardias SRE: ante un pod en estado `CrashLoopBackOff` o `Pending`, el modelo recibe el bundle generado por `capture.sh` y devuelve la categoria probable y un primer comando de verificacion, acelerando la identificacion del problema antes de que un ingeniero revise manualmente los logs.
+- Analisis offline en entornos air-gapped: al ejecutarse con Ollama o llama.cpp sobre un GGUF Q4_K_M de 2.7 GB, permite diagnosticar pods en clusters sin salida a internet, manteniendo los logs dentro del perimetro de seguridad.
+- Formacion de ingenieros junior: el campo `root_cause` cita la evidencia concreta de los eventos y logs, lo que sirve como material didactico para entender patrones de fallo como `OOMKilled` por limites mal configurados o `image_pull_auth` por secrets ausentes.
+- Integracion en pipelines de CI/CD como paso de validacion pre-despliegue: dado un pod que falla en un entorno de staging, el modelo puede clasificar el fallo y bloquear el despliegue con un mensaje estructurado en JSON.
+- Automatizacion de la recoleccion de metricas de fallos: el JSON de salida permite agregar categorias de causa raiz en dashboards o sistemas de ticketing, facilitando el analisis de tendencias por tipo de fallo.
+- Asistente en CLI para platform engineers: el script `tools/k8s_rca.py` integra la recoleccion del bundle con `kubectl`, la construccion del prompt y la impresion de la respuesta, de modo que un ingeniero puede obtener un diagnostico en un solo comando.
+- Documentacion post-incidente: la salida estructurada sirve como borrador de post-mortem, con la causa raiz y la correccion propuesta ya redactadas para revision humana.
 
 ## Benchmarks y rendimiento
 
-| Examen | k8s-rca-4b-v2 (adaptador) | Qwen3.5-4B sin entrenar | GGUF Q4_K_M |
-|---|---|---|---|
-| Exam v1 (150 casos) | 100 % exactitud de categoria | 92,0 % | 98,7 % |
-| Exam v2 (57 casos mas dificiles) | 100 % | 84,2 % | 96,5 % |
+Los unicos datos disponibles son los examenes internos reportados por el autor sobre capturas de laboratorio de un cluster de un solo nodo. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-El autor advierte que los examenes son pequenos y provienen de un cluster de laboratorio de un solo nodo. La variante sobre Qwen3.5-2B obtiene 92,0 % en exam v1 y 93,0 % en exam v2.
+| Modelo | Exam v1 (150 casos) | Exam v2 (57 casos) |
+|---|---|---|
+| k8s-rca-qwen3.5-4b (adaptador, bf16) | 100% | 100% |
+| k8s-rca-qwen3.5-4b GGUF Q4_K_M | 98.7% | 96.5% |
+| Qwen3.5-4B sin entrenar (mismo prompt) | 92.0% | 84.2% |
+| k8s-rca-qwen3.5-2b (variante menor) | 92.0% | 93.0% |
+
+El autor advierte que los examenes son pequenos y provienen de un unico cluster de laboratorio, por lo que la precision del 100% no debe extrapolarse sin validacion adicional.
 
 ## Requisitos de hardware
 
-- Inferencia en bfloat16 con el adaptador: requiere cargar el modelo base Qwen3.5-4B (~8 GB en bf16) mas el adaptador; se recomienda GPU con al menos 10-12 GB de VRAM.
-- GGUF Q4_K_M: 2,7 GB, apto para CPU y para GPU consumer con 4-6 GB de VRAM.
-- GPU recomendadas: A100, H100 o RTX 4090 para bf16; cualquier GPU consumer con 6 GB o mas para la version cuantizada.
-- Cabe en GPU consumer: si, especialmente con la cuantizacion Q4_K_M.
-- Opciones de despliegue: transformers + PEFT, Ollama, llama.cpp (`llama-server` con `--jinja`), CLI propia.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el adaptador PEFT en bf16 requiere cargar el modelo base Qwen3.5-4B, lo que tipicamente supone entre 8 y 10 GB de VRAM en funcion de la precision y del overhead de activaciones. La version GGUF Q4_K_M ocupa 2.7 GB en disco y puede ejecutarse en CPU o en GPU con muy poca VRAM.
+- GPU recomendadas: A100 o H100 para inferencia en bf16 con mayor throughput; RTX 4090 o RTX 3090 para uso en bf16 con comodidad; GPUs consumer con 8 GB o menos pueden usar la version GGUF Q4_K_M.
+- Cabe en GPU consumer: si, mediante la version GGUF Q4_K_M en Ollama o llama.cpp, incluso en equipos sin GPU dedicada.
+- Opciones de despliegue: transformers + PEFT, Ollama, llama.cpp (`llama-server` con `--jinja` y `--chat-template-kwargs '{"enable_thinking":false}'`), y la CLI `tools/k8s_rca.py` con backends `ollama` o `hf`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (exam v1 / v2) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| k8s-rca-qwen3.5-4b (este) | 4B (base) + LoRA | no disponible | 100 % / 100 % | apache-2.0 | HF (adaptador y GGUF) |
-| k8s-rca-qwen3.5-2b | 2B (base) + LoRA | no disponible | 92,0 % / 93,0 % | apache-2.0 | HF |
-| Qwen3.5-4B sin entrenar | 4B | no disponible | 92,0 % / 84,2 % | no disponible | HF |
+No se dispone de informacion sobre modelos comparables de la misma categoria (diagnostico de fallos de Kubernetes) en la informacion proporcionada. La unica comparacion documentada es con el modelo base sin entrenar y con la variante menor del mismo autor.
 
-No se dispone de otros modelos comparables de RCA de Kubernetes en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Exam v1 | Exam v2 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| k8s-rca-qwen3.5-4b | No disponible | No disponible | 100% | 100% | Apache 2.0 | Hugging Face (adaptador + GGUF) |
+| k8s-rca-qwen3.5-2b | No disponible | No disponible | 92.0% | 93.0% | No disponible | Hugging Face |
+| Qwen3.5-4B sin entrenar | No disponible | No disponible | 92.0% | 84.2% | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No apto para remediacion autonoma: el campo `fix` no debe canalizarse directamente a kubectl ni a CI; un humano debe verificar cada correccion.
-- Fuera de alcance: fallos que no sean de un unico pod (nodo, network-policy, control-plane, caidas multi-pod).
-- Solo admite logs en ingles y debe elegir obligatoriamente una de las 15 categorias, aunque el fallo no encaje en ninguna.
-- Los examenes de evaluacion son pequenos y provienen de un cluster de laboratorio de un solo nodo, por lo que la exactitud del 100 % puede no generalizar a entornos reales.
-- Riesgo de alucinacion en la evidencia citada y en los comandos de correccion sugeridos.
-- El adaptador crudo de Adaption requiere `fix_adapter_keys.py`; de lo contrario, PEFT ignora los pesos LoRA.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3.5-4B.
-- No se detallan sesgos conocidos ni el numero de tokens de entrenamiento.
+- El modelo esta disenado exclusivamente para triaje asistencial; no debe usarse para remediacion autonoma. El autor advierte explicitamente de no canalizar el campo `fix` directamente a `kubectl` o a pipelines de CI sin verificacion humana.
+- Fuera de alcance: fallos que no sean de un unico pod (nodos, politicas de red, plano de control, caidas multi-pod), logs en idiomas distintos del ingles y cualquier problema que no encaje en las 15 categorias predefinidas.
+- El modelo debe elegir obligatoriamente una de las 15 categorias, lo que puede forzar clasificaciones incorrectas cuando el fallo real no corresponde a ninguna.
+- Riesgo de alucinacion en el campo `root_cause` y en el comando `fix`, especialmente si el bundle de diagnostico es incompleto o ambiguo.
+- Los examenes de evaluacion son pequenos (150 y 57 casos) y provienen de un unico cluster de laboratorio de un solo nodo, por lo que la precision del 100% no es representativa de entornos de produccion diversos.
+- La cuantizacion Q4_K_M reduce la precision (98.7% y 96.5% en los examenes) respecto al adaptador en bf16.
+- El adaptador requiere construirse con el prompt exacto de `build_prompt`; usar otro formato degrada el rendimiento.
+- La descarga original de la plataforma Adaption necesita el script `fix_adapter_keys.py` para que PEFT cargue los pesos LoRA correctamente.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene sus propias condiciones que deben verificarse por separado.
 
 ## Enlaces
 
 - Hugging Face (adaptador): https://huggingface.co/Sandeshparjanya/k8s-rca-qwen3.5-4b
 - Hugging Face (GGUF): https://huggingface.co/Sandeshparjanya/k8s-rca-qwen3.5-4b-GGUF
 - Hugging Face (variante 2B): https://huggingface.co/Sandeshparjanya/k8s-rca-qwen3.5-2b
-- Dataset: https://huggingface.co/datasets/Sandeshparjanya/k8s-pod-failure-rca
-- Repositorio de codigo: https://github.com/sandeshparjanya/adaption-k8s-rca
-- CLI: https://github.com/sandeshparjanya/adaption-k8s-rca/blob/main/tools/k8s_rca.py
+- Hugging Face (dataset): https://huggingface.co/Sandeshparjanya/k8s-pod-failure-rca
+- Repositorio GitHub del proyecto: https://github.com/sandeshparjanya/adaption-k8s-rca
+- CLI del proyecto: https://github.com/sandeshparjanya/adaption-k8s-rca/blob/main/tools/k8s_rca.py
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

@@ -2,105 +2,99 @@
 
 ## Resumen
 
-Kitchoon-31B es un ajuste fino de tipo roleplay/ERP construido sobre `coder3101/gemma-4-31B-it-heretic`, una version abliterada de Gemma 4 31B de Google. Lo desarrolla el usuario SubMaroon y su objetivo declarado es conservar la capacidad de razonamiento del modelo base reduciendo los patrones de estilo tipicos de Gemma ("slop") en contextos conversacionales de rol. El modelo tiene 31.273.086.512 parametros en formato safetensors y un repositorio de 62,6 GB.
+Kitchoon-31B es un ajuste fino de tipo roleplay y ERP (roleplay erótico) construido sobre el modelo denso Gemma 4 31B, en concreto sobre la variante abliterada `coder3101/gemma-4-31B-it-heretic`. Lo desarrolla el usuario de Hugging Face SubMaroon y su objetivo declarado es conservar la capacidad de razonamiento e instruccion del Gemma original ("keeps Gemma's intelligence") mientras reduce los patrones de estilo característicos del modelo base ("sounding less like Gemma"). Con 31.273.086.512 parámetros reales en safetensors y un repositorio de 62,6 GB, es un modelo denso de gran tamano pensado para inferencia en GPU de gama alta.
 
-La propuesta tecnica se articula en dos etapas. La primera es un SFT con LoRA sobre atencion y MLP denso, con funcion de perdida GEM y enmascaramiento de patrones de slop y plantillas. La segunda es un pase de "Auto-antislop + FTPO" (Final Token Preference Optimization) entrenado sobre las propias salidas del modelo, siguiendo el metodo publicado por Sam Paech et al. (arXiv:2510.15061). Es, por tanto, un modelo de nicho orientado a generacion conversacional de personajes, no a tareas generales de codigo o matematicas.
+El modelo se entrena en dos etapas: primero un SFT con LoRA sobre atención y MLP denso aplicando pérdida GEM y enmascaramiento de "slop" y plantillas en la loss, y después una etapa de FTPO (Final Token Preference Optimization) siguiendo el método Auto-antislop de Sam Paech. La relevancia actual reside en su enfoque técnico para combatir la repetición y el estilo formulaico en modelos de rol, un problema endémico en este tipo de ajustes, con métricas concretas de reducción de repetición reportadas por el autor.
 
-La relevancia es limitada fuera de su nicho: se publica con 0 descargas y 0 likes en el momento de la consulta, sin licencia declarada y solo con soporte declarado de ingles. Su interes tecnico esta en la aplicacion del pipeline FTPO sobre un modelo abliterado de 31B y en las metricas de diversidad entre swipes que reporta el autor.
+La información disponible sobre el modelo es limitada: se trata de un modelo reciente (publicado en diciembre de 2026), con pocas descargas (54) y sin licencia declarada ni resultados de benchmarks estándar publicados. La model card está íntegramente en inglés y el modelo solo declara soporte de inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 4 31B, base abliterada) |
+| Arquitectura | Transformer denso (Gemma 4 31B), multimodal image-text-to-text |
 | Parametros totales | 31.273.086.512 |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 8192 durante el entrenamiento SFT; contexto nativo del base no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
-| Idiomas soportados | en |
+| Longitud de contexto | 8192 durante el entrenamiento SFT (contexto nativo del base: no disponible) |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | en (inglés) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Pipeline | image-text-to-text |
-| Libreria | transformers |
-| Tamano del repositorio | 62,6 GB |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Gemma 4 31B, un transformer denso, en la variante abliterada de coder3101 (`gemma-4-31B-it-heretic`). Sobre esa base se aplica un SFT con LoRA en dos componentes: atencion (`o_proj` y `v_proj`, capas 20-59, r=32, alpha=64) y MLP denso (capas 20-41, r=8, alpha=16). La perdida es GEM con beta 0,7, contexto de 8192 tokens, learning rate 2,5e-5 y una epoca. Los adaptadores se hornean en los pesos con factores OV 1.1 y MLP 1.1. Durante el SFT se enmascaran de la perdida frases de slop habituales, n-gramas frecuentes del dataset, construcciones de frase concretas, preguntas de cierre tipo "either-or", ecos de la linea del usuario, copia de la tarjeta de personaje y repeticion de respuestas previas del propio modelo.
+La arquitectura es un transformer denso de la familia Gemma 4, con capacidades multimodales de entrada imagen-texto según el pipeline declarado. El ajuste se realiza en dos etapas sobre el checkpoint base abliterado `coder3101/gemma-4-31B-it-heretic`.
 
-La segunda etapa aplica Auto-antislop y FTPO. Se generan 1000 escenas de rol (excluyendo las de evaluacion) con dos pasadas: una de perfilado base y otra con unas 1480 palabras, frases y n-gramas prohibidos, muestreando con temperatura 0,85 y min-p 0,05 hasta 600 tokens nuevos. La metrica de repeticion del pipeline baja de 154,5 a 124,7 por 100k caracteres (-19%). Se recogen 5240 eventos de preferencia, de los que 1406 se usan para entrenar (los que tienen al menos tres alternativas de un solo token). El entrenamiento FTPO usa LoRA en `up_proj` y `down_proj` de las tres ultimas capas (57-59), r=512, alpha=256, learning rate 4,5e-5 con warmup del 10% y decaimiento lineal, batch efectivo 12, 117 pasos y una epoca. La perdida FTPO emplea margen de preferencia de 2 logits, tether MSE de 0,4 sobre el resto del vocabulario y 0,05 sobre los logits objetivo, con horneado a strength 1.0 y redondeo bf16 estocastico.
+La primera etapa es un SFT con LoRA selectivo: LoRA en `o_proj` y `v_proj` de las capas 20 a 59 (r=32, alpha=64) y LoRA en el MLP denso de las capas 20 a 41 (r=8, alpha=16). Se usa pérdida GEM con beta 0,7, contexto de 8192 tokens, learning rate 2,5e-5 y una época, con bake OV 1.1 / MLP 1.1. Durante el entrenamiento se enmascaran de la loss frases "slop" estándar, n-gramas frecuentes del propio dataset, ciertas construcciones de frase, preguntas de cierre tipo "either-or", el eco de la línea del usuario, la copia de la ficha de personaje y la repetición de respuestas previas del modelo.
+
+La segunda etapa aplica Auto-antislop más FTPO. Se generan datos con 1000 escenas de rol (excluyendo las de evaluación), en dos pasadas (perfilado base y pasada de muestreo con listas de prohibición activas), con temperatura 0,85, min-p 0,05 y hasta 600 tokens nuevos; se prohíben unas 1480 palabras, frases y n-gramas perfilados contra escritura humana. La métrica de repetición baja de 154,5 a 124,7 por 100k caracteres (−19%). Se recogen 5240 eventos de preferencia y se usan 1406 para entrenar. El FTPO usa LoRA en `up_proj` y `down_proj` de las últimas 3 capas (57-59), r=512, alpha=256, learning rate 4,5e-5 con 10% de warmup y decaimiento lineal, batch efectivo 12, 117 pasos (1 época), con margen de preferencia de 2 logits, MSE tether de 0,4 sobre el resto del vocabulario y 0,05 sobre los logits objetivo, bake a fuerza 1.0 con redondeo bf16 estocástico.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a roleplay y ERP en ingles.
-- Reduccion de patrones de estilo repetitivos ("slop") respecto al modelo base, con enmascaramiento explicito durante el SFT.
-- Mayor diversidad entre generaciones sucesivas (swipes): la proporcion de trigramas compartidos entre dos swipes baja de 0,097/0,085 en el base a 0,018/0,012 con strength 1.0.
-- Mejora en tarjetas multicharacter: el orden de intervencion de los personajes varia entre swipes y los personajes secundarios reciben lineas propias.
-- Capacidad multimodal heredada del pipeline image-text-to-text del base (entrada de imagen y texto), aunque el autor no documenta su uso.
-- Soporte de tool calling y function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: solo ingles declarado.
-- Modo thinking, vision o audio especifico: no documentado mas alla de la herencia del base.
+- Generación de texto conversacional orientado a roleplay y ERP, con estilo menos formulaico que el base.
+- Roleplay multi-personaje: según las pruebas del autor, el orden de intervención de personajes varía entre generaciones a partir de fuerza 1.0 y los personajes secundarios reciben líneas propias.
+- Entrada multimodal imagen-texto (pipeline image-text-to-text declarado).
+- Capacidades de instrucción y razonamiento heredadas de Gemma 4 31B (no cuantificadas en la información disponible).
+- Reducción de repetición y de patrones "slop": menos solapamiento de trigramas entre generaciones (de 0,097/0,085 en el base a 0,018/0,012 a fuerza 1.0).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado.
+- Modo "thinking" u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional de un solo personaje: el modelo esta entrenado especificamente para mantener voz de personaje en conversaciones multi-turno, con enmascaramiento de ecos y copia de la tarjeta de personaje, lo que reduce la deriva de personaje en sesiones largas.
-- Roleplay con multiples personajes: segun las pruebas del autor, a partir de strength 1.0 el orden de intervencion cambia entre swipes y los personajes secundarios reciben lineas propias, lo que lo hace adecuado para escenas de grupo.
-- Generacion de ficcion interactiva y narrativa ramificada: la mayor diversidad entre swipes permite ofrecer al usuario alternativas de continuacion realmente distintas en lugar de variaciones de la misma respuesta.
-- Prototipado de agentes conversacionales con personaje: util para evaluar pipelines de roleplay antes de invertir en un modelo mayor, dado que el contexto de 8192 tokens cubre escenas de tamano medio.
-- Investigacion sobre reduccion de slop y preferencias a nivel de token: el modelo sirve como caso de estudio reproducible del pipeline Auto-antislop + FTPO sobre un base de 31B.
-- Experimentacion con modelos abliterados: al partir de `gemma-4-31B-it-heretic`, permite estudiar el comportamiento de un base sin rechazos en tareas creativas y de rol.
-- Evaluacion comparativa de tecnicas de alineacion: la publicacion de metricas de repeticion y de solapamiento entre swipes facilita reproducir la comparacion con el base.
+- Roleplay conversacional de larga duración: el modelo está entrenado específicamente para mantener personajes coherentes en conversaciones multi-turno, con contexto de entrenamiento de 8192 tokens y respuestas largas (recomendado ≥900 tokens), lo que encaja en plataformas de rol por chat.
+- Roleplay multi-personaje: gracias a la variación en el orden de intervención y a las líneas propias de personajes secundarios, es adecuado para escenas con varios personajes gestionados por un mismo modelo.
+- Escritura creativa asistida con estilo no formulaico: el enmascaramiento de n-gramas y frases "slop" y la etapa FTPO reducen la repetición, útil para generar borradores de ficción que no suenen a plantilla.
+- Generación de diálogo para videojuegos narrativos: el modelo puede poblar NPC con respuestas variadas entre partidas, evitando que el jugador vea las mismas frases repetidas (el base repetía líneas completas entre generaciones; el ajustado no).
+- Investigación sobre mitigación de repetición y "slop": el pipeline documentado (SFT con pérdida GEM + Auto-antislop + FTPO) sirve como referencia reproducible para estudiar técnicas antirrepetición en modelos de 31B.
+- Filtrado y evaluación de datasets de rol: al ser un modelo afinado para estilo conversacional, puede usarse como generador de referencia en la comparación de la calidad estilística de otros ajustes de rol.
+- Prototipado de asistentes de ficción interactiva con entrada de imagen: al declarar pipeline image-text-to-text, permite escenarios donde el usuario aporta una imagen y el modelo responde en personaje.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados en benchmarks estandar (MMLU, HumanEval, GSM8K). Solo reporta metricas internas del pipeline de entrenamiento y de diversidad entre swipes:
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). El autor solo reporta métricas internas del pipeline de entrenamiento:
 
-| Metrica | Base | Kitchoon-31B (strength 1.0) |
+| Metrica | Base | Kitchoon-31B (fuerza 1.0) |
 |---|---|---|
-| Trigramas de palabra compartidos entre dos swipes (tarjeta 1) | 0,097 | 0,018 |
-| Trigramas de palabra compartidos entre dos swipes (tarjeta 2) | 0,085 | 0,012 |
-| Repeticion por 100k caracteres (pipeline, con sampler activo) | 154,5 | 124,7 (-19%) |
-| Eventos de preferencia recogidos | no aplica | 5240 (1406 usados) |
-
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+| Solapamiento de trigramas entre dos swipes (tarjeta 1-on-1) | 0,097 | 0,018 |
+| Solapamiento de trigramas entre dos swipes (tarjeta multijugador) | 0,085 | 0,012 |
+| Repeticion por 100k caracteres (pipeline Auto-antislop) | 154,5 | 124,7 (−19%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 62,6 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se necesitan 70-80 GB en configuracion de una sola GPU o reparto multi-GPU.
-- GPU recomendadas: H100 80 GB, A100 80 GB, o configuraciones multi-GPU (por ejemplo, 2x A100 40 GB o 2x RTX 4090 24 GB con tensor parallelism y cuantizacion).
-- Cabe en consumer GPU: no en bf16. Solo mediante cuantizacion agresiva (4 bits) en GPUs de 24 GB, con perdida de calidad no documentada por el autor.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, TGI, llama.cpp u Ollama no estan documentados por el autor y requeririan conversion a GGUF no publicada.
+- VRAM estimada para inferencia en bf16: aproximadamente 62,5 GB solo para pesos (31,27B × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 80 GB para contexto largo.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2× RTX 4090 24 GB con sharding). El repo de 62,6 GB no cabe en una única GPU consumer.
+- Cabe en GPU consumer: no en bf16; solo con cuantización agresiva (no se ofrecen pesos GGUF en el repo, por lo que habría que cuantizar manualmente).
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles (tag `endpoints_compatible`); vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kitchoon-31B | 31,3B (denso) | 8192 (entrenamiento) | Roleplay/ERP con antislop + FTPO | no disponible | Hugging Face, 0 descargas |
-| coder3101/gemma-4-31B-it-heretic (base) | 31B (denso) | no disponible | Gemma 4 abliterado | no disponible | Hugging Face |
-| Gemma 4 31B IT (original) | 31B (denso) | no disponible | Modelo instructivo general | Gemma terms | Google / Hugging Face |
+| Kitchoon-31B | 31,27B denso | 8192 (entrenamiento) | Roleplay/ERP antislop sobre Gemma 4 31B | no disponible | Hugging Face (54 descargas) |
+| coder3101/gemma-4-31B-it-heretic (base) | 31B denso | no disponible | Gemma 4 abliterado | no disponible | Hugging Face |
+| Modelos de rol sobre Gemma 3 27B (receta FTPO de referencia) | 27B denso | no disponible | Roleplay con FTPO | no disponible | Hugging Face / paper arXiv:2510.15061 |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles de forma declarada; el rendimiento en castellano no esta evaluado.
-- Ausencia de licencia explicita: no se puede asumir uso comercial permitido; ademas hereda las condiciones de Gemma 4 y del base abliterado, que deben verificarse por separado.
-- Modelo abliterado: la eliminacion de rechazos puede producir contenido sensible sin filtros, con implicaciones legales y de seguridad en produccion.
-- Orientado a roleplay/ERP: no es adecuado como modelo generalista de codigo, matematicas o tareas factuales; el entrenamiento puede degradar capacidades no relacionadas.
-- Riesgo de alucinacion no cuantificado por el autor; el foco en estilo conversacional no garantiza fidelidad factual.
-- El propio autor senala un error de configuracion en el muestreo del pipeline (min-p 0,05 en lugar de 0), lo que sugiere que las preferencias recogidas pueden estar sesgadas.
-- El "reply skeleton" sigue siendo el de Gemma: el autor reconoce que el orden de beats dentro de una respuesta se mantiene cercano al base, lo que limita la sensacion de originalidad estructural.
-- Contexto de entrenamiento de 8192 tokens: escenas muy largas pueden degradar la coherencia.
-- Sin descargas ni validacion externa: no hay evidencia independiente de calidad mas alla de las pruebas del autor.
-- Requiere ajustes de generacion especificos (temperatura 0,85, min-p 0,05, sin repetition penalty ni DRY, respuestas de al menos 900 tokens); usarlo con otros ajustes puede producir resultados pobres.
+- Contenido para adultos: el modelo está etiquetado como ERP y roleplay, por lo que puede generar contenido sexual explícito; requiere control de acceso y moderación en despliegues públicos.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; hay que contactar con el autor o asumir la licencia del base Gemma 4 (no verificada aquí).
+- Solo inglés declarado: el rendimiento en castellano u otros idiomas no está garantizado.
+- Riesgo de alucinación: no evaluado; no hay benchmarks de fidelidad factual.
+- Sesgos: no documentados por el autor; al derivar de un base abliterado, pueden aflorar sesgos y contenido sin los filtros de seguridad originales de Gemma.
+- Contexto de entrenamiento de 8192 tokens: conversaciones más largas pueden degradar la coherencia aunque el base soporte más contexto.
+- Configuración sensible: el autor recomienda temperatura 0,85, min-p 0,05, repetition penalty y DRY desactivados, y respuestas de al menos 900 tokens; desviarse puede aumentar la repetición.
+- Repositorio de 62,6 GB: requiere hardware de gama alta; no hay cuantizaciones publicadas.
+- Modelo muy reciente y con poca adopción (54 descargas, 6 likes): sin validación independiente de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SubMaroon/Kitchoon-31B
+- Hugging Face: https://huggingface.co/SubMaroon/Kitchoon-31B
 - Modelo base: https://huggingface.co/coder3101/gemma-4-31B-it-heretic
-- Paper Auto-antislop / FTPO: https://arxiv.org/abs/2510.15061
-- Codigo Auto-antislop: https://github.com/sam-paech/auto-antislop
-- Dataset de roleplay (credito): https://huggingface.co/Indexnusrefather
-- Gemma 4 (Google): no disponible en la informacion proporcionada
+- Paper FTPO / Auto-antislop: https://arxiv.org/abs/2510.15061
+- Código Auto-antislop: https://github.com/sam-paech/auto-antislop
+- Autor del dataset de rol: https://huggingface.co/Indexnusrefather

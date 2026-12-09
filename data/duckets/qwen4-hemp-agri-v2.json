@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Duckets/Qwen4-hemp-agri-v2",
+  "slug": "duckets-qwen4-hemp-agri-v2",
+  "author": "Duckets",
+  "url": "https://huggingface.co/Duckets/Qwen4-hemp-agri-v2",
+  "created_at": "2026-12-09T04:56:07.000Z",
+  "updated_at": "2026-12-09T06:22:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "hemp",
+    "agriculture",
+    "cannabis",
+    "fine-tuned",
+    "lm-studio",
+    "en",
+    "base_model:unsloth/Qwen4-35B-A3B",
+    "base_model:quantized:unsloth/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 36981014208,
+  "storage_human": "37.0 GB",
+  "context_length": 1048576,
+  "base_model": "unsloth/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

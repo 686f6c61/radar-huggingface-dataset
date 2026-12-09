@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Optimized-Persian-LLM es un ajuste fino del modelo Gemma 3 1B de Google, publicado por el desarrollador independiente iman1377, orientado a generacion de texto conversacional en persa (farsi) e ingles. El modelo parte del checkpoint oficial `google/gemma-3-1b-it-qat-q4_0-unquantized`, que Google entreno con quantization-aware training (QAT) especificamente para preservar calidad tras comprimir a 4 bits. Sobre esa base se ha construido una version lista para ejecutar con llama.cpp en formato GGUF Q4_0 de 687 MiB.
+Optimized-Persian-LLM es una adaptación del modelo Gemma 3 1B de Google, publicada por el desarrollador independiente iman1377, orientada a generación de texto conversacional en persa (farsi) e inglés. Se construye sobre el checkpoint oficial `google/gemma-3-1b-it-qat-q4_0-unquantized`, es decir, sobre la variante de Gemma 3 1B entrenada con quantization-aware training (QAT) para que la cuantización a 4 bits degrade lo mínimo posible la calidad. El resultado se distribuye como un único archivo GGUF Q4_0 de 687 MiB, ejecutable con llama.cpp sin código personalizado.
 
-La propuesta central es de eficiencia y accesibilidad: un modelo de aproximadamente 1.000 millones de parametros (999.885.952 exactos segun los pesos safetensors) que cabe en hardware muy modesto, incluida CPU, y que mantiene un rendimiento razonable en persa gracias a la estrategia QAT en lugar de una cuantizacion post-entrenamiento agresiva. Segun la model card, la perplexity en texto persa retenido mejora un 18,57% respecto al checkpoint F16, mientras que una version anterior basada en IQ4_XS con vocabulario podado empeoraba un 24,51%.
+El modelo resuelve un problema concreto: desplegar un LLM ligero con calidad aceptable en persa sobre hardware modesto (CPU, una GPU consumer o una Tesla T4), manteniendo el inglés como idioma secundario. Frente a builds previos del mismo autor basados en IQ4_XS con vocabulario podado, que empeoraban la perplejidad un 24,51 % respecto a F16, esta versión QAT reduce la perplejidad un 18,57 % respecto a F16 en texto persa reservado, según los datos declarados en la model card.
 
-Es relevante ahora porque cubre un nicho poco atendido: modelos ligeros y desplegables localmente para persa, un idioma con escasa representacion en el ecosistema open source. El modelo esta pensado para inferencia en produccion de bajo coste, prototipado rapido y despliegue en entornos con recursos limitados, no para tareas de razonamiento complejo propias de modelos de mayor escala.
+La relevancia actual está en el nicho: modelos de 1B parámetros cuantizados a 4 bits con licencia Gemma, listos para llama.cpp y con foco explícito en un idioma de bajos recursos como el persa. No es un modelo frontier ni compite en benchmarks generales; su valor es la eficiencia de despliegue y la preservación de calidad tras la compresión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3, `gemma3_text`) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3, variante text; tag `gemma3_text`) |
 | Parametros totales | 999.885.952 (~1B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens en la invocacion de ejemplo con llama.cpp (contexto nativo de Gemma 3 1B: no disponible en la informacion proporcionada) |
-| Tipos de cuantizacion | Q4_0 (GGUF); checkpoint base QAT Q4_0; pesos safetensors sin cuantizar disponibles |
-| Idiomas soportados | Persa (fa), ingles (en) |
-| Licencia | Gemma (terminos de licencia de Google) |
-| Formato de pesos | safetensors, GGUF (Q4_0) |
-| Tamano del repo | 11,1 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens en el ejemplo de llama.cpp de la model card; el máximo nativo de Gemma 3 1B no se detalla en la información disponible |
+| Tipos de cuantizacion | Q4_0 (GGUF principal); el checkpoint base es QAT Q4_0; builds previos IQ4_XS |
+| Idiomas soportados | Persa (fa), inglés (en) |
+| Licencia | Gemma (términos de uso de Google) |
+| Formato de pesos | safetensors (transformers) y GGUF (llama.cpp) |
+| Tamano del repositorio | 11,1 GB |
 | Tamano del archivo GGUF Q4_0 | 687 MiB |
 | Modelo base | google/gemma-3-1b-it-qat-q4_0-unquantized |
-| Libreria | transformers, llama.cpp, text-generation-inference |
+| Libreria | transformers, llama.cpp |
 | Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Gemma 3 1B, un transformer decoder-only de la familia Gemma 3 de Google. El checkpoint de partida es la variante instruct (`-it`) sometida a quantization-aware training con cuantizacion Q4_0 (`qat-q4_0-unquantized`), lo que significa que el modelo original fue entrenado teniendo en cuenta el ruido de cuantizacion a 4 bits, de modo que la perdida de calidad al comprimir es menor que con cuantizacion post-entrenamiento convencional.
+El modelo hereda la arquitectura de Gemma 3 1B en su variante de texto: un transformer decoder-only con atención multi-cabeza y las innovaciones propias de la familia Gemma 3 (normalización RMSNorm, activaciones GeGLU y atención con RoPE). El checkpoint de partida es la versión instruction-tuned de Google sometida a quantization-aware training con cuantización Q4_0, de modo que los pesos ya incorporan el ruido de cuantización durante el ajuste fino y la pérdida de calidad al comprimir es menor que en una cuantización post-hoc.
 
-El ajuste realizado por iman1377 se centra en adaptar el modelo al persa y empaquetarlo en un unico archivo GGUF Q4_0 sin codigo personalizado. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales; esos datos figuran como no disponibles. La innovacion tecnica destacable es precisamente el uso del checkpoint QAT como base, que segun las mediciones del autor reduce la perplexity en persa un 18,57% frente al modelo F16, en contraste con la estrategia anterior de poda de vocabulario e IQ4_XS, que la empeoraba un 24,51%. El modelo conserva el formato de chat conversacional de Gemma 3 y se ejecuta con llama.cpp, incluyendo soporte de flash attention (`-fa on`).
+No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas adicionales de RLHF o DPO por parte del autor de esta adaptación. Tampoco se especifica si iman1377 realizó ajuste fino adicional sobre el checkpoint QAT o si únicamente lo convirtió a GGUF; la model card presenta el modelo como "versión lista para ejecutar" del checkpoint de Google, lo que sugiere una labor de empaquetado y cuantización más que de reentrenamiento. La innovación declarada es el uso del checkpoint QAT para preservar calidad en 4 bits.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en persa e ingles, con formato de chat instruct.
-- Respuesta a preguntas factuales sencillas (por ejemplo, capitales, definiciones breves).
-- Generacion de codigo basico, incluyendo funciones en Python, segun los probes de la model card.
-- Listados y resumenes breves de conceptos (por ejemplo, aplicaciones de machine learning).
-- Capacidad multilingue limitada a persa e ingles.
-- No se documenta soporte de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
-- No se documenta modo thinking, vision ni audio; el modelo es exclusivamente de texto.
-- Compatible con text-generation-inference y endpoints compatibles, ademas de llama.cpp.
+- Generación de texto conversacional multi-turno en persa e inglés.
+- Razonamiento básico y respuesta a preguntas factuales (el ejemplo de la model card incluye "¿dónde está la capital de Irán?").
+- Generación de código sencillo (el script de prueba pide una función Python que sume dos números y verifica que la salida contenga `def`).
+- Listados y resúmenes breves (tercer probe: enumerar tres usos de machine learning).
+- Formato de chat mediante plantilla de conversación (modo `-cnv` en llama.cpp); si no se aplica la plantilla, la calidad cae según advierte el autor.
+- Capacidades multilingües limitadas a fa y en; no se declaran otros idiomas.
+- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (thinking) en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en persa para atencion al cliente: el modelo puede gestionar dialogos multi-turno con contexto de hasta 4096 tokens, adecuado para consultas frecuentes en comercio electronico o soporte basico, con un archivo de 687 MiB desplegable en un solo servidor.
-- Despliegue en CPU o GPUs de gama baja: al caber en 687 MiB en Q4_0, permite ejecutar un chatbot persa en un portatil, una Raspberry Pi de gama alta o un servidor sin GPU dedicada mediante llama.cpp.
-- Prototipado rapido de aplicaciones NLP en persa: investigadores y desarrolladores pueden validar pipelines de generacion de texto, traduccion asistida o resumen sin invertir en infraestructura de GPU.
-- Generacion de codigo auxiliar en entornos educativos: el modelo produce funciones sencillas (por ejemplo, sumas en Python) y puede integrarse en asistentes de aprendizaje o documentacion tecnica bilingue.
-- Procesamiento por lotes de bajo coste: con un throughput de aproximadamente 2.200 tok/s en una T4 con 256 peticiones concurrentes, es viable para clasificacion, etiquetado o generacion masiva de textos cortos en persa.
-- Sistemas embebidos y edge computing: su tamano reducido y su licencia Gemma permiten integrarlo en aplicaciones locales de escritorio o moviles que requieran privacidad de datos sin enviar texto a la nube.
-- Base para ajuste fino adicional: el checkpoint safetensors sin cuantizar del repositorio sirve como punto de partida para tareas especificas en persa con recursos limitados.
+- Asistente conversacional en persa para atención al cliente: el modelo gestiona diálogos multi-turno con una ventana de 4096 tokens y un archivo de 687 MiB, lo que permite desplegarlo en servidores modestos o incluso en CPU para responder consultas frecuentes en farsi sin coste de GPU dedicada.
+- Generación de texto y resúmenes en persa para medios o blogs: con 162 tok/s en una T4 en modo single-stream, puede producir párrafos completos en segundos, adecuado para borradores de artículos o descripciones de producto.
+- Traducción asistida fa-en y en-fa de frases cortas: el modelo está entrenado en ambos idiomas y puede usarse como primer paso de un pipeline de traducción con revisión humana, especialmente en dominios acotados.
+- Prototipado rápido de aplicaciones de IA en local: al ser un GGUF Q4_0 compatible con llama.cpp y llama-cpp-python, un desarrollador puede integrarlo en un script Python en minutos y validar una idea sin infraestructura cloud.
+- Educación y tutoría básica en persa: responder preguntas de cultura general, explicar conceptos simples o generar ejercicios, con la ventaja de que el modelo cabe en un portátil y no requiere conexión.
+- Generación de código de apoyo en entornos con recursos limitados: el modelo produce funciones Python sencillas, útil para autocompletar snippets en herramientas internas o como base de un asistente de código ligero en farsi/inglés.
+- Procesamiento por lotes de bajo coste: con ~2.200 tok/s en una T4 con 256 peticiones concurrentes (según la model card), sirve para tareas de clasificación, etiquetado o generación masiva de textos cortos en persa.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor se midieron en una Tesla T4 con llama.cpp y flash attention activado.
+Los únicos datos publicados en la información disponible son los de la model card, medidos en una Tesla T4 con llama.cpp y flash attention activada. No hay resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información proporcionada.
 
 | Metrica | Valor | Condiciones |
 |---|---|---|
-| Generacion de texto (tg128) | 162,37 tok/s | 1x T4, flujo unico |
-| Procesamiento de prompt (pp512) | 7.035 tok/s | 1x T4, flujo unico |
+| Generación de texto (tg128) | 162,37 tok/s | 1x T4, single stream |
+| Procesamiento de prompt (pp512) | 7.035 tok/s | 1x T4, single stream |
 | Throughput por lotes | ~2.200 tok/s | 1x T4, 256 peticiones concurrentes |
-| Throughput por lotes | ~4.300 tok/s | 2x T4 independientes, 256 cada una |
-| Perplexity en persa retenido vs F16 | -18,57% | Esta version QAT Q4_0 |
-| Perplexity en persa retenido vs F16 | +24,51% | Version anterior IQ4_XS con vocabulario podado |
+| Throughput por lotes | ~4.300 tok/s | 2x T4 independientes, 256 peticiones cada una |
+| Perplejidad vs F16 (persa reservado) | -18,57 % | Esta versión QAT Q4_0 |
+| Perplejidad vs F16 (persa reservado) | +24,51 % | Build previo IQ4_XS con vocabulario podado |
+| Tamano de archivo | 687 MiB | Q4_0 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de calidad son los cuatro probes de la model card (esperado 4/4) y las mediciones de perplexity.
+Además, el autor reporta que el script de prueba incluido en la model card pasa 4 de 4 probes de calidad (respuesta factual, respuesta en una frase, generación de código y listado con ratio de caracteres persas ≥ 0,5).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7-1 GB para el archivo GGUF Q4_0, mas overhead de contexto; con contexto de 4096 tokens el consumo total ronda 1-2 GB.
-- GPU recomendadas: Tesla T4 (medida por el autor), cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU pura.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1050 Ti, RTX 3050, RTX 4090, etc.) e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-cpp-python), Ollama (mediante importacion del GGUF), text-generation-inference y endpoints compatibles; transformers con los pesos safetensors.
-- Latencia y throughput estimados: 162 tok/s en generacion y 7.035 tok/s en procesamiento de prompt en una T4 de flujo unico; ~2.200 tok/s agregados con 256 peticiones concurrentes en una T4.
-- En CPU el rendimiento sera considerablemente menor y dependera del numero de nucleos y del soporte de instrucciones vectoriales; no se proporcionan cifras de CPU en la model card.
+- VRAM estimada para inferencia: el archivo Q4_0 ocupa 687 MiB; con contexto de 4096 tokens y overhead de llama.cpp, el consumo real ronda 1-1,5 GB, por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: Tesla T4 (referencia de los benchmarks), RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor throughput; también funciona en CPU pura con `n_gpu_layers=0`.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 4 GB de VRAM o más, incluidas integradas con suficiente memoria compartida.
+- Opciones de despliegue: llama.cpp (CLI y servidor), llama-cpp-python, Ollama (importando el GGUF), y transformers para los pesos safetensors; la model card menciona compatibilidad con text-generation-inference y endpoints_compatible.
+- Latencia y throughput: 162,37 tok/s en single-stream y ~2.200 tok/s agregados en una T4 con 256 peticiones concurrentes; 7.035 tok/s de procesamiento de prompt. En CPU el rendimiento será sustancialmente menor y no se publica una cifra concreta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
 |---|---|---|---|---|---|
-| Optimized-Persian-LLM (este) | ~1B | 4096 (en ejemplo) | fa, en | Gemma | safetensors, GGUF |
-| google/gemma-3-1b-it | ~1B | no disponible | multilingue | Gemma | safetensors |
-| Qwen2.5-1.5B-Instruct | ~1,5B | 32.768 | multilingue (incluye fa de forma limitada) | Apache 2.0 | safetensors, GGUF |
-| Llama 3.2 1B Instruct | ~1,2B | 131.072 | multilingue | Llama 3.2 | safetensors, GGUF |
+| Optimized-Persian-LLM | ~1B | 4096 (ejemplo) | Gemma | GGUF Q4_0, safetensors | Persa + inglés, QAT |
+| google/gemma-3-1b-it | ~1B | no disponible en la información | Gemma | safetensors, GGUF | Multilingüe general |
+| Qwen2.5-1.5B-Instruct | ~1,5B | no disponible en la información | Apache 2.0 | safetensors, GGUF | Multilingüe, incluye persa parcial |
+| Llama-3.2-1B-Instruct | ~1,2B | no disponible en la información | Llama 3.2 | safetensors, GGUF | Multilingüe, foco inglés |
 
-La comparativa se basa en caracteristicas generales de modelos de la misma categoria; no se dispone de resultados de benchmarks comparativos directos en la informacion proporcionada. La ventaja diferencial de este modelo es su especializacion en persa y su empaquetado QAT Q4_0 listo para llama.cpp; sus desventajas son el contexto mas corto documentado y una licencia mas restrictiva que Apache 2.0.
+La comparación cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada; los datos de benchmarks publicados solo cubren velocidad de inferencia y perplejidad relativa frente a F16 para esta variante concreta.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene solo ~1B de parametros, por lo que su capacidad de razonamiento complejo, matematicas avanzadas y conocimiento factual es limitada en comparacion con modelos de mayor escala.
-- Riesgo de alucinacion elevado en preguntas factuales fuera de dominios comunes; los probes de la model card son deliberadamente simples.
-- La cobertura linguistica se limita a persa e ingles; el rendimiento en otros idiomas no esta garantizado.
-- El contexto documentado en el ejemplo es de 4096 tokens; no se confirma en la informacion disponible cual es el contexto nativo maximo de Gemma 3 1B ni si el ajuste lo preserva.
-- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribucion; es necesario revisar los terminos de Google antes de desplegar en produccion.
-- El modelo se distribuye principalmente como GGUF Q4_0; el uso de los pesos safetensors sin cuantizar requiere mas memoria y no esta documentado en detalle.
-- No se documentan evaluaciones de sesgo, toxicidad ni seguridad; en produccion conviene anadir filtros y evaluacion propia.
-- El autor es un desarrollador independiente, no Google; la calidad del ajuste y el mantenimiento futuro no estan garantizados por el fabricante original.
+- Modelo de 1B parámetros: capacidad de razonamiento y conocimiento factual limitados; no es adecuado para tareas complejas de matemáticas, código avanzado o razonamiento multi-paso.
+- Riesgo de alucinación elevado en preguntas factuales poco frecuentes o fuera del dominio de entrenamiento, típico de modelos pequeños.
+- Idiomas limitados a persa e inglés; el rendimiento en otros idiomas no está garantizado y probablemente sea deficiente.
+- La ventana de contexto utilizada en los ejemplos es de 4096 tokens; no se especifica el máximo nativo, por lo que no se debe asumir un contexto mayor sin verificación.
+- Licencia Gemma: el uso comercial está sujeto a los términos de uso de Google, que incluyen restricciones y obligaciones de atribución; revisar antes de desplegar en producción.
+- La calidad depende de aplicar correctamente la plantilla de conversación; el propio autor advierte que si un probe falla, lo primero es comprobar el formato de chat.
+- No se declara soporte de tool calling, agentes ni visión, por lo que no debe usarse en pipelines que requieran estas capacidades.
+- Los benchmarks de velocidad proceden de una única configuración (T4, llama.cpp, flash attention); el rendimiento en otro hardware puede diferir significativamente.
+- El repositorio es de 11,1 GB, aunque el archivo GGUF Q4_0 es de 687 MiB; conviene descargar solo el archivo necesario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iman1377/Optimized-Persian-LLM
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it-qat-q4_0-unquantized
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio llama-cpp-python: https://github.com/abetlen/llama-cpp-python
-- Pagina oficial de Gemma de Google: https://ai.google.dev/gemma
-- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- llama-cpp-python: https://github.com/abetlen/llama-cpp-python
+- Gemma 3 (Google): https://ai.google.dev/gemma
+- Términos de licencia Gemma: https://ai.google.dev/gemma/terms

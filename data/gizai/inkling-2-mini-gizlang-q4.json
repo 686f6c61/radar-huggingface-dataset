@@ -5,7 +5,7 @@
   "author": "gizai",
   "url": "https://huggingface.co/gizai/Inkling-2-Mini-Gizlang-Q4",
   "created_at": "2026-12-07T17:27:02.000Z",
-  "updated_at": "2026-12-07T17:42:44.000Z",
+  "updated_at": "2026-12-08T17:32:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": 26270601600,
   "parameters_human": "26.27B",

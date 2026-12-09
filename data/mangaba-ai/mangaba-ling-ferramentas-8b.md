@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Mangaba-Ling-Ferramentas-8B es un adaptador LoRA publicado por Mangaba AI sobre el modelo base inclusionAI/Ling-3.0-tiny, un transformer MoE híbrido de 7,9 mil millones de parámetros totales con 1,3 mil millones activos por token. El adaptador está especializado en una única tarea: la llamada de herramientas (tool calling o function calling), es decir, seleccionar la función correcta entre un conjunto disponible y rellenar sus argumentos de forma exacta. El repositorio se distribuye como pesos PEFT en safetensors y no contiene los pesos completos del modelo base, que debe cargarse por separado.
+Mangaba-Ling-Ferramentas-8B es un adaptador LoRA publicado por Mangaba AI sobre el modelo base inclusionAI/Ling-3.0-tiny, un transformer MoE híbrido de 7,9 mil millones de parámetros totales con 1,3 mil millones activos por token (arquitectura BailingMoeV3). El adaptador está especializado en una única tarea: la llamada de herramientas (tool calling o function calling). Su objetivo no es la generación de texto generalista, sino que el modelo elija correctamente qué función invocar y rellene sus argumentos con precisión.
 
-La relevancia del proyecto reside en su enfoque acotado y medible: según la model card, el ajuste eleva la precisión en la selección de la herramienta correcta del 93% al 100% y la exactitud de la llamada del 67% al 73% sobre 30 casos de evaluación fuera del conjunto de entrenamiento. Son cifras modestas en volumen de evaluación, pero ilustran una mejora concreta en un escenario de agentes. El entrenamiento se realizó con SFT y LoRA de rango 16 sobre la atención y los expertos compartidos, en una única GPU NVIDIA L40S.
+El ajuste se realizó con SFT y LoRA de rango 16 aplicado sobre las capas de atención y los expertos compartidos, entrenado en una sola GPU L40S. Según la model card, el adaptador eleva la selección de la herramienta correcta del 93 % al 100 % y la exactitud de la llamada del 67 % al 73 % sobre un conjunto de 30 casos de llamada fuera de entrenamiento. Son cifras modestas en tamaño de evaluación, pero indican una mejora medible en la tarea objetivo.
 
-El modelo está pensado para flujos de agentes en portugués e inglés, con licencia MIT heredada del modelo base. Al ser un adaptador, su utilidad práctica depende por completo de Ling-3.0-tiny, cuya arquitectura BailingMoeV3 requiere `trust_remote_code=True` al cargarse. No se han publicado datos de benchmarks generales ni métricas de latencia o throughput en la información disponible.
+Es relevante para desarrolladores que construyen agentes en portugués e inglés y necesitan un modelo pequeño, con licencia MIT y desplegable en hardware de gama media, que sea fiable a la hora de emitir llamadas estructuradas. El adaptador se distribuye como pesos PEFT (safetensors) y requiere cargar el modelo base con `trust_remote_code=True` para instanciar la arquitectura BailingMoeV3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer MoE híbrido BailingMoeV3 (modelo base Ling-3.0-tiny) |
-| Parametros totales | 7,9 mil millones (modelo base); el adaptador LoRA añade un conjunto reducido de pesos entrenables (rango 16) |
-| Parametros activos | 1,3 mil millones por token (modelo base, MoE) |
+| Arquitectura | Transformer MoE híbrido (BailingMoeV3), adaptador LoRA sobre el modelo base |
+| Parametros totales | 7,9 mil millones (modelo base); adaptador LoRA de rango 16 |
+| Parametros activos | 1,3 mil millones por token (modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | portugués (pt) e inglés (en) |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors PEFT; la cuantizacion depende del despliegue del modelo base) |
+| Idiomas soportados | portugués, inglés |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar por separado los pesos del modelo base |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Ling-3.0-tiny, un modelo de arquitectura BailingMoeV3 que combina atención con una mezcla de expertos (MoE) de 7,9 mil millones de parámetros totales y 1,3 mil millones activos por token. El ajuste se realizó mediante SFT con LoRA de rango 16, aplicado tanto a las capas de atención como a los expertos compartidos del modelo base. El entrenamiento se ejecutó en una sola GPU NVIDIA L40S, según indica la model card, en infraestructura ubicada en Brasil.
+El modelo base es un transformer con mezcla de expertos (MoE) de tipo híbrido, identificado en la model card como BailingMoeV3. Cuenta con 7,9 mil millones de parámetros totales y activa 1,3 mil millones por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamaño. El adaptador LoRA (rango 16) se aplica sobre las capas de atención y sobre los expertos compartidos del modelo base, de modo que el ajuste modifica tanto el enrutamiento de la información como la representación compartida entre expertos.
 
-Los datos de entrenamiento provienen íntegramente de conjuntos abiertos: Hermes function-calling v1 (licencia Apache-2.0), xLAM function-calling 60k y xLAM irrelevance (CC-BY-4.0). El autor declara explícitamente que no se utilizaron datos de clientes. El conjunto resultante se publica como `mangaba-ai/mangaba-ferramentas-sft`. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO posteriores al SFT.
+El entrenamiento consistió en SFT con LoRA sobre una GPU L40S. Los datos proceden exclusivamente de conjuntos abiertos: Hermes function-calling v1 (licencia Apache-2.0), xLAM function-calling 60k y xLAM irrelevance (CC-BY-4.0). No se emplearon datos de clientes. El conjunto de datos de entrenamiento está publicado en el repositorio mangaba-ai/mangaba-ferramentas-sft. La evaluación se realizó sobre 30 casos de llamada fuera del conjunto de entrenamiento, midiendo dos métricas: selección de la herramienta correcta y exactitud de la llamada (argumentos incluidos).
 
 ## Capacidades
 
-- Llamada de herramientas (tool calling): selección de la función correcta entre un conjunto de herramientas disponibles y generación de los argumentos correspondientes.
-- Function calling estructurado: rellenado de parámetros de funciones con valores coherentes con la petición del usuario.
-- Gestión de irrelevancia: el conjunto xLAM irrelevance sugiere entrenamiento para no invocar herramientas cuando la petición no lo requiere.
-- Soporte de agentes: pensado para pipelines de agentes de un solo paso de decisión de herramienta.
-- Multilingüe limitado: portugués e inglés, según los tags del repositorio.
-- No se documentan capacidades de visión, audio, modo de razonamiento explícito (thinking) ni decodificación especulativa en la información disponible.
+- Llamada de funciones (function calling) y de herramientas (tool calling): selección de la función adecuada entre un conjunto de definiciones y generación de los argumentos correspondientes.
+- Detección de irrelevancia: el adaptador se entrenó también con el conjunto xLAM irrelevance, por lo que está preparado para no emitir una llamada cuando ninguna herramienta es aplicable.
+- Soporte para agentes: la salida estructurada de llamadas permite integrar el modelo en bucles de razonamiento multi-paso con ejecución de herramientas externas.
+- Multilingüe limitado: portugués e inglés, tanto en la instrucción como en los argumentos de las llamadas.
+- Generación de texto base: hereda las capacidades del modelo Ling-3.0-tiny, aunque el adaptador está orientado a la tarea de llamada de herramientas.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Agentes de atención al cliente en portugués: el adaptador decide qué herramienta del backend invocar (consulta de pedido, cancelación, cambio de dirección) y rellena los argumentos a partir del mensaje del usuario, reduciendo errores de selección frente al modelo base.
-- Orquestación de APIs internas: integrado en un enrutador de funciones, traduce lenguaje natural a llamadas JSON contra endpoints REST documentados, con la ventaja de que la precisión de selección alcanza el 100% en la evaluación publicada.
-- Automatización de flujos RPA: dado un catálogo de acciones (abrir ticket, enviar correo, actualizar CRM), el modelo elige la acción y sus parámetros, lo que permite sustituir reglas frágiles por un modelo ajustado.
-- Asistentes de desarrollo con herramientas: conexión a funciones de consulta de repositorios, ejecución de tests o búsqueda en documentación, aprovechando el soporte de function calling en inglés.
-- Filtrado de irrelevancia en pipelines de agentes: el entrenamiento con xLAM irrelevance permite descartar peticiones que no requieren herramienta, evitando llamadas innecesarias y costes asociados.
-- Prototipado en hardware modesto: al tener solo 1,3 mil millones de parámetros activos, el modelo base puede desplegarse en GPUs de gama media, lo que facilita experimentar con agentes en entornos de desarrollo sin clústeres grandes.
+- Orquestación de agentes en producción: el modelo recibe la definición de un conjunto de herramientas y la petición del usuario, y devuelve la llamada estructurada que un orquestador ejecuta; su tamaño (1,3B activos) permite desplegarlo con latencia baja en una GPU L40S o inferior.
+- Asistentes de atención al cliente con acciones: el modelo decide si la consulta requiere consultar un pedido, abrir un ticket o escalar a un humano, y rellena los parámetros (identificador de pedido, categoría, prioridad) de forma consistente.
+- Automatización de back-office: integración con APIs internas (facturación, CRM, gestión de inventario) donde el modelo traduce lenguaje natural en llamadas a endpoints con argumentos validados.
+- Pipelines de CI/CD y DevOps: interpretación de instrucciones en lenguaje natural para invocar herramientas de despliegue, consulta de logs o creación de incidencias, con detección de irrelevancia para evitar acciones no solicitadas.
+- Asistentes en portugués: aplicaciones dirigidas al mercado brasileño que necesitan function calling nativo en portugués, un nicho con pocos adaptadores publicados.
+- Enrutamiento de consultas: clasificación de la intención del usuario y derivación a la herramienta o servicio adecuado dentro de una arquitectura de microservicios.
+- Prototipado rápido de agentes: al ser un adaptador LoRA ligero sobre un modelo de 7,9B con licencia MIT, permite experimentar con agentes sin depender de APIs propietarias.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son la evaluación propia del autor sobre 30 casos de llamada fuera del conjunto de entrenamiento:
+Los únicos datos publicados en la model card son los de la evaluación propia sobre 30 casos de llamada fuera de entrenamiento:
 
-| Metrica | Modelo original (Ling-3.0-tiny) | Modelo ajustado (Mangaba-Ling-Ferramentas-8B) |
+| Metrica | Modelo original | Modelo ajustado |
 |---|---|---|
-| Selección de la herramienta correcta | 93% | 100% |
-| Exactitud de la llamada (argumentos) | 67% | 73% |
+| Herramienta correcta | 93 % | 100 % |
+| Llamada exacta (argumentos incluidos) | 67 % | 73 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, BFCL, etc.) en la información disponible. La muestra de evaluación es de 30 casos, por lo que las cifras deben interpretarse con cautela.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, BFCL, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Al tratarse de un modelo base de 7,9 mil millones de parámetros totales con 1,3 mil millones activos, la inferencia en precisión completa requiere del orden de 16 GB o más, mientras que en cuantizaciones de 4 bits podría situarse en torno a 5-6 GB, aunque estos valores son estimaciones y no están confirmados por el autor.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA L40S. Para inferencia, el modelo base MoE con 1,3 mil millones activos es apto para GPUs de gama media-alta.
-- GPU de consumo: probablemente cabe en tarjetas con 8-16 GB de VRAM en cuantización, aunque no hay confirmación oficial en la información disponible.
-- Opciones de despliegue: al requerir `trust_remote_code=True` por la arquitectura BailingMoeV3, es necesario verificar el soporte en el framework elegido (transformers con código remoto, vLLM si soporta la arquitectura, TGI, etc.). El soporte en llama.cpp u Ollama no está confirmado.
+- El adaptador LoRA en sí ocupa muy poco espacio (el repositorio figura con 0,0 GB), pero requiere cargar el modelo base completo de 7,9B parámetros.
+- VRAM estimada para el modelo base en precisión completa (BF16): en torno a 16 GB; en cuantización de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones a partir del número de parámetros, no datos publicados.
+- GPU recomendadas: L40S (la empleada en el entrenamiento), A100, H100 para inferencia en BF16 con mayor throughput; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes para BF16; GPUs de 8-12 GB viables con cuantización de 4 u 8 bits.
+- Despliegue: el adaptador es PEFT, por lo que se puede cargar con la librería `peft` sobre Transformers; para servir en producción se puede fusionar con el modelo base y usar vLLM o TGI. La arquitectura BailingMoeV3 requiere `trust_remote_code=True`, lo que puede limitar la compatibilidad con algunos motores de inferencia; conviene verificar el soporte antes de desplegar.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba-Ling-Ferramentas-8B | 7,9B totales / 1,3B activos (base) + LoRA | no disponible | Tool calling ajustado (pt/en) | MIT | Hugging Face (adaptador PEFT) |
-| Ling-3.0-tiny (base) | 7,9B totales / 1,3B activos | no disponible | Modelo generalista MoE | MIT | Hugging Face |
-| xLAM function-calling (familia) | Variable según variante | no disponible | Tool calling | CC-BY-4.0 (datos) | Hugging Face |
+| Mangaba-Ling-Ferramentas-8B | 7,9B totales / 1,3B activos (LoRA) | no disponible | Tool calling (pt, en) | MIT | Hugging Face |
+| inclusionAI/Ling-3.0-tiny | 7,9B totales / 1,3B activos | no disponible | Modelo base generalista | MIT | Hugging Face |
+| Adaptadores de function calling sobre modelos de 7-8B (familia Hermes, xLAM) | variable | variable | Tool calling | variable (Apache-2.0, CC-BY-4.0 en datos) | Hugging Face |
 
-No se dispone de datos suficientes para comparar rendimiento con alternativas como ToolACE, Gorilla o variantes de Qwen ajustadas para function calling en la información proporcionada.
+La comparación con alternativas concretas no está disponible en la información proporcionada; los datos de la familia Hermes y xLAM se citan solo como origen de los datos de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Evaluación muy reducida: las métricas de mejora se basan en solo 30 casos, lo que limita la significación estadística de los resultados.
-- Dependencia del modelo base: el repositorio contiene únicamente el adaptador LoRA; es imprescindible descargar Ling-3.0-tiny y cargarlo con `trust_remote_code=True`, lo que implica ejecutar código no auditado del repositorio del modelo base.
-- Cobertura idiomática limitada: solo portugués e inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Contexto desconocido: no se especifica la longitud de ventana, lo que dificulta planificar conversaciones multi-turno largas o catálogos de herramientas extensos.
-- Riesgo de alucinación en argumentos: aunque la exactitud de la llamada mejora al 73%, sigue habiendo un 27% de llamadas con argumentos incorrectos en la evaluación, lo que exige validación posterior en producción.
-- Sesgos: no se documentan análisis de sesgo ni evaluación de robustez frente a entradas adversarias.
-- Licencia MIT: permisiva para uso comercial, pero conviene verificar las licencias de los datos de entrenamiento (Apache-2.0 y CC-BY-4.0) si se redistribuye el modelo o se derivan obras.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta, sin señales de adopción ni mantenimiento continuado.
+- La evaluación se basa en solo 30 casos, por lo que las cifras de mejora (100 % y 73 %) tienen un margen de error amplio y no deben extrapolarse sin una validación propia.
+- La exactitud de la llamada (73 %) implica que aproximadamente una de cada cuatro llamadas generadas contiene algún error en los argumentos; en producción es imprescindible validar y sanear la salida antes de ejecutarla.
+- Cobertura lingüística limitada a portugués e inglés; el rendimiento en castellano u otros idiomas no está evaluado.
+- Riesgo de alucinación inherente al modelo base: puede inventar nombres de funciones o argumentos no presentes en el esquema proporcionado, especialmente con esquemas largos o ambiguos.
+- Sesgos del modelo base no documentados en la información disponible; los datos de entrenamiento (Hermes, xLAM) pueden introducir sesgos propios de sus fuentes.
+- La licencia MIT permite uso comercial, pero el titular del ajuste es Mangaba AI (registrado a nombre de su fundador, Dheiver Santos, hasta la constitución de la empresa); conviene revisar los términos de atribución.
+- Requiere `trust_remote_code=True` para cargar el modelo base, lo que implica ejecutar código del repositorio y puede no ser aceptable en entornos con políticas de seguridad estrictas.
+- No se documentan la longitud de contexto ni los tipos de cuantización soportados; ambos deben verificarse en el repositorio del modelo base.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/mangaba-ai/Mangaba-Ling-Ferramentas-8B
+- Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Ling-Ferramentas-8B
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Dataset de entrenamiento: https://huggingface.co/datasets/mangaba-ai/mangaba-ferramentas-sft
-- Hermes function-calling v1 (datos): no disponible como enlace directo en la información proporcionada
-- xLAM function-calling (datos): no disponible como enlace directo en la información proporcionada
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/mangaba-ai/mangaba-ferramentas-sft
+- Sitio de Mangaba AI: https://mangaba.ia.br

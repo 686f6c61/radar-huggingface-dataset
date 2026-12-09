@@ -2,94 +2,95 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-oQ6-mtp es una cuantización de precisión mixta del modelo Qwen3.5-0.8B, publicada por el usuario bambocher con la herramienta oQ (oMLX v0.7.1rc1). No es un modelo entrenado desde cero, sino un checkpoint derivado: se parte de los pesos originales de la familia Qwen3.5 y se recomprimen con una mezcla de affine 6-bit, affine 8-bit y BF16, con una media efectiva de 7,795 bits por peso.
+Qwen3.5-0.8B-oQ6-mtp es una cuantización mixta del modelo Qwen3.5-0.8B, un transformer multimodal de la familia Qwen3.5 desarrollada por Alibaba. El checkpoint ha sido producido por el usuario bambocher mediante oQ (oMLX v0.7.3), una herramienta de cuantización de precisión mixta orientada al ecosistema MLX de Apple Silicon. El resultado es un artefacto de 873,4 millones de parámetros lógicos que ocupa 1,7 GB en el repositorio y 0,792 GiB de almacenamiento efectivo de pesos.
 
-El checkpoint conserva 873.438.784 parámetros lógicos repartidos en tres componentes: 0,752 B en el modelo de lenguaje, 0,101 B en la torre de visión y 0,020 B en una cabeza MTP (multi-token prediction). Esa estructura da lugar a un modelo multimodal de menos de mil millones de parámetros con capacidad de decodificación especulativa, empaquetado en 0,85 GB y en formato MLX, por lo que su destino natural es Apple Silicon.
+La particularidad del modelo es su esquema de cuantización heterogéneo: el 79,8% de los pesos se almacena en affine 6-bit con grupo de 64, un 8,4% en affine 8-bit y un 11,8% se mantiene en BF16, lo que da una media efectiva de 7,790 bits por peso. Incluye además una cabeza MTP (multi-token prediction) de 20 millones de parámetros y un codificador visual de 101 millones, lo que confirma que el modelo base es multimodal.
 
-Su interés práctico es doble: permite ejecutar un modelo de la generación Qwen3.5 en un Mac con 8 GB de memoria unificada, y la cabeza MTP lo habilita como modelo borrador en esquemas de decodificación especulativa junto a modelos mayores. Conviene advertir de que la model card no declara licencia, idiomas ni longitud de contexto, y de que el repositorio acumula muy pocas descargas, por lo que se trata de un artefacto reciente y sin validación independiente.
+El interés de esta ficha es acotado: se trata de un checkpoint derivado, con 21 descargas y sin model card completa por parte del autor original. Resulta relevante para quienes necesitan ejecutar un modelo Qwen3.5 de menos de mil millones de parámetros en hardware Apple con MLX, sacrificando algo de compresión (frente a un 4-bit puro) para preservar capas sensibles en mayor precisión.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de Qwen3.5 (etiqueta `qwen3_5` en el repositorio); detalles internos de la red (tipo de atención, capas, activaciones) no disponibles |
-| Parámetros totales | 873.438.784 (0,873 B): 0,752 B en el modelo de lenguaje, 0,101 B en visión, 0,020 B en la cabeza MTP |
-| Parámetros activos | No aplica: no consta que sea un modelo MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Mixta (oQ): affine 6-bit con grupo de 64 (79,575 % de los pesos), affine 8-bit con grupo de 64 (8,610 %) y BF16 (11,815 %); media efectiva de 7,795 bits por peso |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible: la model card no la declara |
-| Formato de pesos | `safetensors` en disposición MLX (librería `mlx`); no se distribuye GGUF |
+| Arquitectura | Transformer multimodal (lenguaje + vision + cabeza MTP), familia Qwen3.5 |
+| Parametros totales | 873.438.784 (0,873B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Mixta: affine 6-bit grupo 64 (79,819%), affine 8-bit grupo 64 (8,366%), BF16 (11,815%); media efectiva 7,790 bits/peso |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (libreria mlx) |
+| Tamano del repo | 1,7 GB |
+| Almacenamiento efectivo de pesos | 0,792 GiB (0,850 GB) |
+| Desglose: modelo de lenguaje | 0,752B parametros, 0,587 GiB |
+| Desglose: vision | 0,101B parametros, 0,187 GiB |
+| Desglose: cabeza MTP | 0,020B parametros, 0,018 GiB |
+| Herramienta de cuantizacion | oQ / oMLX v0.7.3 |
+| Fecha de creacion | 2026-10-20 |
+| Ultima actualizacion | 2026-11-01 (recuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo base ni su proceso de entrenamiento; la información disponible se limita al esquema de compresión aplicado. Por la estructura del checkpoint se deduce una red multimodal compuesta por un modelo de lenguaje (0,752 B de parámetros), una torre de visión (0,101 B) y una cabeza MTP (0,020 B), lo que confirma entrada de imágenes además de texto. Los detalles sobre número de tokens de entrenamiento, composición del corpus, uso de RLHF/DPO o técnicas de atención no están disponibles.
+La model card no documenta la arquitectura interna del modelo base ni su proceso de entrenamiento; solo describe el esquema de cuantizacion aplicado. Por los componentes declarados se deduce una arquitectura transformer con tres bloques diferenciados: un modelo de lenguaje de 752 millones de parametros, un codificador visual de 101 millones (lo que implica capacidades de vision-lenguaje) y una cabeza de prediccion multi-token (MTP) de 20 millones de parametros. La presencia de MTP sugiere decodificacion especulativa o entrenamiento con objetivos de prediccion de varios tokens por paso, aunque el autor no detalla su uso en inferencia.
 
-La innovación relevante de este checkpoint es la cuantización mixta: el autor asigna 6 bits (grupo 64) al 79,6 % de los pesos, 8 bits (grupo 64) al 8,6 % y mantiene un 11,8 % en BF16, presumiblemente las capas más sensibles a la pérdida de precisión. El resultado son 0,793 GiB de almacenamiento real frente a los aproximadamente 1,75 GB que ocuparía el mismo modelo en BF16. La cabeza MTP, por su parte, es un módulo de predicción multi-token que habilita la decodificación especulativa, bien de forma autocontenida o como modelo borrador de un Qwen3.5 de mayor tamaño.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base paso por RLHF, DPO u otras etapas de alineamiento. La innovacion tecnica documentada es exclusivamente la cuantizacion: oQ asigna precision por capa o por tensor en lugar de aplicar una tasa uniforme, manteniendo en BF16 el 11,8% de los pesos (probablemente embeddings, normas y capas sensibles) y en 8-bit otro 8,4%, mientras comprime el grueso a 6-bit. Esto eleva la media a 7,790 bits/peso, un valor notablemente superior a un 4-bit tipico, con el coste de tamano correspondiente.
 
 ## Capacidades
 
-- Generación de texto en el modelo de lenguaje, con la calidad esperable de un modelo de 0,75 B de parámetros.
-- Comprensión de imágenes: la presencia de una torre de visión de 0,101 B implica soporte de entrada visual (descripción de imágenes, VQA, extracción de texto en imagen), aunque el autor no detalla las tareas evaluadas.
-- Predicción multi-token mediante la cabeza MTP, orientada a decodificación especulativa y a acelerar la inferencia de modelos mayores.
-- Ejecución local en Apple Silicon a través de MLX, sin dependencia de GPU NVIDIA ni de servicios en la nube.
-- Soporte de *tool calling* / *function calling*: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el autor no declara conjunto de idiomas.
-- Modo *thinking* explícito, audio u otras modalidades: no disponible.
+- Generacion de texto y razonamiento general, heredadas del modelo base Qwen3.5-0.8B (no verificadas en esta ficha).
+- Procesamiento de vision: el checkpoint incluye un codificador visual de 101 millones de parametros, por lo que se espera soporte de entrada de imagenes, aunque la model card no lo detalla.
+- Prediccion multi-token (MTP): cabeza dedicada de 20 millones de parametros, potencialmente usable para decodificacion especulativa.
+- Ejecucion en Apple Silicon mediante MLX, con pesos en safetensors compatibles con la libreria mlx.
+- Soporte de tool calling, agentes, modo thinking o capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- **Asistente local en macOS con entrada de imágenes**: el checkpoint incluye torre de visión y pesa 0,85 GB, de modo que puede cargarse en memoria unificada y responder a consultas sobre capturas de pantalla o fotos sin salir del equipo.
-- **Modelo borrador para decodificación especulativa**: la cabeza MTP y el reducido coste de carga (menos de 1 GB) permiten usarlo como *draft model* de un Qwen3.5 de mayor tamaño, aceptando sus tokens candidatos y reduciendo el número de pasos de decodificación del modelo grande.
-- **Prototipado rápido de pipelines multimodales**: al ocupar 0,85 GB, se pueden levantar varias instancias en paralelo en un mismo Mac para comparar prompts, temperaturas o versiones de preprocesado de imagen antes de invertir en un modelo mayor.
-- **Extracción de campos en documentos escaneados**: combinación de OCR previo y paso por la torre de visión para estructurar recibos, albaranes o formularios en JSON, ejecutándose íntegramente en local por motivos de confidencialidad.
-- **Clasificación y enrutado de bajo coste**: uso como clasificador de intenciones o de toxicidad en una primera etapa de un sistema mayor, aprovechando la latencia reducida de un modelo por debajo de mil millones de parámetros.
-- **Procesamiento por lotes en un portátil**: tareas de resumen, reescritura o etiquetado sobre miles de documentos en un MacBook sin conexión, con un consumo de memoria que deja margen para el resto del sistema.
-- **Desarrollo de aplicaciones iOS/macOS**: integración mediante mlx-swift dentro de una app nativa, usando el formato `safetensors` MLX tal y como se distribuye, sin conversión intermedia.
-- **Evaluación comparativa de cuantizaciones**: servir de referencia para medir la degradación introducida por 6 bits frente al mismo modelo en BF16 o en 8 bits, dado que el autor publica el desglose exacto de bits por componente.
+- Prototipado local en Mac: el checkpoint esta pensado para cargarse con MLX en equipos Apple Silicon, lo que permite probar un modelo Qwen3.5 multimodal de menos de mil millones de parametros sin GPU dedicada ni servicios en la nube.
+- Experimentacion con cuantizacion mixta: util para investigar el impacto de mantener capas en BF16 y 8-bit frente a una cuantizacion uniforme de 4-bit, comparando calidad y tamano en un mismo modelo.
+- Pruebas de decodificacion especulativa: la cabeza MTP incluida permite experimentar con generacion multi-token y medir aceleraciones frente a decodificacion autoregresiva clasica.
+- Tareas de vision-lenguaje de baja exigencia: descripcion de imagenes, extraccion de texto o respuesta a preguntas sobre capturas, en entornos de desarrollo y no en produccion con SLA estrictos.
+- Evaluacion de pipelines oMLX: sirve como caso de prueba para validar el flujo de cuantizacion, publicacion y recarga de checkpoints con la herramienta oQ v0.7.3.
+- Educacion y demostraciones: su tamano reducido (0,792 GiB de pesos) facilita talleres y demos en portatiles, sin necesidad de infraestructura de servidor.
+- Fine-tuning ligero o adaptadores: al ser un checkpoint pequeno, es viable experimentar con LoRA sobre el modelo de lenguaje, aunque la licencia no confirmada exige precaucion antes de uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card se limita al desglose de cuantización y almacenamiento, sin métricas de calidad (MMLU, HumanEval, GSM8K, MMMU u otras) ni comparación con el modelo base en BF16.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Peso en disco**: 0,851 GB (0,793 GiB) según el desglose del autor; el repositorio completo ocupa 0,9 GB.
-- **Memoria en inferencia**: no hay cifra publicada; con 0,873 B de parámetros y estado de atención y caché KV, una estimación razonable es de 1,0 a 1,5 GB de memoria unificada, dependiente de la longitud de contexto finalmente soportada.
-- **Hardware compatible**: exclusivamente Apple Silicon (M1 o posterior) por el uso de MLX; no hay kernels CUDA ni ROCm en este repositorio.
-- **GPU consumer**: cabe holgadamente en cualquier Mac con 8 GB de memoria unificada; con 16 GB se puede mantener cargado junto a un modelo mayor para decodificación especulativa. En GPUs NVIDIA no es utilizable sin convertir los pesos a otro formato.
-- **Opciones de despliegue**: `mlx-lm` para texto, `mlx-vlm` para las rutas con imagen, MLX Swift para aplicaciones nativas, LM Studio (soporte MLX) y la propia herramienta oMLX. vLLM, llama.cpp y TGI no consumen pesos MLX de forma nativa; requerirían conversión previa.
-- **Latencia y throughput**: no disponibles. No se han publicado medidas de tokens por segundo ni de latencia por token.
+- VRAM/espacio de pesos: 0,792 GiB para los pesos cuantizados; el repositorio completo ocupa 1,7 GB.
+- Memoria en ejecucion: no disponible de forma oficial; como referencia, un modelo de 0,873B en 6-8 bits suele requerir del orden de 1-2 GB adicionales para cache KV y activaciones, pero no hay medicion publicada para este checkpoint.
+- GPU recomendadas: no aplica de forma nativa; el formato es MLX, orientado a Apple Silicon (series M1, M2, M3, M4 y superiores).
+- Cabe en GPU de consumo: si, en cualquier Mac con memoria unificada de 8 GB o mas; en GPU NVIDIA o AMD requeriria conversion previa a otro formato, no documentada.
+- Opciones de despliegue: libreria mlx y el ecosistema oMLX; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas proceden del conocimiento general de esos modelos públicos y no de la información proporcionada en esta ficha; conviene verificarlos antes de tomar decisiones. Las cifras del modelo comparado principal figuran como no disponibles porque la model card no las declara.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato / plataforma | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-oQ6-mtp | 0,873 B (0,752 B LM + 0,101 B visión + 0,020 B MTP) | No disponible | No disponible | safetensors MLX, solo Apple Silicon | Cuantización mixta de 7,795 bits/peso; incluye cabeza MTP |
-| Qwen3-0.6B | 0,6 B | 32 768 tokens | Apache 2.0 | safetensors, GGUF, MLX según conversión | Generación anterior, solo texto, sin torre de visión declarada |
-| Llama 3.2 1B Instruct | 1,24 B | 128 000 tokens | Licencia comunitaria Llama 3.2 | safetensors, GGUF, MLX | Multilingüe declarado; contexto muy superior |
-| Gemma 3 1B IT | 1 B | 32 000 tokens | Licencia Gemma | safetensors, GGUF, MLX | Variante multimodal disponible en tamaños mayores de la familia |
+| Qwen3.5-0.8B-oQ6-mtp (este) | 0,873B | no disponible | Mixta 6/8-bit + BF16, 7,790 bits/peso | no disponible | safetensors (MLX) |
+| Qwen3.5-0.8B (base) | no disponible | no disponible | BF16 original | no disponible | no disponible |
+| Qwen2.5-0.5B-Instruct | 0,49B | 32.768 tokens | BF16, GGUF, AWQ | Apache 2.0 | safetensors, GGUF |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | BF16, GGUF, AWQ | Apache 2.0 | safetensors, GGUF |
 
-Frente a estas alternativas, la ventaja diferencial de este checkpoint es la combinación de multimodalidad, cabeza MTP y un tamaño de 0,85 GB, junto con el desglose transparente de la cuantización. La desventaja principal es la ausencia total de datos de rendimiento y de licencia declarada, lo que dificulta una comparación rigurosa.
+La comparativa con Qwen2.5 se incluye como referencia de la generacion anterior de la familia, ya que no se dispone de datos verificados de Qwen3.5-0.8B en la informacion proporcionada. No se conocen otros checkpoints comparables de Qwen3.5 en formato MLX con cuantizacion mixta.
 
 ## Limitaciones y advertencias
 
-- **Licencia no declarada**: la model card no especifica licencia. Antes de cualquier uso comercial hay que consultar la licencia del modelo base Qwen3.5-0.8B en su repositorio original, ya que este checkpoint es una obra derivada y hereda sus restricciones.
-- **Capacidad limitada por el tamaño**: con 0,752 B de parámetros en el modelo de lenguaje, es esperable un rendimiento flojo en razonamiento multi-paso, matemáticas y código, y una tasa de alucinación alta en preguntas factuales.
-- **Cuantización agresiva**: el 79,6 % de los pesos está a 6 bits, lo que puede degradar tareas sensibles a la precisión numérica o al seguimiento estricto de instrucciones. El 11,8 % en BF16 mitiga el efecto en determinadas capas, pero no lo elimina.
-- **Validación comunitaria nula**: 8 descargas y 0 valoraciones en el momento de redactar esta ficha. No hay evaluación de terceros que confirme la fidelidad del checkpoint respecto al modelo original.
-- **Longitud de contexto desconocida**: al no declararse, no se debe asumir ninguna ventana concreta en producción; hay que medirla empíricamente antes de diseñar prompts largos.
-- **Idiomas no declarados**: no hay garantía de calidad en castellano; es probable que el modelo base esté optimizado para inglés y chino, pero no se confirma en la documentación disponible.
-- **Dependencia de plataforma**: requiere Apple Silicon. No se puede desplegar en servidores con GPU NVIDIA sin convertir los pesos, lo que invalida su uso en clústeres convencionales.
-- **Repositorio sin pipeline declarado**: la ficha de Hugging Face no indica tarea ni pipeline, por lo que la integración depende de cargar el checkpoint con `mlx-vlm` o `mlx-lm` y validar manualmente el chat template del modelo base.
-- **Fecha de publicación adelantada**: el repositorio aparece creado el 2026-10-20, muy reciente respecto al resto del ecosistema; conviene comprobar que corresponde a la versión de Qwen3.5 que se pretende usar.
+- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; hay que consultar la licencia del modelo base Qwen3.5-0.8B antes de cualquier despliegue en produccion.
+- Checkpoint derivado y no oficial: el autor es un usuario independiente (bambocher), no el equipo de Qwen; no hay garantia de soporte ni de mantenimiento.
+- Model card incompleta: no documenta contexto, idiomas, arquitectura interna ni proceso de entrenamiento del modelo base.
+- Rendimiento no verificado: no hay benchmarks publicados para esta cuantizacion; la perdida de calidad frente al modelo original es desconocida.
+- Riesgo de alucinacion: inherente a modelos de este tamano, previsiblemente mayor que en modelos de decenas de miles de millones de parametros; no apto para tareas que exijan alta fiabilidad factual sin verificacion.
+- Sesgos: no documentados; se heredan los del modelo base, que no se describen.
+- Ecosistema restringido: el formato MLX limita su uso a Apple Silicon; no hay conversion documentada a GGUF u otros formatos.
+- Recuantizacion reciente: la version del 2026-11-01 sustituye a copias anteriores; es necesario descargar de nuevo para evitar inconsistencias.
+- Idiomas: sin confirmacion oficial; no asumir cobertura multilingue amplia sin pruebas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bambocher/Qwen3.5-0.8B-oQ6-mtp
-- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx
-- MLX (framework de Apple): https://github.com/ml-explore/mlx
-- Modelo base Qwen3.5-0.8B: no disponible en la información proporcionada (la model card no enlaza el checkpoint de origen)
+- Modelo en Hugging Face: https://huggingface.co/bambocher/Qwen3.5-0.8B-oQ6-mtp
+- Herramienta de cuantizacion oQ / oMLX: https://github.com/jundot/omlx

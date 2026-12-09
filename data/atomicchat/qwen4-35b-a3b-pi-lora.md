@@ -2,109 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Pi-LoRA es un adaptador LoRA de refuerzo (reinforcement learning) construido sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer Mixture-of-Experts de 35.000 millones de parametros totales y 3.000 millones activos por token. Lo desarrolla el equipo de Atomic Chat, la aplicacion para ejecutar modelos de pesos abiertos en local, y esta pensado especificamente como agente de programacion para Pi 0.74.2, el agente de codigo de ese mismo ecosistema.
+Qwen4-35B-A3B-Pi-LoRA es un adaptador LoRA (PEFT) entrenado por el equipo de Atomic Chat sobre el modelo base Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) de la familia Qwen. El adaptador se entrena especificamente para mejorar el comportamiento del modelo como agente de codificacion dentro de Pi, el agente de programacion de Atomic Chat, mediante aprendizaje por refuerzo (reinforcement learning) sobre tareas de resolucion de problemas de software en terminal.
 
-El adaptador se entreno mediante RL sobre el modelo base y se publica como checkpoint PEFT (safetensors) con una version GGUF para inferencia con llama.cpp. Su proposito no es mejorar la tasa de acierto del base, sino reducir el consumo de tokens de salida en tareas de agente: en el panel de cuatro tareas de desarrollo reportado por el autor, ambas variantes resolvieron 4/4 tareas, pero el adaptador genero 5.962 tokens de salida frente a 6.621 del base, un 10,0% menos, y acumulo 71,40 segundos de servidor frente a 79,63.
+El modelo base tiene 35B parametros totales con aproximadamente 3B activos por token (de ahi el sufijo A3B), lo que lo situa en la categoria de MoE eficiente: mucha capacidad almacenada pero coste de inferencia bajo por token. El adaptador no cambia la arquitectura ni el tokenizador, solo ajusta dos proyecciones internas mediante LoRA, que despues se fusionan en los GGUF publicados.
 
-Es relevante ahora porque ejemplifica una tendencia practica: adaptadores RL pequenos que no cambian las capacidades del modelo sino su eficiencia operativa en bucles de agente (menos llamadas, menos tokens, menos latencia), manteniendo la licencia Apache 2.0 del base y un formato desplegable en llama.cpp con una sola GPU de 48 GB.
+La relevancia de esta ficha es doble: por un lado documenta un caso real de adaptacion de un modelo open weight para tareas agenticas de codigo; por otro, el autor publica cinco builds GGUF con el adaptador ya fusionado (desde IQ1 hasta Q6_K), lo que facilita el despliegue local en hardware de consumo. La licencia Apache 2.0 del adaptador permite uso comercial sin restricciones adicionales, siempre que se respete la licencia del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (base Qwen4-35B-A3B); adaptador LoRA sobre el base |
-| Parametros totales | 35B en el modelo base; el adaptador reporta 102.400 parametros en safetensors |
-| Parametros activos | 3B (modelo base, segun nomenclatura A3B) |
-| Longitud de contexto | 32.768 tokens en la configuracion medida; contexto nativo del base no disponible |
-| Tipos de cuantizacion | GGUF IQ4_XS (variante AD-IQ4_XS medida); otras no disponibles |
+| Arquitectura | Transformer MoE (mezcla de expertos), adaptador LoRA sobre Qwen4-35B-A3B |
+| Parametros totales | 35B (modelo base); el adaptador LoRA anade un numero reducido de parametros entrenables no especificado |
+| Parametros activos | ~3B por token (heredado del modelo base A3B) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de despliegue usa 16384 tokens) |
+| Tipos de cuantizacion | GGUF: AD-IQ1-Quality, AD-IQ2-Quality-v3, AD-IQ4_XS, AD-Q4-Quality, AD-Q6_K; safetensors del adaptador en precision original |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) y GGUF |
+| Formato de pesos | safetensors (adaptador PEFT) y GGUF (builds con adaptador fusionado) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones activos por token. El LoRA se entrena con aprendizaje por refuerzo (tag `reinforcement-learning`, pipeline `reinforcement-learning`) y se publica como checkpoint PEFT en safetensors, con una version GGUF para su uso con llama.cpp. La model card no detalla la composicion del dataset de RL, el numero de tokens de entrenamiento ni el algoritmo concreto (PPO, GRPO u otro); esos datos no estan disponibles.
+El adaptador se entrena sobre Qwen4-35B-A3B, un modelo MoE con 35B parametros totales y unos 3B activos por token. El entrenamiento es de reinforcement learning dentro de Pi, el agente de codificacion de Atomic Chat, y el resultado publicado corresponde al step 070 del proceso. No se especifica en la informacion disponible el algoritmo exacto de RL (PPO, GRPO u otro), el numero de tokens de entrenamiento ni la composicion del dataset. El adaptador solo modifica dos proyecciones del modelo base, que en los GGUF publicados aparecen ya fusionadas con escala 1; cargar el adaptador por separado sobre esos GGUF aplicaria la actualizacion dos veces.
 
-La innovacion tecnica destacable no esta en la arquitectura sino en el objetivo de entrenamiento: reducir la verbosidad del agente en tareas de codigo manteniendo la tasa de exito. El checkpoint publicado corresponde al paso 20 de entrenamiento (`step-20 adapter`) y se activa a escala 1. El autor documenta que el adaptador se exercised con la build oficial de llama.cpp en el commit c1ba741, con compilacion CUDA para compute capability 8.6, y que la comparacion de 2.311 ficheros de codigo contra upstream no encontro divergencias. La evaluacion se hizo con seed 7117, temperatura 0.8, thinking desactivado, hasta ocho peticiones por episodio, 512 tokens de salida por peticion y un limite de 180 segundos por episodio.
+La innovacion principal no esta en la arquitectura, sino en el enfoque de entrenamiento: se optimiza el modelo para el bucle completo de un agente de terminal (leer ficheros, ejecutar comandos, interpretar errores, iterar), no solo para generar codigo aislado. Los datos de evaluacion del autor apuntan a mejoras en tasa de exito de tareas y en tiempo de ejecucion por tarea, lo que sugiere que el RL premia tanto la correccion como la eficiencia del agente.
 
 ## Capacidades
 
-- Generacion de codigo y edicion de ficheros en tareas de agente, con herramientas de lectura, edicion y bash.
-- Razonamiento multi-paso dentro de un bucle de agente, con hasta ocho peticiones por episodio en la configuracion medida.
-- Tool calling / function calling: el panel de evaluacion usa explicitamente herramientas read, edit y bash.
-- Ejecucion de tareas de verificacion y calculo (digitos de control, transferencia de votos, generacion de ondas, mezcla de audio) resueltas contra tests externos.
-- Capacidad de operar con thinking desactivado, lo que reduce tokens y latencia.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles.
+- Generacion de codigo y resolucion de problemas de software en entornos de terminal.
+- Razonamiento multi-paso orientado a agentes (planificacion, ejecucion de comandos, correccion de errores).
+- Integracion con el agente Pi de Atomic Chat como harness de codificacion.
+- Soporte de modo de razonamiento con esfuerzo configurable (el autor menciona `xhigh` en sus evaluaciones).
+- Capacidades heredadas del modelo base Qwen4-35B-A3B (generacion de texto, matematicas, multilingue), aunque no se detallan en la informacion disponible.
+- Tool calling y function calling: no confirmado explicitamente en la informacion proporcionada.
+- Vision y audio: no disponible.
 
 ## Casos de uso
 
-- Agente de programacion en local: el adaptador se integra en Pi 0.74.2 sobre llama.cpp y permite resolver tareas de edicion de codigo con menos tokens de salida, lo que abarata cada episodio de agente en una GPU unica.
-- Reduccion de coste en pipelines de CI/CD: al generar un 10,0% menos de tokens en el conjunto de cuatro tareas, el adaptador reduce el tiempo de servidor (71,40 s frente a 79,63 s) y el coste por ejecucion en tareas de correccion automatizada.
-- Tareas de validacion y calculo (digitos de control, check digits): el modelo resuelve estos problemas con test externo y puede integrarse en flujos de verificacion de datos.
-- Automatizacion de edicion de ficheros: con herramientas de lectura y edicion, el adaptador sirve para refactorizaciones acotadas y cambios guiados por tests.
-- Ejecucion de scripts bash en entornos controlados: la herramienta bash permite al agente lanzar comandos y comprobar resultados, util para tareas de build y test.
-- Despliegue en estaciones de trabajo con una sola GPU de 48 GB: la variante GGUF IQ4_XS medida en una RTX A6000 permite ejecutar el agente sin infraestructura de servidor dedicada.
-- Evaluacion comparativa de adaptadores RL: sirve como referencia para medir el efecto de RL sobre verbosidad en agentes de codigo, dado que el autor publica el panel pareado base vs. adaptador.
+- Agente de codificacion en terminal: el adaptador esta entrenado dentro de Pi para tareas de edicion y ejecucion de codigo, por lo que encaja en flujos donde el modelo debe leer ficheros, lanzar comandos y corregir errores de forma autonoma.
+- Resolucion de issues en repositorios: el autor evalua sobre issues de Open Library y SWE-bench Pro, de modo que el modelo es adecuado para pipelines que reciben un issue y deben producir un parche verificado.
+- Automatizacion de tareas de mantenimiento: con un contexto de 16k tokens en el ejemplo de despliegue, puede manejar sesiones de refactorizacion acotadas sobre un subconjunto de ficheros.
+- Despliegue local en estaciones de trabajo: los builds GGUF desde 21 GB permiten ejecutar el modelo en equipos con GPU de consumo alta o en configuraciones con offload parcial.
+- Evaluacion de agentes de codigo: util como referencia para comparar estrategias de RL frente al modelo base en tareas held-out con varias semillas.
+- Prototipado de asistentes de programacion: la licencia Apache 2.0 y la disponibilidad de GGUF facilitan integrarlo en herramientas internas sin coste de licencia.
+- Investigacion en RL para agentes: el adaptador sirve como punto de partida para estudiar como el RL sobre tareas de terminal afecta al comportamiento del modelo base.
 
 ## Benchmarks y rendimiento
 
-El autor publica un panel pareado de cuatro tareas de desarrollo con seed 7117, contexto de 32.768 tokens, temperatura 0.8, thinking desactivado y test externo por tarea. Ambas condiciones resolvieron 4/4 tareas.
+| Benchmark | Modelo base | Pi LoRA step 070 | Diferencia |
+|---|---|---|---|
+| UltraTerminal (32 tareas held-out, 3 semillas) | 79/96 (82,3%) | 85/96 (88,5%) | +6,25 puntos porcentuales |
+| SWE-bench Pro (4 issues de Open Library, esfuerzo `xhigh`) | 4/4 resueltos, 10 min 25 s de media | 4/4 resueltos, 7 min 00 s de media | -32,9% de tiempo por tarea |
 
-| Tarea | Variante | Test externo | Llamadas | Rechazos | Tokens entrada | Tokens salida | Segundos servidor |
-|---|---|---:|---:|---:|---:|---:|---:|
-| ballot-transfer | Base | 1/1 | 8 | 1 | 16.353 | 2.018 | 23,55 |
-| ballot-transfer | Pi RL | 1/1 | 8 | 1 | 15.992 | 1.501 | 17,61 |
-| book-check-digit | Base | 1/1 | 8 | 1 | 16.930 | 1.730 | 20,32 |
-| book-check-digit | Pi RL | 1/1 | 8 | 1 | 18.922 | 1.872 | 21,95 |
-| build-waves | Base | 1/1 | 8 | 1 | 18.233 | 1.874 | 23,85 |
-| build-waves | Pi RL | 1/1 | 6 | 0 | 10.242 | 816 | 10,61 |
-| mixer-fade | Base | 1/1 | 5 | 0 | 8.450 | 999 | 11,91 |
-| mixer-fade | Pi RL | 1/1 | 8 | 1 | 18.518 | 1.773 | 21,23 |
-| Todas (4) | Base | 4/4 | 29 | 3 | 59.966 | 6.621 | 79,63 |
-| Todas (4) | Pi RL | 4/4 | 30 | 3 | 63.674 | 5.962 | 71,40 |
-
-El ahorro agregado es de 659 tokens de salida (10,0%) y 8,23 segundos de servidor. El mayor ahorro se produce en build-waves (1.874 → 816 tokens), mientras que mixer-fade consume 774 tokens mas con el adaptador. El autor advierte que el panel usa una semilla por tarea, que los intervalos binomiales exactos al 95% por brazo son 39,8–100% bajo supuesto de ensayos independientes, y que cuatro tareas dan evidencia limitada sobre otros proyectos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; la configuracion medida usa una NVIDIA RTX A6000 de 48 GB con la variante GGUF AD-IQ4_XS del base de 35B.
-- GPU recomendadas: NVIDIA RTX A6000 (medida por el autor); A100 y H100 son compatibles por VRAM pero no han sido medidas en la informacion disponible.
-- Cabe en GPU de consumo: no confirmado; un modelo MoE de 35B en IQ4_XS requiere del orden de 20 GB de VRAM, lo que queda fuera de GPUs de 16 GB y al limite en tarjetas de 24 GB, pero no hay medicion publicada en la informacion disponible.
-- Opciones de despliegue: llama.cpp (build oficial en commit c1ba741, CUDA, compute capability 8.6) con `llama-server`; PEFT sobre el base para otros runners.
-- Latencia y throughput: en el panel medido, 71,40 segundos de servidor para cuatro tareas de agente con 30 llamadas y 63.674 tokens de entrada acumulados; no se publica throughput en tokens por segundo.
+- VRAM estimada para inferencia: depende de la cuantizacion. Los builds GGUF van de 21,20 GB (AD-IQ1-Quality) a 53,51 GB (AD-Q6_K); el recomendado AD-Q4-Quality ocupa 35,92 GB en disco.
+- GPU recomendadas: para el build Q4 completo se necesita una GPU con 40-48 GB de VRAM (A100 40GB, A6000, L40S) o bien offload parcial. Los builds IQ1 e IQ2 pueden caber en GPUs de 24 GB con contexto reducido.
+- GPU de consumo: posible en RTX 4090 (24 GB) con cuantizaciones IQ1/IQ2 y contexto limitado; en RTX 3090 similar. El build Q4 requiere offload a RAM o configuraciones multi-GPU.
+- Opciones de despliegue: llama.cpp (`llama-server`) segun el ejemplo del autor; tambien vLLM o TGI para el adaptador PEFT sobre el modelo base en precision completa, y Ollama si se publica el GGUF correspondiente.
+- Latencia y throughput: no disponibles de forma sistematica; el autor reporta una reduccion del 32,9% en tiempo de ejecucion por tarea en su evaluacion de agente, no de inferencia pura.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en el panel | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Pi-LoRA | 35B totales / 3B activos + LoRA | 32.768 (medido) | 4/4 tareas, 5.962 tokens salida | Apache 2.0 | Hugging Face (PEFT + GGUF) |
-| Qwen4-35B-A3B (base, sin adaptador) | 35B totales / 3B activos | 32.768 (medido) | 4/4 tareas, 6.621 tokens salida | Apache 2.0 | Hugging Face |
-| Alternativas de agente de codigo de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Pi-LoRA (este) | 35B + LoRA | ~3B | no disponible | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen4-35B-A3B-Uncensored-GGUF | 35B | ~3B | no disponible | Apache 2.0 | Hugging Face |
 
-La unica comparacion directa publicada es contra el propio modelo base. No hay datos de benchmarks estandar ni comparaciones con otros adaptadores de agente en la informacion disponible.
+No se dispone en la informacion proporcionada de comparaciones con modelos de otros fabricantes de tamano o tarea equivalente.
 
 ## Limitaciones y advertencias
 
-- El adaptador no mejora la tasa de exito: gana cero soluciones y pierde cero respecto al base en el panel de cuatro tareas; su unico beneficio medido es la reduccion de tokens y tiempo.
-- Evidencia limitada: una semilla por tarea y cuatro tareas seleccionadas; el autor reconoce que los intervalos de confianza son amplios (39,8–100%) y que no extrapolan a otros proyectos.
-- En mixer-fade el adaptador consume 774 tokens mas que el base, por lo que el ahorro no es uniforme entre tareas.
-- La evaluacion se hizo con thinking desactivado y hasta ocho peticiones por episodio; el comportamiento con thinking activado o con mas pasos no esta documentado.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un adaptador sobre Qwen4, hereda los sesgos del base, no documentados aqui.
-- Riesgo de alucinacion: no cuantificado; el modelo se evaluo contra tests externos, lo que mitiga pero no elimina el riesgo en produccion.
-- Idioma: no se especifican idiomas soportados; la evaluacion se realizo en ingles.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado.
-- Requiere la build concreta de llama.cpp (commit c1ba741) y la variante GGUF AD-IQ4_XS con SHA-256 `d9215ed75d57d8026d11fdd832b273faa050149658faa5571b17944f46854759`; otras combinaciones no estan validadas.
-- El adaptador se publica como LoRA de 102.400 parametros en safetensors; su uso fuera de Pi 0.74.2 o de llama.cpp no esta documentado.
+- El adaptador esta especializado en tareas de agente de codigo dentro de Pi; su rendimiento fuera de ese harness puede diferir del reportado.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- Riesgo de alucinacion inherente al modelo base; el adaptador no lo elimina.
+- Los benchmarks del autor son de escala reducida (32 tareas, 4 issues) y no deben extrapolarse sin validacion propia.
+- No se especifica la longitud de contexto nativa del modelo base; el ejemplo de despliegue usa 16384 tokens, lo que puede limitar tareas sobre repositorios grandes.
+- Los GGUF publicados llevan el adaptador fusionado: cargar el adaptador por separado sobre ellos duplica la actualizacion.
+- La licencia Apache 2.0 del adaptador no sustituye a la del modelo base; conviene verificar la licencia de Qwen4-35B-A3B antes de uso comercial.
+- El repositorio ocupa 204,3 GB por incluir todas las cuantizaciones; descargar solo el build necesario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Pi-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version GGUF del base: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF
-- Atomic Chat: https://atomic.chat/
-- Repositorio Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
-- Discord de Atomic Chat: https://discord.gg/8wGSsvmg4V
-- Cuenta de X: https://x.com/atomic_chat_hq
-- Fuente de llama.cpp usada en la medicion: https://github.com/ggml-org/llama.cpp/tree/c1ba741d4b2f9f4a05b3689f21ccfd74c59e3b06
-- Papers, blogs y demos adicionales: no disponibles
+- GGUFs del modelo base: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF
+- Version MLX 4-bit: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-MLX-AD-4bit
+- Coleccion Qwen4 de Atomic Chat: https://huggingface.co/collections/AtomicChat/qwen-4-35b-a3b-6b1266868eebb7a64cd95391
+- Version Uncensored: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Guia de ejecucion local: https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-locally
+- App Atomic Chat: https://atomic.chat/
+- Repositorio GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- Discord: https://discord.gg/8wGSsvmg4V
+- X (Twitter): https://x.com/atomic_chat_hq

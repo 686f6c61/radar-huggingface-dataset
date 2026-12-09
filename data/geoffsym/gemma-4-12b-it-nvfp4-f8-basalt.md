@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Gemma 4 12B NVFP4-MLP for Basalt es un empaquetado cuantizado del modelo google/gemma-4-12B-it, preparado por el usuario geoffsym para el runtime Basalt. Se trata de una conversión que mantiene la atención y la cabeza de salida en FP8 mientras cuantiza las capas MLP a NVFP4 (W4A4 sobre tensor cores FP4), lo que reduce el peso del checkpoint a 9,9 GB y permite ejecutar contextos largos en GPUs de 16 GB que no pueden alojar el pack F8 oficial de 13,4 GiB. El modelo base es text-only: el checkpoint no incluye torre de visión.
+Gemma 4 12B NVFP4-MLP for Basalt es un empaquetado cuantizado del modelo google/gemma-4-12B-it, publicado por el usuario geoffsym. No se trata de un modelo entrenado desde cero, sino de una conversión de los pesos originales de Google a un formato propietario del motor de inferencia Basalt, con cuantización NVFP4 en las capas MLP (W4A4 sobre tensor cores FP4) y FP8 en atención y cabeza de salida. El pack incorpora además el drafter google/gemma-4-12B-it-assistant para decodificación especulativa.
 
-La relevancia de esta ficha es práctica: demuestra una ruta de despliegue para un modelo de 12B con ventana de hasta 256k tokens en hardware de consumo Blackwell (sm_120), incorporando además un drafter de decodificación especulativa (gemma-4-12B-it-assistant) que eleva el throughput de generación. No es un modelo nuevo entrenado desde cero, sino una distribución de pesos optimizada para inferencia.
+El modelo base es un transformer de 12 000 millones de parámetros, de tipo text-only (sin torre de visión), y el pack está pensado para exprimir hardware NVIDIA Blackwell (sm_120) mediante el motor Basalt 0.6.0 o superior. Su relevancia radica en que permite servir un modelo de 12B con ventanas de contexto de hasta 262 144 tokens en una GPU de consumo de 16 GB, algo que el pack F8 oficial no consigue (no cabe en 128k con KV FP8 en 16 GB).
 
-Al estar construido sobre un modelo base propietario de Google publicado con licencia Apache 2.0, hereda las capacidades del Gemma 4 12B instruct original, pero cualquier evaluación de calidad debe remitirse a dicho modelo base, ya que aquí no se aportan benchmarks propios.
+La ficha se centra en el artefacto cuantizado tal como se distribuye: un único fichero de 9,94 GiB con licencia Apache 2.0, heredada del modelo base de Google. No hay información publicada sobre el proceso de entrenamiento original de Gemma 4 más allá de lo que declare la model card del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 4), con MLP cuantizado a NVFP4 y atención/cabeza en FP8 |
-| Parametros totales | 12B (según nombre del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 262144 tokens (256k) verificado en RTX 5060 Ti 16 GB con KV en FP8 |
-| Tipos de cuantizacion | NVFP4 (W4A4) en capas MLP; FP8 en atención y cabeza; KV cache FP8 |
+| Arquitectura | Transformer (modelo base Gemma 4 12B), empaquetado para el motor Basalt |
+| Parametros totales | 12 000 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | hasta 262 144 tokens (configuración de servicio del pack) |
+| Tipos de cuantizacion | NVFP4 en capas MLP (W4A4, tensor cores FP4); FP8 en atención y cabeza; KV cache en FP8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pack propietario `.basalt` (Gemma-4-12B-it-NVFP4-F8.basalt, 9,9 GB) |
+| Formato de pesos | pack propietario `.basalt` (fichero único de 9,94 GiB / 10 669 981 512 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es google/gemma-4-12B-it, un transformer decoder-only de 12B parámetros en su variante instruct y text-only (sin torre de visión). Esta distribución no entrena el modelo: aplica una conversión con la herramienta `convert.py` de Basalt 0.6.2.560.g9c51e137b sobre el checkpoint original, cuantizando las capas MLP a NVFP4 y dejando atención y cabeza en FP8, y adjunta el drafter gemma-4-12B-it-assistant para decodificación especulativa.
+El modelo base es un transformer de 12B parámetros de la familia Gemma 4 de Google, en variante instruction-tuned (sufijo `-it`) y text-only, sin torre de visión. Sobre esa base, el pack aplica una cuantización selectiva: las capas MLP se convierten a NVFP4 (pesos y activaciones en 4 bits sobre tensor cores FP4), mientras que la atención y la cabeza de salida se mantienen en FP8. La caché KV también se sirve en FP8, lo que reduce el coste de memoria en contextos largos.
 
-La innovación técnica principal es la combinación de cuantización mixta (FP4 en MLP, FP8 en atención) con decodificación especulativa y KV cache en FP8, lo que reduce el footprint de memoria lo suficiente para alcanzar 256k de contexto en 16 GB de VRAM. El pack requiere Basalt 0.6.0 o superior y GPUs NVIDIA Blackwell (sm_120). No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF/DPO en la información proporcionada.
+El pack incluye el drafter google/gemma-4-12B-it-assistant para decodificación especulativa, con una tasa de aceptación del draft de entre el 54,8 % y el 56,6 % según la profundidad de contexto medida. El proceso de conversión se realiza con la herramienta `tools/convert/convert.py` del repositorio Basalt, invocada con el flag `--mlp-nvfp4`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto e instrucciones conversacionales (hereda el comportamiento instruct del modelo base).
-- Razonamiento y matemáticas: capacidades del Gemma 4 12B instruct original, no verificadas de forma independiente en esta conversión.
-- Generación de código: presumible según el modelo base, sin benchmarks publicados en esta ficha.
-- Decodificación especulativa con drafter adjunto (56,6 % de aceptación de drafts medida en RTX 5060 Ti).
-- Contexto largo: hasta 256k tokens con KV FP8 en 16 GB de VRAM.
-- Text-only: no soporta visión (el checkpoint no incluye torre de visión y la verificación se realizó con `--no-vision`).
-- Tool calling / function calling: no confirmado en la información disponible.
-- Capacidades de agente y multi-step reasoning: no confirmadas en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generación de texto en modo instruction-tuned, heredada del modelo base Gemma 4 12B IT.
+- Contexto largo: el pack está configurado para servir hasta 262 144 tokens con KV en FP8.
+- Decodificación especulativa integrada mediante el drafter assistant, con tasas de aceptación cercanas al 55 %.
+- Inferencia text-only: no incluye torre de visión ni capacidades multimodales.
+- Tool calling y function calling: no confirmado en la información disponible para este pack.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
+- Capacidades multilingües: no disponible (los idiomas no están declarados en la model card del pack).
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos en GPU de consumo: con 256k tokens de contexto y ~10 GiB de VRAM, permite resumir o extraer información de contratos, informes o libros completos en una RTX 5060 Ti 16 GB, algo inviable con el pack F8 oficial.
-- Asistentes conversacionales de contexto extenso: el KV cache en FP8 y la ventana de 256k permiten mantener historiales multi-turno muy largos sin truncar, útil en atención al cliente o tutoría.
-- Generación de código en estaciones de trabajo locales: el modelo instruct de 12B puede integrarse en editores o pipelines locales donde no se quiere depender de APIs externas, aprovechando el throughput de ~86 t/s TG.
-- Prototipado e investigación en entornos con VRAM limitada: sirve para evaluar el comportamiento de Gemma 4 12B en Blackwell sin necesidad de A100/H100, con un pack de 9,9 GB fácil de mover.
-- Despliegue de bajo coste con decodificación especulativa: el drafter adjunto mejora la latencia de generación, adecuado para servicios interactivos con presupuesto de hardware ajustado.
-- RAG sobre corpus extensos: la ventana de 256k permite inyectar muchos fragmentos recuperados en un solo prompt, reduciendo la complejidad del pipeline de recuperación.
-- Experimentación con cuantización NVFP4: útil para investigadores que quieran medir el impacto de W4A4 en MLP frente a FP8 en tareas de razonamiento y generación.
+- Servicio de chat de contexto largo en GPU de consumo: con 262 144 tokens de ventana y 10,01 GiB de VRAM en una RTX 5060 Ti de 16 GB, se puede desplegar un asistente que mantenga conversaciones o documentos extensos sin truncar, algo inviable con el pack F8 oficial a 128k.
+- Procesamiento de documentos técnicos y contratos: la ventana de 256k permite analizar manuales, expedientes o código fuente completo en una sola pasada, con prefill medido de ~4900 t/s y decode de ~86 t/s en el hardware de referencia.
+- Generación de código asistida en local: el modelo base instruction-tuned es adecuado para autocompletado y refactorización; el pack permite ejecutarlo en estaciones de trabajo con GPU Blackwell de 16 GB.
+- Prototipado de agentes y pipelines de razonamiento: la decodificación especulativa con drafter reduce la latencia por token, lo que mejora la experiencia en flujos multi-paso aunque el soporte de tool calling deba validarse empíricamente.
+- Evaluación de cuantización NVFP4 en investigación: el pack sirve como referencia reproducible para medir el impacto de W4A4 en MLP frente a FP8, con métricas publicadas de prefill, decode y VRAM.
+- Despliegue edge o en estaciones sin GPU de datacenter: al caber en 16 GB de VRAM y requerir solo ~4 GiB de RAM del sistema, es viable en equipos de desarrollo con una sola GPU consumer Blackwell.
+- Benchmarking de motores de inferencia: útil para comparar Basalt frente a vLLM o llama.cpp en escenarios de contexto largo con cuantización agresiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos medidos son de rendimiento de inferencia en RTX 5060 Ti 16 GB:
+Medidos por el autor en una RTX 5060 Ti de 16 GB (64 GB DDR4, headless) con Basalt 0.7.1.327.g516d7ade4:
 
-| Metrica | NVFP4-F8 (este pack) | F8 oficial (referencia) |
-|---|---|---|
-| Contexto maximo verificado | 262144 (256k) | 64k (128k no cabe) |
-| Prompt processing (PP) | 5263,6 t/s | 4213,6 t/s (a 64k) |
-| Token generation (TG) | 85,9 t/s | 67,9 t/s (a 64k) |
-| Aceptacion de draft | 56,6 % | no disponible |
-| VRAM | 10,13 GiB | 13,38 GiB |
-| RAM | 4,85 GiB | no disponible |
+| Contexto | KV | Profundidad de prompt | Prefill (t/s) | Decode (t/s) | Aceptación draft | VRAM (GiB) | RAM (GiB) |
+| ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 65 536 | fp8 | 2 048 | 4942,6 | 85,6 | 55,3 % | 9,63 | 4,08 |
+| 131 072 | fp8 | 2 048 | 4934,5 | 85,5 | 54,8 % | 9,76 | 4,08 |
+| 262 144 | fp8 | 2 048 | 4903,0 | 86,5 | 56,6 % | 10,01 | 4,08 |
+
+Comparativa con el pack F8 oficial a 64k de contexto: 4213,6 t/s de prefill, 67,9 t/s de decode y 13,38 GiB de VRAM; no cabe a 128k con KV FP8 en 16 GB. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 10,13 GiB con contexto de 256k y KV FP8 (medido en RTX 5060 Ti 16 GB); el pack pesa 9,9 GB en disco.
-- RAM del sistema: 4,85 GiB medidos en la verificación.
-- GPU recomendadas: NVIDIA Blackwell (sm_120), como RTX 5060 Ti 16 GB; requiere Basalt 0.6.0 o superior.
-- Cabe en GPU de consumo: sí, en RTX 5060 Ti 16 GB y presumiblemente en otras Blackwell de 16 GB o más; en GPUs de 16 GB no Blackwell no está soportado por el runtime.
-- Opciones de despliegue: exclusivamente el runtime Basalt (formato `.basalt`); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 5263,6 t/s de prompt processing y 85,9 t/s de generación en RTX 5060 Ti 16 GB a 256k de contexto.
+- VRAM estimada: 9,63 GiB a 64k, 9,76 GiB a 128k y 10,01 GiB a 256k con KV FP8, más una reserva de 1024 MiB configurable.
+- RAM del sistema: ~4,08 GiB en las mediciones del autor.
+- GPU: requiere NVIDIA Blackwell (sm_120); el autor reporta funcionamiento en RTX 5060 Ti de 16 GB.
+- Cabe en GPU consumer: sí, en RTX 5060 Ti 16 GB y presumiblemente en otras Blackwell de 16 GB o más (RTX 5070 Ti, 5080, 5090); no hay datos publicados para estas.
+- Despliegue: exclusivamente mediante el motor Basalt (versión 0.6.0 o superior; benchmarks con 0.7.1), con el comando `basalt-inference serve`. No compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.basalt` es propietario.
+- Latencia y throughput: prefill de ~4900 t/s y decode de ~86 t/s en la configuración medida; el rendimiento en GPUs de gama superior no está publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
-|---|---|---|---|---|---|
-| Gemma 4 12B NVFP4-F8 (este pack) | 12B | 256k | NVFP4 MLP + FP8 | Apache 2.0 | Basalt (Blackwell) |
-| Gemma 4 12B F8 oficial (pack Basalt) | 12B | 64k en 16 GB | FP8 | Apache 2.0 | Basalt |
-| google/gemma-4-12B-it (original) | 12B | no disponible | BF16/FP16 | Apache 2.0 | Múltiples |
+| Modelo | Parametros | Contexto | Formato / motor | VRAM a 64k | Licencia |
+|---|---|---:|---|---:|---|
+| geoffsym/gemma-4-12B-it-NVFP4-F8-basalt | 12B | 262 144 | `.basalt` / Basalt | 9,63 GiB | Apache 2.0 |
+| Pack F8 oficial de Gemma 4 12B (referencia del autor) | 12B | 64k medido (no cabe 128k fp8 en 16 GB) | F8 / Basalt | 13,38 GiB | Apache 2.0 |
+| google/gemma-4-12B-it (modelo base) | 12B | no disponible | safetensors / varios | no disponible | Apache 2.0 |
 
-No se dispone de datos de benchmarks que permitan comparar calidad frente a alternativas de la misma categoría; la comparación anterior se limita a parámetros, contexto, formato y licencia.
+La comparativa se limita a las variantes citadas en la información proporcionada; no se dispone de datos de otros modelos de 12B comparables en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Modelo text-only: no procesa imágenes ni audio; el checkpoint no incluye torre de visión.
-- Dependencia de hardware: requiere NVIDIA Blackwell (sm_120) y Basalt 0.6.0+; no es portable a otros runtimes ni a GPUs anteriores.
-- Formato propietario `.basalt`: no compatible con ecosistemas estándar como GGUF, safetensors o vLLM.
-- La cuantización NVFP4 en MLP puede degradar la calidad respecto al modelo en BF16/FP16; no se aportan evaluaciones que cuantifiquen esa pérdida.
-- Riesgo de alucinación: inherente al modelo base instruct; no se han publicado evaluaciones específicas para esta conversión.
-- Sesgos: no documentados en la información disponible; se heredan los del modelo base de Google.
-- Idiomas soportados: no disponibles; se desconoce la cobertura multilingüe real de esta conversión.
-- Uso comercial: la licencia Apache 2.0 del pack lo permite, pero conviene verificar los términos del modelo base de Google.
-- Repositorio sin descargas ni likes y creado recientemente: no hay validación comunitaria ni informes independientes de calidad.
-- El contexto de 256k está verificado en un único hardware (RTX 5060 Ti 16 GB); en GPUs con menos VRAM habrá que reducirlo.
+- Dependencia total del motor Basalt: el pack no es utilizable con vLLM, llama.cpp, Ollama, TGI ni transformers estándar; requiere Basalt 0.6.0+ y GPU NVIDIA Blackwell (sm_120).
+- Restricción de hardware: no funciona en GPUs Ampere, Ada ni en hardware no NVIDIA, lo que limita su portabilidad.
+- Cuantización agresiva: W4A4 en MLP puede degradar la calidad frente al modelo en FP16/BF16; no se han publicado evaluaciones de calidad (perplejidad, MMLU) que cuantifiquen esa pérdida.
+- Riesgo de alucinación: inherente al modelo base; no hay datos específicos del pack.
+- Idiomas: no declarados en la model card del pack; deben validarse antes de uso multilingüe en producción.
+- Tool calling y modo thinking: no confirmados para este pack; conviene probarlos empíricamente antes de integrarlos en agentes.
+- Trazabilidad: el pack lo publica un usuario individual (geoffsym), no Google; la licencia Apache 2.0 se hereda del modelo base, pero la conversión no está avalada oficialmente por el autor original.
+- Adopción muy baja: 44 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de robustez en producción.
+- Fecha de creación del repositorio: 2026-12-05, con última actualización el 2026-12-08.
 
 ## Enlaces
 
-- Hugging Face del pack: https://huggingface.co/geoffsym/gemma-4-12B-it-NVFP4-F8-basalt
+- Pack en Hugging Face: https://huggingface.co/geoffsym/gemma-4-12B-it-NVFP4-F8-basalt
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
 - Drafter: https://huggingface.co/google/gemma-4-12B-it-assistant
-- Pack de referencia del autor del runtime: https://huggingface.co/jesdga/Gemma-4-Basalt
 - Repositorio Basalt: https://github.com/jesdga95/basalt
-- Documentación de Gemma 4 en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/gemma4.md
+- Documentación de Basalt para Gemma 4: https://github.com/jesdga95/basalt/blob/main/docs/models/gemma4.md
+- Pack de referencia del mismo autor: https://huggingface.co/jesdga/Gemma-4-Basalt

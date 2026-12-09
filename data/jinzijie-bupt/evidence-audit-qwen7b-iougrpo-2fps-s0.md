@@ -2,92 +2,87 @@
 
 ## Resumen
 
-`evidence-audit-qwen7b-iougrpo-2fps-s0` es un adaptador LoRA para el modelo multimodal Qwen2.5-VL-7B-Instruct, publicado por el investigador jinzijie-bupt. No es un modelo completo, sino un conjunto de pesos de ajuste fino (aproximadamente 0,2 GB) que modifica únicamente el modelo de lenguaje del modelo base para especializarlo en una tarea concreta: la localización temporal de evidencias en vídeo (video temporal grounding). El adaptador se entrena sobre el conjunto Charades-STA y se publica como material complementario del artículo *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding*.
+`evidence-audit-qwen7b-iougrpo-2fps-s0` es un adaptador LoRA publicado por el autor jinzijie-bupt sobre el modelo base Qwen2.5-VL-7B-Instruct, orientado a la tarea de video temporal grounding (localizar el intervalo temporal de un vídeo que responde a una consulta en lenguaje natural). El adaptador se entrena con GRPO y una recompensa basada en el IoU temporal, a 2 fps, sobre 2.400 pares de entrenamiento derivados del split de entrenamiento de Charades-STA. Se publica junto al artículo "Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding" (arXiv:2611.30320) y su repositorio de código.
 
-La relevancia del adaptador es metodológica más que de producto. El artículo mide hasta qué punto un modelo de grounding temporal responde realmente a la evidencia visual del vídeo o, por el contrario, a atajos del enunciado o del prompt. Este adaptador, entrenado con GRPO y una recompensa basada en el IoU temporal, se emplea como una de las variantes experimentales del estudio y aparece citado en varias tablas del apéndice del artículo.
+Su relevancia no está en superar el estado del arte en precisión bruta, sino en servir como artefacto experimental reproducible dentro de un estudio controlado sobre la dependencia de evidencia: el modelo es una de las variantes entrenadas (semilla 0) que el paper emplea para medir si el modelo realmente usa la evidencia visual o explota atajos del dataset. El adaptador es pequeño (repo de 0,2 GB), se carga con PEFT sobre el modelo base de 7B y solo modifica el modelo de lenguaje, no la torre de visión.
 
-El modelo hereda del base Qwen2.5-VL-7B-Instruct su arquitectura transformer multimodal con torre de visión y un modelo de lenguaje de 7 000 millones de parámetros, así como su licencia Apache 2.0. El adaptador en sí está pensado para investigación reproducible en evaluación de evidencia, no para despliegue generalista.
+No es un modelo autónomo: requiere descargar Qwen2.5-VL-7B-Instruct (aproximadamente 7.000 millones de parámetros) y aplicar el adaptador. Está pensado para investigadores que replican el paper o auditan el comportamiento del grounding, no como modelo de producción general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen2.5-VL-7B-Instruct (transformer multimodal con torre de visión y LLM) |
-| Parametros totales | No disponible para el adaptador; el modelo base Qwen2.5-VL-7B-Instruct tiene 7 000 millones (aproximado, según nomenclatura del modelo) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Qwen2.5-VL-7B-Instruct |
+| Parametros totales | No disponible para el adaptador; el modelo base tiene aproximadamente 7.000 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada; heredada del base Qwen2.5-VL-7B-Instruct |
-| Tipos de cuantizacion | No disponible para el adaptador; el base admite cuantizaciones habituales (no especificadas en la ficha) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible; los pesos se publican en safetensors (bf16 segun el ejemplo de uso) |
+| Idiomas soportados | No disponible (heredados del modelo base) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Modelo base | Qwen/Qwen2.5-VL-7B-Instruct |
-| Configuracion LoRA | r=16, alpha=32, dropout 0.05, sobre q/k/v/o y gate/up/down |
-| Entrada de video | 2 fps, máximo 768 fotogramas |
-| Version de transformers | 4.51 (probado con 4.51.3, peft 0.20) |
-| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-VL-7B-Instruct mediante LoRA con rango 16 y alpha 32, con dropout 0.05, sobre las proyecciones q/k/v/o de atención y gate/up/down del MLP. Según la model card, los pesos LoRA de la torre de visión quedaron a cero porque el entrenamiento usó gradient checkpointing y esa parte no recibió gradiente; por tanto, el adaptador modifica únicamente el modelo de lenguaje.
+El adaptador se aplica sobre Qwen2.5-VL-7B-Instruct, un transformer multimodal con torre de visión y modelo de lenguaje. El LoRA usa r=16, alpha=32, dropout 0,05 y se aplica sobre las proyecciones q/k/v/o y gate/up/down. Un detalle documentado por el autor: en los entrenamientos con transformers 4.51 se usó gradient checkpointing, bajo el cual los pesos LoRA de la torre de visión no recibieron gradiente y quedaron a cero; por tanto, este adaptador modifica únicamente el modelo de lenguaje, no la percepción visual.
 
-El entrenamiento usa GRPO con una recompensa de IoU temporal, sobre 2 400 pares de entrenamiento del split de entrenamiento de Charades-STA, con entrada de vídeo a 2 fps y hasta 768 fotogramas. Los hiperparámetros declarados son coeficiente KL 0.04, 8 muestras por pregunta, 4 preguntas por paso, 20 pasos de warm-up, 600 pasos de optimizador, learning rate 1e-5 y semilla 0. El template de prompt es `timer1_default` y el entrenador es `code/29_grpo_native_iou.py` del repositorio de código asociado. El adaptador forma parte de una familia de modelos con control placebo descritos en el artículo.
+El entrenamiento emplea GRPO con una recompensa de IoU temporal, a 2 fps y con un máximo de 768 fotogramas por vídeo, sobre 2.400 pares de Charades-STA. Hiperparámetros: coeficiente KL 0,04, 8 muestras por pregunta, 4 preguntas por paso, 20 pasos de warm-up, 600 pasos de optimizador, learning rate 1e-5, semilla 0 y plantilla de prompt `timer1_default`. El trainer es `code/29_grpo_native_iou.py` del repositorio del paper.
 
 ## Capacidades
 
-- Localización temporal de evidencias en vídeo: dado un vídeo y una consulta textual, el adaptador ajusta al base para predecir intervalos temporales (inicio y fin) que responden a la consulta.
-- Razonamiento sobre evidencia visual: el artículo evalúa la dependencia de la evidencia, es decir, si el modelo usa realmente el contenido del vídeo o atajos del enunciado.
-- Hereda del base Qwen2.5-VL-7B-Instruct las capacidades multimodales generales (comprensión de imagen y vídeo, generación de texto), aunque el adaptador solo modifica el modelo de lenguaje.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada (heredado del base, no verificado para el adaptador).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): el base es multimodal (visión); no se documentan modos adicionales para el adaptador.
+- Localización temporal de eventos en vídeo (video temporal grounding) mediante predicción de intervalos de inicio y fin.
+- Razonamiento multimodal sobre vídeo a 2 fps con hasta 768 fotogramas de entrada.
+- Generación de texto en lenguaje natural para justificar o acompañar la predicción temporal, heredada del modelo base.
+- Capacidades generales de Qwen2.5-VL-7B-Instruct (descripción de imágenes, OCR, respuesta a preguntas visuales), aunque el adaptador no las refuerza y solo altera el comportamiento del modelo de lenguaje.
+- No se documenta soporte específico de tool calling, function calling ni modos de agente en la información proporcionada.
+- No se documenta un modo de razonamiento explícito (etiquetas think) en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación de dependencia de evidencia en investigación: el adaptador se usa como variante entrenada con recompensa de IoU temporal para comparar si el modelo responde al vídeo o al enunciado, dentro del protocolo del artículo.
-- Reproducción de experimentos del paper: los scripts del repositorio aceptan `--model  --adapter <este repositorio>` para reproducir las tablas del apéndice (23, 26, 28, 29, 32, 37 y 38).
-- Baseline de grounding temporal en Charades-STA: sirve como punto de comparación frente a modelos placebo-control y otras variantes del estudio.
-- Auditoría de modelos de vídeo: permite comprobar mediante el script `tools/check_lora_keys.py` si un adaptador se ha cargado realmente, evitando falsos positivos por incompatibilidad de versiones.
-- Estudio de métodos de RL para grounding: útil para analizar el efecto de GRPO con recompensa de IoU sobre un modelo multimodal de 7B.
-- Docencia y formación en evaluación de modelos multimodales: ejemplo reproducible de adaptador LoRA pequeño (0,2 GB) sobre un base de 7B para experimentos controlados.
+- Replicación de experimentos del paper: cargar el adaptador con transformers 4.51.3 y peft 0.20.0 para reproducir las tablas 23, 26, 28, 29, 32, 37 y 38 del artículo, usando los scripts de evaluación del repositorio.
+- Auditoría de evidencia visual: emplear el adaptador junto a las variantes placebo-controladas para medir si el modelo depende de la evidencia del vídeo o de atajos del dataset, que es el objetivo central del estudio.
+- Investigación en video temporal grounding: servir como punto de partida (semilla 0) para comparar estrategias de recompensa (IoU frente a otras) y tasas de muestreo (2 fps frente a alternativas).
+- Análisis de sesgo de dataset: usar el modelo para estudiar cómo Charades-STA induce correlaciones espurias entre texto y marcas temporales, comparando predicciones con y sin evidencia visual.
+- Docencia y formación: ejemplo práctico de entrenamiento GRPO con recompensa no diferenciable (IoU) sobre un modelo multimodal de 7B con LoRA, útil en cursos de RLHF/RLVR.
+- Desarrollo de prototipos de búsqueda en vídeo: para demos internas de localización de momentos en archivos de vídeo, siempre que se acepte que el adaptador no está validado para producción y solo modifica el LM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las tablas 23, 26, 28, 29, 32, 37 y 38 del apéndice del artículo, pero no incluye cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las tablas del paper (arXiv:2611.30320) para los resultados numéricos, pero no incluye cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,2 GB, pero requiere cargar el modelo base Qwen2.5-VL-7B-Instruct en precisión bfloat16, lo que implica del orden de 14-16 GB de VRAM solo para los pesos del LLM, más la torre de visión y los estados de activación.
-- GPU recomendadas: A100 (40/80 GB) o H100 para entrenamiento y evaluación con vídeo a 2 fps y hasta 768 fotogramas; en inferencia, una RTX 4090 (24 GB) puede ser suficiente con cuantización o con lotes pequeños.
-- Cabe en GPU de consumo (RTX 3090/4090 de 24 GB) si se usa cuantización del base o se limita el número de fotogramas; no se garantiza con la configuración completa de 768 fotogramas.
-- Despliegue: la model card solo documenta carga con `transformers==4.51.3` y `peft==0.20.0`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- El adaptador en sí ocupa unos 0,2 GB; el coste real lo determina el modelo base Qwen2.5-VL-7B-Instruct.
+- Inferencia en bf16 del modelo base: aproximadamente 14-16 GB de VRAM, más el coste de los fotogramas de vídeo (hasta 768 a 2 fps), que puede elevar el uso de memoria de forma notable.
+- GPU recomendadas: A100 40/80 GB o H100 para lotes grandes y vídeos largos; RTX 4090 (24 GB) viable en bf16 con lote 1 y número de fotogramas moderado.
+- GPU de consumo: cabe en RTX 4090 y, con cuantización del modelo base (no incluida en este repo), potencialmente en GPUs de 16-24 GB; la cuantización del adaptador no está documentada.
+- Despliegue: transformers 4.51.3 + peft 0.20.0 (versión obligatoria; con transformers 5 los pesos LoRA no se aplican silenciosamente). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI con este adaptador.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| evidence-audit-qwen7b-iougrpo-2fps-s0 | Adaptador LoRA sobre 7B | No disponible | Grounding temporal en vídeo (Charades-STA) | Apache 2.0 | Hugging Face |
-| Qwen2.5-VL-7B-Instruct (base) | 7B | No disponible en la información | Multimodal generalista (imagen y vídeo) | Apache 2.0 | Hugging Face |
-| Variantes placebo-control del mismo artículo | Adaptadores LoRA sobre 7B | No disponible | Grounding temporal en vídeo | No disponible | Repositorio del autor |
+| evidence-audit-qwen7b-iougrpo-2fps-s0 | Adaptador sobre 7B | No disponible | LoRA GRPO con recompensa IoU temporal sobre Qwen2.5-VL-7B | apache-2.0 | Hugging Face (28 descargas) |
+| Qwen2.5-VL-7B-Instruct (base) | Aproximadamente 7B | No disponible en la informacion | Modelo multimodal generalista | apache-2.0 (segun el base) | Hugging Face, ampliamente usado |
+| Variantes placebo-controladas del mismo paper | Adaptador sobre 7B | No disponible | Mismo esquema sin recompensa de evidencia | apache-2.0 | Repositorio del autor |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La comparación con otros modelos de video temporal grounding (por ejemplo, enfoques especializados en Charades-STA) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere cargar el base Qwen2.5-VL-7B-Instruct y el adaptador con las versiones exactas indicadas (`transformers==4.51.3`, `peft==0.20.0`).
-- Incompatibilidad silenciosa entre transformers 4.51 y 5: cargar el adaptador con la versión equivocada no lanza error pero deja los pesos LoRA sin usar; se recomienda ejecutar `tools/check_lora_keys.py`.
-- Los pesos LoRA de la torre de visión son cero por el uso de gradient checkpointing; el adaptador solo modifica el modelo de lenguaje, lo que limita su efecto sobre la representación visual.
-- Entrenado exclusivamente sobre Charades-STA (2 400 pares); su generalización a otros dominios de vídeo no está documentada.
-- Riesgo de alucinación y de dependencia de atajos del enunciado: precisamente el fenómeno que el artículo mide; no debe asumirse que las predicciones estén respaldadas por la evidencia visual.
-- Idiomas soportados no documentados; el entrenamiento se realizó sobre un dataset en inglés (Charades-STA), por lo que el rendimiento en castellano no está verificado.
-- Licencia Apache 2.0 permite uso comercial del adaptador, pero el modelo base tiene su propia licencia (Apache 2.0 según la información disponible); conviene verificar ambas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria.
-- No apto para producción generalista: es un artefacto de investigación experimental.
+- Solo modifica el modelo de lenguaje: los pesos LoRA de la torre de visión son cero por el gradient checkpointing, así que no mejora la percepción visual.
+- Dependencia estricta de versiones: transformers 4.51.3 y peft 0.20.0. Con transformers 5 la carga no falla pero los pesos LoRA quedan sin usar; el autor proporciona `tools/check_lora_keys.py` para verificarlo.
+- Entrenado únicamente sobre 2.400 pares de Charades-STA: riesgo alto de sobreajuste al dominio y de generalización limitada a otros datasets de vídeo.
+- Es un artefacto de investigación, no un modelo de producción; no hay validación fuera del paper ni datos de benchmarks en la model card.
+- Riesgo de alucinación inherente al modelo base Qwen2.5-VL-7B-Instruct, no corregido por el adaptador.
+- Sesgos del dataset Charades-STA (vídeos de actividades cotidianas, distribución lingüística concreta) que pueden propagarse al adaptador.
+- Idiomas soportados no documentados; se heredan del modelo base.
+- Licencia apache-2.0 en el adaptador, pero conviene verificar la licencia y condiciones del modelo base antes de uso comercial.
+- Sin datos de latencia, throughput ni consumo de memoria publicados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jinzijie-bupt/evidence-audit-qwen7b-iougrpo-2fps-s0
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Repositorio de código del artículo: https://github.com/jinzijie-bupt/Accuracy-Is-Not-Evidence
-- Artículo: Jin, Zijie; Zhao, Shuai; Tao, Haoran; Huang, Chaomin; Luo, Liwen. *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding*. arXiv preprint, 2026 (sin identificador arXiv en la información disponible).
+- Paper: https://arxiv.org/abs/2611.30320
+- Repositorio de código y evaluación: https://github.com/jinzijie-bupt/Accuracy-Is-Not-Evidence

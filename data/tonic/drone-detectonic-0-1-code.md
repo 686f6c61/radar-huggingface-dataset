@@ -1,72 +1,79 @@
 # Tonic/drone-detectonic-0.1-code
 
 ## Resumen
-El modelo `drone-detectonic-0.1-code` es un artefacto publicado en Hugging Face por el usuario Tonic bajo un repositorio restringido (gated). Por los tags declarados (`tf-keras`, `tflite`, `onnx`) y el nombre, se trata presumiblemente de un modelo de deteccion de drones orientado a despliegue en entornos con TensorFlow/Keras y exportable a formatos ligeros (TFLite, ONNX), lo que sugiere un uso en inferencia en el borde o en dispositivos con recursos limitados. No obstante, la informacion publica disponible es minima: no se especifican pipeline, licencia, idiomas ni tamanos.
 
-El repositorio ocupa 0.0 GB, lo que indica que o bien los pesos no estan alojados en el momento de la consulta o bien el modelo es extremadamente pequeno (pocos megabytes). El acceso esta restringido y requiere aceptar condiciones en Hugging Face, por lo que no es posible verificar la arquitectura, el numero de parametros ni los datos de entrenamiento desde la informacion proporcionada.
+drone-detectonic-0.1-code es un modelo publicado en Hugging Face por el usuario Tonic bajo el identificador `Tonic/drone-detectonic-0.1-code`. Por la nomenclatura del repositorio y los formatos de pesos incluidos (TensorFlow/Keras, TFLite y ONNX), se trata presumiblemente de un modelo de deteccion de drones orientado a despliegue en dispositivos, aunque no se dispone de documentacion oficial que lo confirme. El repositorio tiene un tamano de 59,1 GB, lo que sugiere la presencia de multiples artefactos de pesos y posiblemente checkpoints intermedios o variantes exportadas.
 
-La relevancia de esta ficha es limitada por la ausencia de documentacion tecnica. Se advierte al lector de que los datos aqui recogidos son exclusivamente los que aparecen en la metadata del repositorio y en la busqueda web, y que cualquier evaluacion de rendimiento o uso en produccion requiere solicitar acceso al autor y consultar la model card original.
+El modelo esta alojado con acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de poder descargarlo. No se ha publicado informacion sobre la arquitectura interna, el numero de parametros, la longitud de contexto ni los datos de entrenamiento. La busqueda web realizada no devuelve ningun resultado relacionado con este modelo concreto: los enlaces encontrados corresponden a entidades homonimas sin relacion (la plataforma medica Tonic App, el centro de neuroimagen ToNIC de Inserm y la bebida agua tonica).
+
+Por tanto, esta ficha se limita a documentar los metadatos disponibles en Hugging Face y a marcar explicitamente como "no disponible" cualquier dato tecnico no confirmado. No debe interpretarse ningun apartado como una especificacion verificada del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente red neuronal para deteccion, sin confirmar) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se mencionan formatos TFLite y ONNX, no niveles de cuantizacion) |
+| Tipos de cuantizacion | no disponible (el repo incluye artefactos TFLite y ONNX, que suelen implicar optimizaciones de cuantizacion, pero no se especifica) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | tf-keras, tflite, onnx (segun tags del repositorio) |
+| Formato de pesos | TensorFlow/Keras (tf-keras), TFLite y ONNX |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura interna del modelo. Los tags `tf-keras`, `tflite` y `onnx` indican compatibilidad con el ecosistema TensorFlow/Keras y la posibilidad de exportacion a TensorFlow Lite y ONNX Runtime, lo que es coherente con un modelo de vision por computador destinado a inferencia en dispositivos. No obstante, no se confirma si se trata de una CNN, un transformer de vision o una arquitectura hibrida.
 
-Tampoco hay datos sobre el volumen de entrenamiento, la composicion del dataset, el uso de tecnicas de aumento de datos, ni sobre procesos de ajuste fino (RLHF, DPO u otros). El nombre "drone-detectonic" sugiere una tarea de deteccion de drones, pero no se especifica si es clasificacion de imagenes, deteccion de objetos con cajas delimitadoras o segmentacion. Toda esta informacion deberia figurar en la model card del repositorio, a la que solo se accede tras aceptar las condiciones de uso.
+No se ha publicado informacion sobre la arquitectura del modelo. La libreria declarada es `tf-keras`, y los tags del repositorio incluyen `tflite` y `onnx`, lo que indica que el modelo se distribuye en formato TensorFlow/Keras junto con exportaciones a TensorFlow Lite (orientadas a inferencia en movil y edge) y a ONNX (orientadas a interoperabilidad con runtimes como ONNX Runtime). Esta combinacion es habitual en modelos de vision por computador pensados para despliegue en produccion, pero no confirma que se trate de un modelo de vision ni de ninguna arquitectura concreta.
+
+No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas. El nombre del repositorio sugiere una tarea de deteccion de drones, pero no se dispone de model card, paper ni documentacion que lo verifique.
 
 ## Capacidades
-- Presunta deteccion de drones en imagenes o senales, segun el nombre del modelo; no confirmado en la documentacion disponible.
-- Exportacion a TensorFlow Lite y ONNX, lo que permite su integracion en pipelines de inferencia ligeros.
-- Compatibilidad con el ecosistema tf-keras para carga y ajuste fino, si los pesos estan disponibles.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No se ha documentado soporte de vision, audio ni modos de pensamiento (thinking mode).
-- Cualquier capacidad adicional debe verificarse en la model card original.
+
+- No se ha publicado una descripcion oficial de las capacidades del modelo.
+- El nombre del repositorio sugiere deteccion de drones, presumiblemente sobre imagen o audio, pero no esta confirmado.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
-- Deteccion de drones en entornos controlados: si el modelo realiza clasificacion o deteccion de objetos, podria emplearse en sistemas de vigilancia perimetral o monitorizacion de espacio aereo, aunque se desconoce su precision y sus clases de salida.
-- Despliegue en dispositivos de borde: la presencia de formatos TFLite y ONNX sugiere que el modelo puede ejecutarse en Raspberry Pi, moviles o sistemas embebidos con aceleracion por CPU o NPU, siempre que el tamano real de los pesos lo permita.
-- Integracion en pipelines de vision artificial: podria incorporarse como etapa de filtrado en un sistema mayor de analisis de imagenes, aunque sin documentacion sobre entradas y salidas no es posible disenar la integracion.
-- Prototipado en investigacion academica: util para experimentar con deteccion de drones en entornos de laboratorio, sujeto a la licencia (no disponible) y al acceso restringido.
-- Evaluacion comparativa de modelos ligeros: como referencia en estudios de eficiencia entre arquitecturas exportables a TFLite/ONNX, aunque la falta de benchmarks limita su valor comparativo.
-- Formacion y docencia: ejemplo de publicacion de modelos con acceso restringido y multiples formatos de exportacion, util para discutir buenas practicas de documentacion.
+
+Dado que no se dispone de documentacion sobre la tarea, las entradas o las salidas del modelo, no es posible enumerar casos de uso concretos y verificables. Cualquier aplicacion practica que se propusiera seria especulativa. Los unicos elementos objetivos son:
+
+- Despliegue en dispositivos edge mediante la exportacion TFLite incluida en el repositorio, si el modelo resulta ser de vision o audio y el artefacto TFLite corresponde a la variante operativa.
+- Integracion en pipelines con ONNX Runtime mediante el artefacto ONNX, sujeto a la misma incertidumbre sobre la tarea.
+- Evaluacion interna por parte de terceros que acepten las condiciones de acceso y puedan inspeccionar la model card y los archivos del repositorio.
+
+Para el resto de escenarios (deteccion de drones en vigilancia, monitorizacion de espacio aereo, sistemas anti-dron, etc.) no hay informacion que permita confirmar que el modelo sea adecuado.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible. El tamano del repositorio (0.0 GB) impide estimar el consumo de memoria.
-- GPU recomendadas: no disponible. Si el modelo es ligero y exportable a TFLite, podria ejecutarse en CPU o en GPUs de gama baja, pero no hay datos que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: TensorFlow/Keras, TensorFlow Lite y ONNX Runtime, segun los tags. No se ha confirmado soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje y no encajan con el perfil aparente de este artefacto.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y la arquitectura.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio incluye artefactos TFLite (TensorFlow Lite, para movil y edge) y ONNX (ONNX Runtime). Tambien es posible cargar los pesos Keras con TensorFlow. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje y no encajan con los formatos publicados.
+- Latencia y throughput estimados: no disponible.
+- Nota: el repositorio ocupa 59,1 GB, un tamano considerable que conviene tener en cuenta para el almacenamiento antes de descargarlo.
 
 ## Comparativa con modelos similares
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de deteccion de drones con caracteristicas verificables (parametros, contexto, licencia y disponibilidad). La busqueda web realizada devuelve resultados sobre una aplicacion medica (Tonic App), una tienda de ropa (Boutique Tonic) y un centro de neuroimagen (ToNIC), ninguno relacionado con el modelo.
+
+No disponible. No se conocen modelos comparables porque no se ha podido determinar la tarea, el tamano ni la arquitectura de este modelo.
 
 ## Limitaciones y advertencias
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y la evaluacion independiente.
-- Ausencia de model card publica: no se puede verificar arquitectura, datos de entrenamiento, licencia ni limitaciones declaradas por el autor.
-- Licencia no disponible: no es posible determinar si se permite uso comercial, modificacion o redistribucion. Cualquier uso en produccion requiere aclaracion previa con el autor.
-- Riesgo de alucinacion y sesgos: no evaluable sin documentacion ni acceso a los pesos. En tareas de deteccion, los sesgos pueden manifestarse como falsos positivos o negativos sistematicos ante condiciones de iluminacion, angulo o tipo de dron no representadas en el entrenamiento.
-- Idiomas: no aplica o no disponible; si el modelo procesa texto, se desconoce el soporte linguistico.
-- Contexto: no disponible; si el modelo es de vision, la resolucion de entrada y el numero de clases son datos criticos que no se han publicado.
-- El nombre del autor ("Tonic") coincide con entidades no relacionadas (Tonic App, Boutique Tonic, ToNIC), lo que puede generar confusion en busquedas; no se ha verificado vinculo alguno.
-- La fecha de creacion (2026-11-21) y actualizacion (2026-11-25) son las unicas referencias temporales; no hay historial de versiones ni changelog.
+
+- Ausencia total de model card y documentacion: no se puede verificar la tarea, las entradas, las salidas ni el rendimiento.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar; las condiciones concretas no estan disponibles en la informacion proporcionada.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. No debe utilizarse en produccion sin aclarar este punto.
+- Riesgo de alucinacion y sesgos: no evaluable sin documentacion ni resultados de evaluacion.
+- El nombre del repositorio sugiere deteccion de drones, pero no hay confirmacion oficial; no debe asumirse esa funcionalidad.
+- La busqueda web no arroja resultados relacionados: los enlaces encontrados corresponden a entidades homonimas sin relacion con el modelo.
+- El tamano del repositorio (59,1 GB) implica un coste de almacenamiento y descarga significativo.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Tonic/drone-detectonic-0.1-code
-- Tonic App (resultado de busqueda no relacionado): https://tonicapp.fr/
-- Tonic Web (resultado de busqueda no relacionado): https://web.tonicapp.com/fr
-- Boutique Tonic (resultado de busqueda no relacionado): https://boutiquetonic.com/
-- ToNIC - Toulouse Neuro Imaging Center (resultado de busqueda no relacionado): https://tonic.inserm.fr/
+
+- Hugging Face: https://huggingface.co/Tonic/drone-detectonic-0.1-code
+- No se han encontrado papers, blogs, repositorios ni demos relacionados en la busqueda web realizada.

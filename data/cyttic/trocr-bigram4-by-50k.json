@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TrOCR · Hugging Face",
-      "url": "https://huggingface.co/docs/transformers/model_doc/trocr",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "cyttic/trocr-bigram2-BY · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-bigram2-BY",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "TrOCR · Hugging Face",
-      "url": "https://hf-p-cfw.fyan.top/docs/transformers/model_doc/trocr",
-      "snippet": "TrOCR is a text recognition model for both image understanding and text generation. It doesn&#x27;t require separate models for image processing or character generation. TrOCR is a simple single end-to-end system that uses a transformer to handle visual understanding and text generation."
-    },
-    {
-      "title": "ai-hub-models/src/qai_hub_models/models/trocr/README.md at ... - GitHub",
-      "url": "https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/trocr/README.md",
-      "snippet": "TrOCR: Transformer based model for state-of-the-art optical character recognition (OCR) on both printed and handwritten text End-to-end text recognition approach with pre-trained image transformer and text transformer models for both image understanding and wordpiece-level text generation."
-    },
-    {
-      "title": "unilm/trocr at master · microsoft/unilm · GitHub",
-      "url": "https://github.com/microsoft/unilm/tree/master/trocr",
-      "snippet": "TrOCR is an end-to-end text recognition approach with pre-trained image Transformer and text Transformer models, which leverages the Transformer architecture for both image understanding and wordpiece-level text generation."
-    }
-  ]
+  "sources": []
 }

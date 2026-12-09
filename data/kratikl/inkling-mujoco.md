@@ -2,103 +2,110 @@
 
 ## Resumen
 
-Inkling-MuJoCo es un adaptador LoRA de rango 16 sobre el modelo base multimodal Inkling 2 Mini de Thinking Machines, ajustado para controlar un brazo robótico Franka Panda simulado en el benchmark LIBERO. El adaptador se entrenó mediante la API Tinker y transforma el modelo de lenguaje multimodal en un político de manipulación: recibe dos imágenes de cámara (vista en tercera persona y vista de muñeca, 256 x 256 píxeles cada una) más una instrucción de tarea en texto, y emite las próximas 8 acciones como 56 enteros.
+Inkling-MuJoCo es un adaptador LoRA de rango 16 publicado por el usuario kratikl que convierte el modelo multimodal generalista Inkling 2 Mini (de Thinking Machines) en una política de control robótico de bucle cerrado para un brazo Franka Panda simulado en el benchmark LIBERO. El modelo recibe dos imágenes de cámara de 256 x 256 píxeles y una instrucción en lenguaje natural, y emite las siguientes 8 acciones como texto plano (56 enteros), sin cabeza de acción, sin tokenizador de acciones y sin decodificador de difusión o flow. Un único adaptador cubre las cuatro suites de LIBERO.
 
-El modelo base Inkling 2 Mini es un transformer autorregresivo "looped" multimodal de 26.400 millones de parámetros totales (5.400 millones activos, presumiblemente por arquitectura de mezcla de expertos), con entrada de texto e imagen y salida de texto, bajo licencia Apache 2.0. El adaptador añade 185.558.016 parámetros en 434 tensores float32 sobre las proyecciones de atención, las MLP de mezcla de expertos y el unembedding.
+La relevancia del trabajo radica en que alcanza un 92,85 % de éxito medio en los 2.000 episodios oficiales de LIBERO sin preentrenamiento robótico previo: los 1.604 episodios de entrenamiento de LIBERO son los únicos datos de robot utilizados. El modelo base permanece congelado y el adaptador tiene 185.558.016 parámetros. El entrenamiento se realizó a través de la API Tinker sobre la variante gratuita del modelo, con un coste registrado de 0,0 USD.
 
-La relevancia de esta ficha es doble: por un lado, demuestra que un adaptador LoRA de bajo rango sobre un modelo de lenguaje multimodal generalista puede alcanzar tasas de éxito superiores al 92% en las cuatro suites de LIBERO (2.000 episodios oficiales); por otro, documenta de forma inusualmente rigurosa el proceso de evaluación, con reglas de decisión pre-registradas y comparaciones estadísticas, algo poco habitual en el ecosistema de adaptadores robóticos.
+Con estas restricciones supera los resultados publicados de OpenVLA afinado (76,5 %), Octo (75,1 %), Diffusion Policy (72,4 %), π0-FAST (85,5 %) y SmolVLA (87,3 %), y queda a 1,3 puntos de π0 afinado (94,15 %), un modelo preentrenado con datos robóticos a gran escala. El repositorio ocupa 0,7 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo "looped" multimodal (base: Inkling 2 Mini); adaptador LoRA de rango 16 sobre atención, MLP de mezcla de expertos y unembedding |
-| Parámetros totales | 26.400 millones (modelo base); adaptador: 185.558.016 parámetros |
-| Parámetros activos | 5.400 millones (modelo base) |
-| Longitud de contexto | 65.536 tokens (variante `:peft:65536:free` de Tinker) |
-| Tipos de cuantización | No disponible (el adaptador se exporta en float32; el modelo base se sirve en Tinker) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | LoRA (rank 16) sobre el modelo multimodal Inkling 2 Mini (entrada de texto e imágenes, salida de texto) |
+| Parámetros totales | 185.558.016 (adaptador); el modelo base está congelado |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling 2 Mini es un transformer autorregresivo multimodal con arquitectura "looped" (reutilización de capas) y mezcla de expertos, con 26.400 millones de parámetros totales y 5.400 millones activos. El adaptador LoRA tiene rango 16 y alpha 32, y se aplica sobre todas las capas lineales tal como Tinker las exporta: proyecciones de atención, MLP de mezcla de expertos y unembedding. Solo se entrenó el adaptador; los pesos del modelo base no se modificaron.
+El adaptador es un LoRA de rango 16 sobre Inkling 2 Mini, un modelo generalista de entrada texto e imágenes y salida de texto. No se introduce ninguna modificación arquitectónica: no hay cabeza de acción, ni tokenizador de acciones, ni decodificador de difusión o flow. Las acciones se representan como texto ordinario; el modelo escribe las siguientes 8 acciones como 56 enteros. La entrada se limita a dos imágenes de cámara de 256 x 256 píxeles (49 tokens cada una) y la instrucción de la tarea, sin estado del robot ni historial.
 
-El entrenamiento se realizó sobre el dataset `physical-intelligence/libero`, combinando las cuatro suites (Spatial, Object, Goal y Long/10) en un único adaptador denominado `libero4_v1`. El checkpoint final corresponde al paso 8.104, tras 8 pasadas sobre los datos. Cada llamada al modelo recibe la imagen de la cámara en tercera persona, la imagen de la cámara de muñeca (256 x 256 píxeles, 49 tokens de imagen cada una) y el texto `Task: <instrucción>`, sin estado del robot ni historial. La salida son 8 acciones de 7 números cada una (dx, dy, dz, droll, dpitch, dyaw, gripper), serializadas como 56 enteros.
+El entrenamiento utilizó los 1.604 episodios de demostración de LIBERO (dataset `physical-intelligence/libero`) y se ejecutó a través de la API Tinker sobre la variante gratuita del modelo base. El checkpoint publicado corresponde al paso 8104, con 8 pasadas sobre los datos. La decodificación se evalúa con dos estrategias: ensamblado temporal (C1) y decodificador de mediana. Los checkpoints y decodificadores se seleccionaron sobre estados de desarrollo que el benchmark nunca evalúa, y cada configuración se evaluó una sola vez sobre los estados iniciales oficiales.
 
 ## Capacidades
 
-- Control de manipulación robótica simulada: genera secuencias de 8 acciones de 7 grados de libertad a partir de dos vistas de cámara y una instrucción textual.
-- Comprensión de instrucciones en lenguaje natural para tareas de manipulación (formato `Task: <instrucción>`).
-- Procesamiento multimodal de imagen y texto (dos imágenes de 256 x 256 píxeles más texto).
-- Generalización entre las cuatro suites de LIBERO (Spatial, Object, Goal y Long) con un único adaptador entrenado conjuntamente.
-- Salida estructurada de acciones como enteros, adecuada para su deserialización en un controlador de robot.
-- No soporta tool calling ni function calling de forma nativa para esta tarea.
-- No soporta razonamiento multi-paso en el sentido de agentes de lenguaje; el bucle de control es de un paso por llamada.
-- Capacidades multilingües limitadas al inglés.
+- Control robótico de manipulación en simulación: genera secuencias de 8 acciones a partir de dos imágenes y una instrucción.
+- Comprensión de instrucciones en lenguaje natural para definir la tarea.
+- Percepción visual a partir de dos cámaras de 256 x 256 píxeles.
+- Política de bucle cerrado: recibe observaciones en cada paso y emite las acciones siguientes.
+- Cobertura de las cuatro suites de LIBERO (Spatial, Object, Goal y Long) con un único adaptador.
+- Salida de acciones como texto plano, lo que permite integrarlo en pipelines basados en modelos de lenguaje sin componentes adicionales.
+- Capacidades multilingües: solo inglés.
+- No se documentan tool calling, function calling ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica simulada: el adaptador sirve como línea base reproducible para experimentos en LIBERO, con evaluaciones sobre los 2.000 estados iniciales oficiales y reglas de decisión pre-registradas que permiten comparar métodos de forma justa.
-- Evaluación de decodificadores de acciones: el repositorio documenta dos decodificadores (el reportado y el de ensamblado temporal C1), lo que permite estudiar el impacto del decodificador en la tasa de éxito (por ejemplo, 91,3% frente a 92,85% en el conjunto completo).
-- Estudio de adaptadores LoRA sobre modelos de lenguaje multimodal: al publicar el adaptador y las estadísticas de acciones, permite analizar cuánto conocimiento robótico puede inyectarse en un modelo generalista con 185 millones de parámetros entrenables.
-- Prototipado de políticas visomotoras: investigadores que quieran probar variantes de entrada (por ejemplo, añadir estado del robot o historial) pueden partir de este adaptador y comparar contra sus resultados publicados.
-- Docencia en robótica e IA: el proyecto incluye código, registros de evaluación y reglas de pre-registro, lo que lo convierte en un ejemplo didáctico de metodología experimental rigurosa en aprendizaje por imitación.
-- Reproducibilidad y auditoría: los registros de evaluación y la partición de entrenamiento publicados en el dataset permiten auditar los resultados declarados y replicar el análisis estadístico.
-- Transferencia a entornos reales (fuera de alcance declarado): aunque no es el uso previsto, el adaptador puede servir como punto de partida para experimentos de sim-to-real, siempre con las cautelas indicadas en la model card.
+- Investigación en políticas robóticas sin preentrenamiento específico: sirve como referencia de hasta dónde llega un modelo generalista multimodal adaptado con LoRA sobre datos limitados de demostración, útil para comparar con políticas entrenadas desde cero.
+- Evaluación reproducible en LIBERO: el adaptador y los registros de evaluación publicados permiten reproducir los 2.000 episodios oficiales y comparar decodificadores (ensamblado temporal frente a mediana) con intervalos de confianza de Wilson.
+- Prototipado rápido de manipulación simulada: al no requerir cabeza de acción ni tokenizador, se puede integrar en un bucle de control que llame al modelo base con el adaptador cargado y parsee los enteros de la salida.
+- Estudio de decodificación de acciones: la diferencia entre ensamblado temporal (92,85 %) y decodificador de mediana (91,3 %) permite analizar el efecto del suavizado temporal en tareas de horizonte largo.
+- Base para adaptaciones a otros entornos simulados: la metodología documentada en METHODOLOGY.md sirve de plantilla para entrenar adaptadores LoRA equivalentes sobre otros benchmarks o robots simulados.
+- Docencia y divulgación: ejemplo compacto (0,7 GB) de cómo un modelo multimodal generalista puede convertirse en política de control con recursos mínimos y coste de entrenamiento nulo en la variante gratuita de Tinker.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre los estados iniciales oficiales de LIBERO (10 tareas x 50 ensayos por suite, 2.000 episodios en total). Las métricas no están verificadas de forma independiente (`verified: false`).
+Resultados declarados por el autor sobre los 2.000 estados iniciales oficiales de LIBERO (4 suites x 10 tareas x 50 ensayos). Los valores no están verificados de forma independiente.
 
-| Suite | Decodificador C1, ejecución oficial 3 (%) | Decodificador reportado, ejecución oficial 2 (%) |
+| Suite | Ensamblado temporal (C1) | Decodificador de mediana |
 |---|---|---|
-| LIBERO-Spatial | 97,0 | 98,0 |
-| LIBERO-Object | 97,2 | 97,0 |
-| LIBERO-Goal | 95,6 | 92,6 |
-| LIBERO-Long / LIBERO-10 | 81,6 | 77,6 |
-| Todas las suites (2.000 episodios) | 92,85 | 91,3 |
+| Spatial | 485/500, 97,0 % (IC 95 %: 95,1-98,2 %) | 490/500, 98,0 % (96,4-98,9 %) |
+| Object | 486/500, 97,2 % (95,4-98,3 %) | 485/500, 97,0 % (95,1-98,2 %) |
+| Goal | 478/500, 95,6 % (93,4-97,1 %) | 463/500, 92,6 % (90,0-94,6 %) |
+| Long (`libero_10`) | 408/500, 81,6 % (78,0-84,8 %) | 388/500, 77,6 % (73,7-81,0 %) |
+| Media (2.000) | 1.857/2.000, 92,85 % (91,6-93,9 %) | 1.826/2.000, 91,3 % (90,0-92,5 %) |
+| Llamadas al modelo | 169.557 | 87.373 |
+| Tiempo de reloj | 52.655 s (14,6 h) | 32.078 s (8,9 h) |
 
-El autor indica que las tres evaluaciones oficiales deben citarse juntas y en orden: (1) checkpoint 3039 con el decodificador reportado, 1.806/2.000 = 90,3% (IC 95%: 88,9-91,5%); (2) el checkpoint de este repositorio (paso 8.104) con el decodificador reportado, 1.826/2.000 = 91,3% (90,0-92,5%); (3) el mismo checkpoint con el decodificador de ensamblado temporal C1, 1.857/2.000 = 92,85% (91,6-93,9%). La ejecución 3 es la más alta de tres observaciones sobre los mismos estados iniciales oficiales, y la decisión de realizar el estudio de decodificadores se tomó después de conocer los dos primeros resultados oficiales.
+El ensamblado temporal añade 31 éxitos sobre el decodificador de mediana en los mismos 2.000 inicios (113 inicios ganados, 82 perdidos; McNemar bilateral exacto p = 0,031), concentrados en Goal (+15) y Long (+20). Evaluaciones adicionales sobre inicios oficiales: un checkpoint anterior de la misma ejecución (paso 3039, 3 pasadas, no publicado) obtuvo 1.806/2.000 = 90,3 % con decodificador de mediana (Spatial 95,6; Object 99,4; Goal 88,2; Long 78,0); un adaptador solo para Spatial (`spatial_v1`, paso 1242, no publicado) obtuvo 464/500 = 92,8 % en Spatial.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa aproximadamente 0,7 GB en el repositorio (185,6 millones de parámetros en float32).
-- La inferencia requiere el modelo base Inkling 2 Mini (26.400 millones de parámetros totales, 5.400 millones activos). No se dispone de estimaciones de VRAM publicadas en la información proporcionada.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del modelo base, es previsible que requiera GPUs de centro de datos (A100, H100) o configuraciones multi-GPU, pero este dato no está confirmado en la documentación.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: el entrenamiento y la evaluación se realizaron mediante la API alojada Tinker (variante `thinkingmachines/Inkling-2-Mini:peft:65536:free`). No se documentan opciones de despliegue local con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador pesa 0,7 GB y requiere cargar el modelo base Inkling 2 Mini congelado, cuyo tamaño no se detalla en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: PEFT (carga del adaptador sobre el modelo base); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la evaluación completa de 2.000 episodios requirió 169.557 llamadas al modelo y 14,6 h de reloj con ensamblado temporal, y 87.373 llamadas y 8,9 h con decodificador de mediana; no se publica latencia por llamada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos de otros adaptadores o políticas sobre LIBERO en la información proporcionada. La model card menciona una sección de "otros resultados publicados en LIBERO", pero su contenido no está incluido en los datos disponibles. Por tanto:
+Comparación con resultados publicados en LIBERO citados por el autor:
 
-| Modelo | Parámetros | Contexto | LIBERO (todas las suites) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-MuJoCo | 26,4B base (5,4B activos) + 185,6M adaptador | 65.536 tokens | 92,85% (C1) / 91,3% (reportado) | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Preentrenamiento robótico | Éxito medio en LIBERO | Licencia |
+|---|---|---|---|
+| Inkling-MuJoCo (este) | No | 92,85 % | Apache 2.0 |
+| π0 afinado | Sí, a gran escala | 94,15 % | no disponible |
+| SmolVLA | Sí | 87,3 % | no disponible |
+| π0-FAST | Sí | 85,5 % | no disponible |
+| OpenVLA afinado | Sí | 76,5 % | no disponible |
+| Octo | Sí | 75,1 % | no disponible |
+| Diffusion Policy | No especificado | 72,4 % | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en simulación (LIBERO); no se ha validado en robots reales y el uso fuera de este entorno está declarado fuera de alcance.
-- El modelo solo acepta inglés como idioma de instrucción.
-- No recibe estado del robot ni historial: cada llamada es independiente y se basa únicamente en dos imágenes y el texto de la tarea.
-- Los resultados de benchmarks están declarados por el autor y no verificados de forma independiente (`verified: false`).
-- La ejecución 3 (92,85%) es la más alta de tres observaciones sobre los mismos estados iniciales oficiales, y la decisión de realizar el estudio de decodificadores se tomó después de conocer los dos primeros resultados; el autor advierte que deben citarse juntas y en orden.
-- Riesgo de sobreajuste a las distribuciones de LIBERO y a las cámaras simuladas; la generalización a otras tareas, objetos o condiciones de iluminación no está evaluada.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse también la licencia del modelo base Inkling 2 Mini (Apache 2.0 según la model card) y las condiciones de uso de la API Tinker.
-- No se documentan sesgos específicos más allá de los inherentes al dataset LIBERO y al modelo base.
-- La información sobre cuantización, latencia y despliegue local es escasa; quien quiera llevar el adaptador a producción deberá validar el pipeline de inferencia por su cuenta.
+- Los resultados son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
+- El alcance se limita a un brazo Franka Panda simulado en LIBERO; no se documenta transferencia a robot real.
+- La entrada se restringe a dos imágenes de 256 x 256 y la instrucción, sin estado del robot ni historial, lo que puede limitar tareas que requieran propriocepción.
+- Rendimiento notablemente inferior en la suite Long (81,6 % con ensamblado temporal), lo que indica dificultad con horizontes largos.
+- Solo admite inglés.
+- Riesgo de alucinación en la generación de acciones: al emitir texto libre, la salida puede no ser una secuencia válida de 56 enteros y requerir validación en el pipeline.
+- Sesgos conocidos: no documentados en la información disponible.
+- Licencia Apache 2.0 permite uso comercial del adaptador, pero conviene verificar las condiciones del modelo base Inkling 2 Mini.
+- El coste de entrenamiento registrado (0,0 USD) depende de la variante gratuita de Tinker y puede no ser reproducible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kratikl/Inkling-MuJoCo
-- Documento de metodología: https://huggingface.co/kratikl/Inkling-MuJoCo/blob/main/METHODOLOGY.md
-- Repositorio de código: https://github.com/kratik1/inkling-libero
 - Dataset de evaluación y estadísticas: https://huggingface.co/datasets/kratikl/Inkling-MuJoCo
-- Model card del modelo base Inkling 2 Mini: https://thinkingmachines.ai/model-card/inkling-2-mini/
+- Código: https://github.com/kratik1/inkling-libero
+- Metodología: https://huggingface.co/kratikl/Inkling-MuJoCo/blob/main/METHODOLOGY.md
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Model card del modelo base: https://thinkingmachines.ai/model-card/inkling-2-mini/
 - Documentación de Tinker: https://tinker-docs.thinkingmachines.ai/
 - Benchmark LIBERO: https://github.com/Lifelong-Robot-Learning/LIBERO
-- Dataset LIBERO en Hugging Face: https://huggingface.co/datasets/physical-intelligence/libero
+- Dataset LIBERO: https://huggingface.co/datasets/physical-intelligence/libero
+- Papers referenciados en las etiquetas: arXiv 2502.19645, 2510.13054, 2611.13160, 2607.08974, 2506.01844, 2611.18562, 2306.03310

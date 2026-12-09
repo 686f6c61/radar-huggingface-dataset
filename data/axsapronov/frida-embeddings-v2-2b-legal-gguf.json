@@ -5,7 +5,7 @@
   "author": "axsapronov",
   "url": "https://huggingface.co/axsapronov/FRIDA-Embeddings-V2-2B-Legal-GGUF",
   "created_at": "2026-12-06T14:06:53.000Z",
-  "updated_at": "2026-12-07T05:44:07.000Z",
+  "updated_at": "2026-12-08T14:53:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": 1881825088,
   "parameters_human": "1.88B",

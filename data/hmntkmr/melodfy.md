@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Melodfy v2 es un sistema de transcripción automática de piano (audio a MIDI) distribuido como pesos ONNX por el desarrollador hmntkmr. Forma parte del proyecto de código abierto Melodfy, una aplicación de escritorio multiplataforma para convertir grabaciones de piano en archivos MIDI. El modelo resuelve la tarea de detección de notas (onsets y offsets), estimación de velocidad (velocity) y pedalización a partir de audio mono a 24 kHz.
+Melodfy v3 es un modelo ONNX para transcripción automática de piano a MIDI, desarrollado por hmntkmr (Hemant Kumar) como parte de la aplicación de escritorio de código abierto Melodfy. El modelo recibe un espectrograma Log-Mel dB de 24 kHz y produce eventos de onset, offset, frames, velocidad y pedal, lo que permite reconstruir una partitura MIDI a partir de audio de piano. Con 22,14 millones de parámetros y un tamaño de 35,84 MB en su variante INT8, está diseñado para ejecutarse en CPU sin GPU dedicada, con un factor de tiempo real (RTF) de aproximadamente 78x sobre el split de test de MAESTRO.
 
-La arquitectura combina un frontend acústico determinista basado en una transformada CQT de 4 armónicos con derivada temporal de fase, que produce un tensor de entrada de forma (1, 5, 264, T), y un backbone neuronal denominado PhaseConformerRoPE con un OffsetRefinementHead. El modelo se ofrece en dos variantes: FP32 (60,87 MB) e INT8 cuantizada (25,04 MB), siendo esta última la predeterminada. Está entrenado sobre el dataset MAESTRO v3.0.0 y aumentado con MUSAN para robustez ante ruido y teléfono.
+La arquitectura MelodfyNetV3 (etapa 13.8) emplea ramas Conformer-RoPE dedicadas por tarea, condicionamiento en cascada al estilo Kong y un frontend de extracción de características Log-Mel implementado en NumPy puro. El modelo se distribuye en dos variantes: INT8 cuantizada (por defecto) y FP32 completa, ambas con entradas de forma `(1, 229, T)`. Su relevancia actual radica en que ofrece transcripción de piano de alta calidad en un paquete muy ligero y ejecutable en CPU, lo que lo hace adecuado para aplicaciones de escritorio y entornos sin aceleración hardware.
 
-Su relevancia práctica radica en que ofrece un pipeline de transcripción musical ligero, ejecutable en CPU con un factor de tiempo real (RTF) superior a 60x de extremo a extremo, lo que lo hace viable en hardware de consumo sin GPU. La licencia MIT y el formato ONNX facilitan su integración en aplicaciones de escritorio, plugins de DAW o servicios web.
+El modelo se entrenó sobre el dataset MAESTRO v3.0.0 y utiliza MUSAN para aumentación de datos. Está publicado bajo licencia GPL-3.0, lo que condiciona su uso en productos derivados. La información disponible sobre benchmarks se limita a métricas de transcripción (onset, offset, velocidad) sobre MAESTRO, sin datos de benchmarks generales de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Frontend CQT 4-armónicos + derivada de fase; backbone PhaseConformerRoPE con OffsetRefinementHead |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa ventanas de audio; ejemplo de 8,0 s a 24 kHz) |
+| Arquitectura | MelodfyNetV3 (Conformer-RoPE con ramas por tarea y condicionamiento en cascada estilo Kong) |
+| Parametros totales | 22,14 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada Log-Mel `(1, 229, T)`, T variable; ejemplo de 8 s produce T=751) |
 | Tipos de cuantizacion | INT8 (MatMul/Gemm) y FP32 |
-| Idiomas soportados | en (etiqueta de idioma; la tarea es audio a MIDI, independiente del idioma) |
-| Licencia | MIT |
-| Formato de pesos | ONNX (frontend, INT8 y FP32) |
+| Idiomas soportados | en (el modelo es de audio, no de texto; el campo de idioma se refiere a la metadata de la model card) |
+| Licencia | GPL-3.0 |
+| Formato de pesos | ONNX (`melodfy_v3_int8.onnx`, `melodfy_v3_fp32.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se divide en dos etapas. El frontend `melodfy_v2_frontend.onnx` (117 KB) no contiene pesos aprendidos: calcula una representación CQT de 4 armónicos a 24 kHz junto con la derivada temporal de la fase, generando una entrada de forma (1, 5, 264, T) que alimenta al backbone. El backbone `PhaseConformerRoPE` emplea atención con codificación posicional rotatoria (RoPE) sobre una arquitectura tipo Conformer, e incorpora un `OffsetRefinementHead` que refina las estimaciones de offset. La salida incluye logits y regresiones de onset, offset y frame, además de velocity y logits de pedal.
+MelodfyNetV3 es una red neuronal orientada a transcripción musical, no un modelo de lenguaje. Su diseño combina ramas Conformer con codificación posicional rotatoria (RoPE) dedicadas a cada tarea de predicción: onset, offset, frames, velocidad y pedal. El condicionamiento en cascada al estilo Kong permite que las predicciones de una tarea informen a las siguientes, lo que mejora la coherencia de la transcripción. La entrada es un espectrograma Log-Mel dB de 24 kHz con 229 bandas Mel, extraído mediante un frontend implementado en NumPy puro, lo que elimina dependencias pesadas de audio en el despliegue.
 
-El entrenamiento utiliza el dataset MAESTRO v3.0.0 (ddPn08/maestro-v3.0.0) para transcripción de piano, con aumentos de datos derivados de MUSAN (FluidInference/musan) para escenarios fuera de dominio (OOD) con ruido y teléfono. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO; la métrica declarada es F1. La cuantización INT8 se aplica a operaciones MatMul y Gemm, manteniendo una precisión prácticamente idéntica a FP32 según los benchmarks publicados.
+El entrenamiento utilizó el dataset MAESTRO v3.0.0, un corpus de interpretaciones de piano con alineación MIDI, y empleó MUSAN para aumentación y robustez frente a ruido. La model card no detalla el número de tokens ni la composición exacta del dataset más allá de estas fuentes, ni menciona fases de RLHF o DPO, que no aplican a este tipo de modelo. La innovación técnica principal es la combinación de ramas Conformer-RoPE por tarea con condicionamiento en cascada y una cuantización INT8 que reduce el tamaño a 35,84 MB manteniendo métricas de onset prácticamente idénticas a FP32.
 
 ## Capacidades
 
-- Transcripción de audio de piano a MIDI: detección de onsets, offsets y estimación de velocity por nota.
-- Detección de pedalización mediante logits de pedal.
-- Procesamiento de audio mono a 24 kHz con ventanas configurables (el ejemplo usa 8,0 s, 192.000 muestras).
-- Robustez ante ruido y condiciones de teléfono (evaluado en OOD con MUSAN).
-- Inferencia en CPU con ONNX Runtime, sin necesidad de GPU.
-- Ejecución en dos variantes: INT8 (por defecto, más ligera) y FP32 (mayor precisión nominal).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step; es un modelo especializado de audio a MIDI.
-- Capacidades multilingües no aplicables: la tarea es musical, no lingüística.
+- Transcripción de audio de piano a eventos MIDI: detección de onset, offset, frames activos, velocidad de nota y pedal.
+- Entrada de audio mono a 24 kHz con ventana variable (ejemplo de 8 s produce una matriz Log-Mel de `(1, 229, 751)`).
+- Inferencia en CPU mediante ONNX Runtime con `CPUExecutionProvider`, sin necesidad de GPU.
+- Dos variantes de precisión: INT8 (por defecto, 35,84 MB) y FP32 (88,76 MB).
+- Frontend de extracción de características Log-Mel en NumPy puro, integrado en el repositorio Melodfy.
+- Integración con la aplicación de escritorio Melodfy para transcripción interactiva.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; no es un modelo de lenguaje.
+- Capacidades multilingües: no aplica (modelo de audio).
 
 ## Casos de uso
 
-- Aplicación de escritorio de transcripción: integración directa en Melodfy para que músicos conviertan grabaciones de piano en MIDI editable sin GPU, gracias al RTF de 62,98x en CPU.
-- Plugins de DAW: el formato ONNX y el bajo peso (25 MB en INT8) permiten incrustar el modelo en estaciones de trabajo de audio para convertir pistas de piano a MIDI en tiempo real.
-- Archivado y digitalización de grabaciones: procesamiento por lotes de colecciones de audio de piano para generar representaciones MIDI indexables, con velocidad suficiente para lotes grandes en CPU.
-- Educación musical: análisis automático de interpretaciones para detectar notas, dinámica (velocity) y uso del pedal, útil en herramientas de feedback para estudiantes.
-- Investigación en transcripción musical: modelo ligero y reproducible con licencia MIT para experimentos de comparación de arquitecturas Conformer con RoPE en tareas de AMT (automatic music transcription).
-- Preprocesado para síntesis o edición: conversión de audio a MIDI como paso previo a re-síntesis, cuantización rítmica o corrección de interpretaciones en pipelines de producción musical.
-- Despliegue en dispositivos de borde: el tamaño reducido y la inferencia en CPU permiten ejecutarlo en portátiles y equipos sin acelerador, con latencia adecuada para aplicaciones interactivas.
+- Transcripción de grabaciones de piano para producción musical: el modelo convierte audio de piano en MIDI editable, lo que permite a compositores y productores modificar interpretaciones, cambiar instrumentos o corregir notas en un DAW. Su RTF de 78x en CPU permite procesar una pieza de varios minutos en segundos.
+- Aplicación de escritorio de transcripción: integrado en Melodfy, el modelo permite a usuarios sin GPU transcribir audio de piano localmente, sin enviar datos a la nube, gracias a su tamaño de 35,84 MB y ejecución en CPU.
+- Educación musical y análisis: estudiantes y profesores pueden obtener una representación MIDI de una interpretación para analizar digitación, dinámica (velocidad) y uso del pedal, con métricas de onset del 95,65% en condiciones limpias.
+- Archivado y digitalización de grabaciones: bibliotecas de audio de piano pueden convertirse a MIDI para indexación, búsqueda por similitud melódica o generación de partituras, usando la variante INT8 por su bajo coste computacional.
+- Generación de datos sintéticos para entrenamiento: el modelo puede transcribir grandes volúmenes de audio de piano para crear pares audio-MIDI que alimenten otros sistemas de transcripción o modelos generativos de música.
+- Investigación en transcripción musical: sirve como línea base ligera y reproducible (ONNX, NumPy) para comparar arquitecturas Conformer-RoPE frente a otros enfoques en el split de test de MAESTRO.
+- Herramientas de práctica musical: la detección de onset y velocidad permite evaluar la precisión rítmica y dinámica de un intérprete en tiempo casi real en CPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados sobre 12 pistas reales de Disklavier del conjunto de test, en condiciones limpias y OOD (MUSAN + teléfono):
+Resultados sobre el split de test completo de MAESTRO (177 pistas), con pedal extendido estándar, en condiciones limpias y fuera de distribución (OOD):
 
-| Variante | Tamano | Onset limpio | Offset limpio | Vel. limpia | Onset OOD | Offset OOD | Vel. OOD | RTF backbone CPU | RTF E2E CPU |
-|---|---|---|---|---|---|---|---|---|---|
-| melodfy_v2_int8.onnx (por defecto) | 25,04 MB | 87,19% | 58,23% | 43,87% | 79,81% | 50,46% | 35,94% | 137,20x | 62,98x |
-| melodfy_v2_fp32.onnx | 60,87 MB | 87,18% | 58,09% | 43,89% | 79,75% | 50,81% | 36,39% | 135,47x | 59,44x |
+| Variante | Tamano | RTF CPU | Onset limpio | Offset limpio | Vel. limpia | Onset OOD | Offset OOD | Vel. OOD |
+|---|---|---|---|---|---|---|---|---|
+| melodfy_v3_int8.onnx (por defecto) | 35,84 MB | 78,12x | 95,65% | 78,80% | 70,83% | 87,81% | 61,74% | 51,15% |
+| melodfy_v3_fp32.onnx | 88,76 MB | 75,79x | 95,65% | 78,82% | 70,91% | 87,84% | 61,70% | 51,17% |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para inferencia en CPU mediante ONNX Runtime.
-- GPU recomendadas: no disponibles; no se documenta uso de GPU. Cualquier GPU compatible con ONNX Runtime podría ejecutarlo, pero no hay datos de rendimiento.
-- Cabe en GPU de consumo: sí, por tamaño (25 MB INT8, 61 MB FP32), aunque el caso de uso previsto es CPU.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider en el ejemplo), aplicación Melodfy, integración en Python mediante `onnxruntime`.
-- Latencia y throughput: RTF de 62,98x (INT8) y 59,44x (FP32) de extremo a extremo en CPU; RTF de backbone de 137,20x y 135,47x respectivamente. Un RTF superior a 1 indica procesamiento más rápido que tiempo real.
+- VRAM estimada para inferencia: no aplica; el modelo está diseñado para CPU. En GPU, el consumo sería inferior a 1 GB en FP32 y aún menor en INT8.
+- GPU recomendadas: no necesarias; cualquier GPU compatible con ONNX Runtime podría usarse, pero el modelo está optimizado para CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer (RTX 4090, RTX 3060, etc.), aunque no es su objetivo.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider), aplicación Melodfy, integración directa en Python con `onnxruntime`.
+- Latencia y throughput estimados: RTF de 78,12x en CPU para INT8 y 75,79x para FP32, lo que significa que procesa audio aproximadamente 78 veces más rápido que tiempo real en el hardware de referencia del autor (no especificado).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni especificaciones de modelos comparables en la información proporcionada. Se indica "no disponible".
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Melodfy v3 (este modelo) | 22,14 M | Log-Mel `(1, 229, T)`, T variable | Onset limpio 95,65%, OOD 87,81% | GPL-3.0 | ONNX en Hugging Face |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se recomienda consultar la literatura de transcripción automática de música (AMT) para alternativas como Onsets and Frames u otros sistemas basados en MAESTRO, pero no se incluyen datos concretos en esta ficha para no inventar cifras.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en piano; no está diseñado para otros instrumentos ni para música polifónica general.
-- El offset limpio (58,23%) y la estimación de velocity (43,87%) son notablemente inferiores al onset (87,19%), lo que puede afectar a la precisión rítmica y dinámica en producción.
-- El rendimiento cae en condiciones OOD (onset 79,81%, velocity 35,94%), por lo que grabaciones con ruido o canal telefónico degradan la calidad.
-- Riesgo de notas espurias o faltantes en pasajes densos o con pedalización compleja; no se documentan métricas de F1 por nota más allá de los porcentajes indicados.
-- La etiqueta de idioma es "en", pero la tarea es musical; no hay implicaciones lingüísticas.
-- Licencia MIT: permite uso comercial y modificación, pero se recomienda conservar el aviso de copyright.
-- No se documentan sesgos demográficos ni de otro tipo; el modelo no procesa texto ni datos personales.
-- No se especifican limitaciones de contexto temporal más allá del ejemplo de ventana de 8,0 s; el manejo de grabaciones largas depende del pipeline de la aplicación.
+- El modelo está especializado exclusivamente en piano; no transcribe otros instrumentos ni audio polifónico general.
+- La licencia GPL-3.0 impone restricciones copyleft: el uso en productos derivados o distribuidos requiere liberar el código bajo la misma licencia, lo que puede limitar su adopción comercial propietaria.
+- Los benchmarks OOD muestran una caída notable en offset (61,74%) y velocidad (51,15%) respecto a condiciones limpias, lo que indica menor robustez ante audio fuera de distribución.
+- No se han publicado evaluaciones de sesgo, alucinación o robustez ante ruido más allá de MUSAN; el riesgo de errores en pasajes densos o con pedalización compleja no está cuantificado.
+- El campo de idioma "en" en la model card no implica capacidades lingüísticas; es metadata del repositorio y no debe interpretarse como soporte multilingüe.
+- La información sobre el hardware de referencia para el RTF no está especificada, por lo que las cifras de rendimiento pueden variar según la CPU.
+- El modelo tiene solo 36 descargas y 0 likes en el momento de la consulta, lo que sugiere una validación comunitaria limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hmntkmr/melodfy
-- Repositorio GitHub: https://github.com/HemantKArya/Melodfy
+- Repositorio GitHub de Melodfy: https://github.com/HemantKArya/Melodfy
 - Perfil del autor en GitHub: https://github.com/iamhemantin
 - Dataset MAESTRO v3.0.0: https://huggingface.co/datasets/ddPn08/maestro-v3.0.0
 - Dataset MUSAN: https://huggingface.co/datasets/FluidInference/musan

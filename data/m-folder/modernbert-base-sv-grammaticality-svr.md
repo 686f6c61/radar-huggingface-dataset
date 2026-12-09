@@ -2,98 +2,97 @@
 
 ## Resumen
 
-`m-folder/modernbert-base-sv-grammaticality-svr` es un artefacto de inferencia que empaqueta una cabeza de regresion SVR sobre un extractor de caracteristicas congelado basado en `AI-Sweden-Models/ModernBERT-base`. El objetivo es puntuar de forma continua la correccion gramatical de texto en sueco, devolviendo un valor en el intervalo `[0, 1]`. Lo desarrolla el usuario `m-folder` y se distribuye con licencia Apache 2.0.
+El modelo `m-folder/modernbert-base-sv-grammaticality-svr` es un pipeline hibrido de inferencia que combina un codificador Transformer congelado (`AI-Sweden-Models/ModernBERT-base`) con una cabeza de regresion basada en scikit-learn (`StandardScaler` + `SVR` con kernel RBF). Su proposito es asignar una puntuacion continua de correccion gramatical en sueco en el rango `[0, 1]` a una frase dada. Lo desarrolla el usuario de Hugging Face `m-folder` (repositorio de codigo asociado en GitHub bajo `mohana-kamineni/swedish-grammaticality-scoring`) y se publica como artefacto de investigacion, no como modelo generativo.
 
-No se trata de un modelo de lenguaje generativo, sino de un pipeline hibrido Transformers + scikit-learn: el encoder ModernBERT (149.655.232 parametros, revision fijada `0bf738233da3c1bd32bc88cdbeb2c2c01dbac0eb`) produce embeddings mediante mean pooling ponderado por mascara de atencion sobre `last_hidden_state`, con `max_length=128`, y un `StandardScaler` + `SVR` con kernel RBF realiza la regresion final. El artefacto publicado contiene unicamente el fichero `svr.joblib`; los pesos del encoder se referencian, no se duplican.
+El componente Transformer no se reentrena: se usa como extractor de caracteristicas con pooling de media ponderado por mascara de atencion sobre `last_hidden_state`, con `max_length=128` y ejecucion en CPU. La cabeza SVR se entrena con pesos de muestra balanceados por fuente (aproximadamente 50/50 entre ejemplos oficiales y sinteticos) para mitigar el sesgo introducido por la ampliacion de datos. El resultado es un clasificador de gramaticalidad ligero y rapido, con throughput medido de unos 525-550 muestras por minuto en CPU.
 
-Su relevancia es acotada y experimental: es una variante seleccionada en validacion (E2-W) de un estudio comparativo sobre aumento de datos sinteticos y reponderacion por fuente. Los resultados muestran que la mejora respecto a la variante solo con datos oficiales (E1) no es estadisticamente significativa, por lo que debe interpretarse como una pieza de investigacion reproducible mas que como un componente listo para produccion.
+Es relevante porque documenta de forma transparente un experimento negativo reproducible: la ampliacion con datos sinteticos sin ponderar degrada el rendimiento, y la reponderacion por fuente solo recupera el nivel del baseline sin mejorarlo de forma estadisticamente significativa. El repositorio no contiene los pesos del codificador, solo el artefacto `svr.joblib` (repo de 0.0 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline hibrido: encoder transformer (ModernBERT-base, congelado) + regresor SVR (kernel RBF) sobre features con mean pooling ponderado por atencion |
-| Parametros totales | 149.655.232 (solo el encoder; la cabeza SVR se almacena como artefacto `joblib`) |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Hibrida: ModernBERT-base congelado (Transformer encoder) + StandardScaler + SVR (kernel RBF) |
+| Parametros totales | 149.655.232 (solo el codificador; la cabeza SVR no se expresa en parametros de red neuronal) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 128 tokens (`max_length=128`) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Sueco (`sv`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `svr.joblib` (pickle/joblib) para la cabeza; encoder referenciado desde `AI-Sweden-Models/ModernBERT-base` (safetensors en el repo base) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | sueco (`sv`) |
+| Licencia | Apache 2.0 (codificador base con aviso de uso exclusivamente investigador por parte de sus autores) |
+| Formato de pesos | `joblib` (cabeza SVR); el codificador se referencia, no se duplica (`safetensors` en el repo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline de dos etapas. La primera es el encoder `ModernBERT-base` de AI Sweden, usado en modo congelado y en CPU, que genera representaciones a partir de un maximo de 128 tokens; el pooling es una media ponderada por la mascara de atencion aplicada sobre `last_hidden_state`. La segunda etapa es un `StandardScaler` seguido de un `SVR(C=1.0, kernel='rbf', epsilon=0.1)` que produce la puntuacion continua, recortada al rango `[0, 1]`.
+El pipeline tiene dos etapas. Primero, `AI-Sweden-Models/ModernBERT-base` (revision fijada `0bf738233da3c1bd32bc88cdbeb2c2c01dbac0eb`) procesa la frase de entrada y produce un vector de representacion mediante pooling de media ponderado por la mascara de atencion sobre `last_hidden_state`. El codificador permanece congelado y se ejecuta en CPU. Segundo, una cabeza de regresion compuesta por `StandardScaler()` seguida de `SVR(C=1.0, kernel='rbf', epsilon=0.1)` transforma ese vector en una puntuacion continua, recortada al intervalo `[0, 1]`.
 
-El entrenamiento de la cabeza usa reponderacion por fuente (`svr__sample_weight`): peso `3.096104` sobre `385` ejemplos oficiales y `0.596298` sobre `1.999` ejemplos sinteticos de Talbanken, normalizados a media `1.0` con un `50%` de peso por fuente. El `StandardScaler` no se pondera. La seleccion de configuracion se hizo sobre un split de validacion oficial de `93` ejemplos con separacion por grupos, congelando configuraciones antes de evaluar en test. La variante elegida (E2-W) obtuvo el mayor Spearman de validacion (`0.3221`) frente a E1 (`0.3087`) y E2 (`0.2665`). No se documenta uso de RLHF ni DPO, al no ser un modelo generativo.
+El entrenamiento de la cabeza SVR usa pesos de muestra balanceados por fuente: `3.096104` para los 385 ejemplos oficiales y `0.596298` para los 1.999 ejemplos sinteticos de Talbanken, normalizados a media `1.0` y con un 50 % de peso por fuente. El `StandardScaler` no se pondera. Los datos sinteticos provienen de `m-folder/swedish-talbanken-synthetic-grammaticality` (derivado de `UD_Swedish-Talbanken`, CC BY-SA 4.0) y no han sido validados por hablantes nativos. La seleccion de configuracion se hizo sobre un split de validacion oficial de 93 ejemplos con agrupacion, antes de la evaluacion en test. No se emplearon RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Puntuacion continua de correccion gramatical en sueco, con salida en `[0, 1]`.
-- Deteccion de errores morfosintacticos, con limitaciones reconocidas en errores sutiles de un solo token (concordancia de plural, formas finitas frente a infinitivo).
-- Inferencia en CPU con throughput medido de aproximadamente `525` muestras por minuto (`n=120`, Intel Core Ultra 7 255H, 16 hilos, `batch_size=8`, cache local de HF).
-- Ejecucion por CLI mediante `predict.py --input test.jsonl --output scores.jsonl` en el repositorio companion.
-- Carga programatica via `transformers` + `joblib` + `huggingface_hub`.
-- Verificacion de integridad mediante SHA256 del artefacto (`a42d9f3d9793ac7110bbe4030efaead0553b07e83ddfe1e4c7a872bed31caf30`).
-- No soporta generacion de texto, tool calling, agentes, vision ni audio; es un modelo discriminativo de regresion.
+- Puntuacion de correccion gramatical en sueco: devuelve un valor continuo en `[0, 1]` para una frase de entrada.
+- Deteccion de errores morfosintacticos, con limitaciones documentadas en errores sutiles de un solo token (concordancia de plural, errores de finito/infinitivo).
+- Inferencia en CPU sin GPU, con throughput medido de aproximadamente 525-550 muestras por minuto.
+- Integracion via CLI (`predict.py`) y via API programatica (transformers + joblib).
+- Verificacion de integridad del artefacto mediante SHA256 (`a42d9f3d9793ac7110bbe4030efaead0553b07e83ddfe1e4c7a872bed31caf30`).
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Filtrado de corpus suecos: puntuar automaticamente frases de un corpus antes de usarlas en entrenamiento o en analisis linguistico, descartando aquellas con puntuacion baja. Adecuado por su bajo coste en CPU y su throughput medido.
-- Control de calidad en pipelines de traduccion automatica: puntuar las hipotesis generadas en sueco para detectar salidas agramaticales antes de su publicacion o revision humana.
-- Priorizacion en revision editorial: ordenar oraciones candidatas por puntuacion para que los revisores humanos se centren primero en las de menor valor.
-- Investigacion linguistica cuantitativa: obtener una medida continua y reproducible de aceptabilidad gramatical para estudios sobre fenomenos morfosintacticos del sueco.
-- Evaluacion de sistemas de correccion gramatical (GEC): usar la puntuacion como metrica auxiliar o señal de regresion en la comparacion de correctores.
-- Docencia de sueco como segunda lengua: generar señales automaticas de correccion en ejercicios, siempre con supervision humana dado el caracter de artefacto de investigacion.
-- Baseline reproducible: servir como referencia experimental en trabajos sobre aumento de datos sinteticos y reponderacion por fuente.
+- Filtrado de corpus suecos: puntuar frases de un corpus para descartar las que caigan por debajo de un umbral de gramaticalidad antes de usarlas en entrenamiento o analisis.
+- Control de calidad en pipelines de traduccion automatica: evaluar la fluidez gramatical de las hipotesis generadas en sueco y ordenar o filtrar candidatas.
+- Correccion de textos asistida: usar la puntuacion como senal para priorizar frases que requieren revision humana en herramientas de edicion.
+- Deteccion de errores en produccion de contenido: monitorizar textos generados por otros modelos en sueco y marcar posibles errores de concordancia.
+- Investigacion linguistica: medir el grado de gramaticalidad de construcciones sinteticas en estudios controlados, aprovechando la reproducibilidad documentada.
+- Evaluacion comparativa de modelos de lenguaje en sueco: usar la puntuacion como metrica auxiliar para comparar salidas de distintos sistemas.
+- Docencia de sueco como segunda lengua: generar puntuaciones orientativas sobre ejercicios de alumnos, siempre con supervision humana dada la limitacion en errores sutiles.
 
 ## Benchmarks y rendimiento
 
-Resultados en test segun la model card, con seleccion de configuracion realizada sobre validacion:
+Resultados en el split de test oficial (seleccion previa sobre validacion de 93 ejemplos):
 
-| Modelo | Datos de entrenamiento | Spearman test [IC 95%] | ROC-AUC test | MAE test [IC 95%] | RMSE test |
+| Modelo | Datos de entrenamiento | Spearman test [IC 95 %] | ROC-AUC test | MAE test [IC 95 %] | RMSE test |
 |---|---|---:|---:|---:|---:|
-| E1 | `385` oficiales (peso `1.0`) | `0.3891` [`0.2255`, `0.5289`] | `0.6758` | `0.2611` [`0.2368`, `0.2853`] | `0.2922` |
-| E2 | `385` oficiales + `1.999` sinteticos (peso `1.0`) | `0.3480` [`0.1745`, `0.5048`] | `0.6544` | `0.2690` [`0.2476`, `0.2921`] | `0.2957` |
-| E2-W (este artefacto) | `385` oficiales + `1.999` sinteticos (peso 50/50) | `0.3854` [`0.2175`, `0.5353`] | `0.6728` | `0.2629` [`0.2407`, `0.2860`] | `0.2921` |
+| E1 | 385 oficiales (peso 1.0) | 0.3891 [0.2255, 0.5289] | 0.6758 | 0.2611 [0.2368, 0.2853] | 0.2922 |
+| E2 | 385 oficiales + 1.999 sinteticos (peso 1.0) | 0.3480 [0.1745, 0.5048] | 0.6544 | 0.2690 [0.2476, 0.2921] | 0.2957 |
+| E2-W (este artefacto) | 385 oficiales + 1.999 sinteticos (peso 50/50) | 0.3854 [0.2175, 0.5353] | 0.6728 | 0.2629 [0.2407, 0.2860] | 0.2921 |
 
-Hallazgo principal: el aumento de datos sin reponderar (E2) degrada el rendimiento respecto a E1; la reponderacion por fuente (E2-W) lo restaura a paridad, sin mejora estadisticamente significativa (diferencia de Spearman E2-W − E1 de `-0.0024`, IC 95% `[-0.1282, +0.1201]`). Throughput: `525` muestras/min en la evaluacion oficial (`13.7s` con carga de modelo incluida) y mediana de `13.101s` (`549.6` muestras/min) en tres ejecuciones del CLI.
+Hallazgos clave: la ampliacion sin ponderar (E2) degrada el rendimiento frente a E1 (diferencia de Spearman observada `-0.0411`, IC bootstrap pareado del 95 % `[-0.1856, +0.0995]`; diferencia de MAE `+0.0079`, IC `[-0.0094, +0.0251]`). La reponderacion por fuente (E2-W) recupera el nivel de E1 sin mejora estadisticamente significativa (diferencia de Spearman `-0.0037`, IC `[-0.1282, +0.1201]`; diferencia de MAE `+0.0018`, IC `[-0.0141, +0.0168]`).
+
+Rendimiento de inferencia: 525 muestras/min (13.7 s incluyendo carga del modelo, `n=120`, Intel Core Ultra 7 255H CPU, 16 hilos, `batch_size=8`, cache local de HF); mediana de tres ejecuciones CLI de 13.101 s (549.6 muestras/min).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica de forma estricta, ya que la inferencia documentada se ejecuta en CPU; el encoder tiene 149.655.232 parametros y en precision FP32 ocuparia aproximadamente 600 MB de memoria, sin contar overhead de runtime.
-- GPU recomendadas: no especificadas por el autor; el pipeline esta documentado para CPU. Cualquier GPU consumer con suficiente memoria (por ejemplo, RTX 3060 o superior) podria alojar el encoder, aunque no se han publicado cifras.
-- Cabe en GPU consumer: si, en principio, dado el tamano del encoder, aunque no hay mediciones publicadas en GPU.
-- Opciones de despliegue: CLI `predict.py` del repositorio companion, carga programatica con `transformers` + `joblib` + `huggingface_hub`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
-- Latencia y throughput: `525` muestras/min (`13.7s` para `n=120`, `batch_size=8`, Intel Core Ultra 7 255H, 16 hilos, cache local); mediana CLI de `13.101s` (`549.6` muestras/min).
+- VRAM: no aplica en la configuracion documentada; la inferencia se ejecuta en CPU.
+- GPU recomendadas: no disponible; el autor no documenta despliegue en GPU.
+- Cabe en GPU consumer: el codificador de 149.655.232 parametros podria caber en GPUs consumer, pero no se ha validado en la informacion disponible.
+- Opciones de despliegue: CLI `predict.py` del repositorio GitHub asociado; carga programatica con `transformers` + `joblib` + `huggingface_hub`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 525-550 muestras/min en CPU (Intel Core Ultra 7 255H, 16 hilos, `batch_size=8`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Spearman test | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---|---|
-| E2-W (este artefacto) | ModernBERT + SVR | 149.655.232 (encoder) | 128 | `0.3854` | Apache 2.0 | Hugging Face + GitHub |
-| E1 (variante del mismo estudio) | ModernBERT + SVR | 149.655.232 (encoder) | 128 | `0.3891` | Apache 2.0 | Referenciada en el estudio |
-| E2 (variante del mismo estudio) | ModernBERT + SVR | 149.655.232 (encoder) | 128 | `0.3480` | Apache 2.0 | Referenciada en el estudio |
-| `nicher92/swedish_correctness_classifier` | Clasificador de correccion en sueco | No disponible | No disponible | No disponible | No disponible | GitHub (dataset de partida) |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `m-folder/modernbert-base-sv-grammaticality-svr` (este) | 149.655.232 (codificador) + SVR | 128 tokens | Puntuacion de gramaticalidad en sueco | Apache 2.0 | Hugging Face (artefacto `joblib`) |
+| `AI-Sweden-Models/ModernBERT-base` | 149.655.232 | no disponible | Codificador base multiuso | Apache 2.0 (aviso de uso investigador) | Hugging Face |
+| `nicher92/swedish_correctness_classifier` (starter oficial) | no disponible | no disponible | Clasificacion de correccion en sueco | no disponible | GitHub |
 
-No se dispone de datos de benchmarks de terceros comparables en la informacion proporcionada.
+No se dispone de resultados de benchmarks de los modelos alternativos en la informacion proporcionada, por lo que no es posible una comparacion cuantitativa directa.
 
 ## Limitaciones y advertencias
 
-- El mean pooling congelado comprime las predicciones hacia el centro de la escala y sobrepuntua con frecuencia errores morfosintacticos sutiles de un solo token (concordancia de plural, formas finitas frente a infinitivo).
-- Los ejemplos sinteticos de entrenamiento no han sido validados por hablantes nativos.
-- El artefacto `svr.joblib` usa deserializacion de Python (`pickle`/`joblib`), que puede ejecutar codigo arbitrario si se carga desde fuentes no confiables; debe cargarse solo desde este repositorio y verificarse el SHA256 `a42d9f3d9793ac7110bbe4030efaead0553b07e83ddfe1e4c7a872bed31caf30`.
-- El encoder base se distribuye bajo Apache 2.0 con aviso de sus autores de que es un artefacto de investigacion destinado a fines de investigacion.
-- Los datos sinteticos derivan de `UD_Swedish-Talbanken` (`CC BY-SA 4.0`); el dataset oficial de partida no se redistribuye por no haberse establecido permiso formal.
-- El modelo solo cubre sueco y una ventana de 128 tokens; no es adecuado para documentos largos sin fragmentacion previa.
-- La mejora frente a la variante E1 no es estadisticamente significativa; no debe presentarse como una mejora de rendimiento.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de puntuaciones erroneas por las limitaciones del pooling descritas.
-- No se han publicado resultados de benchmarks en la informacion disponible mas alla de los del propio estudio.
+- El pooling de media congelado comprime las predicciones hacia el centro de la escala y sobrepuntua con frecuencia errores morfosintacticos sutiles de un solo token (concordancia de plural, errores de finito/infinitivo).
+- El codificador base se distribuye con aviso de sus autores de que es un artefacto de investigacion destinado a fines de investigacion; el uso comercial debe evaluarse con cautela.
+- Los datos sinteticos derivan de `UD_Swedish-Talbanken` (CC BY-SA 4.0) y no han sido validados por hablantes nativos.
+- El conjunto oficial de entrenamiento (385 ejemplos) y el de validacion (93 ejemplos) son muy pequenos, lo que limita la robustez estadistica de las conclusiones.
+- Riesgo de seguridad: `svr.joblib` usa deserializacion de `pickle`/`joblib`, que puede ejecutar codigo arbitrario si se carga desde fuentes no confiables. Solo debe cargarse desde este repositorio y verificarse el SHA256 `a42d9f3d9793ac7110bbe4030efaead0553b07e83ddfe1e4c7a872bed31caf30`.
+- El modelo solo cubre sueco y frases de hasta 128 tokens; no soporta generacion, tool calling ni otras capacidades.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero la puntuacion puede ser erronea en frases fuera de distribucion o con errores no representados en el corpus de entrenamiento.
+- No se documentan sesgos demograficos o dialectales especificos; la ausencia de validacion nativa de los datos sinteticos es un caveat relevante.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/m-folder/modernbert-base-sv-grammaticality-svr
 - Repositorio de codigo: https://github.com/mohana-kamineni/swedish-grammaticality-scoring
-- Encoder base: https://huggingface.co/AI-Sweden-Models/ModernBERT-base
+- Codificador base: https://huggingface.co/AI-Sweden-Models/ModernBERT-base
 - Dataset sintetico: https://huggingface.co/datasets/m-folder/swedish-talbanken-synthetic-grammaticality
-- Dataset oficial de partida: https://github.com/nicher92/swedish_correctness_classifier
+- Dataset starter oficial: https://github.com/nicher92/swedish_correctness_classifier

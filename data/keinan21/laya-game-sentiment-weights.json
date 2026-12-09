@@ -5,7 +5,7 @@
   "author": "keinan21",
   "url": "https://huggingface.co/keinan21/laya-game-sentiment-weights",
   "created_at": "2026-12-07T17:02:14.000Z",
-  "updated_at": "2026-12-07T17:07:50.000Z",
+  "updated_at": "2026-12-08T11:46:02.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "laya",
+    "joblib",
     "safetensors",
     "sentiment-analysis",
     "game-reviews",
@@ -31,8 +32,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 737719272,
-  "storage_human": "738 MB",
+  "storage_bytes": 4105969247,
+  "storage_human": "4.1 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

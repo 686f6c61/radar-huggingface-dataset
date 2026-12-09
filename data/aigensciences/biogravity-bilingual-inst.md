@@ -2,105 +2,100 @@
 
 ## Resumen
 
-BioGravity-bilingual-Inst es un modelo de lenguaje especializado en dominio biomédico, publicado por AIGEN Sciences, Inc. y construido mediante ajuste por instrucciones sobre el checkpoint trillionlabs/Gravity-30B-A5B-0715. Se distribuye a traves de Hugging Face con la libreria transformers y el pipeline text-generation, y esta orientado a explicaciones biomédicas, instrucciones generales e investigacion asistida por herramientas a traves de la interfaz A1 (Biomni).
+BioGravity-bilingual-Inst es un modelo de lenguaje especializado en biomedicina, desarrollado por AIGEN Sciences, Inc. como un ajuste fino del modelo coreano Gravity-30B-A5B-Preview de Trillion Labs. Está diseñado para ofrecer explicaciones biomédicas, seguimiento de instrucciones y razonamiento asistido por herramientas dentro del entorno de agentes Biomni A1, un framework de investigación biomédica desarrollado por Stanford. El modelo emplea una arquitectura de mezcla de expertos dispersa (MoE) denominada `gravity_moe`, con atención multi-cabeza latente (MLA), y cuenta con 29.560 millones de parámetros totales, de los cuales aproximadamente 5.340 millones se activan por token.
 
-Tecnicamente es un transformer decoder-only con atencion MLA y mezcla de expertos dispersa (sparse MoE), implementado en la clase nativa `DeepseekV3ForCausalLM`. Cuenta con 29.558.812.672 parametros totales (unos 29,56 B) y aproximadamente 5,34 B de parametros activos contando las tablas de embeddings, distribuidos en 52 capas transformer con 64 expertos enrutados por capa MoE y 8 seleccionados por token. El limite de contexto configurado es de 131.072 tokens, aunque la evaluacion practica se realizo con una ventana de servicio de 49.152 tokens.
+La relevancia de este modelo radica en su enfoque bilingüe coreano-inglés aplicado a un dominio vertical exigente como es la biomedicina, combinado con un protocolo de agente específico que define tokens especiales para razonamiento, ejecución de código, observación de herramientas y respuesta final. Esto lo posiciona como una pieza pensada para pipelines de investigación donde el modelo debe interactuar con herramientas computacionales y datos biológicos, no solo generar texto.
 
-Su relevancia actual reside en dos factores: por un lado, es un modelo bilingue coreano-ingles enfocado a un dominio cientifico concreto, un nicho poco cubierto por los modelos generalistas; por otro, incorpora de forma nativa un formato de razonamiento explicito (`<think>...</think>`) y un protocolo de uso de herramientas con tokens especiales dedicados (`<execute>`, `<solution>`, `<observation>`) disenado para ejecutar codigo dentro de un runtime de agentes. El repositorio, de 118,3 GB, almacena los pesos en FP32 y no declara licencia.
+Con una ventana de contexto configurada de 131.072 tokens y licencia Apache 2.0, el modelo se distribuye como un checkpoint fusionado completo en 24 shards de safetensors, junto con tokenizer, plantilla de chat y metadatos del protocolo A1. Su publicación está vinculada al programa surcoreano de modelos fundacionales especializados por dominio, financiado por el MSIT y administrado por NIPA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con atencion MLA y MoE disperso (`DeepseekV3ForCausalLM`) |
-| Parametros totales | 29.558.812.672 (29,56 B) |
-| Parametros activos | Aproximadamente 5,34 B, contando tablas de embeddings |
-| Longitud de contexto | 131.072 tokens configurados; 49.152 tokens evaluados en serving |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP32; inferencia evaluada en BF16) |
+| Arquitectura | `GravityMoEForCausalLM` (`gravity_moe`), MoE dispersa con MLA |
+| Parametros totales | 29.558.812.672 (29,56B) |
+| Parametros activos | Aproximadamente 5,34B por token |
+| Longitud de contexto | 131.072 tokens configurados |
+| Tipos de cuantizacion | No disponible (entrenado en FP32, inferencia soportada en BF16) |
 | Idiomas soportados | Coreano (ko) e ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (24 shards, aproximadamente 118,3 GB, FP32) |
-| Capas transformer | 52 |
-| Expertos enrutados | 64 por capa MoE, 8 seleccionados por token |
-| Tamano de vocabulario / tokenizer | 151.552 / 151.371 |
-| Precision almacenada | FP32 |
-| Precision de inferencia evaluada | BF16 |
-| Version de transformers verificada | 4.57.6 |
-| Modelo base | trillionlabs/Gravity-30B-A5B-0715 |
-| Interfaz de herramientas | A1: `<execute>`, `<solution>`, `<observation>` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (24 shards), precision almacenada FP32 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer decoder-only con atencion MLA (Multi-head Latent Attention) y una capa MoE dispersa en la que cada token activa 8 de los 64 expertos enrutados disponibles por capa. Esta combinacion reduce el coste computacional por token en inferencia respecto a un modelo denso del mismo tamano: se activan aproximadamente 5,34 B de parametros sobre un total de 29,56 B. La implementacion corresponde a la clase nativa `DeepseekV3ForCausalLM` de transformers, y el autor indica que la configuracion, el reparto de expertos, el tokenizer y los ajustes de RoPE forman un conjunto verificado que debe mantenerse unido.
+El modelo se basa en `GravityMoEForCausalLM`, una arquitectura de mezcla de expertos dispersa con 52 capas y 64 expertos enrutados, de los cuales se seleccionan 8 por token. Incorpora atención multi-cabeza latente (MLA), un mecanismo que comprime las representaciones de clave y valor para reducir el coste de memoria del KV cache, algo especialmente relevante en contextos largos como los 131.072 tokens configurados. El checkpoint se distribuye fusionado, en precisión FP32 y dividido en 24 shards de safetensors, aunque la inferencia está pensada para ejecutarse en BF16.
 
-El modelo deriva del checkpoint trillionlabs/Gravity-30B-A5B-0715 mediante ajuste por instrucciones, y los tags del repositorio lo etiquetan como instruction-tuning bilingue con especializacion biomédica. No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO; tampoco se documentan innovaciones adicionales mas alla de la decodificacion con modo de razonamiento explicito y el protocolo de acciones A1. La model card solo especifica el formato de respuesta: por defecto, `add_generation_prompt=True` deja el prompt dentro de un segmento `<think>` abierto, y el modelo genera el resto del texto, incluido el cierre `</think>` y la respuesta o accion posterior. La plantilla acepta `enable_thinking=False` para precargar un segmento vacio.
+El modelo parte de Gravity-30B-A5B-Preview y se ajusta mediante instrucciones para el dominio biomédico y para el protocolo de agente Biomni A1. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica más destacable es la integración de un protocolo de agente con tokens especiales dedicados (`execute`, `solution`, `observation` y las etiquetas think), que estructuran el bucle de razonamiento-acción-observación propio de los sistemas agénticos. La plantilla de chat abre por defecto un segmento think, y es posible desactivarlo pasando `enable_thinking=False`.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat propia (tokenizer y chat template incluidos en el repositorio).
-- Explicaciones y razonamiento en dominio biomédico, con foco en contenido cientifico y de investigacion.
-- Instrucciones generales fuera del dominio biomédico, heredadas del modelo base.
-- Modo de razonamiento explicito mediante el formato nativo `<think>...</think>`.
-- Uso de herramientas a traves de la interfaz A1 de Biomni: acciones de codigo con `<execute>Python</execute>`, observaciones con `<observation>...</observation>` y respuesta final con `<solution>...</solution>`.
-- Ejecucion de codigo asistida: el harness ejecuta las acciones, anade las observaciones y solicita al modelo la siguiente decision.
-- Soporte de esquemas `tools=` y de mensajes XML `<tool_call>`, heredados de la plantilla del modelo base (la integracion A1 utiliza el protocolo execute/solution).
-- Bilinguismo coreano-ingles declarado de forma explicita.
-- Capacidades multilingues adicionales: no disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto y explicaciones biomédicas en coreano e inglés.
+- Razonamiento multi-paso estructurado mediante etiquetas think.
+- Ejecución de código Python dentro del bucle de agente, delimitada por etiquetas execute.
+- Recepción e interpretación de resultados de herramientas mediante etiquetas observation.
+- Emisión de respuestas finales delimitadas por etiquetas solution.
+- Soporte de tool calling y uso de herramientas a través del protocolo A1 de Biomni.
+- Seguimiento de instrucciones conversacionales multi-turno.
+- Capacidades bilingües coreano-inglés; otros idiomas no garantizados.
+- Integración con el entorno Biomni A1 para investigación biomédica asistida.
 
 ## Casos de uso
 
-- Asistencia a investigacion biomédica: el modelo puede responder consultas sobre literatura cientifica, mecanismos fisiopatologicos o interpretacion de resultados en coreano e ingles, apoyandose en su ajuste especifico de dominio.
-- Analisis de datos en pipelines de laboratorio: mediante la interfaz A1, el modelo puede emitir bloques `<execute>` con codigo Python para procesar ficheros de datos experimentales, recibir el resultado como `<observation>` e iterar hasta emitir una conclusion en `<solution>`.
-- Documentacion cientifica bilingue: traduccion y adaptacion de resumenes, protocolos o fichas tecnicas entre coreano e ingles manteniendo terminologia especializada, aprovechando su ventana de contexto de hasta 49.152 tokens evaluados para documentos largos.
-- Atencion al cliente en el sector biofarmaceutico: gestion de conversaciones multi-turno con contexto extenso para resolver dudas sobre productos, fichas de seguridad o procedimientos, con la ventana configurada de 131.072 tokens como limite arquitectonico.
-- Extraccion y estructuración de informacion de articulos: procesamiento de textos cientificos largos (hasta decenas de miles de tokens) para resumir, clasificar por tematica o extraer entidades biomédicas.
-- Agentes de investigacion automatizados: integracion en un runtime tipo Biomni A1 donde el modelo actua como politica de decision, delegando la ejecucion de herramientas y el acceso al data lake en el entorno externo.
-- Asistente de formacion interna: generacion de material explicativo y preguntas de autoevaluacion sobre conceptos biomédicos para equipos cientificos, con salida en coreano o ingles.
+- Asistencia a investigadores en biomedicina: el modelo puede explicar conceptos como la diferencia entre correlación y causalidad en estudios observacionales, generando respuestas en coreano o inglés según la consulta del usuario.
+- Análisis de datos biológicos asistido por código: dentro de Biomni A1, el modelo genera fragmentos de Python en etiquetas execute para procesar datasets, y recibe los resultados como observaciones para continuar el razonamiento.
+- Revisión de literatura científica: con 131.072 tokens de contexto configurado, puede ingerir múltiples artículos o extractos largos y sintetizar hallazgos, aunque la model card advierte que el rendimiento a esa longitud no está validado.
+- Soporte a pipelines de investigación reproducibles: el protocolo A1 con tokens dedicados permite registrar y auditar cada paso de razonamiento, acción y observación, facilitando la trazabilidad en entornos de laboratorio.
+- Formación y divulgación científica en coreano: el modelo está optimizado para explicar conceptos biomédicos en coreano, lo que lo hace útil para materiales educativos dirigidos a ese mercado.
+- Prototipado de agentes biomédicos: sirve como base para construir asistentes que combinen razonamiento con ejecución de herramientas computacionales, aprovechando la plantilla de chat y el manifiesto de protocolo incluidos.
+- Evaluación comparativa de modelos de dominio: su resultado reportado en Biomni Eval1 (55,1% con harness) permite usarlo como referencia en experimentos de evaluación de agentes biomédicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni de evaluaciones biomédicas especificas, y no se dispone de comparaciones numericas con modelos similares.
+| Modelo | Harness de evaluacion | Precision |
+|---|---|---:|
+| BioGravity-bilingual-Inst | No aplicado | 39,72% |
+| BioGravity-bilingual-Inst | Aplicado | 55,1% |
+
+El único benchmark reportado es Biomni Eval1, del dataset `biomni/Eval1`. La diferencia entre ambas cifras refleja la dependencia del harness de evaluación, cuyo código y configuración están disponibles bajo petición a AIGEN Sciences. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos en BF16: aproximadamente 59 GB solo para los pesos, mas cache KV y memoria de runtime.
-- Pesos en FP32 (formato de publicacion): aproximadamente 118,3 GB en disco, repartidos en 24 shards de safetensors.
-- GPU recomendadas: la evaluacion oficial se realizo con una GPU B200 por replica de modelo y tensor-parallel-size 1.
-- Cabe en GPU de consumo: no con los pesos completos en BF16 (59 GB superan la VRAM de una RTX 4090 de 24 GB). No se documentan versiones cuantizadas que permitan su ejecucion en GPU de consumo.
-- Opciones de despliegue verificadas: vLLM 0.19.0 con transformers 4.57.6, y carga directa con `AutoModelForCausalLM` en transformers 4.57.6.
-- Configuracion de vLLM documentada: `--dtype bfloat16`, `--max-model-len 49152`, `--gpu-memory-utilization 0.85`, `--max-num-seqs 32`, `--max-num-batched-tokens 4096`, backend de atencion `TRITON_ATTN`, `VLLM_MLA_DISABLE=1` y `VLLM_WORKER_MULTIPROC_METHOD=spawn`.
-- Formatos GGUF, Ollama, llama.cpp y TGI: no disponible. El repositorio solo distribuye safetensors.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 59 GB solo para los pesos, más memoria para el KV cache y el runtime.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU con `device_map="auto"`.
+- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB, RTX 3090 de 24 GB) en BF16 sin cuantización, y la model card no documenta formatos cuantizados.
+- Opciones de despliegue: Transformers 4.57.6 con `trust_remote_code=True`, `accelerate` y `attn_implementation="eager"`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- El contexto de 131.072 tokens incrementa notablemente los requisitos de memoria del KV cache; la model card advierte que el límite configurado no implica rendimiento validado a esa longitud.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Idiomas | Licencia | Especializacion |
-|---|---|---|---|---|---|---|
-| BioGravity-bilingual-Inst | 29,56 B | Aproximadamente 5,34 B | 131.072 configurados / 49.152 evaluados | ko, en | no disponible | Biomedica, herramienta A1 |
-| trillionlabs/Gravity-30B-A5B-0715 (modelo base) | 29,56 B (misma familia arquitectonica) | Aproximadamente 5,34 B | no disponible | no disponible | no disponible | Generalista |
-| Otros modelos comparables de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| BioGravity-bilingual-Inst | 29,56B / ~5,34B | 131.072 | Apache 2.0 | Biomédico bilingüe ko-en con agente Biomni |
+| Gravity-30B-A5B-Preview | 30B / ~5B (familia) | No disponible | No disponible | Modelo base generalista coreano |
+| Lunit L1-30B-A5B | 30B / ~5B (familia) | No disponible | No disponible | Modelo biomédico del consorcio Gravity |
 
-No se dispone de datos verificados de alternativas en la informacion proporcionada. La etiqueta `deepseek_v3` del repositorio hace referencia a la arquitectura implementada en transformers (`DeepseekV3ForCausalLM`), no a una comparacion de rendimiento con el modelo DeepSeek-V3.
+La comparativa se limita a los modelos de la misma familia Gravity mencionados en la información disponible. No se dispone de datos de benchmarks comparables entre estos modelos ni de alternativas externas de la misma categoría con cifras verificables.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en la informacion disponible, por lo que no puede confirmarse que el uso comercial este permitido. Es un bloqueante para produccion hasta aclararlo.
-- No se han publicado benchmarks, de modo que el rendimiento real en tareas biomédicas o generales no esta cuantificado.
-- El autor advierte de que el limite de contexto de 131.072 tokens es una configuracion arquitectonica; el modelo se evaluo con 49.152 tokens y el rendimiento en el limite completo no se ha medido.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente critico en un dominio biomédico donde una respuesta incorrecta puede tener consecuencias sanitarias. No debe usarse como sustituto de criterio clinico o profesional.
-- Idiomas soportados limitados a coreano e ingles; el rendimiento en castellano u otras lenguas no esta documentado.
-- El almacenamiento en FP32 (118,3 GB) encarece el despliegue y obliga a conversion a BF16 o a cuantizacion no documentada.
-- El uso de herramientas A1 requiere un harness externo que ejecute el codigo y aporte las observaciones; el repositorio solo proporciona la politica del modelo, no el entorno de ejecucion ni el data lake.
-- Es obligatorio decodificar con `skip_special_tokens=False`: los seis tokens del protocolo A1 estan registrados como especiales y su eliminacion rompe los limites de accion.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe validacion externa de la comunidad sobre su comportamiento en produccion.
-- Sesgos conocidos: no disponible.
-- La fecha de creacion registrada (2026-09-12) y la actualizacion (2026-09-12) no permiten inferir historial de mantenimiento.
+- Uso previsto para investigación; el modelo está diseñado para operar en el entorno Biomni A1 y su rendimiento fuera de él puede degradarse.
+- Puede generar errores factuales en explicaciones y referencias; requiere verificación por expertos antes de usar los resultados.
+- El conocimiento se limita a la fecha de corte de los datos de entrenamiento; la literatura posterior debe recuperarse y verificarse por separado.
+- Rendimiento no garantizado en idiomas distintos del coreano y el inglés.
+- El resultado de 55,1% en Biomni Eval1 depende del harness de evaluación, disponible solo bajo petición, lo que dificulta la reproducibilidad independiente.
+- La ventana de 131.072 tokens es un límite configurado, no una garantía de calidad a esa longitud.
+- No se documentan sesgos específicos ni procesos de alineación (RLHF/DPO) en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero las limitaciones de precisión factual y la dependencia del entorno A1 deben tenerse en cuenta en producción.
+- Es necesario preservar los seis tokens especiales de acción/observación y mantener juntos tokenizer, plantilla de chat y `protocol_manifest.json` durante el despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aigensciences/BioGravity-bilingual-Inst
-- Modelo base: https://huggingface.co/trillionlabs/Gravity-30B-A5B-0715
-- Paper, blog o repositorio de codigo del modelo: no disponible
-- Demo o espacio interactivo: no disponible
-- La busqueda web realizada no devolvio resultados relevantes sobre este modelo; los enlaces recuperados no guardan relacion con el contenido de la ficha.
+- Modelo base: https://huggingface.co/trillionlabs/Gravity-30B-A5B-Preview
+- Organización AIGEN Sciences: https://huggingface.co/aigensciences
+- Repositorio Biomni: https://github.com/snap-stanford/Biomni
+- Instrucciones de instalación de Biomni: https://github.com/snap-stanford/Biomni#installation
+- Dataset de evaluación Biomni Eval1: https://huggingface.co/datasets/biomni/Eval1
+- Model card de Lunit L1-30B-A5B: https://huggingface.co/learning-unit/L1-30B-A5B
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

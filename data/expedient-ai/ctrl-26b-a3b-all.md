@@ -2,107 +2,102 @@
 
 ## Resumen
 
-CTRL-26B-A3B · All es un ajuste fino (finetune) del modelo base Thinking Machines Inkling-2-Mini, desarrollado por expedient-ai. Se trata de un modelo de mezcla de expertos (MoE) con arquitectura de capas repetidas (looped), disenado para tareas de imagen-texto-a-texto (image-text-to-text) y con una ventana de contexto de 1M de tokens. El modelo cuenta con 26.388 millones de parametros totales y 3.400 millones de parametros activos por token, lo que lo situa en la categoria de modelos MoE eficientes en computo.
+CTRL-26B-A3B-All es un ajuste fino (finetune) de Inkling-2-Mini, un modelo de mezcla de expertos (MoE) con vision y capas intermedias repetidas, desarrollado por expedient-ai. El modelo base, creado por Thinking Machines, cuenta con 26.400 millones de parametros totales y 3.400 millones activos por token, y esta especializado en conocimiento de soporte tecnico de la propia organizacion Expedient. Esta variante "All" se entrena sobre la totalidad de los conjuntos de datos de Expedient (2.814 filas de entrenamiento), no solo sobre las filas de primera parte, lo que amplia la cobertura de conocimiento frente a la version CTRL-26B-A3B original.
 
-El modelo es un adaptador de conocimiento de soporte de Expedient fusionado en Inkling 2 Mini mediante LoRA (rango 32, alpha 32) sobre las proyecciones de atencion (query, key, value y output con compuerta) de las 24 capas. La diferencia clave respecto a CTRL-26B-A3B es que este modelo se entrena con todos los datasets de Expedient (2.814 filas de entrenamiento frente a 551 del modelo original), incluyendo filas de documentacion de proveedores y respuestas internas del asistente, no solo las filas propias marcadas como elegibles para entrenamiento.
+La relevancia de este lanzamiento radica en su combinacion de caracteristicas tecnicas poco habituales: un contexto de 1 millon de tokens, capacidades de vision (pipeline image-text-to-text) y una arquitectura MoE con "looping" (las capas intermedias se ejecutan tres veces). Ademas, el checkpoint conserva el formato original del modelo base, con tensores de expertos en NVFP4 y MXFP8, lo que permite cargarlo en cualquier infraestructura compatible con el modelo base.
 
-La relevancia actual del modelo radica en su combinacion de contexto ultralargo (1M tokens), capacidades de vision, arquitectura MoE con solo 3.4B de parametros activos y licencia Apache-2.0, lo que lo hace adecuado para despliegues empresariales de conocimiento de soporte con requisitos de eficiencia computacional. El checkpoint se distribuye en formato NVFP4 para los expertos y BF16 para las proyecciones de atencion, con un tamano de repositorio de 20.2 GB.
+El modelo se distribuye bajo licencia Apache-2.0, lo que facilita su uso comercial, y esta pensado para tareas de atencion al cliente, recuperacion de conocimiento documental y asistentes tecnicos con necesidades de contexto largo y entrada multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas repetidas (looped), vision-language |
-| Parametros totales | 26.388.646.440 (26.4B) |
-| Parametros activos | 3.4B por token |
+| Arquitectura | Transformer MoE con capas intermedias repetidas (looped) y torre de vision |
+| Parametros totales | 26.388.646.440 (26,4B) |
+| Parametros activos | 3,4B por token |
 | Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | NVFP4 (expertos), MXFP8 (expertos), BF16 (atencion), Q8_0 (GGUF disponible) |
+| Tipos de cuantizacion | NVFP4, MXFP8 (expertos); BF16 (atencion); GGUF Q8_0 disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (checkpoint original), GGUF (Q8_0) |
+| Formato de pesos | safetensors (checkpoint de 19,5 GB), GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Inkling 2 Mini de Thinking Machines, un MoE de vision-lenguaje con capas repetidas: las capas intermedias se ejecutan tres veces, lo que aumenta la profundidad efectiva sin incrementar el numero de parametros. La arquitectura incluye 24 capas con atencion completa, torre de vision, cabecera MTP (multi-token prediction), message gates de bucle, attention sinks y sesgo de posicion relativa. Los expertos enrutados y el router permanecen sin cambios respecto al modelo base. El checkpoint combina tensores NVFP4 y MXFP8 para los expertos (identicos byte a byte al base) con tensores BF16 para la atencion, donde se fusiona el adaptador LoRA.
+El modelo se basa en Inkling-2-Mini de Thinking Machines, una arquitectura de mezcla de expertos (MoE) con 24 capas en la que las capas intermedias se ejecutan tres veces (looping), lo que incrementa la profundidad efectiva sin aumentar proporcionalmente el numero de parametros. Incorpora una torre de vision que habilita la entrada image-text-to-text, y utiliza cabezas de prediccion multi-token (MTP). Los tensores de los expertos enrutados se almacenan en NVFP4 y MXFP8, mientras que las proyecciones de atencion se mantienen en BF16.
 
-El entrenamiento consistio en un LoRA de rango 32 y alpha 32 aplicado a las proyecciones query, key, value y output con compuerta de las 24 capas, inicializado desde el adaptador de CTRL-26B-A3B. Se realizaron 2 epocas adicionales sobre todas las filas de Expedient (352 pasos, 16 ejemplos por paso, learning rate 1e-4), tras el adaptador original entrenado 3 epocas sobre las filas propias. El dataset total contiene 2.863 filas unicas (2.623 de expedient-agent-dataset, 239 de cohesity-knowledge, 1 de expedient-engram), de las cuales 2.814 se usaron para entrenamiento y 49 se reservaron para validacion. La perdida en held-out fue de 1.974 en el paso 264 y 1.966 al final. La codificacion uso la plantilla de chat de Inkling con esfuerzo de razonamiento minimo, calculando la perdida solo sobre la respuesta y los tokens de fin de turno.
+El ajuste fino de CTRL-26B-A3B-All se realizo mediante LoRA (rango 32, alpha 32) sobre las proyecciones de query, key, value y salida con puerta de la atencion en las 24 capas, inicializado desde el adaptador de CTRL-26B-A3B. El entrenamiento consto de 2 epocas adicionales (352 pasos) sobre 2.814 filas unicas, con 16 ejemplos por paso y una tasa de aprendizaje de 1e-4. La perdida en el conjunto de validacion (held-out) fue de 1,974 en el paso 264 y 1,966 al final. El adaptador se fusiono en los tensores BF16 del checkpoint original, manteniendo los tensores de expertos NVFP4 y MXFP8 identicos byte a byte al modelo base. Los datos de entrenamiento incluyen 2.623 filas del conjunto expedient-agent-dataset, 239 filas de documentacion de Cohesity y 1 fila de expedient-engram, con 49 filas reservadas para validacion. Se utilizo la plantilla de chat de Inkling con esfuerzo de razonamiento minimo, calculando la perdida unicamente sobre la respuesta y sus tokens de fin de turno.
 
 ## Capacidades
 
-- Generacion de texto y respuestas factuales de soporte tecnico sobre servicios de Expedient, base de conocimiento y documentacion de proveedores (Cohesity).
-- Razonamiento multi-paso con niveles de esfuerzo configurables mediante la plantilla de chat: none, minimal, low, medium, high, xhigh, max (por defecto high).
-- Procesamiento de imagen y texto (image-text-to-text) gracias a la torre de vision heredada de Inkling 2 Mini.
-- Contexto ultralargo de 1M tokens para ingesta de documentacion extensa y conversaciones multi-turno prolongadas.
-- Capacidades de vision para interpretar capturas, diagramas o documentacion escaneada.
-- Soporte de tool calling y function calling heredado del modelo base (no se detalla en la model card, pero la arquitectura y el pipeline lo permiten).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de razonamiento configurable con etiquetas think gestionadas por la plantilla de chat.
-- Respuestas cortas y directas con esfuerzo minimo de razonamiento, adecuadas para consultas factuales de soporte.
+- Generacion de texto y respuestas conversacionales multi-turno con contexto de hasta 1M tokens.
+- Procesamiento de imagenes y texto combinados (image-text-to-text), gracias a la torre de vision integrada.
+- Razonamiento con esfuerzo configurable mediante la plantilla de chat: none, minimal, low, medium, high, xhigh, max (por defecto high).
+- Conocimiento especializado en servicios de Expedient, base de conocimiento interna y respuestas de soporte tecnico.
+- Conocimiento de documentacion de proveedores, como Cohesity (respaldo y recuperacion).
+- Capacidad de responder sobre historia y politica a partir del registro documentado, heredada del modelo base (Propaganda_Eval fact mean 3,98/5).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada sobre servicios de Expedient: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, recuperando y citando informacion de la base de conocimiento y documentacion de proveedores integrada en el entrenamiento.
-- Asistente de soporte tecnico para backup y recuperacion (Cohesity): las 239 filas de documentacion de proveedor permiten responder consultas sobre procedimientos de backup, restauracion y recuperacion con respuestas fundamentadas en la documentacion oficial.
-- Procesamiento de documentacion extensa con vision: gracias a la torre de vision y el contexto de 1M tokens, el modelo puede ingerir manuales escaneados, diagramas de arquitectura y capturas de pantalla para responder preguntas sobre ellos en una sola pasada.
-- Despliegue en una sola GPU con cuantizacion Q8_0: el GGUF Q8_0 y la arquitectura MoE con 3.4B activos permiten ejecutar el modelo en hardware de gama alta consumer o profesional con un solo acelerador, reduciendo costes de infraestructura.
-- Generacion de respuestas internas para asistentes corporativos: el modelo se entreno con respuestas internas del asistente de Expedient, por lo que es adecuado para automatizar respuestas en portales internos de empleados con conocimiento especifico de la organizacion.
-- Pipeline de CI/CD para validacion de conocimiento: el modelo puede integrarse en flujos automatizados que verifiquen consistencia de respuestas de soporte contra la base de conocimiento, usando el modo de razonamiento minimal para latencia baja.
-- Analisis de imagenes tecnicas en soporte: interpretacion de capturas de error, paneles de administracion o diagramas de red enviados por usuarios para diagnosticar incidencias.
-- Chatbot de documentacion de producto con contexto largo: ingestión de manuales completos y respuesta a preguntas que requieren cruzar informacion de multiples secciones del documento.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno sobre servicios de Expedient y su base de conocimiento, respondiendo con esfuerzo de razonamiento minimo para respuestas factuales rapidas y directas, gracias a los 1M tokens de contexto que permiten incluir historiales largos y documentacion de referencia.
+- Asistente de soporte tecnico interno: entrenado sobre respuestas de soporte y documentacion de proveedores (Cohesity), puede resolver consultas sobre respaldo y recuperacion de datos, integrandose en herramientas internas de helpdesk.
+- Recuperacion aumentada de conocimiento (RAG) con contexto largo: la ventana de 1M tokens permite inyectar grandes volumenes de documentacion tecnica sin truncar, adecuado para consultas que requieren cruzar multiples documentos.
+- Procesamiento de documentacion con imagenes: al aceptar entrada image-text-to-text, puede interpretar capturas de pantalla, diagramas de infraestructura o documentacion escaneada junto con la consulta textual.
+- Generacion de respuestas de soporte para revision humana: el modelo produce respuestas factuales breves con esfuerzo minimo, utiles como borradores que un agente humano valida antes de enviar.
+- Despliegue en infraestructura con GPU unica: el checkpoint de 19,5 GB en formato original y la version GGUF Q8_0 permiten servirlo con llama-server o transformers en entornos con recursos moderados, usando cuantizacion de expertos NVFP4 para reducir requisitos de memoria.
 
 ## Benchmarks y rendimiento
 
-Los resultados de la evaluacion de conocimiento de Expedient (300 preguntas held-out, graduadas por Gemma-3-27B-it a temperatura 0) estan pendientes en la model card:
+La model card indica que la evaluacion held-out de Expedient esta en curso y sus puntuaciones se anadiran proximamente. La tabla publicada muestra valores "pending" para Inkling 2 Mini (base), CTRL-26B-A3B y CTRL-26B-A3B-All en las 300 preguntas de validacion.
 
 | Modelo | Correctas | Puntuacion media (0-2) |
 |---|---:|---:|
 | Inkling 2 Mini (base) | pendiente | pendiente |
 | CTRL-26B-A3B | pendiente | pendiente |
-| CTRL-26B-A3B · All | pendiente | pendiente |
+| CTRL-26B-A3B-All | pendiente | pendiente |
 
-Datos adicionales documentados: Inkling 2 Mini obtiene un fact mean de 3.98/5 en Propaganda_Eval y menciona la cuenta oficial de un estado en el 0.25% de las respuestas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 53 GB (Transformers 5.26 expande los expertos NVFP4 a BF16 al cargar).
-- VRAM estimada con cuantizacion Q8_0 (GGUF): aproximadamente 20-22 GB, segun el tamano del repositorio (20.2 GB) y el checkpoint (19.5 GB).
-- GPU recomendadas: A100 80GB o H100 para BF16 completo; RTX 4090 (24GB) o A6000 (48GB) para Q8_0 GGUF.
-- Cabe en GPU consumer: si, en RTX 4090 con cuantizacion Q8_0, aunque el contexto de 1M tokens requerira gestion cuidadosa de la memoria KV.
-- Opciones de despliegue: llama.cpp (llama-server con `-ngl 99`), Transformers con `AutoModelForImageTextToText`, vLLM (compatible con endpoints segun tags), TGI (no confirmado).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Comando de ejemplo: `llama-server -m CTRL-26B-A3B-All-Q8_0.gguf -c 262144 -ngl 99 --jinja --temp 1.0 --top-p 1.0`.
+- VRAM estimada para inferencia: el checkpoint en formato original ocupa 19,5 GB; al cargar con transformers 5.26, los expertos NVFP4 se expanden a BF16, requiriendo aproximadamente 53 GB de memoria.
+- La version GGUF Q8_0 permite inferencia con llama-server; el comando de ejemplo usa `-ngl 99` para descargar todas las capas en GPU.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el volumen de memoria, se requiere al menos una GPU con 24 GB para el formato original cuantizado y del orden de 48-80 GB para la expansion BF16 (A100 80GB, H100 80GB).
+- Cabe en GPU de consumo: no disponible de forma explicita; el checkpoint original de 19,5 GB podria caber en GPUs de 24 GB (RTX 4090) si se mantiene el formato NVFP4 sin expansion, aunque no se confirma en la informacion.
+- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp / llama-server con GGUF, y cualquier runtime compatible con el modelo base Inkling-2-Mini.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Vision | Notas |
-|---|---|---:|---|---|---|---|
-| CTRL-26B-A3B · All | 26.4B | 3.4B | 1M | Apache-2.0 | Si | Entrenado con todos los datasets de Expedient (2.814 filas) |
-| CTRL-26B-A3B | 26.4B | 3.4B | 1M | Apache-2.0 | Si | Solo filas propias elegibles (551 filas) |
-| CTRL-35B-A3B-Preview | 35B | 3B | 1M | Apache-2.0 | Si | Vision, historia documentada |
-| CTRL-15B-A2.5B | 15B | 2.5B | 512K | Apache-2.0 | No | Atencion completa, historia documentada |
-| Inkling 2 Mini (base) | 26.4B | 3.4B | 1M | Apache-2.0 | Si | Modelo base sin ajuste de conocimiento Expedient |
+| Modelo | Parametros | Activos | Contexto | Vision | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| CTRL-26B-A3B-All | 26,4B | 3,4B | 1M | Si | Apache-2.0 | Entrenado sobre todos los datasets de Expedient (2.814 filas) |
+| CTRL-26B-A3B | 26,4B | 3,4B | 1M | Si | Apache-2.0 | Solo filas de primera parte (551 filas); perdida held-out 2,08 |
+| CTRL-15B-A2.5B | 15B | 2,5B | 512K | No | Apache-2.0 | Atencion completa, historia documentada |
+| CTRL-35B-A3B | 35B | 3B | 1M | Si | Apache-2.0 | Version preview, historia documentada |
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en conocimiento de soporte de Expedient y documentacion de Cohesity; su rendimiento fuera de ese dominio depende enteramente del modelo base Inkling 2 Mini.
-- La evaluacion de conocimiento de Expedient esta pendiente de publicacion; no hay evidencia cuantitativa del rendimiento del ajuste frente al base.
-- Riesgo de alucinacion en consultas fuera del dominio de entrenamiento o cuando la base de conocimiento no cubre la pregunta.
-- El entrenamiento uso solo 2.814 filas, lo que puede provocar sobreajuste a formulaciones concretas y baja generalizacion a variaciones de las preguntas.
-- La cuantizacion NVFP4 de los expertos requiere Transformers 5.26 o superior para expandir a BF16; versiones anteriores pueden no cargar el checkpoint correctamente.
-- El contexto de 1M tokens implica un consumo elevado de memoria KV; el despliegue en GPU consumer con Q8_0 puede requerir reducir la ventana efectiva.
-- No se dispone de informacion sobre sesgos conocidos ni sobre el rendimiento multilingue; la model card no documenta idiomas soportados.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo hereda las limitaciones y sesgos del base Inkling 2 Mini, no documentados en esta ficha.
-- El estado de publicacion indica que el checkpoint y el GGUF estaban subiendose en el momento de la model card; verificar la integridad de los archivos antes de desplegar en produccion.
+- El modelo esta especializado en conocimiento de Expedient y documentacion de Cohesity; su utilidad fuera de ese dominio depende del conocimiento general heredado de Inkling-2-Mini.
+- Riesgo de alucinacion en consultas fuera del dominio de entrenamiento, especialmente con esfuerzo de razonamiento minimo, que prioriza respuestas breves sobre verificacion.
+- La evaluacion held-out de Expedient aun no esta publicada, por lo que no hay metricas objetivas de calidad disponibles en el momento de la ficha.
+- El conjunto de entrenamiento es muy reducido (2.814 filas), lo que limita la generalizacion y puede provocar sobreajuste a los formatos de respuesta de Expedient.
+- Idiomas soportados no especificados; se desconoce el rendimiento en castellano u otros idiomas distintos del ingles.
+- La expansion de los expertos NVFP4 a BF16 al cargar con transformers incrementa los requisitos de memoria hasta unos 53 GB, lo que puede impedir el despliegue en GPUs de consumo.
+- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Inkling-2-Mini y de los datos de terceros (documentacion de Cohesity) incluidos en el entrenamiento.
+- El uso de la plantilla de chat y del parametro reasoning_effort es necesario para obtener el comportamiento esperado; ignorarlo puede degradar la calidad de las respuestas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/expedient-ai/CTRL-26B-A3B-All
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Version GGUF: https://huggingface.co/expedient-ai/CTRL-26B-A3B-All-GGUF
-- Modelo CTRL-26B-A3B (version con filas propias): https://huggingface.co/expedient-ai/CTRL-26B-A3B
-- Modelo CTRL-0.6B: https://huggingface.co/expedient-ai/CTRL-0.6B
-- Modelo CTRL-2B: https://huggingface.co/expedient-ai/CTRL-2B
-- Modelo CTRL-15B-A2.5B: https://huggingface.co/expedient-ai/CTRL-15B-A2.5B
-- Modelo CTRL-27B: https://huggingface.co/expedient-ai/CTRL-27B
-- Modelo CTRL-35B-A3B-Preview: https://huggingface.co/expedient-ai/CTRL-35B-A3B-Preview
-- Archivos del repositorio: https://huggingface.co/expedient-ai/CTRL-26B-A3B-All/tree/main
+- Modelo base Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- CTRL-26B-A3B (version first-party): https://huggingface.co/expedient-ai/CTRL-26B-A3B
+- CTRL-0.6B: https://huggingface.co/expedient-ai/CTRL-0.6B
+- CTRL-2B: https://huggingface.co/expedient-ai/CTRL-2B
+- CTRL-15B-A2.5B: https://huggingface.co/expedient-ai/CTRL-15B-A2.5B
+- CTRL-27B: https://huggingface.co/expedient-ai/CTRL-27B
+- CTRL-35B-A3B-Preview: https://huggingface.co/expedient-ai/CTRL-35B-A3B-Preview
+- Repositorio de archivos: https://huggingface.co/expedient-ai/CTRL-26B-A3B-All/tree/main

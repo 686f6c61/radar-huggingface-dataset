@@ -2,52 +2,54 @@
 
 ## Resumen
 
-Velvet2-3B-Speech es un modelo multimodal audio-texto desarrollado por AlmawaveLabs, un laboratorio italiano especializado en tecnologías del lenguaje. Se construye mediante fine-tuning del modelo de lenguaje Velvet2-3B sobre una arquitectura que incorpora un encoder de audio, lo que le permite procesar entradas de voz y generar respuestas textuales. El resultado es un modelo capaz de abordar tareas de reconocimiento automático del habla (ASR), respuesta a preguntas habladas (spoken query question answering) y resumen de audio, todo dentro de un único checkpoint.
+Velvet2-3B-Speech es un modelo multimodal audio-texto desarrollado por AlmawaveLabs, el laboratorio de IA de la empresa italiana Almawave. Se construye mediante fine-tuning del modelo de lenguaje Velvet2-3B (3.000 millones de parametros nominales, 4.550 millones reales segun safetensors) para anadirle capacidad de procesar audio directamente, sin necesidad de un pipeline ASR separado. El resultado es un unico modelo capaz de transcribir voz, responder preguntas formuladas oralmente y resumir contenido hablado.
 
-El modelo cuenta con 4.553.887.744 parámetros totales según los pesos en safetensors, lo que lo sitúa en la franja de los 4-5 mil millones de parámetros, a pesar de la denominación "3B" heredada del modelo base. Emplea la librería transformers con código personalizado (`custom_code`) y se distribuye en formato safetensors con un tamaño de repositorio de 9,4 GB. Soporta seis idiomas: inglés, italiano, portugués, español, alemán y francés.
+La relevancia del modelo esta en su enfoque de speech-native LLM: en lugar de encadenar un sistema de reconocimiento automatico del habla con un LLM de texto, Velvet2-3B-Speech integra ambas capacidades en una sola red, lo que reduce la latencia y los errores de propagacion entre etapas. Esta disenado principalmente para italiano e ingles, aunque declara soporte para portugues, espanol, aleman y frances.
 
-Su relevancia radica en la combinación de un modelo de lenguaje abierto con capacidades de comprensión de audio en un rango de tamaño manejable para despliegue en infraestructura moderada. La licencia Apache 2.0 y la disponibilidad de pesos abiertos (aunque con acceso restringido en Hugging Face) lo convierten en una opción atractiva para integraciones de voz en productos multilingües europeos, especialmente en el contexto italiano y de lenguas romances.
+Con licencia Apache 2.0 y pesos en safetensors, es un modelo atractivo para despliegues en produccion con requisitos de privacidad (inferencia local) y para investigacion en habla multilingue. El acceso esta restringido en Hugging Face: es necesario aceptar las condiciones del repositorio antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal audio-texto basado en Velvet2-3B con encoder de audio; detalles internos no especificados) |
+| Arquitectura | Transformer multimodal audio-texto (fine-tuning de Velvet2-3B con encoder de audio; detalles exactos no disponibles) |
 | Parametros totales | 4.553.887.744 |
-| Parametros activos | no disponible (no es MoE según la informacion disponible) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
 | Idiomas soportados | en, it, pt, es, de, fr |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Pipeline | audio-text-to-text |
+| Modelo base | AlmawaveLabs/Velvet2-3B |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de que se trata de un modelo multimodal audio-texto que combina el modelo de lenguaje Velvet2-3B con un componente de procesamiento de audio. La etiqueta `velvet_speech` y el uso de `custom_code` en transformers sugieren una implementación propia del pipeline de fusión audio-texto, probablemente con un encoder de audio que proyecta representaciones acústicas al espacio del modelo de lenguaje. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+Velvet2-3B-Speech parte de Velvet2-3B, un LLM transformer decoder-only de Almawave entrenado principalmente con datos en italiano e ingles. Sobre esa base se anade un modulo de procesamiento de audio y se realiza un fine-tuning supervisado para alinear representaciones acusticas con el espacio de tokens del LLM. El tag `velvet_speech` y la presencia de `custom_code` indican que el modelo requiere codigo propio del repositorio para cargarse con Transformers, probablemente para el encoder de audio y las capas de proyeccion.
 
-El modelo base Velvet2-3B es un modelo de lenguaje de AlmawaveLabs, y Velvet2-3B-Speech se obtiene por fine-tuning sobre él, como indica la etiqueta `base_model:finetune`. No se dispone de información sobre innovaciones técnicas específicas como decodificación especulativa o atención lineal.
+No se dispone de informacion publica sobre el numero de tokens de audio utilizados, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla si el encoder de audio es un modelo preentrenado (tipo Whisper o wav2vec2) o entrenado desde cero. El modelo se declara como `feature-extraction` y `audio-text-to-text`, lo que sugiere que puede usarse tanto para generar texto a partir de audio como para extraer representaciones internas.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR): transcripción de audio a texto en seis idiomas.
-- Respuesta a preguntas habladas (spoken query question answering): el modelo recibe una pregunta en audio y genera una respuesta textual.
-- Resumen de audio: síntesis de contenido hablado en un resumen escrito.
-- Procesamiento audio-texto a texto (`audio-text-to-text`): pipeline multimodal que acepta audio y produce texto.
-- Capacidades multilingües en inglés, italiano, portugués, español, alemán y francés.
-- Extracción de características (`feature-extraction`) según las etiquetas del modelo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales (thinking mode, visión, audio bidireccional): no disponible salvo la entrada de audio.
+- Reconocimiento automatico del habla (ASR) en seis idiomas: ingles, italiano, portugues, espanol, aleman y frances.
+- Respuesta a preguntas formuladas oralmente (spoken query question answering): el modelo recibe audio con una pregunta y genera la respuesta en texto.
+- Resumen de contenido hablado (summarization de audio).
+- Procesamiento audio-texto a texto en un unico paso, sin pipeline ASR + LLM separado.
+- Extraccion de caracteristicas (feature extraction) del audio para tareas downstream.
+- Capacidades de texto heredadas de Velvet2-3B (generacion, comprension lectora), aunque no se documentan explicitamente en la model card.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Modo thinking o razonamiento explicito: no disponible.
 
 ## Casos de uso
 
-- Transcripción de reuniones y actas: el modelo puede convertir grabaciones de audio en texto en cualquiera de los seis idiomas soportados, lo que resulta útil para equipos multilingües en Europa que necesitan documentar reuniones sin depender de servicios en la nube.
-- Atención al cliente por voz: integrado en un sistema IVR, el modelo puede recibir la consulta hablada del usuario y generar una respuesta textual que luego se sintetice a voz, aprovechando su capacidad de spoken query question answering en italiano, español y portugués.
-- Subtitulado automático de contenido audiovisual: para plataformas de vídeo o podcasts en lenguas romances y germánicas, el modelo ofrece transcripción directa sin necesidad de pipelines separados de ASR y traducción.
-- Resumen de notas de voz y mensajes de audio: en aplicaciones de mensajería, el modelo puede resumir mensajes de voz largos en texto breve, mejorando la accesibilidad y la productividad.
-- Asistentes de voz para domótica o dispositivos embebidos: su tamaño de aproximadamente 4,5 mil millones de parámetros permite despliegue en GPUs de gama media, lo que lo hace viable para asistentes locales que priorizan privacidad.
-- Investigación en interacción voz-lenguaje: al ser un modelo abierto con licencia Apache 2.0, sirve como base para experimentos académicos sobre fusión audio-texto y evaluación multilingüe en lenguas europeas menos representadas.
-- Accesibilidad para personas con discapacidad visual: conversión de contenido hablado en texto estructurado y resúmenes que pueden ser leídos por lectores de pantalla.
+- Transcripcion de reuniones y actas: el modelo puede convertir audio de reuniones en texto y, al estar integrado con el LLM base, generar directamente un resumen estructurado con acuerdos y tareas, sin necesidad de encadenar dos sistemas.
+- Atencion al cliente por voz: integrado en un sistema telefonico, permite transcribir la consulta del usuario y generar una respuesta contextualizada en una sola pasada, reduciendo la latencia frente a pipelines ASR + LLM.
+- Subtitulado y transcripcion multilingue: con soporte para seis idiomas, es util para generar subtitulos en contenido audiovisual europeo, especialmente en italiano, portugues y espanol.
+- Asistentes de voz para dispositivos edge: con 4.550 millones de parametros, puede cuantizarse y desplegarse en GPUs de consumo o servidores modestos, lo que lo hace viable para asistentes locales con requisitos de privacidad.
+- Analisis de llamadas en contact center: transcripcion y resumen automatico de llamadas para control de calidad, deteccion de intencion y generacion de informes, aprovechando el soporte multilingue.
+- Accesibilidad: conversion de contenido hablado (podcasts, clases, audiolibros) en texto resumido para personas con discapacidad auditiva.
+- Investigacion en speech LLMs: al ser Apache 2.0 y tener un tamano manejable, sirve como base para experimentos de fine-tuning en tareas de audio-texto en lenguas romanicas.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +57,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4,55 mil millones de parámetros, en precisión FP16 se requieren aproximadamente 9,1 GB solo para los pesos, más overhead de activaciones y del encoder de audio; en cuantización de 8 bits, alrededor de 4,6 GB; en 4 bits, unos 2,3 GB (estimaciones teóricas, no confirmadas por el autor).
-- GPU recomendadas: para FP16, una GPU con 16 GB o más (RTX 4090, A10G, L4, A100 40GB); para cuantización 8 bits, una RTX 3090/4090 o RTX 4060 Ti de 16 GB; para 4 bits, potencialmente una RTX 3060 de 12 GB o superior.
-- ¿Cabe en consumer GPU? Sí, en GPUs de consumo con suficiente VRAM (RTX 3090, RTX 4090, RTX 4060 Ti 16GB) siempre que se use cuantización o FP16 según el caso.
-- Opciones de despliegue: transformers (librería nativa, requiere `trust_remote_code=True` por el uso de `custom_code`); compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada en la información disponible.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 9-10 GB solo para los pesos (4.550 millones de parametros), mas el coste del encoder de audio y el KV cache; en la practica, se recomienda al menos 16 GB.
+- Cuantizacion a 8 bits: en torno a 5-6 GB de pesos, viable en GPUs de 8-12 GB.
+- Cuantizacion a 4 bits: en torno a 3 GB de pesos, aunque la disponibilidad de pesos cuantizados no esta confirmada.
+- GPUs recomendadas: A100 40 GB o H100 para produccion de alto throughput; RTX 4090 (24 GB) o L4 (24 GB) para despliegues de una sola GPU; RTX 3090/4080 (16-24 GB) para desarrollo.
+- Cabe en GPU de consumo: si, en modelos con 12 GB o mas en FP16, y en GPUs de 8 GB con cuantizacion.
+- Opciones de despliegue: Transformers con `custom_code` (requiere `trust_remote_code=True`); compatible con vLLM y TGI solo si el codigo custom lo permite (no confirmado); llama.cpp/Ollama no confirmado por falta de pesos GGUF.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Velvet2-3B-Speech | 4,55 B | no disponible | en, it, pt, es, de, fr | Apache 2.0 | Restringido (gated) |
-| Qwen2-Audio-7B-Instruct | ~8 B | no disponible en la informacion | multilingue (incluye es, en, etc.) | Apache 2.0 (según versión) | Abierto |
-| Whisper large-v3 | ~1,55 B | N/A (ASR) | multilingue | MIT | Abierto |
-| SALMONN-7B | ~7 B | no disponible | multilingue | no disponible | Abierto |
+| Velvet2-3B-Speech | 4.550 M | no disponible | en, it, pt, es, de, fr | Apache 2.0 | gated |
+| Qwen2-Audio-7B-Instruct | 8.200 M aprox. | no disponible | multilingue (amplio) | Apache 2.0 (variante) | abierto |
+| Whisper large-v3 | 1.550 M | 30 s por ventana | multilingue | MIT | abierto |
+| SALMONN-7B | 7.000 M aprox. | no disponible | multilingue | no comercial | abierto |
 
-La comparación con Qwen2-Audio y SALMONN es aproximada, ya que no se dispone de benchmarks del modelo Velvet2-3B-Speech para contrastar rendimiento. Whisper large-v3 es un modelo exclusivamente ASR, mientras que Velvet2-3B-Speech cubre ASR, QA hablado y resumen, lo que amplía su ámbito de aplicación. La licencia Apache 2.0 de Velvet2-3B-Speech es permisiva para uso comercial, aunque el acceso restringido en Hugging Face exige aceptar condiciones.
+Velvet2-3B-Speech se situa en un punto intermedio: mas pequeno que Qwen2-Audio o SALMONN, lo que facilita el despliegue en hardware modesto, pero con un enfoque mas centrado en lenguas europeas (italiano, portugues, espanol). Frente a Whisper, que solo transcribe, Velvet2-3B-Speech anade generacion de respuestas y resumenes en el mismo modelo. La comparacion directa de rendimiento no es posible sin benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre datos multilingües, puede heredar sesgos de género, acento o dialecto presentes en los corpus de audio.
-- Riesgo de alucinación: como modelo generativo, puede producir transcripciones o respuestas que no se correspondan con el audio de entrada, especialmente en condiciones de ruido o acentos no representados.
-- Limitaciones de contexto o idioma: aunque soporta seis idiomas, no se especifica el rendimiento relativo por idioma; las lenguas con menos datos (portugués, alemán, francés) podrían tener menor precisión que italiano o inglés.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso está restringido (gated) en Hugging Face, por lo que es necesario aceptar las condiciones del autor antes de descargar los pesos.
-- Caveats para producción: el uso de `custom_code` implica que el modelo requiere `trust_remote_code=True` en transformers, lo que añade un riesgo de seguridad si no se audita el código; además, no se han publicado benchmarks que permitan estimar su calidad frente a alternativas consolidadas.
-- Tamaño real de parámetros (4,55 B) superior al que sugiere el nombre "3B", lo que puede afectar a las estimaciones de VRAM si se planifica el despliegue basándose en la nomenclatura.
+- Acceso restringido: es necesario aceptar las condiciones del repositorio en Hugging Face antes de descargar los pesos, lo que puede complicar la automatizacion de despliegues.
+- Requiere `trust_remote_code=True` por el uso de `custom_code`, lo que implica ejecutar codigo del autor del modelo; conviene auditar el repositorio antes de usarlo en produccion.
+- No se han publicado benchmarks, por lo que el rendimiento real en ASR y QA oral es desconocido y debe validarse en el dominio de uso.
+- Sesgos conocidos: no documentados; al entrenarse sobre datos de Almawave, es probable que tenga mejor cobertura del italiano que del resto de idiomas declarados.
+- Riesgo de alucinacion: como todo LLM generativo, puede inventar contenido al resumir o responder preguntas sobre audio ambiguo o con ruido.
+- Limitaciones de contexto: la longitud maxima de audio procesable no esta documentada; audios largos probablemente requieran segmentacion.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que conviene revisar.
+- Soporte de tool calling y agentes no confirmado; no asumir su disponibilidad sin pruebas.
+- El modelo base Velvet2-3B esta orientado a italiano e ingles; el soporte de aleman, frances y portugues puede ser limitado en comparacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AlmawaveLabs/Velvet2-3B-Speech
 - Modelo base: https://huggingface.co/AlmawaveLabs/Velvet2-3B
-- Organización AlmawaveLabs: https://huggingface.co/AlmawaveLabs
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Organizacion AlmawaveLabs: https://huggingface.co/AlmawaveLabs
+- Web de Almawave: https://www.almawave.com

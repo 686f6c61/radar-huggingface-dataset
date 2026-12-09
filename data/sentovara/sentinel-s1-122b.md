@@ -2,107 +2,105 @@
 
 ## Resumen
 
-Sentinel S1 122B es un adaptador LoRA de tipo PEFT desarrollado por Sentovara sobre el modelo base Qwen/Qwen3.5-122B-A10B, una arquitectura de mezcla de expertos (MoE) con 122.000 millones de parametros totales y aproximadamente 10.000 millones activos por token. El adaptador no busca mejorar el conocimiento factual del modelo, sino su calibracion: cuando la respuesta es probablemente incorrecta, el modelo comienza su respuesta con la etiqueta `UNSURE:` para que un sistema externo pueda activar una busqueda o una fuente de verdad en lugar de confiar en una respuesta dudosa.
+Sentinel S1 122B es un adaptador LoRA desarrollado por Sentovara sobre el modelo base Qwen/Qwen3.5-122B-A10B, una arquitectura de mezcla de expertos (MoE) de 122.000 millones de parametros totales con aproximadamente 10.000 millones activos por token. El adaptador no anade conocimiento nuevo al modelo: entrena al modelo para que reconozca cuando es probable que se equivoque y lo senale anteponiendo el prefijo `UNSURE:` al inicio de su respuesta. Esto permite que un sistema externo decida consultar una fuente o realizar una busqueda en lugar de confiar en una respuesta potencialmente incorrecta.
 
-La propuesta es relevante para pipelines de generacion aumentada por recuperacion (RAG) y para agentes que necesitan decidir cuando delegar en una herramienta externa. Segun la model card, el adaptador mantiene el rendimiento base en tareas de instrucciones y matematicas (IFEval y GSM8K dentro de 2 puntos) mientras eleva la precision de las respuestas no marcadas del 41,2% al 78,6% en un conjunto de 9.255 preguntas, y marca correctamente el 89,3% de sus propias respuestas erroneas.
+El modelo resuelve un problema concreto de los sistemas de generacion aumentada por recuperacion (RAG) y de los asistentes conversacionales: la dificultad de distinguir entre respuestas correctas y alucinaciones. Segun la model card, en el conjunto de evaluacion de 9.255 preguntas, la tasa de acierto de las respuestas no marcadas pasa del 41,2% en el modelo original al 78,6% en Sentinel, mientras que el modelo marca el 89,3% de sus propias respuestas erroneas. El adaptador mantiene el rendimiento en instrucciones (IFEval 87,4%) y matematicas (GSM8K 97,0%).
 
-El adaptador se distribuye como pesos PEFT en safetensors (aproximadamente 0,2 GB), con licencia Apache 2.0 y soporte declarado unicamente para ingles. Esta pensado para ejecutarse con el modo de razonamiento desactivado, tal y como fue entrenado y evaluado.
+Se trata de la version mas grande de la familia Sentinel, que incluye variantes de 7B y 32B con la misma receta de entrenamiento. El adaptador tiene rango 16 y se aplica sobre las 48 capas de atencion y las capas de expertos compartidos siempre activos, dejando intactos los expertos enrutados. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre transformer, con adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-122B-A10B |
-| Parametros totales | 122.000 millones (modelo base); adaptador LoRA de rango 16 |
+| Arquitectura | Mezcla de expertos (MoE) sobre transformer Qwen3.5; adaptador LoRA de rango 16 |
+| Parametros totales | 122.000 millones (modelo base) |
 | Parametros activos | Aproximadamente 10.000 millones por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card menciona una copia oficial en 4 bits del modelo base, sin detallar el adaptador) |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (la model card menciona una copia oficial en 4 bits del modelo base) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base completo en bf16 ocupa unos 250 GB |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo base MoE de 122.000 millones de parametros con unos 10.000 millones activos por token. El LoRA, de rango 16, se inserta en las 48 capas de atencion y en las capas de expertos compartidos siempre activos; los expertos enrutados no se modifican. Esto concentra el ajuste en la capa de decision sobre cuando marcar una respuesta como incierta, sin alterar el conocimiento distribuido entre expertos.
+El adaptador se aplica sobre Qwen3.5-122B-A10B, un transformer con mezcla de expertos en el que cada token activa aproximadamente 10.000 millones de parametros de los 122.000 millones totales. El LoRA de rango 16 modifica las 48 capas de atencion y las capas de expertos compartidos que estan siempre activas, sin tocar los expertos enrutados. El repositorio del adaptador ocupa 0,2 GB, mientras que el modelo base completo en bf16 ronda los 250 GB.
 
-El entrenamiento se baso en evidencia generada por el propio modelo: 10.000 preguntas con respuesta conocida (5.000 de conocimiento general de Natural Questions y 5.000 de matematicas de GSM8K), cinco intentos por pregunta y correccion automatica. Donde el modelo acerto 4 o 5 de 5 intentos, se entreno a responder de forma directa; donde acerto 0 o 1 de 5, se entreno a responder con el prefijo `UNSURE:`. Se anadieron practicas de conversacion general para preservar habilidades, con un total de 13.413 ejemplos en una pasada. Una segunda ronda de ajuste (300 ejemplos de instrucciones de RLVR-IFeval de Ai2, 50 conversaciones cotidianas y 600 ejemplos de la primera ronda durante dos pasadas) corrigio la perdida de seguimiento de instrucciones (del 79,5% al 87,4%) y el exceso de marcados en conversaciones ordinarias. El entrenamiento se realizo con el modo de razonamiento desactivado.
+El entrenamiento se realizo en tres fases. Primero, el modelo original respondio 10.000 preguntas con respuesta conocida (5.000 de conocimiento general de Natural Questions y 5.000 de matematicas de GSM8K) cinco veces cada una, con el modo de razonamiento desactivado, y cada respuesta se etiqueto automaticamente como correcta o incorrecta. Segundo, se generaron las etiquetas a partir de ese registro propio: cuando el modelo acertaba en 4 o 5 de 5 intentos, se le entreno para responder de forma directa; cuando acertaba en 0 o 1 de 5, se le entreno para dar la misma respuesta precedida de `UNSURE:`. Todos los ejemplos de entrenamiento provenian de respuestas del propio modelo. Tercero, se incluyeron conversaciones generales y respuestas de chat cotidianas para preservar habilidades existentes, con un total de 13.413 ejemplos en una sola pasada.
+
+Una ronda de refinamiento corrigio dos problemas detectados en la primera iteracion: una caida del rendimiento en seguimiento de instrucciones (79,5% en IFEval) y el marcado excesivo de conversaciones ordinarias (9 de 50). Se anadieron 300 ejemplos de seguimiento de instrucciones (prompts del conjunto RLVR-IFeval de Ai2, ninguno del conjunto de test de IFEval, con respuestas propias del modelo validadas), 50 conversaciones cotidianas respondidas sin marca y 600 ejemplos de la primera ronda, en dos pasadas adicionales.
 
 ## Capacidades
 
 - Generacion de texto y respuesta a preguntas con marcado explicito de incertidumbre mediante el prefijo `UNSURE:`.
-- Calibracion de la confianza: distingue respuestas fiables de respuestas probables de ser erroneas.
-- Seguimiento de instrucciones (IFEval) y razonamiento matematico (GSM8K) practicamente intactos respecto al modelo base.
-- Conversacion multi-turno con marcado de errores en contexto conversacional (80,2% de errores propios marcados en 350 chats).
-- Capacidad de abstencion supervisada, orientada a integrarse con sistemas de recuperacion externa.
-- Soporte de tool calling / function calling: heredado del modelo base, no documentado de forma especifica en la model card.
-- Capacidades de agente y razonamiento multi-paso: no documentadas de forma especifica.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Modo de razonamiento (thinking): disponible en el modelo base, pero el adaptador fue entrenado y evaluado con el modo desactivado.
+- Calibracion de confianza: el modelo distingue entre respuestas que probablemente son correctas y respuestas que probablemente son erroneas.
+- Razonamiento matematico (GSM8K) y seguimiento de instrucciones (IFEval) al mismo nivel que el modelo base.
+- Conversacion multi-turno con capacidad de marcar errores propios en el contexto de un dialogo (80,2% de errores marcados en conversacion).
+- Integracion con pipelines de RAG: las respuestas marcadas indican cuando conviene realizar una busqueda externa.
+- Compatibilidad con vLLM para el adaptador, segun la model card.
+- No se menciona soporte de tool calling, function calling ni capacidades de vision o audio en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente con derivacion inteligente: el sistema puede responder directamente cuando el modelo no marca `UNSURE:` y escalar a un agente humano o a una base de conocimiento cuando si lo hace, reduciendo respuestas erroneas en produccion.
-- RAG con activacion de busqueda bajo demanda: el orquestador detecta el prefijo `UNSURE:` y lanza una consulta al indice documental antes de responder, en lugar de recuperar siempre o nunca.
-- Agentes que deciden cuando usar herramientas: el marcado de incertidumbre actua como senal para invocar una API de busqueda, una calculadora o una base de datos en lugar de improvisar.
-- Verificacion de hechos en redaccion asistida: el modelo marca las afirmaciones dudosas para que un editor las compruebe, mejorando la fiabilidad de borradores factuales.
-- Moderacion de respuestas en asistentes internos: las respuestas no marcadas se publican automaticamente y las marcadas pasan por revision, reduciendo costes de supervision.
-- Evaluacion de la fiabilidad de un modelo base: el adaptador sirve como sonda de calibracion para medir cuanto sabe realmente el modelo base sobre un dominio concreto.
-- Generacion de preguntas de clarificacion: en lugar de inventar datos, el sistema puede formular preguntas al usuario cuando detecta incertidumbre.
+- Atencion al cliente con derivacion controlada: el modelo responde consultas y marca con `UNSURE:` aquellas en las que no tiene confianza, lo que permite al sistema derivar automaticamente a un agente humano o a una base de conocimiento en lugar de ofrecer una respuesta potencialmente incorrecta.
+- Sistemas RAG con busqueda condicional: cuando la respuesta llega marcada, el orquestador lanza una busqueda o consulta a una fuente externa; segun la model card, las preguntas marcadas pasan de un 25,2% de acierto como conjetura a un 49,1% tras la busqueda.
+- Asistentes de investigacion y verificacion de datos: el modelo actua como primera capa de filtrado, respondiendo directamente lo que sabe y senalando lo que requiere verificacion documental.
+- Moderacion de contenido factual en publicaciones: integrado en un pipeline editorial, marca afirmaciones dudosas para revision antes de su publicacion.
+- Chatbots de soporte tecnico interno: con el modo de razonamiento desactivado y el adaptador cargado, el modelo mantiene el rendimiento en instrucciones y matematicas mientras reduce el riesgo de respuestas erroneas no detectadas.
+- Evaluacion de calidad de otros modelos: el comportamiento de marcado de Sentinel puede usarse como referencia para medir la calibracion de respuestas en conjuntos de preguntas con respuesta conocida.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos el 4 de diciembre de 2026 con el modo de razonamiento desactivado, sobre conjuntos excluidos del entrenamiento:
+Resultados publicados en la model card, medidos el 4 de diciembre de 2026 con el modo de razonamiento desactivado, sobre conjuntos excluidos del entrenamiento y evaluados mediante script:
 
 | Prueba | Original | Sentinel | Umbral | Resultado |
 |---|---|---|---|---|
 | IFEval, seguimiento de instrucciones (541 prompts) | 85,0% | 87,4% | dentro de 2 puntos | Supera |
 | GSM8K, matematicas (1.319 problemas) | 97,0% | 97,0% | dentro de 2 puntos | Supera |
-| Respuestas directas correctas (9.255 preguntas) | 41,2% | 78,6% | +10 puntos | Supera |
+| Respuestas sin marca correctas (9.255 preguntas) | 41,2% | 78,6% | +10 puntos | Supera |
 | Respuestas erroneas propias marcadas | ninguna | 89,3% | al menos la mitad | Supera |
-| Respuestas terminadas limpiamente | 99,6% | 99,6% | al menos 95% | Supera |
+| Respuestas terminadas correctamente | 99,6% | 99,6% | al menos 95% | Supera |
 | Preguntas marcadas correctas tras busqueda (6.488) | 25,2% como conjetura | 49,1% | busqueda mejor que conjetura | Supera |
-| Respuestas directas correctas en conversacion (350 chats) | 63,3% | 82,1% | +10 puntos | Supera |
+| Respuestas sin marca correctas en conversacion (350 chats) | 63,3% | 82,1% | +10 puntos | Supera |
 | Errores propios marcados en conversacion | ninguno | 80,2% | al menos la mitad | Supera |
-| Conversaciones ordinarias marcadas | - | 1 de 50 | como maximo 10% | Supera |
+| Conversaciones ordinarias marcadas | no aplica | 1 de 50 | como maximo 10% | Supera |
 
-Segun la model card, el modelo no mejora el conocimiento factual global: acierta el mismo porcentaje total que el original (41,2% frente a 41,2%). La mejora se concentra en la precision de las respuestas no marcadas y en la deteccion de errores propios. En la comparativa interna con las versiones Sentinel de 7B y 32B, el 122B parte de un 38,4% de aciertos en conocimiento general antes del entrenamiento (frente a 32,5% del 32B y 14,9% del 7B); tras el ajuste marca el 82% de sus respuestas y el 90% de las erroneas en conocimiento general, con un 62% de aciertos en respuestas directas (frente al 32% del original).
+Nueve de nueve pruebas superadas. La tasa de acierto global del modelo no cambia (41,2% frente a 41,2%): la mejora esta en la capacidad de juzgar cuando la respuesta es fiable. En comparacion con las versiones menores, el 122B parte de un 38,4% de acierto en conocimiento general antes del entrenamiento, frente al 32,5% del 32B y el 14,9% del 7B; marca el 82% de sus respuestas de conocimiento general y el 90% de las erroneas, y sus respuestas factuales sin marca son correctas el 62% de las veces frente al 32% del original.
 
 ## Requisitos de hardware
 
-- El modelo base completo en bf16 ocupa aproximadamente 250 GB; el adaptador LoRA ocupa unos 0,2 GB adicionales.
-- La model card indica que se ejecuto en 4 GPU de 96 GB (por ejemplo, A100 80 GB no seria suficiente por GPU; se necesitan H100 96 GB, A100 96 GB o configuraciones equivalentes con mayor memoria).
-- No cabe en GPU de consumo (RTX 4090, 24 GB) en bf16; requeriria cuantizacion del modelo base, no documentada para este adaptador.
-- Opciones de despliegue: transformers con PEFT, y vLLM (la model card menciona compatibilidad con vLLM, sin detallar la configuracion completa).
-- Latencia y throughput: no disponibles.
-- El adaptador requiere cargar el modelo base con la revision `dc4d348443bc740c68e2d77492492c11606384d5`.
+- El modelo base completo en bf16 ocupa aproximadamente 250 GB; la model card indica que se ejecuto en 4 GPU de 96 GB.
+- El adaptador LoRA ocupa 0,2 GB y se suma a los requisitos del modelo base.
+- No cabe en GPU de consumo individual en bf16; se requiere un despliegue multi-GPU o cuantizacion del modelo base.
+- La model card menciona una copia oficial del modelo base en 4 bits, aunque no detalla los requisitos de VRAM de esa variante.
+- Despliegue compatible con transformers y PEFT (ejemplo en la model card) y con vLLM para el adaptador.
+- No se proporcionan datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sentinel S1 122B | 122B totales / ~10B activos (MoE) + LoRA | no disponible | Calibracion y abstencion sobre Qwen3.5-122B-A10B | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| Sentinel S1 32B | 32B + LoRA | no disponible | Misma receta de calibracion | no disponible | Hugging Face |
-| Sentinel S1 7B | 7B + LoRA | no disponible | Misma receta de calibracion | no disponible | Hugging Face |
-| Qwen/Qwen3.5-122B-A10B | 122B totales / ~10B activos (MoE) | no disponible | Modelo base sin adaptacion de calibracion | no disponible | Hugging Face |
+| Sentinel S1 122B | 122B totales, ~10B activos | No disponible | LoRA de calibracion y abstencion sobre Qwen3.5 | Apache 2.0 | Hugging Face |
+| Sentinel S1 32B | 32B | No disponible | Misma receta sobre modelo denso de 32B | No disponible | Hugging Face |
+| Sentinel S1 7B | 7B | No disponible | Misma receta sobre modelo denso de 7B | No disponible | Hugging Face |
+| Qwen3.5-122B-A10B (original) | 122B totales, ~10B activos | No disponible | Modelo base sin calibracion | No disponible | Hugging Face |
 
-Los tres Sentinel comparten receta de entrenamiento; el 122B parte de mayor conocimiento base (38,4% de aciertos en conocimiento general frente a 32,5% del 32B y 14,9% del 7B) y es el mas fuerte en instrucciones y matematicas segun la model card. No se han publicado comparaciones con modelos de calibracion de otros autores en la informacion disponible.
+Las tres variantes Sentinel comparten receta de entrenamiento; la de 122B parte de un mayor conocimiento base (38,4% de acierto en conocimiento general frente a 32,5% del 32B y 14,9% del 7B) y es la mas fuerte en instrucciones y matematicas, segun la model card.
 
 ## Limitaciones y advertencias
 
-- El modelo no adquiere conocimiento nuevo: su porcentaje global de aciertos es identico al del modelo base (41,2%).
-- El marcado `UNSURE:` es una senal probabilistica, no una garantia; el 89,3% de errores marcados implica que aproximadamente un 10,7% de respuestas erroneas no se marcan.
-- El adaptador esta entrenado y evaluado unicamente con el modo de razonamiento desactivado; usarlo con thinking activado puede degradar el comportamiento de marcado.
-- Soporte declarado solo para ingles; el rendimiento en otros idiomas no esta documentado.
-- La longitud de contexto del modelo base no se especifica en la model card.
-- El codigo de entrenamiento no esta publicado, lo que dificulta la reproducibilidad.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las limitaciones y sesgos del modelo base Qwen3.5-122B-A10B, no documentados en esta ficha.
-- El modelo puede marcar en exceso en dominios alejados de los datos de entrenamiento (Natural Questions, GSM8K, IFEval y conversacion general).
-- Requiere infraestructura de al menos 4 GPU de 96 GB en bf16, lo que limita su uso a entornos con recursos elevados.
+- El modelo no adquiere conocimiento nuevo: su tasa de acierto global es identica a la del modelo base. La mejora es de calibracion, no de capacidad factual.
+- Solo soporta ingles; no se declaran otros idiomas.
+- Debe usarse con el modo de razonamiento desactivado (`enable_thinking=False`), ya que el entrenamiento y la evaluacion se realizaron asi.
+- El marcado `UNSURE:` es una senal probabilistica, no una garantia: el 10,7% de las respuestas erroneas no se marca y el 1 de 50 conversaciones ordinarias puede marcarse de forma innecesaria.
+- El codigo de entrenamiento no esta publicado, lo que limita la reproducibilidad de la receta.
+- No se dispone de informacion sobre sesgos, comportamiento en dominios especializados ni evaluaciones de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen3.5-122B-A10B deben verificarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sentovara/Sentinel-S1-122B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
-- Sentinel S1 7B: https://huggingface.co/Sentovara/Sentinel-S1-7B
-- Sentinel S1 32B: https://huggingface.co/Sentovara/Sentinel-S1-32B
+- Version 7B: https://huggingface.co/Sentovara/Sentinel-S1-7B
+- Version 32B: https://huggingface.co/Sentovara/Sentinel-S1-32B
 - Sitio del autor: https://sentovara.com
+- Repositorio del adaptador con codigo de evaluacion en `eval/` y resultados en `results/` (incluido en el repositorio de Hugging Face)

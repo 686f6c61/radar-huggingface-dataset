@@ -5,7 +5,7 @@
   "author": "XimiaoZhang",
   "url": "https://huggingface.co/XimiaoZhang/ADiT-Base",
   "created_at": "2026-12-08T00:40:33.000Z",
-  "updated_at": "2026-12-08T02:30:34.000Z",
+  "updated_at": "2026-12-09T02:11:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-feature-extraction",
@@ -23,6 +23,7 @@
     "adit",
     "arxiv:2508.12931",
     "en",
+    "arxiv:2612.12232",
     "license:apache-2.0",
     "region:us"
   ],

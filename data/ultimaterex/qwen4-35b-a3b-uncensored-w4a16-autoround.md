@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-W4A16-AutoRound es una cuantizacion INT4 del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, un derivado del Qwen4-35B-A3B de Qwen al que se le han eliminado los mecanismos de rechazo mediante ablacion direccional (rank-2) sobre las capas 8 a 33. El autor de la cuantizacion es ultimaterex, que aplica AutoRound en esquema W4A16 con grupo de 128 y simetria, 200 iteraciones y calibracion de 128 secuencias de 2048 tokens. El objetivo es claro: hacer que un modelo MoE de gran tamano quepa y funcione en una unica GPU de 24 GB, en concreto una RTX 3090, mediante vLLM.
+Qwen4-35B-A3B-Uncensored-W4A16-AutoRound es una cuantizacion de 4 bits (W4A16) del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, una version del Qwen4-35B-A3B de Alibaba Qwen a la que se le han eliminado los mecanismos de rechazo mediante ablacion direccional. El trabajo de cuantizacion lo firma el usuario ultimaterex y utiliza AutoRound de Intel con formato compressed-tensors, pensado para servir el modelo con vLLM sobre una unica GPU de 24 GB.
 
-La relevancia practica esta en la combinacion de tres piezas: cuantizacion de pesos a INT4 manteniendo las activaciones en 16 bits, preservacion de una tabla n-gram en FP8 y de una capa MTP (multi-token prediction) en INT4 procedentes de Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE, y un script de despliegue (launch.sh) que configura el pool de KV en FP8 para alcanzar 172K tokens de cache. Segun la model card, el resultado mantiene la perplejidad practicamente intacta (3,478 frente a 3,508 del modelo censurado equivalente) y ofrece una velocidad de decodificacion de unos 186 tok/s con MTP activado.
+El modelo es un transformer de tipo mezcla de expertos (MoE) con etiqueta `qwen4_moe`. La model card declara una arquitectura de 35B de parametros totales con 3B activos (el sufijo A3B), aunque el recuento real de tensores en safetensors arroja 6.440.814.743 parametros, un dato que no cuadra con la denominacion comercial y que conviene tener en cuenta al planificar el despliegue. El repositorio ocupa 42,9 GB.
 
-El modelo es de tipo texto, licencia Apache 2.0 y esta pensado para despliegues self-hosted en los que el operador asume la responsabilidad del filtrado de contenido. No es un modelo para uso general sin supervision: la propia model card advierte de que no rechaza peticiones daninas.
+La relevancia de esta ficha es doble: por un lado ilustra el flujo de cuantizacion AutoRound W4A16 con decodificacion especulativa mediante capas MTP (multi-token prediction) para exprimir tarjetas consumer; por otro, es un ejemplo de modelo "abliterated" sin rechazos, con las implicaciones eticas y de seguridad que ello conlleva. La licencia es Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe), transformer con mezcla de expertos y capa MTP |
-| Parametros totales | 6.440.814.743 segun safetensors; la nomenclatura del modelo indica 35B-A3B (no disponible la discrepancia exacta entre ambos datos) |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmacion en la model card) |
-| Longitud de contexto | 128K tokens en el despliegue de referencia; needle a ~97K tokens con 5/5 aciertos |
-| Tipos de cuantizacion | INT4 W4A16 (pesos INT4, activaciones 16 bits), grupo 128, simetrica, AutoRound; tabla n-gram en FP8; capa MTP en INT4; KV cache en FP8 |
+| Arquitectura | Transformer MoE (tag `qwen4_moe`), con capas MTP para decodificacion especulativa |
+| Parametros totales | 35B declarados (3B activos); 6.440.814.743 segun safetensors |
+| Parametros activos | 3B (segun nomenclatura A3B) |
+| Longitud de contexto | 128K tokens (hasta 172K de KV pool en 1x RTX 3090 con KV fp8) |
+| Tipos de cuantizacion | W4A16 g128 simetrico (AutoRound, 200 iteraciones), expertos enrutados INT4 g32 con escalas recortadas por MSE, resto BF16; tabla n-gram FP8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con compressed-tensors, compatible con vLLM |
+| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de la familia Qwen4, con una capa adicional de prediccion multi-token (MTP) que acelera la decodificacion especulativa. La capa MTP original se sustituye por una version INT4 procedente de Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE, y la tabla n-gram del modelo base se conserva en FP8. El pipeline de construccion consta de tres pasos documentados: primero se aplica la edicion de ablacion de OpenUncensored (W' = W - 1.5 * B B^T W sobre los escritores residuales de las capas 8 a 33, 78 tensores) al release BF16 de Qwen; despues se cuantiza con AutoRound W4A16 g128 simetrico, 200 iteraciones y calibracion de 128 x 2048; finalmente se empalman la tabla n-gram FP8 y la capa MTP INT4.
+El modelo base es un transformer de mezcla de expertos de Qwen con 35B de parametros totales y 3B activos por token. Sobre ese base, OpenUncensored aplico una edicion de rango 2, `W' = W - 1.5 * B B^T W`, sobre los escritores residuales de las capas 8 a 33 (78 tensores), partiendo de la release BF16 de Qwen. Segun la model card, el resultado coincide con los pesos publicados por OpenUncensored (585 tensores identicos y los editados dentro de 1 ulp de bf16).
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovacion tecnica destacable es la combinacion de AutoRound con compressed-tensors para vLLM, que permite servir un MoE grande en una sola tarjeta de 24 GB manteniendo la cache KV en FP8 y la decodificacion especulativa por MTP. La model card indica que los pesos editados coinciden con los publicados por OpenUncensored dentro de 1 ulp de bf16 en 585 tensores identicos.
+La cuantizacion se realizo con AutoRound W4A16 g128 simetrico, 200 iteraciones y calibracion de 128 x 2048 muestras. Los pesos MTP se re-cuantizaron por separado (expertos enrutados INT4 g32 con escalas recortadas por MSE, el resto en BF16) a partir de los pesos MTP actualizados de Qwen de diciembre de 2026. Finalmente se injerto la tabla n-gram FP8 copiada sin cambios de Qwen/Qwen4-35B-A3B-FP8. No se documentan detalles sobre el dataset de preentrenamiento ni sobre fases de RLHF o DPO del modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Generacion de codigo, con soporte para documentos largos de codigo en la evaluacion de perplejidad.
-- Razonamiento multi-paso y modo thinking, con la salvedad de que la model card reporta resultados con thinking desactivado en la prueba de rechazos.
-- Recuperacion en contexto largo: needle a ~97K tokens con 5/5 aciertos y pool KV de 172K tokens en FP8.
-- Decodificacion especulativa mediante capa MTP, con ~186 tok/s en RTX 3090.
-- Capacidad de no rechazo (abliterated): responde a peticiones que el modelo original rechazaria.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Generacion de texto y razonamiento general, heredadas del Qwen4-35B-A3B base.
+- Generacion de codigo y matematicas, con mejora medida de throughput al activar `MTP_N=3` (aproximadamente +27 % en codigo y +20 % en matematicas frente a la capa MTP antigua).
+- Decodificacion especulativa mediante capas MTP integradas, con hasta 3 tokens de borrador por paso.
+- Ventana de contexto larga: recuperacion tipo needle a ~97K tokens con 5/5 aciertos.
+- Capacidad de seguir instrucciones sin rechazos: responde a peticiones daninas (3 rechazos de 100 prompts en el conjunto de evaluacion).
+- Servido como API compatible con OpenAI a traves de vLLM (`:8017`).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible.
-- Vision y audio: no disponible; el pipeline declarado es text-generation.
+- Modo thinking: la model card menciona evaluaciones con "thinking off", pero no detalla el modo.
 
 ## Casos de uso
 
-- Despliegue self-hosted en una sola RTX 3090: el modelo cabe en 24 GB con KV en FP8 y ofrece API compatible con OpenAI en el puerto 8017, adecuado para equipos con hardware consumer que necesitan un MoE grande sin cluster.
-- Procesamiento de documentos largos: con 128K de contexto y needle a ~97K, sirve para resumir contratos, informes o expedientes completos en una sola pasada.
-- Analisis de repositorios de codigo: la perplejidad medida sobre documentos y codigo (3,478) y el contexto largo permiten revisar modulos completos o responder preguntas sobre bases de codigo extensas.
-- Investigacion sobre alineacion y seguridad: al ser un modelo abliterated con solo 3 rechazos en 100 prompts daninos, es util para estudiar comportamientos, construir clasificadores de seguridad o evaluar filtros externos.
-- Generacion de contenido creativo sin restricciones editoriales: el operador puede aplicar sus propias politicas de moderacion en lugar de las del modelo base.
-- Prototipado rapido de agentes y pipelines: la velocidad de ~186 tok/s con MTP y la API OpenAI facilitan iteraciones en entornos de desarrollo con una unica GPU.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir el impacto de AutoRound W4A16 frente a FP8 o BF16 en un MoE de esta familia.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la ablacion direccional comparando tasas de rechazo (97 frente a 3 sobre 100 prompts) y perplejidad (3,508 frente a 3,478) con la version censurada, en un entorno controlado.
+- Despliegue en una unica RTX 3090: con KV en fp8 y `launch.sh` se obtiene una API OpenAI en el puerto 8017 con 128K de contexto, adecuada para prototipos y demos que no requieren hardware de centro de datos.
+- Generacion de codigo asistida en local: el modelo rinde especialmente con `MTP_N=3` (+27 % en codigo), por lo que encaja en asistentes de programacion autoalojados donde la latencia importa.
+- Procesamiento de documentos largos: la ventana de 128K y la recuperacion verificada a ~97K tokens permiten resumir o extraer informacion de contratos, informes o bases de codigo extensas.
+- Evaluacion de cuantizacion AutoRound: sirve como referencia practica para medir el impacto de W4A16 g128 con calibracion de 128 x 2048 frente al modelo BF16 original.
+- Investigacion sobre decodificacion especulativa: la capa MTP re-cuantizada permite medir el compromiso entre velocidad (+30 % en codigo y matematicas, -12 % en prosa con `MTP_N=3`) y tamano del pool KV (155K frente a 172K).
+- Experimentacion con contenido sin filtros en entornos cerrados: util para estudiar el comportamiento del modelo ante peticiones sensibles, siempre con supervision y sin exposicion a terceros.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, comparando con el equivalente censurado en W4A16 AutoRound sobre una RTX 3090:
+Resultados publicados por el autor en 1x RTX 3090, comparando con la version censurada W4A16 AutoRound:
 
 | Metrica | Censored W4A16 AutoRound | Este modelo |
 |---|---|---|
-| Rechazos en 100 prompts daninos, thinking off | 97 | 3 |
+| Rechazos (100 prompts daninos, thinking off) | 97 | 3 |
 | Perplejidad (docs de 32K tokens + codigo, KV FP8) | 3,508 | 3,478 |
 | Needle a ~97K tokens | 5/5 | 5/5 |
 | Pool KV con `KV=fp8 ./launch.sh` | 172K tokens | 172K tokens |
-| Decodificacion con `KV=fp8 ./launch.sh` (MTP) | ~183 tok/s | ~186 tok/s |
+| Decodificacion con `KV=fp8` (MTP) | ~190 tok/s | ~194 tok/s |
 
-La prueba de rechazos usa mlabonne/harmful_behaviors test[:100] con marcadores de palabra clave de Heretic, decodificacion greedy y 160 tokens. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 24 GB para el modelo cuantizado W4A16 con KV en FP8; el repo ocupa 42,3 GB en disco.
-- GPU recomendadas: RTX 3090 (referencia de la model card), y por extension Ampere o superior (A100, H100, RTX 4090, L40S).
-- Cabe en GPU consumer: si, en RTX 3090 y modelos con 24 GB o mas; requiere Ampere o arquitectura posterior.
-- Opciones de despliegue: vLLM mediante la imagen `vllm/vllm-openai:qwen4` y el script `launch.sh` incluido; opciones `KV=default|bf16max|fp8` y `OFFLOAD_GIB=8`.
-- Latencia y throughput: ~186 tok/s de decodificacion con MTP y KV FP8 en RTX 3090; no se publican datos de prefill ni de latencia por peticion.
-- Requisitos adicionales: Docker con runtime de NVIDIA y descarga previa del modelo con `hf download`.
+- VRAM: cabe en una unica GPU de 24 GB (RTX 3090) con KV en fp8 y contexto de 128K; el pool KV alcanza 172K tokens.
+- GPU recomendadas: RTX 3090 (medido), Ampere o superior en general; se desconoce el rendimiento en A100, H100 o RTX 4090.
+- Consumer GPU: si, en tarjetas de 24 GB o mas con arquitectura Ampere o posterior.
+- Opciones de despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` y Docker con runtime NVIDIA; el autor proporciona `launch.sh` con opciones `KV=default|bf16max|fp8`, `OFFLOAD_GIB=8` y `MTP_N=3`.
+- Latencia y throughput: ~194 tok/s en decodificacion con MTP y KV fp8 en una RTX 3090; con `MTP_N=3` se observa +30 % en codigo y matematicas y -12 % en prosa respecto a `MTP_N=1`.
+- RAM del sistema: la opcion `OFFLOAD_GIB=8` sugiere que parte de los pesos puede residir en RAM de host, aunque el autor no detalla el consumo total.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| ultimaterex/Qwen4-35B-A3B-Uncensored-W4A16-AutoRound | 6,44B en safetensors (nomenclatura 35B-A3B) | 128K | W4A16 AutoRound, KV FP8 | Apache 2.0 | Objeto de esta ficha; sin rechazos |
-| ultimaterex/Qwen4-35B-A3B-W4A16-AutoRound | mismo esquema | 128K | W4A16 AutoRound | Apache 2.0 | Version censurada; 97 rechazos en la misma prueba |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | modelo base sin cuantizar | no disponible | BF16 | Apache 2.0 | Referencia de calidad; requiere mas VRAM |
-| Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE | mismo esquema | no disponible | W4A16 con tabla n-gram FP8 | no disponible | Fuente de la tabla n-gram y la capa MTP |
+| ultimaterex/Qwen4-35B-A3B-Uncensored-W4A16-AutoRound | 35B (3B activos) | 128K | W4A16 AutoRound | Apache 2.0 | Sin rechazos; 24 GB GPU |
+| ultimaterex/Qwen4-35B-A3B-W4A16-AutoRound | 35B (3B activos) | 128K | W4A16 AutoRound | Apache 2.0 | Version censurada; misma receta |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B (3B activos) | no disponible | BF16 | Apache 2.0 | Modelo base sin cuantizar |
+| Qwen/Qwen4-35B-A3B-FP8 | 35B (3B activos) | no disponible | FP8 | Apache 2.0 | Release oficial en FP8 |
 
 ## Limitaciones y advertencias
 
-- El modelo no rechaza peticiones daninas: la model card lo advierte explicitamente. Cualquier despliegue orientado a terceros necesita filtrado y moderacion externos.
-- Riesgo de alucinacion inherente al modelo base y no mitigado por la cuantizacion; no se han publicado evaluaciones de factualidad.
-- La ablacion direccional puede degradar capacidades generales del modelo base; no se ofrecen benchmarks estandar que cuantifiquen esa perdida.
-- Idiomas soportados no documentados; el comportamiento multilingue no esta garantizado.
-- La discrepancia entre el nombre comercial (35B-A3B) y el recuento real de safetensors (6,44B) debe verificarse antes de dimensionar infraestructura.
-- La licencia Apache 2.0 permite uso comercial, pero el operador asume la responsabilidad legal del contenido generado y del cumplimiento normativo aplicable.
-- Dependencia de una imagen Docker concreta (`vllm/vllm-openai:qwen4`) y de Ampere o superior; no se garantiza funcionamiento en GPUs mas antiguas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente por parte de la comunidad.
+- El modelo no rechaza peticiones: responde a solicitudes daninas (3 rechazos de 100 en la evaluacion). El autor advierte explicitamente que el filtrado corre a cargo de quien lo despliegue.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad; como todo modelo generativo, puede producir contenido falso con aparente seguridad.
+- Discrepancia de parametros: la model card declara 35B totales y 3B activos, pero safetensors suma 6.440.814.743 parametros; conviene validar el recuento real antes de dimensionar el despliegue.
+- Idiomas soportados no documentados: no hay garantia de calidad fuera de los idiomas del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la responsabilidad legal y etica del contenido generado recae en el desplegador.
+- Dependencia de vLLM y de la imagen `vllm/vllm-openai:qwen4`: no se documenta compatibilidad con llama.cpp, Ollama o TGI.
+- Hardware limitado a Ampere o superior: no funciona en tarjetas mas antiguas.
+- Sin datos de benchmarks estandar: no se puede comparar de forma objetiva con otros modelos en tareas como MMLU o HumanEval.
+- El autor no documenta sesgos conocidos ni evaluaciones de robustez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ultimaterex/Qwen4-35B-A3B-Uncensored-W4A16-AutoRound
+- Hugging Face: https://huggingface.co/ultimaterex/Qwen4-35B-A3B-Uncensored-W4A16-AutoRound
 - Modelo base sin cuantizar: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Version censurada equivalente: https://huggingface.co/ultimaterex/Qwen4-35B-A3B-W4A16-AutoRound
-- Fuente de la tabla n-gram FP8 y la capa MTP INT4: https://huggingface.co/Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia Apache 2.0 del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Version censurada con la misma receta: https://huggingface.co/ultimaterex/Qwen4-35B-A3B-W4A16-AutoRound
+- Release oficial FP8 de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
 - Dataset de evaluacion de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Intel AutoRound: no disponible en la informacion proporcionada.

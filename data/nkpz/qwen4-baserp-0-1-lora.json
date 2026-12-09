@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "nkpz/Qwen4-BaseRP-0.1-LoRA",
+  "slug": "nkpz-qwen4-baserp-0-1-lora",
+  "author": "nkpz",
+  "url": "https://huggingface.co/nkpz/Qwen4-BaseRP-0.1-LoRA",
+  "created_at": "2026-12-09T09:02:27.000Z",
+  "updated_at": "2026-12-09T09:42:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 18087936,
+  "parameters_human": "18.1M",
+  "storage_bytes": 36179424,
+  "storage_human": "36 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER (MLX oQ8e) es una release de servicio en precisión mixta para Apple Silicon derivada del modelo base de DavidAU `Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU`, empaquetada por Solstice-AI. Se distribuye en formato MLX oQ8e (8 bits calibrado por matriz de importancia) y está pensada para ejecutarse sobre memoria unificada de chips Apple M-series mediante MLX-LM o el runtime Anvil.
+Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER es un checkpoint de servicio en formato Apple MLX con cuantización mixta oQ8e (8 bits), publicado por Solstice-AI a partir del modelo base de DavidAU `Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU`. El modelo parte de la familia Qwen 3.8 (arquitectura híbrida con atención lineal) y ha sido sometido a un merge de pesos tipo GAIN, a una ablación de alineamiento (Project Heretic) y a un empaquetado específico para Apple Silicon con Metal. Su tamaño real es de 27.781.427.952 parámetros (unos 27,8 mil millones).
 
-El modelo parte de la familia Qwen 3.8 de 27B parámetros (27.781.427.952 según safetensors) y aplica una arquitectura híbrida de atención: aproximadamente el 75% de las capas usan atención lineal GDN (Gated Delta Recurrent Network) con complejidad de memoria O(1) y el 25% restante usa GQA global. El autor declara 262.144 tokens de contexto nativo y un cabezal de predicción multi-token (MTP) para decodificación especulativa.
+La propuesta del autor es un modelo orientado a razonamiento, código y flujos agénticos, con contexto nativo declarado de 262.144 tokens y soporte multimodal de entrada imagen-texto según el pipeline declarado en Hugging Face. La model card afirma una superioridad empírica sobre Claude Opus 4.6 Max en 9 de 9 disciplinas evaluadas, incluyendo SWE-bench Pro (61,7 %) y ARC-C (735). Estas cifras proceden exclusivamente de la documentación del autor y no se han verificado de forma independiente.
 
-La relevancia del checkpoint es doble: por un lado, ofrece una vía de despliegue local en hardware de consumo Apple con contexto largo; por otro, el autor publica una comparativa empírica contra Claude Opus 4.6 Max en nueve suites de evaluación. Conviene tratar esas cifras con cautela: no hay harness reproducible ni resultados de terceros en la información disponible, y el modelo incorpora una ablación de rechazos (Project Heretic) que elimina los vectores de negativa corporativos.
+Es relevante ahora porque ocupa un nicho muy concreto: inferencia local de alta precisión en hardware Apple (Mac Studio, MacBook Pro) mediante MLX y el runtime Anvil, con decodificación especulativa MTP integrada. No es un modelo pensado para GPU NVIDIA ni para despliegue en la nube convencional, sino para soberanía de cómputo en estaciones de trabajo Mac.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: ~75% capas de atención lineal GDN (Gated Delta Recurrent Network) + ~25% GQA global; merge GAIN de pesos; cabeza MTP de drafting especulativo |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 262.144 tokens (262K) declarados |
-| Tipos de cuantizacion | MLX oQ8e (8 bits mixto calibrado por matriz de importancia); el modelo base ofrece variantes de 4 bits y 8 bits |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer híbrido Qwen 3.8: 75 % de capas con atención lineal GDN (Gated Delta Recurrent Network) y 25 % con Grouped-Query Attention (GQA) global |
+| Parámetros totales | 27.781.427.952 (27,8 B) |
+| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantización | oQ8e (8 bits mixto calibrado con importance matrix); el modelo base dispone de variantes de 4 bits y 8 bits |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (librería mlx); repo de 30.0 GB |
+| Formato de pesos | safetensors en formato MLX (librería mlx), cuantización oQ8e 8-bit |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido de 27B parámetros en el que la mayoría de capas sustituyen la atención cuadrática por bloques GDN de atención lineal, lo que reduce el coste de memoria del contexto largo a O(1) por capa, mientras que una cuarta parte de las capas mantiene GQA global para preservar capacidad de recuperación exacta. Sobre esa base, DavidAU aplica un merge de pesos denominado GAIN (Guided Activation Interleaved Normalization), que según el autor intercala normalizaciones para combinar pesos de razonamiento sin degradación, y una fase de "abliteración" (Project Heretic) que elimina direcciones de rechazo del espacio de activaciones.
+La arquitectura es un transformer híbrido de la familia Qwen 3.8 en el que aproximadamente el 75 % de las capas emplean bloques de atención lineal GDN con complejidad de memoria O(1), mientras que el 25 % restante utiliza atención global con GQA. Esta combinación busca sostener contextos muy largos (262K tokens) sin el coste cuadrático de un transformer denso convencional. El checkpoint incorpora además una cabeza de Multi-Token Prediction (MTP) de doble flujo que actúa como borrador especulativo, generando dos tokens por paso forward y reportando aceleraciones de 1,72x a 2,20x en Apple Silicon.
 
-El checkpoint de Solstice-AI no reentrena: cuantiza el modelo base a oQ8e usando pesos de sensibilidad por capa extraídos de un informe de matriz de importancia (`oq_imatrix_report.json`), asignando profundidad de bits distinta a proyecciones de atención y matrices MLP. El autor afirma preservar el 99,8% de la fidelidad FP16. También se integra una cabeza MTP de doble flujo que genera dos tokens por pasada, con una aceleración declarada de 1,72x a 2,20x en Apple Silicon. No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+Sobre el entrenamiento original no se detallan en la información disponible el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Lo que sí se documenta es el post-procesado: un merge de pesos GAIN (Guided Activation Interleaved Normalization) del autor DavidAU para combinar pesos de razonamiento sin degradación, una ablación de vectores de rechazo denominada Project Heretic, y una cuantización oQ8e calibrada por capas mediante un informe de importance matrix (`oq_imatrix_report.json`), que asigna profundidad de bits distinta a proyecciones de atención y matrices MLP. El autor afirma preservar el 99,8 % de la fidelidad FP16, dato no verificado de forma independiente.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento controlable mediante plantilla de chat (etiquetas think).
-- Generación de código y resolución de problemas de ingeniería de software, con énfasis declarado en SWE-bench y depuración de repositorios completos.
-- Razonamiento matemático y científico de tipo ARC (abstracción y sentido común).
-- Capacidades de agente multi-paso: control de sistemas operativos de escritorio y móvil según las suites declaradas (OSWorld, AndroidWorld).
-- Seguimiento de restricciones complejas en instrucciones (IFBench) y flujos multi-fichero de horizonte largo (CoWorkBench).
-- Tool calling y function calling: no se detalla explícitamente en la información disponible, aunque las suites de agente implican uso de herramientas.
-- Multilingüe limitado a inglés y chino.
-- Pipeline declarado image-text-to-text, si bien la model card no documenta un codificador visual ni tareas de visión.
-- Decodificación especulativa nativa vía cabeza MTP.
+- Generación de texto y razonamiento multi-paso con modo de pensamiento controlable mediante la plantilla de chat (etiquetas think).
+- Generación y depuración de código, con especial énfasis declarado en ingeniería de software agéntica (SWE-bench Pro, LiveCodeBench, QwenSWEBench).
+- Entrada multimodal imagen-texto según el pipeline declarado (`image-text-to-text`).
+- Control de sistemas operativos y automatización de escritorio y móvil (OSWorld-Verified, AndroidWorld según el autor).
+- Seguimiento de restricciones complejas en instrucciones largas (IFBench).
+- Flujos de trabajo multi-archivo de horizonte largo (CoWorkBench).
+- Capacidades multilingües limitadas a inglés y chino.
+- Decodificación especulativa nativa mediante MTP para acelerar la inferencia.
+- Alineamiento ablacionado: el modelo no aplica rechazos corporativos por defecto (Project Heretic).
 
 ## Casos de uso
 
-- Asistencia de programación en local sobre Mac: el modelo puede mantener sesiones de refactorización con contexto de hasta 262K tokens, suficiente para cargar varios módulos de un repositorio y razonar sobre dependencias cruzadas sin truncar.
-- Depuración de repositorios completos: con la ventana nativa de 262K y las capacidades declaradas en QwenSWEBench, encaja en flujos donde se ingiere el árbol de código, los logs de CI y los tests fallidos en un único prompt.
-- Automatización de tareas de escritorio: las cifras declaradas en OSWorld-Verified sugieren uso en agentes que interpretan capturas y emiten acciones de ratón y teclado; requiere un bucle externo de ejecución y verificación.
-- Generación de código en pipelines de CI/CD: integrable vía MLX-LM como servidor compatible con la API de OpenAI para revisar diffs, generar tests o proponer parches antes del merge.
-- Procesamiento de documentos largos en inglés o chino: informes técnicos, contratos o expedientes de hasta 262K tokens con extracción de datos y resumen estructurado.
-- Investigación en seguridad ofensiva y análisis de sistemas: la ablación de rechazos permite trabajar con contenido de explotación y análisis de malware que los modelos alineados suelen bloquear; exige controles de acceso y registro de auditoría propios.
-- Prototipado de agentes multi-herramienta en estaciones de trabajo Apple: el modo de pensamiento controlable por plantilla facilita alternar entre razonamiento extendido y respuestas directas según el paso del agente.
+- Desarrollo de software asistido en local: el modelo puede resolver tareas de reparación de repositorios completos y generación de parches gracias a su contexto de 262K tokens, lo que permite cargar árboles de proyecto enteros en una sola ventana. Adecuado para equipos que quieran mantener el código fuera de la nube.
+- Agentes autónomos de escritorio: con los resultados declarados en OSWorld-Verified y AndroidWorld, encaja en pipelines de automatización de interfaz gráfica, pruebas end-to-end y tareas de RPA donde el agente debe interpretar capturas y actuar sobre la UI.
+- Automatización de flujos multi-archivo: para refactorizaciones que abarcan decenas de ficheros, el contexto largo y las capacidades de CoWorkBench permiten mantener coherencia entre cambios distribuidos.
+- Asistencia a investigación en seguridad y sistemas: la ablación de rechazos permite analizar código malicioso, técnicas de explotación y configuraciones de sistemas sin bloqueos, en entornos controlados y con las salvaguardas organizativas adecuadas.
+- Razonamiento científico y abstracto: los resultados declarados en ARC-C (735) lo sitúan como candidato para tareas de abstracción y resolución de problemas novedosos, útil en prototipado de investigación.
+- Inferencia soberana en estación de trabajo Mac: despliegue en Mac Studio o MacBook Pro con MLX y Anvil para equipos que requieren confidencialidad total de datos y no pueden usar APIs externas.
+- Seguimiento estricto de especificaciones: en generación de informes técnicos o cumplimiento de plantillas con muchas restricciones, el rendimiento declarado en IFBench lo hace apto para validación automatizada de formatos y políticas.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden exclusivamente de la model card del autor. No hay verificación independiente ni harness reproducible en la información disponible; se reproducen tal cual, con la comparación declarada frente a Claude Opus 4.6 Max.
+Los siguientes datos proceden exclusivamente de la model card del autor, evaluados según este con el arnés oficial de Claude Code, con temperatura 1,0 y top_p 0,95, en ventanas de 256K tokens. No se han verificado de forma independiente.
 
-| Suite | Qwen3.8-27B TURBO (declarado) | Claude Opus 4.6 Max (declarado) | Margen |
-|---|---|---|---|
-| SWE-bench Pro | 61,7% | 53,4% | +8,3 |
-| LiveCodeBench v6 | 90,3% | 88,8% | +1,5 |
-| QwenSWEBench | 79,0% | 63,8% | +15,2 |
-| OSWorld-Verified | 84,3% | 72,7% | +11,6 |
-| AndroidWorld | 81,9% | 62,0% | +19,9 |
-| IFBench | 79,5% | 62,5% | +17,0 |
-| CoWorkBench | 70,7% | 68,2% | +2,5 |
-| ARC-C | 735 (8 bits) / 719 (4 bits) | ~710-720 | frontera |
-| ARC-E | 882 | ~870 | superior |
+| Suite de evaluación | Enfoque | Qwen3.8-27B TURBO (autor) | Claude Opus 4.6 Max (referencia del autor) | Margen |
+|---|---|---|---|---|
+| SWE-bench Pro | Ingeniería de software agéntica | 61,7 % | 53,4 % | +8,3 % |
+| LiveCodeBench v6 | Resolución de problemas en tiempo real | 90,3 % | 88,8 % | +1,5 % |
+| QwenSWEBench | Depuración de repositorio completo | 79,0 % | 63,8 % | +15,2 % |
+| OSWorld-Verified | Control de ordenador | 84,3 % | 72,7 % | +11,6 % |
+| AndroidWorld | Autonomía en SO móvil | 81,9 % | 62,0 % | +19,9 % |
+| IFBench | Seguimiento de restricciones complejas | 79,5 % | 62,5 % | +17,0 % |
+| CoWorkBench | Flujos multi-archivo de horizonte largo | 70,7 % | 68,2 % | +2,5 % |
+| ARC-C (Challenge) | Abstracción científica | 735 (8-bit) / 719 (4-bit) | ~710–720 | Nivel frontier |
+| ARC-E (Easy) | Razonamiento de sentido común | 882 | ~870 | Supera referencia |
 
-Condiciones declaradas: harness de evaluación de Claude Code, contexto de 256K, temperatura 1,0 y top_p 0,95. No se publican resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: el repo ocupa 30,0 GB en oQ8e; en Apple Silicon hay que reservar además espacio para KV cache, que con atención híbrida y 262K tokens crece de forma no cuadrática pero sigue siendo significativo en las capas GQA.
-- Hardware objetivo: chips Apple M-series con memoria unificada. Un Mac Studio o MacBook Pro con 64 GB o más es el escenario realista para contexto largo; con 32 GB se puede cargar el modelo pero el contexto útil queda muy recortado.
-- GPU NVIDIA: el formato MLX no se ejecuta en CUDA; para A100, H100 o RTX 4090 habría que recurrir al modelo base en otro formato (GGUF, safetensors estándar).
-- Consumer GPU: no aplica en el sentido habitual; el equivalente consumer es Apple Silicon. En RTX 4090 (24 GB) no cabe en 8 bits.
-- Despliegue: MLX-LM y el runtime Anvil (Metal) recomendado por el autor; también se puede convertir a GGUF para llama.cpp u Ollama, aunque la información disponible no documenta ese proceso.
-- Latencia y throughput: el autor declara entre 1,72x y 2,20x de aceleración por la cabeza MTP en Apple Silicon, sin cifras absolutas de tokens por segundo.
+- VRAM/unified memory estimada: el repo ocupa 30,0 GB en formato oQ8e de 8 bits, por lo que se necesitan al menos unos 32 GB de memoria unificada para cargar los pesos, y 48 GB o más para trabajar con contextos largos y caché KV.
+- Hardware objetivo: Apple Silicon exclusivamente (MLX + Metal). Mac Studio con M2/M3 Ultra (64–192 GB) y MacBook Pro con M3/M4 Max (36–128 GB) son los perfiles naturales.
+- GPU NVIDIA: no soportado de forma nativa en este checkpoint; requeriría conversión a otro formato.
+- Cabe en GPU de consumo: solo en el sentido de GPU integradas de Apple con memoria unificada suficiente; no cabe en RTX 4090 (24 GB) sin cuantización adicional a 4 bits.
+- Opciones de despliegue: Anvil Runtime (recomendado por el autor), MLX-LM, y el propio ecosistema MLX de Apple. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este checkpoint.
+- Latencia y throughput: el autor reporta aceleraciones de 1,72x a 2,20x gracias a MTP en Apple Silicon, sin cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / plataforma | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-TURBO-Fable-Cold-Fusion (este) | 27,8B | 262K | Apache 2.0 | MLX oQ8e, Apple Silicon | Merge comunitario con ablación de rechazos y benchmarks declarados sin verificación externa |
-| Modelo base DavidAU Qwen3.8-27B-TURBO-Fable-Cold-Fusion | 27,8B | 262K (declarado) | Apache 2.0 | safetensors, GGUF, múltiples cuantizaciones | Mismo origen, sin empaquetado MLX ni calibración oQ8e |
-| Qwen3 original de Alibaba (27B) | ~27B | 32K-128K según variante | Apache 2.0 | safetensors, GGUF | Referencia upstream alineada, sin ablación; cifras de contexto y benchmarks no disponibles en esta búsqueda |
-| Claude Opus 4.6 Max | no disponible | no disponible | Propietaria | API | Solo como referencia de la comparativa del autor; acceso por API, sin pesos |
+| Qwen3.8-27B TURBO Fable Cold Fusion (este) | 27,8 B | 262K | Apache 2.0 | MLX oQ8e, Apple Silicon | Merge GAIN, ablación Heretic, MTP |
+| Modelo base DavidAU Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU | 27,8 B | 262K (según autor) | Apache 2.0 | Formatos originales del autor | Sin cuantización MLX; misma base de pesos |
+| Familia Qwen 3.8 estándar (upstream) | ~27 B en esta variante | No disponible en la información | Apache 2.0 (típico de Qwen) | Múltiples formatos | Sin merge GAIN ni ablación; alineamiento estándar |
+| Claude Opus 4.6 Max | No disponible | No disponible | Propietaria | Solo API | Referencia de comparación usada por el autor |
 
-No se dispone de datos verificables de otros modelos de 27B con contexto comparable en la información proporcionada.
+La comparación con modelos de código cerrado como Claude Opus 4.6 Max debe tomarse con cautela: los números provienen del propio publicador y no de una evaluación neutral. No se dispone de datos de benchmarks cruzados con otros modelos open source de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cifras de benchmarks provienen únicamente del autor, sin harness público ni replicación independiente; el "9 de 9" frente a Opus 4.6 Max debe considerarse una afirmación de marketing hasta su verificación.
-- La ablación de rechazos (Project Heretic) elimina las negativas del modelo: puede generar contenido dañino, instrucciones de explotación o material ilegal sin filtro. Requiere moderación externa y control de acceso en cualquier despliegue.
-- Riesgo de alucinación no cuantificado: no se publican evaluaciones de factualidad ni de calibración.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y previsiblemente será inferior.
-- El pipeline declarado es image-text-to-text, pero no hay evidencia de codificador visual en la model card; no asumir capacidades multimodales.
-- Formato MLX exclusivo: no ejecutable en CUDA sin conversión; la cadena de cuantización oQ8e es específica de este repo y no está validada por terceros.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base es un merge comunitario con historial de entrenamiento no documentado; conviene revisar los términos del modelo upstream antes de producción.
-- Contexto de 262K declarado: el coste real de memoria en las capas GQA puede hacer inviable aprovecharlo entero en equipos de 32 GB.
-- Sin datos de tokens de entrenamiento ni de composición del dataset, no es posible evaluar sesgos de origen.
+- Los benchmarks son autoinformados por el autor y no han sido replicados de forma independiente; el "9 de 9" frente a Claude Opus 4.6 Max debe tratarse como afirmación comercial hasta su verificación.
+- La ablación de rechazos (Project Heretic) elimina salvaguardas de alineamiento: el modelo puede generar contenido dañino, código ofensivo o instrucciones peligrosas sin filtro. Requiere controles externos en producción.
+- Riesgo de alucinación inherente a los modelos de 27B, especialmente en contextos de 262K tokens donde la recuperación de detalles lejanos puede degradarse.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- Dependencia exclusiva del ecosistema Apple MLX: no es portable directamente a NVIDIA sin conversión y revalidación.
+- El pipeline declarado es image-text-to-text, pero la model card no detalla la arquitectura de visión ni el entrenamiento multimodal; conviene validar la calidad visual antes de usarla en producción.
+- Aunque la licencia es Apache 2.0, el modelo base incorpora merges y modificaciones de terceros; conviene revisar la cadena de licencias del modelo base de DavidAU antes de un uso comercial.
+- El nombre del checkpoint incluye afirmaciones de marketing ("beats-claude-opus-4.6", "sovereign-ai") que no constituyen evidencia técnica.
+- Solo 144 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy reducido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-mlx-oQ8e
+- Hugging Face: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-mlx-oQ8e
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
-- Notas de reproducción y scripts: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-mlx-oQ8e/tree/main/reproduce
 - Runtime Anvil: https://github.com/Solstice-Labs/anvil
-- Perfil del autor de la cuantización: https://huggingface.co/Solstice-AI
-- Perfil del autor del modelo base: https://huggingface.co/DavidAU
+- Instalador Anvil: https://anvil-llm.github.io/anvil/install.sh
+- Perfil del autor en Hugging Face: https://huggingface.co/Solstice-AI
+- Perfil de DavidAU: https://huggingface.co/DavidAU

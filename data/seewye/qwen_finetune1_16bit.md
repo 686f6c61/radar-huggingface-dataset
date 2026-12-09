@@ -2,95 +2,89 @@
 
 ## Resumen
 
-SeeWye/qwen_finetune1_16bit es un modelo afinado (fine-tune) publicado por el usuario SeeWye en Hugging Face, derivado del modelo base SeeWye/qwen3_5_TM_ocr_merged2. Se trata de un modelo multimodal de tipo image-text-to-text construido sobre la familia Qwen (etiqueta qwen3_5 en el repositorio), con 4.659.865.088 parametros reales (aproximadamente 4,66 B) y un repositorio de 9,3 GB, lo que corresponde a pesos almacenados en 16 bits sin cuantizar. La licencia declarada es Apache-2.0 y el unico idioma declarado en la model card es el ingles.
+SeeWye/qwen_finetune1_16bit es un ajuste fino supervisado (SFT) del modelo multimodal SeeWye/qwen3_5_TM_ocr_merged2, que a su vez deriva de la familia Qwen3.5. Lo desarrolla el usuario SeeWye y su proposito declarado es conseguir una "alineacion aproximada" con un esquema de salida concreto, es decir, forzar al modelo a producir respuestas con una estructura predecible tras el entrenamiento. El modelo se publica en precision de 16 bits (safetensors), con un total de 4.659.865.088 parametros y un repositorio de 9,3 GB.
 
-El problema que resuelve es acotado: se trata de un ajuste fino especifico, probablemente orientado a tareas de OCR y comprension de documentos, heredado de la cadena de modelos base del autor (cuyo nombre incluye "TM_ocr_merged"). No es un modelo de proposito general presentado con benchmarks ni con una model card extensa; la informacion publicada se limita a la ficha de Hugging Face y a una model card de tres parrafos generada por la plantilla de Unsloth.
+La relevancia de esta ficha es acotada: se trata de un experimento de ajuste fino con 26 descargas y sin resultados de benchmarks publicados. El pipeline image-text-to-text y la etiqueta qwen3_5 indican que conserva la capacidad multimodal del modelo base, orientada presumiblemente a tareas de OCR y extraccion de texto de imagenes, dado el nombre del checkpoint intermedio (qwen3_5_TM_ocr_merged2). El entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, segun la model card.
 
-Su relevancia practica es la de un artefacto reproducible: al estar publicado con la etiqueta endpoints_compatible y en formato transformers/safetensors, puede desplegarse directamente con Text Generation Inference, vLLM o transformers, y sirve como ejemplo de fine-tune multimodal de ~4,7 B ejecutable en GPU de consumo. No obstante, con 0 descargas y 0 likes en el momento de la consulta, no existe validacion externa de su calidad.
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de SFT ni el proceso de alineacion mas alla de la mencion a SFT. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como qwen3_5; transformer multimodal, detalles no publicados) |
-| Parametros totales | 4.659.865.088 (~4,66 B) |
-| Parametros activos | no aplica / no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (familia Qwen3.5, segun etiqueta del autor); detalles no disponibles |
+| Parametros totales | 4.659.865.088 (4,66 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponibles en el repositorio; los pesos publicados estan en 16 bits. Cuantizacion a 8 bits o 4 bits (GGUF, AWQ, GPTQ) posible mediante conversion externa |
-| Idiomas soportados | en (ingles) declarado en la model card |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; los pesos publicados son de 16 bits |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (tamano de repo 9,3 GB, coherente con 16 bits) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna. Los metadatos indican que se trata de un modelo multimodal (pipeline image-text-to-text, etiquetas image-text-to-text y qwen3_5) construido sobre SeeWye/qwen3_5_TM_ocr_merged2, un modelo intermedio del mismo autor cuyo nombre sugiere una fusion (merge) orientada a OCR y tareas de documento. El recuento de parametros (4,66 B) y el tamano del repositorio (9,3 GB) son consistentes con un transformer denso almacenado en bfloat16/float16, sin capas de mezcla de expertos visibles en los metadatos.
+El modelo es un ajuste fino por SFT sobre SeeWye/qwen3_5_TM_ocr_merged2, un checkpoint que parece combinar un modelo Qwen3.5 con capacidades de OCR (por el sufijo "ocr_merged"). La model card no detalla la arquitectura interna: no se especifica si emplea atencion completa, atencion lineal, mezcla de expertos ni el esquema de vision. El pipeline image-text-to-text confirma que acepta imagenes y texto como entrada y genera texto.
 
-En cuanto al entrenamiento, la unica informacion publicada es que el ajuste fino se realizo con Unsloth y la libreria TRL de Hugging Face, con una afirmacion de entrenamiento "2x faster" respecto a un pipeline estandar. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT supervisado sobre pares instruccion-respuesta. Tampoco se documentan innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, destilacion) mas alla del uso de las herramientas mencionadas.
+El entrenamiento se realizo con Unsloth, que el autor describe como "2x faster", junto con TRL. No se publican el numero de tokens de SFT, la composicion del dataset, ni si hubo etapas de RLHF o DPO. El objetivo declarado es unicamente una "alineacion aproximada" con un esquema de salida, lo que sugiere un dataset pequeno y centrado en formato mas que en capacidades nuevas. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, modos de razonamiento, etc.).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (etiqueta conversational y text-generation-inference).
-- Procesamiento de entrada multimodal imagen + texto (pipeline image-text-to-text), presumiblemente orientado a lectura y comprension de documentos.
-- Extraccion de texto a partir de imagenes (OCR) por herencia del modelo base SeeWye/qwen3_5_TM_ocr_merged2.
-- Respuesta a instrucciones en formato chat, segun la etiqueta conversational.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: solo se declara ingles; no hay evidencia publicada de otros idiomas.
-- Capacidades especiales (modo thinking, audio, video): no disponibles.
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen3.5.
+- Procesamiento de imagenes y texto (image-text-to-text), con orientacion probable a OCR y extraccion de contenido textual de imagenes.
+- Salida estructurada segun un esquema concreto, gracias al ajuste SFT; es la capacidad que el autor destaca explicitamente.
+- Compatibilidad con text-generation-inference y endpoints, segun las etiquetas del repositorio.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: solo se declara ingles.
+- Modo thinking, vision avanzada o audio: no disponible.
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: el modelo puede recibir la imagen de una pagina y devolver el texto transcrito, aprovechando el linaje OCR del modelo base del que deriva.
-- Extraccion de campos en facturas y recibos: dado el pipeline image-text-to-text, permite transformar una imagen de factura en una respuesta estructurada con importes, fechas y emisores.
-- Preguntas y respuestas sobre capturas de pantalla: util para asistentes internos que respondan a consultas sobre interfaces, tablas o formularios capturados como imagen.
-- Preprocesado de pipelines RAG documental: uso del modelo como extractor multimodal que convierte PDFs escaneados o imagenes en texto limpio antes de indexarlo en una base vectorial.
-- Atencion al cliente con evidencia visual: el usuario adjunta una foto de un producto o de un error de pantalla y el modelo genera una respuesta en ingles basada en esa imagen.
-- Prototipado e investigacion en fine-tuning multimodal: al estar publicado en 16 bits y con licencia Apache-2.0, sirve como punto de partida para experimentos de ajuste fino con Unsloth/TRL sobre GPU de consumo.
-- Automatizacion de accesibilidad: generacion de descripciones textuales de imagenes para publicaciones o catalogos, con salida en ingles.
+- Extraccion de texto de imagenes con formato fijo: el ajuste SFT busca que la salida siga un esquema predecible, lo que encaja en pipelines de digitalizacion de documentos donde se necesita un JSON o una estructura estable por cada imagen procesada.
+- Prototipado de OCR con salida estructurada: al derivar de un checkpoint con "ocr" en el nombre, puede servir para experimentar con la conversion de capturas o escaneos en campos tabulares, siempre validando la salida aguas abajo.
+- Evaluacion de ajustes finos con Unsloth: el modelo es un ejemplo practico de SFT rapido sobre un modelo multimodal de 4,66 mil millones de parametros, util para quienes quieran reproducir el flujo con TRL.
+- Generacion de descripciones de imagenes en ingles: el pipeline image-text-to-text permite producir texto a partir de una imagen, por ejemplo para etiquetado asistido de un corpus visual pequeno.
+- Base para nuevos ajustes finos: al estar en 16 bits y con licencia Apache 2.0, puede usarse como punto de partida para SFT adicional en dominios concretos, con la ventaja de que los pesos completos estan disponibles.
+- Integracion en servicios de inferencia compatibles con TGI: las etiquetas indican compatibilidad con text-generation-inference y endpoints, lo que facilita desplegarlo detras de una API interna para pruebas de concepto.
+- Investigacion sobre alineacion de formato: util para estudiar como un SFT breve modifica el cumplimiento de esquemas de salida en modelos multimodales pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K, MMMU, DocVQA ni ninguna otra metrica, y no existe comparacion numerica con modelos de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en 16 bits (formato del repositorio): aproximadamente 9,3 GB solo para los pesos. Con cache KV y activaciones, el consumo realista se situa en torno a 12-18 GB de VRAM en funcion de la longitud de contexto y del tamano de lote.
-- Cuantizacion a 8 bits: aproximadamente 5-6 GB de VRAM incluyendo overhead, viable en GPU de 8-12 GB.
-- Cuantizacion a 4 bits (GGUF Q4, AWQ o GPTQ): aproximadamente 3-3,5 GB de pesos, ejecutable en GPU de 6-8 GB y en CPU con llama.cpp.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB y L40S 48 GB para servicio en 16 bits con contexto largo y concurrencia; RTX 4090 o RTX 3090 (24 GB) para inferencia en 16 bits con contexto moderado.
-- GPU de consumo: cabe en RTX 4090/3090 en 16 bits; en RTX 4060 Ti 16 GB, RTX 4070 Ti Super o similares mediante cuantizacion a 8 bits; en tarjetas de 8 GB (RTX 3060 Ti, RTX 4060, RTX 3070) mediante cuantizacion a 4 bits.
-- Memoria unificada: viable en Apple Silicon con 16 GB o mas usando llama.cpp/MLX tras convertir los pesos a GGUF.
-- Opciones de despliegue: transformers (formato nativo), Text Generation Inference (etiqueta endpoints_compatible), vLLM (soporte multimodal), llama.cpp/Ollama/LM Studio previa conversion a GGUF, y Unsloth/TRL para reentrenamiento.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de latencia por peticion.
+- VRAM estimada para inferencia en 16 bits: aproximadamente 9,3 GB solo para los pesos (4,66 mil millones de parametros a 2 bytes por parametro), mas memoria para el procesador de vision, el KV cache y activaciones; en la practica conviene prever 12-16 GB.
+- En cuantizacion de 8 bits: alrededor de 4,7 GB de pesos, con margen adicional para el contexto y las activaciones; en 4 bits, unos 2,3-3 GB, aunque no se han publicado versiones GGUF ni cuantizaciones oficiales.
+- GPU recomendadas: A100 40 GB u H100 para despliegues con contexto largo y concurrencia; RTX 4090 (24 GB) o RTX 3090 (24 GB) para uso individual en 16 bits; RTX 4080 (16 GB) o RTX 4070 Ti (16 GB) como minimo comodo en 16 bits.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas en 16 bits; en 8 GB solo con cuantizacion, que no esta publicada en el repositorio.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta del autor) y endpoints compatibles; llama.cpp, Ollama o vLLM no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos comparables proceden de sus fichas publicas y deben verificarse antes de tomar decisiones de produccion.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| SeeWye/qwen_finetune1_16bit | 4,66 mil millones | no disponible | Apache 2.0 | Ajuste SFT multimodal, 26 descargas, sin benchmarks |
+| SeeWye/qwen3_5_TM_ocr_merged2 (modelo base) | no disponible | no disponible | no disponible | Checkpoint intermedio del que deriva este ajuste |
+| Familia Qwen3.5 (modelos oficiales) | variable segun variante | no disponible | variable (Apache 2.0 en algunas variantes) | Referencia de la que parte la cadena de ajustes; sin datos concretos en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SeeWye/qwen_finetune1_16bit | 4,66 B | no disponible | imagen + texto | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen3-4B | 4,0 B | 32.768 tokens nativos (ampliable con YaRN) | solo texto | apache-2.0 | Hugging Face, ampliamente desplegado |
-| Qwen2.5-VL-3B-Instruct | 3,75 B | 128.000 tokens (segun ficha del modelo) | imagen + texto | consultar ficha oficial | Hugging Face |
-
-No se dispone de datos de rendimiento comparado entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a parametros, modalidad, licencia y disponibilidad.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros y licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al ser un fine-tune sin evaluacion publicada, no existe analisis de sesgos ni de toxicidad.
-- Riesgo de alucinacion: no cuantificado. En tareas de OCR y extraccion de campos el riesgo es especialmente relevante, ya que un modelo multimodal puede generar texto plausible en lugar del contenido real de la imagen.
-- Limitaciones de contexto: la longitud de contexto no esta publicada, por lo que no puede garantizarse el procesamiento de documentos largos o de multiples paginas en una sola llamada.
-- Limitaciones de idioma: solo se declara ingles. El uso en castellano no esta soportado oficialmente y su calidad es impredecible.
-- Validacion externa inexistente: 0 descargas y 0 likes en el momento de la consulta, sin benchmarks ni evaluaciones de terceros.
-- Licencia: apache-2.0 permite uso comercial y modificacion, pero el modelo deriva de SeeWye/qwen3_5_TM_ocr_merged2; conviene verificar la licencia y los terminos de toda la cadena de modelos base antes de un despliegue comercial.
-- Ausencia de documentacion de entrenamiento: no se especifican dataset, numero de tokens ni metodo de alineacion, lo que impide auditar el modelo y reproducir el ajuste.
-- Caveat de produccion: al no existir datos de latencia ni de throughput, es necesario realizar una evaluacion propia de rendimiento antes de dimensionar infraestructura.
-- Fecha de publicacion poco habitual: los metadatos indican creacion el 2026-09-25, dato a contrastar con la propia pagina del repositorio.
+- Modelo experimental con 26 descargas y 0 likes: no hay evidencia de validacion externa ni de calidad en produccion.
+- Sin benchmarks publicados: no se puede afirmar nada sobre su rendimiento en MMLU, HumanEval, GSM8K u otras tareas.
+- Riesgo de alucinacion: al ser un SFT breve orientado a formato, es probable que el modelo priorice la estructura de salida sobre la exactitud del contenido, especialmente en OCR.
+- Solo se declara ingles; el comportamiento en castellano no esta documentado y puede degradarse.
+- No se especifica la longitud de contexto soportada, lo que impide planificar cargas con documentos largos.
+- La cadena de dependencias (modelo base SeeWye/qwen3_5_TM_ocr_merged2) no documenta su procedencia exacta ni sus datos de entrenamiento, lo que dificulta auditar sesgos.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar la licencia del modelo base original de Qwen antes de un despliegue comercial.
+- No hay versiones cuantizadas publicadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware modesto.
+- El nombre del repositorio incluye "16bit", lo que implica que no se publican pesos en otras precisiones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SeeWye/qwen_finetune1_16bit
+- Hugging Face: https://huggingface.co/SeeWye/qwen_finetune1_16bit
 - Modelo base: https://huggingface.co/SeeWye/qwen3_5_TM_ocr_merged2
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Libreria TRL de Hugging Face: https://github.com/huggingface/trl
-- Guia de fine-tuning de Qwen: https://deepwiki.com/QwenLM/Qwen/4-fine-tuning-guide
+- Unsloth (repositorio): https://github.com/unslothai/unsloth

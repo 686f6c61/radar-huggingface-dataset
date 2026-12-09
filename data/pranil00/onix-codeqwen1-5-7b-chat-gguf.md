@@ -2,98 +2,91 @@
 
 ## Resumen
 
-ONIX-CodeQwen1.5-7B-Chat-GGUF es una cuantizacion en formato GGUF del modelo Qwen/CodeQwen1.5-7B-Chat, publicada por el usuario pranil00 bajo la etiqueta de la comunidad ONIX. Se trata de un artefacto derivado: el modelo original lo desarrollo el equipo Qwen (Alibaba Cloud), mientras que este repositorio contiene unicamente los pesos convertidos a Q5_K_M (5,5 bits por parametro) junto con metadatos de despliegue generados por la herramienta run-any-model. No introduce cambios arquitectonicos ni reentrenamiento; su proposito es facilitar la ejecucion local en hardware de consumo.
+ONIX-CodeQwen1.5-7B-Chat-GGUF es una cuantización en formato GGUF (Q4_K_M) del modelo CodeQwen1.5-7B-Chat de Alibaba Qwen, publicada por el usuario pranil00 bajo la etiqueta "ONIX Community". No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de pesos del modelo original a un formato optimizado para inferencia en CPU y GPU de consumo mediante llama.cpp y Ollama. El modelo base es un transformer decoder-only de 7.250.284.544 parámetros (aproximadamente 7,25 mil millones) especializado en generación de código y conversación.
 
-El modelo base es un transformer decoder-only de 7.250 millones de parametros especializado en generacion y comprension de codigo, con capacidad conversacional (variante Chat). La cuantizacion reduce el peso de 14,18 GB en FP16 a 4,87 GB, lo que permite ejecutarlo en equipos con 5,20 GB de memoria unificada en Apple Silicon o 6,37 GB de VRAM dedicada en GPUs NVIDIA, con una ventana de contexto recomendada de 8.192 tokens.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de código de 7B en hardware modesto gracias a la cuantización de 4 bits, con un tamaño de pesos de 4,41 GB. El modelo base CodeQwen1.5-7B-Chat es conocido por su soporte de contextos largos (hasta 64K tokens en el modelo original) y por estar entrenado sobre una gran cantidad de datos de código en múltiples lenguajes de programación. La licencia Apache 2.0 del modelo base facilita su uso comercial.
 
-Su relevancia es practica: ofrece una via sencilla para probar un modelo de codigo de 7B en portatiles y estaciones de trabajo sin GPU de datacenter, mediante llama.cpp, Ollama, LM Studio o la CLI run-any-model. La licencia Apache 2.0 del modelo base se mantiene en este artefacto.
+La información disponible sobre esta publicación concreta es limitada: la model card es muy escueta, no se documentan idiomas soportados ni resultados de benchmarks para esta cuantización, y el repositorio tiene un volumen de descargas bajo (91 descargas, 0 likes en el momento de la consulta). Los datos técnicos del modelo base se describen a continuación a partir de lo que es públicamente conocido del modelo original Qwen/CodeQwen1.5-7B-Chat, indicando explícitamente cuando un dato no está disponible en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen) |
-| Parametros totales | 7.250.116.608 (7,25 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (ventana optima indicada); 4.096 tokens en CPU |
-| Tipos de cuantizacion | Q5_K_M (5,5 bits por peso); unico fichero publicado en el repo |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (modelo base CodeQwen1.5-7B-Chat) |
+| Parametros totales | 7.250.284.544 (7,25B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada para esta cuantizacion; el modelo base soporta hasta 64K tokens segun la documentacion de Qwen |
+| Tipos de cuantizacion | Q4_K_M (unica disponible en este repositorio) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero Qwen--CodeQwen1.5-7B-Chat-Q5_K_M.gguf) |
+| Formato de pesos | GGUF |
+| Tamano de pesos | 4,41 GB (Q4_K_M) |
+| Tamano del repositorio | 4,7 GB |
+| Modelo base | Qwen/CodeQwen1.5-7B-Chat |
+| Libreria | gguf |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base CodeQwen1.5-7B-Chat pertenece a la familia Qwen1.5 y emplea una arquitectura transformer decoder-only con atencion causal estandar. Este repositorio no aporta informacion sobre el dataset de entrenamiento, el numero de tokens procesados ni las tecnicas de alineacion (RLHF, DPO u otras) aplicadas por el equipo original; esos detalles corresponden a la model card oficial de Qwen/CodeQwen1.5-7B-Chat y no estan incluidos en la informacion disponible.
+Esta publicacion no entrena un modelo nuevo: es una conversion de los pesos del modelo Qwen/CodeQwen1.5-7B-Chat al formato GGUF con cuantizacion Q4_K_M, realizada segun la model card "en Apple Silicon Metal" y verificada mediante llama.cpp. La arquitectura subyacente es la del modelo base: un transformer decoder-only de 7,25B parametros con atención por causalidad, propio de la familia Qwen1.5. El proceso de cuantizacion Q4_K_M aplica cuantizacion de bloque de 4 bits con escalas de tipo K-quant, un esquema que preserva mejor la calidad que la cuantizacion uniforme de 4 bits a costa de un tamano ligeramente mayor.
 
-La unica intervencion tecnica documentada es la cuantizacion a Q5_K_M realizada con la herramienta run-any-model, que segun el autor reporta una retencion de calidad estimada del 97,5 % respecto al modelo en FP16, una compresion de 2,91x y aceleracion de las 32 capas en Metal. Estas cifras proceden de la auditoria del propio autor y no de una evaluacion independiente.
+No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento del modelo base (numero de tokens, composicion, uso de RLHF o DPO) ni sobre innovaciones tecnicas especificas de esta conversion. El modelo original CodeQwen1.5-7B-Chat fue entrenado por Alibaba Qwen sobre datos de codigo y texto, e incluye ajuste por instrucciones para uso conversacional, pero estos detalles pertenecen a la documentacion del modelo base y no se reproducen en esta publicacion.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes de programacion, heredada del entrenamiento especializado del modelo base CodeQwen1.5.
-- Comprension y explicacion de fragmentos de codigo, asi como tareas de refactorizacion y depuracion.
-- Conversacion multi-turno en formato chat, con tokens especiales `<|im_end|>` y `<|endoftext|>` como delimitadores.
-- Razonamiento sobre repositorios y contexto de codigo dentro de la ventana de 8.192 tokens.
-- Ejecucion local en CPU, GPU NVIDIA y Apple Silicon gracias al formato GGUF.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada para este artefacto.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo thinking explicito: no disponible.
+- Generacion de texto y conversacion multi-turno, heredadas del ajuste chat del modelo base.
+- Generacion y finalizacion de codigo en multiples lenguajes de programacion (la model card no enumera cuales; el modelo base esta especializado en codigo).
+- Razonamiento sobre codigo: explicacion, depuracion y refactorizacion segun las capacidades del modelo base.
+- Soporte de tool calling / function calling: no documentado en esta publicacion; debe verificarse contra el modelo base.
+- Soporte de agentes y razonamiento multi-paso: no documentado en esta publicacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles; el modelo base es solo texto.
 
 ## Casos de uso
 
-- Asistente de codigo en el IDE local: el modelo puede autocompletar y explicar funciones dentro de un editor con integracion via llama.cpp u Ollama, sin enviar codigo a servicios externos, lo que resulta adecuado para entornos con requisitos de confidencialidad.
-- Revision de pull requests en local: con 8.192 tokens de contexto se pueden analizar diffs y ficheros completos de tamano moderado para detectar errores y proponer cambios.
-- Generacion de tests unitarios: el modelo produce casos de prueba a partir de funciones existentes, integrable en scripts de pre-commit o pipelines de CI que invoquen la CLI de llama.cpp.
-- Formacion y prototipado: estudiantes e investigadores pueden desplegar un modelo de codigo de 7B en un portatil con 8 GB de RAM, sin necesidad de GPU dedicada.
-- Documentacion tecnica automatizada: generacion de docstrings y README a partir del codigo fuente, aprovechando la ventana de contexto para procesar modulos completos.
-- Migracion de codigo entre lenguajes: traduccion de fragmentos de un lenguaje a otro con el modelo cargado en Ollama, util en tareas de modernizacion de codebases.
-- Chatbot de soporte para desarrolladores: atencion de dudas sobre APIs y sintaxis en una sesion de terminal con run-any-model, con latencia aceptable en hardware de consumo.
+- Asistente de codigo en local: ejecutar el modelo con Ollama o llama.cpp en un portatil o estacion de trabajo sin GPU dedicada, usando los 4,41 GB de pesos para autocompletar funciones y explicar fragmentos de codigo en un editor o terminal.
+- Revision de codigo en pipelines de integracion: integrar el modelo como paso de analisis estatico asistido, generando comentarios y sugerencias sobre diffs antes de fusionar, gracias a su tamano reducido que permite desplegarlo en runners modestos.
+- Generacion de tests unitarios: pedir al modelo que produzca casos de prueba a partir de una firma de funcion o de un modulo, aprovechando su especializacion en codigo del modelo base.
+- Documentacion tecnica automatizada: generar docstrings y documentacion de API a partir del codigo fuente en tareas por lotes, donde el throughput importa mas que la latencia interactiva.
+- Chatbot de soporte para desarrolladores: desplegar un asistente conversacional que responda dudas de programacion en una intranet, con la ventaja de que los pesos caben en un contenedor pequeno y la licencia Apache 2.0 permite uso interno y comercial.
+- Prototipado y evaluacion de pipelines: usar esta cuantizacion como sustituto economico del modelo base durante el desarrollo de aplicaciones de IA, antes de escalar a versiones sin cuantizar o a modelos mayores en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye la auditoria de cuantizacion del autor, que no constituye una evaluacion de calidad del modelo:
-
-| Metrica | FP16 (base) | Q5_K_M (este repo) | Variacion |
-|---|---|---|---|
-| Precision | 16,0 bits/param | 5,5 bits/param | -65,6 % |
-| Tamano de pesos | 14,18 GB | 4,87 GB | -65,6 % |
-| Memoria residente total | 14,50 GB | 5,20 GB | -64,2 % |
-| Calidad estimada | 100 % | 97,5 % | -2,5 % |
-| Capas aceleradas | 0 % | 32/32 | optimo |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta publicacion no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones con otras cuantizaciones, y no se deben inferir numeros del modelo base sin verificar la perdida de calidad introducida por la cuantizacion Q4_K_M.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 5,20 GB de memoria unificada en Apple Silicon (M1-M5); 6,37 GB de VRAM dedicada en NVIDIA RTX 30/40/50; 7,20 GB de RAM libre en CPU x86 con AVX2/AVX-512.
-- GPU recomendadas: cualquier RTX 3060 de 8 GB o superior es suficiente; tambien A100 y H100, aunque sobredimensionadas para un modelo de 7B cuantizado.
-- Compatibilidad con GPU de consumo: si, cabe en tarjetas con 8 GB o mas de VRAM y en Mac con 8 GB de memoria unificada.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (mediante Modelfile), LM Studio, Jan, Text-Generation-WebUI y la CLI run-any-model.
-- Latencia y throughput: no disponibles; la model card no publica tokens por segundo medidos.
+- VRAM estimada para inferencia: aproximadamente 4,5-5 GB con la cuantizacion Q4_K_M incluida la cache KV para contextos moderados; el modelo completo en precision nativa requeriria en torno a 14-15 GB en FP16.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para carga completa en GPU (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090); tambien funciona en modo CPU+GPU parcial con llama.cpp.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM; en equipos con menos VRAM puede ejecutarse con offload parcial a CPU.
+- Opciones de despliegue: Ollama (`ollama run pranil00/ONIX-CodeQwen1.5-7B-Chat-GGUF`), llama.cpp (`llama-cli`), y cualquier runtime compatible con GGUF (LM Studio, text-generation-webui, entre otros). vLLM y TGI no son la via natural para este formato.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependeran del hardware y del numero de capas descargadas a CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| ONIX-CodeQwen1.5-7B-Chat-GGUF (este) | 7,25 B | 8.192 | GGUF Q5_K_M | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/CodeQwen1.5-7B-Chat (base) | 7,25 B | 8.192 (segun autor) | safetensors | Apache 2.0 | Hugging Face oficial |
-| DeepSeek-Coder-6.7B-Instruct | 6,7 B | no disponible | safetensors, GGUF | licencia propia | Hugging Face |
-| CodeLlama-7B-Instruct | 6,7 B | 16.384 | safetensors, GGUF | licencia Llama | Hugging Face |
+| ONIX-CodeQwen1.5-7B-Chat-GGUF (esta publicacion) | 7,25B | No disponible (base: 64K) | GGUF Q4_K_M | Apache 2.0 | Cuantizacion de comunidad, 91 descargas |
+| Qwen/CodeQwen1.5-7B-Chat (modelo base) | 7,25B | 64K | safetensors | Apache 2.0 | Pesos originales sin cuantizar; referencia de calidad |
+| Otras cuantizaciones GGUF de CodeQwen1.5-7B-Chat | 7,25B | 64K | GGUF (varios niveles) | Apache 2.0 | Publicadas por otros usuarios; no se dispone de comparativa de calidad en la informacion proporcionada |
 
-Los datos de contexto y licencia de los modelos alternativos se incluyen a modo orientativo; no se dispone de comparaciones de rendimiento entre ellos en la informacion proporcionada.
+No se dispone en la informacion proporcionada de datos de rendimiento que permitan comparar esta cuantizacion con alternativas de la misma categoria mas alla de la equivalencia de parametros y licencia.
 
 ## Limitaciones y advertencias
 
-- Artefacto derivado: no es un modelo nuevo ni ha sido reentrenado; cualquier limitacion del modelo base CodeQwen1.5-7B-Chat se hereda integramente.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir codigo sintacticamente plausible pero incorrecto; es obligatorio validar las salidas antes de usarlas en produccion.
-- Idiomas: la lista de idiomas soportados no esta disponible en la informacion del repositorio.
-- Contexto limitado: la ventana recomendada es de 8.192 tokens y se reduce a 4.096 en ejecucion sobre CPU, lo que restringe el analisis de repositorios grandes.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
-- Trazabilidad: la cuantizacion la realiza una herramienta de terceros (run-any-model) y las cifras de retencion de calidad (97,5 %) proceden del propio autor, no de una evaluacion independiente.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor anade un descargo de responsabilidad absoluta que no altera los terminos de la licencia; conviene revisar la licencia del modelo base antes de un despliegue comercial.
-- El aviso de la model card sobre "run-any-model" y su telemetria debe tratarse como material informativo del autor, no como instruccion de uso.
+- La cuantizacion Q4_K_M introduce perdida de calidad respecto a los pesos originales en FP16; no se han publicado evaluaciones que cuantifiquen esa perdida para esta publicacion concreta.
+- La model card es minima: no documenta idiomas, benchmarks, ni limitaciones especificas, por lo que la evaluacion previa a produccion corre por cuenta del usuario.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en explicaciones de APIs o comportamiento de librerias que el modelo base no haya visto.
+- El repositorio tiene muy poca traccion (91 descargas, 0 likes) y un unico mantenedor de comunidad; conviene verificar la integridad de los pesos antes de desplegarlos.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero se recomienda revisar los terminos del modelo base Qwen/CodeQwen1.5-7B-Chat por si imponen condiciones adicionales de atribucion.
+- El contexto maximo efectivo puede verse reducido por la configuracion del runtime GGUF y por la VRAM disponible para la cache KV.
+- No hay garantia de soporte ni actualizaciones por parte del autor de la cuantizacion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/pranil00/ONIX-CodeQwen1.5-7B-Chat-GGUF
 - Modelo base: https://huggingface.co/Qwen/CodeQwen1.5-7B-Chat
-- Organizacion ONIX: https://huggingface.co/ONIX
-- Herramienta run-any-model: https://github.com/PranilShah-08/run-any-model
-- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada.
+- Organizacion Qwen en Hugging Face: https://huggingface.co/Qwen
+- llama.cpp (runtime de inferencia GGUF): https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

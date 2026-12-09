@@ -2,117 +2,122 @@
 
 ## Resumen
 
-Thelivu-750M-Embedding es un adaptador LoRA de rango 32 que convierte el codificador del modelo base Thelivu-750M en un modelo de embeddings de texto para búsqueda semántica y generación aumentada por recuperación (RAG). Lo desarrolla Saravanan A R bajo la organización Thelivu, y su propósito es resolver el problema de la recuperación de pasajes en inglés: el modelo base, sin entrenamiento específico para embeddings, obtiene alrededor de 0,04 nDCG@10 en tareas de retrieval, mientras que con este adaptador de 61 MB alcanza 0,610 de media en diez tareas públicas de recuperación en inglés.
+Thelivu-750M-Embedding es un adaptador LoRA de 61 MB que convierte el codificador del modelo base Thelivu-750M en un modelo de embeddings de texto para busqueda semantica y generacion aumentada por recuperacion (RAG). Lo desarrolla Thelivu (Saravanan Arjuna Ravi) y se publica bajo licencia Apache 2.0 para el adaptador, con una licencia propia para el modelo base. El adaptador no es un modelo autonomo: requiere Thelivu-750M para funcionar y emplea unicamente su codificador, de 358M parametros.
 
-El adaptador no es un modelo completo: requiere el modelo base Thelivu-750M y utiliza únicamente su codificador, que cuenta con 358M parámetros. Entrena 15,14M parámetros y produce vectores de 1.024 dimensiones, con entrenamiento Matryoshka para poder truncarlos a 512, 256 o 128 dimensiones sin reentrenar. Soporta ventanas de 512 tokens en uso ordinario y hasta 2.048 tokens en una sola pasada mediante late chunking integrado, una técnica que preserva el contexto entre fragmentos de un documento largo.
+El adaptador entrena el codificador para producir vectores de 1.024 dimensiones con norma unitaria, disenados para poder truncarse a 512, 256 o 128 dimensiones (Matryoshka). Parte de un modelo base que, sin adaptar, obtiene unos 0.04 nDCG@10 en recuperacion; con el adaptador alcanza 0.610 de media en diez tareas publicas de recuperacion en ingles, por delante de all-MiniLM-L6 (0.589) y sentence-t5-large (0.542) en las mismas tareas.
 
-Su relevancia actual radica en dos factores: por un lado, compite con modelos de embeddings consolidados como all-MiniLM-L6 o sentence-t5-large en las mismas tareas, superándolos en la media reportada; por otro, su formato compacto (un archivo de 61 MB sobre una base compartida) permite despliegue autoalojado en CPU o GPU sin enviar texto a servicios externos. La licencia del adaptador es Apache 2.0, aunque la del modelo base es independiente y debe verificarse por separado.
+Su relevancia actual reside en dos factores: su tamano reducido (un archivo de 61 MB sobre una base compartida) y su soporte de late chunking, que permite leer hasta 2.048 tokens en una sola pasada y mantener la precision en tareas de aguja hasta 32.768 tokens. Es un modelo asimetrico que distingue prefijos de consulta y de pasaje, y esta orientado exclusivamente al ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32) sobre el codificador de un transformer encoder-decoder (Thelivu-750M) |
-| Parametros totales | 15,14M entrenables en el adaptador; 358M en el codificador utilizado del modelo base |
+| Arquitectura | LoRA (rank 32) sobre el codificador de Thelivu-750M (encoder-decoder) |
+| Parametros totales | 15,14M entrenables en el adaptador; codificador en uso de 358M |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens por texto en uso ordinario; hasta 2.048 tokens en una pasada con late chunking |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 para el adaptador; el modelo base tiene licencia propia |
-| Formato de pesos | `adapter.safetensors` con `adapter_config.json` en formato Thelivu (no PEFT) |
+| Formato de pesos | adapter.safetensors con adapter_config.json (formato Thelivu, no PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA de rango 32 sobre el codificador del modelo base Thelivu-750M, un transformer encoder-decoder del que solo se emplea la parte encoder (358M parámetros). El adaptador entrena 15,14M parámetros y genera vectores unitarios de 1.024 dimensiones; el entrenamiento Matryoshka permite truncar la salida a 512, 256 o 128 dimensiones manteniendo la norma unitaria. El modelo es asimétrico: las consultas y los pasajes se codifican con prefijos distintos (`query: ` y `passage: `), y las consultas se truncan a 64 tokens mientras que los pasajes se truncan a 512.
+El adaptador aplica un LoRA de rank 32 (15,14M parametros entrenables) sobre el codificador del modelo base Thelivu-750M, que es de tipo encoder-decoder. El adaptador se almacena como un unico archivo de rango 32 resultante de la fusion ponderada de tres adaptadores entrenados por separado. La salida son vectores float de 1.024 dimensiones con norma unitaria, entrenados para poder recortarse a 512, 256 o 128 dimensiones mediante el parametro `dim=` (Matryoshka). El modelo es asimetrico: las consultas y los pasajes se codifican con prefijos distintos (`query: ` y `passage: `) y el codigo anade automaticamente el prefijo y el token de fin. Las consultas se truncan a 64 tokens y los pasajes a 512.
 
-El entrenamiento se realizó sobre pares de texto públicos: pares pregunta-respuesta, pares de FAQ, pares de afirmación-evidencia y pares título-abstract de texto científico y enciclopédico, incluyendo texto con fórmulas y notación. Los datos se limpiaron y preprocesaron para garantizar la calidad, se usó únicamente material cuya licencia permite uso comercial y se eliminó de los datos de entrenamiento todo texto que aparece en los benchmarks reportados. El procedimiento combinó aprendizaje contrastivo in-batch y una fusión ponderada de tres adaptadores entrenados, almacenada como un único adaptador de rango 32. El adaptador no contiene texto de entrenamiento. Como mecanismo técnico destacable, incorpora late chunking: el documento completo se lee en una sola pasada y el vector de cada fragmento conserva el contexto circundante, con ventana y solapamiento configurables por llamada.
+El entrenamiento uso pares de texto publicos: pares pregunta-respuesta, pares de FAQ, pares de afirmacion-evidencia y pares titulo-resumen de texto cientifico y enciclopedico, incluido texto con formulas y notacion. El dataset se limpio y preproceso antes del entrenamiento; solo se emplearon datos cuya licencia permite uso comercial y se eliminaron todos los textos que aparecen en los benchmarks. La tecnica de entrenamiento fue aprendizaje contrastivo in-batch. El adaptador no contiene texto de entrenamiento. Incluye late chunking integrado, con ventana y solapamiento configurables por llamada.
 
 ## Capacidades
 
-- Generación de embeddings de texto en inglés para búsqueda semántica y recuperación de pasajes (query a passage).
-- Recuperación de documentos largos mediante late chunking, con lectura de hasta 2.048 tokens en una pasada.
-- Vectores truncables a 512, 256 o 128 dimensiones (Matryoshka), todos de longitud unitaria.
-- Codificación asimétrica con prefijos diferenciados para consultas y pasajes.
-- Ventana de late chunking y solapamiento configurables por llamada.
-- Ejecución en CPU o GPU con un archivo de 61 MB sobre el modelo base compartido.
-- No soporta tool calling ni function calling (no es un modelo generativo).
-- No soporta agentes ni razonamiento multi-paso (es un modelo de representación).
-- No soporta visión, audio ni modo thinking.
-- Multilingüismo: no disponible; solo inglés.
+- Generacion de embeddings de texto en ingles para busqueda semantica y recuperacion consulta-pasaje.
+- Vectores de 1.024 dimensiones truncables a 512, 256 o 128 dimensiones (Matryoshka), todos con norma unitaria.
+- Late chunking integrado: lectura de hasta 2.048 tokens en una sola pasada, de modo que cada vector de fragmento conserva el contexto circundante.
+- Precision mantenida en la tarea de aguja (needle) de 0,76 a 0,92 a todas las longitudes entre 256 y 32.768 tokens.
+- Modelo asimetrico con prefijos diferenciados para consulta y pasaje.
+- Soporte de texto cientifico y tecnico, incluido texto con formulas y notacion.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio: es exclusivamente un modelo de embeddings.
+- No soporta otros idiomas distintos del ingles.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: el adaptador convierte consultas y fragmentos de documentación en vectores de 1.024 dimensiones que se indexan en una base vectorial; la recuperación por similitud de coseno (producto escalar, al ser vectores unitarios) permite encontrar pasajes relevantes aunque no compartan palabras clave con la consulta.
-- Recuperación para RAG en inglés: se usa como recuperador en la primera etapa de un pipeline RAG, codificando la pregunta del usuario con el prefijo `query: ` y los pasajes del corpus con `passage: `, y alimentando los fragmentos recuperados al modelo generativo.
-- Procesamiento de artículos científicos y texto con fórmulas: el entrenamiento incluyó pares título-abstract y afirmación-evidencia de texto científico, por lo que es adecuado para indexar y recuperar literatura técnica con notación matemática.
-- Búsqueda sobre documentos largos: con late chunking, un documento completo de hasta 2.048 tokens se procesa en una pasada y cada fragmento conserva el contexto de sus vecinos, lo que mejora la recuperación frente a fragmentar sin contexto; los resultados reportados en la tarea needle se mantienen entre 0,76 y 0,92 de precisión desde 256 hasta 32.768 tokens.
-- Despliegue autoalojado con requisitos de privacidad: al ser un archivo de 61 MB sobre una base compartida y ejecutarse en CPU o GPU, permite montar un recuperador interno sin que el texto salga de la infraestructura propia.
-- Indexación con presupuesto de almacenamiento ajustado: gracias a Matryoshka, se pueden almacenar vectores de 128 o 256 dimensiones en lugar de 1.024, reduciendo el espacio del índice vectorial a costa de cierta pérdida de precisión (el impacto exacto por dimensión no está disponible).
-- Filtrado de candidatos en pipelines de FAQ: los pares de FAQ formaron parte del entrenamiento, de modo que el adaptador puede emparejar preguntas de usuario con respuestas canónicas en bases de conocimiento de soporte.
+- Recuperacion en pipelines RAG: el modelo genera el vector de la consulta y de cada pasaje de la base documental para seleccionar los fragmentos mas relevantes antes de pasarlos a un LLM generador; su tamano reducido permite autohospedarlo en CPU o GPU.
+- Busqueda semantica sobre documentacion tecnica y cientifica: los pares titulo-resumen y afirmacion-evidencia del entrenamiento, incluido texto con formulas, lo hacen adecuado para buscar en articulos y manuales tecnicos.
+- Recuperacion sobre documentos largos con late chunking: se lee el documento completo en una pasada de hasta 2.048 tokens y se generan vectores por fragmento que conservan el contexto, lo que mejora la recuperacion frente a modelos con ventana de 512 tokens o menor.
+- Despliegue autocontenido y privado: al ser un archivo de 61 MB sobre una base compartida, el texto no sale de la maquina del usuario, lo que encaja en entornos con requisitos de privacidad.
+- Sistemas de busqueda de preguntas frecuentes y soporte: el modelo obtiene 0.946 en Quora, por lo que es adecuado para emparejar preguntas de usuarios con respuestas de una FAQ.
+- Indexacion con vectores compactos: el truncado Matryoshka a 512, 256 o 128 dimensiones reduce el almacenamiento y el coste de busqueda por similitud cuando la precision exigida lo permite.
+- Verificacion de afirmaciones contra evidencia: los pares afirmacion-evidencia del entrenamiento y el resultado de 0.661 en SciFact lo orientan a tareas de comprobacion factual sobre literatura cientifica.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (nDCG@10 en tareas públicas de recuperación en inglés):
+Resultados de nDCG@10 en tareas publicas de recuperacion en ingles, segun la model card:
 
-| Tarea | nDCG@10 |
+| Tarea | Thelivu-750M-Embedding |
 |---|---|
-| Quora | 0,946 |
-| HotpotQA | 0,863 |
-| FiQA | 0,387 |
-| SciFact | 0,661 |
-| Media en diez tareas | 0,610 |
-| Documento largo, un vector por documento | 0,494 |
+| Media en diez tareas de recuperacion | 0.610 |
+| Quora | 0.946 |
+| HotpotQA | 0.863 |
+| FiQA | 0.387 |
+| SciFact | 0.661 |
+| Documentos largos (un vector por documento) | 0.494 |
+| Base sin adaptador | ~0.04 |
 
-Comparativa en la media de diez tareas y en documento largo:
+Comparativa en documentos largos (un vector por documento, ventana de 512 tokens o menor):
 
-| Modelo | Media 10 tareas | Documento largo |
-|---|---|---|
-| Thelivu-750M-Embedding | 0,610 | 0,494 |
-| all-MiniLM-L6 | 0,589 | 0,355 |
-| sentence-t5-large | 0,542 | no disponible |
-| bge-base | no disponible | 0,421 |
-| e5-base | no disponible | 0,462 |
-| Arctic-Embed-M | no disponible | 0,472 |
+| Modelo | nDCG@10 |
+|---|---|
+| Thelivu-750M-Embedding | 0.494 |
+| Arctic-Embed-M | 0.472 |
+| e5-base | 0.462 |
+| bge-base | 0.421 |
+| all-MiniLM-L6 | 0.355 |
 
-En la tarea needle con late chunking, el modelo mantiene una precisión de 0,76 a 0,92 en todas las longitudes entre 256 y 32.768 tokens, el mejor resultado de late chunking entre los modelos probados según la model card. El modelo base sin adaptador obtiene aproximadamente 0,04 nDCG@10 en retrieval. No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K, que no aplican a un modelo de embeddings.
+Comparativa en la media de diez tareas de recuperacion:
+
+| Modelo | nDCG@10 |
+|---|---|
+| Thelivu-750M-Embedding | 0.610 |
+| all-MiniLM-L6 | 0.589 |
+| sentence-t5-large | 0.542 |
+
+Tarea de aguja (needle): precision de 0,76 a 0,92 a todas las longitudes entre 256 y 32.768 tokens, el mejor resultado de late chunking entre los modelos probados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el adaptador pesa 61 MB y el codificador del modelo base tiene 358M parámetros, por lo que la huella en memoria es la del codificador más el adaptador.
-- GPU recomendadas: no disponible; el modelo declara ejecución en CPU o GPU sin especificar modelos concretos.
-- GPU de consumo: no disponible la lista concreta; por el tamaño del codificador (358M parámetros) es plausible que quepa en GPU de consumo, pero la información proporcionada no lo confirma.
-- Opciones de despliegue: el adaptador usa formato Thelivu (`adapter.safetensors` con `adapter_config.json`), no PEFT; la carga se realiza con el código del repositorio de GitHub (`adapter/embedding_adapter`), que verifica una huella de los pesos base y rechaza cargar sobre cualquier base distinta de Thelivu-750M. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador ocupa 61 MB y el codificador en uso tiene 358M parametros, por lo que la huella es moderada.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible de forma explicita; el modelo declara ejecutarse en CPU o GPU.
+- Opciones de despliegue: el adaptador usa formato Thelivu (no PEFT) y requiere el codigo de carga del repositorio de GitHub (adapter/embedding_adapter) junto con torch, numpy, safetensors, tokenizers, pyyaml y huggingface_hub. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Media 10 tareas (nDCG@10) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Thelivu-750M-Embedding | 15,14M en adaptador; 358M en codificador base | 512 tokens (2.048 con late chunking) | 0,610 | Apache 2.0 (adaptador) | Hugging Face, requiere modelo base |
-| all-MiniLM-L6 | no disponible | no disponible | 0,589 | no disponible | Hugging Face |
-| sentence-t5-large | no disponible | no disponible | 0,542 | no disponible | Hugging Face |
-| bge-base | no disponible | 512 tokens o menos | no disponible (0,421 en documento largo) | no disponible | Hugging Face |
-| e5-base | no disponible | 512 tokens o menos | no disponible (0,462 en documento largo) | no disponible | Hugging Face |
-
-La model card advierte que, si el objetivo es únicamente la máxima puntuación en recuperación de texto corto en inglés, modelos compactos gratuitos como bge-base y e5-base obtienen puntuaciones superiores en el benchmark presentado, por lo que conviene compararlos para ese caso concreto.
+| Modelo | Parametros | Contexto | nDCG@10 medio | nDCG@10 docs largos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Thelivu-750M-Embedding | LoRA 15,14M sobre codificador de 358M | 512; 2.048 con late chunking | 0.610 | 0.494 | Apache 2.0 (adaptador) | Hugging Face, requiere modelo base |
+| all-MiniLM-L6 | no disponible | no disponible (512 o menor) | 0.589 | 0.355 | no disponible | Hugging Face |
+| sentence-t5-large | no disponible | no disponible | 0.542 | no disponible | no disponible | Hugging Face |
+| bge-base | no disponible | 512 o menor | no disponible | 0.421 | no disponible | Hugging Face |
+| e5-base | no disponible | 512 o menor | no disponible | 0.462 | no disponible | Hugging Face |
+| Arctic-Embed-M | no disponible | 512 o menor | no disponible | 0.472 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo admite inglés; el resto de idiomas queda fuera del alcance declarado.
-- No está diseñado para similitud de frases ni para puntuación de paráfrasis: está construido para emparejamiento pregunta-pasaje.
-- En recuperación de texto corto en inglés, bge-base y e5-base superan su puntuación en el benchmark reportado; no es la mejor opción si ese es el único criterio.
-- El adaptador no es un modelo completo: requiere Thelivu-750M y rechaza cargarse sobre cualquier otra base mediante la verificación de huella de los pesos.
-- El formato es propio de Thelivu, no PEFT, lo que limita la compatibilidad con herramientas estándar del ecosistema.
-- La licencia Apache 2.0 cubre el adaptador, pero el modelo base tiene su propia licencia que debe verificarse antes de uso comercial.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero la recuperación puede devolver pasajes poco relevantes en dominios alejados de los datos de entrenamiento (FAQ, ciencia, enciclopedia, pregunta-respuesta).
-- No se han publicado datos de sesgos, cuantización, latencia ni throughput en la información disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validación independiente de la comunidad.
+- Solo admite ingles; cualquier otro idioma queda fuera de su alcance declarado.
+- No esta disenado para similitud de frases ni para puntuacion de parafrasis: esta construido para emparejamiento pregunta-pasaje.
+- En texto corto en ingles, modelos compactos gratuitos como bge-base y e5-base obtienen puntuaciones superiores en el benchmark; conviene compararlos si el objetivo es unicamente la maxima puntuacion en ese caso.
+- Riesgo de alusionacion: no disponible en la informacion proporcionada.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- El adaptador es Apache 2.0, pero el modelo base tiene su propia licencia, que debe revisarse antes de uso comercial.
+- El adaptador comprueba una huella de los pesos base y se niega a cargarse sobre cualquier base distinta de Thelivu-750M.
+- Usa un formato propio (adapter.safetensors con adapter_config.json) y no el formato PEFT, por lo que requiere el codigo de carga del repositorio del proyecto.
+- El adaptador no contiene texto de entrenamiento, pero no se detallan mas garantias sobre el dataset empleado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thelivu/Thelivu-750M-Embedding
+- Hugging Face: https://huggingface.co/Thelivu/Thelivu-750M-Embedding
 - Modelo base: https://huggingface.co/Thelivu/Thelivu-750M
-- Informe técnico: https://saravanan-a-r.github.io/Thelivu/
+- Informe tecnico: https://saravanan-a-r.github.io/Thelivu/
 - Repositorio GitHub: https://github.com/saravanan-a-r/Thelivu
 - Licencia: https://huggingface.co/Thelivu/Thelivu-750M-Embedding/blob/main/LICENSE
 - Perfil del autor: https://www.linkedin.com/in/saravanan-a-r/

@@ -2,94 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8 es una versión cuantizada en FP8 del modelo Qwen4-35B-A3B, publicado por el usuario nokkela-ai a partir de los pesos originales de Qwen. Se trata de un modelo de lenguaje causal con codificador de visión, orientado a tareas de imagen-texto-a-texto, que emplea una arquitectura híbrida de atención lineal y atención dispersa combinada con mezcla de expertos (MoE). Su diseño prioriza la eficiencia en secuencias largas y el despliegue en infraestructura propia, con una ventana de contexto nativa de 1.048.576 tokens.
+Qwen4-35B-A3B-FP8 es la versión cuantizada en FP8 del modelo Qwen4-35B-A3B, un modelo de lenguaje causal multimodal (texto e imagen) desarrollado por el equipo Qwen de Alibaba. Esta variante concreta ha sido publicada por el usuario nokkela-ai como un fork independiente del repositorio oficial, manteniendo la licencia Apache 2.0. El modelo emplea una arquitectura híbrida de atención lineal (Gated DeltaNet) y atención dispersa (Qwen Sparse Attention) combinada con un Mixture of Experts de 256 expertos, del cual se activan 8 enrutados más 1 compartido por token.
 
-El modelo declara 35B parámetros con 3B activados, a los que se suman 20B de embeddings n-gram y 2B de MTP (multi-token prediction). El repositorio de safetensors reporta 56.823.261.843 parámetros totales, coherente con la suma de esos componentes. La cuantización FP8 reduce el peso del repositorio a 60,2 GB, lo que facilita su servicio en vLLM, SGLang o TokenSpeed manteniendo compatibilidad con Transformers.
+El modelo declara 35B de parámetros con 3B activados, a los que se suman 20B de embeddings n-gram y 2B de módulos MTP (multi-token prediction), lo que eleva el total real de pesos en safetensors a 56.823.261.843 parámetros. Su contexto nativo alcanza 1.048.576 tokens, orientado a tareas agénticas de largo horizonte y flujos de trabajo profesionales sostenidos.
 
-La relevancia de esta ficha radica en que es una de las primeras distribuciones cuantizadas de la familia Qwen4 abierta, con licencia Apache 2.0 y etiqueta de región EU, pensada para despliegues autoalojados que necesitan contexto muy largo y capacidades agénticas sostenidas sin depender de una API gestionada.
+La relevancia de esta ficha radica en que la cuantización FP8 reduce el peso del repositorio a 60,2 GB, lo que facilita el despliegue en infraestructura con GPUs de memoria alta y permite servir el modelo con vLLM, SGLang o TokenSpeed manteniendo las capacidades multimodales y el contexto extendido del modelo original.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal híbrido: Gated DeltaNet (atención lineal) + Qwen Sparse Attention + MoE, con codificador de visión |
-| Parámetros totales | 56.823.261.843 (35B LM + 20B embeddings n-gram + 2B MTP) |
+| Arquitectura | Transformer híbrido con Gated DeltaNet (atención lineal) y Qwen Sparse Attention, más MoE y embeddings n-gram |
+| Parámetros totales | 56.823.261.843 (según safetensors); 35B LM + 3B activados + 20B n-gram + 2B MTP según model card |
 | Parámetros activos | 3B (8 expertos enrutados + 1 compartido de 256) |
 | Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantización | FP8 (esta versión); los pesos originales del modelo base se distribuyen sin cuantizar |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | FP8 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Transformers), compatible con vLLM, SGLang y TokenSpeed |
+| Formato de pesos | Safetensors (Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseño Qwen4: 40 capas organizadas en 10 bloques de la forma 3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE). La atención lineal Gated DeltaNet usa 32 cabezas para V y 16 para QK con dimensión 128; la atención dispersa emplea 16 cabezas Q y 2 KV con dimensión 256, RoPE de 64 dimensiones y un indexador MQA de 4 cabezas de consulta y 1 cabeza de clave compartida con presupuesto de 512 bloques o 2048 tokens. La dimensión oculta es 2048, el embedding de tokens tiene 248.320 entradas y el embedding n-gram alcanza 10.000.000 de bigramas y trigramas en la capa 2. El MoE cuenta con 256 expertos de dimensión intermedia 512, y el bloque incorpora un residual con puerta de 4 ramas y rango de cuello de botella 256. Se añade una capa MTP entrenada con múltiples pasos.
+El modelo sigue un diseño de 40 capas con un patrón repetido de 10 bloques, cada uno compuesto por tres subcapas de Gated DeltaNet seguidas de MoE y una subcapa de Qwen Sparse Attention seguida de MoE. La dimensión oculta es 2048, con 32 cabezas de atención lineal para V y 16 para QK (dimensión 128), mientras que la atención dispersa usa 16 cabezas para Q y 2 para KV con dimensión 256 y RoPE de 64 dimensiones. El indexador de la atención dispersa es MQA con 4 cabezas de consulta y 1 cabeza de clave compartida, con un presupuesto de 512 bloques o 2048 tokens. La capa MoE contiene 256 expertos con dimensión intermedia 512, activando 8 enrutados más 1 compartido.
 
-El entrenamiento comprende fases de preentrenamiento y postentrenamiento, aunque la model card no detalla el número de tokens, la composición del dataset ni si se aplicaron RLHF o DPO. La innovación principal es la combinación de atención lineal y dispersa, que reduce drásticamente la huella de caché y acelera la inferencia en secuencias largas, junto con los embeddings n-gram, que mejoran la calidad sin coste adicional de cómputo o memoria. Esta versión FP8 conserva la configuración del modelo base y solo modifica la precisión de los pesos.
+El vocabulario y la salida LM están dimensionados a 248.320 tokens (con padding). Los embeddings n-gram son de 10.000.000 de bigramas y trigramas insertados en la capa 2, una innovación que mejora la calidad sin coste adicional de cómputo ni memoria de acelerador. Se incluye además un módulo MTP de una capa entrenado con múltiples pasos, orientado a decodificación especulativa. El modelo ha pasado por preentrenamiento y postentrenamiento, aunque la model card no detalla el número de tokens ni la composición exacta del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventana de contexto de hasta 1.048.576 tokens.
-- Comprensión de imagen y texto combinados (pipeline image-text-to-text) mediante codificador de visión.
-- Razonamiento agéntico de horizonte largo: la model card destaca mejoras en tareas que requieren entrega sostenida de trabajo.
-- Generación de código, incluidos desarrollos de frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
-- Eficiencia de tokens mejorada: menos rondas de interacción y razonamiento más conciso en todos los niveles de esfuerzo.
-- Soporte de tool calling y function calling a través de los frameworks de servicio compatibles (vLLM, SGLang, TokenSpeed).
-- Capacidades multilingües: no disponible en detalle.
-- Modo de razonamiento con etiquetas think y niveles de esfuerzo diferenciados, según la model card.
-- Predicción multi-token (MTP) para decodificación especulativa interna.
+- Generación de texto y razonamiento de largo horizonte con contexto de hasta 1.048.576 tokens.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con codificador visual integrado.
+- Capacidades de codificación, incluyendo desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
+- Razonamiento matemático y tareas de conocimiento profesional.
+- Soporte de agentes y razonamiento multi-paso, con énfasis en tareas sostenidas de productividad.
+- Tool calling y function calling, con herramientas oficiales integradas en el servicio Qwen Cloud.
+- Eficiencia de tokens mejorada: menos rondas de interacción y razonamiento más conciso por nivel de esfuerzo.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentación técnica extensa: el modelo puede ingerir manuales, especificaciones o bases de código de cientos de miles de tokens en una sola pasada gracias al contexto nativo de 1.048.576 tokens, sin necesidad de fragmentación ni recuperación externa.
-- Agentes de automatización de flujos de trabajo: con soporte de tool calling y razonamiento multi-paso, encaja en pipelines que encadenan llamadas a APIs, consultas a bases de datos y acciones sobre sistemas internos durante sesiones prolongadas.
-- Desarrollo de frontend asistido: la model card menciona mejoras específicas en código para entregables visuales y creativos, por lo que puede integrarse en editores o CI/CD para generar y revisar componentes de interfaz.
-- Atención al cliente automatizada: la ventana de contexto larga permite mantener el historial completo de una conversación multi-turno y consultar políticas o catálogos extensos sin truncar información.
-- Procesamiento de imágenes con texto asociado: al ser un modelo image-text-to-text, sirve para extraer información de capturas, diagramas o documentos escaneados y responder preguntas sobre ellos.
-- Despliegue autoalojado con requisitos de soberanía: la etiqueta region:eu y la licencia Apache 2.0 facilitan su uso en infraestructura europea propia con vLLM o SGLang, sin dependencia de servicios externos.
-- Investigación sobre eficiencia de inferencia: la combinación de atención lineal, atención dispersa y embeddings n-gram lo convierte en un banco de pruebas para estudiar latencia y huella de caché en secuencias muy largas.
+- Asistentes de conocimiento profesional de largo horizonte: el modelo puede mantener flujos de trabajo sostenidos durante múltiples interacciones gracias a su ventana de 1.048.576 tokens, adecuado para tareas que requieren recordar contexto extenso de documentos y conversaciones previas.
+- Desarrollo frontend y creativo: con soporte para herramientas profesionales y capacidades de codificación, puede integrarse en pipelines que generan componentes de interfaz, modelado 3D o lógica de videojuegos.
+- Automatización de agentes multi-paso: su módulo MTP y su arquitectura de atención eficiente permiten decodificación especulativa y razonamiento encadenado en tareas de automatización de flujos empresariales.
+- Análisis de documentos extensos con imagen: al combinar codificador visual y contexto de un millón de tokens, puede procesar informes, gráficos y capturas junto con texto largo en una sola pasada.
+- Atención al cliente automatizada: la ventana de contexto larga permite gestionar conversaciones multi-turno con historial extenso y documentación de producto adjunta.
+- Generación de código en producción: soporta tool calling e integración en pipelines de CI/CD para revisión, generación y corrección de código con contexto de repositorio amplio.
+- Despliegue autoalojado con FP8: la cuantización reduce el peso a 60,2 GB, lo que permite servir el modelo en infraestructura propia con vLLM o SGLang para cargas de trabajo con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen con resultados de benchmarks (Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy), pero los valores numéricos no están disponibles en formato texto en la información proporcionada. No se han publicado resultados de benchmarks en la información disponible.
+La model card incluye una imagen con resultados de benchmarks (Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy), pero los valores numéricos no están disponibles en formato texto en la información proporcionada. No se han publicado resultados numéricos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio FP8 ocupa 60,2 GB, por lo que se necesita al menos un acelerador con 80 GB para cargar los pesos completos sin offloading.
-- GPU recomendadas: H100 80 GB, A100 80 GB o GPUs con 96 GB o más para servicio en producción; para el modelo base sin cuantizar se requeriría más memoria.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 5090 (32 GB) sin técnicas de offloading a CPU o disco, que degradarían la latencia.
-- Opciones de despliegue: vLLM, SGLang, TokenSpeed y Transformers; la model card recomienda los motores de servicio dedicados para cargas de producción y alto throughput.
-- Latencia y throughput estimados: no disponibles. La arquitectura híbrida y la cuantización FP8 están diseñadas para reducir la huella de caché y acelerar la inferencia en secuencias largas, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: el repositorio pesa 60,2 GB en FP8, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos completos, más overhead de KV cache y activaciones.
+- GPU recomendadas: H100 80 GB, A100 80 GB, o GPUs con 80 GB o más para servir el modelo completo en FP8.
+- Cabe en consumer GPU: no en una sola GPU de consumo; sería necesario repartir entre varias GPUs o aplicar cuantizaciones adicionales no incluidas en este repositorio.
+- Opciones de despliegue: Transformers, vLLM, SGLang y TokenSpeed según la model card; también compatible con endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-FP8 (este) | 35B LM + 20B n-gram + 2B MTP, 3B activos | 1.048.576 | Apache 2.0 | Hugging Face, pesos FP8 |
-| Qwen4-35B-A3B (base) | 35B LM + 20B n-gram + 2B MTP, 3B activos | 1.048.576 | Apache 2.0 | Hugging Face, pesos sin cuantizar |
-| Qwen4-Max | no disponible | no disponible | no disponible | API y blog de Qwen |
+| Qwen4-35B-A3B-FP8 (nokkela-ai) | 56,8B totales / 3B activos | 1.048.576 | Apache 2.0 | Hugging Face (fork) |
+| Qwen4-35B-A3B (oficial) | 35B LM / 3B activos | 1.048.576 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-FP8 (oficial) | 35B LM / 3B activos | 1.048.576 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada. La comparativa se limita a parámetros, contexto, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no detalla sesgos conocidos ni evaluaciones de seguridad; se desconoce el comportamiento en dominios sensibles.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado tasas de error en la información disponible.
-- Idiomas soportados no disponibles: no se puede confirmar la cobertura multilingüe ni la calidad por idioma.
-- La cuantización FP8 puede introducir degradación de calidad respecto al modelo base; no se han publicado comparativas de precisión entre ambas versiones.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado el 2026-12-06; es una distribución reciente sin validación comunitaria.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B antes de un uso comercial a gran escala.
-- El tamaño de 60,2 GB en FP8 limita el despliegue a hardware de gama alta; no es apto para GPU de consumo sin offloading.
-- La model card menciona un servicio API gestionado (Qwen Cloud) con herramientas integradas; el uso autoalojado no incluye esas herramientas de producción.
+- Este repositorio es un fork independiente de nokkela-ai, no una publicación oficial de Qwen; conviene verificar la integridad de los pesos frente al repositorio oficial.
+- La model card no detalla los idiomas soportados, lo que impide garantizar cobertura multilingüe.
+- No se especifican sesgos conocidos ni tasas de alucinación en la información disponible.
+- El contexto de 1.048.576 tokens requiere memoria de KV cache considerable pese a la atención lineal; el coste real de servir secuencias largas debe validarse en producción.
+- La licencia Apache 2.0 permite uso comercial, pero al ser un fork conviene revisar los términos del modelo base oficial.
+- No se han publicado resultados numéricos de benchmarks en texto, solo una imagen, lo que limita la verificación independiente del rendimiento.
+- El repositorio tiene 50 descargas y 0 likes, por lo que su adopción comunitaria es aún muy baja.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nokkela-ai/Qwen4-35B-A3B-FP8
+- Hugging Face: https://huggingface.co/nokkela-ai/Qwen4-35B-A3B-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud, modelo qwen4-35b-a3b: https://www.qwencloud.com/models/qwen4-35b-a3b
+- Modelo base FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
 - Qwen Cloud: https://www.qwencloud.com
-- SGLang: https://www.sglang.io/
-- Cookbook de SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B
+- Overview Qwen4-35B-A3B en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
 - Artificial Analysis: https://artificialanalysis.ai/
 - Leaderboard APEX-Agents de Mercor: https://www.mercor.com/apex/apex-agents-leaderboard/

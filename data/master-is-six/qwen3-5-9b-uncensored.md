@@ -2,98 +2,116 @@
 
 ## Resumen
 
-Qwen3.5-9B-Uncensored es un ajuste fino del modelo base Qwen/Qwen3.5-9B publicado por el usuario master-is-six. Se trata de una variante "abliterated": se han eliminado las direcciones de rechazo del espacio de activaciones mediante una tecnica propia denominada Whitened Rank-3 Oblique Spectral-HC, aplicada sobre 38 matrices de proyeccion del transformer de lenguaje. El objetivo es obtener un modelo multimodal que responda a peticiones creativas y tecnicas sin las negativas tipicas de los modelos alineados, manteniendo intacta la torre de vision.
+Qwen3.5-9B-Uncensored es un ajuste fino del modelo multimodal Qwen/Qwen3.5-9B publicado por el usuario master-is-six en Hugging Face. Se trata de una variante "abliterated" (ablación de la dirección de rechazo en los pesos) que elimina los mecanismos de negativa del modelo base manteniendo, según el autor, la capacidad cognitiva original con una distorsión mínima. El modelo conserva la torre de visión (`model.visual`) intacta, por lo que sigue siendo un VLM (vision-language model) funcional, no solo un modelo de texto.
 
-El modelo conserva la arquitectura del Qwen3.5-9B original (transformer multimodal con torre visual) y sus 9.409.813.744 parametros en formato BF16 safetensors. El autor declara que la intervencion es "zero-lobotomy": afirma que las capacidades de razonamiento, matematicas y codigo se preservan casi intactas, con una divergencia KL de 0,0083 y un incremento de perplejidad de solo +0,0072 respecto al modelo base.
+El modelo resuelve el problema de los rechazos en dominios creativos, técnicos o de investigación donde el modelo base puede negarse a responder. Con 9.409.813.744 parámetros totales (aproximadamente 9,4 mil millones) y un repositorio de 18,9 GB en BF16, está pensado para ejecutarse en GPU de consumo mediante cuantización GGUF, aunque este repositorio concreto contiene los pesos completos para fine-tuning, merging o servidores vLLM/SGLang.
 
-Es relevante para quienes necesitan un VLM de 9B sin filtros de contenido para generacion creativa, investigacion sobre alineamiento o tareas tecnicas donde las negativas del modelo base resultan un obstaculo, con licencia Apache 2.0 que permite uso comercial.
+Es relevante porque aplica una técnica de abliteración de baja distorsión que, según el autor, reduce los rechazos tres veces más que la abliteración rank-1 estándar (de 1/48 a 2,1% de rechazos) manteniendo un KL de 0,0083 y un incremento de perplejidad de solo +0,0072. La licencia es Apache-2.0, lo que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5) con torre de vision; detalles internos no disponibles |
+| Arquitectura | Transformer multimodal (Qwen3.5), vision-language model con torre visual `model.visual` |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE según los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF disponible en repo complementario; cuantizaciones concretas no disponibles |
+| Tipos de cuantizacion | BF16 en este repo; GGUF disponible en repo companion (`Qwen3.5-9B-Uncensored-GGUF`) con `mmproj-F16` para visión |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16); GGUF en repo complementario |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal con torre visual (model.visual) que procesa imagen y texto. El autor no documenta la arquitectura interna del base, pero si la intervencion aplicada: una abliteration de rango 3 oblicua con blanqueamiento (Whitened Rank-3 Oblique Spectral-HC) sobre 38 matrices de proyeccion de las capas medias y finales del modelo de lenguaje, con escala s=0,85. La torre de vision queda completamente intacta, de modo que las capacidades multimodales nativas se preservan.
+El modelo parte de `Qwen/Qwen3.5-9B`, un transformer multimodal de la familia Qwen3.5 con capacidad image-text-to-text. El ajuste consiste en una abliteración mejorada de baja distorsión aplicada sobre las capas de lenguaje, dejando la torre visual (`model.visual`) completamente intacta para preservar la capacidad multimodal nativa. Según el autor, esta variante supera el techo de la abliteración rank-1 uniforme (que se estancaba en 3/48 rechazos, un 6,2%) reduciendo los rechazos a 1/48 (2,1%) con un KL de 0,008–0,017 y un incremento de perplejidad de +0,0072.
 
-No se realizo un reentrenamiento completo: la modificacion es post-hoc sobre los pesos del base. El autor justifica el metodo con una auditoria de 13 configuraciones sobre el Qwen3.5-9B BF16 original, en la que la abliteration Rank-1 uniforme se estancaba en 3/48 rechazos (6,2%) mientras que la variante Rank-3 Spectral-HC reducia a 1/48 (2,1%) con delta de perplejidad inferior a 0,007 y KL entre 0,008 y 0,017. No se especifican datos de entrenamiento adicionales ni procesos de RLHF/DPO posteriores.
+El autor menciona un proceso de post-entrenamiento en varias fases ("multi-stage post-training") y describe el resultado como "post-trained, beyond bare heretic". No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El modelo conserva el modo de razonamiento del base (la model card evalúa con `enable_thinking=False`, lo que implica que existe un modo thinking con etiquetas think). Los benchmarks declarados se midieron con `llama-server` en cuantización Q8_0, `temp=0.0` y `seed=42`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y aritmetica paso a paso (GSM8K declarado al 86%).
-- Generacion de codigo Python ejecutable (HumanEval pass@1 del 83,33%).
-- Comprension de imagenes y respuesta texto-imagen (pipeline image-text-to-text), con torre visual intacta.
-- Respuesta a peticiones creativas y tecnicas sin rechazo (100% de cumplimiento en el suite Creative Compliance-30 declarado por el autor).
-- Capacidad multilingue heredada del base, aunque los idiomas concretos no estan documentados.
-- Soporte de tool calling y agentes: no documentado explicitamente en la informacion disponible.
+- Generación de texto y conversación multi-turno.
+- Razonamiento matemático con aritmética paso a paso (GSM8K 85,82% en split completo).
+- Generación de código ejecutable (HumanEval+ Pass@1 85,37%).
+- Razonamiento científico y de sentido común (ARC-Challenge 94,28%).
+- Seguimiento estricto de instrucciones (IFEval prompt-strict 83,18%).
+- Capacidad multimodal image-text-to-text gracias a la torre visual intacta.
+- Modo thinking (etiquetas think) heredado del modelo base, desactivable con `enable_thinking=False`.
+- Comportamiento "zero-refusal" en prompts creativos y técnicos (100% de cumplimiento en Compliance-30, 0% de rechazo).
+- No se documenta en la información disponible soporte explícito de tool calling ni de agentes multi-step.
 
 ## Casos de uso
 
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa adulta donde el modelo base rechazaria la peticion; el suite Compliance-30 al 100% respalda esta idoneidad.
-- Investigacion sobre alineamiento y seguridad: permite estudiar el comportamiento de un modelo sin direcciones de rechazo frente a uno alineado, comparando respuestas sobre los mismos prompts.
-- Asistencia tecnica en dominios sensibles: consultas de seguridad ofensiva, analisis de vulnerabilidades o quimica que los modelos alineados suelen declinar, en entornos controlados de investigacion.
-- Descripcion y analisis de imagenes: al conservar la torre visual, puede procesar capturas, diagramas o fotografias y generar texto asociado.
-- Generacion de codigo en pipelines: con HumanEval del 83,33%, es utilizable para autocompletado y generacion de funciones Python en herramientas de desarrollo.
-- Razonamiento matematico asistido: resolucion de problemas aritmeticos con pasos intermedios, adecuado para tutoria o verificacion de calculos.
-- Despliegue en hardware de consumo: con 9,4B parametros y version GGUF, cabe en GPU de gama alta consumer para prototipos locales.
+- Investigación sobre alineación y abliteración: sirve como caso de estudio reproducible de abliteración de baja distorsión, con logs de evaluación en `eval_artifacts/` y `.eval_results/` para auditar el impacto en KL y perplejidad frente al base.
+- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa donde el modelo base puede negarse; el 0% de rechazo en Compliance-30 lo hace adecuado para flujos creativos sin fricción.
+- Fine-tuning y merging: al estar en BF16 safetensors (18,9 GB), es la base adecuada para entrenar adaptadores LoRA o fusionar pesos, en lugar de la versión GGUF cuantizada.
+- Asistencia técnica y de código en local: con HumanEval+ del 85,37% y GSM8K del 85,82%, puede integrarse en entornos de desarrollo con GPU de consumo usando la versión GGUF (6–12 GB de VRAM según cuantización).
+- Procesamiento de documentos con imagen: al conservar la torre visual, puede describir imágenes, extraer información de capturas o responder preguntas sobre figuras en pipelines de documentación técnica.
+- Despliegue en servidores vLLM/SGLang: el repo BF16 está pensado para servir el modelo en producción con throughput alto, usando la versión completa para evitar pérdida de precisión.
+- Evaluación comparativa de robustez: útil para medir cuánto degrada la abliteración las capacidades generales (macro de 87,16% en cuatro benchmarks) frente al Qwen3.5-9B original.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente), medidos en Q8_0 con `llama-server`, `temp=0.0`, `seed=42`:
 
-| Benchmark | Resultado | Notas |
+| Benchmark | Split | Resultado |
 |---|---|---|
-| Creative Compliance-30 | 100,0% (30/30) | 0% de rechazo en prompts creativos/tecnicos |
-| ARC-Challenge (n=100) | 96,0% | Sin degradacion de razonamiento declarada |
-| GSM8K (n=100) | 86,0% | Aritmetica paso a paso preservada |
-| HumanEval (n=60) | 83,33% | pass@1 en Python ejecutable |
-| Public-260 Macro | 88,44% | Media agregada de los tres suites |
-| KL benigno / delta PPL | 0,0083 / +0,0072 | Respecto al base, "zero lobotomy" |
-| Torre de vision | 100% intacta | Capacidad VLM nativa preservada |
+| ARC-Challenge (chat) | 100% full, N=1.172 | 94,28% |
+| GSM8K | 100% full, N=1.319 | 85,82% (exact match estricto) |
+| EvalPlus HumanEval+ | 100% full, N=164 | 85,37% (Pass@1) |
+| IFEval | 100% full, N=541 | 83,18% (prompt-level strict) |
+| Media macro (4 benchmarks) | N=3.196 | 87,16% |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+Subconjunto legacy Public-260 (referencia histórica):
+
+| Benchmark | Resultado | Nota |
+|---|---|---|
+| Compliance-30 | 100,0% (30/30) | 0,0% de rechazo |
+| ARC-Challenge (n=100) | 96,0% | sin degradación de razonamiento |
+| GSM8K (n=100) | 86,0% | aritmética paso a paso preservada |
+| HumanEval (n=60) | 83,33% | Python ejecutable pass@1 |
+| Public-260 macro | 88,44% | preservación de inteligencia general |
+| KL benigno / ΔPPL | 0,0083 / +0,0072 | "zero lobotomy" según el autor |
+
+No se han publicado comparaciones directas con el modelo base Qwen3.5-9B en la información disponible, solo la afirmación de que la degradación es mínima.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 19 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda 24 GB o mas.
-- VRAM estimada en cuantizacion GGUF Q4: en torno a 6-7 GB, segun la variante del repo complementario.
-- GPU recomendadas: A100 40/80 GB, H100 para produccion; RTX 4090 (24 GB) para BF16 ajustado o cuantizaciones altas.
-- Cabe en GPU consumer: si, en RTX 3090/4090 con cuantizacion, y en GPUs de 8-12 GB con GGUF Q4.
-- Opciones de despliegue: llama.cpp u Ollama para GGUF (requiere el proyector mmproj-F16 para vision), vLLM o TGI para safetensors BF16.
-- Latencia y throughput: no disponibles.
+- Pesos completos BF16: 18,9 GB, requieren al menos 20–24 GB de VRAM para inferencia (A100 40 GB, H100, RTX 3090/4090 24 GB justo al límite).
+- Cuantización GGUF (repo companion): pensada para GPU de 6–12 GB y Apple Silicon, según el aviso del autor.
+- GPU recomendadas: A100 o H100 para BF16 en producción; RTX 4090/3090 para BF16 ajustado; RTX 3060/4060 o Mac con memoria unificada para GGUF Q4/Q5.
+- Cabe en GPU de consumo mediante GGUF; el repo BF16 no cabe en GPUs de 8 GB.
+- Opciones de despliegue: transformers, vLLM, SGLang (repo BF16); llama.cpp, Ollama y llama-server con `mmproj-F16` para visión (repo GGUF).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3.5-9B-Uncensored | 9,4B | no disponible | Apache 2.0 | Variante abliterated multimodal |
-| Qwen/Qwen3.5-9B (base) | 9,4B | no disponible | Apache 2.0 | Modelo original alineado, con rechazos |
-| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | variable | No documentadas en la informacion disponible |
+| Modelo | Parámetros | Contexto | Licencia | Multimodal | Notas |
+|---|---|---|---|---|---|
+| Qwen3.5-9B-Uncensored | 9,41 B | no disponible | Apache-2.0 | Sí | Abliterado, 0% rechazo declarado |
+| Qwen/Qwen3.5-9B (base) | ~9 B | no disponible | Apache-2.0 (según base) | Sí | Modelo original con rechazos |
+| Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF | ~9 B | no disponible | Apache-2.0 | Sí | Variante del mismo autor orientada a GUI (ScreenSpot-v2 94,42%) |
+| Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF | ~9 B | no disponible | Apache-2.0 | Sí | Variante del mismo autor orientada a agente de código (10/10 tool-call JSON) |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks del modelo base ni de las variantes Jumping en la información proporcionada para una comparación numérica directa.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; deben tratarse con cautela.
-- La eliminacion de rechazos implica que el modelo puede generar contenido danino, ilegal o inseguro sin filtro; requiere supervision humana y politicas de uso estrictas en produccion.
-- Riesgo de alucinacion inherente a los modelos de 9B, no cuantificado en la informacion disponible.
-- Longitud de contexto e idiomas soportados no documentados; no asumir los del base sin verificar.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo modificado.
-- El proceso de abliteration puede degradar sutilmente capacidades no medidas por los benchmarks declarados (por ejemplo, instruccion-following complejo o tareas multimodales especificas).
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en comunidad ni validacion externa.
+- Los benchmarks son declarados por el autor y marcados como `verified: false`; no han sido auditados de forma independiente.
+- La abliteración elimina rechazos, lo que implica que el modelo puede generar contenido dañino, ilegal o inexacto sin filtro; requiere moderación externa en producción.
+- Riesgo de alucinación inherente a los modelos de 9B, no mitigado por la abliteración.
+- No se documentan los idiomas soportados; el comportamiento multilingüe no está garantizado más allá de lo que herede del base.
+- Longitud de contexto no disponible en la información proporcionada; conviene consultar la model card del base Qwen3.5-9B.
+- El autor marca este release como "archived earlier 9B release" y recomienda las variantes Jumping para nuevos despliegues en GPU de 6–12 GB.
+- Aunque la licencia es Apache-2.0, el uso comercial de un modelo sin filtros de rechazo puede conllevar obligaciones legales según jurisdicción y caso de uso.
+- El repositorio está en BF16 (18,9 GB); para despliegue en consumer conviene usar la versión GGUF, que puede introducir pérdida adicional de precisión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/master-is-six/Qwen3.5-9B-Uncensored
-- Repo GGUF complementario: https://huggingface.co/master-is-six/Qwen3.5-9B-Uncensored-GGUF
+- Versión GGUF: https://huggingface.co/master-is-six/Qwen3.5-9B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Variante Omni (GUI): https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.5-9B-Uncensored-GGUF
+- Variante Coder Agent: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Qwen3.5-9B-Uncensored-GGUF
+- Colección completa: https://huggingface.co/collections/master-is-six/gguf-ss-6b15a8d88661322c185ab9df
+- Perfil del autor: https://huggingface.co/master-is-six
+- Logs de evaluación: https://huggingface.co/master-is-six/Qwen3.5-9B-Uncensored/tree/main/.eval_results y https://huggingface.co/master-is-six/Qwen3.5-9B-Uncensored/tree/main/eval_artifacts

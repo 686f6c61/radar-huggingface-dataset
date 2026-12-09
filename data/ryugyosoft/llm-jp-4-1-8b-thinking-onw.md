@@ -2,110 +2,117 @@
 
 ## Resumen
 
-`ryugyosoft/llm-jp-4.1-8b-thinking-onw` es una conversión del modelo japonés `llm-jp/llm-jp-4.1-8b-thinking` (desarrollado por el LLM-jp del National Institute of Informatics de Japón) para ejecutarse exclusivamente sobre la NPU integrada de los procesadores Intel Core Ultra mediante el motor propietario `onw` ("Ore no NPU ga konna ni ugoku wake nai"). No se trata de un modelo nuevo ni de un fine-tuning: los pesos originales se han re-cuantizado y reorganizado en grafos estáticos para el acelerador neuronal de Intel, sin ningún entrenamiento adicional.
+llm-jp-4.1-8b-thinking-onw es una conversion del modelo llm-jp-4.1-8b-thinking, desarrollado por LLM-jp (National Institute of Informatics, Japon), para el motor de inferencia onw ("Ore no NPU ga konna ni ugoku wake nai"), que permite ejecutar LLMs exclusivamente sobre la NPU integrada de los procesadores Intel Core Ultra. El modelo base es un transformer de tipo Llama con 8.000 millones de parametros y un vocabulario de 197.000 tokens, entrenado desde cero con foco en japones, y en esta version incorpora un modo de razonamiento (thinking) con formato harmony, similar al de la familia gpt-oss.
 
-El modelo base es un transformer de arquitectura tipo Llama con 8 000 millones de parámetros, vocabulario de aproximadamente 197 000 tokens y modo de razonamiento explícito ("thinking") compatible con el formato harmony de gpt-oss. Está entrenado desde cero con foco en japonés, aunque declara soporte de inglés, y en la model card original supera a Qwen3.5-9B en seguimiento de instrucciones en japonés y alcanza 7,58 en MT-Bench japonés (frente a 7,33 de gpt-oss-20b), aunque queda por detrás en matemáticas, código y uso de herramientas multi-turno.
+La relevancia de esta ficha no reside tanto en el modelo base como en su empaquetado: los pesos se han reestructurado en grafos estaticos INT4 (grupos de 128) para 32 capas divididas en cuatro segmentos mas una capa de salida INT8, de modo que la inferencia se ejecuta en la NPU sin depender de GPU. El repositorio ocupa 5,1 GB (descarga de 4,9 GB) e incluye, desde onw 3.10.0, un modelo borrador EAGLE-3 para decodificacion especulativa que acelera la generacion sin alterar la salida.
 
-La relevancia de esta ficha está en el nicho: permite inferencia local de un LLM de 8B en hardware de consumo sin GPU dedicada, usando solo la NPU de un portátil con Core Ultra. El precio es un rendimiento bajo (4,2-4,7 tok/s de generación) y una preparación inicial larga (unos 11 minutos de compilación para NPU), a cambio de un consumo contenido y un despliegue con API compatible con OpenAI en `localhost`.
+El modelo esta pensado para despliegues locales en portatiles con Intel Core Ultra (Meteor Lake, Arrow Lake, Lunar Lake y Panther Lake), con soporte de tool calling compatible con la API de OpenAI. Su licencia Apache 2.0 y su enfoque en japones e ingles lo hacen adecuado para asistentes locales y agentes con requisitos de privacidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (32 capas), con razonamiento tipo harmony; grafos estáticos para NPU Intel |
-| Parámetros totales | 8 000 millones (8B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | INT4 (grupo 128) en las 32 capas; INT8 en la capa de salida (vocabulario de 197 000); embeddings INT4 en `shared.bin` |
-| Idiomas soportados | Japonés (ja) e inglés (en) |
+| Arquitectura | Transformer tipo Llama, con modo de razonamiento (thinking); grafos estaticos para NPU Intel |
+| Parametros totales | 8.000 millones (aproximado, modelo base 8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT4 (grupos de 128) en cuerpo; INT8 en capa de salida; existe variante INT8 separada (8,2 GB) |
+| Idiomas soportados | Japones (ja), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Grafos `seg*.xml` + `seg*.bin` propietarios del motor onw (no safetensors ni GGUF); `engine.json` y tokenizer/config del repo original |
-| Tamaño del repositorio | 4,9 GB (descarga indicada: 4,6 GB) |
-| Motor de inferencia | onw (exclusivo, no compatible con llama.cpp, vLLM ni Ollama) |
-| Hardware objetivo | NPU de Intel Core Ultra (Meteor Lake, Arrow Lake, Lunar Lake, Panther Lake) |
-| Sistema operativo | Windows 11 o Ubuntu 22.04+ |
+| Formato de pesos | Grafos XML + binarios propietarios de onw (`seg*_S*.xml`, `seg*.bin`, `shared.bin`, `eagle3.*`); no safetensors ni GGUF |
+| Vocabulario | 197.000 tokens |
+| Tamano del repositorio | 5,1 GB (descarga 4,9 GB) |
+| Libreria / motor | onw (exclusivo) |
+| Modelo base | llm-jp/llm-jp-4.1-8b-thinking |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `llm-jp-4.1-8b-thinking` es un transformer denso de 32 capas con arquitectura tipo Llama y un vocabulario de aproximadamente 197 000 tokens, entrenado por el LLM-jp del NII desde cero con predominio de datos en japonés. Incorpora un modo de razonamiento explícito al estilo harmony (el mismo esquema que gpt-oss): el modelo genera primero un bloque de pensamiento en inglés y después la respuesta, con un parámetro `reasoning_effort` que admite los niveles low, medium y high. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base llm-jp-4.1-8b-thinking es un transformer denso de tipo Llama con 8.000 millones de parametros y un vocabulario de 197.000 tokens, entrenado desde cero por LLM-jp con enfasis en japones. Incorpora un modo de razonamiento con formato harmony (el mismo esquema que emplea gpt-oss), en el que el modelo razona siempre en ingles antes de responder, y expone el razonamiento en el campo `reasoning_content` solo cuando el modo thinking esta activo. El nivel de esfuerzo de razonamiento se controla mediante `reasoning_effort` (low, medium, high). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-La conversión a onw no modifica los pesos en términos de conocimiento: re-cuantiza a INT4 con grupo 128 las 32 capas, separa la capa de salida en INT8 como segmento independiente (que se omite durante el prefill, cuando no se necesitan logits) y divide el modelo en cuatro segmentos de 8 capas más la salida, cada uno con su propio grafo estático compilado para la NPU. Se generan variantes de grafo para procesamiento de prompt en bloques de 64 y 16 tokens y para generación de 1 y 2 tokens (esta última reduce drásticamente el tiempo de compilación inicial en Lunar Lake y Panther Lake). El tokenizador es el `tokenizer.json` original, con verificación de que los identificadores de token coinciden con la implementación de referencia, y la traducción del formato harmony a texto se hace en el motor.
+Esta version concreta no ha sido reentrenada: los pesos son una reestructuracion y recuantizacion del modelo original. Las 32 capas se agrupan en cuatro segmentos de 8 capas mas un segmento de salida, todos como grafos estaticos INT4; la capa de salida (197.000 vocabulos) es un segmento INT8 independiente que se omite durante el preprocesamiento de prompts cuando los logits no son necesarios. El tokenizador es identico al del repositorio original. Ademas, se incluye un borrador EAGLE-3 (una capa de atencion, aproximadamente 490 millones de parametros, Apache 2.0) que predice los siguientes 3 tokens a partir de las salidas de las capas 2, 16 y 29, y el modelo principal verifica 4 tokens en un unico grafo; segun el autor, la salida es identica bit a bit a la de la inferencia sin especulacion.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés, con calidad declarada superior a Qwen3.5-9B en seguimiento de instrucciones en japonés.
-- Modo de razonamiento explícito ("thinking") con control de esfuerzo mediante `reasoning_effort` (low, medium, high); el contenido de pensamiento se devuelve en `reasoning_content`.
-- Uso de herramientas mediante la API compatible con OpenAI (`tools`), incluyendo llamadas paralelas a varias funciones.
-- Razonamiento multi-paso orientado a agentes, con el esquema harmony de gpt-oss.
-- Capacidad matemática y de código presente pero inferior a Qwen3.5-9B según la model card del autor.
-- Soporte multi-turno en conversaciones con herramientas.
-- No dispone de visión, audio ni otras modalidades: la entrada es solo texto.
+- Generacion de texto en japones e ingles con calidad destacada en japones (MT-Bench japones 7,58).
+- Razonamiento explicito en modo thinking, con control de esfuerzo (low, medium, high) y salida separada en `reasoning_content`.
+- Tool calling y function calling mediante el parametro `tools` de la API compatible con OpenAI, incluida la llamada paralela a varias herramientas.
+- Uso como agente con razonamiento multi-paso y consumo de resultados de herramientas.
+- Seguimiento de instrucciones en japones, superior a Qwen3.5-9B segun la model card (aunque este ultimo supera en matematicas, codigo y uso de herramientas multi-turno).
+- Decodificacion especulativa EAGLE-3 integrada (onw 3.10.0 o superior) en NPU 3720, 4000 y 5010.
+- Servidor local con API compatible con OpenAI en `http://localhost:8000/v1`.
+- No dispone de vision ni audio.
 
 ## Casos de uso
 
-- Asistente conversacional local en japonés sobre portátil: un portátil con Core Ultra y 16 GB de RAM puede servir respuestas en japonés a 4,2-4,7 tok/s sin GPU dedicada, adecuado para uso personal o demostraciones offline.
-- Agente de escritorio con tool calling: al exponer una API compatible con OpenAI en `http://localhost:8000/v1`, se puede conectar a frameworks de agentes que usen el esquema de function calling y orquestar llamadas paralelas a herramientas locales (ficheros, búsqueda, cálculos).
-- Procesamiento por lotes de documentos en japonés en equipos sin GPU: clasificación, resumen o extracción de entidades sobre texto japonés en estaciones de trabajo corporativas con NPU Intel, aprovechando el bajo consumo.
-- Prototipado de pipelines de razonamiento: el modo thinking con `reasoning_effort` permite comparar calidad y coste entre niveles low, medium y high antes de mover la carga a un modelo mayor en servidor.
-- Automatización de atención al cliente en japonés para PYMES: despliegue en el propio portátil del operador como copiloto de respuestas, con contexto multi-turno y sin enviar datos a la nube.
-- Entornos con requisitos de privacidad o air-gapped: al ejecutarse íntegramente en local sobre la NPU, los datos no salen del equipo, lo que encaja en escenarios con datos sensibles que no pueden ir a APIs externas.
-- Educación e investigación sobre inferencia en NPU: sirve como banco de pruebas para estudiar latencias, compilación de grafos y cuantización INT4/INT8 en aceleradores Intel.
+- Asistente de escritorio local en japones: ejecucion sobre la NPU de un portatil Intel Core Ultra sin GPU dedicada, con una velocidad de 4,2 a 4,7 tok/s (hasta 6,6 con EAGLE-3 en texto japones e ingles) suficiente para chat interactivo y resumenes.
+- Atencion al cliente en japones con privacidad de datos: el modelo corre en local y no envia conversaciones a la nube, lo que encaja en entornos con requisitos de confidencialidad; el soporte multi-turno y de herramientas permite consultar sistemas internos.
+- Agentes con tool calling en flujos de trabajo: integracion via API compatible con OpenAI para que el modelo invoque funciones (busqueda, calculo, acceso a bases de datos) y razone sobre los resultados, con llamadas paralelas.
+- Procesamiento de documentos largos en local: con onw 2.0 o superior, el preprocesamiento de prompts alcanza unos 111 tok/s para 1.024 tokens, y el resumen de un documento de 2.200 tokens se acelera de 2,9 a 5,7 tok/s con EAGLE-3.
+- Generacion de codigo y razonamiento tecnico asistido: el modo thinking con esfuerzo alto y la decodificacion especulativa (hasta unos 10 tok/s en codigo y tareas de razonamiento en NPU 3720) permiten usarlo como asistente de programacion local, aunque la model card advierte que Qwen3.5-9B es superior en codigo.
+- Despliegue en equipos sin GPU para investigacion y evaluacion: investigadores que necesiten probar un LLM japones de 8B en hardware de consumo pueden usar el modelo con la NPU y comparar su comportamiento con el original en CPU.
+- Sustitucion de motores en produccion ligera: al exponer una API compatible con OpenAI, se puede integrar en pipelines existentes que ya consuman ese formato, con la limitacion de que solo funciona sobre onw y NPU Intel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible para esta conversión. Los únicos datos de rendimiento son los de la model card, referidos a la ejecución en NPU 3720 (Core Ultra 9 285HX):
+Datos de rendimiento en inferencia publicados en la model card (no son benchmarks academicos, sino medidas de velocidad y calidad de la conversion):
 
-| Métrica (NPU 3720, Core Ultra 9 285HX) | Valor |
+| Metrica | Valor |
 |---|---|
-| Velocidad de generación | 4,2-4,7 tok/s |
-| Procesamiento de prompt corto | menos de 1 s |
-| Procesamiento de prompt largo (onw 2.0+, 1024 tokens) | ~111 tok/s (16 tokens por bloque) |
-| Memoria de trabajo tras carga | ~10 GB (~5 GB en reposo con modo ahorro; ~9 GB durante el intercambio) |
-| Primera compilación para NPU | ~11 min |
-| Arranques posteriores | ~20 s |
-| Descarga | 4,6 GB |
+| Generacion, NPU 3720 (Core Ultra 9 285HX), sin especulacion | 4,2 a 4,7 tok/s |
+| Generacion, NPU 3720, con EAGLE-3 (texto ja/en) | aproximadamente 6,6 tok/s |
+| Generacion, NPU 3720, con EAGLE-3 (codigo y razonamiento) | aproximadamente 10 tok/s |
+| Resumen de documento de 2.200 tokens, sin/con EAGLE-3 | 2,9 / 5,7 tok/s |
+| Generacion, Lunar Lake (NPU 4000), sin/con EAGLE-3 (ja/en) | 7,2 a 7,8 / 8,2 a 10,4 tok/s |
+| Generacion, Lunar Lake (NPU 4000), con EAGLE-3 (codigo/razonamiento) | 13,3 a 13,6 tok/s |
+| Generacion, Panther Lake (NPU 5010), con EAGLE-3 (ja/en) | 10,7 a 11,1 tok/s |
+| Generacion, Panther Lake (NPU 5010), con EAGLE-3 (codigo/razonamiento) | 15,7 a 16,8 tok/s |
+| Preprocesamiento de prompt de 1.024 tokens (onw 2.0+) | aproximadamente 111 tok/s |
+| Coincidencia con el modelo original (teacher forcing, thinking low) | 24/24 tokens |
+| Coincidencia con el modelo original (thinking medium) | 23/24 tokens |
+| Coincidencia del primer token en 20 preguntas en japones | 19/20 |
 
-Datos del modelo base citados en la model card (no verificados de forma independiente en esta ficha): MT-Bench japonés 7,58 frente a 7,33 de gpt-oss-20b; supera a Qwen3.5-9B en seguimiento de instrucciones en japonés, pero queda por debajo en matemáticas, código y uso de herramientas multi-turno.
+Benchmarks del modelo base citados en la model card: MT-Bench japones 7,58 (frente a 7,33 de gpt-oss-20b); supera a Qwen3.5-9B en seguimiento de instrucciones centradas en japones, pero queda por debajo en matematicas, codigo y uso de herramientas multi-turno. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU integrada de Intel Core Ultra de series 1 y 2 (Meteor Lake, Arrow Lake, Lunar Lake) y serie 3 (Panther Lake); no funciona en GPU ni en CPU como motor principal.
-- Memoria: alrededor de 10 GB de working set tras la carga; con el modo de ahorro de memoria de onw, ~5 GB en reposo y ~9 GB durante los intercambios (medido en un equipo Lunar Lake de 16 GB).
-- No requiere GPU dedicada; el caso de uso es precisamente prescindir de ella.
-- Sistemas operativos soportados: Windows 11 y Ubuntu 22.04 o superior.
-- Despliegue exclusivamente mediante el motor onw (instalación vía `install.ps1` en Windows o `curl | bash` en Ubuntu); no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- API compatible con OpenAI en `http://localhost:8000/v1` una vez cargado el modelo en onw.
-- Latencia: primera compilación de ~11 minutos; arranques posteriores de ~20 segundos; generación de 4,2-4,7 tok/s en NPU 3720. En modo de ahorro de memoria, cada intercambio penaliza la velocidad de escritura durante 4-5 segundos.
-- Existe una variante INT8 de mayor precisión (`ryugyosoft/llm-jp-4.1-8b-thinking-int8-onw`, 7,7 GB) para quienes prioricen fidelidad sobre tamaño.
+- VRAM: no aplica; la inferencia se ejecuta en la NPU. Memoria de trabajo tras la carga: aproximadamente 10 GB; con el modo de ahorro de memoria, aproximadamente 5 GB en reposo y aproximadamente 9 GB durante el intercambio (medido en un equipo Lunar Lake de 16 GB).
+- NPU requerida: Intel Core Ultra con NPU de las series 1 y 2 (Meteor Lake, Arrow Lake, Lunar Lake) y serie 3 (Panther Lake). Probado en NPU 3720 (Core Ultra 9 285HX), NPU 4000 (Lunar Lake) y NPU 5010 (Panther Lake).
+- Sistemas operativos: Windows 11 o Ubuntu 22.04 o superior.
+- GPU: no se utiliza GPU; no es compatible con CUDA ni con aceleracion por GPU convencional.
+- Despliegue: exclusivamente mediante el motor onw (instalacion con un comando en PowerShell o `curl | bash` en Ubuntu), con ventana grafica, servidor local y API compatible con OpenAI. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Tiempo de primera carga: aproximadamente 11 minutos de compilacion para la NPU (unos 20 segundos en cargas posteriores desde cache); con EAGLE-3 el primer arranque se alarga unos 100 segundos en NPU 3720 y hasta 380 segundos en Panther Lake.
+- Latencia de prompt: menos de 1 segundo para preguntas cortas; aproximadamente 111 tok/s para prompts de 1.024 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Hardware | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| llm-jp-4.1-8b-thinking-onw | 8B | no disponible | Apache 2.0 | NPU Intel Core Ultra (onw) | Conversión INT4/INT8; 4,2-4,7 tok/s; solo japonés/inglés |
-| llm-jp/llm-jp-4.1-8b-thinking (base) | 8B | no disponible | Apache 2.0 | CPU/GPU (bf16) | Modelo original; mayor precisión, requiere más recursos |
-| ryugyosoft/llm-jp-4.1-8b-thinking-int8-onw | 8B | no disponible | Apache 2.0 | NPU Intel Core Ultra (onw) | Variante INT8, 7,7 GB, más fiel al original |
-| Qwen3.5-9B | 9B | no disponible | no disponible | CPU/GPU | Referencia citada por el autor: mejor en matemáticas, código y tool use multi-turno; peor en instrucciones en japonés |
-| gpt-oss-20b | 20B | no disponible | no disponible | CPU/GPU | Referencia citada: MT-Bench japonés 7,33 frente a 7,58 del modelo base |
+| llm-jp-4.1-8b-thinking-onw | 8B | no disponible | LLM japones con thinking, optimizado para NPU Intel via onw | Apache 2.0 | Hugging Face (formato onw) |
+| llm-jp/llm-jp-4.1-8b-thinking (base) | 8B | no disponible | LLM japones con thinking, pesos bf16 para CPU/GPU | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B | 9B (aproximado) | no disponible | LLM multilingue con thinking y tool use | no disponible en la informacion | no disponible en la informacion |
+| gpt-oss-20b | 20B (aproximado) | no disponible | LLM con razonamiento y formato harmony | no disponible en la informacion | no disponible en la informacion |
+
+Segun la model card, el modelo base supera a Qwen3.5-9B en seguimiento de instrucciones en japones y a gpt-oss-20b en MT-Bench japones (7,58 frente a 7,33), mientras que Qwen3.5-9B es superior en matematicas, codigo y uso de herramientas multi-turno. La diferencia clave de esta version es el formato: solo puede ejecutarse con onw sobre NPU Intel, lo que limita su portabilidad frente al modelo base en bf16.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor onw: no se puede ejecutar en llama.cpp, vLLM, Ollama o TGI, lo que limita la portabilidad y la integración en infraestructuras estándar.
-- Rendimiento bajo: 4,2-4,7 tok/s de generación hacen inviable el uso interactivo exigente o el procesamiento de grandes volúmenes.
-- La primera compilación para NPU tarda unos 11 minutos; en modo de ahorro de memoria, los intercambios de 4-5 segundos degradan la experiencia.
-- Cobertura lingüística limitada a japonés e inglés; no se declaran otros idiomas.
-- No se dispone de la longitud de contexto en la información proporcionada, lo que impide planificar casos de uso con documentos largos.
-- El modo thinking consume tokens del límite: se recomienda `max_tokens` de al menos 300, y el pensamiento se emite en inglés aunque la respuesta sea en japonés.
-- Riesgo de alucinación propio de un modelo de 8B; la model card no documenta evaluaciones de sesgo ni de robustez.
-- El autor advierte de que la calidad en matemáticas, código y tool use multi-turno es inferior a Qwen3.5-9B.
-- Licencia Apache 2.0 permite uso comercial, pero los pesos son una re-cuantización del modelo base; conviene revisar también las condiciones del modelo original y del motor onw.
-- El repositorio tiene 0 likes y 586 descargas: ecosistema pequeño, poca validación comunitaria y riesgo de abandono del proyecto.
-- La variante INT4 puede degradar la fidelidad respecto al bf16 original; el autor reporta 24/24 y 23/24 coincidencias de tokens en pruebas de teacher forcing, pero no es una evaluación exhaustiva.
+- Dependencia total del motor onw y de hardware Intel con NPU; no funciona en GPU, AMD ni Apple Silicon.
+- No es un modelo reentrenado: es una recuantizacion INT4 del original, con pequenas diferencias de salida (23 de 24 tokens identicos en thinking medium).
+- El razonamiento se produce siempre en ingles, aunque la respuesta sea en japones, lo que consume tokens y puede requerir `max_tokens` de al menos 300.
+- Riesgo de alucinacion inherente a un modelo de 8B; no se han publicado evaluaciones de fiabilidad factual en la informacion disponible.
+- Sesgos no documentados en la informacion disponible; el entrenamiento esta centrado en japones, por lo que el rendimiento en castellano no esta garantizado ni evaluado.
+- La longitud de contexto no se especifica en la informacion disponible; el rendimiento de prompt processing medido se limita a 1.024 tokens.
+- El modo de ahorro de memoria degrada la velocidad durante el intercambio (4 a 5 segundos por sentido) y desactiva EAGLE-3.
+- El primer arranque requiere compilacion de aproximadamente 11 minutos (hasta 380 segundos adicionales con EAGLE-3 en Panther Lake).
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el borrador EAGLE-3 deben conservar sus avisos de atribucion a LLM-jp.
+- No usar `git clone` sin Git LFS: los pesos no se descargan y onw detiene la ejecucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ryugyosoft/llm-jp-4.1-8b-thinking-onw
 - Modelo base: https://huggingface.co/llm-jp/llm-jp-4.1-8b-thinking
 - Motor onw: https://huggingface.co/ryugyosoft/onw
-- Documentación técnica de onw: https://huggingface.co/ryugyosoft/onw/blob/main/TECHNICAL.md
+- Documentacion tecnica de onw: https://huggingface.co/ryugyosoft/onw/blob/main/TECHNICAL.md
 - Variante INT8: https://huggingface.co/ryugyosoft/llm-jp-4.1-8b-thinking-int8-onw
+- Modelo borrador EAGLE-3: https://huggingface.co/llm-jp/llm-jp-4.1-8b-thinking-eagle3
+- Script de instalacion (Windows): https://huggingface.co/ryugyosoft/onw/resolve/main/install.ps1

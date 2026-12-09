@@ -5,7 +5,7 @@
   "author": "ponzles",
   "url": "https://huggingface.co/ponzles/Hermes-Agentic-Coder-LoRA-GGUF",
   "created_at": "2026-11-25T19:34:34.000Z",
-  "updated_at": "2026-12-04T21:23:02.000Z",
+  "updated_at": "2026-12-08T21:55:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 1045,
+  "downloads_30d": 1050,
   "trending_score": 0,
   "parameters": 1400733696,
   "parameters_human": "1.40B",

@@ -39,16 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Petites annonces immobilières | N°1 des sites 100% immo | Portail immo",
-      "url": "https://www.seloger.com/?msockid=265e491fb29767812503510cb31766ab",
-      "snippet": "Trouvez un appartement ou une maison en vente ou en location. Des milliers d’annonces immobilières actualisée en temps réel de …"
-    },
-    {
-      "title": "3348 annonces Immobilier à louer Var 83 à partir de 100€, Seloger.com",
-      "url": "https://www.seloger.com/recherche/location/immobilier/provence-alpes-cote-d-azur/var-83/ad06fr84?msockid=265e491fb29767812503510cb31766ab",
-      "snippet": "16 novembre 2026 - Découvrez 3348 annonces immobilier à louer Var 83"
-    }
-  ]
+  "sources": []
 }

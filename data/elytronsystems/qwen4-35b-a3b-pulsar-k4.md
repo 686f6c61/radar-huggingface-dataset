@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-pulsar-k4 es un contenedor de inferencia listo para servir del modelo Qwen4-35B-A3B de Qwen, publicado por ElytronSystems. No se trata de un modelo nuevo, sino de una cuantización EXL3 del checkpoint original (aproximadamente 4,1 bits por peso) empaquetada junto con el motor de inferencia pulsar, desarrollado por Tyler Wagler. El objetivo es ejecutar un modelo MoE de 35.000 millones de parámetros con capacidades de visión y decodificación especulativa en una única GPU de 24 GB, en este caso una Quadro RTX 6000 con arquitectura Turing (sm_75).
+Qwen4-35B-A3B-pulsar-k4 es un contenedor de inferencia listo para servir publicado por ElytronSystems. No es un modelo entrenado desde cero, sino una cuantizacion del checkpoint Qwen/Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, segun la nomenclatura del nombre) empaquetada en formato EXL3 y pensada exclusivamente para el motor de inferencia pulsar del mismo autor. El paquete incluye el modelo cuantizado a unos 4,1 bits por peso, el modulo MTP original de Qwen conservado como drafter para decodificacion especulativa y la torre de vision en BF16.
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo mixture-of-experts con 256 expertos enrutados por capa (8 activos por token), torre de visión de 27 bloques ViT y un módulo MTP (multi-token prediction) que aquí se reutiliza como drafter para decodificación especulativa. El contenedor ocupa unos 62 GB: 21 GB de pesos (incluido 0,9 GB de la torre de visión) y un fichero de 41 GB con una tabla de n-gramas PLE que pulsar lee desde disco.
+La relevancia de esta publicacion es de infraestructura mas que de modelado: demuestra que un MoE multimodal de 35.000 millones puede servirse en una unica GPU Turing de 24 GB (Quadro RTX 6000) con una ventana de 32.768 tokens y 21,7 GiB de VRAM ocupada, gracias a una combinacion de cuantizacion selectiva (expertos en 4 bits, lineales densos en 5 bits), decodificacion especulativa con el drafter MTP y una tabla n-gram PLE servida desde disco.
 
-La relevancia de esta publicación es práctica: demuestra que un modelo MoE multimodal de esa escala puede servirse con 21,7 GiB de VRAM y una ventana de 32.768 tokens en hardware Turing, con 117 tok/s de decodificación gracias al drafter MTP. La contrapartida es que solo funciona con pulsar; ni Transformers, ni vLLM, ni llama.cpp pueden cargarlo.
+El contenedor ocupa unos 62 GB en total: 21 GB de pesos (0,9 GB de ellos la torre de vision) y 41 GB de un fichero de filas n-gram PLE que debe residir junto al contenedor en NVMe local. Es un artefacto de nicho, con 39 descargas y 0 likes en el momento de la consulta, orientado a quien ya opera pulsar o quiere evaluar despliegues de Qwen4 en hardware antiguo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 256 expertos enrutados por capa (8 activos), torre de visión ViT de 27 bloques, módulo MTP y componentes DeltaNet (proyecciones de compuerta) |
-| Parametros totales | 35.000 millones (aproximado, según el nombre del modelo base) |
-| Parametros activos | 3.000 millones (aproximado, según el nombre del modelo base) |
-| Longitud de contexto | 32.768 tokens (banco KV configurado en la medición) |
-| Tipos de cuantizacion | EXL3 K4 (~4 bpw) en expertos enrutados y módulo MTP; EXL3 K5 (~5 bpw) en lineales densos y cabeza de salida; BF16 en embeddings, normas, router, torre de visión, pares gated-residual de bajo rango, proyecciones DeltaNet y claves/valores PLE |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B) con torre de vision ViT de 27 bloques y modulo MTP; cuantizado en formato EXL3 |
+| Parametros totales | 35.000 millones (heredados del modelo base, segun nomenclatura) |
+| Parametros activos | 3.000 millones (heredados del modelo base, segun nomenclatura) |
+| Longitud de contexto | 32.768 tokens (banco KV configurado en la medicion; `--ctx 32768`) |
+| Tipos de cuantizacion | EXL3 K4 (~4 bpw) en expertos enrutados y modulo MTP; EXL3 K5 (~5 bpw) en lineales densos y cabeza de salida; BF16 en pares gated-residual de bajo rango, proyecciones de puerta DeltaNet, claves/valores PLE, embeddings, normas, router y torre de vision |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Contenedor propietario de pulsar (safetensors EXL3 más fichero de filas PLE `ple-l1.rows`); no compatible con GGUF ni con safetensors estándar de Transformers |
+| Formato de pesos | Contenedor propietario de pulsar (safetensors EXL3 + `model-qhead.safetensors` + `ple-l1.rows`); no compatible con Transformers, vLLM ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 256 expertos enrutados por capa y 8 activos por token, lo que da una ratio de activación de aproximadamente 3.000 millones de parámetros sobre 35.000 millones totales. Incorpora además una torre de visión de 27 bloques ViT con su merger, un módulo MTP (multi-token prediction) y proyecciones de compuerta de tipo DeltaNet. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo original de Qwen y no se reproducen aquí.
+El modelo subyacente es Qwen4-35B-A3B, un MoE de Qwen con 256 expertos enrutados por capa de los que se activan 8, y con componentes propios de las arquitecturas hibridas recientes de Qwen: pares gated-residual de bajo rango, proyecciones de puerta DeltaNet y un mecanismo PLE (tabla n-gram) que en este contenedor se sirve desde un fichero de filas en disco en lugar de residir en VRAM. La torre de vision es un ViT de 27 bloques con su merger, mantenido en BF16 tal como lo distribuye Qwen.
 
-La contribución de ElytronSystems es la receta de cuantización `qwen4-35b-turing-e4-d5`, realizada con exllamav3 1.7.0 sobre la revisión `849378c8db0d4537b7c6731738147378729d8920`. Los expertos enrutados se cuantizan a 4 bits con gate y up fusionados; los lineales densos y la cabeza de salida a 5 bits; el resto se mantiene en BF16. El módulo MTP se conserva cuantizado a 4 bits en el último shard, con su cabeza de borrador (vocabulario de 82.304 filas) en `model-qhead.safetensors`. La tabla de n-gramas PLE de la capa 1 se deja sin cuantizar y se sirve desde un fichero de filas aparte. En tarjetas Turing, que carecen de tensor cores BF16, pulsar reescribe en el dispositivo los 230 lineales BF16 como F16 al cargar el contenedor.
+ElytronSystems no ha entrenado ni ajustado el modelo: la model card describe unicamente el proceso de cuantizacion. Los expertos enrutados se cuantizaron a EXL3 K4 con puerta y up fusionadas; los lineales densos y la cabeza de salida a EXL3 K5; el resto de tensores sensibles se dejaron en BF16. La receta se identifica como `qwen4-35b-turing-e4-d5` sobre la revision `849378c8db0d4537b7c6731738147378729d8920`, usando exllamav3 1.7.0. La tabla n-gram PLE se dejo sin cuantizar durante la calibracion porque pulsar la lee del fichero de filas. En tarjetas Turing, que carecen de tensor cores BF16, pulsar reescribe en el dispositivo los 230 lineales BF16 como F16 al cargar el contenedor, sin modificar nada en disco.
+
+La innovacion operativa es el uso del modulo MTP del propio Qwen como drafter de decodificacion especulativa, con su cabeza de borrador (vocabulario de 82.304 filas) en un safetensors aparte. Segun las mediciones del autor, esto eleva la decodificacion de 86 a 117 tok/s en la RTX 6000.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Comprensión de imágenes en formato PNG y JPEG, con un límite de 4.096 tokens por imagen (aproximadamente 2048 x 2048 píxeles); las imágenes mayores se rechazan.
-- Razonamiento visual y lectura de texto en imágenes, con un punto débil documentado en imágenes pequeñas de texto grande.
-- Tool calling y function calling, evaluado con `tool-eval-bench` (suite corta) con una puntuación de 97 sobre 100.
-- Decodificación especulativa mediante el drafter MTP integrado, que eleva la velocidad de decodificación de 86 a 117 tok/s en la RTX 6000.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documenta modo de razonamiento explícito (etiquetas think) ni soporte de audio.
+- Generacion de texto y razonamiento conversacional multi-turno, heredados del modelo base Qwen4-35B-A3B.
+- Procesamiento de imagen y texto (`image-text-to-text`): la torre de vision acepta PNG y JPEG y rechaza imagenes de mas de 4.096 tokens (aproximadamente 2048 x 2048 pixeles).
+- Tool calling y function calling: el autor reporta 97/100 en la suite corta de `tool-eval-bench`.
+- Decodificacion especulativa integrada mediante el drafter MTP, activable o desactivable.
+- Capacidades multilingues: no disponible (la model card no las detalla).
+- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional con contexto largo: la ventana de 32.768 tokens permite mantener conversaciones multi-turno con historial extenso o documentos adjuntos, con un prefill de aproximadamente 2.550 tok/s en una RTX 6000.
-- Extracción de información de documentos escaneados: la torre de visión lee imágenes de hasta 2048 x 2048 píxeles, adecuada para facturas, formularios y capturas de pantalla de tamaño medio o grande.
-- Automatización de agentes con herramientas: la puntuación de 97/100 en `tool-eval-bench` y el soporte de function calling lo hacen apto para pipelines de agentes que encadenan llamadas a APIs.
-- Servicio de inferencia en hardware legacy: es una de las pocas vías para ejecutar un MoE multimodal de 35B en una GPU Turing de 24 GB, útil para equipos con Quadro RTX 6000 o similares que no pueden migrar a Ampere o superior.
-- Generación de código asistida en local: el modelo base Qwen es competente en código y el contenedor permite desplegarlo en una estación de trabajo sin depender de la nube.
-- Prototipado de aplicaciones multimodales: al aceptar texto e imagen en un único contenedor, sirve para validar productos de image-text-to-text antes de invertir en infraestructura mayor.
-- Evaluación comparativa de cuantizaciones: la model card publica métricas de divergencia (perplejidad 7,480 BF16 frente a 7,493 EXL3; KL medio 0,045), lo que lo convierte en referencia para estudiar el impacto de EXL3 K4/K5.
+- Despliegue de un MoE de 35.000 millones en una unica GPU de 24 GB: el contenedor permite servir texto con 32.768 tokens de contexto en una Quadro RTX 6000 (Turing, sm_75) con 21,7 GiB de VRAM, un escenario inviable con el checkpoint BF16.
+- Asistentes conversacionales de contexto largo: la ventana de 32k tokens y los 2.550 tok/s de prefill con prompts de 13k permiten mantener historiales extensos o documentos largos en memoria sin trocear.
+- Automatizacion con herramientas: la puntuacion de 97/100 en la suite corta de tool-eval-bench lo hace apto para agentes que invocan APIs y ejecutan flujos multi-paso.
+- Procesamiento de documentos con imagen: la torre de vision en BF16 permite extraer informacion de capturas, formularios o figuras, con la salvedad de que el texto pequeno en imagenes de 350 a 600 pixeles es un punto debil del propio modelo base.
+- Evaluacion de cuantizacion y motores de inferencia: util para investigadores que quieran medir el impacto de EXL3 K4/K5 frente a BF16 (perplejidad 7,493 frente a 7,480 en wikitext) o comparar kernels de prefill y decode.
+- Prototipado en hardware legacy: equipos con GPUs Turing pueden validar cargas de trabajo multimodales y de agentes antes de migrar a Ampere, Hopper o Blackwell.
+- Serving de baja latencia en una sola tarjeta: los 117 tok/s de decodificacion con drafter activo son suficientes para chat interactivo en produccion ligera.
 
 ## Benchmarks y rendimiento
-
-Datos medidos por el autor en una Quadro RTX 6000 (Turing, 24 GB), decodificación greedy, ensayo de 600 tokens y prompt de 13.000 tokens:
 
 | Metrica | Valor |
 |---|---|
 | Decodificacion con drafter MTP | 117 tok/s |
 | Decodificacion sin drafter | 86 tok/s |
 | Prefill con prompt de 13k tokens | ~2.550 tok/s |
-| Memoria GPU con banco de 32k y `--no-vision` | 21,7 GiB |
+| VRAM con banco de 32k y `--no-vision` | 21,7 GiB |
 | tool-eval-bench, suite corta | 97 / 100 |
+| Perplejidad BF16 (wikitext, 100 filas de 2.048 tokens) | 7,480 |
+| Perplejidad EXL3 | 7,493 |
+| Etiqueta en top-1, BF16 vs EXL3 | 56,5 % vs 56,5 % |
+| KL(BF16 ‖ EXL3), media / mediana por token | 0,045 / 0,016 |
+| Acuerdo top-1 BF16 vs EXL3 | 91,3 % |
+| Lectura de codigo de cuatro digitos en 52 imagenes de 350-600 px | 18 aciertos (contenedor) vs 17 (BF16 en Transformers) |
 
-Calidad de la cuantización frente al modelo BF16 (exllamav3, 100 filas de 2.048 tokens, wikitext test):
-
-| Metrica | BF16 | EXL3 |
-|---|---|---|
-| Perplejidad | 7,480 | 7,493 |
-| Etiqueta en top-1 | 56,5 % | 56,5 % |
-
-KL(BF16 ‖ EXL3): media 0,045, mediana 0,016 por token; acuerdo top-1 del 91,3 %. El autor advierte que esta métrica evalúa los pesos cuantizados, no los kernels de pulsar, y que no ha comparado la salida propia de pulsar contra una referencia BF16. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras de velocidad corresponden a una Quadro RTX 6000 en modo greedy.
 
 ## Requisitos de hardware
 
-- VRAM: 21,7 GiB con un banco KV de 32.768 tokens y sin torre de visión; la torre añade aproximadamente 0,9 GB.
-- GPU validadas: Quadro RTX 6000 (Turing, sm_75, 24 GB) para texto; DGX Spark (GB10, sm_120f) para comprobación de imágenes.
-- Cabe en GPU de consumo de 24 GB con arquitectura Turing o superior; no se documenta su comportamiento en tarjetas de 16 GB o menos.
-- Almacenamiento: se requiere NVMe local con espacio para los 62 GB completos, ya que el fichero de filas PLE debe residir junto al contenedor.
-- Despliegue: exclusivamente mediante pulsar, versión posterior a v0.5.0. No es compatible con Transformers, vLLM, llama.cpp, Ollama ni TGI.
-- Compilación: `make pulsar-server CUDA_ARCH=sm_75` para Turing.
-- Latencia y throughput: 117 tok/s de decodificación con drafter, 86 tok/s sin él, y aproximadamente 2.550 tok/s de prefill en la configuración medida.
+- VRAM: 21,7 GiB con banco KV de 32k tokens y sin torre de vision; la torre anade unos 0,9 GB. El total del contenedor en disco es de aproximadamente 62 GB, de los que 41 GB son la tabla PLE.
+- GPU validadas: Quadro RTX 6000 (Turing, sm_75, 24 GB) para texto; DGX Spark (GB10, sm_120f) para comprobacion de imagenes. El autor no ha servido imagenes aun en la RTX 6000.
+- Cabe en GPU de consumo de 24 GB con arquitectura Turing o superior, siempre que se disponga de NVMe local para el fichero de filas PLE.
+- Despliegue: exclusivamente mediante el motor pulsar, en una version posterior a v0.5.5. No es compatible con Transformers, vLLM, llama.cpp, Ollama ni TGI.
+- Compilacion: `make pulsar-server CUDA_ARCH=sm_75` para Turing; arranque con `./pulsar-server -m /ruta/contenedor --host 0.0.0.0 --port 8000 --ctx 32768`.
+- Latencia y throughput: 117 tok/s de decodificacion con drafter y ~2.550 tok/s de prefill con 13k tokens en la RTX 6000.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato / motor |
+| Modelo | Parametros | Contexto | Licencia | Formato / motor | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-pulsar-k4 (este) | 35B totales, ~3B activos | 32.768 | Si | Apache-2.0 | Contenedor pulsar (EXL3) |
-| Qwen4-35B-A3B (BF16 original) | 35B totales, ~3B activos | no disponible | Si | Apache-2.0 | Safetensors, Transformers |
-| Alternativas MoE de ~30-40B con vision | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ElytronSystems/Qwen4-35B-A3B-pulsar-k4 | 35B totales, 3B activos | 32.768 | Apache-2.0 | Contenedor pulsar EXL3 | Cuantizado a ~4,1 bpw; vision incluida; solo pulsar |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B totales, 3B activos | no disponible | Apache-2.0 | Safetensors | Referencia sin cuantizar; requiere mucha mas VRAM |
+| Alternativas cuantizadas del mismo base en otros formatos (GGUF, EXL3 para otros motores) | 35B totales, 3B activos | no disponible | Apache-2.0 | GGUF / EXL3 | No disponibles en la informacion proporcionada |
 
-La comparación directa más relevante es con el checkpoint BF16 del que deriva: misma arquitectura y licencia, pero el original requiere aproximadamente 70 GB de pesos y no cabe en una GPU de 24 GB, mientras que este contenedor lo reduce a 21 GB con una pérdida de perplejidad de 0,013 puntos. No se dispone de datos de benchmarks estándar para comparar con otros modelos de la misma categoría.
+No se dispone de datos de benchmarks comparativos con otras alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de pulsar: no puede cargarse con Transformers, vLLM, llama.cpp ni Ollama, lo que limita la portabilidad y el ecosistema de herramientas disponible.
-- El fichero de 41 GB de n-gramas PLE debe permanecer junto al contenedor en NVMe local; no se puede servir desde almacenamiento remoto o lento.
-- Punto débil documentado en OCR de imágenes pequeñas: en 52 imágenes de 350 a 600 píxeles con un código de cuatro dígitos, acertó 18 frente a 17 del checkpoint BF16, con los mismos errores de lectura.
-- Límite estricto de 4.096 tokens por imagen; las imágenes mayores se rechazan sin procesar.
-- Divergencia entre prefill y decode: el enrutamiento de expertos está casi empatado en muchas posiciones, y la misma prompt puede dar resultados distintos según el camino (KL en torno a 0,01).
-- La calidad de los kernels de pulsar no se ha validado contra una referencia BF16; solo se han evaluado los pesos cuantizados.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada, pero aplicables al modelo base Qwen4-35B-A3B.
-- Idiomas soportados no especificados en la model card.
-- Licencia Apache-2.0, permisiva para uso comercial, heredada del modelo base; conviene verificar los términos del modelo original de Qwen.
+- Dependencia total del motor pulsar: el contenedor no se puede cargar con Transformers, vLLM ni llama.cpp, lo que limita la portabilidad y ata el despliegue al mantenimiento de un motor de nicho.
+- Requiere una version de pulsar posterior a v0.5.5 y mantener la carpeta completa, incluido el fichero de 41 GB `ple-l1.rows`, en NVMe local junto al contenedor.
+- La cuantizacion introduce divergencia respecto a BF16: KL media de 0,045 por token y acuerdo top-1 del 91,3 %; el autor no ha evaluado la salida de los kernels de pulsar frente a una referencia BF16.
+- Prefill y decode usan kernels distintos y el enrutamiento de expertos esta casi empatado en muchas posiciones, por lo que la misma prompt puede dar resultados diferentes segun el camino (KL en torno a 0,01).
+- Punto debil del modelo base en vision: texto grande en imagenes de 350 a 600 pixeles se lee mal (18 de 52 aciertos); las imagenes de mas de 4.096 tokens se rechazan.
+- Idiomas soportados no documentados; no se puede confirmar cobertura multilingue.
+- Riesgo de alucinacion y sesgos: no documentados en la model card; aplican los del modelo base Qwen4-35B-A3B.
+- Licencia Apache-2.0, que permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion ni sobre la estabilidad del motor pulsar.
+- Ecosistema muy reducido (39 descargas, 0 likes) y sin validacion independiente de las metricas reportadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ElytronSystems/Qwen4-35B-A3B-pulsar-k4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de pulsar: https://github.com/tylerwagler/pulsar
+- Motor pulsar: https://github.com/tylerwagler/pulsar
 - Licencia Apache-2.0: https://huggingface.co/ElytronSystems/Qwen4-35B-A3B-pulsar-k4/blob/main/LICENSE

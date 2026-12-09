@@ -5,7 +5,7 @@
   "author": "naver-connect",
   "url": "https://huggingface.co/naver-connect/isaac-sim-tutor-ko-35b-a3b-gguf",
   "created_at": "2026-12-07T01:13:44.000Z",
-  "updated_at": "2026-12-07T01:50:56.000Z",
+  "updated_at": "2026-12-09T01:17:01.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

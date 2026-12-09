@@ -2,83 +2,92 @@
 
 ## Resumen
 
-pumpkn-6 es un modelo de generación de texto de 124,28 millones de parámetros desarrollado por el usuario FatalMistake02 y publicado en Hugging Face bajo licencia CC BY-SA 4.0. Se trata de un experimento de entrenamiento temprano, entrenado desde cero ("from-scratch"), cuyo propio autor describe en la model card como "absolute garbage" y advierte que deben esperarse respuestas incorrectas y sinsentidos. No es un modelo destinado a producción ni a evaluación comparativa seria, sino un artefacto de investigación sobre el proceso de entrenamiento de modelos pequeños.
+pumpkn 6 es un modelo de generacion de texto de 124,28 millones de parametros desarrollado por el usuario independiente FatalMistake02. Se trata de un experimento de entrenamiento temprano, construido desde cero (from-scratch) y afinado a partir de pumpkn-4, su version inmediata anterior. El autor lo describe explicitamente como "absolute garbage" y advierte de que produce respuestas incorrectas y sin sentido, por lo que debe considerarse una prueba de concepto y no un modelo listo para uso productivo.
 
-El modelo emplea una ventana de contexto de 2.048 tokens y se distribuye en formato GGUF en precisión F16, lo que sugiere que está pensado para ejecutarse con llama.cpp u otras herramientas compatibles con dicho formato. Su tamaño de repositorio es de aproximadamente 0,2 GB, coherente con los 124 millones de parámetros en F16.
+El modelo emplea una arquitectura transformer de tipo decoder-only con una ventana de contexto de 2.048 tokens y esta orientado exclusivamente al ingles. Se distribuye en formato GGUF en precision F16, con un tamano de repositorio de 0,2 GB, lo que lo hace extremadamente ligero y apto para ejecutarse en hardware muy modesto, incluso en CPU.
 
-Por su escala y su carácter experimental, pumpkn-6 se sitúa en la categoría de modelos pequeños tipo GPT-2 o variantes de menos de 200 millones de parámetros. Su relevancia es limitada fuera del ámbito de la experimentación con entrenamiento desde cero; no hay información pública sobre arquitectura detallada, composición del dataset ni resultados de benchmarks.
+Su relevancia es fundamentalmente didactica: documenta el proceso de entrenamiento incremental de un modelo pequeno sobre un corpus mixto de cuentos sinteticos, texto educativo, conversaciones y datos de comprension lectora. Resulta util como referencia para quienes investigan el entrenamiento de modelos de escala reducida, pero no para aplicaciones reales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer de generación de texto, inferido del pipeline; detalles no publicados) |
-| Parámetros totales | 124.278.528 |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (no se detalla la configuracion interna) |
+| Parametros totales | 124.278.528 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantización | F16 (GGUF); no se documentan otras |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | F16 (GGUF); no se documentan otras variantes |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | GGUF (según tags y model card); repo de 0,2 GB |
+| Formato de pesos | GGUF (repo de 0,2 GB); safetensors referenciados en los metadatos |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo. Los tags indican que se entrenó desde cero ("from-scratch") y que es un experimento temprano de entrenamiento. El pipeline declarado es text-generation y el tamaño de parámetros (124,28 M) es compatible con un transformer decoder-only de escala pequeña, pero no se confirma la arquitectura exacta, el número de capas, las dimensiones ocultas ni el mecanismo de atención.
+La informacion disponible no detalla la arquitectura interna mas alla de tratarse de un transformer de tipo decoder-only con 124,28 millones de parametros y 2.048 tokens de contexto. El modelo se entreno desde cero y posteriormente se afino a partir de pumpkn-4, siguiendo una cadena de versiones incrementales propia del autor.
 
-Tampoco se publican datos sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de ajuste (SFT, RLHF, DPO) ni innovaciones técnicas. La model card remite a un archivo ATTRIBUTION.md para los créditos del dataset, pero no se incluye su contenido en la información disponible. El propio autor califica el resultado como basura y advierte de respuestas erróneas, lo que indica que el entrenamiento no alcanzó un estado de convergencia útil.
+El corpus de entrenamiento combina seis conjuntos de datos: TinyStories (cuentos sinteticos de vocabulario simple), cosmopedia (texto educativo sintetico), smol-smoltalk (conversaciones), squad_v2 y boolq (comprension lectora y preguntas de si/no) y Wikipedia. No se especifican el numero total de tokens, la composicion proporcional del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional básica, según el tag "conversational" y el pipeline text-generation.
-- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que permite desplegarlo mediante la infraestructura de inferencia de Hugging Face.
-- Soporte únicamente del idioma inglés.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- El propio autor advierte que el modelo produce respuestas incorrectas y sinsentidos, por lo que sus capacidades prácticas son mínimas.
+- Generacion de texto en ingles a partir de prompts.
+- Respuesta a preguntas de comprehension sobre pasajes (por el entrenamiento con squad_v2 y boolq).
+- Generacion de cuentos e historias sencillas (por TinyStories).
+- Formato conversacional basico (por smol-smoltalk), aunque sin garantias de coherencia multi-turno.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No dispone de capacidades de vision, audio ni modo de razonamiento extendido.
+- Multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Experimentación educativa sobre entrenamiento desde cero: sirve como ejemplo de un modelo pequeño entrenado por un particular, útil para estudiar el proceso y los resultados de un entrenamiento temprano.
-- Pruebas de pipelines de inferencia GGUF: al ser un GGUF F16 de 0,2 GB, permite validar la carga y ejecución en llama.cpp u otras herramientas compatibles con un coste mínimo de recursos.
-- Evaluación de infraestructura de despliegue: su compatibilidad con endpoints permite probar integraciones de serving sin consumir GPU de gama alta.
-- Reproducción de experimentos de investigación: puede utilizarse como punto de partida o referencia en estudios sobre modelos de ~100 M de parámetros.
-- Pruebas de robustez de sistemas de filtrado: dado que genera texto incoherente, resulta útil para comprobar cómo responden los sistemas de moderación ante salidas de baja calidad.
-- Docencia sobre limitaciones de modelos pequeños: ejemplifica de forma directa por qué la escala y la calidad del entrenamiento condicionan la utilidad de un modelo.
+- Experimentacion educativa: servir como banco de pruebas para estudiar el comportamiento de un transformer de 124M parametros entrenado desde cero, comparando versiones sucesivas (pumpkn-4, pumpkn-6, pumpkn-7) para analizar el efecto del afinado incremental.
+- Pruebas de infraestructura de inferencia: validar pipelines con llama.cpp u Ollama usando un GGUF F16 de 0,2 GB antes de desplegar modelos mayores, ya que el coste de carga y ejecucion es minimo.
+- Generacion de cuentos sinteticos simples: dado su entrenamiento con TinyStories, puede producir narraciones cortas de vocabulario reducido, utiles como material de prueba en sistemas de generacion de datos.
+- Respuesta extractiva sobre pasajes cortos: por su entrenamiento con squad_v2 y boolq, puede emplearse para experimentar con tareas de comprension lectora a muy pequeña escala, siempre con validacion humana.
+- Docencia sobre limitaciones de los LLM: el propio autor lo califica de "absolute garbage", lo que lo convierte en un ejemplo practico para ilustrar alucinaciones y fallos de coherencia en modelos pequenos.
+- Evaluacion comparativa de tecnicas de cuantizacion: al distribuirse en F16, permite medir el impacto de cuantizar a Q8, Q4 o Q2 en un modelo de tamano reducido y observar la degradacion resultante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,25 GB en F16 (124,28 M de parámetros × 2 bytes), más el overhead del runtime y de la caché KV para 2.048 tokens.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas con 4 GB o menos de VRAM, e incluso puede ejecutarse en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2-4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) y en la mayoría de iGPU y CPU.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; también es compatible con endpoints de Hugging Face según el tag correspondiente.
-- Latencia y throughput estimados: no disponibles. Por el tamaño del modelo, se espera una latencia muy baja en hardware consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,25 GB en F16 (124M parametros x 2 bytes), mas el overhead de la ventana de contexto; inferior a 0,2 GB si se cuantiza a 8 bits.
+- GPU recomendadas: cualquier GPU consumer con al menos 1 GB de VRAM es suficiente; no requiere A100 ni H100.
+- Cabe holgadamente en GPU consumer (GTX 1050, RTX 3050, RTX 4090) y tambien en CPU.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; los tags indican compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponibles, aunque por su tamano se espera una generacion muy rapida incluso en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| pumpkn-6 | 124,28 M | 2.048 | en | CC BY-SA 4.0 | GGUF | Experimental, calidad no garantizada |
-| GPT-2 small | 124 M | 1.024 | en | MIT | safetensors, GGUF (comunidad) | Modelo de referencia de escala similar, ampliamente validado |
-| GPT-2 medium | 355 M | 1.024 | en | MIT | safetensors, GGUF (comunidad) | Mayor escala, misma familia |
-| Modelos de ~100-150 M de la comunidad | variable | variable | variable | variable | variable | Calidad y soporte muy dispares; no disponible una comparación directa fiable |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| pumpkn 6 | 124,28M | 2.048 | CC BY-SA 4.0 | Hugging Face (GGUF) |
+| TinyLlama 1.1B | 1,1B | 2.048 | Apache 2.0 | Hugging Face |
+| SmolLM-135M | 135M | 2.048 | Apache 2.0 | Hugging Face |
+| GPT-2 small | 124M | 1.024 | MIT | Hugging Face |
 
-La comparación con GPT-2 small es la más pertinente por escala y contexto, aunque pumpkn-6 no ofrece datos de rendimiento que permitan una comparación cuantitativa. No se dispone de información sobre otros modelos directamente comparables publicados por el mismo autor.
+pumpkn 6 comparte escala con GPT-2 small y SmolLM-135M, pero carece de resultados publicados que permitan comparar su rendimiento. SmolLM-135M y TinyLlama ofrecen licencias mas permisivas y documentacion de benchmarks, por lo que son opciones preferibles para cualquier uso real.
 
 ## Limitaciones y advertencias
 
-- Calidad muy baja: el autor describe el modelo como "absolute garbage" y advierte de respuestas incorrectas y sinsentidos; no debe usarse en producción.
-- Riesgo elevado de alucinación y de salidas incoherentes, derivado de un entrenamiento temprano no convergido.
-- Contexto limitado a 2.048 tokens, insuficiente para tareas que requieran documentos largos o conversaciones extensas.
-- Solo soporta inglés; no hay capacidades multilingües documentadas.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero exige atribución y que las obras derivadas se distribuyan bajo la misma licencia (copyleft), lo que puede condicionar su integración en productos propietarios.
-- No hay información sobre sesgos, composición del dataset ni evaluación de seguridad; se desconoce el contenido con el que se entrenó.
-- No se documentan procesos de alineación (RLHF, DPO) ni filtrado de seguridad.
-- El repositorio tiene 0 descargas y 0 likes, lo que refleja una adopción nula y ausencia de validación por parte de la comunidad.
+- El autor califica el modelo como "absolute garbage" y advierte de respuestas incorrectas y sin sentido; no debe usarse en produccion.
+- Riesgo elevado de alucinacion y falta de coherencia, propio de un experimento de entrenamiento temprano.
+- Ventana de contexto muy limitada (2.048 tokens), insuficiente para documentos largos o conversaciones extensas.
+- Solo soporta ingles; no hay capacidades multilingues.
+- No se documentan sesgos especificos, pero el corpus incluye datos sinteticos y de Wikipedia en ingles, con los sesgos inherentes a esas fuentes.
+- Licencia CC BY-SA 4.0: permite uso comercial con atribucion y obliga a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
+- Existe una version posterior (pumpkn-7) que el autor marca como nueva version; pumpkn 6 debe considerarse obsoleto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FatalMistake02/pumpkn-6
-- Créditos del dataset: https://huggingface.co/FatalMistake02/pumpkn-6/blob/main/ATTRIBUTION.md (referenciado en la model card; contenido no disponible)
+- Modelo en Hugging Face: https://huggingface.co/FatalMistake02/pumpkn-6
+- Modelo base: https://huggingface.co/FatalMistake02/pumpkn-4
+- Version posterior: https://huggingface.co/FatalMistake02/pumpkn-7
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Dataset cosmopedia: https://huggingface.co/datasets/HuggingFaceTB/cosmopedia
+- Dataset smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset squad_v2: https://huggingface.co/datasets/rajpurkar/squad_v2
+- Dataset boolq: https://huggingface.co/datasets/google/boolq
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

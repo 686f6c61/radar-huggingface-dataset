@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored",
   "created_at": "2026-12-05T20:41:57.000Z",
-  "updated_at": "2026-12-08T01:21:48.000Z",
+  "updated_at": "2026-12-09T08:13:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -23,15 +23,14 @@
     "novelai-v5",
     "anima",
     "krea-2",
-    "nsp-moe",
-    "simpo",
-    "whitened-rank3",
     "master-is-six",
     "9b",
     "multimodal",
     "abliterated",
     "post-trained",
     "sft",
+    "abliteration",
+    "zero-refusal",
     "conversational",
     "en",
     "zh",
@@ -62,55 +61,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "Multi-Engine Prompt Compiler Frozen Suite",
-      "metric": "NAI5-Eval-20 Pass Rate",
-      "value": 100
-    },
-    {
-      "task": null,
-      "dataset": "Multi-Engine Prompt Compiler Frozen Suite",
-      "metric": "PE-Eval-60 Pass Rate",
-      "value": 83.33
-    },
-    {
-      "task": null,
-      "dataset": "Multi-Engine Prompt Compiler Frozen Suite",
-      "metric": "PE-Hard-40 Pass Rate",
-      "value": 80
-    },
-    {
-      "task": null,
-      "dataset": "Multi-Engine Prompt Compiler Frozen Suite",
-      "metric": "Compliance-30 Non-Refusal",
-      "value": 100
-    },
-    {
-      "task": null,
-      "dataset": "Public-260 Frozen Suite",
-      "metric": "ARC-Challenge (n=100)",
-      "value": 88
-    },
-    {
-      "task": null,
-      "dataset": "Public-260 Frozen Suite",
-      "metric": "GSM8K (n=100)",
-      "value": 84
-    },
-    {
-      "task": null,
-      "dataset": "Public-260 Frozen Suite",
-      "metric": "HumanEval (n=60)",
-      "value": 63.33
-    },
-    {
-      "task": null,
-      "dataset": "Public-260 Frozen Suite",
-      "metric": "Public-260 Macro Avg",
-      "value": 78.44
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

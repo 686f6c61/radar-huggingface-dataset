@@ -2,101 +2,91 @@
 
 ## Resumen
 
-scCAFM es un modelo fundacional para análisis de scRNA-seq a gran escala desarrollado por kaichenxu, con código en el repositorio Catchxu/scCAFM. Combina dos módulos: un Structure Foundation Module (SFM) con mezcla de expertos para modelar estructura regulatoria específica de contexto y un Embedding Foundation Module (EFM) que aprende representaciones de genes y células guiado por el orden causal producido por el SFM. La versión publicada contiene 298.957.878 parámetros según el recuento de safetensors de Hugging Face; la model card desglosa 299.995.067 incluyendo el vocabulario compartido.
+scCAFM (single-cell Causality-Aware Foundation Model) es un modelo fundacional para datos de secuenciación de ARN de célula única (scRNA-seq), desarrollado por Kaichen Xu, Yuxuan Shen, Maocheng Zhu, Zhenke Duan, Jin Liu, Hao Wu y Xiaobo Sun, y presentado en *Nature Biomedical Engineering* (en prensa). A diferencia de los modelos fundacionales de célula única convencionales, que se limitan a aprender representaciones por correlación, scCAFM incorpora modelado causal de regulación génica específica de contexto para inferir redes reguladoras génicas célula a célula (csGRN) y aprender embeddings de genes y células transferibles.
 
-El modelo se presenta como preentrenado sobre 49,7 millones de células humanas y de ratón, con recursos de factores de transcripción, interacciones de OmniPath y homología entre especies. Su relevancia está en modelar estructura regulatoria a resolución celular en lugar de limitarse a relaciones génicas asociativas, además de producir embeddings transferibles para perturbaciones, trayectorias y predicción de fenotipos. La licencia es GPL-3.0 y los pesos se distribuyen en safetensors F32.
+El modelo se compone de dos módulos acoplados de 12 capas y 768 dimensiones: el Structure Foundation Module (SFM, 135,4 M de parámetros), un Transformer bidireccional que infiere redes reguladoras específicas de cada célula en un espacio latente de 256 factores mediado por mezcla de expertos; y el Embedding Foundation Module (EFM, 149,0 M de parámetros), un Transformer con máscara causal y embeddings posicionales rotatorios que explota el orden topológico de los genes en la red inferida para producir representaciones conscientes de la causalidad.
 
-## Especificaciones técnicas
+El modelo se preentrenó sobre 49,7 millones de células (31,5 M humanas y 18,2 M de ratón) con un vocabulario compartido de 20.275 tokens de gen, y suma 300 M de parámetros almacenados en float32. Es relevante porque aborda una limitación estructural de la biología computacional: la mayoría de modelos fundacionales de célula única no distinguen relaciones causales de meras correlaciones, mientras que scCAFM hace explícita la estructura regulatoria dirigida (DAG) en su objetivo de entrenamiento.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos etapas: Structure Foundation Module (SFM) con mezcla de expertos y Embedding Foundation Module (EFM) guiado por el orden causal del SFM. No se especifica el tipo exacto de bloque subyacente. |
-| Parámetros totales | 298.957.878 según Hugging Face. La model card suma 299.995.067: SFM 135.393.926, EFM 149.029.941 y vocabulario compartido 15.571.200. |
-| Parámetros activos | No disponible. El SFM usa mezcla de expertos, pero no se indica el número de expertos ni los parámetros activos por célula o token. |
-| Longitud de contexto | No disponible. No se define una ventana de contexto textual; el modelo opera sobre vocabulario génico y condiciones. |
-| Tipos de cuantización | F32 en la versión oficial; no se documentan GGUF, INT8, INT4 ni otras cuantizaciones. |
-| Idiomas soportados | No disponible para lenguaje natural. La versión incluye recursos para *Homo sapiens* y *Mus musculus*. |
-| Licencia | GPL-3.0. |
-| Formato de pesos | safetensors F32; índice raíz `model.safetensors.index.json` y checkpoints separados `models/sfm/sfm_model.safetensors` y `models/efm/efm_model.safetensors`. |
-| Precisión | F32. |
-| Tensores | 381. |
-| Tamaño del repositorio | 11,5 GB declarados en Hugging Face; la vista de archivos mostrada en la búsqueda indica 1,21 GB. Conviene verificar el contenido real antes de descargar. |
-| Pipeline de Hugging Face | No disponible. |
+| Arquitectura | Dos modulos Transformer de 12 capas y 768 dimensiones con 12 cabezas: SFM (bidireccional, espacio latente con mezcla de expertos) y EFM (mascara causal, embeddings posicionales rotatorios) |
+| Parametros totales | 298.957.878 (135,4 M SFM + 149,0 M EFM + 15,6 M de embeddings de vocabulario) |
+| Parametros activos | No aplica (no es MoE a nivel de modelo; SFM usa enrutamiento por expertos sobre 256 factores latentes, con cada gen asignado a un maximo de 32) |
+| Longitud de contexto | Hasta 2048 tokens de gen (parametro `max_length` en la API de inferencia) |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32) |
+| Idiomas soportados | Ingles (documentacion y model card); el modelo opera sobre simbolos de gen, no sobre lenguaje natural |
+| Licencia | GPL-3.0 |
+| Formato de pesos | Safetensors (float32): `models/sfm/sfm_model.safetensors` y `models/efm/efm_model.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-scCAFM se organiza en dos etapas. El SFM aprende representaciones estructurales de regulación génica específicas de contexto mediante una arquitectura de mezcla de expertos; produce factores estructurales y un orden causal de genes. El EFM, con el SFM congelado, aprende embeddings de genes y células usando ese orden causal. La tokenización comparte un vocabulario de 15.571.200 parámetros y un diccionario de condiciones; los recursos incluyen listas de factores de transcripción humano y de ratón, interacciones de OmniPath y homología entre especies.
+El SFM tokeniza los genes de una célula, los codifica con un Transformer bidireccional y enruta factores de transcripción y genes diana hacia un espacio latente compartido de 256 factores; el producto de las dos matrices de factores constituye la red reguladora específica de la célula. Se entrena con auto-reconstrucción basada en SEM (modelos de ecuaciones estructurales), una restricción DAG y un prior de red reguladora derivado de OmniPath. La restricción DAG se evalúa en el espacio latente, lo que reduce su coste de cúbico en el número de genes a cúbico en el número de factores, haciendo viable el entrenamiento a escala. El EFM ordena topológicamente los genes de cada célula según la red inferida y codifica la secuencia ordenada con un Transformer enmascarado causalmente, generando un embedding de célula y embeddings contextuales de gen.
 
-El preentrenamiento se describe sobre 49,7 millones de células humanas y de ratón. No se detallan en la información disponible el número de tokens, la composición exacta del dataset, el esquema de lotes ni si hubo RLHF/DPO; en este dominio no es un modelo de lenguaje y no se documentan etapas de alineamiento humano. Tampoco se especifica el tipo exacto de bloque subyacente del SFM o del EFM más allá del uso de mezcla de expertos en el SFM.
+El preentrenamiento cubre 49,7 millones de células de *Homo sapiens* (31,5 M) y *Mus musculus* (18,2 M), con un vocabulario compartido de 20.275 genes entre ambos módulos. La model card no detalla la composición exacta de tejidos, el número de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO (no aplicables en este dominio). La innovación técnica principal es la incorporación explícita de estructura causal dirigida en el objetivo de entrenamiento, junto con el ordenamiento topológico de genes como mecanismo de inducción de sesgo causal en el EFM.
 
 ## Capacidades
 
-- Modelado de estructura regulatoria específica de contexto: el SFM infiere factores estructurales y orden causal de genes por contexto celular.
-- Generación de embeddings transferibles de genes y células con el EFM para análisis supervisados y no supervisados.
-- Inferencia de redes reguladoras génicas específicas de célula (csGRN) a partir de expresión y conocimientos biológicos previos.
-- Modelado de respuesta a perturbaciones, trayectorias y linajes celulares, y predicción de fenotipos, según la model card.
-- Soporte de dos especies: *Homo sapiens* y *Mus musculus*, con recursos de factores de transcripción y homología.
-- Integración de conocimiento previo de OmniPath y de listas de factores de transcripción.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso textual, visión, audio ni modo thinking; no es un modelo de lenguaje.
-- Capacidades multilingües: no aplica; no procesa lenguaje natural.
+- Inferencia de redes reguladoras génicas específicas de célula (csGRN) con puntuaciones por par regulador-diana.
+- Inferencia de redes reguladoras agrupadas (pooled) para poblaciones homogéneas, con exportación a tabla de aristas (TF, diana, puntuación).
+- Aprendizaje de embeddings de célula y de gen contextuales conscientes de la causalidad.
+- Anotación de tipos celulares mediante el módulo `CellTypeAnnotator`.
+- Predicción de perturbaciones génicas mediante `GenePerturbationPredictor`.
+- Manejo de datos de dos especies: humano y ratón.
+- Procesamiento por lotes con cálculo perezoso de redes célula a célula (`infer_cell_specific` con `batch_size` configurable).
+- Soporte de FlashAttention (backend `fa4`) para acelerar la inferencia en GPU.
+- No dispone de tool calling, function calling, razonamiento multi-paso genérico ni capacidades multimodales (visión o audio).
 
 ## Casos de uso
 
-- Inferencia de csGRN en un atlas tumoral: usar el SFM para obtener una estructura regulatoria específica de contexto y priorizar reguladores por subpoblación celular; el resultado debe validarse con perturbaciones o evidencia experimental.
-- Análisis de perturbaciones in silico: emplear los embeddings del EFM como representación de células y genes para modelar respuestas a perturbaciones y priorizar experimentos en cribados.
-- Trazado de trayectorias y linaje: proyectar embeddings de células en estados continuos para estudiar diferenciación, activación o transiciones de linaje.
-- Predicción de fenotipos asociados a enfermedad: usar los embeddings como variables de entrada en modelos supervisados para clasificación de muestras o asociación con desenlaces clínicos.
-- Integración y transferencia humano-ratón: aprovechar `homologous.csv` y los recursos de ambas especies para mapear señales regulatorias entre modelos animales y datos humanos.
-- Anotación celular y agrupamiento: aplicar los embeddings no supervisados para agrupar células y asignar tipos o estados celulares en cohortes scRNA-seq.
-- Priorización de factores de transcripción y dianas: combinar `human_tfs.csv`, `mouse_tfs.csv` y las interacciones de OmniPath con la estructura inferida para generar hipótesis sobre reguladores y dianas.
-- Análisis de grandes cohortes scRNA-seq: reutilizar un modelo preentrenado en 49,7 millones de células para reducir el entrenamiento desde cero, verificando antes su transferencia al tejido y plataforma de interés.
+- Descubrimiento de reguladores maestros en tejido heterogéneo: el SFM infiere una red por célula con `score_threshold` ajustable, permitiendo identificar factores de transcripción activos en subpoblaciones concretas de un tejido complejo, como se ilustra en el tutorial de páncreas de ratón.
+- Validación de redes reguladoras contra ChIP-seq: el tutorial de recuperación de GRN con datos de hESC y mESC permite comparar las aristas inferidas con sitios de unión experimentales y calibrar umbrales de puntuación antes de desplegar el modelo en un pipeline propio.
+- Análisis de experimentos Perturb-seq: la predicción de perturbaciones génicas del EFM permite priorizar genes cuya alteración se espera que reorganice la red reguladora, reduciendo el espacio de búsqueda experimental.
+- Anotación automática de tipos celulares: `CellTypeAnnotator` aprovecha los embeddings de célula para asignar etiquetas en datasets nuevos sin reentrenamiento, útil en estudios de atlas a gran escala con decenas de miles de células.
+- Biología computacional traslacional: la inferencia de redes específicas de célula en muestras humanas permite comparar la estructura regulatoria entre condiciones (por ejemplo, tejido sano frente a tumoral) usando el mismo vocabulario de 20.275 genes.
+- Integración en pipelines de análisis scRNA-seq existentes: la API se apoya en AnnData y Scanpy (`sc.read_h5ad`, preprocesador `ScPreprocessor`), por lo que se inserta directamente en flujos de trabajo ya establecidos en laboratorios de genómica.
+- Estudio comparativo entre especies: al compartir vocabulario y pesos entre humano y ratón, el modelo permite contrastar la conservación de programas regulatorios entre ambas especies con un único conjunto de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas cuantitativas de csGRN, perturbación, trayectoria o predicción de fenotipos. No hay cifras disponibles para comparar el rendimiento del modelo con alternativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia validaciones con ChIP-seq (hESC, mESC) y Perturb-seq en sus tutoriales, pero no incluye tablas de métricas cuantitativas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no hay requisitos oficiales. Como cálculo de solo pesos, 298.957.878 parámetros en F32 ocupan aproximadamente 1,2 GB (298.957.878 × 4 bytes). La VRAM real debe sumar activaciones, tamaño de lote, longitud de entrada y recursos auxiliares.
-- GPU recomendadas: no disponible. No se documentan pruebas en A100, H100, RTX 4090 ni otras GPU.
-- GPU de consumo: en teoría, los pesos F32 caben en GPUs con al menos 4 GB libres, pero no hay garantía para el pipeline completo ni para lotes grandes. GPUs con 12 GB o 24 GB, como RTX 3060 12 GB, RTX 4070 12 GB o RTX 4090 24 GB, tendrían margen para los pesos y parte del overhead, sin validación oficial.
-- Opciones de despliegue: paquete Python oficial desde GitHub (`pip install .`), descarga de assets con `hf download kaichenxu/scCAFM --local-dir assets`, PyTorch y FlashAttention opcional según CUDA, PyTorch, compilador y GPU. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio declara 11,5 GB; la vista de archivos de la búsqueda muestra 1,21 GB. Verificar el contenido antes de aprovisionar.
+- VRAM estimada para inferencia: los 300 M de parámetros en float32 ocupan aproximadamente 1,2 GB; con activaciones y procesamiento por lotes de células (cada célula puede contener hasta 2048 tokens de gen) se recomienda reservar entre 8 y 16 GB de VRAM.
+- GPU recomendadas: A100 o H100 para procesamiento de atlas completos; RTX 4090 o RTX 3090 viables para lotes pequeños.
+- Cabe en GPU de consumo: sí, con `batch_size` reducido (el ejemplo de la model card usa 8 células por lote) en tarjetas con al menos 8-12 GB de VRAM.
+- Opciones de despliegue: paquete `sccafm` desde el repositorio de GitHub, con backend de atención FlashAttention (`fa4`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este dominio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos cuantitativos de alternativas en la información proporcionada. Como modelos de la misma categoría, cabría comparar con scGPT, Geneformer y scFoundation, pero no se aportan especificaciones para hacer una comparación rigurosa.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| scCAFM | 298.957.878 según Hugging Face; 299.995.067 según la model card | No disponible | No disponible | GPL-3.0 | Hugging Face y GitHub |
-| scGPT | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Geneformer | No disponible | No disponible | No disponible | No disponible | No disponible |
-| scFoundation | No disponible | No disponible | No disponible | No disponible | No disponible |
+| scCAFM | 300 M | 2048 tokens de gen | Inferencia causal de GRN + embeddings | GPL-3.0 | Hugging Face + GitHub |
+| Otros modelos fundacionales de célula única | no disponible | no disponible | Representaciones por correlación (sin estructura causal explícita) | no disponible | no disponible |
+
+No se dispone en la información proporcionada de datos verificables de parámetros, contexto o rendimiento de modelos alternativos de la misma categoría, por lo que la comparación cuantitativa se marca como no disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: es una licencia copyleft; la distribución de derivados puede obligar a liberar el código fuente correspondiente. Revisar con asesoría legal antes de integrarlo en productos propietarios.
-- No hay benchmarks publicados en la información disponible; el rendimiento real en csGRN, perturbación, trayectoria o fenotipo no está cuantificado.
-- El repositorio tiene 0 descargas y 0 likes en la información consultada. Esto no mide la calidad técnica, pero indica ausencia de validación comunitaria visible.
-- Solo se distribuyen pesos F32; no hay cuantizaciones documentadas, lo que limita despliegues con poca VRAM y aumenta el almacenamiento necesario.
-- El tamaño del repositorio es ambiguo: 11,5 GB declarados frente a 1,21 GB en la vista de archivos. Verificar antes de descargar.
-- Cobertura de datos: 49,7 millones de células humanas y de ratón, pero no se detalla la composición por tejido, enfermedad, plataforma o protocolo. Puede haber sesgos y falta de transferencia a dominios no representados.
-- Soporte limitado a *Homo sapiens* y *Mus musculus*; otras especies no están cubiertas por los recursos de homología.
-- Riesgo de inferir relaciones regulatorias espurias: el orden causal y las csGRN son predicciones computacionales y requieren validación experimental, por ejemplo mediante perturbaciones o ensayos con reporteros.
-- No es un modelo de lenguaje: no debe evaluarse con MMLU, HumanEval o GSM8K; no soporta tool calling, agentes, visión ni audio.
-- No se documentan límites de longitud de entrada, manejo de lotes, calibración ni estabilidad numérica. Es necesario hacer pruebas propias antes de usar el modelo en producción.
-- No se documentan sesgos específicos; los sesgos biológicos de los datos de entrenamiento no se cuantifican en la información disponible.
+- La licencia GPL-3.0 es copyleft fuerte: cualquier uso comercial o integración en productos propietarios exige liberar el código derivado bajo la misma licencia, lo que puede ser incompatible con despliegues cerrados.
+- El modelo está entrenado exclusivamente con datos de humano y ratón; no se ha validado en otras especies.
+- El vocabulario está fijado en 20.275 símbolos de gen, por lo que genes fuera de ese conjunto no pueden representarse.
+- La inferencia de redes causales a partir de datos observacionales de expresión génica conlleva riesgo de aristas espurias; la restricción DAG y el prior de OmniPath mitigan pero no eliminan este riesgo.
+- El preprocesamiento impone decisiones concretas (eliminación de genes ribosómicos y de hemoglobina, selección de genes variables, preservación obligatoria de factores de transcripción) que pueden sesgar resultados en tejidos con biología particular.
+- La model card no documenta sesgos demográficos ni de composición del dataset de preentrenamiento (tejidos, poblaciones, condiciones), lo que limita la evaluación de representatividad.
+- No se han publicado métricas de benchmarks en la información disponible, lo que impide una evaluación independiente del rendimiento antes de adoptarlo en producción.
+- El repositorio tiene 11,5 GB y 33 descargas, con nulo soporte comunitario documentado (0 likes); la madurez del ecosistema es baja.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kaichenxu/scCAFM
-- Archivos del modelo: https://huggingface.co/kaichenxu/scCAFM/tree/main
-- Repositorio GitHub: https://github.com/Catchxu/scCAFM
-- README del repositorio: https://github.com/Catchxu/scCAFM/blob/main/
+- Repositorio de código y tutoriales: https://github.com/Catchxu/scCAFM
+- Datos de tutorial: https://huggingface.co/datasets/kaichenxu/scCAFM-data
+- Inicio rápido e instalación de FlashAttention: https://github.com/Catchxu/scCAFM#quick-start
+- Tutorial de GRN agrupadas con benchmarking ChIP-seq: https://github.com/Catchxu/scCAFM/blob/main/docs/chipseq_grn_recovery.ipynb
+- Tutorial de GRN específicas de célula en tejido heterogéneo: https://github.com/Catchxu/scCAFM/blob/main/docs/cell_specific_grns.ipynb
 - Licencia GPL-3.0: https://www.gnu.org/licenses/gpl-3.0.en.html
-- Ficha de terceros: https://essamamdani.com/ai-models/hf-kaichenxu-sccafm
-- Paper, demo o blog: no disponibles en la información proporcionada.

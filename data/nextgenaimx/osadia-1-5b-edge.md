@@ -2,102 +2,91 @@
 
 ## Resumen
 
-OSADÍA 1.5B Edge es un modelo de lenguaje de 1.258 millones de parámetros desarrollado por Next Gen AI Mexico, presentado como un modelo fundacional "soberano" orientado a inferencia de baja latencia en dispositivos móviles, hardware embebido, portátiles y pasarelas edge en México y Latinoamérica. Según la model card, se entrenó y destiló directamente del "OSADIA 12B Master Teacher" sobre datos verificados con alineación lingüística regional mexicana, partiendo del modelo base `native-osadia-ground-up`.
+OSADÍA 1.5B Edge es un modelo de generación de texto de 1.258 millones de parámetros desarrollado por Next Gen AI Mexico (The Data Factory México), presentado como un entrenamiento desde cero sin pesos base de terceros. Se construye sobre la que el autor denomina arquitectura Axiom de cinco pilares (`OSADIAForCausalLM`), con mecanismos propios de posición temporal, memoria ortogonal, retrieval latente, mezcla de expertos y un bucle de razonamiento reflexivo previo a la salida. El modelo se posiciona explícitamente como una alternativa de "IA soberana" orientada al español mexicano y a Latinoamérica.
 
-La arquitectura declarada es propietaria ("Native OSADIA Axiom Architecture", `osadia_core.py`), con 24 capas, dimensión oculta de 1.536, atención con Grouped Query Attention en ratio 3:1 (12 cabezas de query, 4 de key/value) y FFN de 4.096. El contexto es de solo 2.048 tokens y el vocabulario de 65.536 tokens. Se distribuye en BF16 (2,40 GB), INT8 (~1,25 GB) e INT4 (~650 MB), lo que lo sitúa en la franja de modelos que caben en GPUs de consumo e incluso en dispositivos de gama baja.
+La propuesta diferencial es la independencia de arquitecturas establecidas (Qwen, Llama, Gemma) y la incorporación de un vocabulario de 65.536 tokens con cobertura declarada de dialectos regionales mexicanos. Sin embargo, la ventana de contexto es reducida (2048 tokens) y el modelo requiere `trust_remote_code=True` con código propio, lo que limita su portabilidad a motores de inferencia genéricos.
 
-El interés del modelo es doble: por un lado, propone un caso de uso de despliegue edge con cuantizaciones agresivas; por otro, su model card publica cifras de benchmarks (MMLU 80,0 %, ARC Challenge 100,0 %, HellaSwag 100,0 %) que resultan atípicas para un modelo de 1.26B y que deben interpretarse con cautela, ya que no se acompañan de metodología de evaluación ni de scripts reproducibles. La licencia es la propietaria "Sovereign Open Community License 1.0" (SOCL-1.0), con requisitos de atribución para obras derivadas.
+Es relevante ahora por su enfoque en soberanía lingüística y por su licencia comunitaria propia (SOCL-1.0), aunque su adopción real es todavía muy limitada (25 descargas, 0 likes en el momento de la consulta).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Native OSADIA Axiom Architecture (transformer con GQA 3:1) |
-| Parametros totales | 1.258.409.544 (1,26 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | BF16 nativo, INT8 per-channel simétrico (8Q), INT4 packed simétrico (4Q); tag GGUF |
-| Idiomas soportados | es, en (con alineación declarada a español mexicano y dialectos regionales) |
-| Licencia | sovereign-open-community-license-1.0 (SOCL-1.0), con cláusula de atribución |
-| Formato de pesos | safetensors/PyTorch (repo de 5,1 GB); GGUF referenciado en tags, sin confirmar artefacto publicado |
+| Arquitectura | OSADIA Axiom 5-Pillar (`OSADIAForCausalLM`), transformer causal con mecanismos propietarios (TPW, OMS, SRE, DEC, RRL) |
+| Parámetros totales | 1.258.409.544 (1,26 mil millones) |
+| Parámetros activos | no disponible (el autor menciona mezcla de expertos, pero no publica el recuento de parámetros activos) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantización | no disponible (el repo incluye pesos en formato nativo; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | es (con foco en español mexicano), en |
+| Licencia | sovereign-open-community-license-1.0 (SOCL-1.0) |
+| Formato de pesos | safetensors / pesos PyTorch con `custom_code` (requiere `trust_remote_code=True`) |
 
-Otras especificaciones declaradas: dimensión oculta 1.536, 24 capas, 12 cabezas de query y 4 de key/value, FFN intermedio de 4.096, vocabulario de 65.536 tokens. Tamaños de artefacto declarados: BF16 2,40 GB, INT8 ~1,25 GB, INT4 ~650 MB.
+Dimensiones adicionales declaradas: dimensión oculta 1536, 24 capas, 12 cabezas de consulta y 4 de clave/valor (GQA), dimensión FFN intermedia 4096, vocabulario de 65.536 tokens.
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura transformer propia bautizada como "Native OSADIA Axiom Architecture", implementada en un fichero `osadia_core.py` que no se detalla. Los datos disponibles permiten reconstruir un transformer decoder-only estándar: 24 capas, dimensión oculta 1.536, FFN de 4.096 y atención con Grouped Query Attention en ratio 3:1 (12 cabezas de query frente a 4 de key/value), lo que reduce el coste de memoria de la KV cache en inferencia. El vocabulario es de 65.536 tokens y se declara cobertura completa de Unicode y dialectos mexicanos.
+El modelo se basa en una pila transformer causal con cinco mecanismos propietarios: Temporal Positional Weave (modulación dinámica de RoPE para expansión de contexto), Orthogonal Memory Stream (separación de memoria episódica, semántica y procedimental), Structural Retrieval Embeddings (retrieval latente integrado en las matrices query-key), Dynamic Expert Coherence (mezcla de expertos con firmas de afinidad y regularización) y Reflective Reasoning Loop (pasada de verificación de confianza antes de emitir la salida). El autor advierte que ejecutar los pesos en motores causales genéricos sin las capas Axiom nativas degrada la inferencia.
 
-El entrenamiento se presenta como una destilación desde un "OSADIA 12B Master Teacher" sobre el corpus `NextGenAiMX/The-Data-Factory-Cleanroom-Corpus`, con alineación lingüística regional mexicana. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) más allá del uso de GQA y de las cuantizaciones INT8/INT4 empaquetadas.
+El entrenamiento se declara como pretraining desde cero sobre el corpus "The Data Factory Cleanroom Corpus", con 7,004 billones de tokens certificados según la model card. No se documentan detalles sobre composición del dataset, mezcla de idiomas, uso de RLHF/DPO, ni hiperparámetros de entrenamiento. Tampoco se publican datos sobre el proceso de alineación ni evaluaciones de seguridad.
 
 ## Capacidades
 
-- Generación de texto en español (con foco declarado en español mexicano y dialectos regionales) e inglés.
-- Razonamiento y respuesta a preguntas de conocimiento general (evaluado según la model card en MMLU, ARC Challenge y HellaSwag).
-- Razonamiento matemático básico de varios pasos (evaluado en GSM8K).
-- Cobertura declarada de terminología legal soberana y fiscal mexicana (benchmark propio "Sovereign Legal / SAT MX").
-- Cuantización a INT8 e INT4 para despliegue en hardware limitado.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generación de texto causal en español (con foco en español mexicano) e inglés.
+- Razonamiento de un solo turno con ventana de 2048 tokens.
+- Cobertura de vocabulario ampliada (65.536 tokens) con declaración de dialectos regionales mexicanos.
+- Mecanismo interno de verificación de confianza (Reflective Reasoning Loop) orientado a suprimir alucinaciones, según el autor.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multimodales (visión, audio): no disponibles.
+- Modo thinking explícito: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivos móviles: con 1,26 B de parámetros y un artefacto INT4 de ~650 MB, el modelo puede ejecutarse localmente en teléfonos de gama media-alta, ofreciendo respuestas sin conexión y sin enviar datos del usuario a la nube.
-- Pasarelas edge en entornos con conectividad intermitente: despliegue en gateways industriales o rurales para tareas de clasificación, extracción y resumen de texto en español, donde un contexto de 2.048 tokens es suficiente para documentos cortos.
-- Atención al cliente en español mexicano: el modelo declara alineación dialectal regional, lo que lo hace adecuado para respuestas con registro local en chats de soporte de primer nivel, derivando a un modelo mayor cuando la consulta exceda el contexto o requiera razonamiento complejo.
-- Procesamiento de documentación administrativa y fiscal mexicana: la model card cita un benchmark propio de legal/SAT; puede emplearse para extracción de campos y respuestas guiadas sobre formularios y trámites, siempre con validación humana.
-- Prototipado rápido y pruebas de concepto: su tamaño permite iterar en portátiles con GPU de consumo (por ejemplo, una RTX 3060 de 12 GB) o incluso en CPU con cuantización INT4, reduciendo el coste de experimentación frente a modelos de 7B o superiores.
-- Filtrado y preprocesado en pipelines de datos: clasificación de textos, detección de idioma y normalización de contenido en español antes de pasarlos a modelos mayores, aprovechando su baja latencia.
-- Fine-tuning ligero en dominios verticales: al ser un modelo pequeño con licencia que permite ajuste, es viable adaptarlo con LoRA a vocabularios sectoriales (agro, salud rural, administración local) en hardware modesto.
+- Generación de texto en español mexicano para contenidos editoriales y marketing local: el vocabulario ampliado y la cobertura dialectal declarada permiten producir textos con registro regional, dentro del límite de 2048 tokens por generación.
+- Asistentes conversacionales de dominio acotado: al tener contexto corto, encaja en flujos de respuesta breve (atención al cliente FAQ, respuestas de soporte de primer nivel) donde no se requiere memoria larga.
+- Experimentación en investigación sobre arquitecturas alternativas: útil para estudiar los mecanismos Axiom (TPW, OMS, SRE, DEC, RRL) en un modelo pequeño y desplegable en una sola GPU.
+- Prototipado de "IA soberana" para administraciones o empresas latinoamericanas que priorizan licencia y procedencia local frente a modelos de grandes laboratorios.
+- Clasificación y etiquetado de texto en español dentro de pipelines de datos: generación de resúmenes cortos, extracción de entidades o reescritura de fragmentos.
+- Fine-tuning ligero sobre dominio específico: con 1,26 B de parámetros es viable ajustar en una GPU de 24 GB con cuantización o LoRA, aunque la arquitectura propietaria exige mantener el código nativo.
+- Educación y demos locales: despliegue en estaciones de trabajo sin dependencia de la nube, dado el tamaño reducido.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del autor (sin metodología de evaluación detallada ni scripts reproducibles):
-
-| Benchmark | OSADÍA 1.5B Edge | LLaMA-3.2 1B (referencia del autor) | Delta |
-|---|---|---|---|
-| MMLU | 80,0 % | 49,3 % | +30,7 pp |
-| ARC Challenge | 100,0 % | 44,5 % | +55,5 pp |
-| GSM8K | 50,0 % | 36,8 % | +13,2 pp |
-| HellaSwag | 100,0 % | 64,2 % | +35,8 pp |
-| Sovereign Legal / SAT MX | 100,0 % | no disponible | línea base propia |
-
-Advertencia: las puntuaciones de 100,0 % en ARC Challenge, HellaSwag y el benchmark propio, junto con un MMLU de 80,0 % para un modelo de 1,26 B, son muy superiores a lo habitual en la categoría y no vienen acompañadas de detalles sobre número de shots, prompts, versión del harness o posible contaminación del conjunto de evaluación. No se han publicado resultados independientes verificables en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~2,5-3 GB en BF16 (pesos de 2,40 GB más overhead de activaciones y KV cache), ~1,4-1,8 GB en INT8 y ~0,8-1,2 GB en INT4 para contextos de hasta 2.048 tokens.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para BF16 (RTX 3050, RTX 4060, T4); para INT4 basta con GPUs de 2-4 GB o incluso inferencia en CPU.
-- Cabe en GPU de consumo: sí, en toda la gama RTX 30/40 con 6 GB o más en BF16, y en GPUs integradas o móviles con cuantización INT4.
-- Opciones de despliegue: PyTorch nativo (pesos safetensors), llama.cpp/Ollama si se publica el GGUF referenciado en los tags, y vLLM/TGI para despliegue en servidor (compatibilidad no confirmada con la arquitectura propietaria). La model card marca `inference: false`, por lo que el soporte en frameworks de terceros no está garantizado.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en fp16, aproximadamente 2,5 GB solo de pesos; en fp32, unos 5 GB. El repo ocupa 5,1 GB, coherente con pesos en precisión alta.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16; RTX 3060/4060, RTX 4090, A10, L4 o superiores.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y GPUs equivalentes con 8 GB o más.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (obligatorio por el código nativo). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el autor advierte que motores causales genéricos pueden producir inferencia incorrecta.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| OSADÍA 1.5B Edge | 1,26 B | 2.048 | SOCL-1.0 (propietaria, con atribución) | Hugging Face, repo de 5,1 GB |
-| LLaMA-3.2 1B | 1,24 B | 128.000 | Llama 3.2 Community License | Hugging Face, amplio ecosistema |
-| Qwen2.5-1.5B | 1,54 B | 32.768 | Apache 2.0 | Hugging Face, GGUF y múltiples frameworks |
-| Gemma 2 2B | 2,6 B | 8.192 | Gemma Terms of Use | Hugging Face, ecosistema amplio |
+| OSADÍA 1.5B Edge | 1,26 B | 2048 | SOCL-1.0 (propietaria) | Hugging Face, requiere código nativo |
+| Qwen2.5-1.5B | 1,54 B | 32.768 | Apache 2.0 | Hugging Face, amplio ecosistema |
+| SmolLM2-1.7B | 1,7 B | 8192 | Apache 2.0 | Hugging Face, compatible con llama.cpp/vLLM |
+| Gemma 2 2B | 2,6 B | 8192 | Gemma Terms of Use | Hugging Face, ecosistema amplio |
 
-Frente a estos modelos, OSADÍA 1.5B Edge ofrece un contexto mucho más corto (2.048 tokens frente a 8.192-128.000) y una licencia propietaria con cláusula de atribución, pero declara un foco específico en español mexicano y cuantizaciones muy compactas. Su ecosistema de herramientas es mucho menor: la model card marca `inference: false` y no se confirma soporte en vLLM, llama.cpp u Ollama más allá de los tags. Las cifras de benchmarks declaradas no son comparables de forma fiable con las de los modelos de referencia sin una evaluación independiente.
+No se dispone de datos de rendimiento comparativo para OSADÍA 1.5B Edge; la comparación se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy limitada (2.048 tokens): insuficiente para documentos largos, conversaciones multi-turno extensas o tareas de recuperación aumentada con múltiples fragmentos.
-- Benchmarks no verificables: las puntuaciones de 100,0 % en varios benchmarks y un MMLU de 80,0 % para 1,26 B son anómalas y no se acompañan de metodología; deben tratarse como no confirmadas hasta una evaluación independiente.
-- Riesgo de alucinación: como todo modelo de 1,26 B, la precisión factual en conocimiento general y en dominios especializados es limitada; el benchmark propio de legal/SAT no está auditado externamente.
-- Sesgos: no se documentan análisis de sesgo, toxicidad ni evaluación de seguridad en la información disponible; la alineación a un registro regional concreto puede introducir sesgos dialectales.
-- Licencia: SOCL-1.0 es una licencia propietaria "other"; aunque permite uso comercial, exige retener el aviso del propietario de los pesos, el nombre original del modelo, el arquitecto y el repositorio oficial en cualquier fork, cuantización, merge o derivado. Conviene revisar el texto completo de `LICENSE.md` antes de producción.
-- Arquitectura propietaria: al no ser una arquitectura estándar de Hugging Face Transformers, la integración con frameworks de inferencia y servido puede requerir código propio (`osadia_core.py`); la model card marca `inference: false`.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, creado en noviembre de 2026; no hay evidencia de uso en producción ni de validación por la comunidad.
-- Idiomas: solo español e inglés declarados; el rendimiento en otras lenguas no está documentado.
+- Ventana de contexto muy corta (2048 tokens) frente a alternativas contemporáneas de tamaño similar (8K-32K), lo que limita tareas de documento largo y conversaciones multi-turno extensas.
+- Dependencia de `trust_remote_code=True` y de código propietario: no es ejecutable en motores estándar (llama.cpp, vLLM, TGI) sin adaptación, lo que encarece el despliegue en producción.
+- Ausencia total de benchmarks publicados; no hay evidencia independiente de calidad, razonamiento ni robustez.
+- Riesgo de alucinación no cuantificado: el autor declara un bucle de verificación (RRL), pero no aporta métricas.
+- Sesgos potenciales no documentados: el entrenamiento se centra en español mexicano, lo que puede infrarepresentar otras variantes del español y reducir calidad en registro formal o técnico.
+- Licencia SOCL-1.0 propietaria: las condiciones de uso comercial no están resumidas en la información disponible; es necesario revisar `LICENSE.md` antes de integrar en producto.
+- Adopción muy baja (25 descargas, 0 likes) y ecosistema inexistente: sin comunidad, sin herramientas de terceros, sin soporte más allá del autor.
+- Afirmaciones del autor no verificables de forma independiente (entrenamiento desde cero, 7,004 T tokens, mecanismos novedosos) que deben tomarse con cautela hasta que existan evaluaciones externas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nextgenaimx/osadia-1.5b-edge
-- Repositorio oficial declarado: https://github.com/NextGenAiMX/osadia-ai
-- Licencia (referenciada en la model card): `LICENSE.md` dentro del repositorio de Hugging Face
-- Dataset de entrenamiento: https://huggingface.co/datasets/NextGenAiMX/The-Data-Factory-Cleanroom-Corpus
-- Paper, blog o demo: no disponibles en la información proporcionada.
+- Hugging Face: https://huggingface.co/nextgenaimx/osadia-1.5b-edge
+- Dataset declarado: https://huggingface.co/datasets/NextGenAiMX/The-Data-Factory-Cleanroom-Corpus
+- Licencia (referenciada en la model card): LICENSE.md dentro del repositorio del modelo
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada

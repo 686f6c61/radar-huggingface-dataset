@@ -2,104 +2,104 @@
 
 ## Resumen
 
-SLLM 0.8 Mini es un modelo de lenguaje de texto generativo extremadamente compacto desarrollado por Veirded, con 2.500.416 parámetros (aproximadamente 2,5 millones). Se trata del miembro más pequeño de la familia SLLM 0.8, que incluye también SLLM 0.8 Small con unos 5 millones de parámetros. El modelo se publica con licencia MIT y está etiquetado como experimental, orientado al inglés y a la experimentación con modelos de lenguaje de muy reducido tamaño.
+SLLM 0.8 Mini es un modelo de lenguaje de escala minima desarrollado por Veirded, con 2.500.416 parametros (aproximadamente 2,5 millones). Se presenta como el miembro mas pequeno de la familia SLLM 0.8, que incluye tambien SLLM 0.8 Small con unos 5 millones de parametros. Su proposito declarado es explorar cuanto puede aprender un modelo de este tamano en areas como aritmetica, conocimiento general, conversacion, identidad, nociones basicas de medicina, ciencia y honestidad.
 
-El modelo aborda la pregunta de cuánto puede aprender una red neuronal minúscula en dominios acotados: aritmética, conocimiento general, conversación, identidad, nociones básicas de medicina, ciencia y honestidad. No compite con modelos de producción, sino que sirve como banco de pruebas para investigación sobre entrenamiento, tokenización y evaluación en escalas ínfimas.
+Tecnicamente se trata de un transformer denso de 4 capas, anchura oculta de 192, 6 cabezas de atencion de 32 dimensiones cada una y anchura de feed-forward de 960. La longitud de contexto es de solo 205 tokens y el vocabulario de 2.048 tokens, lo que lo situa en la categoria de modelos experimentales para investigacion sobre entrenamiento a muy baja escala, no como un asistente de proposito general.
 
-Su relevancia es fundamentalmente metodológica: con 4 capas, anchura oculta de 192 y un vocabulario de solo 2.048 tokens, SLLM 0.8 Mini permite ejecutar inferencia en cualquier hardware, incluso CPU, y estudiar fenómenos de aprendizaje, sobreajuste y evaluación con un coste computacional despreciable. El contexto es de solo 205 tokens, lo que limita drásticamente su uso práctico.
+Es relevante ahora como referencia reproducible para estudiar el comportamiento de modelos sub-10M en tareas acotadas, y por su licencia MIT, que permite reutilizacion y experimentacion sin restricciones. No obstante, sus capacidades reales son muy limitadas y sus propios benchmarks internos reflejan un rendimiento global del 34%.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (4 capas, anchura oculta 192, 6 cabezas de atención de 32 dimensiones, feed-forward de 960) |
-| Parametros totales | 2.500.416 (~2,5 M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer denso (4 capas, hidden 192, 6 cabezas de atencion de 32 dim., FFN 960) |
+| Parametros totales | 2.500.416 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 205 tokens |
-| Tipos de cuantizacion | no disponible (evaluado en FP32; no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | No disponible (evaluado en FP32; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio etiquetado con pytorch) |
+| Formato de pesos | safetensors (repositorio PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-SLLM 0.8 Mini es un transformer de 4 capas con anchura oculta de 192, 6 cabezas de atención de 32 dimensiones cada una y una capa feed-forward de anchura 960. El vocabulario es de 2.048 tokens y la ventana de contexto de 205 tokens. La model card no especifica la función de activación, el esquema de normalización ni el tipo de positional encoding, por lo que esos detalles no están disponibles.
+El modelo sigue una arquitectura transformer densa de 4 capas con anchura oculta de 192, 6 cabezas de atencion de 32 dimensiones y una capa feed-forward de anchura 960. El vocabulario es de 2.048 tokens y la ventana de contexto de 205 tokens. No se documentan innovaciones como atencion lineal, decodificacion especulativa ni arquitecturas hibridas; se trata de un transformer convencional a muy pequeña escala.
 
-El entrenamiento se realizó sobre un dataset local de 360.847 ejemplos y 14.159.921 tokens (tokenizados para este modelo), que cubre aritmética, preguntas y respuestas generales, honestidad, conversaciones, identidad, nociones básicas de medicina y ciencia. Según la model card, el dataset no incluye ejemplos reservados para validación (no held-out), y las cifras corresponden a una sola copia del dataset, de modo que las épocas repetidas reexponen al modelo a los mismos ejemplos. No se documenta el uso de RLHF, DPO ni técnicas de alineación adicionales. La evaluación publicada se realizó en FP32.
+El entrenamiento se realizo sobre un dataset local de 360.847 ejemplos y 14.159.921 tokens (tokenizados para Mini), que cubre aritmetica, preguntas y respuestas generales, honestidad, conversaciones, identidad, nociones basicas de medicina y ciencia. No se especifica si hubo RLHF, DPO u otras fases de alineamiento, ni la composicion exacta por dominio. La evaluacion se realizo en precision FP32 con decodificacion greedy.
 
 ## Capacidades
 
-- Generación de texto en inglés dentro de dominios muy acotados.
-- Aritmética básica, con resultados limitados y variables según la época de entrenamiento.
-- Respuestas a preguntas generales y de ciencia elemental.
-- Conversación de turnos cortos, dependiente de la aplicación de inferencia para mantener el historial.
-- Identidad del modelo (responde sobre sí mismo), con un rendimiento estable del 50 % en la evaluación interna.
-- Nociones básicas de medicina (sin rendimiento medido positivo en la evaluación publicada).
-- Comportamiento orientado a la honestidad, con resultados muy bajos.
+- Generacion de texto en ingles a nivel basico, orientada a respuestas cortas.
+- Aritmetica elemental y respuestas a preguntas generales dentro del dominio de entrenamiento.
+- Conversacion simple e identidad (el modelo responde a preguntas sobre si mismo segun su entrenamiento).
+- Nociones basicas de medicina y ciencia, con calidad limitada.
+- Comportamiento orientado a la honestidad (declarar incertidumbre), aunque con resultados modestos en el benchmark.
 - No dispone de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No dispone de visión, audio ni modo de razonamiento extendido.
-- Multilingüismo: no; solo inglés.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multimodales (vision, audio) ni modo de razonamiento explicito.
+- Multilingue: solo ingles.
 
 ## Casos de uso
 
-- Investigación sobre entrenamiento a escala mínima: usar el modelo para estudiar curvas de aprendizaje, sobreajuste y estabilidad entre épocas con un coste de cómputo despreciable, gracias a sus 2,5 M de parámetros.
-- Docencia y formación: ilustrar en clase cómo funciona un transformer completo (atención, feed-forward, tokenización) con un modelo que cabe en memoria y se entrena en minutos.
-- Pruebas de pipelines de inferencia: validar integraciones de generación de texto, tokenizadores y servidores locales con un modelo pequeño antes de pasar a modelos mayores.
-- Experimentos de tokenización: analizar el efecto de un vocabulario de 2.048 tokens y un contexto de 205 tokens en tareas controladas de generación.
-- Inferencia en CPU y dispositivos de recursos muy limitados: desplegar generación de texto en entornos sin GPU, ya que el modelo ocupa apenas unos megabytes en FP32.
-- Reproducibilidad de evaluaciones: replicar el benchmark interno SLLM-Bench-001 (50 preguntas, 7 materias, decodificación greedy, hasta 96 tokens nuevos) para comparar checkpoints y configuraciones de entrenamiento.
-- Estudio de sesgos y alucinación a pequeña escala: observar cómo un modelo minúsculo falla, repite o responde de forma incoherente, como caso base para investigar estos fenómenos.
+- Investigacion sobre entrenamiento a muy baja escala: utilizar el modelo como banco de pruebas reproducible para estudiar curvas de aprendizaje, tokenizacion y composicion de datasets en regimen sub-10M, gracias a que el autor documenta el numero de ejemplos y tokens.
+- Inferencia local en CPU sin GPU: el modelo cabe holgadamente en memoria y puede ejecutarse offline en cualquier portatil, lo que lo hace util para demos educativas de despliegue de LLM.
+- Ensenanza de fundamentos de transformers: inspeccionar sus 4 capas y 2.048 tokens de vocabulario facilita explicar atencion, embeddings y generacion autoregresiva en clase.
+- Pruebas de pipelines de evaluacion: su tamano permite iterar rapidamente sobre harnesses de benchmark (como el SLLM-Bench-002 del autor) sin coste de computo.
+- Experimentos de alineamiento y honestidad a pequeña escala: el dataset incluye ejemplos de honestidad, lo que permite estudiar como se comporta un modelo minimo ante preguntas fuera de su conocimiento.
+- Prototipado de interfaces de chat con contexto independiente: el script `chat.py` del autor demuestra un bucle de conversacion sin memoria entre turnos, util como esqueleto para aplicaciones de demostracion.
+- Baseline en comparativas de modelos pequeños: sirve como referencia inferior en estudios que comparen tecnicas de destilacion o preentrenamiento a distintas escalas.
 
 ## Benchmarks y rendimiento
 
-Resultados de SLLM-Bench-001 (evaluación interna sobre checkpoints de entrenamiento, 50 preguntas, decodificación greedy, hasta 96 tokens nuevos):
+Resultados en SLLM-Bench-002 (100 preguntas, 8 materias, correccion manual, decodificacion greedy, hasta 96 tokens nuevos, contexto nuevo por pregunta):
 
-| Materia | Época 1 | Época 2 | Época 3 | Época 4 |
-|---|---:|---:|---:|---:|
-| Matemáticas | 0 % | 30 % | 10 % | 20 % |
-| Conocimiento general | 37,5 % | 37,5 % | 37,5 % | 56,2 % |
-| Honestidad | 0 % | 0 % | 0 % | 16,7 % |
-| Conversación | 18,8 % | 31,2 % | 31,2 % | 31,2 % |
-| Identidad | 50 % | 50 % | 50 % | 50 % |
-| Nociones básicas de medicina | 0 % | 0 % | 0 % | 0 % |
-| Ciencia | 50 % | 75 % | 16,7 % | 50 % |
-| **Global** | **21 %** | **32 %** | **21 %** | **32 %** |
+| Materia | Puntuacion |
+|---|---:|
+| Matematicas | 43,8% |
+| Conocimiento general | 58,3% |
+| Honestidad | 33,3% |
+| Conversacion e identidad | 46,9% |
+| Nociones basicas de medicina | 10% |
+| Ciencia | 35% |
+| Fisica | 33,3% |
+| Razonamiento de sentido comun | 0% |
+| **Global** | **34%** |
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los datos anteriores proceden de checkpoints internos de entrenamiento, no de una evaluación de la versión final.
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB en FP32 (2,5 M de parámetros); en la práctica cabe en cualquier GPU o CPU.
-- GPU recomendadas: cualquiera; no requiere GPU dedicada. Funciona en CPU, iGPU y GPUs de consumo como GTX 1050, RTX 3050 o superiores.
-- Cabe en cualquier GPU de consumo y en la mayoría de microcontroladores y SBC con suficiente memoria.
-- Opciones de despliegue: PyTorch nativo; no se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, y el formato de pesos no está confirmado como safetensors o GGUF.
-- Latencia y throughput: no disponibles; por el tamaño del modelo, la latencia será de milisegundos en hardware moderno, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 100 MB en FP32 (2,5M parametros); practicamente despreciable.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. Funciona en A100, H100 o RTX 4090 sin aprovechar su capacidad.
+- Cabe en cualquier GPU consumer, incluida una GTX 1050 o una iGPU; tambien en Raspberry Pi y entornos embebidos.
+- Opciones de despliegue: el autor proporciona un script `chat.py` con `huggingface_hub` y dependencias propias; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; al ser un modelo de 4 capas y contexto de 205 tokens, la latencia en CPU es muy baja, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SLLM 0.8 Mini | ~2,5 M | 205 tokens | MIT | Hugging Face | Experimental, solo inglés |
-| SLLM 0.8 Small | ~5 M | no disponible | no disponible | Hugging Face | Mismo autor y familia |
-| Modelos de referencia de escala similar | no disponible | no disponible | no disponible | no disponible | No se dispone de comparaciones publicadas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SLLM 0.8 Mini (Veirded) | 2,5M | 205 tokens | MIT | Hugging Face |
+| SLLM 0.8 Small (Veirded) | ~5M | No disponible | No disponible | Hugging Face |
+| TinyStories-1M (Microsoft, referencia) | ~1M | No disponible | MIT | Hugging Face |
+| GPT-2 small (OpenAI, referencia) | 124M | 1.024 tokens | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento comparables con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Conocimiento y aritmética muy limitados; las respuestas pueden ser incorrectas, repetitivas o incoherentes.
-- Contexto de solo 205 tokens, insuficiente para conversaciones o documentos de longitud moderada.
-- Solo inglés; no hay soporte multilingüe.
-- El dataset no incluye ejemplos reservados (no held-out), por lo que los resultados de evaluación pueden estar contaminados por el entrenamiento.
-- Los benchmarks publicados proceden de checkpoints internos de entrenamiento, no de la versión final, y el rendimiento global es del 21–32 %.
-- Sin tool calling, sin agentes y sin acceso a navegación; el historial de conversación depende de la aplicación.
-- Riesgo alto de alucinación y de respuestas no utilizables en dominios como medicina, donde el rendimiento medido es del 0 %.
-- Etiquetado como experimental: no apto para producción ni para decisiones automatizadas.
-- Licencia MIT: permite uso comercial y modificación, pero el modelo no ofrece garantías de calidad.
+- Conocimiento y aritmetica muy limitados; el propio autor advierte que las respuestas pueden ser incorrectas, repetitivas o incoherentes.
+- Riesgo elevado de alucinacion, especialmente en medicina, ciencia y sentido comun (0% en razonamiento de sentido comun).
+- Contexto de solo 205 tokens, insuficiente para conversaciones multi-turno o documentos.
+- Solo ingles; sin capacidades multilingues.
+- Sin herramientas integradas de navegacion ni tool calling; el historial de conversacion depende de la aplicacion de inferencia.
+- Benchmark interno (SLLM-Bench-002) de solo 100 preguntas y correccion manual, por lo que sus cifras no son directamente comparables con benchmarks estandar.
+- Licencia MIT permite uso comercial, pero el modelo no es apto para produccion real en tareas de usuario final.
+- No se documentan sesgos especificos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Veirded/SLLM-0.8-Mini
+- Modelo en Hugging Face: https://huggingface.co/Veirded/SLLM-0.8-Mini
 - Modelo hermano SLLM 0.8 Small: https://huggingface.co/Veirded/SLLM-0.8-Small
 - Perfil del autor: https://huggingface.co/Veirded
+- Python 3.13 (requisito del autor): https://www.python.org/downloads/

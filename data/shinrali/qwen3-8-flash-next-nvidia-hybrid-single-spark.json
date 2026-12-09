@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TikTok - Make Your Day",
-      "url": "https://www.tiktok.com/ar/",
-      "snippet": "TikTok - المقاطع الرائجة تبدأ من هنا. باستخدام جهازك أو من خلال الويب، يمكن للمشاهدين مشاهدة واكتشاف الملايين من الفيديوهات القصيرة المخصصة. قم بتنزيل التطبيق لتبدأ."
-    },
-    {
-      "title": "TikTok - Make Your Day",
-      "url": "https://www.tiktok.com/en/",
-      "snippet": "TikTok - trends start here. On a device or on the web, viewers can watch and discover millions of personalized short videos. …"
-    },
-    {
-      "title": "تسجيل الدخول | TikTok",
-      "url": "https://m.tiktok.com/login?lang=ar",
-      "snippet": "Log in or sign up for an account on TikTok. Start watching to discover real people and real videos that will make your day."
-    },
-    {
-      "title": "TikTok - Videos, Shop & LIVE - التطبيقات على Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.zhiliaoapp.musically&hl=ar",
-      "snippet": "Over a billion people come to TikTok to share what they love, learn new things, and find ideas that make everyday life more …"
-    },
-    {
-      "title": "TikTok - التطبيقات على Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.zhiliaoapp.musically&listing=sharing_descdeter&hl=ar",
-      "snippet": "أصلحنا بعض الأخطاء وحدَّثنا الميزات الموجودة لتحسين تجربتك على TikTok."
-    }
-  ]
+  "sources": []
 }

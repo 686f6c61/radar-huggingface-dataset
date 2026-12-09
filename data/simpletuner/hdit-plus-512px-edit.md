@@ -2,55 +2,56 @@
 
 ## Resumen
 
-hdit-plus-512px-edit es un modelo de difusion para generacion y edicion de imagenes (text-to-image e image-to-image) publicado por SimpleTuner en Hugging Face. Se distribuye en formato diffusers y safetensors, con un total de 143.306.688 parametros y un repositorio que ocupa 205,7 GB, lo que sugiere la presencia de multiples variantes de pesos y assets adicionales mas alla del checkpoint principal.
+hdit-plus-512px-edit es un modelo de difusion para generacion y edicion de imagenes publicado por SimpleTuner en Hugging Face. Se distribuye en formato diffusers con pesos safetensors y esta etiquetado como text-to-image e image-to-image, con el tag not-for-all-audiences que indica que el autor no ha filtrado el contenido de entrenamiento. El modelo base declarado es hdit_plus/unknown-model, un identificador que no resuelve a un modelo publico verificable, por lo que no es posible trazar su linaje con certeza.
 
-El modelo se presenta como un fine-tune de un modelo base denominado `hdit_plus/unknown-model`, entrenado con la herramienta SimpleTuner. Su interfaz de inferencia es notablemente distinta a la de los modelos de difusion convencionales: en lugar de un prompt de texto libre, los ejemplos de la model card muestran un prompt estructurado en JSON con campos como `high_level_description`, `style_description` y `compositional_deconstruction`, este ultimo con elementos y bounding boxes. Esto apunta a un modelo orientado a la generacion controlada por composicion y a la edicion guiada por regiones.
+La particularidad mas destacable es su interfaz de condicionamiento: los ejemplos de la model card no usan prompts de texto libre, sino un objeto JSON estructurado con campos como high_level_description, style_description (estetica, iluminacion, medio, estilo artistico y paleta de colores) y compositional_deconstruction (fondo y elementos con bounding boxes y paletas). Esto sugiere un modelo orientado a control composicional fino, donde cada objeto se posiciona mediante coordenadas normalizadas sobre un lienzo de 1000x1000.
 
-La relevancia actual del modelo radica en ese control composicional explicito: permite especificar la ubicacion y el color de los elementos dentro del lienzo, lo que resulta util para pipelines de generacion con layout predefinido. No obstante, la informacion publica disponible es muy limitada (sin datos de benchmarks, sin detalles de entrenamiento y con una licencia generica "other"), por lo que debe evaluarse con cautela antes de usarlo en produccion.
+El checkpoint ocupa 324,6 GB en el repositorio, pero el recuento de parametros en safetensors es de 143.306.688, lo que apunta a un repo con multiples variantes, estados de entrenamiento o pesos en precision completa. La licencia es "other", sin terminos publicos especificados, lo que limita su adopcion comercial sin aclaracion previa del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `hdit_plus`; difusion, checkpoint en formato diffusers) |
+| Arquitectura | no disponible (modelo de difusion, tags hdit_plus) |
 | Parametros totales | 143.306.688 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (ver limitaciones) |
-| Formato de pesos | safetensors (checkpoint diffusers) |
-| Tamano del repositorio | 205,7 GB |
+| Licencia | other |
+| Formato de pesos | safetensors (libreria diffusers) |
+| Resolucion de entrenamiento | 512 px (segun nombre del modelo) |
 | Modelo base | hdit_plus/unknown-model |
-| Pipeline | text-to-image (con soporte image-to-image) |
-| Resolucion nominal | 512 px (segun el nombre del modelo) |
+| Tamano del repositorio | 324,6 GB |
+| Descargas | 7.978 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del repositorio: `hdit_plus`, `diffusers` y `simpletuner`. El nombre "hdit" sugiere una variante de Diffusion Transformer (DiT), pero no se confirma en la model card. El checkpoint se distribuye en formato diffusers, con pesos en safetensors, y consta de 143.306.688 parametros, un orden de magnitud inferior al de los grandes modelos de difusion actuales, lo que es coherente con un modelo especializado de 512 px.
+No se dispone de informacion detallada sobre la arquitectura interna. Los tags indican diffusers y hdit_plus, y el nombre sugiere una variante de la familia HDit orientada a edicion a 512 px. El campo base_model apunta a hdit_plus/unknown-model, que no identifica un checkpoint publico concreto, por lo que se desconoce si se trata de un transformer de difusion, un UNet o una arquitectura hibrida.
 
-No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o fine-tuning por preferencias. El unico dato de entrenamiento disponible es el uso de SimpleTuner como framework de fine-tuning sobre un modelo base no identificado. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La caracteristica diferencial observable es la interfaz de prompt estructurado en JSON con bounding boxes por elemento, que sugiere un entrenamiento orientado a control composicional y edicion regional.
+El modelo fue afinado con SimpleTuner, el framework de entrenamiento del mismo autor, segun el tag simpletuner y el tag full (entrenamiento completo, no LoRA). No se han publicado datos sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa. La interfaz JSON con bounding boxes sugiere un condicionamiento espacial explicito, pero no se documenta el mecanismo.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) a resolucion nominal de 512 px.
-- Edicion de imagenes (image-to-image), segun las etiquetas del repositorio y el sufijo "edit" del nombre.
-- Control composicional mediante prompt JSON estructurado: descripcion de alto nivel, estilo (estetica, iluminacion, medio, paleta de colores) y descomposicion composicional con elementos, bounding boxes y paletas por elemento.
-- Control de paleta de colores a nivel global y por elemento.
-- Control de posicionamiento de objetos mediante bounding boxes normalizados sobre un lienzo de 1000x1000 (segun los ejemplos de la model card).
-- Soporte de prompt negativo (campo `negative_prompt` en los ejemplos de inferencia).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking; no aplica a un modelo de generacion de imagenes.
-- Capacidades multilingues: no disponibles.
+- Generacion de imagen a partir de texto estructurado en JSON con descripcion de alto nivel, estilo y descomposicion composicional.
+- Edicion de imagen (image-to-image) segun el tag del modelo.
+- Control composicional mediante bounding boxes normalizadas sobre un lienzo de 1000x1000, con un objeto por elemento.
+- Especificacion de paletas de color por elemento y por escena (campos color_palette en hexadecimal).
+- Control de estilo mediante campos de estetica, iluminacion, medio y estilo artistico.
+- Soporte de negative_prompt en los parametros de inferencia (vacio en los ejemplos).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No se documenta modo thinking, vision, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Generacion de ilustraciones con layout controlado: el prompt JSON permite fijar la posicion de cada elemento mediante bounding boxes, lo que resulta adecuado para escenas con composicion predefinida (por ejemplo, un objeto centrado o un producto en una zona concreta del lienzo).
-- Fotografia de producto sintetica: los ejemplos de la model card muestran fotografias de estudio de una manzana roja sobre fondo gris con distintas posiciones y encuadres; el modelo puede generar variaciones controladas de un mismo producto cambiando solo la bounding box.
-- Edicion regional de imagenes existentes: mediante image-to-image y la descomposicion composicional, se puede reemplazar o recolocar un elemento manteniendo el fondo y el estilo definidos en el JSON.
-- Prototipado de arte conceptual con direccion de arte: los campos de estetica, iluminacion, medio y paleta permiten fijar un estilo consistente entre iteraciones, util para exploracion visual rapida.
-- Generacion de assets para videojuegos o escenarios: escenas como mercados alienigenas o planetas con vegetacion luminiscente pueden generarse con control de paleta y posicion de elementos, facilitando la coherencia visual entre assets.
-- Control de color en branding: la paleta a nivel global y por elemento permite alinear las generaciones con una guia de marca concreta (por ejemplo, colores hex definidos).
-- Iteracion rapida en 512 px: al ser un modelo de menor tamano, es adecuado para ciclos de generacion y revision frecuentes antes de escalar a modelos mayores.
+- Generacion de ilustraciones con composicion controlada: el modelo acepta bounding boxes por objeto, lo que permite fijar la posicion de cada elemento en la escena y reducir la variabilidad no deseada en encargos de ilustracion.
+- Edicion localizada de imagenes: con el pipeline image-to-image y la descomposicion composicional, se puede reemplazar o recolocar un objeto manteniendo el fondo y la paleta del resto de la escena.
+- Creacion de mockups de producto: los ejemplos de la model card incluyen una manzana roja sobre fondo gris con distintas bounding boxes, lo que encaja con pruebas de encuadre y composicion para fotografia de producto.
+- Prototipado de escenarios y concept art: la descripcion de alto nivel mas estilo y paleta permite generar variaciones coherentes de un mismo concepto para revisiones de direccion de arte.
+- Generacion de escenas con paleta corporativa: el campo color_palette en hexadecimal permite alinear la salida con la identidad visual de una marca sin postprocesado manual.
+- Iteracion de layout en pipelines de diseno: al recibir coordenadas explicitas, el modelo se puede integrar en herramientas que generan variantes de una misma composicion cambiando solo el estilo o los colores.
+- Experimentacion en investigacion de difusion condicionada por estructura: util para estudiar como responde el modelo a cambios en bounding boxes y paletas manteniendo fijo el resto del JSON.
 
 ## Benchmarks y rendimiento
 
@@ -58,36 +59,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 143,3 millones de parametros, los pesos en precision completa ocuparian del orden de 0,6 GB (fp32) o 0,3 GB (fp16/bf16); a ello hay que sumar el VAE y los text encoders del pipeline diffusers, cuyo tamano no se detalla en la informacion disponible.
-- GPU recomendadas: no disponibles. Por el tamano del checkpoint principal, es plausible que quepa en GPUs de consumo, pero no se confirma en la model card.
-- Cabe en GPU de consumo: probable por el numero de parametros, sin confirmacion oficial.
-- Opciones de despliegue: al estar en formato diffusers, es compatible con la libreria `diffusers` de Hugging Face; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente).
-- Latencia y throughput estimados: no disponibles.
-- Nota: el repositorio ocupa 205,7 GB, muy por encima del tamano del checkpoint principal, lo que sugiere que contiene multiples variantes o assets; conviene revisar los archivos antes de descargar el repositorio completo.
+- VRAM estimada para inferencia: no disponible; con 143,3 M de parametros el peso en fp32 ronda los 0,57 GB, pero el repo de 324,6 GB sugiere variantes o estados adicionales que pueden cambiar los requisitos.
+- GPU recomendadas: no disponible; por tamano de parametros, una GPU consumer con 8-12 GB de VRAM deberia ser suficiente para el checkpoint en precision estandar, aunque no hay confirmacion del autor.
+- Cabe en GPU consumer: probablemente si, segun el recuento de parametros, pero no verificado.
+- Opciones de despliegue: diffusers (libreria declarada); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de imagen.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable con modelos de la misma categoria. Los datos publicos del modelo (arquitectura interna, resolucion, licencia concreta y rendimiento) son incompletos, y no se han identificado en la informacion proporcionada alternativas directamente comparables con la misma interfaz de prompt JSON y control composicional.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| hdit-plus-512px-edit | 143.306.688 | no disponible | other | Hugging Face (diffusers) |
+| SimpleTuner/hdit-plus-512px-edit | 143,3 M | 512 px | other | Hugging Face, diffusers |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre modelos comparables de la misma familia hdit_plus ni de sus caracteristicas, por lo que no es posible establecer una comparativa fiable con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" y no se detallan sus terminos; no se puede asumir uso comercial sin consultar la licencia completa del repositorio.
-- El repositorio esta etiquetado como `not-for-all-audiences`, lo que indica que el modelo o sus datos pueden producir contenido no apto para todas las audiencias; requiere moderacion en produccion.
-- No hay informacion sobre sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion visual: como todo modelo generativo de imagenes, puede producir elementos incoherentes, texto ilegible o composiciones que no respetan exactamente las bounding boxes solicitadas.
-- La interfaz de prompt JSON es especifica del modelo; prompts de texto libre convencionales pueden no funcionar como se espera.
-- Resolucion nominal de 512 px: no se documenta soporte para resoluciones mayores ni tecnicas de escalado.
-- No se especifican idiomas soportados para los prompts; los ejemplos de la model card estan en ingles.
-- El modelo base (`hdit_plus/unknown-model`) no esta identificado, lo que dificulta evaluar la procedencia de los pesos y las obligaciones de licencia heredadas.
-- El gran tamano del repositorio (205,7 GB) puede complicar el despliegue y el almacenamiento; conviene descargar solo los archivos necesarios.
+- Licencia "other" sin terminos publicos: el uso comercial no esta claro y requiere contactar con el autor o revisar la licencia completa en el repositorio.
+- El tag not-for-all-audiences indica que el autor no ha filtrado el contenido de entrenamiento; la salida puede incluir material inapropiado y no es apta para entornos sin moderacion.
+- El modelo base hdit_plus/unknown-model no resuelve a un identificador publico, lo que impide verificar el linaje y las condiciones de entrenamiento.
+- No hay informacion sobre sesgos, riesgo de alucinacion visual (artefactos, objetos deformados) ni limitaciones de idioma.
+- La interfaz JSON con bounding boxes es especifica del modelo; prompts de texto libre pueden no funcionar como se espera.
+- El repositorio de 324,6 GB frente a 143,3 M de parametros sugiere contenido adicional no documentado; conviene revisar los archivos antes de descargar.
+- Solo 1 like y 7.978 descargas: ecosistema de validacion muy limitado, sin reportes de terceros sobre calidad o estabilidad.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar un despliegue en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SimpleTuner/hdit-plus-512px-edit
-- SimpleTuner (framework de entrenamiento): no disponible en la informacion proporcionada
-- Paper, blog o demo oficiales: no disponibles en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/SimpleTuner/hdit-plus-512px-edit
+- SimpleTuner (framework de entrenamiento): https://github.com/bghira/SimpleTuner
+- No se han encontrado en la informacion disponible papers, blogs, repos de inferencia ni demos adicionales.

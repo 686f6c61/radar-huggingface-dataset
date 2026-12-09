@@ -2,59 +2,56 @@
 
 ## Resumen
 
-YellowMIST-Glide-1.0-ESA es un modelo de prediccion de siguiente palabra (autocompletado) disenado especificamente para teclados y campos de texto en dispositivos, orientado a lenguas africanas centrales, orientales y meridionales que los teclados comerciales suelen cubrir deficientemente. Lo desarrolla olaverse y forma parte de la familia YellowMIST Glide, donde cada modelo cubre un grupo regional o de escritura concreto; este abarca el grupo `latn-africa-central-east-south` con 44 idiomas en escritura latina.
+YellowMIST-Glide-1.0-ESA es un modelo de prediccion de la siguiente palabra (autocompletado) de tamano muy reducido, desarrollado por Olaverse Labs dentro de la familia YellowMIST. Su proposito es alimentar sugerencias de teclado y cajas de texto en dispositivos moviles para lenguas africanas que los teclados comerciales cubren deficientemente. Este checkpoint concreto agrupa 44 lenguas del grupo latino de Africa central, oriental y meridional (etiqueta de region `latn-africa-central-east-south`).
 
-El modelo es deliberadamente pequeno: 15.160.640 parametros totales, unos 20 MB en formato int8 ONNX y aproximadamente 20 ms por sugerencia en CPU. Esto lo hace apto para ejecucion on-device sin GPU. Se distribuye bajo licencia Apache 2.0 y esta pensado para integrarse mediante la libreria `yellowmist` (Python, JavaScript y CLI), que gestiona la descarga del modelo, la seleccion de la region linguistica adecuada, el beam search sobre palabras a medio escribir y un fallback a listas de palabras con bigramas.
+Tecnicamente es un decoder estilo GPT-2 de 8 capas, dimension oculta 320, 5 cabezas de atencion y 15.160.640 parametros totales, con una ventana de contexto de 512 tokens. Se distribuye en ONNX (int8 y fp32) y en un checkpoint PyTorch, y esta pensado para ejecutarse en CPU mediante ONNX Runtime, con un tamano aproximado de 20 MB en int8 y una latencia de sugerencia de unos 20 ms.
 
-Su relevancia actual reside en la cobertura de idiomas de bajos recursos: 44 lenguas africanas que rara vez reciben soporte de autocompletado de calidad, con un modelo lo bastante pequeno como para ejecutarse localmente en moviles y navegadores mediante ONNX Runtime.
+El modelo es relevante por su enfoque de eficiencia extrema y cobertura linguistica: en lugar de un LLM generalista, ofrece un componente especializado de autocompletado on-device con ajuste por idioma y respaldo mediante listas de palabras y bigramas. Su licencia Apache 2.0 facilita la integracion en productos comerciales. Nota: el autor indica que el modelo se ha movido al repositorio `olaverse/YellowMIST-Glide-1.0` (carpeta `ESA/`) y que la mayoria de idiomas usan ahora `olaverse/YellowMIST-Glide-1.1`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder estilo GPT-2 (transformer denso) |
+| Arquitectura | Transformer decoder estilo GPT-2 (8 capas, d=320, 5 cabezas) |
 | Parametros totales | 15.160.640 |
-| Parametros activos | No aplica (modelo denso) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | int8 (ONNX), fp32 (ONNX) |
-| Idiomas soportados | 44 lenguas africanas en escritura latina: afr, crs, dik, dov, eng, gaz, her, kam, kik, kin, kua, kwn, lin, lua, lub, lug, luo, mas, mfe, naq, nbl, ndc, nde, ndo, nso, nya, nyn, plt, rcf, run, seh, sgc, sid, sna, som, sot, ssw, swh, teo, tsn, tso, ven, xho, zul |
+| Tipos de cuantizacion | int8 (ONNX) y fp32 (ONNX); checkpoint PyTorch |
+| Idiomas soportados | 44 lenguas (afr, crs, dik, dov, eng, gaz, her, kam, kik, kin, kua, kwn, lin, lua, lub, lug, luo, mas, mfe, naq, nbl, ndc, nde, ndo, nso, nya, nyn, plt, rcf, run, seh, sgc, sid, sna, som, sot, ssw, swh, teo, tsn, tso, ven, xho, zul) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (int8 y fp32), checkpoint PyTorch (`next.pt`) |
-
-Otros datos tecnicos: 8 capas, dimension de modelo 320, 5 cabezas de atencion, tokenizer byte-level BPE con 16.384 tokens, tamano del repositorio 0,3 GB.
+| Formato de pesos | ONNX (int8 y fp32), PyTorch (next.pt), tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder denso de estilo GPT-2 con 8 capas, dimension oculta de 320 y 5 cabezas de atencion, con una ventana de contexto de 512 tokens. El tokenizer es byte-level BPE con un vocabulario de 16.384 tokens. El modelo se condiciona a idioma mediante un token especial de lenguaje (por ejemplo `swh_Latn`) que se antepone al texto introducido, de modo que un unico conjunto de pesos sirve para los 44 idiomas del grupo regional.
+La arquitectura es un decoder transformer de tipo GPT-2 con 8 capas, dimension de modelo 320 y 5 cabezas de atencion, con un vocabulario byte-level BPE de 16.384 tokens. El modelo recibe como prompt un token especial de idioma seguido del texto ya tecleado, y devuelve logits sobre el vocabulario en la ultima posicion, que se usan para predecir la siguiente pieza de texto. La ventana de contexto es de 512 tokens, suficiente para el caso de uso de autocompletado en cajas de texto y teclados.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. La model card menciona que el modelo puede continuar su preentrenamiento y afinarse sobre texto propio mediante un cuaderno de fine-tuning, y la evaluacion se realiza con el harness YellowMIST-Bench sobre texto retenido. La innovacion principal no es arquitectonica sino de producto: un modelo diminuto calibrado por idioma que combina la prediccion neuronal con un fallback a listas de palabras y bigramas para maximizar los aciertos en teclados reales.
+La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. Si se describe el pipeline de inferencia completo que anade la libreria `yellowmist`: finalizacion de la palabra a medio escribir mediante una pequena busqueda en haz sobre las piezas que la componen, continuacion mientras el modelo mantiene confianza, respaldo a una lista de palabras y bigramas (`bigram/<label>.tsv.gz`) y aplicacion de ajustes calibrados por idioma desde `calibration.json`. Tambien se ofrece un cuaderno de fine-tuning para continuar el preentrenamiento y ajustar los modelos YellowMIST con texto propio.
 
 ## Capacidades
 
-- Prediccion de siguiente palabra y autocompletado para teclados y campos de texto.
-- Finalizacion de palabras a medio escribir mediante un pequeno beam search sobre las piezas que las componen.
-- Generacion continuada de sugerencias mientras el modelo mantiene confianza, con corte controlado por el parametro `eagerness` (0-1).
-- Fallback a listas de palabras y bigramas por idioma cuando el modelo no alcanza el umbral de confianza.
-- Soporte multilingue de 44 lenguas africanas en escritura latina con un unico modelo.
+- Prediccion de la siguiente palabra y autocompletado de texto en 44 lenguas africanas de script latino.
+- Finalizacion de palabras parcialmente tecleadas mediante busqueda en haz sobre las piezas del tokenizador.
+- Generacion de texto condicionada por un token de idioma explicito.
+- Ajuste de "eagerness" (0-1) para mostrar mas o menos sugerencias, con un valor calibrado por idioma (0,5 por defecto).
 - Ejecucion on-device en CPU mediante ONNX Runtime, sin necesidad de GPU.
-- Integracion via libreria `yellowmist` en Python, JavaScript y linea de comandos.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- API de alto nivel en Python y JavaScript a traves de la libreria `yellowmist`, ademas de CLI.
+- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Teclados moviles para lenguas africanas: el modelo ofrece autocompletado en 44 idiomas con unos 20 ms por sugerencia y ~20 MB en int8, lo que permite integrarlo en aplicaciones Android o iOS sin depender de la nube.
-- Campos de texto en navegador: mediante ONNX Runtime Web o la libreria JavaScript, se puede ofrecer prediccion de siguiente palabra en formularios y editores web para usuarios de estas lenguas, con inferencia local y sin enviar el texto a un servidor.
-- Aplicaciones de mensajeria de bajos recursos: al ejecutarse en CPU y ocupar poco espacio, encaja en clientes de chat ligeros donde el ahorro de pulsaciones (hasta un 15,9% en lin_Latn segun la model card) mejora la experiencia de escritura.
-- Procesamiento de texto en localidad con conectividad limitada: el modelo no requiere red una vez descargado, lo que resulta adecuado para despliegues en zonas con conectividad intermitente.
-- Investigacion linguistica y de accesibilidad: sirve como base para estudiar la prediccion de texto en lenguas de bajos recursos y para experimentar con calibracion por idioma usando el harness YellowMIST-Bench.
-- Fine-tuning sobre dominios especificos: el cuaderno de fine-tuning permite adaptar el modelo a vocabulario propio (por ejemplo, terminologia medica o administrativa en una lengua concreta) manteniendo el despliegue on-device.
-- Asistentes de escritura en aplicaciones de accesibilidad: la finalizacion de palabras y la sugerencia controlada por `eagerness` pueden ayudar a usuarios con dificultades motoras a reducir pulsaciones.
+- Teclados moviles para lenguas africanas: integracion del modelo int8 (~20 MB, ~20 ms por sugerencia) en el teclado de Android o iOS para ofrecer prediccion de siguiente palabra en idiomas como suajili, zulu o xhosa, donde los teclados comerciales rinden mal.
+- Autocompletado en cajas de texto de aplicaciones: la libreria `yellowmist` permite llamar a `suggest()` con el idioma del usuario y el texto tecleado, mostrando sugerencias solo cuando la confianza supera el umbral calibrado.
+- Mensajeria y redes sociales en dispositivos de gama baja: al ejecutarse en CPU con ONNX Runtime y un peso de ~20 MB, es viable en telefonos sin acelerador neural dedicado.
+- Formularios y busquedas con asistencia de escritura: el modelo completa palabras a medio escribir y puede reducir pulsaciones en campos de busqueda o comentarios, con respaldo a bigramas cuando el modelo no es concluyente.
+- Aplicaciones de accesibilidad: usuarios con dificultades motoras se benefician de sugerencias agresivas (eagerness alto) que reducen el numero de pulsaciones necesarias.
+- Fine-tuning para dominio especifico: mediante el cuaderno proporcionado se puede ajustar el modelo con vocabulario de un sector (salud, agricultura, educacion) en una lengua concreta para mejorar la tasa de acierto.
+- Investigacion linguistica de bajo recurso: sirve como linea base reproducible para medir autocompletado en lenguas africanas con el arnes YellowMIST-Bench.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados de YellowMIST-Bench (pista de siguiente palabra) sobre texto retenido, medidos como porcentaje de pulsaciones ahorradas con Tab. Se comparan el modo por defecto (corte fijo 0,4), el modo calibrado (ajustes de `calibration.json`) y una linea base de lista de palabras con bigramas.
+Resultados de YellowMIST-Bench (next track) sobre texto tecleado, en porcentaje de pulsaciones ahorradas con Tab. "Default" es Glide con corte fijo de 0,4; "calibrated" son los ajustes enviados en `calibration.json`; "bigram" es la linea base de lista de palabras mas bigramas.
 
-| Idioma | Ahorro por defecto | Ahorro calibrado | Acierto calibrado | Ahorro bigrama |
+| Idioma | default ahorrado | calibrated ahorrado | calibrated acierto | bigram ahorrado |
 |---|---|---|---|---|
 | afr_Latn | 1,7% | 3,7% | 48,0% | 2,2% |
 | swh_Latn | 2,7% | 3,4% | 52,8% | 2,5% |
@@ -73,47 +70,43 @@ La model card publica resultados de YellowMIST-Bench (pista de siguiente palabra
 | lin_Latn | 12,4% | 15,9% | 60,3% | 2,7% |
 | tso_Latn | 1,4% | 3,9% | 53,8% | 2,9% |
 | nde_Latn | 0,3% | 2,5% | 25,5% | 2,0% |
-| mfe_Latn | 0,8% | 2,9% | 41,9% | 1,8% |
-| tsn_Latn | 1,5% | 3,2% | 52,2% | 1,8% |
-| ndo_Latn | 1,2% | 4,7% | 41,9% | 3,5% |
-| rcf_Latn | 0,1% | 0,7% | 22,9% | 0,3% |
-| ven_Latn | 0,7% | 1,0% | 38,6% | 0,9% |
-| nso_Latn | 1,5% | 1,9% | 46,9% | 1,2% |
 
-Los resultados del resto de idiomas del grupo no aparecen completos en la informacion disponible. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, algo esperable dado que el modelo no esta orientado a esas tareas.
+No se han publicado en la informacion disponible resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo int8 ocupa aproximadamente 20 MB y el fp32 en torno a 60 MB.
-- GPU recomendadas: no aplica; la inferencia esta pensada para CPU mediante ONNX Runtime.
-- GPU de consumo: irrelevante para este modelo; cualquier CPU moderna es suficiente.
-- Opciones de despliegue: ONNX Runtime (CPU) directamente, o la libreria `yellowmist` en Python, JavaScript y CLI, que gestiona descarga, seleccion de region y calibracion.
-- Latencia y throughput: aproximadamente 20 ms por sugerencia en CPU segun la model card; el throughput exacto no esta disponible.
+- VRAM estimada: no requiere GPU; en CPU el modelo int8 ocupa aproximadamente 20 MB en memoria.
+- GPU recomendadas: no aplica; el modelo esta disenado para CPU. Cualquier GPU moderna puede ejecutarlo, pero no aporta ventaja practica.
+- Cabe en cualquier dispositivo consumer: telefonos moviles, Raspberry Pi, navegadores (via ONNX Runtime Web) y equipos de sobremesa basicos.
+- Opciones de despliegue: ONNX Runtime (CPU), libreria `yellowmist` en Python o JavaScript, CLI `yellowmist suggest`, y el checkpoint PyTorch `next.pt` para fine-tuning.
+- Latencia y throughput estimados: aproximadamente 20 ms por sugerencia en CPU con el modelo int8, segun la model card.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YellowMIST-Glide-1.0-ESA | 15,2 M | 512 | Autocompletado multilingue on-device (44 lenguas africanas) | Apache 2.0 | Hugging Face, ONNX |
-| Otros modelos de la familia YellowMIST Glide (otras regiones) | ~15 M | 512 | Autocompletado por grupo regional | Apache 2.0 | Hugging Face |
-| Modelos de autocompletado de teclados comerciales | No disponible | No disponible | Prediccion de texto propietaria | Propietaria | Solo en sus productos |
+| YellowMIST-Glide-1.0-ESA | 15,16 M | 512 | Autocompletado on-device, 44 lenguas africanas | Apache 2.0 | ONNX + PyTorch en Hugging Face |
+| YellowMIST-Glide-1.1 | no disponible en la informacion | no disponible | Version posterior de la misma familia | Apache 2.0 (segun repositorio citado) | Hugging Face |
+| YellowMIST-Glide-1.0 (repositorio unificado) | no disponible en la informacion | no disponible | Version consolidada con carpeta ESA/ | Apache 2.0 (segun repositorio citado) | Hugging Face |
 
-No se dispone de datos publicos de benchmarks comparables con alternativas de la misma categoria en la informacion proporcionada.
+No se dispone en la informacion proporcionada de datos sobre modelos de terceros comparables (por ejemplo, modelos de autocompletado de teclados comerciales) con los que contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado exclusivamente para prediccion de siguiente palabra y autocompletado; no es un modelo de chat, razonamiento ni generacion larga de texto.
-- La ventana de contexto es de 512 tokens, suficiente para autocompletado pero no para documentos largos.
-- Los ahorros de pulsaciones son modestos en varios idiomas (por ejemplo, rcf_Latn con 0,7% calibrado o ven_Latn con 1,0%), y el acierto calibrado baja hasta el 22,9% en rcf_Latn, lo que limita la utilidad en esas lenguas.
-- Puede producir sugerencias incorrectas o inapropiadas; el mecanismo de confianza y el fallback a bigramas mitigan pero no eliminan este riesgo.
-- La cobertura se limita a 44 lenguas africanas en escritura latina; no cubre otras escrituras ni idiomas fuera de ese grupo.
-- No se documentan sesgos especificos ni evaluaciones de sesgo en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del dataset de entrenamiento, no detalladas.
-- El rendimiento depende de la calibracion por idioma; usar el modo por defecto con corte fijo 0,4 reduce el ahorro frente al modo calibrado.
+- Modelo especializado exclusivamente en prediccion de siguiente palabra; no es un LLM generalista y no debe usarse para razonamiento, codigo o generacion larga.
+- Ventana de contexto limitada a 512 tokens, adecuada para autocompletado pero no para documentos extensos.
+- Cobertura linguistica restringida a las 44 lenguas listadas; no soporta otras lenguas fuera de ese conjunto.
+- Riesgo de alucinacion y de sugerencias incorrectas, especialmente en lenguas con menos datos (por ejemplo, `nde_Latn` con 25,5% de acierto calibrado o `crs_Latn` con 30,5%).
+- La calidad depende del ajuste por idioma; usar valores de `eagerness` distintos de los calibrados puede degradar la experiencia.
+- El repositorio original esta marcado como movido; conviene usar el repositorio unificado o la version 1.1 para nuevos desarrollos.
+- No se detallan en la model card los sesgos del dataset de entrenamiento ni la composicion de los datos, lo que limita la evaluacion de riesgos.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar los terminos de los recursos auxiliares (listas de palabras, bigramas) si se redistribuyen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/olaverse/YellowMIST-Glide-1.0-ESA
+- Modelo en Hugging Face: https://huggingface.co/olaverse/YellowMIST-Glide-1.0-ESA
+- Repositorio unificado: https://huggingface.co/olaverse/YellowMIST-Glide-1.0
+- Version 1.1: https://huggingface.co/olaverse/YellowMIST-Glide-1.1
 - Documentacion: https://olaverse-labs.github.io/yellowmist/
 - GitHub: https://github.com/Olaverse-Labs/yellowmist
 - Playground: https://huggingface.co/spaces/olaverse/yellowmist-playground

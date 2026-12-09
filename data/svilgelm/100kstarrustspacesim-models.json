@@ -5,13 +5,14 @@
   "author": "svilgelm",
   "url": "https://huggingface.co/svilgelm/100KStarRustSpaceSim-models",
   "created_at": "2026-12-08T06:26:18.000Z",
-  "updated_at": "2026-12-08T06:42:24.000Z",
+  "updated_at": "2026-12-09T07:24:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "onnx",
     "gguf",
     "license:apache-2.0",
     "endpoints_compatible",
@@ -19,16 +20,17 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 7,
+  "downloads_30d": 864,
   "trending_score": 0,
   "parameters": 3836021856,
   "parameters_human": "3.84B",
-  "storage_bytes": 13297279936,
-  "storage_human": "13.3 GB",
+  "storage_bytes": 18406610396,
+  "storage_human": "18.4 GB",
   "context_length": 131072,
   "base_model": null,
   "formats": [
-    "gguf"
+    "gguf",
+    "onnx"
   ],
   "is_conversational": true,
   "gated": false,

@@ -2,85 +2,88 @@
 
 ## Resumen
 
-textcraft_Llama-3.2-3B_MemoSim_bs32_ILSR.176.176 es un ajuste fino (fine-tune) del modelo meta-llama/Llama-3.2-3B-Instruct, publicado por el usuario de Hugging Face patrickamadeus. El nombre del repositorio indica que se trata del paso 176 de un entrenamiento de 176 pasos (es decir, el checkpoint final de una programación corta), con batch size 32 y una variante de entrenamiento identificada como "MemoSim_bs32_ILSR". El modelo base es un transformer decoder-only de 3.606.752.256 parámetros (aproximadamente 3,2 mil millones en pesos reales) con licencia Llama 3.2.
+El modelo `textcraft_Llama-3.2-3B_MemoSim_bs32_ILSR.176.176` es un ajuste fino (fine-tune) del modelo instructivo de Meta `meta-llama/Llama-3.2-3B-Instruct`, publicado por el usuario de Hugging Face `patrickamadeus`. Se distribuye bajo la licencia Llama 3.2 y en formato safetensors, con un total de 3.606.752.256 parámetros y un tamaño de repositorio de 7,2 GB. El nombre sugiere un entrenamiento orientado a tareas de "textcraft" (posiblemente generación o manipulación de texto estructurado) con una estrategia de memorización o simulación de memoria (`MemoSim`), un tamaño de batch de 32 (`bs32`) y alguna variante de ajuste identificada como `ILSR` con los valores 176.176.
 
-La model card es extremadamente escueta: solo indica que se construyó con Llama, que los pesos corresponden al paso 176 de una programación de 176 pasos dentro de una ejecución identificada como NR_RUN=srrtcmemo, arm SRreal, branch repro/srreal del repositorio github.com/patrickamadeus/imagined-experience, y que el estado del optimizador no se incluye (se mantiene en la máquina de entrenamiento). El directorio `resume/` contiene la configuración exacta de entrenamiento, hashes del dataset y el commit de git.
+No obstante, la model card publicada es prácticamente vacía: solo incluye las etiquetas de licencia y modelo base, además del aviso "Built with Llama". No se documentan datos de entrenamiento, hiperparámetros, composición del dataset, ni resultados de evaluación. Tampoco se especifican idiomas soportados ni el pipeline de uso previsto. Esta falta de documentación es relevante para quien evalúe el modelo: se trata de un artefacto experimental de bajo perfil (32 descargas, 0 likes en el momento de la consulta) sin garantías de calidad ni reproducibilidad.
 
-Por tanto, se trata de un artefacto de investigación reproducible más que de un modelo listo para producción. Su relevancia es limitada fuera del contexto del experimento "imagined-experience": no hay documentación sobre el dataset, la metodología de ajuste ni evaluaciones. Cualquier uso en producción requeriría validación propia, dado que el autor no proporciona garantías de calidad ni resultados de benchmarks.
+Por su base, hereda las capacidades del Llama 3.2 3B Instruct: generación de texto, razonamiento básico, código y soporte multilingüe limitado, con una ventana de contexto de 128 000 tokens según la arquitectura original de Meta. Sin embargo, el ajuste fino puede haber alterado estos comportamientos, y no hay información pública que lo confirme. Es, por tanto, un modelo a considerar solo en contextos de experimentación controlada y con validación propia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (heredada de Llama 3.2 3B Instruct) |
-| Parámetros totales | 3.606.752.256 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama 3.2 3B Instruct soporta 128k tokens, pero no se confirma que este fine-tune lo preserve) |
-| Tipos de cuantización | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
-| Idiomas soportados | No disponible |
+| Parametros totales | 3.606.752.256 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; la base Llama 3.2 3B Instruct soporta 128 000 tokens |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se publican versiones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (la base soporta oficialmente 8 idiomas: inglés, alemán, francés, italiano, portugués, hindi, español y tailandés) |
 | Licencia | llama3.2 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.2 3B Instruct: un transformer decoder-only con atención causal estándar, normalización RMSNorm y activación SwiGLU, tal como se distribuye en el modelo base de Meta. El fine-tune no introduce cambios arquitectónicos conocidos; el autor no documenta modificaciones estructurales.
+La arquitectura subyacente es la de Llama 3.2 3B Instruct: un transformer decoder-only con atención agrupada (GQA), normalización RMSNorm y activación SwiGLU, diseñado por Meta para inferencia eficiente en dispositivos de borde. El modelo base fue entrenado con datos multilingües y ajustado con RLHF y DPO para alineamiento instructivo. El fine-tune aquí presentado parte de esos pesos y los modifica mediante un procedimiento no documentado.
 
-En cuanto al entrenamiento, la información disponible es mínima: se realizó un ajuste fino supervisado (o algún esquema de optimización por pasos) durante 176 pasos con batch size 32, bajo una ejecución identificada como srrtcmemo, brazo SRreal, en la rama repro/srreal del repositorio imagined-experience. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otra etapa de alineación posterior. El directorio `resume/` del repositorio contiene la configuración exacta, hashes del dataset y el commit de git, lo que sugiere un enfoque orientado a la reproducibilidad experimental. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+El nombre del repositorio (`MemoSim_bs32_ILSR.176.176`) apunta a un entrenamiento con batch size 32 y algún esquema de "simulación de memoria" y una variante de ajuste identificada como ILSR con los valores 176.176, pero no se aporta ninguna descripción técnica: ni número de tokens de entrenamiento, ni composición del dataset, ni si se usó RLHF, DPO o ajuste supervisado. Tampoco se indica si se congelaron capas, se aplicó LoRA u otra técnica de eficiencia. En consecuencia, no es posible evaluar la innovación técnica ni la calidad del proceso de entrenamiento a partir de la información pública.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno: hereda las capacidades del modelo base Llama 3.2 3B Instruct, aunque no hay evaluación específica de este checkpoint.
-- Razonamiento y matemáticas básicas: el modelo base tiene capacidad limitada en tareas complejas; el fine-tune no documenta mejoras en este aspecto.
-- Generación de código: capacidad heredada del modelo base, sin validación publicada para este checkpoint.
-- Tool calling / function calling: el modelo base Llama 3.2 3B Instruct soporta formato de llamada a herramientas; no se confirma que este fine-tune lo preserve.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas; el modelo base soporta varios idiomas, pero no se especifica para este checkpoint.
-- Capacidades especiales (visión, audio, modo thinking): no disponibles.
+- Generación de texto instructivo: hereda la capacidad conversacional del Llama 3.2 3B Instruct, aunque el fine-tune puede haberla especializado o degradado.
+- Razonamiento básico y respuesta a preguntas: propia de un modelo de 3B parámetros, con limitaciones en tareas de razonamiento profundo.
+- Generación de código: soporte limitado, adecuado para fragmentos sencillos y tareas de autocompletado, no para proyectos complejos.
+- Matemáticas elementales: resolución de problemas aritméticos simples, con riesgo de error en cadenas largas.
+- Soporte multilingüe: potencialmente heredado de la base (8 idiomas), pero no confirmado para este fine-tune.
+- Tool calling / function calling: la base Llama 3.2 Instruct soporta este patrón; no hay confirmación de que el fine-tune lo preserve.
+- Modo thinking: no disponible; no se documenta ninguna etiqueta think ni modo de razonamiento extendido.
+- Visión: no disponible; Llama 3.2 3B es un modelo solo de texto (la variante 3B-Vision es un modelo distinto).
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: el repositorio incluye configuración, hashes de dataset y commit de git, lo que permite replicar el entrenamiento y comparar resultados dentro del proyecto imagined-experience.
-- Estudio de ajuste fino de bajo presupuesto: con solo 176 pasos y batch size 32, sirve como ejemplo de fine-tune corto sobre Llama 3.2 3B para analizar el impacto de entrenamientos breves en modelos pequeños.
-- Base para experimentos de alineación o preferencias: al ser un checkpoint intermedio/final de una ejecución concreta, puede usarse como punto de partida para comparar metodologías de ajuste.
-- Evaluación comparativa de checkpoints: útil para medir cómo evoluciona el rendimiento entre pasos de entrenamiento (si se dispone de otros checkpoints de la misma ejecución).
-- Docencia y formación: ejemplo práctico de cómo se estructura un repositorio de fine-tune con safetensors, configuración de entrenamiento y metadatos de reproducibilidad.
-- Pruebas de integración en pipelines de Hugging Face: al estar en formato safetensors y con licencia llama3.2, puede cargarse con transformers para validar flujos de despliegue, aunque sin garantías de calidad.
+- Experimentación académica con fine-tunes de Llama 3.2: el modelo sirve como punto de partida para estudiar cómo un ajuste fino no documentado altera el comportamiento de la base, comparando salidas antes y después.
+- Generación de texto creativo controlado: para prototipos de escritura asistida donde se acepte revisión humana, dado el bajo coste de inferencia de un modelo de 3B parámetros.
+- Clasificación y etiquetado de textos cortos: con un prompt adecuado, puede usarse para categorizar reseñas o tickets en un pipeline interno, siempre con validación manual.
+- Chatbot de soporte de bajo volumen: desplegable en una GPU consumer para entornos de prueba, gracias a sus 3,6B parámetros y formato safetensors.
+- Generación de código en entornos educativos: para ejemplos de programación y autocompletado en editores, con revisión posterior del estudiante.
+- Investigación sobre memorización y simulación de memoria: el nombre `MemoSim` sugiere un interés en cómo el modelo retiene o simula información; útil para estudiar fenómenos de memorización en fine-tunes pequeños.
+- Base para destilación o experimentos de alineamiento: al ser un fine-tune pequeño, puede servir como estudiante en pipelines de destilación desde modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 7,2 GB solo para pesos (3,6B parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomiendan 10-12 GB para contexto moderado.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4 GB para pesos; en 4 bits, alrededor de 2,5 GB.
-- GPU recomendadas: NVIDIA A100, H100, L40S para despliegue en fp16 con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) para fp16 con contexto moderado; RTX 4070 Ti (12 GB) o superiores para cuantización 8 bits.
-- ¿Cabe en GPU de consumo? Sí: en fp16 cabe en RTX 4090/3090; en cuantización 4 bits cabe en GPUs de 8 GB o incluso en algunas de 6 GB con contexto reducido.
-- Opciones de despliegue: transformers (carga directa desde safetensors), vLLM, TGI, llama.cpp (requiere conversión a GGUF, no publicada por el autor), Ollama (previa conversión).
-- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la cuantización. Para un modelo de 3,6B en una RTX 4090 en fp16, se puede esperar un throughput del orden de decenas de tokens por segundo, pero no hay mediciones publicadas para este checkpoint.
+- VRAM estimada para inferencia en fp16: aproximadamente 7,2 GB de pesos más overhead de activaciones y KV cache; en la práctica, entre 8 y 10 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 4 GB; en 4 bits, alrededor de 2,5 GB (aunque no se publican versiones cuantizadas oficiales, es posible generarlas con llama.cpp o AutoGPTQ a partir de los safetensors).
+- GPU recomendadas: NVIDIA A100 40 GB, H100 80 GB o L40S para despliegues de producción; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia cómoda en fp16.
+- GPU consumer: cabe en RTX 4060 Ti 16 GB, RTX 4070 Ti Super 16 GB y RTX 4090; en 8 bits o 4 bits también en GPUs de 8 GB como RTX 3060 Ti o RTX 4060.
+- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y Transformers con `device_map="auto"`. Al no haber versiones GGUF publicadas, habría que convertirlas localmente.
+- Latencia y throughput: no disponibles; para un modelo de 3,6B en una RTX 4090 se puede esperar un throughput del orden de decenas de tokens por segundo, pero no hay mediciones publicadas para este fine-tune concreto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| textcraft_Llama-3.2-3B_MemoSim_bs32_ILSR.176.176 | 3,6B | No disponible | llama3.2 | Hugging Face (16 descargas) | Fine-tune experimental sin benchmarks |
-| meta-llama/Llama-3.2-3B-Instruct | 3,2B | 128k | llama3.2 | Hugging Face (oficial) | Modelo base, con evaluación publicada |
-| Qwen2.5-3B-Instruct | 3,1B | 32k | Apache 2.0 | Hugging Face | Alternativa con licencia permisiva y benchmarks publicados |
-| Phi-3.5-mini-instruct | 3,8B | 128k | MIT | Hugging Face | Alternativa de Microsoft con evaluación publicada |
-
-La comparativa se basa en el modelo base y alternativas de tamaño similar; no hay datos de rendimiento específicos de este checkpoint que permitan una comparación cuantitativa.
+| `patrickamadeus/textcraft_Llama-3.2-3B_MemoSim_bs32_ILSR.176.176` | 3,6B | no disponible (base: 128k) | llama3.2 | Hugging Face, 32 descargas | Fine-tune sin documentación ni benchmarks |
+| `meta-llama/Llama-3.2-3B-Instruct` | 3,2B | 128k | llama3.2 | Hugging Face, ampliamente usado | Modelo base oficial, con model card completa y evaluaciones publicadas |
+| `Qwen/Qwen2.5-3B-Instruct` | 3,1B | 32k | Apache 2.0 | Hugging Face | Alternativa con licencia permisiva y buen rendimiento en código y multilingüe |
+| `google/gemma-2-2b-it` | 2,6B | 8k | Gemma | Hugging Face | Modelo pequeño de Google, con licencia restrictiva pero documentación completa |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: heredados del modelo base Llama 3.2 3B Instruct; no se documenta ningún proceso de mitigación adicional en este fine-tune.
-- Riesgo de alucinación: presente como en cualquier modelo de lenguaje; no hay evaluaciones de fidelidad para este checkpoint.
-- Limitaciones de contexto o idioma: no se confirma que se preserve la ventana de 128k del modelo base; los idiomas soportados no están documentados.
-- Restricciones de licencia: licencia llama3.2, que impone condiciones de uso comercial y requiere cumplir la política de uso aceptable de Meta; es necesario revisar los términos antes de un uso en producción.
-- Caveat para producción: el modelo card no documenta dataset, metodología ni evaluaciones; es un artefacto de investigación con 16 descargas y 0 likes, sin garantías de calidad. No se recomienda su uso en producción sin una validación exhaustiva.
-- El estado del optimizador no se incluye, por lo que no es posible reanudar el entrenamiento exactamente desde este checkpoint sin la configuración adicional del directorio `resume/`.
+- Ausencia total de documentación: la model card no describe datos de entrenamiento, hiperparámetros ni evaluación, lo que impide verificar la calidad y reproducibilidad del fine-tune.
+- Riesgo de degradación respecto a la base: un ajuste fino no documentado puede reducir capacidades del Llama 3.2 3B Instruct, como el soporte de tool calling o el multilingüismo.
+- Sesgos conocidos: los hereda del modelo base de Meta, que puede reproducir sesgos de género, raza y cultura presentes en sus datos de entrenamiento; el fine-tune puede amplificarlos o introducir otros nuevos.
+- Riesgo de alucinación: propio de modelos de 3B parámetros, especialmente en tareas de razonamiento factual y matemáticas; sin evaluación, no hay garantía de mitigación.
+- Limitaciones de contexto e idioma: no se confirma la ventana de 128k ni los 8 idiomas de la base; el fine-tune podría haberlos restringido.
+- Restricciones de licencia: la licencia Llama 3.2 permite uso comercial con condiciones (atribución, límite de 700 millones de usuarios mensuales, políticas de uso aceptable); es obligatorio revisar el acuerdo antes de desplegar en producción.
+- Caveat para producción: al ser un artefacto experimental con 32 descargas y 0 likes, no se recomienda su uso en sistemas críticos sin una evaluación exhaustiva propia y sin un proceso de validación de seguridad.
+- Fecha de creación futura: el repositorio figura creado el 2026-12-02, lo que puede indicar un error de metadatos o un artefacto de prueba; conviene verificar la integridad de los pesos antes de usarlos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/patrickamadeus/textcraft_Llama-3.2-3B_MemoSim_bs32_ILSR.176.176
-- Repositorio de entrenamiento: https://github.com/patrickamadeus/imagined-experience (rama repro/srreal)
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- [Modelo en Hugging Face](https://huggingface.co/patrickamadeus/textcraft_Llama-3.2-3B_MemoSim_bs32_ILSR.176.176)
+- [Modelo base: meta-llama/Llama-3.2-3B-Instruct](https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct)
+- [Licencia Llama 3.2](https://www.llama.com/llama3_2/license/)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "pythainlp/pythaiasr-visai-openspeech-offline-flash-preview-onnx",
+  "slug": "pythainlp-pythaiasr-visai-openspeech-offline-flash-preview-onnx",
+  "author": "pythainlp",
+  "url": "https://huggingface.co/pythainlp/pythaiasr-visai-openspeech-offline-flash-preview-onnx",
+  "created_at": "2026-12-08T13:26:07.000Z",
+  "updated_at": "2026-12-09T12:48:34.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "pythaiasr",
+  "languages": [
+    "th",
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "pythaiasr",
+    "onnx",
+    "automatic-speech-recognition",
+    "th",
+    "en",
+    "zh",
+    "base_model:VISAI-AI/visai-openspeech-offline-flash-preview",
+    "base_model:quantized:VISAI-AI/visai-openspeech-offline-flash-preview",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4467020776,
+  "storage_human": "4.5 GB",
+  "context_length": null,
+  "base_model": "VISAI-AI/visai-openspeech-offline-flash-preview",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

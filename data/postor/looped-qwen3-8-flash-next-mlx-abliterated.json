@@ -5,7 +5,7 @@
   "author": "postor",
   "url": "https://huggingface.co/postor/Looped-Qwen3.8-Flash-Next-MLX-Abliterated",
   "created_at": "2026-12-08T13:02:15.000Z",
-  "updated_at": "2026-12-08T13:06:39.000Z",
+  "updated_at": "2026-12-08T13:25:28.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 133195562899,

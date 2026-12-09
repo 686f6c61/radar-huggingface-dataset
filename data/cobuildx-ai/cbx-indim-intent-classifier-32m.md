@@ -2,99 +2,97 @@
 
 ## Resumen
 
-cbx-indim-intent-classifier-32M es un clasificador de intenciones (intent classification) desarrollado por CobuildX-AI para peticiones cortas de estilo asistente de voz en siete lenguas indias: hindi, bengalí, tamil, telugu, kannada, malayo y urdu. Se trata de un fine-tuning de InDIM-small (32M), un modelo de la familia ModernBERT, sobre el split de entrenamiento del dataset MASSIVE, y devuelve una de las 60 intenciones de dicho dataset (por ejemplo `alarm_set` o `weather_query`).
+cbx-indim-intent-classifier-32M es un clasificador de intenciones para peticiones de estilo asistente de voz en siete idiomas de la India (hindi, bengalí, tamil, telugu, kannada, malayo y urdu). Lo desarrolla CobuildX-AI (Cobuild Tech Private Limited) y está construido a partir de InDIM-small, un modelo de 32 millones de parámetros, afinado sobre el conjunto de datos MASSIVE de Amazon Science. Dada una petición corta como "pon una alarma para mañana a las siete", devuelve una de las 60 intenciones de MASSIVE (por ejemplo, `alarm_set`).
 
-El modelo es relevante por su relación rendimiento/tamaño: con 31,5 millones de parámetros iguala en precisión media a mmBERT-base (307M) y supera en aproximadamente un punto a mmBERT-small (140M) en las siete lenguas, con una latencia en CPU de 5,6 ms para entradas cortas. Está pensado como componente de enrutamiento en asistentes de voz o chat, no como modelo generativo.
+La relevancia del modelo está en su relación tamaño-rendimiento: con 31,5 millones de parámetros iguala en precisión a mmBERT-base (307M) y supera en 1,0 punto a mmBERT-small (140M) en todos los idiomas evaluados. Está pensado para ejecutarse en CPU en pocos milisegundos, lo que lo hace apto para enrutado de peticiones en asistentes de voz o chat con presupuesto de cómputo muy ajustado.
 
-La arquitectura es un encoder transformer (ModernBERT) adaptado a clasificación de texto, con pesos en safetensors y una exportación ONNX fp32. La licencia es Apache-2.0 y el repositorio ocupa 0,3 GB.
+La arquitectura es ModernBERT según las etiquetas del repositorio, con pesos en safetensors y una exportación ONNX en fp32. El modelo lee como máximo 96 tokens y está entrenado exclusivamente con texto en escritura nativa, no con transliteraciones ni mezcla de códigos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT), cabeza de clasificación sobre 60 clases |
+| Arquitectura | ModernBERT (encoder transformer) |
 | Parametros totales | 31.514.556 (32M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 96 tokens (el texto más largo se trunca y se marca con `"truncated": True`) |
-| Tipos de cuantizacion | fp32 (principal), fp16 (misma precisión que fp32), int8 dinámico PyTorch (pierde 0,3 puntos); ONNX int8 no se distribuye por cambiar el 3 % de las decisiones |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 96 tokens de entrada (el texto más largo se trunca) |
+| Tipos de cuantizacion | fp32, fp16 (misma precisión que fp32), int8 dinámica PyTorch (pierde 0,3 puntos); ONNX solo se distribuye en fp32 |
 | Idiomas soportados | hi, bn, ta, te, kn, ml, ur (hindi, bengalí, tamil, telugu, kannada, malayo, urdu) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (`onnx/model.onnx`, fp32) |
+| Formato de pesos | safetensors, ONNX (fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo ModernBERT de 32M de parámetros, con una cabeza de clasificación lineal que proyecta sobre las 60 intenciones de MASSIVE. Se entrena con fine-tuning plano (cross-entropy, 10 épocas con early stopping sobre validación, learning rate 4e-4) partiendo de InDIM-small, sobre el split de entrenamiento de MASSIVE para las siete lenguas. No se menciona uso de RLHF, DPO ni decodificación especulativa; es un clasificador discriminativo, no generativo.
+El modelo es un encoder ModernBERT de 32M de parámetros, tomado como base de InDIM-small y afinado mediante fine-tuning plano con entropía cruzada sobre el split de entrenamiento de MASSIVE para los mismos siete idiomas. El entrenamiento usó 10 épocas con parada temprana sobre validación y una tasa de aprendizaje de 4e-4. No se menciona uso de RLHF ni DPO; es un ajuste supervisado de clasificación.
 
-El dataset MASSIVE (FitzGerald et al., 2022) contiene peticiones traducidas profesionalmente desde el inglés a cada lengua y escritas en escritura nativa. El repositorio publica la ejecución de entrenamiento con mejor puntuación de validación: precisión en test de 85,25 y macro F1 de 82,83. La exportación ONNX fp32 reproduce las mismas decisiones que PyTorch en 1.000 de 1.000 textos de test.
+El conjunto MASSIVE (FitzGerald et al., 2022) contiene peticiones de asistente de voz traducidas profesionalmente desde el inglés y escritas en escritura nativa. La innovación principal no es arquitectónica sino de eficiencia: el modelo demuestra que un encoder de 32M puede igualar a encoders de 140M y 307M en esta tarea, con latencias de CPU de 5,6 ms para una petición de 12 tokens y 12,9 ms para una entrada larga de unas 60 palabras en un Intel i7-10700 con 8 hilos. La exportación ONNX en fp32 reproduce las mismas decisiones que PyTorch en 1.000 de 1.000 textos de prueba.
 
 ## Capacidades
 
-- Clasificación de intenciones en una de 60 clases agrupadas por escenario: `alarm_*`, `audio_volume_*`, `calendar_*`, `cooking_*`, `datetime_*`, `email_*`, `general_*`, `iot_*`, `lists_*`, `music_*`, `news_query`, `play_*`, `qa_*`, `recommendation_*`, `social_*`, `takeaway_*`, `transport_*` y `weather_query`.
-- Procesamiento por lotes: el método `classify` acepta un texto o una lista de textos.
-- Devuelve etiqueta, puntuaciones por clase y bandera de truncamiento.
-- Ejecución en CPU y GPU; exportación ONNX Runtime con las mismas decisiones que PyTorch en fp32.
-- Multilingüe en las siete lenguas indias indicadas, con un único modelo para todas ellas.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento: es un clasificador, no un modelo generativo.
+- Clasificación de texto en 60 intenciones de asistente de voz agrupadas por escenario: `alarm_*`, `audio_volume_*`, `calendar_*`, `cooking_*`, `datetime_*`, `email_*`, `general_*`, `iot_*`, `lists_*`, `music_*`, `news_query`, `play_*`, `qa_*`, `recommendation_*`, `social_*`, `takeaway_*`, `transport_*`, `weather_query`.
+- Clasificación multilingüe en un único modelo para los siete idiomas, sin necesidad de seleccionar cabecera por idioma.
+- Entrada por lotes: el método `classify` acepta un texto o una lista de textos.
+- Inferencia en CPU y GPU, con soporte de PyTorch y ONNX Runtime.
+- Indicación de truncamiento en la salida (`"truncated": True`) cuando la entrada supera los 96 tokens.
+- No soporta tool calling, agentes, visión, audio ni generación de texto; es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en asistentes de voz: dada una frase corta como «pon una alarma para mañana a las siete», el modelo devuelve `alarm_set` y el sistema deriva la petición al manejador correspondiente; su latencia de 5,6 ms en CPU permite integrarlo en el bucle de diálogo sin coste perceptible.
-- Preprocesado en asistentes de chat multilingües: con un solo modelo se cubren siete lenguas indias, lo que simplifica el mantenimiento frente a tener un clasificador por idioma.
-- Filtrado y enrutamiento de bajo coste en pipelines de atención al cliente: las peticiones se clasifican en intenciones de dominio (música, calendario, clima, etc.) antes de pasar a un modelo mayor o a un flujo humano.
-- Detección de peticiones fuera de dominio mediante umbral de confianza: al no existir clase «otro», se puede usar la puntuación superior para derivar peticiones de baja confianza a un fallback o a revisión humana.
-- Despliegue en dispositivos con recursos limitados: con 32M de parámetros y 0,3 GB de repositorio, cabe en entornos de CPU sin GPU, incluidos servidores modestos o edge.
-- Evaluación comparativa de modelos multilingües: sirve como referencia de fine-tuning sobre MASSIVE para experimentos con mmBERT o IndicBERT v2 con la misma receta.
-- Clasificación por lotes de corpus de peticiones: el método `classify` acepta listas, lo que permite etiquetar grandes volúmenes de transcripciones para análisis o anotación.
+- Enrutado de peticiones en asistentes de voz: el modelo recibe la transcripción corta del usuario y devuelve la intención (`alarm_set`, `weather_query`, etc.) para despachar al manejador correspondiente; sus 5,6 ms de latencia en CPU permiten incluirlo en el bucle de respuesta sin afectar la experiencia.
+- Asistentes de chat multilingües para el mercado indio: un único checkpoint cubre siete idiomas, lo que simplifica el despliegue frente a mantener siete clasificadores separados.
+- Automatización de domótica: las intenciones `iot_*` (por ejemplo, `iot_hue_lightoff`) permiten mapear órdenes de voz a comandos de dispositivos sin un modelo grande.
+- Enrutado previo en pipelines RAG o de agentes: usar el clasificador como primera etapa de bajo coste para decidir qué herramienta o base de conocimiento consultar, reservando el modelo generativo para la respuesta final.
+- Procesamiento por lotes de registros de interacciones: clasificar grandes volúmenes de transcripciones para analítica de intenciones y priorización de casos, aprovechando el modo de lista y la latencia baja.
+- Filtrado y escalado en atención al cliente: detectar la intención de la consulta entrante y derivarla al departamento adecuado, con umbral de confianza para enviar los casos dudosos a revisión humana.
+- Despliegue en dispositivos con recursos limitados: al caber en CPU y en fp16 sin pérdida de precisión, puede ejecutarse en servidores modestos o en el borde sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el test de MASSIVE (20.818 peticiones, 2.974 por lengua), misma receta y datos para todos los modelos, media de 3 ejecuciones ± desviación típica salvo donde se indica:
+Conjunto de test de MASSIVE, 20.818 peticiones (2.974 por idioma), un modelo para los siete idiomas. Media de 3 ejecuciones de entrenamiento ± desviación típica.
 
-| Modelo | Parametros | Accuracy | Macro F1 | bn | hi | kn | ml | ta | te | ur |
+| Modelo | Parámetros | Accuracy | Macro F1 | bn | hi | kn | ml | ta | te | ur |
 |---|---|---|---|---|---|---|---|---|---|---|
 | InDIM-small (base de este modelo) | 32M | 85,2 ± 0,1 | 82,3 | 85,9 | 86,1 | 85,1 | 85,2 | 84,3 | 84,5 | 85,4 |
 | mmBERT-small | 140M | 84,2 ± 0,0 | 81,2 | 84,3 | 85,3 | 83,7 | 84,5 | 83,2 | 83,8 | 84,4 |
 | mmBERT-base | 307M | 85,0 ± 0,2 | 82,1 | 84,7 | 86,9 | 84,1 | 85,2 | 84,2 | 84,7 | 85,6 |
 | IndicBERT v2 | 278M | 86,4 ± 0,1 | 83,5 | 87,0 | 87,7 | 85,9 | 86,7 | 85,4 | 86,3 | 85,9 |
 
-La ejecución publicada en este repositorio obtiene precisión en test de 85,25 y macro F1 de 82,83.
-
-Latencia en CPU (Intel i7-10700, 8 hilos, una petición a la vez, PyTorch fp32): 5,6 ms para una petición de 12 tokens y 12,9 ms para una entrada larga de unas 60 palabras. Los clasificadores basados en mmBERT-small y mmBERT-base tardaron aproximadamente 2,5 y 5 veces más que InDIM-small en la misma máquina (4 hilos, una frase).
+El repositorio contiene la ejecución con mejor puntuación de validación: accuracy de test 85,25 y macro F1 de 82,83. InDIM-small iguala a mmBERT-base con una décima parte de parámetros y supera en 1,0 punto a mmBERT-small en todos los idiomas. IndicBERT v2 queda 1,2 puntos por encima con 9 veces más parámetros. En latencia de CPU, los clasificadores mmBERT-small y mmBERT-base tardaron aproximadamente 2,5 y 5 veces más que InDIM-small en la misma máquina.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp32 (32M de parámetros); en la práctica el modelo cabe en memoria de CPU sin GPU.
-- GPU recomendadas: no requiere GPU; funciona en cualquier CPU moderna. Para lotes grandes puede usarse cualquier GPU consumer (RTX 3060 o superior) sin problema de memoria.
-- Cabe en GPU consumer: sí, en todas, con un consumo de memoria despreciable.
-- Opciones de despliegue: PyTorch con `transformers`, ONNX Runtime (`onnx/model.onnx`, fp32), y el wrapper `cbx_intent.py` incluido en el repositorio. Compatible con text-embeddings-inference y endpoints según los tags del repositorio.
-- Latencia y throughput: 5,6 ms por petición corta y 12,9 ms por entrada larga en CPU (i7-10700, 8 hilos, una a la vez); el throughput en lote no se ha publicado.
+- VRAM estimada: despreciable; el modelo de 32M ocupa unos 126 MB en fp32 y unos 63 MB en fp16.
+- GPU recomendadas: cualquier GPU moderna sirve; no necesita A100 ni H100. Una RTX 4090 o incluso una GPU integrada es suficiente.
+- Cabe en cualquier GPU de consumo e incluso se ejecuta en CPU sin problema.
+- Opciones de despliegue: PyTorch con el módulo `cbx_intent` incluido en el repositorio, ONNX Runtime (`onnx/model.onnx`), y compatibilidad declarada con text-embeddings-inference y endpoints.
+- Latencia: 5,6 ms para una petición de 12 tokens y 12,9 ms para una entrada de unas 60 palabras en un Intel i7-10700 con 8 hilos y PyTorch fp32, una petición a la vez. Throughput no publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy (MASSIVE) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Accuracy (MASSIVE) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cbx-indim-intent-classifier-32M | 32M | 96 tokens | 85,25 | Apache-2.0 | Hugging Face, ONNX |
+| cbx-indim-intent-classifier-32M | 32M | 96 tokens | 85,2 | Apache-2.0 | Hugging Face |
 | mmBERT-small | 140M | no disponible | 84,2 | no disponible | Hugging Face |
 | mmBERT-base | 307M | no disponible | 85,0 | no disponible | Hugging Face |
 | IndicBERT v2 | 278M | no disponible | 86,4 | no disponible | Hugging Face |
 
-El modelo iguala a mmBERT-base con una décima parte de sus parámetros y supera a mmBERT-small en todas las lenguas; IndicBERT v2 es 1,2 puntos más preciso con nueve veces más parámetros. La ventaja principal es la eficiencia en CPU y el tamaño reducido.
+La ventaja competitiva del modelo es la eficiencia: iguala o supera a encoders entre 4 y 9 veces más grandes con una fracción del coste de inferencia. La contrapartida es un contexto muy corto (96 tokens) y un dominio cerrado de 60 intenciones.
 
 ## Limitaciones y advertencias
 
-- Dominio cerrado: las 60 intenciones son las de un asistente de voz; las peticiones fuera de ese conjunto reciben igualmente una de las 60 etiquetas, ya que no existe clase «otro». Es necesario usar la puntuación superior como umbral y derivar las peticiones de baja confianza.
-- Datos traducidos: MASSIVE se traduce desde el inglés, por lo que la formulación puede diferir del uso real en estas lenguas.
-- Texto romanizado o code-mixed: no estuvo en el entrenamiento y la precisión será menor.
-- Longitud máxima de 96 tokens; el texto más largo se trunca (se indica con `"truncated": True`).
-- Solo se entrenó y evaluó en las siete lenguas indicadas; no cubre otras lenguas indias ni el inglés.
-- Riesgo de sesgo heredado del dataset MASSIVE y de las traducciones; no se han publicado análisis de sesgo específicos.
-- Uso previsto limitado al enrutamiento de peticiones con posibilidad de corrección por el usuario o fallback; no debe usarse para decisiones sobre personas sin revisión humana.
-- Se distribuye «tal cual», sin garantías; CobuildX-AI no se responsabiliza de su uso.
-- La licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento (MASSIVE) son CC BY 4.0 y deben respetarse sus condiciones de atribución.
+- Dominio cerrado: las 60 intenciones son las de un asistente de voz; las peticiones fuera de ese conjunto reciben igualmente una de las 60 etiquetas, porque no existe clase "otro". Hay que comprobar la puntuación superior y derivar las peticiones de baja confianza a otro flujo.
+- Datos traducidos: el texto de MASSIVE procede de traducciones del inglés, por lo que puede diferir de cómo formulan las peticiones los hablantes nativos reales.
+- Sin soporte de transliteración ni mezcla de códigos: las peticiones romanizadas ("kal subah 7 baje ka alarm laga do") no estuvieron en el entrenamiento y serán menos precisas.
+- Solo siete idiomas: no se entrenó ni evaluó en otros idiomas.
+- Contexto de 96 tokens: las entradas más largas se truncan y la salida lo indica.
+- Riesgo de alucinación de etiqueta: al no haber clase de rechazo, el modelo siempre asigna una intención, lo que exige umbrales de confianza en producción.
+- Uso previsto limitado: enrutado de peticiones corregible por el usuario o con fallback; no debe usarse para decisiones sobre personas sin revisión humana.
+- Licencia Apache-2.0 para el modelo; los datos de entrenamiento y test (MASSIVE) son CC BY 4.0, con aviso en NOTICE.
+- El modelo se entrega "tal cual", sin garantías; Cobuild Tech Private Limited no se responsabiliza de su uso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CobuildX-AI/cbx-indim-intent-classifier-32M
-- Modelo base InDIM-small (32M): https://huggingface.co/CobuildX-AI/InDIM-small
-- Dataset MASSIVE: https://huggingface.co/datasets/AmazonScience/massive
+- Modelo base InDIM-small: https://huggingface.co/CobuildX-AI/InDIM-small
+- Conjunto de datos MASSIVE: https://huggingface.co/datasets/AmazonScience/massive
 - Contacto del autor: hello@cobuildx.ai

@@ -78,31 +78,5 @@
       "value": 67.76
     }
   ],
-  "sources": [
-    {
-      "title": "README.md · dronefreak/GC10-DET at main - Hugging Face",
-      "url": "https://huggingface.co/datasets/dronefreak/GC10-DET/blob/main/README.md",
-      "snippet": "Datasets: dronefreak / GC10-DET Like 0 Tasks: Object Detection Modalities: Image Text Formats: json Languages: English Size: 1K - 10K Tags: object-detection industrial surface-defect-detection metallic-surface quality-inspection computer-vision + 2 Libraries: Datasets pandas Polars + 1 License: cc-by-4. Dataset card Data Studio FilesFiles and versions xet Community main GC10-DET /README.md ..."
-    },
-    {
-      "title": "dronefreak (Saumya Saksena) - Hugging Face",
-      "url": "https://huggingface.co/dronefreak",
-      "snippet": "Computer Vision, Deep Learning, Image Restoration, Image De-noising, LLMs, RAG, Image Classification, Image Segmentation, EEG Classification, Signal Processing, PPG, BCI"
-    },
-    {
-      "title": "DetectionBench/src/detectionbench/datasets/gc10det.py at main ... - GitHub",
-      "url": "https://github.com/dronefreak/DetectionBench/blob/main/src/detectionbench/datasets/gc10det.py",
-      "snippet": "Standardized evaluation of modern object detectors beyond COCO. - dronefreak/DetectionBench"
-    },
-    {
-      "title": "RF-DETR Medium - RF-DETR",
-      "url": "https://rfdetr.roboflow.com/reference/medium/",
-      "snippet": "Bases: RFDETR Train an RF-DETR Medium model. Source code in rfdetr/detr.py"
-    },
-    {
-      "title": "GitHub - dronefreak/DetectionBench",
-      "url": "https://github.com/dronefreak/DetectionBench",
-      "snippet": "Every model, regardless of family, also gets hardware profiling (latency, FPS, VRAM, parameters, FLOPs) via detectionbench-benchmark and per-class metrics via detectionbench-evaluate."
-    }
-  ]
+  "sources": []
 }

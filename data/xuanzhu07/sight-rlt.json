@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "xuanzhu07/Sight-RLT",
+  "slug": "xuanzhu07-sight-rlt",
+  "author": "xuanzhu07",
+  "url": "https://huggingface.co/xuanzhu07/Sight-RLT",
+  "created_at": "2026-12-08T11:12:08.000Z",
+  "updated_at": "2026-12-08T19:37:01.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "robotics",
+    "vision-language-action",
+    "reinforcement-learning",
+    "maniskill",
+    "sight-rlt",
+    "en",
+    "arxiv:2612.07033",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 64159740652,
+  "storage_human": "64.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Log In or Sign Up | LinkedIn",
+      "url": "https://www.linkedin.com/",
+      "snippet": "Explore top LinkedIn content Discover relevant posts and expert insights — curated by topic and in one place."
+    }
+  ]
+}

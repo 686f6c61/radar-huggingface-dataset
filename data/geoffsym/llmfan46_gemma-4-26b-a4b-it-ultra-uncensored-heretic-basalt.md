@@ -2,108 +2,100 @@
 
 ## Resumen
 
-Este repositorio contiene un paquete de pesos cuantizados para el motor de inferencia Basalt, derivado del modelo comunitario `llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic`, a su vez un ajuste del Gemma 4 26B-A4B de Google. El autor, geoffsym, no entrena ni modifica el modelo original: se limita a empaquetarlo en el formato propietario de Basalt con una mezcla de precisiones (expertos enrutados NVFP4, atencion/MLP/cabeza en FP8, torre de vision en BF16) y a incorporar un modelo borrador para decodificacion especulativa. El resultado es un artefacto listo para ejecutarse en GPU NVIDIA Blackwell.
+Este repositorio contiene un paquete de pesos en formato Basalt del modelo Gemma 4 26B A4B, en su variante fine-tuneada "ultra uncensored heretic" desarrollada por el usuario llmfan46 a partir de google/gemma-4-26B-A4B-it. El paquete lo publica geoffsym y su funcion es empaquetar ese fine-tune en el formato propietario de Basalt, un motor de inferencia optimizado para GPUs NVIDIA Blackwell, con expertos enrutados cuantizados a NVFP4, atencion/MLP/cabeza en FP8 y torre de vision en BF16. Incluye ademas un modelo drafter (google/gemma-4-26B-A4B-it-assistant) para decodificacion especulativa.
 
-La relevancia de este paquete es practica: permite servir un modelo de mezcla de expertos de 26 000 millones de parametros totales y 4 000 millones activos en una unica GPU de consumo de 16 GB, con contexto de hasta 262 144 tokens y vision integrada. Es, por tanto, una via para desplegar localmente un modelo de gran contexto y capacidades multimodales sin infraestructura de centro de datos.
+Se trata de un modelo MoE (mixture of experts) multimodal de tipo image-text-to-text, con 26B parametros totales y 4B parametros activos por token, segun la nomenclatura del nombre. El contexto maximo configurado en el ejemplo de servicio es de 262.144 tokens. Su relevancia es doble: por un lado, es una de las primeras distribuciones publicas de un modelo Gemma 4 en formato Basalt; por otro, aplica una receta de cuantizacion agresiva que permite ejecutar un modelo de 26B en una GPU de consumo de 16 GB (RTX 5060 Ti) segun los datos del autor.
 
-Conviene subrayar que se trata de una variante "uncensored/heretic", es decir, un ajuste que busca eliminar los mecanismos de rechazo del modelo original. Esto condiciona su uso en produccion: la licencia declarada es Apache 2.0, pero el comportamiento alineado de la base no esta garantizado y las salvaguardas pueden estar degradadas.
+El modelo hereda la licencia Apache 2.0 del modelo base de Google, aunque conviene tener en cuenta que el fine-tune "uncensored/heretic" modifica el comportamiento de alineamiento del modelo original y que la informacion publica sobre el proceso de fine-tune es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre transformer, con torre de vision; empaquetado para el motor Basalt |
-| Parametros totales | 26B (segun el nombre del modelo) |
-| Parametros activos | 4B (segun el nombre del modelo) |
-| Longitud de contexto | Hasta 262 144 tokens (verificado con `--max-context 262144`) |
-| Tipos de cuantizacion | Expertos enrutados NVFP4; atencion, MLP y cabeza en FP8; torre de vision en BF16; KV cache FP16 |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text), empaquetado en formato Basalt |
+| Parametros totales | 26B (segun nomenclatura del modelo) |
+| Parametros activos | 4B (segun nomenclatura del modelo) |
+| Longitud de contexto | 262.144 tokens (configurado en el ejemplo de servicio) |
+| Tipos de cuantizacion | Expertos enrutados en NVFP4; atencion, MLP y cabeza en FP8; torre de vision en BF16; KV cache en FP16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (paquete propietario del motor Basalt), 17,2 GB |
-| Modelo base | llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic |
-| Modelo borrador | google/gemma-4-26B-A4B-it-assistant |
-| Requisito de hardware | Basalt 0.6.0+ sobre NVIDIA Blackwell (`sm_120`) |
-| SHA-256 del paquete | `58c97bf06b004f144898fb21c4ebc7da5401f6b710c9811b224521306090b7f1` |
-| Version de construccion | Basalt `0.6.2.560.g9c51e137b` |
+| Formato de pesos | Basalt (`.basalt`), 17,16 GiB / 18.425.225.595 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos con 26B parametros totales y 4B activos por token, al estilo de la familia Gemma 4 26B-A4B de Google, e incluye una torre de vision que en este paquete se conserva en BF16. El autor del paquete no aporta informacion sobre el entrenamiento del modelo base: no se detallan tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. Lo unico documentado es el proceso de conversion, realizado con la herramienta `tools/convert/convert.py` de Basalt y los mismos ajustes por defecto que el paquete oficial `jesdga/Gemma-4-Basalt`.
+El modelo base es google/gemma-4-26B-A4B-it, un transformer de tipo mixture-of-experts con 26B parametros totales y 4B activos, con capacidad multimodal (procesa imagen y texto). Sobre el se aplico un fine-tune publicado por llmfan46 bajo el nombre "ultra uncensored heretic", del que no se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni si se uso RLHF o DPO. Esta informacion no esta disponible en el repositorio.
 
-La innovacion tecnica de este artefacto es la cuantizacion mixta combinada con decodificacion especulativa: los expertos enrutados se almacenan en NVFP4 (formato de 4 bits con escalas de punto flotante), mientras que las capas mas sensibles (atencion, MLP y cabeza de salida) se mantienen en FP8 para preservar calidad. Se incorpora el modelo borrador `google/gemma-4-26B-A4B-it-assistant` para acelerar la generacion mediante decodificacion especulativa, con una tasa de aceptacion de borradores del 58,7 % medida por el autor.
+El paquete de geoffsym no reentrena el modelo, sino que lo convierte al formato Basalt con una receta concreta: expertos enrutados en NVFP4, atencion/MLP/cabeza en FP8, torre de vision en BF16 y un drafter de decodificacion especulativa (google/gemma-4-26B-A4B-it-assistant). La innovacion tecnica principal es esa combinacion de cuantizacion mixta mas decodificacion especulativa, que segun el autor permite alcanzar 110,4 tokens/s de decodificacion con 55,6% de aceptacion del drafter en una RTX 5060 Ti. El motor requiere Basalt 0.6.0 o superior y una GPU NVIDIA Blackwell (sm_120).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, heredados del modelo base Gemma 4 26B-A4B-it.
-- Procesamiento de vision: la torre visual se conserva en BF16 y el autor verifica el modo `--vision dynamic`, por lo que admite entradas de imagen.
-- Contexto largo de hasta 262 144 tokens, adecuado para documentos extensos o conversaciones prolongadas.
-- Decodificacion especulativa integrada con modelo borrador, que acelera la generacion de tokens.
-- Comportamiento "uncensored/heretic": el ajuste del modelo base busca reducir los rechazos, lo que cambia el perfil de respuestas frente al Gemma original.
-- Soporte de tool calling, agentes o modo de razonamiento extendido: no disponible en la informacion proporcionada.
-- Capacidades multilingues especificas: no disponible en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno en modo instruct (`-it`).
+- Procesamiento de imagen y texto (pipeline image-text-to-text): descripcion de imagenes, VQA y tareas que combinen entrada visual y textual.
+- Razonamiento y matematicas: capacidades heredadas del modelo base Gemma 4, aunque no se publican resultados especificos del fine-tune.
+- Generacion de codigo: no hay datos especificos del fine-tune; se asume herencia del base, sin confirmacion.
+- Decodificacion especulativa integrada mediante el drafter assistant, con aceptacion medida del 55,6%.
+- Contexto largo: hasta 262.144 tokens segun la configuracion de servicio del autor.
+- Comportamiento "uncensored/heretic": el fine-tune reduce o elimina las capas de rechazo y alineamiento del modelo original, lo que cambia el perfil de respuestas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio local de un modelo de gran contexto en una GPU de consumo: con 11,18 GiB de VRAM en una RTX 5060 Ti de 16 GB y contexto de 262 144 tokens, es viable montar un asistente de analisis de documentos largos (contratos, informes, codigo) en una sola maquina.
-- Procesamiento de documentacion con imagenes: la torre de vision permite extraer informacion de capturas, diagramas o PDF escaneados combinando entrada visual y texto en la misma ventana de contexto.
-- Generacion de texto sin filtros para investigacion sobre alineamiento: al tratarse de una variante "heretic", sirve para estudiar el comportamiento de modelos con salvaguardas reducidas y comparar respuestas frente a la version alineada.
-- Prototipado de agentes conversacionales de larga duracion: el contexto de 262 144 tokens permite mantener historiales extensos sin truncar, util para simular sesiones de atencion al cliente o tutoria.
-- Evaluacion de cuantizacion mixta NVFP4/FP8: el paquete es un banco de pruebas para medir la perdida de calidad de la cuantizacion de 4 bits en expertos frente al modelo en BF16.
-- Despliegue en estaciones de trabajo con GPU Blackwell para tareas de generacion de codigo o redaccion asistida, aprovechando el throughput medido (109,1 t/s de generacion) en una GPU de gama media.
-- Benchmarking de decodificacion especulativa: la tasa de aceptacion del 58,7 % con el borrador de Google permite estudiar el rendimiento de esta tecnica en produccion.
+- Despliegue de un modelo multimodal de 26B en GPU de consumo: gracias a la cuantizacion NVFP4/FP8 y al formato Basalt, el autor reporta ejecucion en una RTX 5060 Ti de 16 GB con 11,41 GiB de VRAM, lo que permite prototipar cargas multimodales en hardware asequible.
+- Procesamiento de documentos largos con imagenes: con 262.144 tokens de contexto se pueden analizar manuales, informes o expedientes que combinen texto extenso y figuras en una sola pasada.
+- Investigacion sobre alineamiento y censura: el caracter "heretic/uncensored" lo hace util para estudiar como el fine-tune altera los rechazos y sesgos respecto al Gemma 4 original, en entornos controlados.
+- Generacion de descripciones y analisis de imagenes en lote: el pipeline image-text-to-text permite etiquetar, resumir o extraer informacion de colecciones de imagenes.
+- Asistencia conversacional de contexto largo: chat multi-turno con historial extenso (hasta 256K tokens) para soporte tecnico o analisis de conversaciones previas.
+- Evaluacion de motores de inferencia: como paquete de referencia Basalt, sirve para medir throughput, latencia y uso de VRAM de un MoE multimodal cuantizado en Blackwell, con cifras publicadas por el autor (1727,8 t/s de prefill, 110,4 t/s de decode).
+- Experimentacion con decodificacion especulativa: el drafter incluido permite estudiar el impacto de la aceptacion del draft (55,6%) en la latencia final.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica metricas de rendimiento del motor, no de calidad del modelo. No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El autor publica mediciones de rendimiento de inferencia (no de calidad) en una RTX 5060 Ti de 16 GB con 64 GB de DDR4 y Basalt 0.7.1.327:
 
-| Metrica (RTX 5060 Ti 16 GB) | Valor |
-|---|---|
-| Throughput de prefill (PP) | 1732,8 t/s |
-| Throughput de generacion (TG) | 109,1 t/s |
-| Aceptacion de borradores (especulativa) | 58,7 % |
-| VRAM utilizada | 11,18 GiB |
-| RAM utilizada | 12,31 GiB |
-| Contexto configurado | 262 144 tokens |
-| KV cache | FP16 |
-| Vision | modo dinamico |
+| Contexto | KV | Profundidad de prompt | Prefill (t/s) | Decode (t/s) | Aceptacion draft | VRAM (GiB) | RAM (GiB) |
+| ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 262.144 | fp16 | 2.048 | 1727,8 | 110,4 | 55,6% | 11,41 | 11,07 |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell (`sm_120`) obligatoria: el paquete requiere Basalt 0.6.0 o superior y no funciona en arquitecturas anteriores (Ampere, Ada, Hopper) segun la informacion del autor.
-- VRAM estimada: 11,18 GiB medidos en una RTX 5060 Ti de 16 GB con contexto maximo y vision dinamica; el paquete en disco ocupa 17,2 GB y requiere 12,31 GiB de RAM del sistema.
-- Cabe en GPU de consumo Blackwell de 16 GB, como la RTX 5060 Ti; en modelos con menos VRAM no hay datos disponibles.
-- Motor de despliegue: exclusivamente Basalt (version 0.6.0+). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado el formato propietario `.basalt`.
-- Throughput medido: 1732,8 t/s en prefill y 109,1 t/s en generacion en la configuracion citada.
-- No se dispone de datos de latencia para otras GPU ni para contextos menores.
+- VRAM estimada: 11,41 GiB para el paquete completo con contexto de 262.144 tokens y KV en FP16, segun la medicion del autor.
+- RAM del sistema: 11,07 GiB adicionales en la configuracion medida (descarga de pesos a memoria del host).
+- GPU: requiere NVIDIA Blackwell (sm_120) por el soporte NVFP4; el autor demuestra funcionamiento en RTX 5060 Ti de 16 GB. Otras GPUs Blackwell (RTX 50xx, B100/B200) son compatibles en teoria, pero no hay mediciones publicadas.
+- GPU no compatibles: arquitecturas anteriores (Ampere, Ada, Hopper) no soportan NVFP4 de forma nativa y no estan cubiertas por el ejemplo del autor.
+- Cabe en GPU de consumo: si, al menos en RTX 5060 Ti de 16 GB segun los datos publicados.
+- Despliegue: exclusivamente mediante el motor Basalt (`basalt-inference serve`), version 0.6.0 o superior. No se ofrece GGUF, safetensors ni compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: prefill de 1727,8 t/s y decode de 110,4 t/s a 2.048 tokens de profundidad de prompt en la configuracion medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / motor | Notas |
-|---|---|---|---|---|---|
-| Este paquete (geoffsym) | 26B totales / 4B activos | 262 144 | Apache 2.0 | `.basalt`, solo Blackwell | Cuantizacion NVFP4/FP8, vision, borrador especulativo |
-| llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic | 26B totales / 4B activos | no disponible | no disponible | safetensors (presumible) | Modelo base sin cuantizar; requiere mas VRAM |
-| jesdga/Gemma-4-Basalt 26B-A4B | 26B totales / 4B activos | no disponible | no disponible | `.basalt` | Paquete oficial de referencia con los mismos ajustes de conversion |
-| google/gemma-4-26B-A4B-it | 26B totales / 4B activos | no disponible | no disponible | safetensors | Modelo original alineado de Google |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| geoffsym/llmfan46_gemma-4-26B-A4B-it-ultra-uncensored-heretic-basalt | 26B | 4B | 262.144 | Basalt (NVFP4/FP8) | Apache 2.0 | Requiere Blackwell y Basalt; incluye drafter |
+| llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic | 26B | 4B | no disponible | safetensors (presumiblemente) | Apache 2.0 | Modelo base del paquete, sin cuantizar |
+| google/gemma-4-26B-A4B-it | 26B | 4B | no disponible | safetensors | Apache 2.0 | Modelo original de Google, alineado |
+| jesdga/Gemma-4-Basalt | 26B | 4B | no disponible | Basalt | no disponible | Misma receta de empaquetado, sin fine-tune heretic |
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware muy estricta: solo funciona en GPU NVIDIA Blackwell (`sm_120`) con Basalt 0.6.0+, lo que excluye la mayoria del parque instalado.
-- Formato propietario `.basalt`: no es portable a otros motores de inferencia, lo que limita su integracion en pipelines estandar.
-- Variante "uncensored/heretic": las salvaguardas del Gemma original pueden estar degradadas, con mayor riesgo de generar contenido inapropiado, ofensivo o danino. No es adecuada para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion: no hay evaluaciones de fidelidad publicadas para esta variante; al ser un ajuste comunitario sin benchmarks, la fiabilidad factual no esta verificada.
-- Idiomas soportados no documentados: no se puede confirmar el rendimiento multilingue mas alla del comportamiento del modelo base.
-- Licencia Apache 2.0 declarada, pero el modelo base y el ajuste intermedio tienen condiciones no documentadas en esta ficha; conviene verificar la licencia del modelo base antes de un uso comercial.
-- Sin datos de benchmarks de calidad: no hay evidencia publicada de que la cuantizacion NVFP4/FP8 preserve el rendimiento del modelo en BF16.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay validacion de la comunidad ni informes independientes de funcionamiento.
-- El contexto de 262 144 tokens se verifico en una configuracion concreta; no hay datos sobre la degradacion de calidad a contextos muy largos.
+- El fine-tune "ultra uncensored heretic" elimina o reduce deliberadamente los rechazos y el alineamiento del modelo original; puede generar contenido toxico, sesgado o inapropiado y no es apto para aplicaciones orientadas al publico sin filtros adicionales.
+- No hay informacion publicada sobre el dataset de fine-tune, los sesgos introducidos ni los criterios de entrenamiento; el riesgo de comportamientos impredecibles es alto.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; se asume el del modelo base, sin datos del fine-tune.
+- Dependencia de hardware y software muy restrictiva: solo funciona en GPUs NVIDIA Blackwell con Basalt 0.6.0+, lo que limita portabilidad y opciones de despliegue en produccion.
+- El formato Basalt es propietario y no compatible con los ecosistemas habituales (vLLM, llama.cpp, Ollama, TGI); migrar a otro runtime requiere reconvertir desde el modelo base.
+- Idiomas soportados: no disponible; el fine-tune heretic puede degradar el multilingueismo del base.
+- Aunque la licencia declarada es Apache 2.0, conviene verificar las condiciones del modelo base de Google y del fine-tune de llmfan46 antes de uso comercial.
+- El repositorio tiene muy poca traccion (341 descargas, 0 likes) y no hay validacion independiente de los datos de rendimiento publicados.
+- El contexto de 262.144 tokens se ha medido en un solo escenario; el rendimiento puede degradarse con prompts mas profundos o mayor concurrencia.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/geoffsym/llmfan46_gemma-4-26B-A4B-it-ultra-uncensored-heretic-basalt
-- Modelo base: https://huggingface.co/llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic
-- Paquete oficial de referencia: https://huggingface.co/jesdga/Gemma-4-Basalt
-- Modelo borrador: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
+- Repositorio Hugging Face: https://huggingface.co/geoffsym/llmfan46_gemma-4-26B-A4B-it-ultra-uncensored-heretic-basalt
+- Modelo base del paquete: https://huggingface.co/llmfan46/gemma-4-26B-A4B-it-ultra-uncensored-heretic
+- Modelo original de Google: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Drafter de decodificacion especulativa: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
+- Receta de empaquetado de referencia: https://huggingface.co/jesdga/Gemma-4-Basalt
 - Repositorio del motor Basalt: https://github.com/jesdga95/basalt
 - Documentacion de Basalt para Gemma 4: https://github.com/jesdga95/basalt/blob/main/docs/models/gemma4.md

@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 33,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": 321908998,
   "parameters_human": "321.9M",
@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Facebook",
-      "url": "https://upload.facebook.com/login/identify/",
-      "snippet": "Enter your mobile number or email. Mobile number or email"
-    },
-    {
-      "title": "Log into Facebook",
-      "url": "https://upload.facebook.com/login/",
-      "snippet": "Log into Facebook to connect and share with friends, family, and people you know."
-    },
-    {
-      "title": "Facebook",
-      "url": "https://upload.facebook.com/facebook/",
-      "snippet": "Facebook. 154,767,068 followers · 334,958 talking about this. Community Values We believe people can do more together than …"
-    },
-    {
-      "title": "Profiles - Where Firefox stores your bookmarks, passwords and other ...",
-      "url": "https://support.mozilla.org/en-US/kb/profiles-where-firefox-stores-user-data",
-      "snippet": "Jul 19, 2026 · Firefox stores your personal data and settings in a profile folder. Learn what information it contains and how to find …"
-    },
-    {
-      "title": "Login and Password | Facebook Help Center",
-      "url": "https://upload.facebook.com/help/login/",
-      "snippet": "Get help with your login and password This article provides guidance on managing your Facebook account access, including steps …"
-    }
-  ]
+  "sources": []
 }

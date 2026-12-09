@@ -2,51 +2,49 @@
 
 ## Resumen
 
-TickSSM-2.7M es un modelo fundacional de flujo de órdenes en tiempo continuo desarrollado por koderAP. Se trata de un modelo de espacio de estados selectivo (SSM) condicionado por el intervalo temporal Δt, con discretización Zero-Order Hold (ZOH) exacta y ganancia unitaria en DC. Con 2.729.358 parámetros, 6 capas, dimensión de modelo 192 y estado de streaming constante de 171 KB, está diseñado específicamente para datos de alta frecuencia en mercados financieros, no para texto.
+TickSSM-2.7M es un modelo fundacional de flujo de órdenes en tiempo continuo para mercados de alta frecuencia, desarrollado por el usuario koderAP y publicado bajo licencia MIT. Se construye sobre un modelo de espacio de estados selectivo (SSM, familia Mamba) condicionado por el intervalo temporal entre eventos, con discretización Zero-Order Hold (ZOH) de ganancia unitaria en DC exacta. Con 2.729.358 parámetros (6 capas, dimensión de modelo 192, dimensión de estado N=16 y convolución de 4), está diseñado para procesar secuencias de ticks de libros de órdenes de forma incremental con un estado de streaming constante de 171 KB y coste O(1) por tick.
 
-El modelo resuelve el problema de modelar flujos de órdenes financieros como procesos puntuales temporales, donde los eventos ocurren a intervalos irregulares. A diferencia de los transformers estándar, el SSM permite inferencia en streaming con coste O(1) por tick y un estado recurrente de tamano fijo, lo que lo hace adecuado para despliegue en tiempo real con latencia acotada.
+El modelo se preentrena de forma puramente auto-supervisada sobre 40 fragmentos diarios de 8 pares de perpetuos USD-M de Binance (BTC, ETH, BNB, XRP, DOGE, ADA, LINK y AVAX, del 6 al 10 de enero de 2025), sin identificadores de símbolo, de modo que aprende dinámicas de microestructura transferibles entre activos. Combina cuatro objetivos: un proceso puntual temporal (MTPP) con mezcla log-normal de 8 componentes y cabezas causales de marcas, un objetivo Market-JEPA multi-horizonte con codificador objetivo EMA, resúmenes de flujo crudo sin etiquetas y regularización VICReg contra el colapso de representación.
 
-Su relevancia actual radica en la combinación de un modelo fundacional autosupervisado con arquitecturas tipo JEPA (Joint Embedding Predictive Architecture) y regularización VICReg para evitar el colapso de representaciones, aplicado a un dominio (microestructura de mercado) donde predominan modelos ad hoc y no existen muchos modelos fundacionales publicados. El checkpoint se distribuye bajo licencia MIT.
+Su relevancia actual radica en que aborda un problema poco cubierto por los LLM: el modelado de datos financieros de alta frecuencia con muestreo irregular. Frente a aproximaciones basadas en rejillas temporales fijas, TickSSM opera directamente sobre eventos con marcas de tiempo, lo que permite inferencia en streaming de bajo coste y potencial despliegue en infraestructura de trading en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Selective State-Space Model (Mamba-like) condicionado por Δt con discretización ZOH |
-| Parametros totales | 2.729.358 |
+| Arquitectura | Modelo de espacio de estados selectivo (SSM, tipo Mamba) condicionado por Δt con discretización ZOH de ganancia unitaria DC |
+| Parametros totales | 2.729.358 (6 capas, d_model=192, N=16, d_conv=4) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (streaming O(1) por tick, estado constante de 171 KB) |
+| Longitud de contexto | no disponible (procesamiento en streaming, estado constante de 171 KB) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo numérico, no de lenguaje) |
+| Idiomas soportados | no disponible (modelo numérico de series temporales, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt) |
+| Formato de pesos | PyTorch (.pt, checkpoint con `model_state_dict` y `config`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un SSM selectivo de 6 capas con d_model = 192, dimensión de estado N = 16 y d_conv = 4. La innovación principal es la discretización Zero-Order Hold (ZOH) con ganancia unitaria exacta en DC, condicionada por el intervalo temporal Δt entre eventos. Esto permite que el modelo procese flujos de órdenes con intervalos irregulares de forma matemáticamente consistente, manteniendo un estado recurrente de tamano constante (171 KB) y coste O(1) por tick durante la inferencia en streaming. La entrada de 6 dimensiones se compone de log(1+dt/1e-3), side, log(1+q), z_q, arcsinh(dp) y arcsinh(r).
+TickSSM emplea un backbone SSM selectivo condicionado por el logaritmo del intervalo temporal entre ticks (`log_dt`), con discretización ZOH que preserva ganancia unitaria en DC exacta. La entrada por tick es un vector de 6 dimensiones: `[log(1+dt/1e-3), side, log(1+q), z_q, arcsinh(dp), arcsinh(r)]`, es decir, intervalo temporal normalizado, lado de la orden, cantidad logarítmica, cantidad estandarizada, variación de precio y retorno en escala arcsinh. El estado recurrente se mantiene constante en 171 KB, lo que habilita inferencia incremental con coste O(1) por evento sin ventana deslizante.
 
-El preentrenamiento es puramente autosupervisado sobre 40 shards diarios de 8 pares de futuros perpetuos USD-M de Binance (BTC, ETH, BNB, XRP, DOGE, ADA, LINK, AVAX) entre el 6 y el 10 de enero de 2025, sin identificadores de símbolo. Se optimizan conjuntamente cuatro objetivos: un proceso puntual temporal (MTPP) con mezcla log-normal de 8 componentes y cabezas causales de marcas; un Market-JEPA multi-horizonte con H en {16, 64, 192, 384} y codificador objetivo EMA; resúmenes de flujo crudo multi-horizonte sin etiquetas; y regularización VICReg de varianza-covarianza contra el colapso, con un rango efectivo RankMe de 48,2 sobre 192.
+El preentrenamiento es auto-supervisado sobre 40 fragmentos diarios de 8 pares de perpetuos de Binance, sin identificadores de símbolo. Los objetivos incluyen: (1) un proceso puntual temporal con intensidad libre mediante mezcla log-normal de 8 componentes y cabezas causales de marcas; (2) un objetivo Market-JEPA multi-horizonte con H en {16, 64, 192, 384} y codificador objetivo EMA; (3) resúmenes de flujo crudo multi-horizonte sin etiquetas; y (4) regularización VICReg de varianza-covarianza para evitar el colapso de representación, con un rango efectivo RankMe de 48,2 sobre 192. No se documenta uso de RLHF ni DPO, dado que no es un modelo generativo de lenguaje.
 
 ## Capacidades
 
-- Modelado de flujo de órdenes de alta frecuencia como proceso puntual temporal con intervalos irregulares.
-- Predicción de intensidad de eventos mediante mezcla log-normal de 8 componentes (intensity-free MTPP).
-- Predicción de marcas (mark heads) asociadas a cada evento del flujo de órdenes.
-- Representaciones latentes multi-horizonte mediante Market-JEPA (horizontes 16, 64, 192 y 384 ticks).
-- Resúmenes de flujo crudo multi-horizonte sin etiquetas.
-- Inferencia en streaming con estado recurrente constante y coste O(1) por tick.
-- Procesamiento sin identificadores de símbolo (agnóstico al activo).
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües; es un modelo numérico especializado en series temporales financieras.
+- Modelado de flujo de órdenes en tiempo continuo sobre eventos con marcas de tiempo irregulares.
+- Predicción de intensidad de procesos puntuales temporales (MTPP) con mezcla log-normal de 8 componentes.
+- Predicción de marcas causales asociadas a cada evento (lado, cantidad, variación de precio, retorno).
+- Aprendizaje de representaciones multi-horizonte mediante Market-JEPA (horizontes 16, 64, 192 y 384).
+- Inferencia en streaming con estado constante y coste O(1) por tick.
+- Transferencia entre activos gracias al entrenamiento sin identificadores de símbolo.
+- No soporta tool calling, function calling, agentes ni capacidades multilingües: es un modelo numérico de series temporales, no un LLM.
 
 ## Casos de uso
 
-- Predicción de microestructura de mercado: el modelo estima la intensidad y las marcas de eventos de flujo de órdenes en tiempo real, útil para modelos de ejecución y estimación de impacto.
-- Detección de regímenes de liquidez: las representaciones latentes multi-horizonte permiten clasificar estados de mercado (alta/baja liquidez, volatilidad) a partir del flujo crudo sin etiquetas.
-- Señales de trading de alta frecuencia: la salida del MTPP y las cabezas de marcas pueden alimentar estrategias de market making o arbitraje estadístico con latencia acotada gracias al coste O(1) por tick.
-- Monitorización de riesgo en tiempo real: el estado de streaming de 171 KB permite desplegar el modelo en entornos con memoria limitada para detectar anomalías en el flujo de órdenes.
-- Investigación en modelos fundacionales financieros: sirve como base para fine-tuning sobre otros activos o mercados, dado que el preentrenamiento es agnóstico al símbolo.
-- Backtesting y simulación de flujos: el modelo puede generar trayectorias sintéticas de eventos de flujo de órdenes condicionadas por Δt para simuladores de mercado.
-- Extracción de embeddings para modelos downstream: las representaciones JEPA pueden usarse como features en clasificadores o regresores de retorno a distintos horizontes.
+- Predicción de intensidad de eventos en libros de órdenes: el modelo estima la intensidad de llegada de órdenes y operaciones a partir del estado recurrente, útil para modelos de ejecución y market making que necesitan anticipar flujo.
+- Señales de microestructura para trading de alta frecuencia: las representaciones multi-horizonte del Market-JEPA pueden alimentar clasificadores o regresores aguas abajo para predecir movimientos de precio a corto plazo.
+- Detección de regímenes de liquidez: el estado de 171 KB resume el flujo reciente y puede compararse entre ventanas para identificar cambios en la dinámica del mercado.
+- Simulación de flujo de órdenes: las cabezas de marcas permiten generar trayectorias sintéticas de eventos para backtesting de estrategias en escenarios contrafactuales.
+- Extracción de features para modelos aguas abajo: las representaciones aprendidas pueden servir como entrada a modelos de riesgo o de asignación de cartera que operen a escala de minutos u horas.
+- Monitorización de riesgo en tiempo real: la inferencia O(1) por tick permite desplegar el modelo en pipelines de baja latencia para detectar anomalías en el flujo de órdenes.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +52,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32, dado el tamano de 2,7 M de parámetros y un estado de streaming de 171 KB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM (GTX 1050, RTX 2060, RTX 4090, etc.), e incluso en CPU.
-- Opciones de despliegue: PyTorch nativo (el modelo se carga con `torch.load` y `model.backbone.step` para streaming). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no se publican cifras concretas; el diseno garantiza O(1) por tick con estado constante de 171 KB.
+- VRAM estimada para inferencia: inferior a 1 GB; el modelo tiene 2,7 M de parámetros y un estado de streaming de 171 KB, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; RTX 3060, RTX 4090, A100 o H100 son suficientes. Para despliegue en producción de baja latencia, una GPU dedicada reduce la latencia por tick frente a CPU.
+- Cabe en GPU consumer: sí, en cualquier modelo con soporte CUDA (por ejemplo, GTX 1650 en adelante).
+- Opciones de despliegue: PyTorch nativo (el modelo se carga con `torch.load` y `model.load_state_dict`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el coste por tick es O(1) con estado constante, lo que sugiere latencias muy bajas, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TickSSM-2.7M | 2,73 M | streaming O(1) | Flujo de órdenes financiero | MIT | Hugging Face |
-| Mamba (original) | 130 M–2,8 B | hasta 1 M tokens | Texto/general | Apache 2.0 | Hugging Face |
-| Chronos (Amazon) | 20 M–710 M | ventana fija | Series temporales | Apache 2.0 | Hugging Face |
-| TimesFM (Google) | 200 M | 512 puntos | Series temporales | Apache 2.0 | Hugging Face |
-
-La comparación con Mamba es arquitectónica (ambos son SSM selectivos), pero TickSSM está especializado en flujos de órdenes con Δt irregular y no procesa texto. Frente a Chronos y TimesFM, que son modelos de pronóstico de series temporales regulares, TickSSM modela procesos puntuales con marcas y ofrece streaming O(1), lo que lo hace más adecuado para datos de alta frecuencia irregulares.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. TickSSM-2.7M se posiciona como un modelo fundacional de flujo de órdenes en tiempo continuo, una categoría con pocos referentes públicos de código abierto, por lo que la comparación cuantitativa con alternativas no está disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenado únicamente con 8 pares de futuros perpetuos de Binance entre el 6 y el 10 de enero de 2025; la generalización a otros exchanges, activos o periodos no está validada.
-- El corpus de preentrenamiento es muy reducido (5 días, 40 shards), lo que limita la cobertura de regímenes de mercado.
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes.
-- Riesgo de sobreajuste a las condiciones específicas de mercado del periodo de entrenamiento.
-- No se documentan evaluaciones de sesgo ni de robustez ante cambios de régimen.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
-- El modelo depende de la librería `tickssm` del repositorio GitHub del autor; no está integrada en ecosistemas estándar como transformers.
-- No se especifican requisitos de normalización de entradas más allá de la transformación descrita en el quickstart.
+- Entrenado únicamente con 8 pares de perpetuos de Binance entre el 6 y el 10 de enero de 2025; la generalización a otros exchanges, activos o regímenes de mercado no está validada.
+- El corpus de preentrenamiento es muy reducido (40 fragmentos diarios), lo que limita la cobertura de regímenes de volatilidad y eventos extremos.
+- Riesgo de sobreajuste a las condiciones específicas de microestructura de Binance durante el periodo de entrenamiento.
+- No es un modelo de lenguaje: no genera texto, no soporta instrucciones en lenguaje natural ni capacidades multilingües.
+- No se documentan sesgos específicos, pero al carecer de identificadores de símbolo, el modelo puede no capturar diferencias estructurales entre activos.
+- La licencia MIT permite uso comercial, pero no se ofrecen garantías sobre el rendimiento en producción ni sobre el cumplimiento normativo financiero.
+- No se han publicado benchmarks que permitan evaluar su rendimiento frente a alternativas; cualquier uso en producción requiere validación propia.
+- El enlace al paper en alphaXiv y el repositorio de código deben verificarse antes de confiar en ellos, dado que la información procede de la model card del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/koderAP/TickSSM-2.7M
-- Repositorio de código: https://github.com/koderAP/tickssm
-- Paper (PDF): https://github.com/koderAP/tickssm/blob/main/paper/tickssm_arxiv.pdf
+- [Hugging Face: koderAP/TickSSM-2.7M](https://huggingface.co/koderAP/TickSSM-2.7M)
+- [Paper (alphaXiv)](https://www.alphaxiv.org/pdf/2612.flowssm-high-frequency-order-flow)
+- [Código en GitHub](https://github.com/koderAP/tickssm)

@@ -2,95 +2,86 @@
 
 ## Resumen
 
-`carla-imitation-learning` es una política de conducción autónoma compacta entrenada mediante clonación de comportamiento (behavioral cloning) sobre demostraciones del piloto automático de CARLA, el simulador de conducción urbana de código abierto. Lo desarrolla Jordy Kieto y se distribuye a través de Hugging Face con dos formatos de pesos: Keras nativo (`policy.keras`) y ONNX (`policy.onnx`), con una diferencia máxima de salida entre ambos de aproximadamente 3e-7. El modelo resuelve el problema de mapear observaciones multimodales (cámara RGB, LiDAR en vista cenital, telemetría y waypoints de ruta) a comandos de control continuos (acelerador, freno y dirección) a 20 Hz en modo síncrono de CARLA.
+Carla imitation learning es una política de conducción autónoma compacta entrenada mediante clonación de comportamiento (behavioral cloning) sobre demostraciones del piloto automático de CARLA, el simulador de conducción urbana. La desarrolla Jordy Kieto y se publica como un modelo multimodal que combina cámara RGB, LiDAR en vista cenital (BEV), telemetría y waypoints de ruta para producir directamente las tres señales de control del vehículo: acelerador, freno y dirección. El modelo tiene 1.358.211 parámetros y opera a 20 Hz en modo síncrono de CARLA 0.9.16.
 
-La arquitectura combina codificadores por paso temporal (CNN para visión y LiDAR, MLP para telemetría y waypoints) con dos bloques Transformer que modelan la secuencia temporal de 5 fotogramas. Con 1.358.211 parámetros, es un modelo deliberadamente pequeño orientado a inferencia de baja latencia en el bucle de control, no a razonamiento general. Su relevancia radica en ser un ejemplo reproducible y auditado de pipeline completo de imitation learning para conducción autónoma en simulación, con código, paper y muestra de datos publicados.
+No es un modelo de lenguaje: es un policy network de robótica y conducción autónoma, implementado en Keras y exportado también a ONNX. Su relevancia radica en que ejemplifica un pipeline completo de aprendizaje por imitación de extremo a extremo en un simulador, con datos, código, paper y demo publicados de forma abierta. Está pensado para investigación en conducción autónoma y como referencia reproducible de clonación de comportamiento multimodal.
 
-No es un modelo de lenguaje ni un modelo fundacional: es una política de control específica de dominio, validada únicamente dentro de CARLA y sobre los mapas Town01/Town02. Cualquier evaluación fuera de ese entorno carece de soporte en la información disponible.
+La arquitectura usa codificadores CNN y MLP por paso temporal y dos bloques Transformer sobre la dimensión temporal, procesando pilas de 5 fotogramas. Se entrenó con 236.882 ventanas (aproximadamente 3,3 horas) procedentes de 448 grabaciones del piloto automático en los mapas Town01 y Town02.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificadores por paso temporal (CNN para visión y LiDAR, MLP para telemetría y waypoints) + 2 bloques Transformer sobre la dimensión temporal |
-| Parametros totales | 1.358.211 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 5 fotogramas de historia por observación (ventana temporal fija) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica; modelo de control, no de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | `policy.keras` (Keras) y `policy.onnx` (ONNX) |
-| Entradas | `vision (5,96,96,3)` RGB normalizado /255, `lidar (5,64,64,1)` histograma BEV, `telemetry (5,5)`, `waypoints (5,25,3)` |
-| Salidas | `controls (3,)` = throttle, brake, steer (clip a [0,1], [0,1], [-1,1]) |
-| Frecuencia de control | 20 Hz (modo síncrono de CARLA) |
-| Datos de entrenamiento | 236.882 ventanas (≈3,3 h) de 448 grabaciones de autopilot en Town01/Town02 |
-| Checkpoint liberado | ejecución `barzksni`, época 10 |
-| Tamaño del repo | 0.0 GB (según Hugging Face) |
+| Arquitectura | Codificadores CNN/MLP por paso temporal + 2 bloques Transformer sobre el tiempo |
+| Parámetros totales | 1.358.211 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 5 fotogramas de historia (pilas de 5 pasos temporales) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No aplica (modelo de control de conducción, no lingüístico) |
+| Licencia | No disponible |
+| Formato de pesos | Keras (`policy.keras`) y ONNX (`policy.onnx`) |
+| Entradas | `vision (5,96,96,3)` RGB/255, `lidar (5,64,64,1)` BEV, `telemetry (5,5)`, `waypoints (5,25,3)` |
+| Salida | `controls (3,)` = acelerador [0,1], freno [0,1], dirección [-1,1] |
+| Frecuencia de control | 20 Hz (CARLA modo síncrono) |
+| Datos de entrenamiento | 236.882 ventanas (~3,3 h), 448 grabaciones en Town01/Town02 |
+| Tamaño del repo | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La red procesa cada fotograma de forma independiente mediante codificadores especializados por modalidad: una CNN para la imagen RGB de 96×96 y para el histograma LiDAR en vista cenital de 64×64, y un MLP para el vector de telemetría de 5 dimensiones y para los waypoints de ruta (25 puntos × 3 coordenadas). Las representaciones resultantes se apilan en una secuencia de 5 pasos temporales que atraviesa dos bloques Transformer, lo que permite al modelo integrar información de movimiento y contexto reciente antes de emitir los tres comandos de control. La salida se recorta explícitamente a los rangos físicos de cada actuador.
+El modelo es una red neuronal multimodal con codificadores independientes por modalidad y por paso temporal: una CNN para la imagen RGB de 96x96, una CNN para el histograma LiDAR en BEV de 64x64, un MLP para la telemetría de 5 dimensiones y otro para los waypoints de 25x3. Las representaciones resultantes se combinan y pasan por dos bloques Transformer que modelan la dependencia temporal a lo largo de los 5 fotogramas de historia. La cabeza de salida produce un vector de 3 valores continuos correspondientes a acelerador, freno y dirección.
 
-El entrenamiento es clonación de comportamiento supervisada sobre 236.882 ventanas (aproximadamente 3,3 horas de conducción) extraídas de 448 grabaciones del piloto automático en los mapas Town01 y Town02. No se documenta en la información disponible el uso de RLHF, DPO ni ningún otro ajuste por refuerzo; tampoco se detalla la composición exacta del dataset más allá de los mapas y la duración. La validación es un hold-out temporal dentro de las propias grabaciones de entrenamiento, no rutas ni mapas retenidos, lo que constituye una limitación metodológica explícitamente declarada por el autor.
+El entrenamiento es clonación de comportamiento supervisada sobre demostraciones del piloto automático de CARLA: 236.882 ventanas temporales extraídas de 448 grabaciones en los mapas Town01 y Town02, con un total aproximado de 3,3 horas de conducción. No se menciona uso de RLHF, DPO ni refuerzo por recompensa. La validación empleada es un hold-out temporal dentro de las propias grabaciones de entrenamiento, no rutas ni mapas no vistos. Los waypoints de ruta provienen de información privilegiada del mapa HD del simulador.
 
 ## Capacidades
 
-- Generación de comandos de control continuos de conducción: acelerador, freno y dirección a 20 Hz.
-- Fusión multimodal de cámara RGB, LiDAR en vista cenital, telemetría y waypoints de ruta.
-- Modelado temporal de corto alcance mediante 2 bloques Transformer sobre 5 fotogramas de historia.
-- Conducción en bucle cerrado dentro del simulador CARLA 0.9.16 (mapas Town01 y Town02).
-- Exportación a ONNX con paridad numérica prácticamente exacta respecto a Keras (≈3e-7 de diferencia máxima).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo thinking, visión general, audio ni ninguna capacidad fuera del dominio de control de vehículo en CARLA.
+- Conducción autónoma de extremo a extremo en CARLA 0.9.16, generando acelerador, freno y dirección a 20 Hz.
+- Fusión multimodal de cámara RGB, LiDAR en BEV, telemetría y waypoints de ruta.
+- Modelado temporal de corto alcance mediante 2 bloques Transformer sobre pilas de 5 fotogramas.
+- Inferencia en tiempo real por su reducido tamaño (1,36 M de parámetros) y su exportación a ONNX.
+- Ejecución closed-loop dentro del simulador mediante el script `drive.py` del repositorio.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni capacidades multilingües; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en imitation learning: servir como línea base reproducible para comparar variantes de arquitectura (CNN+Transformer frente a alternativas) en tareas de conducción en simulador, gracias a que el código, el paper y una muestra de datos están publicados.
-- Desarrollo de pipelines de conducción autónoma en simulación: integrar `policy.onnx` mediante ONNX Runtime en un bucle de control a 20 Hz dentro de CARLA para prototipar perceptores, planificadores o sistemas de seguridad que consuman los comandos del modelo.
-- Evaluación de robustez y análisis de fallos: al ser un modelo pequeño y auditable, permite estudiar cómo degrada su comportamiento ante condiciones no vistas (otras rutas, presencia de tráfico) y documentar los modos de fallo.
-- Docencia y formación técnica: ejemplo completo y de bajo coste computacional de un pipeline extremo a extremo desde sensores hasta actuadores, adecuado para cursos de aprendizaje por imitación y robótica.
-- Benchmarking de exportación y despliegue: comparar latencia y fidelidad numérica entre la ejecución nativa en Keras y la inferencia en ONNX Runtime en distintas plataformas.
-- Pruebas de integración de sensores virtuales: validar definiciones de rig de sensores, escalado de telemetría y formato de waypoints contra una política ya entrenada antes de entrenar modelos propios.
-- Base para fine-tuning o destilación: punto de partida para experimentos de adaptación a nuevos mapas o condiciones, siempre dentro del simulador y asumiendo la necesidad de generar datos adicionales.
+- Investigación en clonación de comportamiento: sirve como referencia reproducible de un policy network multimodal completo, con datos, código y paper, para comparar variantes de arquitectura o de fusión sensorial.
+- Desarrollo de pipelines de conducción de extremo a extremo en simulador: el modelo demuestra cómo mapear observaciones multimodales a controles continuos a 20 Hz, útil como base para experimentos en CARLA.
+- Benchmark de fusión sensorial: al incluir cámaras, LiDAR, telemetría y waypoints por separado, permite ablaciones para medir la contribución de cada modalidad en el rendimiento de conducción.
+- Despliegue ligero en entornos embebidos: con 1,36 M de parámetros y exportación ONNX, es adecuado para probar inferencia de baja latencia en hardware modesto o en el bucle del simulador.
+- Docencia y formación en aprendizaje por imitación: el pipeline completo (recolección de demos, entrenamiento, evaluación closed-loop) es un caso didáctico realista.
+- Prototipado de controladores de vehículo en simulación: puede integrarse en entornos de prueba de planificación y control para generar trayectorias base antes de sustituir el controlador por uno basado en reglas u optimización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta la diferencia máxima de salida entre la implementación Keras y la ONNX (≈3e-7), que es una métrica de paridad de exportación, no de rendimiento de conducción.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas de rendimiento de conducción (como éxito de ruta, colisiones o desviación lateral) ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1.358.211 parámetros y entradas de 5×96×96×3 y 5×64×64×1, el modelo es extremadamente ligero y cabe holgadamente en cualquier GPU consumer moderna (el peso en FP32 rondaría los 5,4 MB, cálculo derivado del número de parámetros).
-- GPU recomendadas: no disponible en la documentación; por tamaño, cualquier GPU con soporte para ONNX Runtime o TensorFlow/Keras es suficiente, incluidas GTX 1650, RTX 3060, RTX 4090, A100 o H100.
-- Cabe en GPU consumer: sí, con margen amplio, dado el reducido número de parámetros y el tamaño de las entradas.
-- Opciones de despliegue: ONNX Runtime (recomendado por el autor en el ejemplo de uso), Keras/TensorFlow para el formato nativo, y el script `drive.py` del repositorio de GitHub para conducción en CARLA 0.9.16. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles; el único requisito temporal documentado es sostener el bucle de control a 20 Hz en modo síncrono de CARLA.
+- VRAM estimada para inferencia: inferior a 1 GB, dado el tamaño de 1,36 M de parámetros y las entradas de baja resolución (imágenes de 96x96 y LiDAR de 64x64).
+- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es suficiente; también puede ejecutarse en CPU con ONNX Runtime.
+- Cabe en GPU consumer: sí, con amplio margen, e incluso en dispositivos de borde.
+- Opciones de despliegue: ONNX Runtime (ejemplo oficial en la model card), Keras/TensorFlow para cargar `policy.keras`, y el script `drive.py` del repositorio para ejecución dentro de CARLA 0.9.16.
+- Latencia y throughput: no disponibles de forma explícita; el modelo está diseñado para operar a la frecuencia de control de 20 Hz del modo síncrono de CARLA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| carla-imitation-learning (jordykieto) | 1.358.211 | 5 fotogramas multimodales (visión, LiDAR, telemetría, waypoints) | Control de conducción en CARLA | no disponible | Hugging Face (Keras + ONNX) y GitHub |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de otros modelos de la misma categoría (políticas de imitation learning para CARLA) con datos verificables para establecer una comparación cuantitativa.
+No disponible. La información proporcionada no incluye otros modelos de conducción autónoma comparables con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La validación es un hold-out temporal dentro de las propias grabaciones de entrenamiento, no rutas ni mapas retenidos; el rendimiento en generalización a entornos nuevos no está medido.
-- Los waypoints de ruta provienen de información privilegiada del mapa HD (HD-map), lo que introduce una dependencia de datos no disponibles en un vehículo real.
-- Las demostraciones no contienen otros vehículos ni peatones, por lo que el modelo no ha sido expuesto a escenarios de tráfico interactivo.
-- Solo se ha entrenado y probado en los mapas Town01 y Town02 de CARLA; no hay evidencia de funcionamiento en otros mapas ni en el mundo real.
-- Riesgo de alucinación no aplica en el sentido lingüístico, pero existe riesgo de comandos de control erróneos o inseguros ante observaciones fuera de distribución.
-- Licencia no disponible: no puede asumirse permiso para uso comercial sin consultar al autor.
-- Sesgos conocidos: no documentados en la información disponible; cabe esperar sesgo hacia las condiciones de iluminación, tráfico y trazado presentes en las 448 grabaciones.
-- No es un modelo de lenguaje: no admite instrucciones en lenguaje natural, tool calling ni agentes.
-- El repositorio de Hugging Face figura con 0 descargas y 0 likes, sin pipeline declarado ni idiomas, lo que sugiere un modelo de nicho con escasa validación externa.
-- El autor remite a `paper/CLAIMS.md` para distinguir lo medido de lo observado; conviene consultarlo antes de extraer conclusiones sobre capacidades.
+- La validación es un hold-out temporal dentro de las propias grabaciones de entrenamiento, no rutas ni mapas no vistos; el rendimiento en generalización no está demostrado.
+- Los waypoints de ruta provienen de información privilegiada del mapa HD del simulador, lo que limita su traslado a entornos reales sin esa información.
+- Las demostraciones no incluyen otros vehículos ni peatones, por lo que el modelo no ha aprendido a interactuar con tráfico dinámico.
+- Entrenado únicamente en los mapas Town01 y Town02 de CARLA; no se ha evaluado en otros mapas o escenarios.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución.
+- Riesgo de sobreajuste a las trayectorias del piloto automático y de comportamiento frágil ante distribuciones de observación distintas de las de entrenamiento.
+- No es un modelo de lenguaje: no admite instrucciones en lenguaje natural, tool calling ni razonamiento simbólico.
+- El paper incluye una auditoría de afirmaciones (`paper/CLAIMS.md`) que distingue lo medido de lo observado; conviene consultarla antes de extraer conclusiones de rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jordykieto/carla-imitation-learning
-- Repositorio GitHub (código, paper y muestra de datos): https://github.com/JordyKieto/carla-imitation-learning
-- GIF de conducción: https://raw.githubusercontent.com/JordyKieto/carla-imitation-learning/main/assets/driving.gif
-- Auditoría de afirmaciones del paper: https://github.com/JordyKieto/carla-imitation-learning/blob/main/paper/CLAIMS.md
-- Citación (BibTeX): Kieto, Jordy. *Imitation Learning for Autonomous Driving in CARLA*. Technical Report, 2026. https://github.com/JordyKieto/carla-imitation-learning
+- Dataset de demostraciones: https://huggingface.co/datasets/jordykieto/carla-driving-demos
+- Paper (arXiv 2609.17757): https://arxiv.org/abs/2609.17757
+- Repositorio de código: https://github.com/JordyKieto/carla-imitation-learning
+- Demo en YouTube: https://youtu.be/rr_uS4bf0B4
+- Página de investigación del autor: https://jordykieto.tech/research

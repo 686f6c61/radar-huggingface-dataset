@@ -5,7 +5,7 @@
   "author": "UraionLabs",
   "url": "https://huggingface.co/UraionLabs/Nemotron-3.5-Bolt-74B-A9B-24GB-Metal-GGUF",
   "created_at": "2026-10-16T02:41:36.000Z",
-  "updated_at": "2026-10-16T02:54:05.000Z",
+  "updated_at": "2026-12-09T04:42:09.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -70,11 +70,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Quantized Models for nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B ...",
-      "url": "https://huggingface.co/models?other=base_model:quantized:nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF",
-      "snippet": "vor 1 Tag ... UraionLabs/Nemotron-3.5-Bolt-74B-A9B-24GB-Metal-GGUF. Image-Text-to-Text • 74B • Updated in about 3 hours • 133. System theme. Company. TOS ..."
-    }
-  ]
+  "sources": []
 }

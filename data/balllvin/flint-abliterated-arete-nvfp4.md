@@ -1,79 +1,89 @@
 # balllvin/Flint-abliterated-Arete-NVFP4
 
 ## Resumen
-Flint-abliterated-Arete-NVFP4 es una cuantizacion en 4 bits (formato NVFP4 de NVIDIA, via ModelOpt) del modelo Flint, desarrollado originalmente por RecursiveSI, sobre el que balllvin ha aplicado un proceso de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) y un ajuste fino con el dataset NousResearch/arete-data-pairs. El resultado es un modelo conversacional en ingles orientado a generar respuestas sin las restricciones de rechazo tipicas de los modelos alineados.
 
-El modelo tiene 39.785.287.456 parametros totales y una arquitectura de mezcla de expertos (MoE), segun las etiquetas del repositorio. Los pesos se distribuyen en formato safetensors con cuantizacion NVFP4 (4 bits), lo que reduce el repositorio a 22,9 GB. Esta pensado para inferencia eficiente en GPUs con soporte de FP4 (fundamentalmente arquitecturas Blackwell de NVIDIA) y para su uso con la libreria transformers.
+Flint-abliterated-Arete-NVFP4 es un ajuste fino del modelo Flint-abliterated-NVFP4, publicado por el usuario balllvin en Hugging Face. Se trata de un modelo de generacion de texto de arquitectura Mixture-of-Experts (MoE) con aproximadamente 39.800 millones de parametros totales, distribuido en formato NVFP4 (cuantizacion de 4 bits de NVIDIA via modelopt) y con pesos en safetensors compatibles con transformers. El ajuste se ha realizado sobre el dataset NousResearch/arete-data-pairs, orientado a conversacion.
 
-Es relevante porque combina tres tendencias actuales: la cuantizacion de precision muy baja con formatos nativos de hardware (NVFP4), el ajuste fino selectivo para modificar el comportamiento de rechazo y la publicacion de variantes derivadas de modelos base bajo licencia Apache 2.0. El acceso esta restringido (gated) en Hugging Face y el modelo solo declara soporte para ingles.
+La particularidad del modelo es doble: por un lado, la variante "abliterated" implica que se han eliminado o atenuado las direcciones de rechazo en el espacio de activaciones, de modo que el modelo no aplica las negativas aprendidas por alineamiento ante peticiones sensibles. Por otro, el sufijo "Arete" indica un fine-tuning conversacional adicional sobre pares de datos de NousResearch. El resultado es un modelo orientado a dialogo sin restricciones de rechazo, empaquetado en 4 bits para reducir huella de VRAM.
+
+Es relevante ahora porque combina tres tendencias del ecosistema open source: la cuantizacion NVFP4 para servir modelos grandes en hardware Blackwell, la tecnica de abliteration para eliminar el comportamiento de rechazo y el fine-tuning conversacional sobre datasets abiertos. El acceso esta restringido (gated) y la licencia declarada es Apache 2.0, aunque la naturaleza abliterated plantea caveats importantes para uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) segun etiquetas del repositorio; detalles de capas y atencion no disponibles |
-| Parametros totales | 39.785.287.456 |
+| Arquitectura | Mixture-of-Experts (MoE), transformer; detalles de capas y expertos no disponibles |
+| Parametros totales | 39.785.287.456 (~39,8 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits) y 8-bit (etiquetas del repositorio); no se detallan otras variantes |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | NVFP4 (4 bits, modelopt), 8 bits (tag), safetensors cuantizados |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantizacion NVFP4 via ModelOpt) |
+| Formato de pesos | safetensors (NVFP4, cuantizacion de 4 bits con modelopt) |
 
 ## Arquitectura y entrenamiento
-La informacion disponible indica que el modelo base es RecursiveSI/flint, de arquitectura MoE, y que esta variante se ha cuantizado a NVFP4 con ModelOpt de NVIDIA, un formato de 4 bits con escalas por bloque pensado para aprovechar las unidades de computo FP4 de las GPU Blackwell. No se dispone de datos sobre el numero de capas, dimension oculta, numero de expertos, atencion utilizada ni longitud de contexto original.
 
-Sobre el entrenamiento, las etiquetas confirman dos etapas: abliteration sobre el modelo base (modificacion de pesos o activaciones para suprimir la direccion de rechazo) y un ajuste fino posterior con el dataset NousResearch/arete-data-pairs, orientado a conversacion. No se especifican el volumen de tokens, la composicion del dataset, ni si hubo RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
+El modelo es una variante cuantizada en NVFP4 de Flint-abliterated-NVFP4, que a su vez deriva de un modelo base Flint no identificado en la informacion disponible. La arquitectura declarada en las etiquetas es MoE, con 39.785.287.456 parametros totales segun los safetensors. No se especifican el numero de capas, el numero de expertos, el numero de parametros activos por token ni la longitud de contexto nativa, por lo que estos datos deben considerarse no disponibles.
+
+El entrenamiento consta de dos etapas reconocibles: primero una abliteration sobre el modelo Flint original (que elimina las direcciones de rechazo mediante proyeccion ortogonal en las activaciones), y despues un fine-tuning supervisado sobre el dataset NousResearch/arete-data-pairs, un conjunto de pares conversacionales. No hay informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni sobre si se aplico RLHF o DPO en alguna fase. La cuantizacion NVFP4 se realiza con NVIDIA modelopt, que produce pesos de 4 bits con escalas por bloque, pensados para aceleracion en GPUs Blackwell (B200, GB200) y, con soporte parcial, en Ada Lovelace.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles, con enfasis en respuestas directas sin rechazos por contenido.
-- Razonamiento multi-turno en formato chat, segun el pipeline de text-generation y las etiquetas "conversational".
-- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que facilita su despliegue como servicio.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explicito de agentes o razonamiento multi-paso estructurado.
-- Capacidades multilingues limitadas al ingles declarado.
-- No se documentan capacidades de vision, audio ni modo "thinking".
+
+- Generacion de texto conversacional multi-turno en ingles.
+- Fine-tuning especifico sobre pares de dialogo (Arete), orientado a respuestas conversacionales.
+- Comportamiento abliterated: no aplica rechazos aprendidos por alineamiento ante peticiones sensibles.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Razonamiento multi-paso y uso como agente: no confirmado.
+- Capacidades multimodales (vision, audio): no disponibles; el pipeline es text-generation.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Modo thinking explicito: no disponible.
 
 ## Casos de uso
-- Prototipado de asistentes conversacionales en ingles: el modelo puede mantener dialogos multi-turno y servir como base para experimentar con respuestas sin filtros de rechazo, util en entornos de investigacion controlados.
-- Investigacion sobre alineacion y abliteration: permite estudiar como varia el comportamiento del modelo base tras eliminar la direccion de rechazo y aplicar un ajuste fino con pares de datos conversacionales.
-- Evaluacion de cuantizacion NVFP4: sirve como banco de pruebas para medir la degradacion de calidad y las ganancias de rendimiento al pasar un MoE de ~40 000 millones de parametros a 4 bits con ModelOpt.
-- Despliegue en infraestructura Blackwell: el formato NVFP4 aprovecha las unidades FP4 de GPU de ultima generacion, lo que lo hace adecuado para servir inferencia a bajo coste por token en clusters con ese hardware.
-- Generacion de datos sinteticos en ingles: puede utilizarse para producir corpus conversacionales o pares pregunta-respuesta en pipelines de destilacion, con la advertencia de revisar la calidad y los sesgos de salida.
-- Experimentacion con transformers: al publicarse en safetensors y con la libreria transformers, se integra en flujos de evaluacion estandar (generacion, perplexity, comparativas) sin necesidad de herramientas adicionales.
+
+- Investigacion sobre alineamiento y abliteration: el modelo permite estudiar como se comporta un MoE de ~40 B tras eliminar las direcciones de rechazo, comparando respuestas frente a la variante no abliterated. Es adecuado porque el efecto de la abliteration es precisamente el objeto de estudio.
+- Generacion de datos sinteticos sin filtros de rechazo: util para crear datasets de dialogo en dominios donde los modelos alineados se niegan a responder (ficcion, roleplay, escenarios de seguridad ofensiva controlada). El fine-tuning Arete refuerza el formato conversacional.
+- Evaluacion de cuantizacion NVFP4: sirve como banco de pruebas para medir la degradacion de calidad de un MoE de ~40 B al pasar a 4 bits con modelopt, comparando con la version de 8 bits o con el modelo base sin cuantizar.
+- Despliegue en hardware Blackwell: al estar en NVFP4, es candidato para servir en GPUs B200/GB200 con kernels nativos de 4 bits, reduciendo VRAM frente a FP8 o BF16.
+- Chat de roleplay y escritura creativa: el ajuste Arete y la ausencia de rechazos lo hacen adecuado para narrativa interactiva y personajes, con contexto conversacional multi-turno (siempre que la ventana de contexto lo permita; dato no disponible).
+- Experimentacion con tecnicas de cuantizacion extrema en MoE: permite analizar como afecta NVFP4 a la especializacion de expertos y al enrutamiento, un fenomeno poco estudiado en modelos de este tamano.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: el repositorio ocupa 22,9 GB en NVFP4; para inferencia se necesita al menos esa cantidad mas overhead de activaciones y cache KV, por lo que se recomienda un minimo practico de 24-32 GB de VRAM.
-- GPU recomendadas: GPU NVIDIA con soporte nativo de FP4 (familia Blackwell, p. ej. B200) para aprovechar el formato; en arquitecturas anteriores (Hopper, Ada) el formato NVFP4 puede requerir conversion o no estar soportado de forma nativa.
-- GPU de consumo: no es probable que quepa en GPU de consumo de 16 GB; en una RTX 4090 (24 GB) el margen es muy ajustado y depende de la implementacion del kernel NVFP4, actualmente limitada fuera de Blackwell.
-- Opciones de despliegue: transformers es la via declarada; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI para NVFP4.
+
+- VRAM estimada para inferencia: el repo ocupa 22,9 GB en NVFP4, por lo que se necesita al menos ~24 GB de VRAM para cargar los pesos, mas overhead de activaciones y KV cache (que puede elevar el requisito a 30-40 GB segun contexto y batch).
+- GPUs recomendadas: NVIDIA B200, GB200 o H100 con soporte de kernels NVFP4 (Blackwell preferible); en Ada Lovelace (RTX 4090, L40S) el soporte NVFP4 es parcial y puede requerir de-cuantizacion a FP8/BF16.
+- Cabe en GPU consumer: marginalmente en RTX 4090 (24 GB) solo si el overhead se mantiene bajo; en RTX 3090 (24 GB) probablemente no sin offloading a CPU.
+- Opciones de despliegue: transformers con modelopt (ruta nativa), vLLM (soporte NVFP4 dependiente de version), TensorRT-LLM (soporte nativo de NVFP4 en Blackwell). llama.cpp y Ollama no soportan NVFP4 de forma estable.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Flint-abliterated-Arete-NVFP4 | 39,8 B (MoE) | no disponible | NVFP4, 8-bit | Apache 2.0 | Gated en HF |
-| RecursiveSI/flint (base) | no disponible | no disponible | pesos originales | no disponible | HF |
-| Otras variantes abliterated de ~40 B | no disponible | no disponible | GGUF, AWQ, etc. | variable | variable |
+| Flint-abliterated-Arete-NVFP4 | ~39,8 B (MoE) | no disponible | NVFP4 (4 bits) | Apache 2.0 | Gated |
+| Flint-abliterated-NVFP4 (base) | ~39,8 B (MoE) | no disponible | NVFP4 (4 bits) | Apache 2.0 | Gated |
+| Modelo Flint original | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones completas de alternativas comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de modelos comparables de la misma categoria en la informacion proporcionada, por lo que la comparativa se limita a la relacion de parentesco entre el modelo y su base.
 
 ## Limitaciones y advertencias
-- Modelo "abliterated": se ha eliminado deliberadamente el comportamiento de rechazo, por lo que puede generar contenido danino, ofensivo o inseguro sin filtros; no es apto para produccion orientada al publico sin moderacion externa.
-- Riesgo elevado de alucinacion, agravado por la cuantizacion a 4 bits y por el ajuste fino sobre un dataset conversacional no verificado.
-- Solo soporta ingles declarado; el rendimiento en otros idiomas no esta garantizado.
-- No se documenta la longitud de contexto, lo que impide planificar cargas con ventanas largas.
-- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la automatizacion de despliegues.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y la responsabilidad sobre el contenido generado recae en el usuario.
-- La cuantizacion NVFP4 depende de hardware y kernels especificos; la portabilidad a GPUs no Blackwell es limitada y puede degradar la calidad respecto a los pesos originales.
-- Sin descargas ni likes en el momento de la consulta: no hay validacion comunitaria sobre su calidad o estabilidad.
+
+- Modelo abliterated: la eliminacion de direcciones de rechazo implica que puede generar contenido danino, ilegal o inseguro sin filtros. No es apto para aplicaciones de cara al usuario sin moderacion adicional.
+- Solo ingles: la etiqueta de idioma es "en"; el rendimiento en castellano no esta garantizado.
+- Dataset de fine-tuning pequeno y especifico (NousResearch/arete-data-pairs): puede degradar capacidades generales o de codigo/matematicas respecto al modelo base.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; un fine-tuning conversacional sobre pares puede aumentar la tendencia a respuestas plausibles pero incorrectas.
+- Cuantizacion NVFP4: introduce degradacion adicional frente a BF16/FP8, especialmente en tareas de razonamiento y en la especializacion de expertos del MoE.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso en pipelines automatizados.
+- Licencia Apache 2.0 declarada, pero la naturaleza abliterated y el origen del modelo base Flint no estan documentados; conviene verificar la licencia del modelo original antes de uso comercial.
+- Sin datos de contexto, parametros activos ni benchmarks: dificil de evaluar para produccion sin pruebas propias.
+- Fecha de creacion futura (2026-11-15) en los metadatos: posible inconsistencia que conviene verificar.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/balllvin/Flint-abliterated-Arete-NVFP4
-- Modelo base: https://huggingface.co/RecursiveSI/flint
-- Dataset de ajuste: https://huggingface.co/datasets/NousResearch/arete-data-pairs
-- NVIDIA ModelOpt (herramienta de cuantizacion NVFP4): https://github.com/NVIDIA/TensorRT-Model-Optimizer
+- Modelo base: https://huggingface.co/balllvin/Flint-abliterated-NVFP4
+- Dataset de fine-tuning: https://huggingface.co/datasets/NousResearch/arete-data-pairs
+- No se han encontrado papers, blogs, repos ni demos adicionales en la informacion disponible.

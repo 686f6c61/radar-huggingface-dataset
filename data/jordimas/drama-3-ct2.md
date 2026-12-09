@@ -2,98 +2,91 @@
 
 ## Resumen
 
-drama-3-ct2 es una conversión al motor CTranslate2 del modelo de síntesis de voz Fish Audio Drama 3 (fishaudio/drama-3), publicada por el usuario jordimas. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue: toma los pesos originales y los reempaqueta en el formato binario de CTranslate2 para permitir inferencia optimizada, con soporte de CPU y GPU, sin depender de PyTorch en tiempo de ejecución. El repositorio ocupa 47,7 GB y se distribuye bajo la licencia comunitaria de Fish Audio.
+Drama 3 CT2 es la conversión a CTranslate2 del modelo de síntesis de voz Fish Audio Drama 3, publicada por el desarrollador jordimas. No se trata de un modelo nuevo entrenado desde cero, sino de un export optimizado para inferencia sobre CPU que preserva la política de cuantización original: los expertos en FP8 E4M3 con sus escalas por bloques se mantienen intactos, mientras que los pesos sensibles y el códec de audio completo se conservan en FP32. El resultado es un artefacto de aproximadamente 48,54 GB orientado a despliegues de text-to-speech sin GPU.
 
-El interés técnico de esta conversión está en cómo se han preservado los pesos: los expertos del modelo original se mantienen en FP8 E4M3 junto con sus escalas de bloque (block scales), mientras que el resto de pesos y el códec de audio se almacenan en FP32. La mención explícita de "expertos" en la model card apunta a una arquitectura con mezcla de expertos (MoE) en el modelo base, aunque el autor no publica el número de parámetros totales ni activos.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de portabilidad de un modelo TTS de gran tamaño a un runtime alternativo (CTranslate2) con verificación de compatibilidad acotada. Por otro, sirve de referencia sobre las dependencias no triviales que introduce este tipo de conversión: requiere una build específica de CTranslate2 con soporte Drama3, y las versiones probadas (4.8.4 y 4.8.5) no exponen el método `encode_reference` necesario para clonar voces a partir de una grabación.
 
-Es relevante ahora porque permite ejecutar un modelo de TTS de gran tamano en infraestructura sin PyTorch y con cuantización de runtime de CTranslate2, algo poco habitual en el ecosistema de síntesis de voz. La contrapartida es que requiere una compilación personalizada de CTranslate2 con soporte para Drama3, por lo que las versiones estándar de PyPI no sirven. Además, la ficha no documenta idiomas, contexto ni resultados de evaluación, y el repositorio no tiene descargas ni valoraciones en el momento de la consulta.
+La información pública disponible es limitada: la model card se centra en el proceso de conversión y validación, no en las capacidades del modelo base. Los datos sobre arquitectura interna, número de parámetros, contexto o idiomas no están detallados en la documentación proporcionada y se indican como no disponibles cuando corresponde.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. Conversión CTranslate2 de fishaudio/drama-3; la presencia de "expertos" en FP8 E4M3 con escalas de bloque sugiere una arquitectura MoE en el modelo base, sin confirmación del autor |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (modelo de texto a voz; la unidad relevante sería la longitud máxima de texto de entrada, no documentada) |
-| Tipos de cuantización | Expertos en FP8 E4M3 con escalas de bloque; resto de pesos y códec de audio en FP32. En runtime, CTranslate2 admite `compute_type` (`default`, `int8`, `int8_float16`, `float16`) sujeto a la build personalizada |
-| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
-| Licencia | fish-audio-community-license (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | CTranslate2 (directorio de modelo binario con configuración), no safetensors ni GGUF |
-| Modelo base | fishaudio/drama-3 |
-| Pipeline | text-to-speech |
-| Tamano del repositorio | 47,7 GB |
-| Librería | ctranslate2 |
+| Arquitectura | no disponible (modelo base: fishaudio/drama-3; conversión a CTranslate2) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 E4M3 en expertos (con escalas por bloques), FP32 en pesos sensibles y códec; conversión declarada como `float32` que retiene la política `experts_fp8_sensitive_float32` |
+| Idiomas soportados | no disponible (la validación incluye una frase en inglés y otra en catalán) |
+| Licencia | fish-audio-community-license (license: other) |
+| Formato de pesos | CTranslate2 (binario, formato 6, especificación de modelo revisión 1, layout versión 1) |
 
 ## Arquitectura y entrenamiento
 
-El autor no documenta la arquitectura interna del modelo base más allá de la estructura de pesos. Lo que sí se detalla es el proceso de conversión: los tensores correspondientes a los expertos se conservan en FP8 E4M3 con sus escalas de bloque originales, y el resto de pesos junto con el códec de audio se almacenan en FP32. Esta mezcla indica que el modelo base emplea cuantización de precisión mixta por bloques, un esquema habitual en modelos MoE de gran tamano para reducir huella de memoria sin degradar demasiado la calidad. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO.
+No se dispone de información detallada sobre la arquitectura del modelo base Fish Audio Drama 3 en la documentación proporcionada. La model card de esta conversión menciona explícitamente la presencia de "expertos" en FP8 E4M3 con escalas por bloques, lo que sugiere una arquitectura de mezcla de expertos (MoE), aunque no se confirma el diseño completo ni el número de parámetros. Tampoco se documentan los datos de entrenamiento, el volumen de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-La innovación práctica de esta publicación no está en el entrenamiento, sino en el empaquetado: la inferencia se realiza mediante `ctranslate2._ext.Drama3(model_path, device="cpu", compute_type="default")`, una API de extensión que requiere una compilación de CTranslate2 con soporte explícito para Drama3, mantenida en el repositorio github.com/jordimas/CTranslate2. Es decir, el modelo depende de un fork, no de la distribución oficial del motor. Según la model card, la conversión se realizó con el soporte de Fish Audio, lo que sugiere acceso a los pesos y posible validación por parte del desarrollador original, aunque no se aportan métricas de fidelidad entre la salida del modelo original y la convertida.
+La innovación técnica destacable de este artefacto es el proceso de conversión y su política de precisión: se preservan los expertos en FP8 E4M3 con sus escalas originales, se mantienen en FP32 los pesos sensibles y el códec de audio completo, y se serializan 62.726 variables junto con 455 tensores de códec. La revisión actual añade 241 tensores nativos del codificador de referencia que faltaban en la revisión anterior, lo que incrementa el tamaño del archivo en unos 0,83 GB. La conversión se realizó directamente desde el checkpoint original (revisión `dd64a85cd82e9521f7202610ede97b367fc83946`) sin alterar el formato binario ni la versión de layout.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) como función principal del pipeline declarado.
-- Generación de audio con códec integrado, cuyos pesos se conservan en FP32 en esta conversión.
-- Inferencia en CPU mediante `device="cpu"`, y presumiblemente en GPU a través del mismo motor (no documentado explícitamente en la ficha).
-- Control de prosodia, emociones, clonación de voz o selección de hablante: no disponible en la información proporcionada; son capacidades del modelo base que el autor no detalla.
-- Soporte multilingüe: no disponible.
-- Tool calling, function calling, razonamiento multi-paso o modo "thinking": no aplica ni está documentado; es un modelo de audio, no de propósito general.
-- Capacidades de visión o audio de entrada: no disponible.
+- Síntesis de voz (text-to-speech) a partir de texto, con salida en WAV PCM16 según las pruebas de validación.
+- Generación condicionada por referencia: la model card confirma que se completó una generación con códigos de referencia pre-codificados.
+- Codificación de referencias para clonación de voz mediante `encode_reference`, disponible únicamente en builds de CTranslate2 con capacidad de clonación (no en las builds 4.8.4 y 4.8.5 probadas).
+- Soporte de ejecución en CPU con `device="cpu"` y `compute_type="default"`.
+- Capacidades multilingües: no confirmadas de forma amplia; la validación cubre una frase en inglés y una en catalán.
+- Tool calling, agentes, razonamiento multi-paso, visión o audio de entrada: no disponible / no aplicable a un modelo TTS.
 
 ## Casos de uso
 
-- Doblaje y localización de vídeo: el modelo puede generar pistas de voz para sustituir el audio original de un vídeo, integrándose en un pipeline con CTranslate2 en CPU para abaratar costes frente a GPU en procesos por lotes.
-- Audiolibros y contenido largo: síntesis por fragmentos de texto con una voz consistente, aprovechando la inferencia en CPU para procesar capítulos completos en servidores sin GPU dedicada.
-- Asistentes de voz y agentes conversacionales: generación de respuestas habladas en tiempo de ejecución dentro de un servicio backend, sustituyendo a APIs comerciales de TTS cuando la licencia comunitaria lo permita.
-- Accesibilidad: conversión de artículos, documentación o avisos a audio para lectores de pantalla y plataformas de contenido accesible, con despliegue en infraestructura propia.
-- Datos sintéticos para entrenamiento de ASR: generación de corpus de audio etiquetado para ajustar o evaluar sistemas de reconocimiento de voz, con control sobre el texto de entrada.
-- Atención al cliente e IVR: locuciones dinámicas para respuestas telefónicas o mensajes de voz generados a partir de texto variable, donde el coste por petición y la latencia importan más que la variedad de voces.
-- Investigación en síntesis de voz: punto de partida para estudiar cuantización FP8 en modelos MoE de audio y comparar la calidad entre el modelo original en PyTorch y la versión CTranslate2.
+- Síntesis de voz en servidores sin GPU: el artefacto está pensado para CTranslate2 en CPU, lo que permite desplegar TTS en infraestructura convencional sin aceleradores dedicados, a costa de un archivo de unos 48,54 GB en disco y tiempos de carga elevados.
+- Clonación de voz a partir de grabaciones: usando una build de CTranslate2 con `encode_reference`, se puede codificar una muestra de audio mono a 44.100 Hz en float32 y construir un prompt de referencia con los códigos y la transcripción correspondiente.
+- Generación condicionada por referencia en pipelines por lotes: útil para producir locuciones con una voz consistente en catálogos de audiolibros, cursos o contenido formativo, siempre que se pre-codifiquen las referencias una vez y se reutilicen.
+- Prototipado e investigación en TTS sobre CPU: permite experimentar con un modelo de gran tamaño sin GPU, aunque la validación publicada es acotada y no garantiza calidad perceptual.
+- Integración en herramientas de accesibilidad: lectura de texto a voz en aplicaciones de escritorio o servidores internos donde no se dispone de hardware especializado.
+- Evaluación comparativa de runtimes: sirve como banco de pruebas para medir el impacto de la política FP8/FP32 en CTranslate2 frente a otras implementaciones del modelo base.
+- Localización de contenido a catalán: la validación incluye una frase en catalán con generación condicionada por referencia, lo que sugiere viabilidad para este idioma, aunque sin garantías de cobertura amplia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card no incluye métricas objetivas (MOS, WER, similitud de hablante), ni comparaciones con el modelo base, ni mediciones de latencia o throughput. Tampoco se han encontrado datos en la búsqueda web realizada, cuyos resultados no guardaban relación con el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una comprobación de compatibilidad acotada en CPU: una frase TTS en inglés y una frase condicionada por referencia en catalán, ambas finalizadas con EOS y con cero errores de palabra en transcripción automática. El autor indica explícitamente que no se trata de una afirmación sobre similitud de voz, calidad perceptual ni validación en CUDA.
 
 ## Requisitos de hardware
 
-- Requisito previo no negociable: compilar CTranslate2 desde el fork github.com/jordimas/CTranslate2. Las builds de PyPI pueden no cargar el modelo.
-- VRAM estimada: el repositorio pesa 47,7 GB (expertos FP8 + resto FP32). Cargar el conjunto completo en memoria de GPU requiere del orden de 48 GB o más, sin contar activaciones ni buffers del códec. Cifra estimada a partir del tamano del repo, no publicada por el autor.
-- GPU recomendadas para carga completa en memoria: A100 80 GB, H100 80 GB, L40S 48 GB (al límite). No cabe en GPU de consumo de 24 GB (RTX 4090, 3090) sin cuantización adicional de la que el repositorio no ofrece variantes.
-- Inferencia en CPU: soportada explícitamente (`device="cpu"`), lo que implica un requisito de RAM cercano al tamano del modelo y latencias no documentadas; en la práctica exige servidores con 64 GB de RAM o más.
-- Opciones de despliegue: API Python de CTranslate2 con la extensión `Drama3`. No hay soporte en vLLM, TGI, llama.cpp ni Ollama, ya que el formato de pesos y el motor son específicos.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el artefacto está orientado a CPU.
+- Espacio en disco: aproximadamente 48,54 GB para el archivo del modelo; el repositorio completo ocupa 96,3 GB.
+- GPU recomendadas: no disponibles; no se ha validado CUDA según la model card.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: CTranslate2 con soporte Drama3 (builds probadas 4.8.4 y 4.8.5 para TTS ordinario; build de desarrollo con clonación para `encode_reference`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput: no disponibles. La model card advierte que los pesos adicionales del codificador de referencia pueden aumentar el uso de memoria y el tiempo de carga incluso si el runtime no utiliza el codificador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| jordimas/drama-3-ct2 | TTS (MoE presumible, no confirmado) | No disponible | No disponible | fish-audio-community-license | CTranslate2 |
-| fishaudio/drama-3 | TTS (modelo original) | No disponible | No disponible | fish-audio-community-license | No disponible en esta información |
-| Fish Speech / OpenAudio (familia Fish Audio) | TTS | No disponible | No disponible | No disponible en esta información | No disponible en esta información |
-| Coqui XTTS v2 | TTS multilingüe con clonación | No disponible en esta información | No disponible | Coqui Public Model License (no comercial) | No disponible en esta información |
-| Kokoro-82M | TTS ligero | 82 M | No disponible | Apache 2.0 | safetensors / ONNX |
+| jordimas/drama-3-ct2 | no disponible | no disponible | fish-audio-community-license | CTranslate2 | Conversión CPU del modelo base; ~48,54 GB |
+| fishaudio/drama-3 | no disponible | no disponible | fish-audio-community-license | no disponible | Modelo base original del que deriva esta conversión |
+| Otros modelos TTS open source de gran tamano | no disponible | no disponible | variable | variable | No se dispone de datos comparativos en la información proporcionada |
 
-La comparación cuantitativa con alternativas no es posible con los datos disponibles: no se han publicado parámetros, contexto ni métricas de calidad para drama-3 ni para esta conversión. La diferencia más objetiva frente a XTTS v2 y Kokoro es de empaquetado y licencia: Kokoro es Apache 2.0 y cabe en hardware de consumo, mientras que esta conversión exige ~48 GB de memoria y una licencia comunitaria con posibles restricciones comerciales.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un fork: sin la compilación personalizada de CTranslate2, el modelo no carga. Esto complica el mantenimiento, la actualización de seguridad y la reproducibilidad en producción.
-- Licencia fish-audio-community-license: no es una licencia open source estándar. Es imprescindible revisar el archivo LICENSE y el Notice del repositorio antes de cualquier uso comercial; no se detallan aquí sus términos porque no están incluidos en la información disponible.
-- Ausencia total de documentación sobre idiomas: no se puede asumir soporte de castellano ni de ninguna otra lengua concreta sin pruebas propias.
-- Riesgo de alucinación y artefactos de audio: en TTS se traduce en prosodia incorrecta, pronunciación errónea, ruido, cortes o repeticiones; no hay métricas publicadas que cuantifiquen la tasa de fallo.
-- Sin datos de fidelidad de la conversión: no se documenta la degradación introducida por mantener expertos en FP8 ni por usar FP32 en el códec, ni se compara la salida con el modelo original.
-- Sesgos: no documentados. En modelos de voz, los sesgos de acento, género y calidad por variedad lingüística suelen depender de la distribución del corpus de entrenamiento, que aquí se desconoce.
-- Uso dual y suplantación de identidad: al ser un modelo de síntesis de voz, existe riesgo de clonación no consentida. La licencia y la legislación aplicable (por ejemplo, obligaciones de etiquetado de contenido sintético) deben evaluarse antes de desplegarlo de cara al público.
-- Huella de memoria elevada: 47,7 GB en disco y una necesidad de memoria del mismo orden limitan su uso a servidores; no es viable en portátiles ni en GPU de consumo sin trabajo adicional de cuantización.
-- Repositorio sin tracción: 0 descargas y 0 valoraciones en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
+- La validación publicada es acotada: una frase en inglés y una en catalán, en CPU, sin evaluación de calidad perceptual ni de similitud de voz.
+- No hay validación en CUDA documentada; el rendimiento y la corrección en GPU no están confirmados.
+- Las builds probadas de CTranslate2 (4.8.4 y 4.8.5) no exponen `encode_reference`, por lo que la clonación directa desde una grabación requiere una build específica con esa capacidad.
+- El modelo requiere una build de CTranslate2 con soporte Drama3; no funciona con instalaciones estándar.
+- El tamaño del archivo (~48,54 GB) y del repositorio (96,3 GB) implica requisitos de almacenamiento y tiempos de carga considerables.
+- No se debe recuantizar la base a INT8 al reproducir las comprobaciones del autor; hacerlo altera la política de precisión documentada.
+- La licencia fish-audio-community-license es de tipo "other" y puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE y el Notice antes de un despliegue en producción.
+- Riesgo de sesgos y alucinaciones: no documentado en la información disponible, pero aplicable a cualquier sistema TTS en cuanto a fidelidad de pronunciación y contenido generado.
+- Cobertura de idiomas no confirmada más allá de los dos idiomas de la validación.
+- El número de descargas (26) y de likes (0) indica una adopción muy limitada, con escasa validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jordimas/drama-3-ct2
 - Modelo base: https://huggingface.co/fishaudio/drama-3
-- Fork de CTranslate2 con soporte Drama3: https://github.com/jordimas/CTranslate2
-- Fish Audio (desarrollador del modelo base): https://fish.audio
-- No se han encontrado otros enlaces relevantes (papers, blogs, demos) en la búsqueda web realizada.
+- Build de CTranslate2 con soporte Drama3: https://github.com/jordimas/CTranslate2
+- Archivo de validación: https://huggingface.co/jordimas/drama-3-ct2/blob/main/validation.json
+- Licencia: https://huggingface.co/jordimas/drama-3-ct2/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/jordimas/drama-3-ct2/blob/main/Notice

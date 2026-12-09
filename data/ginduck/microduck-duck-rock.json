@@ -39,16 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hugging Face Opens Pre-Orders for $399 Microduck RL Biped - AI Weekly",
-      "url": "https://aiweekly.co/alerts/hugging-face-opens-pre-orders-for-399-microduck-rl-biped",
-      "snippet": "For $399, Hugging Face's Pollen Robotics unit is taking pre-orders on Microduck, a 25-centimeter bipedal duck robot with 15 motors, a camera, a small…"
-    },
-    {
-      "title": "Buy Microduck: Small robot. Super smart.",
-      "url": "https://microducks.org/",
-      "snippet": "Buy Microduck, the 10 inch bipedal AI robot by Pollen Robotics × Hugging Face, shown by Jensen Huang at NVIDIA GTC Berlin. Official preorders from $499."
-    }
-  ]
+  "sources": []
 }

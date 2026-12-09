@@ -5,7 +5,7 @@
   "author": "dunghoang300699",
   "url": "https://huggingface.co/dunghoang300699/Tacotron2",
   "created_at": "2026-12-08T15:58:26.000Z",
-  "updated_at": "2026-12-08T15:58:40.000Z",
+  "updated_at": "2026-12-09T06:55:25.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -16,9 +16,9 @@
   "tags": [
     "safetensors",
     "tts",
+    "tacotron2",
+    "hifigan",
     "vietnamese",
-    "mms-tts",
-    "openvoice-v2",
     "vi",
     "region:us"
   ],

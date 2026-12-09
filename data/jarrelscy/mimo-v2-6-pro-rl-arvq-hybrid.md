@@ -2,92 +2,103 @@
 
 ## Resumen
 
-`jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid` es un checkpoint de cuantizacion de terceros derivado del modelo base `XiaomiMiMo/MiMo-V2.6-Pro-RL`, publicado por el usuario jarrelscy bajo licencia MIT. Se trata de una conversion experimental que combina tecnicas de cuantizacion NVFP4 y ARVQ (codebooks FP4 independientes por experto enrutado, con escalas de bloque en FP16), preservando los pesos multimodales de vision y audio, el tokenizador de audio, el MTP embebido y los pesos separados de DFlash del modelo original. El repositorio ocupa 57,5 GB y declara 25.045.703.810 parametros reales leidos de los ficheros safetensors.
+MiMo-V2.6-Pro-RL-ARVQ-hybrid es una comprobación experimental de cuantización del modelo XiaomiMiMo/MiMo-V2.6-Pro-RL, publicada por el usuario jarrelscy. No es un modelo entrenado desde cero, sino una conversión de pesos del modelo base de Xiaomi a un esquema mixto de precisión reducida: una parte de los expertos enrutados usa NVFP4 y el resto usa libros de código ARVQ FP4 con escalas de bloque en FP16. El objetivo es reducir el espacio en disco y los requisitos de memoria en inferencia manteniendo el comportamiento del profesor original.
 
-El punto clave para cualquier evaluacion es que se trata de un artefacto en estado *work-in-progress*. La propia model card advierte de que el ajuste incremental inicial y la fase de PV (probablemente *post-validation* o *progressive validation*, no aclarado) estan en curso, que faltan capas por procesar y que "las capas ausentes no son utilizables". En consecuencia, no es un checkpoint de servicio completo ni validado: el autor indica explicitamente que la calidad multimodal y el servicio con contexto de 1M sobre SM120 no estan verificados.
+El checkpoint cuenta con 118.995.574.417 parámetros totales según los safetensors, con un repositorio de 660 GB. La model card describe una arquitectura MoE con 26.496 expertos enrutados distribuidos en 69 capas, además de pesos de backbone, MTP, visión, audio, tokenizador de audio y DFlash. La calibración y la evaluación de calidad publicadas son exclusivamente de texto.
 
-Su relevancia ahora mismo es, por tanto, acotada al ambito de la investigacion en cuantizacion extrema: sirve como material de estudio sobre asignacion de codebooks FP4 por experto en arquitecturas MoE multimodales, y como banco de pruebas para el fork de vLLM que el propio autor mantiene para SM120. No es un modelo recomendable para produccion en su estado actual.
+La relevancia de esta ficha es doble: por un lado, documenta un caso real de cuantización extrema por experto en un MoE de gran tamaño; por otro, el propio autor declara el checkpoint como experimental y no listo para producción (`production_ready=false`), con la paridad en runtime de servicio, el despliegue en SM120 y el ajuste de memoria para 1M de contexto aún sin cualificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con enrutado por experto; modelo multimodal con vision y audio segun la model card. Detalle completo de la arquitectura base: no disponible |
-| Parametros totales | 25.045.703.810 (dato real de safetensors) |
+| Arquitectura | MoE (transformer con expertos enrutados), pesos de backbone, MTP, vision, audio, audio-tokenizer y DFlash |
+| Parametros totales | 118.995.574.417 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible; la model card menciona "SM120 1M-context serving" sin verificar |
-| Tipos de cuantizacion | Hibrida NVFP4 + ARVQ: expertos enrutados en FP4 con codebooks independientes y escalas de bloque FP16 (2,125 bpw incluyendo escalas); pesos no-expert preservados en FP8/BF16 |
+| Longitud de contexto | no disponible (la model card menciona 1M de contexto como objetivo no cualificado) |
+| Tipos de cuantizacion | Hibrido: NVFP4 en 1325 de 26496 expertos enrutados; ARVQ FP4 con libros por experto y escalas de bloque FP16 en el resto |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (con `custom_code`, tag `nvfp4_arvq_hybrid`); repositorio de 57,5 GB |
+| Formato de pesos | safetensors (libreria vllm, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe el esquema de cuantizacion, no la arquitectura base completa. Se sabe que el modelo es un MoE multimodal (conserva pesos de vision y audio, tokenizador de audio, MTP embebido y pesos DFlash separados) y que los expertos enrutados se cuantizan con codebooks FP4 independientes por experto, con escalas de bloque en FP16, alcanzando 2,125 bits por peso incluyendo escalas. No hay poda de expertos: todos los expertos enrutados se asignan a ARVQ en esta linea base inicial de memoria, mientras que los pesos no-expert se preservan desde la release original en FP8/BF16. La model card aclara que esta asignacion inicial no constituye una "hot allocation" medida.
+El modelo base es un MoE de gran escala con 26.496 expertos enrutados repartidos en 69 capas. Esta conversión no reentrena el modelo: aplica una asignación global de precisión basada en el beneficio de error de salida ponderado por enrutamiento, medida sobre 65.536 tokens de calibración exclusivos de entrenamiento. 1325 expertos reciben NVFP4 y el resto conserva libros de código ARVQ FP4 por experto con escalas de bloque FP16.
 
-En cuanto al proceso de ajuste, la fase PV emplea una perdida sobre la salida MoE con la misma entrada, optimizador Adam, propuestas de indices discretos ponderadas por activacion y seleccion de checkpoint sobre un conjunto reservado. El entrenamiento usa la tokenizacion de texto nativa de MiMo sobre la mezcla de fuentes de calibracion previa. Tanto el numero de tokens de entrenamiento del modelo base como la composicion exacta del dataset, la presencia de RLHF/DPO y cualquier innovacion arquitectonica adicional (atencion lineal, decodificacion especulativa, etc.) figuran como no disponibles en la informacion proporcionada.
+El proceso de ajuste posterior a la vectorización (PV) se completó para las capas 21 a 69, mientras que las capas 1 a 20 conservan candidatos aceptados en una campaña anterior (la capa 9 mantiene la inicialización). La capa 69 requirió una reparación: el experto 7 presentaba desbordamiento FP16 en el SwiGLU, por lo que se redujeron a la mitad las escalas de la proyección up y se duplicaron las de down, preservando la función matemática. Tras la reparación, el error RMS relativo de validación MoE bajó de 0,787677 a 0,579308 y el de auditoría de 0,870055 a 0,766571. La emulación independiente del modelo completo sobre 16.368 tokens puntuados arroja una KL profesor-alumno de 0,824378 nats/token, perplejidad del profesor nativo de 8,799630, perplejidad del alumno híbrido de 10,273446 y exceso de NLL de 0,154853 nats/token.
 
 ## Capacidades
 
-- Generacion de texto multimodal: el checkpoint conserva los pesos de vision y audio del modelo base, aunque el alcance real de estas capacidades no esta verificado.
-- Procesamiento de audio: se conserva el tokenizador de audio, lo que sugiere soporte de entradas o salidas de audio, sin validacion publicada.
-- Razonamiento y codigo: no disponible; no hay evaluaciones ni descripcion de capacidades en la informacion proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo *thinking* o modos especiales: el modelo conserva el MTP (multi-token prediction) embebido y pesos DFlash separados, pero su funcionamiento efectivo en este checkpoint no esta documentado.
-- Estado de validacion: el checkpoint no esta completo ni validado para servicio; las capas ausentes no son utilizables.
+- Generación de texto y razonamiento heredados del modelo base MiMo-V2.6-Pro-RL.
+- Codigo y matematicas: capacidades del modelo base, no reentrenadas en esta conversión.
+- Vision: los pesos de visión se conservan en el checkpoint, aunque la calibración y la evaluación publicadas son solo de texto.
+- Audio: se conservan pesos de audio, tokenizador de audio y DFlash.
+- Tool calling y function calling: no documentado en la información disponible.
+- Agentes y razonamiento multi-paso: no documentado en la información disponible.
+- Capacidades multilingües: no documentadas en la información disponible.
+- Modo thinking: no documentado en la información disponible.
 
 ## Casos de uso
 
-- Investigacion en cuantizacion FP4 de MoE: el checkpoint permite estudiar como se comporta una asignacion de codebooks FP4 independientes por experto (2,125 bpw) frente a los pesos FP8/BF16 originales, midiendo degradacion por capa.
-- Analisis de pipelines de calibracion ARVQ: util para reproducir o auditar la metodologia descrita (perdida sobre salida MoE con misma entrada, Adam, indices discretos ponderados por activacion) sobre modelos de escala similar.
-- Pruebas de kernels NVFP4 en hardware SM120: el fork de vLLM del autor esta orientado a SM120, por lo que este repositorio sirve para validar rutas de ejecucion FP4 en GPUs Blackwell.
-- Desarrollo de infraestructura de servicio con contexto muy largo: si se confirma el objetivo de 1M tokens de contexto, es un banco de pruebas para estrategias de KV cache y memoria en GPU de gran capacidad, siempre que se complete el checkpoint.
-- Evaluacion comparativa de calidad multimodal preservada: al retener pesos de vision y audio, permite medir si la cuantizacion de los expertos degrada tareas cross-modales, algo relevante para futuras recetas de compresion.
-- Docencia y formacion tecnica: como ejemplo documentado de cuantizacion hibrida NVFP4+ARVQ aplicada a un modelo de 25B parametros, con metricas de tamano (57,5 GB) y bpw explicitas.
-- Advertencia general: ninguno de estos casos debe plantearse en produccion con el estado actual del repositorio, ya que faltan capas y la validacion esta pendiente.
+- Investigación en cuantización de MoE: sirve como referencia reproducible para estudiar asignación de precisión por experto y el impacto de NVFP4 frente a ARVQ FP4 en un modelo de 119B parámetros.
+- Evaluación de emulación de calidad: los informes `evaluation/full_model.json` y `evaluation/layer69_recovery.json` permiten auditar la degradación medida (KL, perplejidad, exceso de NLL) antes de adoptar el checkpoint.
+- Despliegue experimental con vLLM: el repositorio declara `library_name: vllm` y código personalizado, por lo que se usaría para probar la carga del checkpoint en ese runtime, aceptando que la paridad de servicio no está verificada.
+- Estudio de recuperación de expertos problemáticos: la reparación de la capa 69 documenta un caso práctico de desbordamiento FP16 en SwiGLU y su corrección mediante reequilibrado de escalas.
+- Base para comparativas de huella de memoria: con 660 GB de repositorio, permite medir el ahorro frente al modelo base en entornos con VRAM limitada.
+- Análisis de procedencia de pesos: `pv_progress.json` y `upload_verification.json` permiten rastrear el origen de cada capa y verificar hashes, útil en auditorías de artefactos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de evaluación son métricas de emulación de calidad, no benchmarks estándar:
+
+| Metrica | Valor |
+|---|---|
+| Tokens de evaluacion | 16.368 (documentos excluidos de PV, validacion y seleccion) |
+| KL profesor-alumno | 0,824378 nats/token |
+| Perplejidad profesor nativo | 8,799630 |
+| Perplejidad alumno hibrido | 10,273446 |
+| Exceso de NLL | 0,154853 nats/token |
+| Error RMS relativo MoE (validacion, capa 69) | 0,787677 → 0,579308 |
+| Error RMS de auditoria (capa 69) | 0,870055 → 0,766571 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 57,5 GB; cargar los pesos completos requiere aproximadamente 60-65 GB de memoria, sin contar memoria de activaciones ni KV cache. Estimacion orientativa, no confirmada por el autor.
-- Contexto largo: con una ventana de hasta 1M tokens, el KV cache dominaria el consumo de memoria y exigiria varias GPUs o tecnicas de offload; no hay cifras publicadas.
-- GPU recomendadas: el fork de servicio esta orientado a SM120 (familia Blackwell, por ejemplo B200 o RTX Pro 6000 Blackwell). No hay confirmacion de funcionamiento correcto en H100 (SM90) ni en generaciones anteriores, dado que los kernels NVFP4 dependen del soporte hardware.
-- GPU de consumo: no cabe en una unica GPU de consumo de gama alta actual (32 GB en RTX 5090), y las GPUs anteriores a Blackwell (RTX 4090, SM89) carecen de soporte FP4 nativo.
-- Opciones de despliegue: vLLM mediante el fork del autor (`jarrelscy/vllm-mimo-v26-arvq-sm120`). Compatibilidad con llama.cpp, Ollama o TGI: no disponible. El formato safetensors con `custom_code` implica que los frameworks genericos no cargaran el modelo sin soporte especifico.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial. Con 118.995.574.417 parámetros, una inferencia en FP16 requeriría del orden de 238 GB solo para pesos; el esquema híbrido NVFP4/ARVQ reduce esa cifra, pero el autor no publica el total exacto.
+- GPU recomendadas: no disponibles en la información proporcionada. La model card menciona SM120 como objetivo de servicio aún no cualificado.
+- GPU de consumo: no confirmado. El tamaño del repositorio (660 GB) y el número de parámetros hacen improbable un despliegue completo en GPU de consumo.
+- Opciones de despliegue: vLLM (librería declarada, con `custom_code`). No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card indica que la prueba de paridad en runtime de servicio no se ha realizado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
-|---|---|---|---|---|---|
-| jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid | 25.045.703.810 | no disponible (1M sin verificar) | NVFP4+ARVQ hibrida, 2,125 bpw en expertos | MIT | Work-in-progress, sin validar, 0 descargas |
-| XiaomiMiMo/MiMo-V2.6-Pro-RL (base) | no disponible | no disponible | Pesos originales FP8/BF16 preservados en parte | MIT | Release oficial de Xiaomi; referencia del proceso de cuantizacion |
-| Alternativas de terceros de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| MiMo-V2.6-Pro-RL-ARVQ-hybrid | 118.995.574.417 | no disponible | MIT | Experimental, `production_ready=false` |
+| XiaomiMiMo/MiMo-V2.6-Pro-RL (base) | no disponible | no disponible | no disponible | Modelo de referencia del que deriva |
+| Otras conversiones del mismo base | no disponible | no disponible | no disponible | No documentadas en la información disponible |
 
-No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de contexto para comparar el rendimiento frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Checkpoint incompleto: la model card indica que el ajuste inicial y la fase PV estan en curso y que las capas ausentes no son utilizables. El modelo no es un artefacto de servicio validado.
-- Sin validacion de calidad: la calidad multimodal esta explicitamente sin verificar y no se ha publicado ninguna evaluacion de degradacion respecto al modelo base.
-- Riesgo elevado de alucinacion y de salidas degeneradas: al tratarse de pesos parcialmente procesados, cualquier inferencia puede producir resultados incorrectos de forma no controlada.
-- Contexto no confirmado: el servicio con 1M tokens sobre SM120 se menciona como objetivo, no como capacidad verificada.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingue.
-- Restricciones de licencia: licencia MIT, que en principio permite uso comercial, pero hereda las condiciones del modelo base `XiaomiMiMo/MiMo-V2.6-Pro-RL`; conviene revisar la licencia del modelo base antes de cualquier uso comercial. MIT no implica ninguna garantia de funcionamiento.
-- Dependencia de codigo personalizado: los tags `custom_code` y `nvfp4_arvq_hybrid` implican que la carga requiere soporte especifico; los frameworks estandar probablemente fallen o ignoren parte de los pesos.
-- Dependencia de hardware: los kernels NVFP4 requieren GPUs SM120 (Blackwell); no hay evidencia de funcionamiento en arquitecturas anteriores.
-- Ausencia de traccion: 0 descargas y 0 likes en el momento de la consulta, sin historial de validacion por terceros.
-- Sesgos conocidos: no disponible, al no haberse publicado evaluaciones.
+- Checkpoint experimental: el autor declara explícitamente `production_ready=false`.
+- La evaluación de calidad es una emulación aritmética de calibración, no una prueba de paridad en runtime de servicio.
+- El despliegue en SM120 y el ajuste de memoria para 1M de contexto están sin cualificar.
+- Los errores relativos publicados se normalizan por la salida del MoE, no por el bloque residual completo, lo que limita su interpretación.
+- Los orígenes mixtos de las capas (1-20 de una campaña anterior, 21-69 de la pasada PV) no deben interpretarse como una campaña híbrida única de 69 capas.
+- La reparación de la capa 69 altera escalas de proyección; la cuantización y el redondeo de activaciones pueden diferir del modelo original.
+- Calibración y evaluación solo de texto: el comportamiento de visión y audio tras la cuantización no está verificado.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; se heredan del modelo base.
+- Idiomas soportados: no disponibles.
+- Licencia MIT, que permite uso comercial, pero sin garantías de calidad del checkpoint experimental.
+- Solo 30 descargas y 4 likes: comunidad muy reducida, sin validación externa publicada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid
+- Hugging Face: https://huggingface.co/jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL
-- Fork de vLLM para servicio en SM120: https://github.com/jarrelscy/vllm-mimo-v26-arvq-sm120
-- Fichero de progreso de la fase PV: `pv_progress.json` (incluido en el repositorio)
-- La busqueda web realizada no devolvio resultados relevantes sobre el modelo: los unicos enlaces obtenidos pertenecen a un sitio de calculadoras de hipotecas, sin relacion alguna con este modelo.
+- Informe de evaluación completo: `evaluation/full_model.json` (en el repositorio)
+- Informe de recuperación de capa 69: `evaluation/layer69_recovery.json` (en el repositorio)
+- Progreso de PV por capa: `pv_progress.json` (en el repositorio)
+- Informes de PV: `pv_reports/` (en el repositorio)
+- Verificación de subida: `upload_verification.json` (en el repositorio)

@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Evo1-1-7B-8K es un port minimalista para Hugging Face de la variante 1-7B-8K del modelo Evo 1, un modelo fundacional de ADN de ~7.000 millones de parámetros desarrollado originalmente por Together Computer. El port, realizado por Taykhoom, corrige cuatro deficiencias de la implementación original con `trust_remote_code`: expone el backbone sin cabeza LM, permite `output_hidden_states` y `output_attentions`, posibilita cambiar el backend de atención en tiempo de carga y elimina la dependencia obligatoria de `flash_attn`. La paridad numérica con el checkpoint de referencia se ha verificado como bit-exacta.
+Evo1-1-7B-8K es un port a Hugging Face del modelo fundacional de ADN Evo 1 en su variante de 7B parámetros con contexto de 8.192 tokens, desarrollado originalmente por Together AI y reempaquetado por Taykhoom. Se trata de un modelo de lenguaje especializado en secuencias genómicas, entrenado sobre ADN procariota completo, que emplea la arquitectura híbrida StripedHyena en lugar del transformer convencional. Resuelve el problema de modelar secuencias de ADN de forma generativa a nivel de byte, sin tokenizador biológico intermedio.
 
-El modelo emplea una arquitectura StripedHyena, un diseño híbrido que combina 29 bloques basados en el operador Hyena (filtros IIR de ganancia no acotada) con 3 bloques de atención multi-cabeza causal, distribuidos en los índices de capa 8, 16 y 24. Se entrenó con un objetivo de predicción del siguiente token a nivel de byte sobre aproximadamente 300.000 millones de tokens del dataset OpenGenome, compuesto por genomas completos de procariotas, con una ventana de contexto de 8.192 tokens. Su relevancia actual radica en que permite a la comunidad investigadora usar un modelo genómico de última generación sin parchear código, con soporte para generación de secuencias, extracción de embeddings y scoring de log-probabilidades.
+El port corrige cuatro limitaciones del repositorio de referencia: expone `output_hidden_states` y `output_attentions`, permite seleccionar el backend de atención en tiempo de carga y publica el backbone desnudo vía `AutoModel`. La implementación es numéricamente idéntica (bit-exact) a la referencia de Together AI cuando se usa `flash_attention_2` en bfloat16.
+
+Con 6.452.781.056 parámetros reales según safetensors, licencia Apache 2.0 y un tamaño de repositorio de 12,9 GB, es relevante para investigadores en genómica computacional que necesitan embeddings de ADN de alta calidad o generación de secuencias, y que requieren acceso a estados intermedios sin parchear el código del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StripedHyena (29 bloques Hyena + 3 bloques MHA causales) |
+| Arquitectura | StripedHyena (29 bloques Hyena + 3 bloques MHA causal) |
 | Parametros totales | 6.452.781.056 (~7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | No disponible (solo pesos bf16 en safetensors) |
-| Idiomas soportados | No disponible (modelo de ADN, no de lenguaje natural) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (contexto de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; fp32 para `poles`/`residues` e `inv_freq`) |
+| Idiomas soportados | no disponible (modelo de ADN, no de lenguaje natural) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers, con `trust_remote_code`) |
+| Formato de pesos | safetensors (librería transformers, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-Evo1-1-7B-8K utiliza la arquitectura StripedHyena, un diseño híbrido que intercala capas de atención con capas basadas en el operador Hyena. De las 32 capas totales, 3 son de atención multi-cabeza causal (con 32 cabezas, dimensión de embedding 4096 y RoPE con base 10000) y las 29 restantes son bloques Hyena con un tamaño de estado de 8. La dimensión oculta de la FFN es 10.928 con activación GELU con compuerta, y la normalización es RMSNorm con épsilon 1e-6. El vocabulario es de 512 entradas, donde los bytes UTF-8 crudos (IDs 0-255) se rellenan hasta 512; el byte 0 actúa como EOD/EOS y el byte 1 como PAD.
+El modelo sigue la arquitectura StripedHyena, un híbrido que intercala 29 capas Hyena (convoluciones implícitas de filtro IIR de estado 8, sin softmax) con 3 capas de atención multi-cabeza causal en los índices [8, 16, 24]. Cuenta con 32 capas, 32 cabezas de atención, dimensión de embedding 4096, FFN gated GELU de dimensión 10.928, normalización RMSNorm (eps 1e-6) y codificación posicional RoPE con base 10.000. El vocabulario es de 512 entradas (relleno sobre los 256 bytes UTF-8 crudos), donde el byte 0 actúa como EOD/EOS y el byte 1 como PAD.
 
-El entrenamiento se realizó con un objetivo de predicción del siguiente token a nivel de byte sobre el dataset OpenGenome, que contiene aproximadamente 300.000 millones de tokens de genomas completos de procariotas. El checkpoint de partida es `togethercomputer/evo-1-8k-base@1.1_fix`. El modelo se entrenó en bfloat16, aunque los parámetros de los filtros Hyena en forma modal (`poles` y `residues`) y las frecuencias rotatorias (`inv_freq`) se mantienen en fp32 por estabilidad numérica. El port incluye código remoto que restaura automáticamente estos invariantes tras la carga y tras llamadas a `.to()`, `.half()` o `.bfloat16()`.
-
-Una innovación destacable del port es la verificación de paridad bit-exacta con la implementación de referencia: con `attn_implementation="flash_attention_2"` en bf16, el error máximo absoluto es 0.000e+00 en todos los niveles de representación. Con los backends `sdpa` o `eager`, las diferencias numéricas se amplifican debido a la ganancia no acotada de los filtros Hyena, llegando a un error relativo de aproximadamente el 1% en el flujo residual intermedio, aunque la salida final tras RMSNorm permanece acotada.
+El preentrenamiento usa el objetivo causal de predicción del siguiente byte sobre OpenGenome, un corpus de aproximadamente 300.000 millones de tokens de ADN de genomas procariotas completos. El checkpoint de origen es `togethercomputer/evo-1-8k-base@1.1_fix`. Se entrenó en bfloat16, manteniendo los parámetros de filtro en forma modal (`poles`/`residues`) y `inv_freq` en fp32 por estabilidad numérica. No se menciona RLHF ni DPO; el modelo es una base sin ajuste por preferencias. Como innovación técnica destaca el chunking de canales (`channel_chunk_size=1024`) para reducir memoria pico en entradas largas sin alterar la salida.
 
 ## Capacidades
 
-- Generacion de secuencias de ADN a nivel de byte: el modelo predice el siguiente token (byte) en una secuencia genomica, permitiendo generar fragmentos de ADN procariota con coherencia estadistica.
-- Extraccion de embeddings de secuencias: el port expone el backbone sin cabeza LM mediante `AutoModel.from_pretrained`, lo que permite obtener representaciones vectoriales de secuencias de ADN para tareas downstream.
-- Scoring de secuencias: al ser un modelo autorregresivo, puede calcular log-probabilidades de secuencias dadas, util para evaluar la plausibilidad de variantes o elementos genomicos.
-- Modelado de contexto largo: con 8.192 tokens de contexto, puede procesar fragmentos genomicos de aproximadamente 8 kilobases de una sola vez.
-- Soporte de multiples backends de atencion: funciona con `flash_attention_2` (bit-exacto con la referencia), `sdpa` (por defecto, sin dependencias extra) y `eager`.
-- Sin capacidades de lenguaje natural: no soporta tool calling, agentes, razonamiento ni generacion de texto en idiomas humanos; su unico dominio es la genomica.
+- Modelado generativo de ADN a nivel de byte: predice el siguiente byte de una secuencia genómica.
+- Generación de embeddings de ADN mediante el backbone desnudo (`AutoModel`), sin cabeza LM.
+- Acceso a estados ocultos intermedios (`output_hidden_states=True`) en los 34 niveles de representación.
+- Soporte de `output_attentions=True` en las capas MHA.
+- Selección de backend de atención en carga: `flash_attention_2`, `sdpa` o `eager`.
+- Procesamiento de secuencias de hasta 8.192 tokens (aproximadamente 8 kb de ADN).
+- No soporta tool calling, function calling, agentes, visión, audio ni razonamiento multi-paso en lenguaje natural.
+- Capacidades multilingües: no aplicables; opera sobre bytes de ADN.
 
 ## Casos de uso
 
-- Analisis de secuencias genomicas procariotas: el modelo puede puntuar la probabilidad de secuencias de ADN, lo que permite identificar regiones conservadas o anomalias en genomas bacterianos. Se usaria cargando el modelo con `Evo1ForCausalLM` y calculando la log-verosimilitud de fragmentos de interes.
-- Generacion de ADN sintetico para biologia sintetica: investigadores pueden muestrear secuencias nuevas condicionadas a un contexto dado, explorando el espacio de secuencias plausibles para disenar promotores, genes o elementos reguladores. La generacion se realiza con decodificacion autorregresiva a nivel de byte.
-- Extraccion de embeddings para clasificacion de elementos genomicos: usando el backbone expuesto, se pueden obtener representaciones de secuencias y alimentar clasificadores supervisados para tareas como prediccion de promotores, sitios de union de factores de transcripcion o anotacion funcional de genes.
-- Deteccion de variantes y estudios de fitness: al comparar las probabilidades de secuencias mutadas frente a la secuencia de referencia, se puede estimar el efecto de mutaciones puntuales en la aptitud del organismo, una tarea para la que Evo 1 fue disenado originalmente.
-- Compresion y modelado de genomas completos: con su contexto de 8K, el modelo puede procesar genomas procariotas completos (tipicamente de 1-10 Mbp) en fragmentos, permitiendo estudios de estructura genomica a gran escala.
-- Investigacion en evolucion molecular: las probabilidades condicionales del modelo pueden usarse para estudiar tasas de sustitucion, presion selectiva y coevolucion de sitios en genomas bacterianos, sin necesidad de alineamientos multiples.
+- Extracción de embeddings genómicos: usar `AutoModel` para obtener representaciones vectoriales de fragmentos de ADN de hasta 8 kb, útiles para clasificación de regiones genómicas, detección de motivos o clustering de secuencias.
+- Anotación funcional de genomas procariotas: dado que se entrenó sobre genomas bacterianos y arqueas, puede puntuar la verosimilitud de secuencias candidatas para priorizar regiones codificantes o regulatorias.
+- Análisis de variantes: calcular la probabilidad de secuencias mutantes frente a la referencia para estimar el impacto de variantes puntuales en contexto de 8 kb.
+- Generación de secuencias de ADN sintéticas: muestrear secuencias con la cabeza LM para explorar el espacio de secuencias plausibles bajo la distribución aprendida.
+- Investigación en modelos fundacionales biológicos: el acceso a estados ocultos intermedios y mapas de atención facilita estudios de interpretabilidad sobre cómo el modelo representa el ADN.
+- Reproducción de experimentos: al ser bit-exact con la referencia con `flash_attention_2`, sirve para replicar resultados publicados sobre Evo 1 sin depender de parches manuales.
+- Preentrenamiento o fine-tuning posterior: el backbone expuesto permite inicializar modelos especializados en tareas genómicas concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como MMLU, HumanEval o GSM8K, ya que el modelo no esta disenado para tareas de lenguaje natural. La unica verificacion reportada es la paridad bit-exacta con el checkpoint de referencia de Together Computer, con un error maximo absoluto de 0.000e+00 en todos los niveles de representacion y concordancia top-1 en 128 de 128 posiciones de logits.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta la verificación de paridad numérica: `max_abs_diff = 0.000e+00` en los 34 niveles de representación y coincidencia top-1 de 128/128 posiciones en los logits, usando `flash_attention_2` en bf16 sobre H100 con PyTorch 2.7.1 y CUDA 12.9. Con backends `sdpa` o `eager` la divergencia relativa por bloque se sitúa en el ruido de bf16 (1e-4 a 1e-2), amplificada por la ganancia no acotada de los filtros Hyena hasta ~1% de error relativo en el stream residual intermedio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo en bf16 ocupa aproximadamente 12,9 GB en disco (pesos safetensors). En inferencia, con overhead de activaciones y estado del filtro Hyena, se recomienda al menos 16 GB de VRAM para generacion con contexto completo de 8.192 tokens.
-- GPU recomendadas: se verifico en H100 con PyTorch 2.7.1 y CUDA 12.9. Una RTX 4090 (24 GB) o A100 (40/80 GB) son adecuadas. GPUs con menos de 16 GB de VRAM pueden requerir cuantizacion, que no esta disponible oficialmente.
-- Si cabe en consumer GPU: si, en una RTX 4090 o RTX 3090 (24 GB) cabe sin cuantizacion para inferencia de secuencias de longitud moderada.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la via principal. No se ha confirmado soporte en vLLM, llama.cpp, Ollama o TGI; dado que la arquitectura StripedHyena no es un transformer estandar, es probable que estos motores no la soporten sin modificaciones.
-- Latencia y throughput: no disponible. La generacion autorregresiva a nivel de byte es inherentemente lenta para secuencias largas; se recomienda usar `flash_attention_2` para maximizar el rendimiento.
+- VRAM estimada para inferencia en bf16: aproximadamente 13 GB solo para pesos; con activaciones y caché para contexto de 8.192 tokens, se recomienda al menos 24 GB.
+- GPU recomendadas: H100 o A100 para paridad bit-exact con `flash_attention_2` y máximo throughput; L40S o RTX 6000 Ada como alternativas.
+- Cabe en GPU de consumo: sí en RTX 4090 (24 GB) para contexto completo en bf16; en GPUs de 16 GB probablemente requiera reducir longitud de secuencia o cuantización (no documentada oficialmente).
+- Opciones de despliegue: transformers con `custom_code` (requiere `trust_remote_code`), `flash-attn` para el backend exacto; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Memoria en entradas largas: el `channel_chunk_size=1024` reduce el pico; en la variante de 131K, una entrada de 24 kb baja de 31 a 23 GiB, y una transcripción de 205 kb embebida en piezas de 131K cabe en 79 GiB.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
 |---|---|---|---|---|---|
-| Taykhoom/Evo1-1-7B-8K | ~7B | 8.192 | StripedHyena | Apache 2.0 | Hugging Face |
-| Taykhoom/Evo1-1-7B-131K | ~7B | 131.072 | StripedHyena (RoPE escalada linealmente) | Apache 2.0 | Hugging Face |
-| Taykhoom/Evo1-1.5-7B-8K | ~7B | 8.192 | StripedHyena (entrenado con ~50% mas tokens) | Apache 2.0 | Hugging Face |
-| togethercomputer/evo-1-8k-base | ~7B | 8.192 | StripedHyena (original) | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada. La comparativa se limita a caracteristicas arquitectonicas y de entrenamiento. Otros modelos genomicos como Evo 2 (de Arc Institute) o Nucleotide Transformer no estan cubiertos por los datos disponibles.
+| Taykhoom/Evo1-1-7B-8K | ~6,45B | 8.192 | StripedHyena | Apache 2.0 | Port con paridad bit-exact y backbone expuesto |
+| Taykhoom/Evo1-1-7B-131K | ~7B | 131.072 | StripedHyena | Apache 2.0 | Variante de contexto largo con RoPE escalado linealmente |
+| Taykhoom/Evo1-1.5-7B-8K | ~7B | 8.192 | StripedHyena | Apache 2.0 | Evo 1.5, entrenado con ~50% más tokens |
+| togethercomputer/evo-1-8k-base | ~7B | 8.192 | StripedHyena | Apache 2.0 | Referencia original; sin backbone expuesto ni control de backend |
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente con genomas de procariotas; su capacidad de generalizacion a eucariotas (incluido el genoma humano) es limitada y no ha sido evaluada en la informacion disponible.
-- No es un modelo de lenguaje natural: no genera texto, no entiende instrucciones y no soporta tool calling ni razonamiento simbolico. Intentar usarlo para tareas de NLP dara resultados sin sentido.
-- Riesgo de alucinacion en secuencias generadas: las secuencias de ADN sintetico producidas por el modelo son estadisticamente plausibles pero no tienen garantia de funcionalidad biologica. Cualquier uso en biologia sintetica requiere validacion experimental.
-- Diferencias numericas entre backends de atencion: si se usa `sdpa` o `eager` en lugar de `flash_attention_2`, las activaciones intermedias pueden diferir hasta un 1% en el flujo residual, aunque la salida final esta acotada. Para reproduccion exacta de resultados, es obligatorio usar `flash_attention_2`.
-- Requiere `trust_remote_code=True` en transformers, lo que implica ejecutar codigo remoto del autor del port. Se recomienda auditar el codigo antes de usarlo en entornos de produccion.
-- No hay cuantizaciones oficiales (GGUF, AWQ, GPTQ). Reducir la precision puede degradar la estabilidad numerica de los filtros Hyena, que ya son sensibles a pequenos cambios.
-- El contexto de 8.192 tokens es corto para genomas completos de procariotas (que suelen superar 1 Mbp). Para secuencias largas, se recomienda usar la variante de 131K del mismo autor.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo no incluye garantias de exactitud biologica ni de seguridad en aplicaciones clinicas o de ingenieria genetica.
+- Modelo especializado en ADN procariota: no es un modelo de lenguaje natural y no debe usarse para tareas de texto.
+- Sesgo de dominio: entrenado solo sobre genomas procariotas (OpenGenome), por lo que su rendimiento en eucariotas o ADN humano no está validado.
+- Contexto limitado a 8.192 tokens (~8 kb); secuencias mayores requieren la variante de 131K o fragmentación.
+- Riesgo de generación de secuencias no plausibles biológicamente: la cabeza LM muestrea de la distribución aprendida sin garantías de viabilidad.
+- Divergencia numérica con backends `sdpa`/`eager`: no usar si se requiere reproducibilidad exacta con la referencia.
+- Requiere `trust_remote_code=True` por el código remoto incluido; auditar antes de desplegar en entornos sensibles.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base no incluye garantías ni ajuste de seguridad.
+- Descargas y adopción muy bajas (28 descargas, 0 likes), lo que implica escasa validación comunitaria.
+- No disponible información sobre cuantizaciones oficiales ni soporte en motores de inferencia de alto rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Taykhoom/Evo1-1-7B-8K
-- Coleccion Evo1 de Taykhoom: https://huggingface.co/collections/Taykhoom/evo1
-- Modelo original de Together Computer: https://huggingface.co/togethercomputer/evo-1-8k-base
+- Colección Evo1: https://huggingface.co/collections/Taykhoom/evo1-6a24ae4a98f04906482db8c2
+- Variante de contexto largo: https://huggingface.co/Taykhoom/Evo1-1-7B-131K
+- Variante Evo 1.5: https://huggingface.co/Taykhoom/Evo1-1.5-7B-8K
+- Modelo de referencia original: https://huggingface.co/togethercomputer/evo-1-8k-base
 - Dataset OpenGenome: https://huggingface.co/datasets/LongSafari/open-genome
-- Ficha de Evo 1.5 8k Base en biolm.ai: https://biolm.ai/models/evo-15-8k-base/

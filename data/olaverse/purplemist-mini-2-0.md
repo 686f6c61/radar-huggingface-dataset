@@ -2,98 +2,93 @@
 
 ## Resumen
 
-PurpleMIST-Mini-2.0 es un modelo de decisión ("System One") desarrollado por olaverse que lee texto e imágenes y devuelve distribuciones de probabilidad calibradas para preguntas tipadas, en un único forward pass. No genera texto libre: puntúa opciones. Se construye sobre el backbone Qwen/Qwen3.5-4B-Base (sin su cabeza de lenguaje) y añade una cabeza pointer de 5,3 millones de parámetros que calcula el logit de cada opción como producto escalar entre proyecciones del token de respuesta y la línea de la opción.
+PurpleMIST-Mini-2.0 es un modelo de decisión ("system one") desarrollado por olaverse que, en lugar de generar texto, devuelve distribuciones de probabilidad calibradas para preguntas tipadas sobre un estado de entrada (un mensaje, una incidencia, un registro, una transcripción o una captura de pantalla). Se construye sobre el backbone Qwen3.5-4B-Base, conserva su codificador visual y sustituye la cabeza del modelo de lenguaje por una cabeza de tipo pointer de 5,3 millones de parámetros. El resultado es un modelo de 4.539 millones de parámetros (4,2B de texto más 0,33B de visión) que responde en un solo paso hacia delante.
 
-El modelo resuelve un problema concreto: clasificación y decisión probabilística con umbrales fiables en producción. En lugar de pedir a un LLM que "elija" y parsear su salida, PurpleMIST devuelve directamente `{"choice": key, "probabilities": {key: p}}`, con temperaturas ajustadas por tipo de pregunta y por modalidad (texto o imagen) sobre estados de validación. Soporta tres tipos de pregunta: `choice` (opciones nombradas), `noul` (probabilidad de sí para un enunciado) y `score` (niveles ordenados).
+Su relevancia actual radica en la combinación de tres factores: calidad cercana a su hermano mayor PurpleMIST-Flash-1.0 (7,9B) con la mitad de tamaño, cobertura real de contexto largo sin truncamiento (entrenado hasta 98.304 tokens y servido hasta 262.144) y un enfoque multilingüe poco habitual que incluye ocho lenguas africanas además de las principales lenguas europeas y asiáticas. Frente a Mini-1.0, la mejora en lenguas africanas es sustancial (0,636 de exactitud frente a 0,416).
 
-Es relevante por su combinación de tamaño contenido (4,5B parámetros, 8,5 GB en bf16), contexto largo sin truncado (98.304 tokens por defecto, hasta 262.144), soporte multimodal (varias imágenes por estado), calibración explícita y cobertura evaluada en 19 idiomas, con especial énfasis en lenguas africanas (yoruba, hausa, igbo, pidgin nigeriano, suajili, amárico, somalí, zulú). La licencia es Apache 2.0.
+El modelo está pensado para enrutado y clasificación probabilística en producción: atención al cliente, triaje de incidencias, moderación o extracción de señales estructuradas, donde interesa una probabilidad calibrada y no una respuesta en lenguaje natural. Se distribuye con licencia Apache 2.0 en safetensors bf16.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida sobre Qwen3.5: 32 capas (24 Gated DeltaNet de atención lineal + 8 de atención completa), hidden size 2560, más encoder de visión; cabeza pointer de decisión |
-| Parámetros totales | 4.539.265.536 (4,5B): ~4,2B texto + 0,33B visión + 5,3M cabeza |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 98.304 tokens por defecto (longitud de entrenamiento); hasta 262.144 configurable; sin truncado (divide en varias pasadas) |
-| Tipos de cuantización | No disponible (entrenado y calibrado en bf16; se recomienda ejecutar en bf16) |
-| Idiomas soportados | 19 evaluados: en, yo, ha, ig, pcm, sw, am, so, zu, fr, ar, pt, es, hi, zh, de, id, ru, tr; el backbone cubre 201 idiomas y dialectos |
+| Arquitectura | Transformer híbrido derivado de Qwen3.5: 32 capas (24 de atención lineal Gated DeltaNet y 8 de atención completa), tamaño oculto 2560, más codificador visual; cabeza pointer de 5,3M de parámetros |
+| Parametros totales | 4.539.265.536 (4,2B de texto + 0,33B de visión) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 98.304 tokens por defecto (longitud de entrenamiento); hasta 262.144 del backbone; sin truncamiento, divide en varias pasadas o rechaza el estado |
+| Tipos de cuantizacion | No disponible (el autor indica ejecutar en bf16, precisión en la que se calibró) |
+| Idiomas soportados | 19 evaluados y calibrados: en, yo, ha, ig, pcm, sw, am, so, zu, fr, ar, pt, es, hi, zh, de, id, ru, tr; el backbone Qwen3.5 cubre 201 lenguas y dialectos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16, 8,5 GB) |
+| Formato de pesos | Safetensors bf16 (8,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es Qwen3.5-4B-Base con su encoder de visión pero sin la cabeza de lenguaje. Las 32 capas combinan 24 capas de Gated DeltaNet (atención lineal) con 8 capas de atención completa. Sobre las capas de atención completa se aplica una máscara de dos bloques: el prefijo (cabecera, imágenes y estado) es causal y nunca ve las preguntas, de modo que se codifica igual independientemente de lo que se pregunte; cada token de pregunta ve todo el prefijo y el resto de preguntas, permitiendo leer una pregunta junto a sus opciones. Las capas Gated DeltaNet permanecen causales.
+El modelo parte de Qwen3.5-4B-Base y elimina su cabeza de lenguaje. El tronco de texto tiene 32 capas, de las cuales 24 son de atención lineal Gated DeltaNet y 8 de atención completa con tamaño oculto 2560. Sobre las ocho capas de atención completa se aplica una máscara en dos bloques: el prefijo (cabecera, imágenes y estado) es causal y nunca ve las preguntas, de modo que se codifica igual sea cual sea la consulta; cada token de pregunta ve todo el prefijo y al resto de preguntas, lo que permite leer una pregunta junto con sus opciones. Las capas Gated DeltaNet permanecen causales.
 
-La cabeza es un pointer head: el logit de cada opción es un producto escalar escalado entre proyecciones (2560 → 1024) de la posición de respuesta y la línea propia de la opción, con 5,3M de parámetros. El ajuste fino fue completo sobre todos los pesos del modelo de texto, con el encoder de visión congelado. Los datos de entrenamiento provienen de los datasets olaverse/african-typed-decisions y LocalLLaMA/typed-decisions, con estados de hasta 98.304 tokens y una imagen por estado. La calibración usa una temperatura por tipo de pregunta, ajustada por separado para estados de texto e imagen sobre estados de validación de cada fuente de entrenamiento. No se documenta en la información disponible el número total de tokens de entrenamiento ni el uso de RLHF o DPO.
+La cabeza es un pointer head: el logit de cada opción es un producto escalar entre proyecciones (2560 → 1024) de la posición de respuesta y de la línea propia de la opción. El ajuste fino fue completo sobre todos los pesos del modelo de texto, con el codificador visual congelado. La calibración se realiza por tipo de pregunta con una temperatura propia, ajustada por separado para estados de texto y de imagen sobre datos de retención de cada fuente de entrenamiento. Los conjuntos de datos citados son olaverse/african-typed-decisions y LocalLLaMA/typed-decisions; la model card no detalla el número total de tokens de entrenamiento ni la composición exacta del corpus.
 
 ## Capacidades
 
-- Decisión probabilística tipada: preguntas `choice` (opciones con clave y descripción), `noul` (probabilidad de sí) y `score` (niveles ordenados, devuelve nivel esperado y distribución).
-- Procesamiento de estados multimodales: mensajes, tickets, registros, transcripciones, recibos o capturas de pantalla, con varias imágenes por estado colocadas en orden.
-- Contexto largo sin truncado: responde el 100% de las peticiones dividiendo preguntas en varias pasadas cuando no caben junto al estado.
-- Multilingüismo: evaluado y calibrado en 19 idiomas; soporta preguntas en un idioma distinto al del estado (0,937 de precisión en preguntas cruzadas de validación).
-- Cobertura reforzada de lenguas africanas: yoruba, hausa, igbo, pidgin nigeriano, suajili, amárico, somalí y zulú.
-- Calibración por tipo de pregunta y modalidad, apta para fijar umbrales de decisión.
-- Baja latencia: mediana de 70 ms y media de 92 ms por petición de texto en una RTX PRO 6000.
-- Integración vía API (endpoint `POST /v1/decide`, modelo `purplemist-mini-2.0`) y ejecución local con la clase `Decider` de transformers.
-- No genera texto libre ni mantiene conversaciones: es un modelo de puntuación, no un chatbot.
+- Clasificación probabilística tipada con tres tipos de pregunta: `choice` (opciones nombradas con criterios), `noul` (afirmación sí/no) y `score` (niveles ordenados, devuelve nivel esperado y distribución).
+- Procesamiento conjunto de texto e imágenes: el estado puede incluir una o varias imágenes, colocadas en orden.
+- Contexto largo sin truncamiento: gestiona estados de hasta 98.304 tokens por pasada y reparte preguntas en varias pasadas si no caben.
+- Multilingüismo con preguntas en una lengua distinta a la del estado (0,937 de exactitud en preguntas cruzadas de retención).
+- Calibración por tipo de pregunta y por modalidad (texto frente a imagen).
+- No genera texto: no soporta tool calling ni razonamiento multi-paso en el sentido de un LLM generativo; su salida es una distribución de probabilidad.
+- Inferencia rápida: mediana de 70 ms y media de 92 ms por petición de texto en el conjunto Decision Index sobre una RTX PRO 6000.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: se define una pregunta `choice` con equipos como opciones y el modelo devuelve la distribución de probabilidad por equipo; el umbral de confianza permite derivar a revisión humana los casos ambiguos.
-- Moderación y triaje de mensajes: con preguntas `noul` ("¿este mensaje contiene una amenaza?") se obtiene una probabilidad calibrada que se compara con un umbral operativo, sin necesidad de parsear texto generado.
-- Verificación de recibos y capturas: se envía la imagen como estado y se pregunta por categoría de gasto (`choice`) o por nivel de riesgo (`score`), aprovechando el encoder de visión y la calibración específica para imágenes.
-- Clasificación de transcripciones de atención al cliente: estados largos de hasta 98.304 tokens permiten analizar conversaciones completas sin truncar y extraer intención, sentimiento por niveles o necesidad de escalado.
-- Procesamiento de formularios y registros estructurados en varios idiomas: con la cobertura de 19 idiomas y preguntas cruzadas entre idioma del estado y de la pregunta, útil para operaciones multinacionales en África, Europa y Asia.
-- Priorización de colas en back office: preguntas `score` sobre urgencia o complejidad devuelven un nivel esperado y su distribución, lo que permite ordenar casos por valor esperado.
-- Señal de confianza para pipelines de LLM: usar PurpleMIST como verificador barato (70 ms de mediana) que decide si la salida de un generador requiere revisión, sustituyendo llamadas adicionales a modelos grandes.
-- Clasificación por lotes de alto volumen: al no generar texto y tener latencia baja, es adecuado para etiquetar grandes volúmenes de mensajes o documentos con umbrales calibrados.
+- Enrutado de tickets de soporte: dada la transcripción de un mensaje y una pregunta `choice` con equipos como opciones, el modelo devuelve la probabilidad de cada equipo y permite fijar umbrales de escalado. Adecuado por su calibración y su latencia de decenas de milisegundos.
+- Triaje de incidencias en contexto largo: con estados de hasta 98.304 tokens (hilos completos de correo o registros de auditoría), clasifica sin truncar y reparte preguntas en varias pasadas cuando es necesario.
+- Moderación y cumplimiento: preguntas `noul` sobre si un contenido infringe una política, con probabilidad de sí directamente utilizable para decidir con umbral.
+- Extracción de señales de documentos con imagen: recibos o capturas de pantalla como estado visual, con preguntas `score` sobre niveles de riesgo o urgencia.
+- Atención al cliente en lenguas africanas: mensajes en yorùbá, hausa, igbo, pidgin nigeriano, suajili, amárico, somalí o isiZulu, con exactitud de 0,636 en African Typed Decisions, muy por encima de Mini-1.0.
+- Enrutado multilingüe con pregunta en otro idioma: la consulta puede formularse en inglés o español sobre un estado en otra lengua, gracias a la exactitud de 0,937 en preguntas cruzadas.
+- Puntuación de leads o priorización: pregunta `score` con niveles ordenados sobre un registro de cliente para obtener el nivel esperado y su distribución.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | PurpleMIST-Mini-2.0 | PurpleMIST-Flash-1.0 (7,9B) | PurpleMIST-Mini-1.0 |
 |---|---|---|---|
 | Jev Decision Index (suite pública) | 46,5 | 46,7 | 13,1 |
-| LocalLLaMA/typed-decisions (zero-shot, accuracy) | 0,723 | 0,720 | 0,601 |
-| LocalLLaMA/typed-decisions (KL) | 0,155 | no disponible | no disponible |
-| LocalLLaMA/typed-decisions (Brier) | 0,082 | no disponible | no disponible |
-| Decision Index, suite pública de visión | 63,7 (6.º de 24 modelos hasta 6B) | no disponible | no disponible |
-| African Typed Decisions (8 idiomas, accuracy) | 0,636 | 0,668 | 0,416 |
-| Precisión en preguntas cruzadas de idioma | 0,937 | no disponible | no disponible |
-| Latencia por petición de texto (RTX PRO 6000) | mediana 70 ms, media 92 ms | no disponible | no disponible |
+| LocalLLaMA/typed-decisions (zero-shot, exactitud) | 0,723 | 0,720 | 0,601 |
+| LocalLLaMA/typed-decisions (KL) | 0,155 | No disponible | No disponible |
+| LocalLLaMA/typed-decisions (Brier) | 0,082 | No disponible | No disponible |
+| Decision Index, suite pública de visión | 63,7 (6.º de 24 modelos hasta 6B) | No disponible | No disponible |
+| African Typed Decisions (8 lenguas, exactitud) | 0,636 | 0,668 | 0,416 |
+| Preguntas cruzadas de retención (exactitud) | 0,937 | No disponible | No disponible |
 
-En la suite del Decision Index se respondieron las 140.178 peticiones de texto completas, sin truncamientos ni rechazos.
+En el Decision Index se respondieron las 140.178 peticiones de texto íntegras, sin truncamiento ni rechazos, con mediana de 70 ms y media de 92 ms por petición sobre una RTX PRO 6000.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 9-10 GB en bf16 para pesos (8,5 GB) más overhead de activaciones y caché; el contexto largo incrementa el consumo de memoria.
-- GPU recomendadas: RTX PRO 6000 (usada en la evaluación), A100, H100 para despliegues de alto volumen; en consumer, tarjetas con 16 GB o más (RTX 4080/4090, RTX 5080/5090) para bf16.
-- Cabe en GPU de consumo con 16 GB o más en bf16; no se documentan pesos cuantizados, por lo que no se garantiza la calibración en precisiones menores.
-- Opciones de despliegue: transformers (>= 5.22) con la clase `Decider` del repositorio; kernels opcionales flash-linear-attention y causal-conv1d para las capas de atención lineal; API gestionada en `POST /v1/decide`.
-- Latencia y throughput: mediana de 70 ms y media de 92 ms por petición de texto en una RTX PRO 6000; no se publican cifras de throughput por lote.
+- VRAM estimada: aproximadamente 9 GB en bf16 para los pesos (8,5 GB) más memoria para activaciones; el autor recomienda ejecutar en bf16 por ser la precisión de calibración.
+- GPU recomendadas: RTX PRO 6000 (usada en la medición del Decision Index), A100, H100 o L40S para producción; cualquier GPU con al menos 16-24 GB de VRAM debería alojar el modelo en bf16.
+- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más (RTX 4080, 4090, 5080/5090) en bf16; no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: la librería `transformers` (>=5.22) con el módulo `purplemist.py` del repositorio; opcionalmente `flash-linear-attention` y `causal-conv1d` para kernels rápidos de las capas de atención lineal. No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de 70 ms y media de 92 ms por petición de texto en una RTX PRO 6000; también disponible como API gestionada (`purplemist-mini-2.0` en `POST /v1/decide`) sin necesidad de GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Decision Index | African Typed Decisions | Licencia |
+| Modelo | Parámetros | Contexto | Decision Index | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PurpleMIST-Mini-2.0 | 4,5B | 98.304 (hasta 262.144) | 46,5 | 0,636 | Apache 2.0 |
-| PurpleMIST-Flash-1.0 | 7,9B | no disponible | 46,7 | 0,668 | no disponible |
-| PurpleMIST-Mini-1.0 | no disponible | no disponible | 13,1 | 0,416 | no disponible |
+| PurpleMIST-Mini-2.0 | 4,5B | 98.304 (hasta 262.144) | 46,5 | Apache 2.0 | Hugging Face y API Olaverse |
+| PurpleMIST-Flash-1.0 | 7,9B | No disponible | 46,7 | No disponible | Hugging Face |
+| PurpleMIST-Mini-1.0 | No disponible | No disponible | 13,1 | No disponible | Hugging Face |
 
-La comparativa con clasificadores o LLM genéricos de tamaño similar no está disponible en la información proporcionada; los únicos puntos de referencia publicados son los propios modelos de la familia PurpleMIST.
+La comparación con modelos generativos de propósito general no es directa, ya que PurpleMIST no produce texto y se evalúa con índices de decisión propios. Dentro de su categoría, Mini-2.0 iguala prácticamente a Flash-1.0 con la mitad de parámetros y supera ampliamente a Mini-1.0, a costa de una ligera desventaja en lenguas africanas frente a Flash-1.0 (0,636 frente a 0,668).
 
 ## Limitaciones y advertencias
 
-- No genera texto: solo puntúa opciones; no sirve para tareas generativas ni conversacionales.
-- Las probabilidades fuera de los 19 idiomas evaluados no están verificadas; es necesario probar los umbrales con datos propios antes de usarlo en producción en otros idiomas.
-- El entrenamiento usó una imagen por estado; con varias imágenes funciona y las coloca en orden, pero no fue entrenado para compararlas entre sí.
-- El encoder de visión quedó congelado durante el ajuste fino, lo que puede limitar la adaptación a dominios visuales muy específicos.
-- La calibración está ajustada en bf16; ejecutar en otras precisiones o cuantizaciones puede degradar la fiabilidad de las probabilidades.
-- Riesgo de sesgo heredado del backbone Qwen3.5 y de los datasets de entrenamiento; no se documentan auditorías de sesgo en la información disponible.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración defectuosa ante distribuciones de datos distintas de las de validación.
-- Los estados que no caben en la ventana configurada se rechazan en lugar de truncarse; hay que prever ese caso en el pipeline.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-4B-Base y de los datasets empleados.
+- No es un modelo generativo: no produce texto libre, no soporta tool calling ni razonamiento multi-paso; su salida es una distribución de probabilidad.
+- Solo está calibrado en 19 idiomas; fuera de ellos el backbone puede funcionar, pero las probabilidades no están verificadas y conviene probar umbrales con datos propios.
+- El entrenamiento usó una imagen por estado: varias imágenes funcionan y se colocan en orden, pero el modelo nunca se entrenó para compararlas.
+- El codificador visual quedó congelado durante el ajuste fino, lo que puede limitar la adaptación a dominios visuales muy específicos.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración defectuosa fuera de la distribución de entrenamiento; los umbrales deben validarse por dominio.
+- No se documentan cuantizaciones oficiales ni despliegue en vLLM, llama.cpp, Ollama o TGI; la integración estándar es `transformers` con el módulo propio.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen3.5-4B-Base y conviene verificar las condiciones de ese backbone.
+- No se detallan sesgos conocidos ni la composición exacta del corpus de entrenamiento en la model card.
 
 ## Enlaces
 
@@ -101,7 +96,7 @@ La comparativa con clasificadores o LLM genéricos de tamaño similar no está d
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
 - Modelo hermano PurpleMIST-Flash-1.0: https://huggingface.co/olaverse/PurpleMIST-Flash-1.0
 - Dataset African Typed Decisions: https://huggingface.co/datasets/olaverse/african-typed-decisions
-- Dataset LocalLLaMA/typed-decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
-- Jev Decision Index (Space): https://huggingface.co/spaces/multimodalart/jev-decision-index
-- Consola de desarrollador de Olaverse: https://console.olaverselab.com
+- Dataset LocalLLaMA Typed Decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
+- Jev Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Consola de desarrollador Olaverse: https://console.olaverselab.com
 - Documentación de la API de decisiones: https://docs.olaverselab.com/api/decisions/

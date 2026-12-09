@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "Programmer-RD-AI/disaster-tweet-classifier",
+  "slug": "programmer-rd-ai-disaster-tweet-classifier",
+  "author": "Programmer-RD-AI",
+  "url": "https://huggingface.co/Programmer-RD-AI/disaster-tweet-classifier",
+  "created_at": "2026-12-09T06:25:19.000Z",
+  "updated_at": "2026-12-09T06:27:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "distilroberta",
+    "disaster-tweets",
+    "twitter",
+    "nlp",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 82119938,
+  "parameters_human": "82.1M",
+  "storage_bytes": 328492280,
+  "storage_human": "328 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": "nlp-getting-started",
+      "metric": "Accuracy",
+      "value": 0.8555
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "nlp-getting-started",
+      "metric": "F1",
+      "value": 0.8265
+    }
+  ],
+  "sources": []
+}

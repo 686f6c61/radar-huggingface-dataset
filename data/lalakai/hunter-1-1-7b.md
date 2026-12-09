@@ -2,99 +2,91 @@
 
 ## Resumen
 
-Hunter-1-1.7B es un ajuste fino mediante LoRA del modelo base XHToken/Spark-X2.5-1.7B, desarrollado por el usuario Lalakai y publicado en Hugging Face. El modelo está especializado en ciberseguridad defensiva: triaje de incidentes, respuesta ante incidentes (incident response) y razonamiento causal sobre rutas de ataque (attack-path). Se distribuye con licencia Apache 2.0 y pesos en safetensors.
+Hunter 1.7B es un modelo de lenguaje causal de 1.707.657.216 parametros desarrollado por Lalakai Labs, obtenido mediante un ajuste fino (fine-tuning) del modelo base XHToken/Spark-X2.5-1.7B. Esta especializado en trabajo de seguridad defensiva: triaje de incidentes, respuesta a preguntas de respuesta a incidentes (IR) y razonamiento causal sobre rutas de ataque. Es el modelo mas pequeno de la serie Hunter 1 y esta disenado para ejecutarse en portatiles convencionales.
 
-El modelo cuenta con 1.707.657.216 parámetros (aproximadamente 1,7 mil millones) y utiliza la arquitectura propietaria `Spark2_5ForCausalLM`, que requiere cargar el código remoto con `trust_remote_code=True`. Durante el entrenamiento se aplicó un LoRA de rango 16 exclusivamente sobre las proyecciones `gate_proj` y `up_proj` (7,8 millones de parámetros entrenables, un 0,45 % del total), y los pesos resultantes se fusionaron en los pesos base en BF16.
+El modelo se distribuye con los pesos en BF16 safetensors y el adaptador LoRA ya fusionado en los pesos, por lo que no requiere cargar un adaptador por separado. Emplea una arquitectura propietaria (`Spark2_5ForCausalLM`) que exige `trust_remote_code=True` para su carga con transformers. Su ventana de entrenamiento es de solo 1.024 tokens y esta entrenado exclusivamente en ingles.
 
-Su relevancia es acotada y experimental: se trata de un modelo sin descargas ni valoraciones en el momento de la consulta, entrenado sobre un conjunto reducido de 2.500 muestras y sin evaluación en benchmarks públicos. Resulta interesante como ejemplo de adaptación de bajo coste (150 pasos de entrenamiento) de un modelo base pequeño a un dominio vertical muy concreto, así como por documentar de forma explícita sus fallos de implementación durante el ajuste.
+Su relevancia actual radica en que ofrece capacidades de asistencia en ciberseguridad defensiva en un formato muy compacto (3,4 GB de repositorio), lo que permite experimentacion local en hardware de consumo. La licencia Apache-2.0 facilita su integracion en entornos comerciales y de investigacion sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Spark2_5ForCausalLM (transformer causal, requiere trust_remote_code=True) |
-| Parametros totales | 1.707.657.216 (aprox. 1,7 B) |
+| Arquitectura | Transformer causal (`Spark2_5ForCausalLM`, codigo personalizado) |
+| Parametros totales | 1.707.657.216 (1,7B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible (el entrenamiento se truncó a 1.024 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, LoRA fusionado en los pesos base) |
+| Longitud de contexto | 1.024 tokens (longitud de secuencia de entrenamiento; no se ha probado mas alla) |
+| Tipos de cuantizacion | BF16 en safetensors; no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal de tipo decoder-only con la arquitectura `Spark2_5ForCausalLM`, heredada del modelo base XHToken/Spark-X2.5-1.7B. Un detalle técnico relevante es que esta arquitectura no emplea proyecciones de atención separadas: en lugar de `q_proj`, `v_proj` y `o_proj`, utiliza una proyección fusionada `q_k_v_proj` y una `out_proj`. El ajuste fino se realizó como LoRA (r=16, alpha=16, dropout=0.05) sobre 2.500 muestras del dataset `oi-uae/cyber-security` (configuración `full`, split `train`), filtradas por `metadata.task_type` a las categorías `causal_reasoning`, `offensive_security` e `incident_qa`.
+El modelo es un transformer causal de 1,7B parametros construido sobre la arquitectura `Spark2_5ForCausalLM` de XHToken, que utiliza modulos fusionados `q_k_v_proj` y `out_proj` en lugar de las proyecciones separadas `q_proj`, `v_proj` y `o_proj` habituales en transformers estandar. Esta particularidad arquitectonica resulta relevante porque condiciona el proceso de ajuste fino.
 
-El entrenamiento se ejecutó en formato ChatML (`<|im_start|>role ... <|im_end|>`), con secuencias truncadas a 1.024 tokens, durante 150 pasos con batch global de 16 secuencias, tasa de aprendizaje 3e-4 con scheduler coseno y 15 pasos de calentamiento, en BF16 con gradient checkpointing. La pérdida final de entrenamiento fue de aproximadamente 1,0 (media de la ejecución 1,21). Es destacable que el LoRA se aplicó únicamente a `gate_proj` y `up_proj`, las capas de la MLP, y no a la atención: el autor indica que los objetivos especificados originalmente para atención no existen en esta arquitectura, por lo que las capas de atención no se adaptaron en absoluto. Los 7,8 millones de parámetros entrenables (0,45 % del total) se fusionaron posteriormente en los pesos base en BF16.
+El entrenamiento consistio en un fine-tuning con LoRA (r=16, alpha=16, dropout=0,05) aplicado unicamente a las proyecciones `gate_proj` y `up_proj` del bloque MLP, con 7,8M parametros entrenables (0,45% del total). Se usaron 2.500 ejemplos de ciberseguridad curados, filtrados por tipos de tarea de razonamiento causal, seguridad ofensiva y QA de incidentes, en formato ChatML y truncados a 1.024 tokens. La optimizacion se realizo durante 150 pasos con batch global de 16 secuencias, learning rate 3e-4 con decaimiento coseno y 15 pasos de warmup, en BF16 con gradient checkpointing. La perdida final de entrenamiento fue de aproximadamente 1,0 (media de la ejecucion 1,21). El adaptador resultante se fusiono en los pesos base en BF16.
+
+Una limitacion tecnica destacable es que las capas de atencion no fueron adaptadas: las proyecciones objetivo del diseno LoRA original no existen en esta arquitectura, por lo que solo se ajustaron las proyecciones del MLP.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con formato de chat ChatML.
-- Triaje defensivo de incidentes de seguridad (triage), orientado a priorizar y clasificar alertas.
-- Razonamiento causal sobre rutas de ataque (attack-path), orientado a reconstruir cadenas de causa-efecto en un incidente.
-- Respuesta a preguntas de incidentes (incident QA) sobre el conjunto de datos de ciberseguridad empleado en el ajuste.
-- Capacidad multilingüe: limitada al inglés según la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Modo de pensamiento explícito (thinking mode): no disponible.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto conversacional en ingles con formato ChatML.
+- Triaje y resumen de alertas de seguridad para analistas.
+- Razonamiento causal sobre cadenas de eventos de seguridad y rutas de ataque.
+- Respuesta a preguntas de respuesta a incidentes (IR QA).
+- Redaccion y estructuracion de notas de respuesta a incidentes.
+- Razonamiento multi-paso orientado a la reconstruccion de cadenas causales en incidentes.
+- Ejecucion local en hardware de consumo gracias a su tamano reducido.
+
+No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Triaje de alertas en un SOC: el modelo puede clasificar y priorizar alertas de seguridad generadas por SIEM, ya que fue ajustado específicamente sobre ejemplos de `incident_qa` y triaje defensivo. Requiere revisión humana obligatoria antes de cualquier acción.
-- Asistencia a analistas en respuesta a incidentes: generar borradores de resúmenes de incidentes y líneas de tiempo a partir de descripciones en lenguaje natural, aprovechando el ajuste sobre ejemplos de respuesta a incidentes.
-- Reconstrucción de rutas de ataque: dado un conjunto de eventos y hallazgos, el modelo puede proponer hipótesis de cadena causal (`causal_reasoning`) para ayudar al analista a entender cómo se produjo el compromiso.
-- Generación de documentación de post-mortem: redactar borradores de informes post-incidente en inglés a partir de notas técnicas, que después revisa un analista.
-- Formación y simulacros de seguridad: servir como interlocutor en ejercicios tabletop de respuesta a incidentes, planteando preguntas y escenarios sobre rutas de ataque.
-- Prototipado e investigación de adaptación de dominio: dado su bajo coste de ajuste (LoRA de 7,8 M de parámetros, 150 pasos) y su licencia Apache 2.0, es útil como referencia para estudiar cómo se comporta un modelo base pequeño tras un ajuste ligero en un dominio vertical.
-- Filtrado previo de textos de seguridad: clasificar informes o tickets de seguridad por tipo de tarea antes de derivarlos a un analista humano.
+- Triaje de alertas de seguridad: el modelo resume y prioriza alertas de un SIEM, generando una hipotesis inicial sobre la ruta de ataque mas probable a partir de los eventos, gracias a su ajuste especifico en razonamiento causal.
+- Redaccion de notas de respuesta a incidentes: un analista puede volcar observaciones en bruto y obtener un borrador estructurado de la cronologia y las acciones tomadas, que luego revisa manualmente.
+- Asistencia en mesa de ayuda de seguridad (SOC): responde preguntas de procedimiento de IR en ingles, sirviendo como base de conocimiento interactiva para analistas junior.
+- Analisis de causa raiz en laboratorio: en entornos de formacion o CTF defensivos, ayuda a reconstruir la cadena de un incidente simulado a partir de registros, siempre con supervision humana.
+- Experimentacion local en portatiles: investigadores pueden ejecutar el modelo en un equipo sin GPU dedicada de gama alta para prototipar asistentes de seguridad, dado su reducido tamano de 1,7B y pesos BF16 de 3,4 GB.
+- Generacion de documentacion de playbooks: a partir de un conjunto de ejemplos de incidentes, el modelo puede proponer borradores de procedimientos de respuesta para su revision por el equipo de seguridad.
+- Clasificacion y etiquetado asistido de eventos: puede ayudar a categorizar tipos de incidente y sugerir etiquetas causales en ingles para pipelines de enriquecimiento, con validacion posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el modelo no fue evaluado sobre ningún benchmark. El único dato de rendimiento disponible es la pérdida de entrenamiento (aproximadamente 1,0 al final del ajuste, media de 1,21 en la ejecución), que no es comparable con métricas de evaluación estándar.
+No se han publicado resultados de benchmarks estandarizados en la informacion disponible. La model card indica explicitamente que aun no existen resultados de evaluacion estandarizados para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: en torno a 3,4-4 GB solo para los pesos del modelo, más la memoria de activaciones y caché KV.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 1,8-2,5 GB.
-- VRAM estimada en cuantización de 4 bits: aproximadamente 1-1,5 GB.
-- Cabe con holgura en GPU de consumo: RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4090, entre otras. También es viable en GPU de 6-8 GB si se cuantiza.
-- GPU de centro de datos compatibles: A100, H100, L40S, A10G, entre otras, aunque están sobredimensionadas para un modelo de 1,7 B.
-- Opciones de despliegue: al requerir `trust_remote_code=True` y usar una arquitectura personalizada, el soporte no está garantizado en todos los motores. Es necesario verificar la compatibilidad con llama.cpp, Ollama, vLLM o TGI antes de desplegarlo; no se documenta compatibilidad con ninguno de ellos en la información disponible.
-- Latencia y throughput: no disponibles.
-
-Las cifras de VRAM son estimaciones calculadas a partir del número de parámetros y deben verificarse empíricamente, ya que no proceden de la documentación del modelo.
+- VRAM estimada para inferencia en BF16: aproximadamente 3,4 GB solo para los pesos, mas el overhead de activaciones y KV cache; en la practica se recomienda disponer de 6-8 GB de VRAM para secuencias de hasta 1.024 tokens.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM, como RTX 3060, RTX 4060, RTX 4070 o superiores. Para mayor comodidad, RTX 4090, A100 o H100 permiten ejecucion con margen amplio y posibilidad de batching.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 8 GB o mas, y potencialmente en CPU para inferencia lenta.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI, y la arquitectura personalizada puede requerir adaptaciones para esos motores.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo ni de alternativas equivalentes en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa. La única referencia disponible es el propio modelo base:
+No se dispone de datos de rendimiento ni de benchmarks de este modelo, por lo que la comparativa se limita a caracteristicas estructurales frente a alternativas genericas de la misma categoria (modelos pequenos de proposito general). No se identifican en la informacion modelos directamente comparables en el nicho de ciberseguridad defensiva de 1,7B.
 
-| Modelo | Parametros | Contexto | Licencia | Relacion |
-|---|---|---|---|---|
-| Lalakai/Hunter-1-1.7B | 1,7 B | no disponible | Apache 2.0 | Ajuste LoRA especializado en ciberseguridad defensiva |
-| XHToken/Spark-X2.5-1.7B | no disponible | no disponible | no disponible | Modelo base sobre el que se aplica el LoRA |
-
-No se identifican en la información disponible otros modelos comparables de la misma categoría (1,7 B, dominio de ciberseguridad, en inglés).
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hunter 1.7B (Lalakai) | 1,7B | 1.024 tokens (entrenamiento) | Ciberseguridad defensiva, IR, razonamiento causal | Apache-2.0 | Hugging Face |
+| Spark-X2.5-1.7B (XHToken) | 1,7B | no disponible | Proposito general (modelo base) | Apache-2.0 | Hugging Face |
+| Alternativas de proposito general de ~1,7B | ~1,7B | variable | Proposito general | variable | variable |
 
 ## Limitaciones y advertencias
 
-- Las capas de atención no fueron adaptadas: el LoRA se aplicó solo a `gate_proj` y `up_proj`, porque las proyecciones de atención objetivo (`q_proj`, `v_proj`, `o_proj`) no existen en esta arquitectura (usa `q_k_v_proj` y `out_proj`). Esto limita el alcance real del ajuste.
-- Desajuste entre plantilla de chat y formato de entrenamiento: el tokenizador incluye la plantilla de chat nativa del modelo base, mientras que el entrenamiento usó etiquetas ChatML. Los prompts formateados con la plantilla incluida pueden no coincidir con el formato de ajuste fino, lo que degrada las respuestas.
-- Contexto limitado en el entrenamiento: se entrenó con secuencias de 1.024 tokens y el comportamiento en contextos más largos no ha sido probado.
-- Sin evaluación: el modelo no ha sido evaluado en ningún benchmark, por lo que no hay evidencia objetiva de su calidad.
-- Riesgo de alucinación: elevado y especialmente crítico en un dominio de seguridad, donde una respuesta incorrecta puede inducir a error a un analista.
-- Sesgos conocidos: no documentados, aunque al entrenarse sobre un único dataset filtrado de 2.500 muestras, el modelo hereda los sesgos y la distribución de ese conjunto.
-- Idioma: solo inglés.
-- Advertencia de uso: los resultados no constituyen asesoramiento de seguridad y deben ser revisados por un analista humano antes de cualquier aplicación real.
-- Licencia: Apache 2.0 permite uso comercial, pero al requerir `trust_remote_code=True` se ejecuta código del repositorio del modelo base, lo que implica un riesgo de seguridad en la cadena de suministro que conviene auditar.
-- Madurez: el repositorio registra 0 descargas y 0 valoraciones, sin evidencia de uso en producción.
+- Las capas de atencion no fueron adaptadas durante el fine-tuning; solo se ajustaron las proyecciones del MLP, lo que puede limitar la calidad del ajuste en tareas que dependen de la atencion.
+- Desajuste de plantilla de chat: el entrenamiento uso etiquetas ChatML, pero la plantilla incluida con el tokenizer es la del modelo base y puede no coincidir. Es necesario construir los prompts manualmente.
+- Contexto limitado: el modelo se entreno con secuencias de 1.024 tokens y su comportamiento en contextos mas largos no ha sido probado.
+- Solo ingles: no se documenta soporte multilingue.
+- Riesgo de alucinacion: al ser un modelo pequeno y especializado, puede generar salidas incorrectas o incompletas; la model card advierte que deben ser revisadas por un analista cualificado antes de tomar cualquier accion.
+- No es asesoramiento de seguridad: las salidas no deben tratarse como recomendaciones operativas sin validacion humana.
+- Uso fuera de alcance: no debe emplearse para uso ofensivo operativo, pruebas no autorizadas de sistemas ni acciones de respuesta autonomadas sin supervision humana.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del repositorio; conviene auditar dicho codigo antes de su uso en produccion.
+- Licencia Apache-2.0: permite uso comercial, pero el usuario debe cumplir las obligaciones de atribucion y aviso correspondientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lalakai/Hunter-1-1.7B
-- Modelo base: https://huggingface.co/XHToken/Spark-X2.5-1.7B
-- Dataset de entrenamiento: `oi-uae/cyber-security` (referenciado en la model card)
-- Paper, blog o repositorio adicional: no disponible
-- Demo: no disponible
-
-Las búsquedas web realizadas no devolvieron resultados relevantes sobre este modelo; los enlaces obtenidos no guardaban relación con el contenido de la ficha y se han omitido.
+- Modelo base Spark-X2.5-1.7B: https://huggingface.co/XHToken/Spark-X2.5-1.7B
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

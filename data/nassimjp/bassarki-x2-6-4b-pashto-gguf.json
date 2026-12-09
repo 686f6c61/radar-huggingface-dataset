@@ -5,7 +5,7 @@
   "author": "nassimjp",
   "url": "https://huggingface.co/nassimjp/Bassarki-X2.6-4B-Pashto-GGUF",
   "created_at": "2026-12-09T00:33:16.000Z",
-  "updated_at": "2026-12-09T00:34:58.000Z",
+  "updated_at": "2026-12-09T00:50:58.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,7 +17,10 @@
     "llama.cpp",
     "llama-cpp",
     "unsloth",
+    "pashto",
     "custom_code",
+    "base_model:nassimjp/Bassarki-X2.6-4B-Pashto",
+    "base_model:quantized:nassimjp/Bassarki-X2.6-4B-Pashto",
     "endpoints_compatible",
     "region:us",
     "conversational"
@@ -30,7 +33,7 @@
   "storage_bytes": 10830147392,
   "storage_human": "10.8 GB",
   "context_length": 1048576,
-  "base_model": null,
+  "base_model": "nassimjp/Bassarki-X2.6-4B-Pashto",
   "formats": [
     "gguf"
   ],

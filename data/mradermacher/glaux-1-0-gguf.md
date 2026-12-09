@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Glaux-1.0 es un modelo de lenguaje de pequeno tamano (1.170.340.608 parametros) desarrollado por Openwist y distribuido en formato GGUF por mradermacher. Se trata de un modelo afinado mediante LoRA y posteriormente fusionado (merged), orientado especificamente a su ejecucion en dispositivo (on-device) y al uso de herramientas (tool-use). Su reducido tamano lo situa en la categoria de modelos que pueden ejecutarse en hardware de consumo, lo que lo hace relevante para aplicaciones de agentes locales y automatizacion ligera.
+Glaux-1.0 es un modelo de lenguaje de tipo asistente conversacional, especializado en uso de herramientas (tool use), desarrollado originalmente por Openwist y distribuido en formato GGUF por mradermacher. Se trata de un modelo compacto de aproximadamente 1.170 millones de parámetros (1,17B), derivado de una arquitectura base tipo transformer y ajustado mediante LoRA y posterior fusion (merged) para tareas de asistencia y function calling. Su licencia efectiva es lfm1.0, lo que condiciona su uso comercial.
 
-La ficha que nos ocupa corresponde a la version cuantizada del modelo original `Openwist/Glaux-1.0`, publicada por mradermacher, un autor habitual en la comunidad de cuantizacion GGUF. El repositorio incluye un conjunto amplio de cuantizaciones estaticas (desde Q2_K hasta f16), lo que facilita su despliegue en entornos con recursos limitados mediante llama.cpp u otras herramientas compatibles con GGUF.
+Este repositorio concreto no contiene los pesos originales en safetensors, sino una coleccion de cuantizaciones estaticas en formato GGUF generadas por mradermacher para facilitar la inferencia local en CPU y GPU de gama baja. La relevancia practica del modelo reside en su tamano reducido (0,6-2,4 GB segun cuantizacion), que permite desplegarlo en hardware de consumo, y en su orientacion explicita a tool-use y flujos de asistente.
 
-Por su tamano y su enfoque en tool-use y on-device, Glaux-1.0 se posiciona como una alternativa ligera para tareas de generacion de texto y llamada a funciones en entornos locales, aunque la informacion publica sobre arquitectura detallada, contexto y datos de entrenamiento es limitada. La licencia lfm1.0 (LFM Open License) impone restricciones que conviene revisar antes de un uso comercial.
+La informacion publica disponible es limitada: la model card del repositorio GGUF es fundamentalmente una ficha de cuantizaciones y no aporta detalles sobre datos de entrenamiento, contexto o benchmarks. Los datos que no constan se indican como "no disponible" a lo largo de esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer afinado con LoRA y fusionado; detalles no publicados) |
-| Parametros totales | 1.170.340.608 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer (derivado del modelo base Openwist/Glaux-1.0; detalles no disponibles) |
+| Parametros totales | 1.170.340.608 (~1,17B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | lfm1.0 (LFM Open License) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
+| Idiomas soportados | Ingles (en) |
+| Licencia | lfm1.0 (licencia "other" en el campo license del repo) |
+| Formato de pesos | GGUF (este repo); safetensors en el modelo base |
+| Tamano del repo | 10,6 GB (incluye todas las cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Los metadatos indican que se trata de un modelo transformer afinado mediante LoRA (Low-Rank Adaptation) y posteriormente fusionado con el modelo base, lo que sugiere un proceso de ajuste fino supervisado orientado a tareas especificas de tool-use y despliegue on-device. El modelo base es `Openwist/Glaux-1.0`.
+El modelo es un transformer de ~1,17B parametros. Segun los tags del repositorio, el modelo base Openwist/Glaux-1.0 se construyo mediante un ajuste LoRA sobre una arquitectura subyacente y posteriormente se fusiono (merged) en un unico conjunto de pesos. Los tags indican especializacion en tool-use y comportamiento de asistente. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion lineal. La informacion disponible se limita a los metadatos de cuantizacion y a las etiquetas del repositorio (openwist, lora, merged, on-device, tool-use).
+El repositorio de mradermacher se limita a generar cuantizaciones estaticas (quantize_version 2, output_tensor_quantised 1, convert_type hf). La model card indica que no se han generado cuantizaciones ponderadas/imatrix en el momento de la publicacion, y que podrian solicitarse mediante una discusion en la comunidad. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Soporte de tool calling / function calling, segun la etiqueta `tool-use` del repositorio.
-- Orientado a despliegue on-device, es decir, ejecucion local en hardware de consumo.
-- Capacidades multilingues limitadas al ingles (unico idioma declarado).
-- No se documentan capacidades de vision, audio, thinking mode ni razonamiento multi-paso explicito.
-- No se dispone de informacion sobre soporte de agentes o planificacion multi-step mas alla del tool-use declarado.
+- Generacion de texto conversacional en ingles, orientada a rol de asistente.
+- Uso de herramientas y function calling (tool-use), segun los tags del modelo.
+- Integracion con endpoints compatibles (tag endpoints_compatible).
+- Soporte de conversaciones multi-turno (tag conversational).
+- Capacidades multilingues limitadas al ingles.
+- No se documentan capacidades de vision, audio, modo thinking ni razonamiento multi-paso explicito.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar dialogos multi-turno en ingles ejecutandose en un portatil o estacion de trabajo sin GPU dedicada, gracias a sus cuantizaciones de menos de 1 GB (Q4_K_M ocupa 0,8 GB).
-- Automatizacion de llamadas a funciones en aplicaciones de escritorio: su enfoque en tool-use permite integrarlo en asistentes que invocan APIs locales o scripts, con un consumo de memoria muy reducido.
-- Prototipado rapido de agentes: al caber en cualquier GPU de consumo e incluso en CPU, sirve para validar flujos de agente antes de migrar a modelos mayores.
-- Clasificacion y extraccion de informacion en ingles: tareas de procesamiento de texto donde la latencia y el coste importan mas que la profundidad de razonamiento.
-- Educacion y demos offline: despliegue en entornos sin conectividad mediante Ollama o llama.cpp para demostraciones de IA generativa.
-- Filtrado y enrutamiento en pipelines: uso como modelo auxiliar para decidir que herramienta invocar o clasificar entradas antes de pasarlas a un modelo mayor.
-- Generacion de texto en dispositivos con recursos limitados (Raspberry Pi, mini-PC) usando cuantizaciones Q2_K o Q3_K.
+- Asistente conversacional ligero en local: el modelo puede gestionar dialogos multi-turno en ingles con un consumo de memoria de entre 0,6 y 2,4 GB segun cuantizacion, adecuado para entornos sin GPU dedicada.
+- Automatizacion de function calling en agentes: gracias a su orientacion a tool-use, puede integrarse en flujos donde el modelo decide que herramienta invocar y con que parametros, por ejemplo en pipelines de automatizacion interna.
+- Prototipado rapido de asistentes: su reducido tamano permite iterar sobre prompts y flujos de agente en un portatil antes de escalar a modelos mayores.
+- Enrutamiento y clasificacion de intenciones: puede emplearse como primer eslabon de un sistema multi-modelo para decidir si una consulta requiere un modelo mayor o una llamada a herramienta.
+- Despliegue en dispositivos con recursos limitados: las cuantizaciones Q2_K y Q3_K caben en entornos con poca RAM, utiles para demos o pruebas de concepto.
+- Generacion de respuestas en asistentes de soporte de baja latencia: el tamano de 1,17B permite throughput alto en CPU con llama.cpp u Ollama, adecuado para tareas de clasificacion y respuesta breve.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB (Q2_K), 0,8 GB (Q4_K_M), 1,1 GB (Q6_K) y 1,3 GB (Q8_0), segun los tamanos de fichero publicados.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque estas ultimas estan sobredimensionadas para su tamano.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio). El modelo base en safetensors puede cargarse con transformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por su tamano, se espera una latencia muy baja en GPU y aceptable en CPU, pero no hay cifras publicadas.
+- VRAM/RAM estimada para inferencia: aproximadamente 0,6 GB (Q2_K) hasta 1,3 GB (Q8_0) y 2,4 GB (f16). La carga real depende del contexto y del backend.
+- GPU recomendadas: cualquier GPU consumer con al menos 2-4 GB de VRAM puede ejecutar las cuantizaciones pequenas; tambien es viable en CPU.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna (GTX 1650, RTX 3060, RTX 4090, etc.), e incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF. El modelo base en safetensors puede servirse con transformers; para vLLM o TGI no se confirma compatibilidad en la informacion disponible.
+- Latencia y throughput: no disponibles de forma oficial; por el tamano del modelo se espera baja latencia en hardware consumer, pero no se aportan cifras verificables.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Glaux-1.0 (este) | 1,17 B | no disponible | lfm1.0 | GGUF + safetensors |
-| Modelos comparables de ~1B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Glaux-1.0 (este repo, GGUF) | ~1,17B | no disponible | lfm1.0 | GGUF | Especializado en tool-use y asistente; solo ingles |
+| Modelos de ~1B de proposito general | ~1B | variable | variable | safetensors/GGUF | No disponible comparativa directa en la informacion proporcionada |
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas de la misma categoria. No se han publicado benchmarks ni especificaciones de contexto que permitan contrastar rendimiento con otros modelos de tamano similar.
+No se dispone de datos de rendimiento ni de modelos comparables verificables en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; su rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
-- No se han publicado benchmarks, por lo que no hay evidencia publica de su calidad en tareas de razonamiento, codigo o matematicas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano; no se documentan mitigaciones especificas.
-- La licencia lfm1.0 (LFM Open License) es una licencia "other" con posibles restricciones para uso comercial; es imprescindible revisar el fichero LICENSE del modelo base antes de desplegarlo en produccion.
-- La longitud de contexto no esta disponible, lo que impide garantizar conversaciones largas o documentos extensos.
-- Al ser una cuantizacion GGUF de un modelo fusionado, las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- El modelo es de noviembre de 2026 y cuenta con pocas descargas (372) y ningun like, lo que sugiere escasa validacion por parte de la comunidad.
+- Sesgos conocidos: no documentados; al entrenarse presumiblemente con datos en ingles, puede reflejar sesgos de ese corpus.
+- Riesgo de alucinacion: inherente a los modelos de ~1B; la capacidad de razonamiento y factualidad es limitada en comparacion con modelos mayores.
+- Limitaciones de idioma: soporte unicamente en ingles; el rendimiento en castellano no esta garantizado.
+- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que dificulta planificar despliegues con ventanas largas.
+- Restricciones de licencia: la licencia lfm1.0 condiciona el uso comercial; es necesario revisar el archivo LICENSE del modelo base antes de cualquier despliegue en produccion.
+- Caveat de produccion: este repositorio es una redistribucion de cuantizaciones por un tercero (mradermacher); para trazabilidad conviene referenciar el modelo base Openwist/Glaux-1.0.
+- No se han generado cuantizaciones ponderadas/imatrix, por lo que la calidad de las cuantizaciones pequenas puede ser inferior a la de variantes con imatrix.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Glaux-1.0-GGUF
 - Modelo base: https://huggingface.co/Openwist/Glaux-1.0
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Glaux-1.0-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Glaux-1.0-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

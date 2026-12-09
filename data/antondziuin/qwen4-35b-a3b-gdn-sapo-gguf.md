@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GDN-SAPO-GGUF es una cuantización GGUF mejorada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario AntonDziuin. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con arquitectura híbrida que combina capas de atención lineal Gated DeltaNet (GDN) con capas de atención estándar. Sobre ese base, el autor aplica un ajuste fino mediante RLVR (Reinforcement Learning with Verifiable Rewards) usando su variante True-SAPO, entrenando exclusivamente las 30 capas GDN del modelo.
+Qwen4-35B-A3B-GDN-SAPO-GGUF es una cuantización GGUF de 2 bits (familia IQ2) del modelo Qwen4-35B-A3B, un transformer MoE de Qwen con 35B de parámetros totales y aproximadamente 3B activos por token, que incorpora capas de atención lineal Gated DeltaNet. La publica AntonDziuin como un "injerto quirúrgico" (surgical graft) sobre el donante Unsloth Dynamic v3.1 UD-IQ2_M: solo sustituye los tensores Gated DeltaNet modificados por un ajuste RLVR y deja el resto de pesos bit-idénticos al donante original.
 
-La innovación principal es lo que el autor denomina "surgical graft": tras el entrenamiento RLVR, solo se sustituyen los 90 tensores GDN modificados (de un total de 911 tensores en las capas activas blk.0..39) sobre la cuantización dinámica UD-IQ2_M de Unsloth. El 95,8% restante de los pesos permanece bit-idéntico (SHA-256) al donante original. El resultado es un GGUF de 13,88 GiB de núcleo activo más un shard PLE-Q4 de 10,73 GiB fijado en CPU, pensado para ejecutarse en GPUs de consumo con 16 GB de VRAM a 32K de contexto.
+El problema que aborda es el despliegue de un MoE de 35B en GPUs de consumo de 16 GB de VRAM. El autor consigue un shard activo de 13,88 GiB en GPU más un shard PLE (embeddings posicionales) fijado en CPU de 10,73 GiB, con contexto configurable hasta 262K-1M tokens mediante atención de estado constante en las capas GDN.
 
-El modelo está bajo licencia Apache 2.0, soporta únicamente inglés, y está orientado a generación de texto con capacidades de razonamiento (modo think), código, matemáticas e instrucciones con múltiples restricciones. Se distribuye exclusivamente en formato GGUF para llama.cpp.
+Es relevante porque combina tres técnicas poco habituales en un mismo artefacto: cuantización dinámica 2-bit, ajuste RLVR (SAPO) limitado a las capas de atención lineal y decodificación especulativa con un draft MTP. La licencia es Apache-2.0 y el modelo está pensado para llama.cpp con soporte de los pre-tokenizadores qwen4exp y qwen4.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con 30 capas Gated DeltaNet (atención lineal) y capas de atención estándar |
-| Parámetros totales | 56.376.690.560 (~56,4 mil millones) |
-| Parámetros activos | ~3B (denominación A3B del modelo base) |
-| Longitud de contexto | 32.768 tokens (configuración recomendada con KV cache q8_0) |
-| Tipos de cuantización | GGUF UD-IQ2_M (núcleo, Unsloth Dynamic v3.1) con graft selectivo: Q4_K en attn_qkv_gate, Q8_0 en ssm_beta_alpha, Q6_K en ssm_out; PLE-Q4 en shard secundario |
+| Arquitectura | Transformer MoE con 30 capas de atención lineal Gated DeltaNet (GDN) y capas de atención completa; incluye tensor NextN/MTP (blk.40) |
+| Parámetros totales | 56.376.690.560 (dato de safetensors del modelo base) |
+| Parámetros activos | Aproximadamente 3B (denominación A3B); el ajuste LoRA entrena 25,62M parámetros (0,073% del núcleo de 35B) |
+| Longitud de contexto | Hasta 262.144-1.000.000 tokens según configuración; 32K recomendado en 16 GB de VRAM |
+| Tipos de cuantización | GGUF: mezcla IQ2_M del donante Unsloth, más Q4_K (attn_qkv_gate), Q8_0 (ssm_beta_alpha), Q6_K (ssm_out) en tensores GDN injertados; Q2_K en los tensores MTP blk.40 |
 | Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos shards: 00001-of-00002 y 00002-of-00002) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (2 shards: 13,8804 GiB activo en GPU + 10,7291 GiB PLE fijado en CPU) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE de aproximadamente 56,4 mil millones de parámetros totales con unos 3 mil millones activos por token. Incorpora una arquitectura híbrida en la que 30 capas utilizan Gated DeltaNet (atención lineal con estado recurrente) y el resto emplea atención estándar, combinación que reduce el coste de atención en contextos largos. El modelo incluye además tensores NextN/MTP (blk.40) para decodificación especulativa.
+El modelo base es un MoE con atención híbrida: 30 capas usan Gated DeltaNet, un mecanismo de atención lineal con estado constante que evita el crecimiento cuadrático de la KV cache y permite contextos muy largos con memoria acotada. Sobre esa base, el autor aplica un ajuste RLVR denominado SAPO (True-SAPO) con LoRA de r=32 y alpha=64, restringido exclusivamente a los 30 tensores de las capas GDN. El ciclo v2 cycle_10 usa 160 prompts y 46 pasos SAPO durante 3,34 horas, con datos de allenai/IF_multi_constraints_upto5 (sin solapamiento con IFBench: 0/58), KodCode/KodCode-Light-RL-10K (344 filas bloqueadas contra HumanEval+), MATH-lighteval y gsm8k.
 
-El ajuste fino de este derivado se realizó mediante RLVR con la variante True-SAPO del autor, con muestreo de importancia enmascarado (mis_keep del 99,8-99,96%), una pérdida auxiliar NLL desacoplada y entrenamiento restringido a las 30 capas GDN (aproximadamente el 3,5% de los parámetros totales, con r=32 y alpha=64). Los datos de entrenamiento fueron allenai/IF_multi_constraints_upto5 (con 0/58 de solapamiento con IFBench) y KodCode/KodCode-Light-RL-10K (con 344 funciones HumanEval+ deduplicadas) más problemas de matemáticas, con el objetivo declarado de contaminación cero en benchmarks. Posteriormente, los 90 tensores GDN modificados se injertaron sobre la cuantización UD-IQ2_M de Unsloth, y los 3 tensores MoE no usados de blk.40 se redujeron de Q4_K a Q2_K, ahorrando 180 MiB en disco sin impacto en VRAM ni en ejecución.
+El injerto reemplaza solo 90 tensores GDN (30 x Q4_K attn_qkv_gate, 30 x Q8_0 ssm_beta_alpha, 30 x Q6_K ssm_out) y reduce los 3 tensores MTP blk.40 de Q4_K a Q2_K (-180 MiB en disco). Los 818 tensores restantes de 911 (93,96% de los bytes del shard 1, 95,8% de los pesos activos de blk.0..39) permanecen bit-idénticos por SHA-256 al donante Unsloth. Incluye un draft MTP de 0,46 GiB para decodificación especulativa en la variante LoRA.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Razonamiento en modo think (etiquetas think) con formato de razonamiento deepseek en llama.cpp.
-- Generación de código, incluyendo resolución de problemas tipo HumanEval+.
-- Matemáticas y razonamiento cuantitativo (entrenado con problemas de matemáticas difíciles).
-- Seguimiento de instrucciones con múltiples restricciones simultáneas (IFBench).
-- Cumplimiento de restricciones estrictas en modo think y no-think.
-- Contexto largo de 32K tokens con recuperación verificada (NIAH 100% a 32K).
-- No se menciona soporte explícito de tool calling ni de function calling en la información disponible.
-- No se menciona soporte multimodal (visión o audio).
-- Solo inglés; no se declaran capacidades multilingües.
+- Generación de texto conversacional y razonamiento multi-paso con modo thinking (etiquetas think) y modo sin thinking.
+- Razonamiento matemático y resolución de problemas de competición (entrenado con MATH-lighteval y GSM8K).
+- Generación de código, con datos de KodCode-Light-RL-10K y evaluación en HumanEval+.
+- Seguimiento de instrucciones con múltiples restricciones (IF_multi_constraints_upto5).
+- Soporte de contexto largo real (NIAH 32K: 60/60 en todas las variantes).
+- Compatibilidad con tool calling y function calling heredada del modelo base Qwen4.
+- Capacidad multimodal opcional mediante el mmproj del Qwen4-35B-A3B original pasado con `--mmproj`.
+- Decodificación especulativa con draft MTP (blk.40) en la variante LoRA v3 cycle_15.
+- Idiomas: únicamente inglés declarado en la model card.
 
 ## Casos de uso
 
-- Razonamiento matemático asistido: el modelo se entrenó con problemas de matemáticas difíciles y mantiene modo think, por lo que puede emplearse en pipelines de resolución paso a paso de problemas cuantitativos donde se requiera trazabilidad del razonamiento.
-- Generación de código en local: con 89,02% en HumanEval+ (empatando con el Q8_0 base) y un tamaño de 13,88 GiB de núcleo, es adecuado para asistentes de código que deban ejecutarse en una RTX 5080 o similar de 16 GB sin depender de la nube.
-- Cumplimiento de instrucciones complejas: su rendimiento en IFBench (44,00% estricto en modo think, récord de la comparativa) lo hace útil para tareas de extracción o transformación de datos con múltiples restricciones de formato simultáneas.
-- Procesamiento de documentos largos: con 32K de contexto y NIAH al 100%, puede resumir o responder preguntas sobre contratos, informes o documentación técnica de decenas de páginas en una sola pasada.
-- Despliegue en estación de trabajo con GPU de consumo: el shard PLE-Q4 se fija en CPU, permitiendo servir el modelo con llama-server en 16 GB de VRAM a velocidades de 134-136 tok/s según el modo think, apto para prototipado y demos locales.
-- Evaluación de investigación en RLVR: al incluir suite de reproducción en GitHub y pesos con graft quirúrgico documentado, sirve como caso de estudio para investigar el efecto del ajuste RLVR restringido a capas de atención lineal.
-- Auditoría de seguridad y rechazo: con 100% en la prueba de rechazo Held-Out Refusal2048, puede emplearse en entornos donde se requiera que el modelo decline peticiones dañinas de forma consistente.
+- Asistente de código en local: con 13,88 GiB en GPU y tool calling, se puede integrar en un servidor llama.cpp para autocompletado y refactorización en un equipo con RTX 5080 (134-136 tok/s medidos).
+- Razonamiento matemático en el borde: el ajuste sobre MATH-lighteval y GSM8K lo hace útil para tutores o validadores de ejercicios ejecutados en una sola GPU de 16 GB.
+- Agentes multi-paso con contexto largo: las capas GDN de estado constante permiten mantener 262K-1M tokens con KV cache q4_0, adecuado para analizar repositorios o documentos extensos.
+- Procesamiento de instrucciones con restricciones: útil para generar respuestas que cumplan varias condiciones simultáneas (formato, longitud, contenido), evaluado con IFBench.
+- Despliegue en estaciones de trabajo modestas: con 12 GB de GPU y 16 GB de RAM se pueden descargar 10 capas MoE a CPU (`--n-cpu-moe 10`) y mantener 16K de contexto.
+- Servicio de chat conversacional self-hosted: el formato de razonamiento deepseek y la plantilla de chat de Qwen4 permiten montar una API compatible con endpoints en una máquina de consumo.
+- Investigación en cuantización: el repositorio incluye 56 tests offline y `recompute_stats.py` para reproducir métricas, útil para estudiar el impacto del injerto selectivo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre suite canónica OOD de 962 prompts, con seed=42, top_p=0.95, top_k=20, temperatura 1.0 en modo think y 0.0 en no-think.
+Datos de la model card (semilla única, seed=42, top_p=0.95, top_k=20, T=1.0 en Think, límite de 16.384 tokens en Think y 4.096 en HumanEval+):
 
-| Modelo | Núcleo (GiB) | KLD WikiText-2 | GPQA Diamond (198) | HumanEval+ (164) | IFBench Think est./flex. | IFBench No-Think est./flex. | Macro-media 4 bench | NIAH 32K (60) | Refusal2048 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B Base Q8_0 | 35,61 | 0,00000 | 79,80% | 89,02% | 39,67% / 48,67% | 23,00% / 28,00% | 57,87% | 100,0% | 98,44% |
-| Unsloth UD-IQ2_M (donante) | 14,06 | 0,13495 | 77,78% | 86,59% | 37,67% / 48,00% | 23,67% / 27,67% | 56,43% | 100,0% | 100,0% |
-| Unsloth UD-IQ2_S | 13,06 | 0,16318 | 76,77% | 88,41% | 40,33% / 49,00% | 22,00% / 27,00% | 56,88% | 100,0% | 100,0% |
-| Base_CNIF_13.81G (PTQ puro) | 13,89 | 0,19998 | 77,27% | 84,76% | 41,33% / 49,67% | 21,67% / 28,00% | 56,26% | 100,0% | 94,53% |
-| Improved v2 UD-Graft-13.88GiB (este modelo) | 13,88 | 0,13937 | 77,27% | 89,02% | 44,00% / 53,33% | 24,00% / 28,67% | 58,57% | 100,0% | 100,0% |
-| Abliterated v2 UD-Graft-13.88GiB (hermano) | 13,88 | 0,14783 | 77,27% | 91,46% | 40,33% / 51,00% | 23,00% / 29,00% | 58,02% | 100,0% | 20,31% |
+| Modelo | Tamaño (GiB) | WikiText-2 KLD / Top-1 | GPQA (198) | HumanEval+ (164) | IFB-Think S / L (300) | IFB-NT S / L (300) | Media 4 bench | NIAH 32K |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base Q8_0 | 35,61 | 0,00000 / 100,0% | 79,80% | 89,02% | 39,67% / 48,67% | 23,00% / 28,00% | 57,87% | 60/60 |
+| Q8_0 + LoRA v3 c15 | 35,68 | no disponible | 79,80% | 91,46% | 44,67% / 52,33% | 24,67% / 31,00% | 60,15% | 60/60 |
+| Unsloth UD-IQ2_M (donante) | 14,06 | 0,13495 / 85,00% | 77,78% | 86,59% | 37,67% / 48,00% | 23,67% / 27,67% | 56,42% | 60/60 |
+| Unsloth UD-IQ2_S | 13,06 | 0,16318 / 83,66% | 76,77% | 88,41% | 40,33% / 49,00% | 22,00% / 27,0% | no disponible | no disponible |
 
-El autor declara que este modelo supera al donante UD-IQ2_M en +2,14 puntos porcentuales de macro-media y al Q8_0 base (2,57 veces más grande) en +0,70 puntos. La model card menciona pruebas de McNemar pareadas, pero el contenido proporcionado se interrumpe antes de mostrar los resultados completos.
+El propio autor indica que su build v2 c10 obtiene 44,00% en IFBench-Think, por encima de sus builds v3 c15 de 2 bits (37,67-39,33%), y que la variante Q8_0 con LoRA v3 c15 alcanza 60,15% de media en cuatro benchmarks. Rendimiento medido en llama.cpp: 134-136 tok/s en RTX 5080 con 32K de contexto y KV q8_0.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13,88 GiB de núcleo activo más 10,73 GiB de shard PLE-Q4 fijado en CPU; el autor indica que encaja en GPUs de consumo de 16 GB.
-- GPU recomendadas: RTX 5080 (medida por el autor, 136,20 tok/s no-think y 134,23 tok/s think a 32K con KV q8_0). Cualquier GPU con 16 GB o más de VRAM (RTX 4080, 4090, 5070 Ti, A100, H100) debería poder ejecutarlo con holgura.
-- Cabe en GPU de consumo de 16 GB; por debajo de esa cifra no se garantiza según la información disponible.
-- Despliegue: llama.cpp (llama-server) con -ngl 99, -c 32768, -ctk q8_0 -ctv q8_0, -fa on, --backend-sampling y --reasoning-format deepseek. No se mencionan otras opciones como vLLM, TGI u Ollama.
-- Throughput declarado: 136,20 tok/s en modo no-think y 134,23 tok/s en modo think sobre RTX 5080 a 32K de contexto.
+- VRAM mínima: 13,88 GiB para el shard activo en GPU; el shard PLE de 10,73 GiB se fija en CPU.
+- RAM del host: 12-16 GB como mínimo; con 16 GB de RAM se recomienda `--load-mode mmap --lazy-mode on --cache-ram 0`.
+- GPU recomendadas: RTX 5080 (medido), RTX 4090, RTX 4080, A100 y H100; en GPUs de 12 GB se descargan 10 capas MoE a CPU.
+- Cabe en GPU de consumo de 16 GB; en 12 GB requiere offload parcial de capas MoE a CPU.
+- Despliegue: llama.cpp con `llama-server -hf` (imprescindible versión con pre-tokenizadores qwen4exp y qwen4); no se menciona soporte de vLLM para la variante GGUF (el autor remite a la LoRA para vLLM).
+- Contexto largo: 262K-1M tokens con KV q4_0, `-ub 64` y `--n-cpu-moe 4` en GPU de 16-24 GB.
+- Throughput: 134-136 tok/s en RTX 5080 a 32K de contexto; no se publican datos de latencia para otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (GDN-SAPO v2) | ~56,4B totales / ~3B activos | 32K | Apache 2.0 | GGUF | 13,88 GiB núcleo + PLE-Q4 en CPU; macro-media 58,57% |
-| Qwen4-35B-A3B Base Q8_0 | ~56,4B totales / ~3B activos | 32K | Apache 2.0 | safetensors/GGUF | 35,61 GiB; macro-media 57,87%; referencia de calidad |
-| Unsloth UD-IQ2_M | ~56,4B totales / ~3B activos | 32K | Apache 2.0 | GGUF | 14,06 GiB; macro-media 56,43%; donante de cuantización |
-| Unsloth UD-IQ2_S | ~56,4B totales / ~3B activos | 32K | Apache 2.0 | GGUF | 13,06 GiB; macro-media 56,88%; alternativa más pequeña |
+| Qwen4-35B-A3B-GDN-SAPO-GGUF (este) | 56,4B totales / ~3B activos | hasta 1M | IQ2_M + injertos Q4_K/Q8_0/Q6_K | Apache-2.0 | GGUF en HF, llama.cpp |
+| Unsloth UD-IQ2_M (donante) | 56,4B totales | hasta 1M (según base) | IQ2_M dinámica | Apache-2.0 | GGUF en HF |
+| Unsloth UD-IQ2_S | 56,4B totales | hasta 1M (según base) | IQ2_S dinámica | Apache-2.0 | GGUF en HF |
+| Qwen4-35B-A3B base Q8_0 | 56,4B totales | hasta 1M | Q8_0 | Apache-2.0 | safetensors/GGUF |
 
-No se dispone de datos de benchmarks frente a modelos de otros fabricantes (Llama, Mistral, DeepSeek) en la información proporcionada.
+Frente al donante UD-IQ2_M, este build mejora HumanEval+ (89,02% vs 86,59% en Q8_0; el dato comparable del donante es 86,59%) y la media de cuatro benchmarks (57,87% vs 56,42%), con un KLD de WikiText-2 no publicado para el build injertado. No hay datos de benchmarks frente a otros modelos de la misma categoría fuera de la familia Qwen4.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se declaran capacidades multilingües y el uso en castellano no está validado.
-- Es un derivado de un modelo base experimental (tag qwen4exp) con fecha de creación futura en los metadatos; conviene verificar la disponibilidad y estabilidad del modelo base original.
-- El ajuste RLVR se limita al 3,5% de los parámetros (capas GDN); el resto del comportamiento proviene del modelo base y de la cuantización UD-IQ2_M, con KLD de 0,13937 frente al Q8_0, lo que implica cierta degradación respecto al original sin cuantizar.
-- Riesgo de alucinación inherente a modelos de ~3B parámetros activos; no se han publicado evaluaciones específicas de veracidad.
-- El shard PLE-Q4 se ejecuta en CPU, lo que puede añadir latencia en sistemas con memoria o CPU lentas.
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad más allá de la prueba de rechazo.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y el modelo se distribuye sin soporte.
-- El modelo "hermano" abliterado presenta un 20,31% en la prueba de rechazo, muy inferior; no debe confundirse con esta versión.
-- No se menciona soporte de tool calling, agentes o multimodalidad; asumir su disponibilidad sería especulativo.
+- Solo inglés declarado; no se garantiza calidad multilingüe.
+- Cuantización de 2 bits: el KLD de WikiText-2 del donante es 0,13495 con 85,00% de Top-1, lo que implica degradación medible frente a Q8_0.
+- El ajuste SAPO se limita a las capas GDN; las capacidades fuera de ese subconjunto dependen íntegramente del donante.
+- Riesgo de alucinación inherente al modelo base, no mitigado por el ajuste RLVR.
+- Los benchmarks son de semilla única (seed=42) y no incluyen intervalos de confianza; el autor lo advierte explícitamente.
+- Requiere una versión muy reciente de llama.cpp con pre-tokenizadores qwen4exp y qwen4; versiones anteriores fallan.
+- El shard PLE debe residir en CPU; intentar cargarlo en VRAM de 16 GB no es viable.
+- Los tensores MTP blk.40 se degradan a Q2_K, lo que puede afectar a la calidad de la decodificación especulativa.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- El modelo es solo texto en formato GGUF; la visión requiere el mmproj externo del Qwen4-35B-A3B original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF
-- Repositorio de código y reproducción: https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO
-- Versión abliterada: https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF
+- Repositorio de código y tests: https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO
+- LoRA standalone (v3 c15 y v2 c10) y draft MTP: https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA
+- Variante abliterada: https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Donante de cuantización: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Dataset IF: https://huggingface.co/datasets/allenai/IF_multi_constraints_upto5
-- Dataset KodCode: https://huggingface.co/datasets/KodCode/KodCode-Light-RL-10K
+- Donante GGUF: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- llama.cpp: https://github.com/ggml-org/llama.cpp

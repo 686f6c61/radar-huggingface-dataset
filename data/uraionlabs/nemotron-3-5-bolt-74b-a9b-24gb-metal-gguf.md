@@ -2,116 +2,119 @@
 
 ## Resumen
 
-Nemotron 3.5 Bolt 74B-A9B 24GB · Metal GGUF es un reempaquetado del modelo NVIDIA Nemotron 3.5 Bolt 74B-A9B en formato GGUF, publicado por Uraion Labs, cuyo objetivo es que el modelo se ejecute íntegramente en la GPU en equipos Apple Silicon mediante el backend Metal de llama.cpp. El modelo original es un transformer híbrido de 74.042.720.848 parámetros totales con aproximadamente 9B parámetros activos (designación A9B), que combina capas Mamba con capas de mezcla de expertos (MoE), incluyendo proyecciones del tipo latent-MoE, y soporta una ventana de contexto de 262.144 tokens con capacidades multimodales de imagen a texto.
+Nemotron 3.5 Bolt 74B-A9B es un modelo multimodal de tipo image-text-to-text desarrollado originalmente por NVIDIA, empaquetado y redistribuido en formato GGUF por UraionLabs para su ejecución íntegra en GPU sobre Apple Silicon mediante el backend Metal de llama.cpp. Se trata de un modelo híbrido Mamba-MoE con 74.042.720.848 parámetros totales y aproximadamente 9.000 millones de parámetros activos por token (la nomenclatura A9B lo indica), lo que permite un rendimiento de decodificación propio de un modelo mucho más pequeño a costa de una huella de memoria mayor.
 
-El problema concreto que resuelve esta build es un cuello de botella de ejecución: el GGUF upstream almacena las proyecciones de entrada y salida de las 40 capas Mamba (`ssm_in`, `ssm_out`, 80 tensores, 2,5 GB) en NVFP4, formato para el que el backend Metal de llama.cpp no tiene kernel de multiplicación de matrices. Esos tensores quedaban silenciosamente en la CPU, provocando unos 80 viajes de ida y vuelta CPU-GPU por token y dejando el servidor al ~557% de CPU mientras la GPU esperaba. Esta build convierte únicamente esos 80 tensores de NVFP4 a Q8_0, formato que Metal ejecuta de forma nativa, y copia byte a byte el resto (expertos IQ2_XXS, proyecciones de atención y latent-MoE en Q8_0, embeddings y cabeza de salida).
+La contribución específica de esta variante no es el modelo en sí, sino el reempaquetado: el GGUF original de NVIDIA almacena las proyecciones de entrada y salida de las 40 capas Mamba (80 tensores, 2,5 GB) en NVFP4, formato para el que llama.cpp no tiene kernel de multiplicación matricial en Metal. Esos tensores quedaban silenciosamente en CPU, provocando 80 viajes de ida y vuelta por token entre CPU y GPU. UraionLabs convierte únicamente esos 80 tensores a Q8_0, que Metal ejecuta de forma nativa, manteniendo el resto byte a byte.
 
-La relevancia es práctica: en una Apple M5 Pro (GPU de 20 núcleos, 64 GB de memoria unificada), el prefill pasa de 112 a 506 tok/s con 512 tokens y hasta 674-676 tok/s con 8K, mientras que el decode pasa de 12,8 a 24,6 tok/s, manteniendo la ventana completa de 262K. El incremento de tamaño en disco es de 2,2 GB (de 22,0 a 24,2 GB) porque Q8_0 tiene más resolución que la fuente de 4 bits.
+El resultado es un incremento medido de prefill de 181 a 676 tok/s y de decodificación de 12,8 a 24,6 tok/s en un Apple M5 Pro con 64 GB de memoria unificada, manteniendo la ventana completa de 262.144 tokens. Es relevante ahora porque demuestra que los modelos frontera de NVIDIA pueden ejecutarse de forma local y privada en hardware de consumo Apple con contexto largo real, sin cuantización del caché KV.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba + MoE (Nemotron-H) con latent-MoE; 88 capas, de las cuales 8 son capas de atención con 2 cabezas KV |
-| Parametros totales | 74.042.720.848 (~74B) |
-| Parametros activos | ~9B (designación A9B); el GGUF upstream declara 496 expertos, aunque algunas capas tienen 240 |
+| Arquitectura | Híbrida Mamba-MoE (Nemotron-H): 40 capas Mamba + 8 capas de atención sobre 88 capas totales, con expertos enrutados y proyecciones latentes MoE |
+| Parametros totales | 74.042.720.848 |
+| Parametros activos | ~9.000 millones (A9B) |
 | Longitud de contexto | 262.144 tokens (262K) |
-| Tipos de cuantizacion | IQ2_XXS (expertos); Q8_0 (atención y proyecciones latent-MoE); NVFP4 convertido a Q8_0 en los 80 tensores `ssm_in`/`ssm_out`; `mmproj` en BF16 |
+| Tipos de cuantizacion | IQ2_XXS (expertos y pesos principales), Q8_0 (atención, proyecciones latente-MoE y los 80 tensores ssm_in/ssm_out convertidos desde NVFP4); mmproj en BF16 |
 | Idiomas soportados | en, es, fr, de, it, ja |
-| Licencia | OpenMDW-1.1 (nombre de licencia "other"); enlace: https://openmdw.ai/license/1-1/ |
-| Formato de pesos | GGUF (llama.cpp; build principal IQ2_XXS + `mmproj` BF16) |
+| Licencia | OpenMDW-1.1 (identificador `other` en Hugging Face) |
+| Formato de pesos | GGUF (llama.cpp), con fichero mmproj separado para visión |
+| Tamano del repositorio | 25,9 GB (pesos principales ~24,2 GB) |
+| Pipeline | image-text-to-text |
+| Runtime objetivo | llama.cpp con backend Metal en Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo híbrido Nemotron-H que integra capas Mamba (modelo de espacio de estados, SSM) con capas de mezcla de expertos y proyecciones latent-MoE. Del total de 88 capas, solo 8 son capas de atención, cada una con 2 cabezas KV, lo que reduce drásticamente el coste de caché KV: una caché completa de 262K en f16 ocupa aproximadamente 2 GB. Con 74,04B parámetros totales y ~9B activos por paso, el modelo opera como un MoE de gran capacidad pero coste de cómputo contenido.
+La arquitectura es híbrida: combina capas de espacio de estados (Mamba) con capas de atención clásicas en una proporción muy asimétrica, solo 8 de las 88 capas son de atención, cada una con 2 cabezas KV. Esa proporción explica que un caché KV completo de 262K tokens en f16 ocupe apenas unos 2 GB, lo que elimina la necesidad de cuantizar el caché KV y permite mantener precisión completa en contexto largo. El componente MoE emplea expertos con enrutamiento y proyecciones latentes (latent-MoE), y el fichero declara 496 expertos en la configuración pero algunas capas tienen solo 240, es decir, expertos podados por capa, una particularidad que rompe las compilaciones antiguas de llama.cpp.
 
-El modelo base es la versión cuantizada de NVIDIA (`nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF`), y la contribución de Uraion Labs es exclusivamente de formato de almacenamiento, no de pesos ni de comportamiento: la plantilla de chat y el comportamiento declarado son los mismos que los del upstream. La única modificación es la conversión de los 80 tensores de entrada y salida de las capas Mamba de NVFP4 a Q8_0. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO para el modelo original. El modelo admite decodificación especulativa mediante un drafter DFlash de tipo LiLiCorr de 1,1B parámetros de NVIDIA, aunque el autor recomienda dejarlo desactivado salvo en escenarios de decodificación voraz.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en la información proporcionada. La model card de esta variante se centra exclusivamente en el reempaquetado de cuantización y remite a las cifras publicadas por NVIDIA para el modelo de 24 GB en IQ2. La innovación técnica destacable de esta distribución es la conversión selectiva de tensores NVFP4 a Q8_0 para habilitar kernels Metal, junto con el soporte de decodificación especulativa mediante el drafter DFlash LiLiCorr de 1,1B parámetros (invocado con `--spec-type draft-dflash`).
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline declarado: image-text-to-text, con etiqueta "conversational").
-- Procesamiento de imágenes: multimodal imagen-texto; el autor verificó que el modelo lee correctamente texto de una imagen usando el `mmproj` incluido.
-- Contexto largo: ventana de 262.144 tokens, con rendimiento sostenido medido hasta llenado completo a 260.000 tokens.
-- Multilingüe: inglés, español, francés, alemán, italiano y japonés.
-- Razonamiento híbrido Mamba + MoE orientado a eficiencia en generación larga.
-- Decodificación especulativa opcional mediante drafter DFlash + LiLiCorr de 1,1B.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (thinking mode): no disponible en la información proporcionada.
-- Soporte de audio: no disponible.
+- Generación de texto conversacional multi-turno con plantilla de chat compatible con el formato Jinja y API compatible con OpenAI.
+- Procesamiento de imagen y texto (image-text-to-text): con el fichero mmproj adjunto, el modelo lee texto presente en imágenes; verificado por el autor con una prueba de OCR.
+- Razonamiento de contexto largo: ventana efectiva de 262.144 tokens con caché KV en f16, adecuada para documentos extensos y conversaciones prolongadas.
+- Capacidades multilingües en inglés, español, francés, alemán, italiano y japonés.
+- Soporte de decodificación especulativa mediante drafter DFlash externo, con tasas de aceptación medidas del 75 % con 3 tokens de borrador en modo greedy.
+- Integración con llama-server, lo que habilita tool calling y flujos de agente a través de la API compatible con OpenAI, aunque la model card no detalla garantías específicas de function calling.
+- Ejecución local completa en GPU Apple Silicon sin dependencia de servicios en la nube.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales en Mac: con 262K de contexto y decode de 24,6 tok/s en M5 Pro, el modelo permite mantener conversaciones multi-turno muy largas sin salir del equipo, útil para entornos con requisitos de privacidad.
-- Análisis de documentos extensos: la ventana completa de 262.144 tokens permite introducir informes, contratos o bases de código completas y hacer preguntas sobre ellos en una sola pasada, sin fragmentación.
-- Procesamiento de imágenes con texto incrustado: gracias al pipeline image-text-to-text y al `mmproj` BF16, se puede extraer texto de capturas, diagramas o documentos escaneados y continuar el razonamiento sobre ese contenido.
-- Despliegue de API compatible con OpenAI en local: el comando `llama-server` expone un endpoint OpenAI-compatible en `http://127.0.0.1:8080/v1`, lo que permite integrarlo como backend en herramientas y frameworks existentes sin cambios de cliente.
-- Investigación en arquitecturas híbridas SSM-MoE: al ser una build fiel al upstream (divergencia media de 0,3% en top-1), sirve como banco de pruebas reproducible de Nemotron-H en hardware Apple.
-- Pipelines de generación asistida por contexto largo con decodificación voraz: en escenarios donde solo se usa greedy, el drafter LiLiCorr puede elevar el decode hasta 27,5 tok/s, útil para tareas de extracción o clasificación por lotes.
+- Asistente de análisis documental extenso: con 262K tokens de contexto y un caché KV de solo ~2 GB, el modelo puede ingerir contratos, informes o bases de código completas en una sola pasada sin truncar, algo inviable en modelos con caché KV proporcionalmente mucho mayor.
+- Procesamiento de documentos escaneados en local: la combinación de visión vía mmproj y contexto largo permite extraer y razonar sobre texto de imágenes y PDFs renderizados sin enviar datos a terceros, adecuado para entornos con requisitos de confidencialidad.
+- Atención al cliente multilingüe autoalojada: los seis idiomas soportados y la API compatible con OpenAI permiten desplegar un endpoint conversacional en una estación de trabajo Mac, con latencia de decodificación de ~24,6 tok/s suficiente para respuestas interactivas.
+- Desarrollo asistido por código en equipo pequeño: el modelo puede servir como backend de un IDE o CLI mediante `llama-server`, manteniendo repositorios medianos en contexto y evitando costes por token.
+- Prototipado e investigación en Apple Silicon: investigadores que necesiten evaluar modelos MoE híbridos de gran tamaño sin acceso a clústeres GPU pueden usar esta build como banco de pruebas reproducible con Metal.
+- Generación aumentada por recuperación (RAG) con contexto largo: la ventana de 262K permite insertar muchos fragmentos recuperados sin técnicas agresivas de compresión, y el prefill de ~676 tok/s a 2K y ~592 tok/s a 32K hace viable la indexación interactiva.
+- Inferencia con privacidad estricta: sectores regulados (sanidad, legal, administración) pueden ejecutar el modelo íntegramente en un Mac Studio o MacBook Pro, sin tráfico de datos saliente.
 
 ## Benchmarks y rendimiento
 
-El autor no ha publicado suites de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) para esta build. Los datos disponibles son de rendimiento de inferencia en Apple M5 Pro (GPU de 20 núcleos, 64 GB de memoria unificada), con `llama-server`, `-fa on -ngl 99 -c 262144 -b 2048 -ub 2048`, un solo slot y prompts aleatorios (sin caché).
+Los únicos datos publicados corresponden a rendimiento de inferencia, no a calidad. Medidos en Apple M5 Pro (GPU de 20 núcleos), 64 GB de memoria unificada, con `llama-server`, `-fa on -ngl 99 -c 262144 -b 2048 -ub 2048`, un solo slot y prompts aleatorios sin caché:
 
-| Metrica | Upstream GGUF | Esta build | Mejora |
+| Metrica | GGUF original | Esta build | Mejora |
 |---|---:|---:|---:|
-| Prefill, 512 tokens | 112 tok/s | 506 tok/s | 4,5x |
-| Prefill, 2K | 181 tok/s | 676 tok/s | 3,7x |
-| Prefill, 8K | 178 tok/s | 674 tok/s | 3,8x |
-| Prefill, 32K | 175 tok/s | 592 tok/s | 3,4x |
-| Decode, greedy | 12,8 tok/s | 24,6 tok/s | 1,9x |
-| Decode, temperatura 1.0 | 13,7 tok/s | 24,8 tok/s | 1,8x |
-| Prefill medio a 260.000 tokens | no disponible | 312 tok/s (14 min de llenado) | no disponible |
-| Decode a 260.000 tokens | no disponible | 14,8 tok/s | no disponible |
+| Prefill, 512 tokens (tok/s) | 112 | 506 | 4,5x |
+| Prefill, 2K (tok/s) | 181 | 676 | 3,7x |
+| Prefill, 8K (tok/s) | 178 | 674 | 3,8x |
+| Prefill, 32K (tok/s) | 175 | 592 | 3,4x |
+| Decode greedy (tok/s) | 12,8 | 24,6 | 1,9x |
+| Decode temperatura 1.0 (tok/s) | 13,7 | 24,8 | 1,8x |
+| Prefill a 260K llenos (tok/s) | no disponible | 312 (media del llenado) | no disponible |
+| Decode a 260K de profundidad (tok/s) | no disponible | 14,8 | no disponible |
 
-Decodificación especulativa (DFlash + LiLiCorr, 1,1B):
+Decodificación especulativa con DFlash LiLiCorr:
 
-| Tokens de draft | Greedy (tok/s) | Aceptación | Temp. 1.0 (tok/s) | Aceptación |
+| Tokens de borrador | Greedy (tok/s) | Aceptación | Temp. 1.0 (tok/s) | Aceptación |
 |---:|---:|---:|---:|---:|
-| Ninguno | 24,6 | — | 24,8 | — |
-| 3 | 25,5 | 75% | 25,1 | 74% |
-| 5 | 27,5 | 60% | 23,6 | 50% |
-| 7 | 27,3 | 48% | 22,3 | 37% |
+| ninguno | 24,6 | — | 24,8 | — |
+| 3 | 25,5 | 75 % | 25,1 | 74 % |
+| 5 | 27,5 | 60 % | 23,6 | 50 % |
+| 7 | 27,3 | 48 % | 22,3 | 37 % |
 
-Fidelidad respecto al upstream (mismo prompt, greedy, `n_probs=5`): tokens idénticos durante los primeros 28 pasos; primera divergencia en un empate técnico (`" by"` 0,498 vs `" around"` 0,490 en upstream; 0,464 vs 0,524 en esta build); diferencia media en la probabilidad top-1 del 0,3% (máxima del 1,3%). El autor recomienda esperar una calidad equivalente a las cifras publicadas por NVIDIA para el modelo IQ2 de 24 GB.
+Fidelidad frente al original: tokens idénticos durante los primeros 28 pasos en modo greedy; la primera divergencia fue un empate técnico entre dos tokens; la probabilidad top-1 difirió un 0,3 % de media (máximo 1,3 %). No se han ejecutado suites de benchmarks de calidad (MMLU, HumanEval, GSM8K) sobre esta build; el autor espera que coincidan con las cifras publicadas por NVIDIA para el modelo IQ2 de 24 GB.
 
 ## Requisitos de hardware
 
-- Memoria estimada: los pesos ocupan 24,2 GB en disco (frente a 22,0 GB del upstream). La caché KV completa en f16 para 262K es de aproximadamente 2 GB, por lo que se recomienda un equipo con al menos 26-27 GB de memoria unificada disponible.
-- Hardware probado: Apple M5 Pro con GPU de 20 núcleos y 64 GB de memoria unificada, ejecutando las 88 capas en GPU.
-- Consumer GPU: la build está optimizada específicamente para Apple Silicon y Metal. No se proporcionan datos de ejecución en GPU NVIDIA o AMD para esta build concreta.
-- Sistema de ejecución: llama.cpp con `llama-server`; también se puede cargar desde LM Studio (que usa su llama.cpp incluido).
-- Versión de llama.cpp requerida: es necesario un build que soporte los expertos podados por capa de este modelo. Probado como funcional: llama.cpp `0.7.0-dev` (commit `620d222`), tal como se distribuye en el backend `llama.cpp-mac-arm64-apple-metal-advsimd` 2.59.0 de LM Studio. Falla: Homebrew `llama.cpp` 0.6.0 (build 11429), con error `tensor 'blk.1.ffn_gate_inp.weight' has wrong shape`.
-- Latencia y throughput: ver la tabla de benchmarks. Con `-ub 4096` no se obtuvo más velocidad que con 2048. Se recomienda `-np 1` porque varios slots reparten la ventana de 262K entre ellos.
-- El drafter DFlash reduce el prefill en aproximadamente un 20% y aporta una ganancia pequeña en decode (verificación de más expertos distintos por paso en un MoE).
+- Memoria unificada: el repositorio ocupa 25,9 GB y los pesos principales ~24,2 GB; con caché KV f16 de 262K (~2 GB) y overhead del runtime, se recomienda un mínimo de 32 GB de memoria unificada, siendo 64 GB la configuración probada.
+- GPU: Apple Silicon con backend Metal; el autor ha validado en M5 Pro (20 núcleos GPU). No hay datos publicados para M1, M2, M3 o M4, ni para GPUs NVIDIA o AMD con esta build concreta.
+- No cabe en GPUs de consumo con VRAM discreta de 24 GB o menos en esta cuantización junto con contexto completo; está pensado para memoria unificada Apple.
+- Despliegue: llama.cpp con backend Metal; requiere una build que soporte expertos podados por capa (probado con `0.7.0-dev`, commit `620d222`, incluido en el backend `llama.cpp-mac-arm64-apple-metal-advsimd` 2.59.0 de LM Studio; falla con Homebrew `llama.cpp` 0.6.0, build 11429). También funciona en LM Studio descargando el repositorio desde su buscador de modelos.
+- Latencia y throughput: prefill de 506-676 tok/s hasta 32K y decodificación de 24,6 tok/s en M5 Pro; a 260K de profundidad, 312 tok/s de media en prefill y 14,8 tok/s en decodificación.
+- Recomendaciones de ejecución: usar `-np 1` (varios slots reparten la ventana de 262K), `-ub 2048` (4096 no fue más rápido) y `-fa on`.
+- Decodificación especulativa: opcional y desaconsejada por el autor salvo uso mayoritario en greedy, ya que verificar varios tokens en un MoE carga más expertos distintos por paso y reduce la ganancia; además el drafter recorta el prefill un 20 %.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
 |---|---|---|---|---|---|
-| UraionLabs Nemotron-3.5-Bolt-74B-A9B-24GB-Metal-GGUF (esta build) | 74B totales, ~9B activos | 262.144 | GGUF, IQ2_XXS + Q8_0, `mmproj` BF16 | OpenMDW-1.1 | Optimizado para Metal/Apple Silicon; todos los tensores en GPU |
-| nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF (upstream) | 74B totales, ~9B activos | 262.144 | GGUF, NVFP4 en tensores Mamba | OpenMDW-1.1 | 80 tensores `ssm_in`/`ssm_out` en CPU bajo Metal; mismo comportamiento |
-| nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr-GGUF (drafter) | 1,1B | no disponible | GGUF, DFlash | no disponible | Drafter de decodificación especulativa, no un modelo alternativo |
+| Nemotron 3.5 Bolt 74B-A9B 24GB Metal GGUF (esta ficha) | 74B totales, ~9B activos | 262K | GGUF, llama.cpp Metal | OpenMDW-1.1 | Optimizado para Apple Silicon; 24,6 tok/s en M5 Pro |
+| NVIDIA Nemotron 3.5 Bolt 74B-A9B 24GB GGUF (upstream) | 74B totales, ~9B activos | 262K | GGUF, llama.cpp | OpenMDW-1.1 | Mismo modelo; tensores ssm en NVFP4 quedan en CPU en Metal; 12,8 tok/s en M5 Pro |
+| NVIDIA Nemotron 3.5 Bolt 74B-A9B 24GB LiLiCorr GGUF (drafter) | 1,1B | no disponible | GGUF, llama.cpp | no disponible | Drafter DFlash para decodificación especulativa; complementa a ambos |
+| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos de otros modelos en la información proporcionada |
 
-No se dispone en la información proporcionada de otros modelos comparables de la misma categoría (híbrido SSM-MoE de ~74B con contexto de 262K) con datos verificables.
+La comparación relevante es interna a la familia: esta build y el GGUF original de NVIDIA son el mismo modelo con distinto tratamiento de 80 tensores, y la diferencia de rendimiento en Metal es de 1,9x en decodificación y hasta 4,5x en prefill.
 
 ## Limitaciones y advertencias
 
-- La build no ha sido evaluada con suites de benchmarks completas; el autor espera calidad equivalente a las cifras publicadas por NVIDIA para el modelo IQ2 de 24 GB.
-- Existe una divergencia de fidelidad mínima respecto al upstream: tokens idénticos en los primeros 28 pasos, con una primera divergencia en un empate técnico y una diferencia media del 0,3% en la probabilidad top-1 (máxima del 1,3%).
-- Requiere un build específico de llama.cpp con soporte de expertos podados por capa; versiones antiguas fallan al cargar el modelo.
-- La conversión de NVFP4 a Q8_0 afecta únicamente a 80 tensores, pero introduce un pequeño error adicional por el cambio de formato.
-- El drafter LiLiCorr aporta una ganancia pequeña en decode y reduce el prefill alrededor de un 20%; el autor recomienda dejarlo desactivado salvo en decodificación voraz.
-- Riesgo de alucinación, sesgos y limitaciones idiomáticas específicas del modelo original: no disponibles en la información proporcionada.
-- Licencia OpenMDW-1.1: conviene revisar las condiciones completas en el enlace oficial antes de uso comercial, ya que la model card la declara como "other" con nombre openmdw-1.1.
-- El tamaño del repo (25,9 GB) y la memoria unificada necesaria (~26-27 GB) limitan el despliegue a equipos con suficiente RAM/VRAM.
-- Uso de múltiples slots (`-np`) reparte la ventana de 262K y reduce el contexto efectivo por sesión.
+- La cuantización IQ2_XXS de los expertos es agresiva; el autor no ha ejecutado suites de calidad y la fidelidad se ha validado solo en 28 pasos de decodificación, por lo que degradaciones en tareas complejas no están caracterizadas.
+- Riesgo de alucinación inherente a modelos de lenguaje; no hay evaluación publicada de tasas de alucinación para esta build.
+- Sesgos: no se documenta ninguna evaluación de sesgos en la información disponible.
+- La licencia OpenMDW-1.1 (`other` en Hugging Face) debe revisarse antes de uso comercial; no se detallan aquí sus términos y conviene consultar el enlace oficial.
+- Dependencia estricta de la versión de llama.cpp: builds antiguas fallan con error de forma de tensor (`blk.1.ffn_gate_inp.weight`) por los expertos podados por capa; hay que fijar la versión en producción.
+- El rendimiento medido corresponde exclusivamente a Apple M5 Pro con 64 GB; no hay datos para otros chips Apple ni para GPUs discretas.
+- La decodificación especulativa aporta una ganancia marginal e incluso penaliza en temperatura 1.0 con 5 o más tokens de borrador.
+- El soporte multilingüe se limita a seis idiomas; no se documenta cobertura de otros.
+- El modelo requiere el fichero mmproj separado para visión; sin él, las capacidades de imagen no están disponibles.
+- El repositorio tiene un solo like y 4.145 descargas en el momento de la consulta; es una build de terceros, no oficial de NVIDIA, lo que implica menor soporte y garantías de mantenimiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta build: https://huggingface.co/UraionLabs/Nemotron-3.5-Bolt-74B-A9B-24GB-Metal-GGUF
-- Modelo base (NVIDIA Nemotron 3.5 Bolt 74B-A9B 24GB GGUF): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF
-- Drafter LiLiCorr (NVIDIA): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr-GGUF
+- Repositorio Hugging Face: https://huggingface.co/UraionLabs/Nemotron-3.5-Bolt-74B-A9B-24GB-Metal-GGUF
+- Modelo base (NVIDIA): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF
+- Drafter LiLiCorr: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr-GGUF
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Uraion Labs: https://www.uraionlabs.com/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Uraion Labs: https://uraionlabs.com
-- Listado de modelos cuantizados del base: https://huggingface.co/models?other=base_model:quantized:nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF

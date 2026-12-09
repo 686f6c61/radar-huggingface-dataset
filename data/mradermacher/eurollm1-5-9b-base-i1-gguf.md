@@ -2,93 +2,91 @@
 
 ## Resumen
 
-EuroLLM1.5-9B-Base-i1-GGUF es la cuantización en formato GGUF, generada por mradermacher, del modelo base EuroLLM1.5-9B-Base desarrollado por el proyecto utter-project. Se trata de un modelo de lenguaje de 9.152.319.488 parámetros (aproximadamente 9,15 mil millones) entrenado desde cero con un enfoque explícito en el multilingüismo europeo: cubre las 24 lenguas oficiales de la Unión Europea más un conjunto adicional de idiomas, hasta un total de 35 lenguas listadas en la model card.
+EuroLLM1.5-9B-Base-i1-GGUF es la version cuantizada en formato GGUF del modelo base EuroLLM1.5-9B-Base, desarrollado originalmente por el proyecto utter-project (consorcio europeo EuroLLM). Esta publicacion corre a cargo de mradermacher, un conocido creador de cuantizaciones en la comunidad de llama.cpp, que aplica cuantizacion con imatrix (importance matrix) para preservar la calidad del modelo original en tamanos reducidos. El objetivo del modelo base es ofrecer un LLM multilingue de cobertura europea amplia, cubriendo las 24 lenguas oficiales de la UE mas otros idiomas relevantes.
 
-El modelo resuelve el problema de la escasa representación de lenguas europeas de menor recursos en los grandes modelos generativos, ofreciendo una alternativa abierta con licencia Apache 2.0 que puede desplegarse en infraestructura propia. Al ser un modelo base (no ajustado por instrucciones), su propósito es servir como punto de partida para fine-tuning supervisado, ajuste por preferencias o aplicaciones de continuación de texto.
+El modelo cuenta con 9.152.319.488 parametros (aproximadamente 9,15 mil millones) y esta disenado como modelo base, es decir, sin ajuste de instrucciones ni alineamiento conversacional (no es un modelo instruct). Su relevancia radica en dos factores: por un lado, la cobertura linguistica europea (incluyendo idiomas de bajos recursos como gaélico, maltes, esloveno, estonio o lituano) y, por otro, la disponibilidad de cuantizaciones GGUF que permiten ejecutarlo en hardware de consumo mediante llama.cpp u Ollama.
 
-Esta ficha se centra en la variante cuantizada publicada por mradermacher, que incluye cuantizaciones ponderadas con imatrix (etiquetadas i1) desde IQ1_S (~2,4 GB) hasta Q6_K (~7,6 GB), lo que permite ejecutar el modelo en GPUs de consumo y en CPU mediante llama.cpp u Ollama. La relevancia actual radica en la combinación de licencia permisiva, cobertura lingüística amplia y disponibilidad de formatos ligeros para despliegue local.
+Esta publicacion concreta ofrece 26 variantes de cuantizacion, desde IQ1_S (2,4 GB) hasta Q6_K (7,6 GB), lo que permite desplegar el modelo en GPUs consumer con 4-8 GB de VRAM. La licencia Apache 2.0 facilita su uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (detalles específicos de capas y atención no disponibles en la información proporcionada) |
-| Parametros totales | 9.152.319.488 (~9,15 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Arquitectura | Transformer decoder-only (modelo base, no instruct) |
+| Parametros totales | 9.152.319.488 (~9,15 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (además de un fichero imatrix y cuantizaciones estáticas en el repositorio hermano) |
-| Idiomas soportados | en, de, es, fr, it, pt, pl, nl, tr, sv, cs, el, hu, ro, fi, uk, sl, sk, da, lt, lv, et, bg, no, ca, hr, ga, mt, gl, zh, ru, ko, ja, ar, hi (35 idiomas) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (mas fichero imatrix) |
+| Idiomas soportados | en, de, es, fr, it, pt, pl, nl, tr, sv, cs, el, hu, ro, fi, uk, sl, sk, da, lt, lv, et, bg, no, ca, hr, ga, mt, gl, zh, ru, ko, ja, ar, hi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base original se distribuye en safetensors vía transformers |
+| Formato de pesos | GGUF (cuantizado); safetensors en el modelo base original |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base EuroLLM1.5-9B-Base más allá de su naturaleza de transformer decoder-only y su tamaño de 9,15 mil millones de parámetros. No se especifican el número de capas, la dimensión oculta, el mecanismo de atención (si usa atención lineal o variantes eficientes), ni la longitud de contexto máxima. Tampoco se documentan en la información proporcionada el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO; al tratarse de un modelo base, es esperable que no incluya ajuste por instrucciones, pero esto no se confirma explícitamente en los datos disponibles.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de que se trata de un transformer decoder-only de 9,15 mil millones de parametros. El repositorio corresponde exclusivamente a la cuantizacion GGUF; los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) pertenecen a la model card del modelo base utter-project/EuroLLM1.5-9B-Base, que no se incluye en la informacion proporcionada.
 
-La innovación destacable de esta publicación concreta es el proceso de cuantización: mradermacher ha generado cuantizaciones ponderadas con un fichero imatrix (importance matrix) calculado sobre el modelo base, lo que mejora la calidad de las cuantizaciones de baja precisión (especialmente las familias IQ) frente a las cuantizaciones estáticas. El repositorio incluye tanto el fichero imatrix (0,1 GB) para que otros usuarios puedan crear sus propias cuantizaciones como un conjunto completo de variantes desde IQ1_S hasta Q6_K. También existe un repositorio paralelo con cuantizaciones estáticas (sin imatrix) en mradermacher/EuroLLM1.5-9B-Base-GGUF.
+La innovacion tecnica de esta publicacion reside en el proceso de cuantizacion: mradermacher utiliza cuantizacion con imatrix (importance matrix), un metodo que calcula la importancia de cada tensor mediante un corpus de calibracion y ajusta la cuantizacion para minimizar la perdida de perplejidad. Las variantes i1 (IQ-quants) suelen superar en calidad a las cuantizaciones estaticas de tamano equivalente. El repositorio incluye tambien el fichero imatrix original (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto y continuación de texto en 35 idiomas, con especial cobertura de las lenguas oficiales de la Unión Europea (las 24 lenguas oficiales de la UE están representadas en la lista de idiomas).
-- Modelo base sin ajuste por instrucciones: no está optimizado para seguir órdenes de forma nativa; requiere fine-tuning o prompting few-shot para tareas de instrucción.
-- Capacidades multilingües amplias: además de las lenguas europeas, incluye chino, ruso, coreano, japonés, árabe e hindi.
-- No se documenta soporte de tool calling ni function calling en la información proporcionada.
-- No se documenta soporte de agentes ni razonamiento multi-paso en la información proporcionada.
-- No se documenta modo thinking, visión ni audio en la información proporcionada.
-- Compatible con endpoints (tag endpoints_compatible) y con la librería transformers para el modelo base original.
+- Generacion de texto autoregresiva en 35 idiomas, con enfasis en lenguas europeas (incluidas las 24 oficiales de la UE mas catalan, gallego, euskera no incluido, y otras).
+- Capacidad de modelado de lenguaje base: completado de texto, continuacion de documentos, generacion condicionada por prompt.
+- Multilingueidad amplia: cobertura de idiomas de bajos recursos como gaélico (ga), maltes (mt), esloveno (sl), estonio (et), lituano (lt) y letón (lv).
+- Capacidad de servir como base para fine-tuning en tareas downstream (clasificacion, extraccion, generacion especializada).
+- No dispone de modo instruct ni de etiquetas think: es un modelo base sin alineamiento conversacional.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso agentico (propio de modelos instruct).
+- No se documenta soporte de vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Fine-tuning para lenguas europeas de bajos recursos: al partir de un modelo base con cobertura explícita de lenguas como gaélico irlandés, maltés, esloveno, eslovaco, letón, lituano o estonio, es adecuado para construir modelos ajustados por instrucciones en estos idiomas con datasets relativamente pequeños.
-- Traducción automática entre lenguas europeas: el modelo puede usarse como base para sistemas de traducción neuronal mediante fine-tuning supervisado, aprovechando su entrenamiento multilingüe y su licencia Apache 2.0 para uso comercial.
-- Generación de texto aumentada en aplicaciones locales: las cuantizaciones Q4_K_M (~5,7 GB) permiten ejecutar el modelo en una GPU de consumo de 8 GB de VRAM mediante llama.cpp u Ollama, habilitando asistentes de redacción o resumen en local sin conexión.
-- Investigación en multilingüismo: sirve como referencia abierta para estudiar sesgos, calidad y transferencia entre lenguas en modelos de ~9B parámetros entrenados con énfasis europeo.
-- Prototipado de sistemas de extracción de información: con fine-tuning ligero puede adaptarse a tareas de clasificación, etiquetado o extracción de entidades en documentos multilingües.
-- Despliegue en entornos con requisitos de soberanía de datos: al ser un modelo abierto con pesos descargables y licencia permisiva, puede ejecutarse en infraestructura propia para cumplir con normativas de protección de datos europeas.
-- Educación e investigación académica: el tamaño moderado (~9B) y las cuantizaciones ligeras permiten su uso en laboratorios con recursos limitados para experimentos de NLP multilingüe.
+- Fine-tuning para lenguas europeas de bajos recursos: el modelo base puede ajustarse con datasets especificos para gaélico, maltes o esloveno, tareas donde los LLM mayoritarios tienen cobertura limitada, aprovechando su entrenamiento multilingue previo.
+- Generacion de texto y completado en produccion editorial: uso como motor de continuacion o reescritura en 35 idiomas, desplegado con llama.cpp en servidores modestos gracias a las cuantizaciones de 4-5 GB.
+- Investigacion linguistica comparada: analisis de competencia multilingue en un unico modelo de 9B, util para estudiar sesgos y calidad por idioma sin depender de APIs externas.
+- Base para modelos instruct especializados: partir de esta cuantizacion para experimentar con LoRA o QLoRA en entornos con VRAM limitada (una RTX 4090 puede alojar la variante Q4_K_M de 5,7 GB y dejar espacio para adaptadores).
+- Despliegue en edge o entornos sin conectividad: la variante IQ2_M (3,4 GB) permite ejecutar el modelo en dispositivos con 4-6 GB de RAM/VRAM, util para aplicaciones offline en kioscos o dispositivos empotrados.
+- Prototipado rapido de pipelines NLP: usar el modelo como componente de generacion en demos y pruebas de concepto antes de invertir en modelos mayores, con la ventaja de la licencia Apache 2.0.
+- Evaluacion de tecnicas de cuantizacion: el repositorio incluye 26 variantes y el fichero imatrix, lo que lo convierte en un banco de pruebas para estudiar el impacto de la cuantizacion en la calidad multilingue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio de cuantizacion no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes; los datos de rendimiento corresponderian a la model card del modelo base utter-project/EuroLLM1.5-9B-Base, no incluida en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización: i1-IQ1_S ~2,4 GB; i1-IQ2_M ~3,4 GB; i1-IQ3_M ~4,4 GB; i1-Q4_K_M ~5,7 GB; i1-Q5_K_M ~6,6 GB; i1-Q6_K ~7,6 GB. A estas cifras hay que añadir el espacio para el contexto (KV cache), que depende de la longitud de contexto configurada.
-- GPU recomendadas: para cuantizaciones Q4_K_M o superiores, una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090 de 24 GB ofrecen margen suficiente. Para cuantizaciones IQ2 o IQ3, una RTX 3060 de 8 GB o RTX 4060 de 8 GB pueden ser suficientes.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 8 GB o más de VRAM usando cuantizaciones IQ2/IQ3/Q4; las cuantizaciones Q5 y Q6 requieren 8-12 GB según el contexto.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El modelo base original puede desplegarse con transformers, y potencialmente con vLLM o TGI si se convierte a safetensors (no confirmado en la información disponible).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (pesos + overhead de contexto): IQ1_S ~2,4 GB; IQ2_M ~3,4 GB; IQ3_M ~4,4 GB; Q4_K_M ~5,7 GB; Q5_K_M ~6,6 GB; Q6_K ~7,6 GB. Anadir 0,5-2 GB adicionales para KV cache segun longitud de contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090 para las variantes mayores; A100/H100 para despliegues de alta concurrencia con el modelo sin cuantizar en safetensors.
+- Cabe en GPU consumer: si. La variante Q4_K_M (5,7 GB) funciona en GPUs de 8 GB; IQ2_M (3,4 GB) en GPUs de 4-6 GB; las variantes IQ1 requieren ~3 GB.
+- Opciones de despliegue: llama.cpp (referencia para GGUF), Ollama, LM Studio, text-generation-webui, koboldcpp. Para el modelo base sin cuantizar: vLLM, TGI, transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Dependen del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| EuroLLM1.5-9B-Base (esta ficha, cuantizado) | ~9,15B | no disponible | 35 | Apache 2.0 | GGUF, safetensors |
-| Mistral 7B Base | ~7,2B | 8k (típico) | principalmente inglés | Apache 2.0 | safetensors, GGUF |
-| Llama 3.1 8B Base | ~8B | 128k | principalmente inglés y multilingüe limitado | Llama 3.1 Community License | safetensors, GGUF |
-| Salamandra 7B | ~7B | no disponible | 35+ europeos | Apache 2.0 | safetensors, GGUF |
+| EuroLLM1.5-9B-Base (esta ficha, GGUF) | 9,15 B | no disponible | 35 | Apache 2.0 | GGUF |
+| EuroLLM-9B (version anterior) | ~9 B | no disponible | 24 UE + otros | Apache 2.0 | safetensors, GGUF |
+| Llama 3.1 8B | 8,03 B | 128 K | ~8 principales | Llama 3.1 Community | safetensors, GGUF |
+| Mistral 7B v0.3 | 7,24 B | 32 K | ~5 principales | Apache 2.0 | safetensors, GGUF |
+| Salamandra 7B (BSC) | 7 B | 8 K | 35 europeos | Apache 2.0 | safetensors, GGUF |
 
-La comparativa se ofrece como referencia de categoría; los datos de contexto y rendimiento de los modelos alternativos no se han verificado en la información proporcionada y pueden variar. La principal ventaja diferencial de EuroLLM1.5-9B-Base es su cobertura explícita de lenguas europeas de bajos recursos combinada con licencia Apache 2.0, frente a modelos como Llama 3.1 8B cuya licencia comunitaria impone restricciones adicionales.
+La ventaja diferencial de EuroLLM1.5-9B frente a Llama 3.1 8B o Mistral 7B es la cobertura de 35 idiomas con enfasis en lenguas europeas de bajos recursos; su desventaja es que es un modelo base sin alineamiento instruct y con menos datos publicos de benchmarks. Salamandra 7B (BSC) es el competidor mas directo en el nicho europeo multilingue.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo base, no está ajustado para seguir instrucciones; su uso directo en tareas de instrucción producirá resultados deficientes sin fine-tuning previo.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad en la información disponible.
-- Sesgos conocidos: no documentados en la información proporcionada; es esperable que el modelo refleje sesgos presentes en sus datos de entrenamiento, pero no se detallan.
-- Limitaciones de contexto: la longitud máxima de contexto no está disponible, lo que impide planificar aplicaciones que requieran ventanas largas sin verificación previa.
-- Calidad variable según cuantización: las cuantizaciones IQ1 e IQ2 (2,4-3,4 GB) degradan notablemente la calidad; el propio autor las describe como "for the desperate" o "mostly desperate". Para producción se recomienda Q4_K_M o superior.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero conviene verificar la licencia del modelo base original (utter-project/EuroLLM1.5-9B-Base) por si hubiera condiciones adicionales no reflejadas en la información disponible.
-- El repositorio tiene un tamaño de 106,3 GB, lo que implica descargas parciales si solo se necesita una cuantización concreta.
-- No se documentan capacidades de tool calling, agentes ni modo thinking, por lo que no debe asumirse su disponibilidad en producción.
+- Es un modelo base, no instruct: no sigue instrucciones de forma fiable ni mantiene conversaciones multi-turno; requiere fine-tuning para tareas de instruccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; al no estar alineado, puede generar contenido factualmente incorrecto sin senales de calibracion.
+- Sesgos potenciales derivados de los datos de entrenamiento, no documentados en la informacion disponible; la cobertura desigual entre idiomas puede amplificar sesgos en lenguas de bajos recursos.
+- Longitud de contexto no especificada en esta ficha; verificar en la model card del modelo base antes de usarlo con documentos largos.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene verificar la licencia y condiciones del modelo base utter-project/EuroLLM1.5-9B-Base, que puede incluir clausulas de acceso (gated) adicionales.
+- Las cuantizaciones de baja calidad (IQ1_S, IQ2_XXS, Q2_K_S) degradan notablemente la perplejidad; el propio autor las etiqueta como "for the desperate" o "very low quality". Para produccion se recomienda Q4_K_M o superior.
+- El rendimiento en idiomas no europeos (zh, ru, ko, ja, ar, hi) puede ser inferior al de modelos nativos de esos idiomas, ya que el foco del entrenamiento es europeo.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantización: https://huggingface.co/mradermacher/EuroLLM1.5-9B-Base-i1-GGUF
-- Modelo base original: https://huggingface.co/utter-project/EuroLLM1.5-9B-Base
-- Cuantizaciones estáticas del mismo autor: https://huggingface.co/mradermacher/EuroLLM1.5-9B-Base-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#EuroLLM1.5-9B-Base-i1-GGUF
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- Web de nethype GmbH (patrocinador del autor): https://www.nethype.de/
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/EuroLLM1.5-9B-Base-i1-GGUF
+- Modelo base: https://huggingface.co/utter-project/EuroLLM1.5-9B-Base
+- Cuantizaciones estaticas del mismo autor: https://huggingface.co/mradermacher/EuroLLM1.5-9B-Base-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#EuroLLM1.5-9B-Base-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

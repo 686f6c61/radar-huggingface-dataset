@@ -2,87 +2,89 @@
 
 ## Resumen
 
-LogT-SFT es un checkpoint de ajuste supervisado (SFT) del modelo Qwen2.5-VL-7B-Instruct, desarrollado por el usuario yanjunfu en el contexto del proyecto "LogT: Logically Think with Images". Se trata de un modelo vision-lenguaje (image-text-to-text) construido sobre la arquitectura Qwen2.5-VL, orientado a tareas de razonamiento que combinan imagenes y texto. El modelo parte del checkpoint instructivo de Qwen y se ha afinado sobre un conjunto de 7.1k ejemplos durante tres epocas, con una tasa de aprendizaje de 1e-5 y un tamano de lote efectivo de 128.
+LogT-SFT es un checkpoint de ajuste fino supervisado (SFT) del modelo Qwen2.5-VL-7B-Instruct, desarrollado por Yanjun Fu y colaboradores en el marco del trabajo "LogT: Logically Think with Images for Visual Search", presentado en NeurIPS 2026. El modelo aborda el problema de la busqueda visual y el razonamiento sobre imagenes: parte de una imagen y una consulta en lenguaje natural, y el modelo razona de forma encadenada apoyandose en recortes o regiones de la propia imagen para localizar el objeto o responder a la pregunta.
 
-La relevancia de este checkpoint reside en su caracter especializado: no es un modelo generalista, sino un ajuste fino pensado para el pipeline LogT (Logically Think with Images), que busca reforzar el razonamiento estructurado sobre contenido visual. Al estar construido sobre Qwen2.5-VL-7B-Instruct, hereda las capacidades multimodales del modelo base, incluyendo comprension de imagenes, documentos, graficos y texto incrustado en imagenes.
+La propuesta tecnica clave de LogT es el razonamiento visual iterativo: en lugar de responder directamente, el modelo genera un proceso de pensamiento en el que identifica regiones candidatas, las examina con mayor resolucion y refina progresivamente la respuesta. Este SFT se entrena sobre 7.1k ejemplos durante tres epocas con una tasa de aprendizaje de 1e-5 y un tamano de lote efectivo de 128, construyendo sobre la base multimodal ya instruida de Qwen2.5-VL-7B.
 
-El modelo se distribuye en formato safetensors con la libreria transformers y cuenta con un repositorio de 16.6 GB, coherente con un modelo de aproximadamente 8.000 millones de parametros en precision alta. La licencia es "other", lo que requiere revisar los terminos especificos del modelo base Qwen para uso comercial.
+Es relevante porque demuestra como un ajuste fino relativamente pequeno sobre un VLM abierto de 7B puede dotar al modelo de capacidades de razonamiento visual estructurado orientadas a tareas de busqueda visual, un area donde los modelos generalistas suelen fallar por falta de exploracion activa de la imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje basada en Qwen2.5-VL |
-| Parametros totales | aproximadamente 8.000 millones (heredados del base Qwen2.5-VL-7B-Instruct; el dato safetensors de 848.896 corresponde a un recuento parcial no representativo) |
+| Arquitectura | Transformer multimodal (vision-language), basada en Qwen2.5-VL-7B-Instruct |
+| Parametros totales | 848.896 (segun safetensors del repo); el modelo base Qwen2.5-VL-7B-Instruct tiene aproximadamente 7B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-VL-7B-Instruct) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo base, no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | no disponible (heredados del modelo base, no declarados) |
 | Licencia | other |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-LogT-SFT es un ajuste supervisado del checkpoint Qwen2.5-VL-7B-Instruct, un modelo vision-lenguaje de arquitectura transformer que combina un codificador visual con un decodificador de lenguaje. El entrenamiento se realizo sobre 7.1k ejemplos durante tres epocas, con una tasa de aprendizaje de 1e-5 y un tamano de lote efectivo de 128. No se especifica en la informacion disponible la composicion del dataset, el numero de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO adicionales.
+El modelo es un ajuste fino supervisado del VLM Qwen2.5-VL-7B-Instruct, que combina un codificador visual con un decoder de lenguaje transformer. LogT anade sobre esta base un comportamiento de razonamiento visual iterativo: el modelo aprende a generar cadenas de pensamiento que incluyen la seleccion y el examen de regiones de la imagen (recortes), refinando la localizacion de la respuesta a lo largo de varios pasos antes de emitir la conclusion final.
 
-La innovacion principal del proyecto LogT es el enfoque "Logically Think with Images", que busca dotar al modelo de un razonamiento estructurado y explicito sobre el contenido visual. Al ser un checkpoint SFT sobre un modelo instructivo ya afinado, hereda las capacidades multimodales del base, incluyendo procesamiento de imagenes de alta resolucion y comprension de texto en imagenes. No se detallan en la informacion proporcionada innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento consistio en SFT sobre 7.1k ejemplos, durante tres epocas, con learning rate de 1e-5 y tamano de lote efectivo de 128. La model card no detalla la composicion del dataset, el numero de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO; el trabajo se presenta como SFT dentro de la propuesta mas amplia de LogT para busqueda visual. No se documentan innovaciones adicionales de decodificacion o atencion en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal sobre imagenes y texto.
-- Comprension de imagenes, documentos, graficos y texto incrustado en imagenes (heredado de Qwen2.5-VL).
-- Razonamiento estructurado orientado a tareas del pipeline LogT.
-- Conversacion multi-turno (pipeline conversational).
-- Compatibilidad con text-generation-inference y endpoints compatibles.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking explicito: no confirmado en la informacion disponible.
+- Razonamiento visual encadenado: genera pasos intermedios de pensamiento que examinan regiones de la imagen antes de responder.
+- Busqueda visual: localizacion de objetos o regiones relevantes en una imagen a partir de una consulta textual.
+- Comprension imagen-texto: respuesta a preguntas sobre el contenido visual (pipeline image-text-to-text).
+- Generacion de texto conversacional en el contexto multimodal, heredada del modelo base.
+- Capacidad de recortar y reexaminar regiones de la imagen como parte del proceso de razonamiento.
+- Soporte de tool calling, agentes y modo thinking explicito: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (no declaradas).
 
 ## Casos de uso
 
-- Razonamiento sobre documentos visuales: el modelo puede analizar capturas de documentos, formularios o facturas y razonar sobre su contenido, aprovechando la herencia de Qwen2.5-VL para texto en imagenes.
-- Analisis de graficos y tablas: util para extraer conclusiones de representaciones visuales de datos en informes o articulos cientificos.
-- Asistencia educativa multimodal: explicar diagramas, figuras cientificas o mapas conceptuales con razonamiento paso a paso.
-- Verificacion de contenido visual: comprobar coherencia entre una imagen y un texto descriptivo, adecuado para tareas de moderacion o control de calidad.
-- Investigacion en razonamiento multimodal: servir como checkpoint de referencia para experimentos sobre "thinking with images" dentro del proyecto LogT.
-- Prototipado de asistentes visuales: integrar en demos de chat que combinen imagen y texto gracias a su compatibilidad con TGI y endpoints.
-- Evaluacion comparativa de SFT: usar como baseline para medir el efecto del ajuste fino sobre el modelo base en tareas de razonamiento visual.
+- Busqueda visual en catalogos de producto: dado un catalogo de imagenes y una descripcion textual, el modelo localiza el articulo relevante examinando regiones de cada imagen; el razonamiento por recortes mejora la precision en objetos pequenos o poco visibles.
+- Inspeccion de documentos y capturas: localizar campos, tablas o elementos concretos en capturas de pantalla o documentos escaneados, usando el razonamiento visual para enfocar la region correcta.
+- Analisis de imagenes medicas o tecnicas asistido: apoyar la localizacion de regiones de interes en imagenes donde el objeto ocupa una fraccion pequena del encuadre, aprovechando el examen iterativo de recortes.
+- Moderacion y verificacion de contenido visual: comprobar la presencia de elementos concretos en imagenes (logos, objetos, texto) mediante busqueda visual guiada por consulta.
+- Asistencia a usuarios en tareas de "encuentra el objeto": interfaces donde el usuario describe lo que busca en una foto y el modelo lo localiza con explicacion del razonamiento seguido.
+- Investigacion en razonamiento multimodal: banco de pruebas para estudiar como el razonamiento encadenado con recortes afecta al rendimiento en tareas de busqueda visual, al ser un checkpoint abierto sobre una base conocida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente referencia el paper de NeurIPS 2026 y no incluye tablas de metricas para este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de aproximadamente 8.000 millones de parametros se requiere tipicamente entre 16 y 24 GB en precision reducida (fp16/bf16) y mas en precision completa.
-- GPU recomendadas: no especificadas en la informacion; por tamano del base, cabria esperar A100, H100 o RTX 4090 para inferencia en fp16.
-- Cabida en GPU de consumo: no confirmado en la informacion proporcionada.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag presente) y endpoints compatibles.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio ocupa 16.6 GB en safetensors, coherente con un modelo de aproximadamente 7B en precision bf16/fp16.
+- VRAM estimada para inferencia en bf16: alrededor de 15-16 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda 24 GB o mas.
+- En cuantizacion de 8 bits: aproximadamente 8-9 GB de pesos, viable en GPUs consumer de 12-16 GB.
+- En cuantizacion de 4 bits: aproximadamente 4-5 GB de pesos, viable en GPUs consumer de 8 GB, aunque las cuantizaciones no estan publicadas por el autor y habria que generarlas.
+- GPUs recomendadas: A100 40/80 GB o H100 para produccion en bf16; RTX 4090 (24 GB) para inferencia en bf16 justa o en 8 bits; RTX 3090/4080 para cuantizaciones reducidas.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints compatibles segun los tags; vLLM, llama.cpp u Ollama no estan confirmados para esta variante multimodal.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LogT-SFT | aprox. 8.000 M | no disponible | other | Hugging Face (yanjunfu/LogT-SFT) |
-| Qwen2.5-VL-7B-Instruct | aprox. 7.000 M | no disponible en esta ficha | Qwen (revisar terminos) | Hugging Face (Qwen) |
-| Alternativas vision-lenguaje de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LogT-SFT | ~7B (848.896 en safetensors) | no disponible | Razonamiento visual con recortes para busqueda visual | other | Hugging Face (32 descargas) |
+| Qwen2.5-VL-7B-Instruct | ~7B | no disponible en esta ficha | VLM generalista instruido | Qwen license (segun modelo base) | Hugging Face, ampliamente usado |
+| Otros VLM de 7B para busqueda visual | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas.
+La comparativa directa con alternativas especificas de busqueda visual no esta disponible en la informacion proporcionada; el unico punto de referencia documentado es el propio modelo base Qwen2.5-VL-7B-Instruct.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; al heredar de Qwen2.5-VL, puede arrastrar sesgos del modelo base.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; el ajuste sobre solo 7.1k ejemplos puede no mitigarlo.
-- Limitaciones de contexto o idioma: no disponibles; los idiomas soportados no se especifican.
-- Restricciones de licencia: la licencia es "other", por lo que es imprescindible revisar los terminos del modelo base Qwen2.5-VL-7B-Instruct antes de uso comercial.
-- Caveat para produccion: el modelo tiene 0 descargas y 0 likes, y fue creado recientemente; no hay evidencia de validacion externa ni benchmarks publicados.
-- El recuento de parametros reportado en safetensors (848.896) no es representativo del tamano real del modelo; conviene verificar los pesos antes de desplegar.
-- No se confirma soporte de tool calling ni capacidades de agente, por lo que no deberia asumirse en entornos de produccion sin validacion previa.
+- Licencia "other": no se especifican los terminos exactos; es imprescindible revisar las condiciones del modelo base Qwen2.5-VL-7B-Instruct y del paper antes de cualquier uso comercial.
+- El checkpoint se entrena sobre solo 7.1k ejemplos, lo que puede limitar la generalizacion a dominios visuales distintos del dataset de entrenamiento.
+- Riesgo de alucinacion en la localizacion de regiones: el modelo puede "razonar" sobre recortes que no contienen el objeto buscado y emitir una respuesta incorrecta con aparente confianza.
+- Idiomas soportados no declarados; el comportamiento multilingue depende del modelo base y no esta verificado para este ajuste.
+- Longitud de contexto no confirmada en la model card; no asumir la del modelo base sin verificacion.
+- Numero de descargas muy bajo (32) y sin likes, lo que sugiere poca validacion comunitaria y ausencia de reportes independientes de calidad.
+- No hay benchmarks publicados en la informacion disponible; el rendimiento real en produccion no puede estimarse a partir de los datos aportados.
+- El conteo de parametros de safetensors (848.896) no es coherente con un modelo de 7B y probablemente refleja un recuento parcial o mal etiquetado; conviene verificar los pesos antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yanjunfu/LogT-SFT
-- Espacio del proyecto LogT (modelos y datos): https://huggingface.co/spaces/yanjunfu/LogT
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
+- Paper (Hugging Face Papers): https://huggingface.co/papers/2611.19200
+- arXiv: https://arxiv.org/abs/2611.19200
+- Space con modelos y datos de LogT: https://huggingface.co/spaces/yanjunfu/LogT

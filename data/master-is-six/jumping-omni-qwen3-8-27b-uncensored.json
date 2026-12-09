@@ -1,0 +1,102 @@
+{
+  "schema": 2,
+  "id": "master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored",
+  "slug": "master-is-six-jumping-omni-qwen3-8-27b-uncensored",
+  "author": "master-is-six",
+  "url": "https://huggingface.co/master-is-six/Jumping-Omni-Qwen3.8-27B-Uncensored",
+  "created_at": "2026-12-09T00:01:30.000Z",
+  "updated_at": "2026-12-09T11:51:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "qwen3.8",
+    "27b",
+    "dense",
+    "uncensored",
+    "abliterated",
+    "post-trained",
+    "sft",
+    "rl",
+    "coding",
+    "tool-calling",
+    "roleplay",
+    "multimodal",
+    "jumping",
+    "master-is-six",
+    "abliteration",
+    "zero-refusal",
+    "conversational",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:finetune:Qwen/Qwen3.8-27B",
+    "license:apache-2.0",
+    "model-index",
+    "eval-results",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 37,
+  "trending_score": 0,
+  "parameters": 27356728560,
+  "parameters_human": "27.36B",
+  "storage_bytes": 55575816488,
+  "storage_human": "55.6 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-27B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K (Full N=1,319)",
+      "metric": "GSM8K (Q8_0 ref, --reasoning off, greedy)",
+      "value": 94.31
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus HumanEval+ (Full N=164)",
+      "metric": "HumanEval+ Pass@1 (Q8_0 ref, --reasoning off, greedy)",
+      "value": 89.02
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus HumanEval+ (Full N=164)",
+      "metric": "HumanEval Base Pass@1 (Q8_0 ref, --reasoning off, greedy)",
+      "value": 93.29
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus MBPP+ (Full N=378)",
+      "metric": "MBPP+ Pass@1 (Q8_0 ref, --reasoning off, greedy)",
+      "value": 75.13
+    },
+    {
+      "task": null,
+      "dataset": "EvalPlus MBPP+ (Full N=378)",
+      "metric": "MBPP Base Pass@1 (Q8_0 ref, --reasoning off, greedy)",
+      "value": 86.51
+    }
+  ],
+  "sources": []
+}

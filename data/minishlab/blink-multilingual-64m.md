@@ -2,55 +2,54 @@
 
 ## Resumen
 
-blink-multilingual-64M es un modelo de embeddings estáticos multilingüe desarrollado por Minish (minishlab), diseñado para generar representaciones vectoriales de frases y documentos en más de 100 idiomas. A diferencia de los modelos transformer convencionales, no contiene parámetros activos: toda su capacidad reside en una única tabla de embeddings de tokens de 250.000 × 256, lo que lo convierte en un modelo extremadamente rápido y ligero para tareas de similitud semántica y recuperación de información.
+blink-multilingual-64M es un modelo de embeddings estáticos multilingüe desarrollado por Minish (minishlab), diseñado para generar representaciones vectoriales de frases y documentos en más de 100 idiomas. A diferencia de los transformers tradicionales, no contiene parámetros activos más allá de su tabla de embeddings: se trata de una única matriz de 250.000 tokens por 256 dimensiones (64,0M parámetros, 256 MB en float32) con mean pooling. Esto lo hace varios órdenes de magnitud más rápido que un modelo transformer equivalente, a cambio de una pérdida de calidad controlada.
 
-El modelo resuelve el problema del coste computacional en pipelines de búsqueda semántica y clustering a gran escala: al eliminar el paso de atención y las capas transformer, la inferencia se reduce a una búsqueda en tabla más un pooling medio, con una huella de 256 MB en float32. Su relevancia actual radica en que ofrece un rendimiento en MMTEB superior al de modelos estáticos más grandes (incluido bekko a 1024 dimensiones) manteniendo una latencia y un consumo de memoria órdenes de magnitud menores.
+El modelo se posiciona como el mejor de su categoría en la media de MMTEB (51,60) entre los modelos estáticos comparados, superando a alternativas de mayor tamaño como bekko-static-embedding-v1 (48,37 a 256 dimensiones) y potion-multilingual-128M (47,67). Es especialmente fuerte en bitext mining (57,03) y STS (67,47), y cubre 131 tareas de MMTEB con un límite de contexto de 32.768 tokens.
 
-Con 64 millones de parámetros y una licencia MIT, se posiciona como una alternativa práctica para despliegues en producción donde el throughput y el coste por embedding son críticos, sin renunciar a una cobertura multilingüe amplia.
+Su relevancia actual radica en la combinación de velocidad de inferencia extrema, licencia MIT y cobertura de más de 100 idiomas, lo que lo convierte en una opción atractiva para pipelines de búsqueda semántica, deduplicación y filtrado a gran escala donde el coste computacional de un transformer denso resulta prohibitivo. Se distribuye a través de la librería model2vec, con soporte para Python (model2vec, sentence-transformers) y Rust (model2vec-rs).
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Embeddings estáticos (tabla de tokens + mean pooling, sin capas transformer) |
-| Parametros totales | 64.000.000 |
-| Parametros activos | No aplica (modelo estático, sin parámetros activos) |
-| Longitud de contexto | 32.768 tokens (límite de evaluación indicado en la model card) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Más de 100 idiomas (multilingual, con cobertura de af, am, ar, as, ast, az, be, bg, bn, br, ca, ceb, ckb, co, cs, cy, da, de, el, en, eo, es, et, eu, fa, fi, fil, fo, fr, fy, ga, gd, gl, gu, ha, haw, he, hi, hmn, hr, ht, hu, hy, id, ig, ilo, is, it, ja, jv, ka, kk, km, kn, ko, ku, ky, la, lb, lo, lt, lv, mg, mi, min, mk, ml, mn, mr, ms, mt, my, ne, nl, no, ny, oc, or, pa, pap, pl, ps, pt, ro, ru, rw, sd, si, sk, sl, sm, sn, so, sq, sr, ss, st, su, sv, sw, ta, te, tg, th, tn, tr, tt, uk, ur, uz, vi, xh, yi, yo, zh, zu) |
+| Arquitectura | Modelo2vec de embeddings estáticos (tabla de embeddings con mean pooling, sin capas activas) |
+| Parámetros totales | 64.000.000 (tabla de 250.000 × 256) |
+| Parámetros activos | no aplica (modelo estático, sin parámetros activos) |
+| Longitud de contexto | 32.768 tokens (límite de evaluación) |
+| Tipos de cuantización | no disponible (pesos en float32; 256 MB) |
+| Idiomas soportados | más de 100 idiomas (af, am, ar, as, ast, az, be, bg, bn, br, ca, ceb, ckb, co, cs, cy, da, de, el, en, eo, es, et, eu, fa, fi, fil, fo, fr, fy, ga, gd, gl, gu, ha, haw, he, hi, hmn, hr, ht, hu, hy, id, ig, ilo, is, it, ja, jv, ka, kk, km, kn, ko, ku, ky, la, lb, lo, lt, lv, mg, mi, min, mk, ml, mn, mr, ms, mt, my, ne, nl, no, ny, oc, or, pa, pap, pl, ps, pt, ro, ru, rw, sd, si, sk, sl, sm, sn, so, sq, sr, ss, st, su, sv, sw, ta, te, tg, th, tn, tr, tt, uk, ur, uz, vi, xh, yi, yo, zh, zu) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería model2vec) |
 
 ## Arquitectura y entrenamiento
 
-blink-multilingual-64M es un modelo de embeddings estáticos construido con la librería model2vec. Su arquitectura consiste en una única tabla de embeddings de tokens de 250.000 entradas por 256 dimensiones (64,0M parámetros, 256 MB en float32) seguida de un pooling medio para producir el vector de frase. No hay capas de atención, feed-forward ni normalización: la inferencia es una búsqueda en tabla y un promedio, lo que elimina los parámetros activos y reduce el coste computacional en varios órdenes de magnitud frente a un transformer.
+blink-multilingual-64M es un modelo de embeddings estáticos de la familia model2vec. Su arquitectura consiste en una única tabla de embeddings de tokens de 250.000 entradas por 256 dimensiones, seguida de mean pooling para producir un vector de frase o documento de 256 dimensiones. No hay capas de atención, feed-forward ni ningún otro parámetro activo: toda la capacidad del modelo reside en la tabla de embeddings. Esto implica que la inferencia se reduce a una búsqueda de índices y un promedio, sin operaciones matriciales densas por token.
 
-El entrenamiento se basa en destilación a partir de un modelo teacher de mayor capacidad. Los datasets declarados son `minishlab/tokenlearn-c4-multilingual-bge-m3` y `hotchpotch/bekko-embedding-v1-unsupervised`, lo que sugiere una destilación multilingüe sobre datos tipo C4 y datos no supervisados de bekko. La model card no detalla el número exacto de tokens de entrenamiento, la composición completa del dataset ni si hubo fases de RLHF o DPO; al tratarse de un modelo de embeddings, estas técnicas no son aplicables en el sentido habitual. La innovación técnica principal es precisamente la destilación a un modelo estático que, según los resultados publicados, supera en MMTEB a modelos estáticos más grandes.
+El entrenamiento se basa en destilación desde un modelo teacher (bge-m3, según el dataset minishlab/tokenlearn-c4-multilingual-bge-m3) sobre datos multilingües de C4, complementado con el dataset hotchpotch/bekko-embedding-v1-unsupervised. No se especifica en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de embeddings). La innovación principal es la propia metodología model2vec, que comprime un transformer multilingüe en una tabla estática manteniendo una fracción significativa de su calidad en tareas de similitud y recuperación.
 
 ## Capacidades
 
-- Generación de embeddings de frases y documentos para similitud semántica, con vectores L2-normalizados de 256 dimensiones.
-- Recuperación de información (retrieval) multilingüe, con buen rendimiento en tareas de bitext mining y STS según MMTEB.
-- Similitud semántica de pares de frases (pair classification, STS) en más de 100 idiomas.
-- Clustering y clasificación de textos multilingües.
-- Extracción de características (feature-extraction) como pipeline principal.
-- Soporte de inferencia en Python (model2vec, sentence-transformers) y Rust (model2vec-rs).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo de embeddings, no generativo.
-- No dispone de modo thinking, visión ni audio.
+- Generación de embeddings de frases y documentos de 256 dimensiones, normalizados L2, para similitud semántica y recuperación.
+- Extracción de características (feature-extraction) y sentence-similarity.
+- Cobertura multilingüe de más de 100 idiomas, incluyendo lenguas de bajos recursos (ceb, ilo, hmn, pap, ckb, entre otras).
+- Soporte de bitext mining, clasificación, clustering, reranking, retrieval y STS (evaluado en 131 tareas de MMTEB).
+- Inferencia extremadamente rápida al no contener parámetros activos (órdenes de magnitud más rápido que un transformer denso).
+- Integración con model2vec (Python), model2vec-rs (Rust) y sentence-transformers.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica multilingüe en producción: indexar documentos en decenas de idiomas y recuperar por similitud con latencia mínima, gracias a que la inferencia es una búsqueda en tabla de 250.000 × 256 sin atención.
-- Deduplicación y clustering de grandes corpus: agrupar millones de documentos o reseñas por similitud semántica con un coste por embedding muy bajo, adecuado para pipelines batch.
-- Filtrado y enrutamiento de consultas en atención al cliente: clasificar tickets entrantes por idioma y temática antes de pasarlos a un LLM generativo, reduciendo el coste del pipeline.
-- Detección de paráfrasis y plagio entre idiomas: usar las tareas de bitext mining y STS, donde el modelo obtiene sus mejores resultados (57,03 y 67,47 en MMTEB).
-- Recomendación de contenido basada en similitud: generar embeddings de artículos, productos o vídeos y calcular vecinos más cercanos con memoria reducida (256 MB en float32).
-- Preprocesamiento para RAG ligero: usar el modelo como primer recuperador (retrieval) en entornos con recursos limitados o en el edge, donde un transformer no es viable.
-- Análisis de sentimiento y clasificación de textos multilingües mediante embeddings + clasificador ligero, aprovechando la cobertura de más de 100 idiomas.
+- Búsqueda semántica a gran escala: indexar millones de documentos en más de 100 idiomas y recuperar por similitud vectorial; la velocidad del modelo estático permite reindexar corpus completos en minutos en lugar de horas.
+- Deduplicación de corpus multilingües: comparar embeddings de pares de documentos para detectar duplicados casi exactos en pipelines de limpieza de datos de entrenamiento, aprovechando el alto rendimiento en bitext mining (57,03).
+- Filtrado y clustering de datos previo al entrenamiento: agrupar documentos por temática o idioma antes de alimentar un LLM, con coste computacional mínimo al no requerir GPU para la inferencia.
+- Sistemas de recomendación de contenido: calcular similitud entre artículos, productos o publicaciones en tiempo real, incluso en entornos con CPU limitada.
+- Moderación y clasificación de textos: usar los embeddings como características de entrada para clasificadores ligeros (regresión logística, SVM) en tareas de clasificación multilingüe.
+- Reranking ligero en pipelines de RAG: como primera etapa de recuperación rápida antes de un reranker más costoso, reduciendo el número de candidatos a procesar.
+- Búsqueda en aplicaciones móviles o edge: el modelo de 256 MB en float32 y su inferencia sin operaciones matriciales densas permiten desplegarlo en dispositivos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados en MTEB(Multilingual, v2), 131 tareas, todos los modelos evaluados a 256 dimensiones (mteb 2.27.1):
+Resultados en MMTEB (Multilingual, v2), 131 tareas, todos los modelos evaluados a 256 dimensiones:
 
 | Modelo | Mean (task) | Mean (type) | Bitext | Cls | Clust | InstrRerank | MultilabelCls | PairCls | Rerank | Retrieval | STS |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -62,46 +61,47 @@ Resultados en MTEB(Multilingual, v2), 131 tareas, todos los modelos evaluados a 
 
 Número de tareas por tipo: Bitext 13, Cls 43, Clust 16, InstrRerank 3, MultilabelCls 5, PairCls 11, Rerank 6, Retrieval 18, STS 16.
 
-Resumen de la model card: blink-multilingual-64M obtiene la media más alta (51,60), 3,2 puntos por encima de bekko a 256 dimensiones (48,37) y 1,4 puntos por encima de bekko a 1024 dimensiones (50,18). Es el mejor en 5 de 9 tipos de tarea, con ventaja clara en bitext mining (57,03 frente a un máximo de 48,50) y STS (67,47 frente a un máximo de 63,72). bekko está ligeramente por delante en clustering (0,17) y retrieval (0,10); potion-multilingual-128M en clasificación (0,23); y static-similarity-mrl en instruction reranking.
+Resumen: blink-multilingual-64M obtiene la media más alta (51,60), 3,2 puntos por encima de bekko a 256 dimensiones y 1,4 puntos por encima de bekko a sus 1024 dimensiones completas. Lidera en 5 de 9 tipos de tarea, con ventaja clara en bitext mining (57,03 frente a un máximo de 48,50) y STS (67,47 frente a un máximo de 63,72). bekko está ligeramente por delante en clustering (0,17) y retrieval (0,10); potion-multilingual-128M en clasificación (0,23); y static-similarity-mrl en instruction reranking.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 256 MB en float32 (64,0M parámetros). No se especifican otros formatos de cuantización.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU con latencia muy baja. Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) y en entornos edge.
-- Cabe en cualquier GPU consumer y en dispositivos con poca memoria; también es viable en CPU y en entornos embebidos.
-- Opciones de despliegue: model2vec (Python), model2vec-rs (Rust), sentence-transformers. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles de forma numérica en la información proporcionada; la model card indica que los modelos estáticos son "muchos órdenes de magnitud más rápidos" que los transformers, pero sin cifras concretas.
+- VRAM estimada: 256 MB en float32 para los pesos; la inferencia no requiere GPU (puede ejecutarse en CPU).
+- GPU recomendadas: no se requiere GPU; cualquier GPU (A100, H100, RTX 4090, T4) acelera la inferencia, pero el cuello de botella es mínimo.
+- Cabe en cualquier GPU consumer (RTX 3060, 4060, etc.) e incluso en dispositivos edge con 512 MB de RAM libre.
+- Opciones de despliegue: model2vec (Python), model2vec-rs (Rust), sentence-transformers. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a modelos estáticos de embeddings).
+- Latencia y throughput: no disponibles en la información proporcionada; el autor indica que es "muchos órdenes de magnitud más rápido" que un transformer, pero sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Dimensiones | Contexto | Mean MMTEB (256d) | Licencia | Formato |
+| Modelo | Parámetros | Dimensiones | Contexto | Mean MMTEB (256d) | Licencia | Disponibilidad |
 |---|---|---:|---:|---:|---|---|
-| **blink-multilingual-64M** | 64M | 256 | 32.768 | **51,60** | MIT | safetensors |
-| bekko-static-embedding-v1 | no disponible (200k vocab) | 1024 (evaluado a 256) | no disponible | 48,37 (50,18 a 1024d) | no disponible | no disponible |
-| potion-multilingual-128M | 128M | 256 | no disponible | 47,67 | no disponible | no disponible |
-| static-similarity-mrl-multilingual-v1 | no disponible | 1024 (evaluado a 256) | no disponible | 46,88 | no disponible | no disponible |
+| **blink-multilingual-64M** | 64M | 256 | 32.768 | **51,60** | MIT | Hugging Face (model2vec) |
+| bekko-static-embedding-v1 | no disponible (200k vocab, 1024d) | 1024 (truncado a 256) | no disponible | 48,37 | no disponible | Hugging Face |
+| potion-multilingual-128M | 128M | 256 | no disponible | 47,67 | MIT (Minish) | Hugging Face |
+| static-similarity-mrl-multilingual-v1 | no disponible | 1024 (truncado a 256) | no disponible | 46,88 | no disponible | Hugging Face (sentence-transformers) |
 
-blink-multilingual-64M es el más pequeño de los comparados (64M) y obtiene la mejor media en MMTEB a 256 dimensiones, con ventaja especialmente en bitext mining y STS. bekko-static-embedding-v1 ofrece 1024 dimensiones y un rendimiento ligeramente superior en clustering y retrieval, pero su media global es inferior (48,37 a 256d, 50,18 a 1024d). potion-multilingual-128M, también de Minish, tiene el doble de parámetros y peor media global, aunque gana en clasificación.
+blink-multilingual-64M ofrece la mejor media MMTEB a 256 dimensiones con el menor número de parámetros de la comparativa, y es el único con licencia MIT confirmada junto con potion-multilingual-128M.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo estático sin parámetros activos, su capacidad de capturar matices semánticos complejos es inferior a la de un transformer; el coste de esta velocidad se refleja en tareas como instruction reranking (valor negativo, -1,33).
-- El rendimiento en instruction reranking es negativo en todos los modelos comparados, lo que sugiere que esta tarea no es adecuada para modelos estáticos.
-- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al entrenarse sobre datos tipo C4 y datos no supervisados, puede heredar sesgos de esos corpus.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero los embeddings pueden producir similitudes engañosas en dominios muy especializados o con vocabulario fuera de la distribución de entrenamiento.
-- Limitaciones de contexto e idioma: aunque cubre más de 100 idiomas, el rendimiento puede variar significativamente entre ellos; no se publican resultados desglosados por idioma en la información disponible.
-- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar las licencias de los datasets de entrenamiento subyacentes.
-- Para producción: no se han publicado datos de latencia, throughput ni cuantización; es recomendable validar el rendimiento en el dominio concreto antes de desplegar.
+- Al ser un modelo estático sin parámetros activos, su calidad es inferior a la de un transformer denso de tamaño comparable en tareas complejas de razonamiento semántico; el coste de velocidad se paga en precisión.
+- El instruction reranking obtiene valores negativos (-1,33), lo que indica bajo rendimiento en tareas que requieren seguir instrucciones.
+- Riesgo de sesgos heredados del modelo teacher (bge-m3) y de los corpus C4 multilingües, que pueden reflejar estereotipos presentes en los datos.
+- El rendimiento puede degradarse en idiomas de bajos recursos pese a estar listados; la cobertura de 100+ idiomas no garantiza calidad uniforme.
+- No apto para generación de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de embeddings.
+- La licencia MIT permite uso comercial sin restricciones, pero se recomienda verificar la procedencia de los datos de entrenamiento para cumplimiento normativo.
+- El límite de 32.768 tokens se refiere al contexto de evaluación; documentos más largos deben truncarse o dividirse.
+- No se especifican tipos de cuantización, latencia ni throughput concretos, lo que dificulta estimar costes de despliegue a priori.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/minishlab/blink-multilingual-64M
-- Minish: https://minish.ai
+- Minish (autor): https://minish.ai
 - Repositorio model2vec (Python): https://github.com/MinishLab/model2vec
 - Repositorio model2vec-rs (Rust): https://github.com/MinishLab/model2vec-rs
 - Sentence Transformers: https://www.sbert.net
-- Dataset de entrenamiento: https://huggingface.co/datasets/minishlab/tokenlearn-c4-multilingual-bge-m3
-- Dataset de entrenamiento: https://huggingface.co/datasets/hotchpotch/bekko-embedding-v1-unsupervised
 - Modelo comparado bekko-static-embedding-v1: https://huggingface.co/hotchpotch/bekko-static-embedding-v1
 - Modelo comparado potion-multilingual-128M: https://huggingface.co/minishlab/potion-multilingual-128M
 - Modelo comparado static-similarity-mrl-multilingual-v1: https://huggingface.co/sentence-transformers/static-similarity-mrl-multilingual-v1
+- Dataset de entrenamiento: https://huggingface.co/datasets/minishlab/tokenlearn-c4-multilingual-bge-m3
+- Dataset de entrenamiento: https://huggingface.co/datasets/hotchpotch/bekko-embedding-v1-unsupervised

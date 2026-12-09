@@ -1,89 +1,101 @@
 # wolfiesch/Qwen4-35B-A3B-rft-public-lora
 
 ## Resumen
-wolfiesch/Qwen4-35B-A3B-rft-public-lora es un adaptador LoRA de rango 16 para el modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario wolfiesch bajo licencia Apache 2.0. No es un modelo completo, sino un ajuste fino orientado a una tarea muy concreta: convertir el modelo base en un agente de codigo de terminal capaz de reparar bugs en repositorios Python. El entrenamiento se hizo por rejection sampling sobre las propias trayectorias exitosas del modelo base, sin datos privados, usando solo librerias Python con licencias MIT y BSD ejecutadas en un sandbox.
 
-El adaptador pesa apenas 0,1 GB (25.067.520 parametros entrenables) y se distribuye en dos formatos: safetensors para PEFT/Transformers y vLLM, y un GGUF en f16 para llama.cpp. Su relevancia es metodologica: demuestra un ciclo de self-improvement acotado y reproducible, con evaluacion honesta que reconoce que la mejora de +2,5 puntos en repos no vistos no es estadisticamente significativa (intervalo bootstrap del 95% de -2,1 a +7,5).
+Qwen4-35B-A3B-rft-public-lora es un adaptador LoRA de rango 16 desarrollado por el usuario wolfiesch sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones activos. El adaptador se entreno mediante rejection sampling sobre trayectorias exitosas de reparacion de bugs generadas por el propio modelo base actuando como agente de codificacion en terminal, usando exclusivamente bibliotecas Python de licencia MIT y BSD ejecutadas en sandbox.
 
-El efecto medido real es una reduccion del 7% en tokens de salida en ejecuciones exitosas sin perdida de tasa de exito, lo que se traduce en menor coste y latencia en pipelines de agentes de codigo. Es, por tanto, una pieza de investigacion y de ajuste fino de bajo coste, no una actualizacion general de instrucciones.
+El checkpoint pesa solo 0,1 GB (25 millones de parametros entrenables) y se distribuye en formato PEFT safetensors y GGUF f16 para llama.cpp. Su proposito declarado es la reproducibilidad de investigacion: el autor lo presenta explicitamente como un checkpoint de estudio, no como una mejora de produccion, y lo marca como superado por una version posterior (omp-v3-lora).
+
+Es relevante ahora porque documenta con rigor metodologico el efecto real del rejection sampling sobre tareas agenticas: en tareas held-out iguala al base (226/240) y en SWE-bench Verified queda 8 puntos por debajo (51/100 frente a 59/100), con menos turnos por ejecucion (29,2 frente a 35,3) y menos tokens de salida (0,93x). Es un caso de estudio util sobre cuando el fine-tuning con datos auto-generados no generaliza a tareas de exploracion larga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B, rango 16, alpha 32 |
-| Parametros totales | 25.067.520 (parametros del adaptador) |
-| Parametros activos | no disponible (depende del modelo base Qwen4-35B-A3B) |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B |
+| Parametros totales | 25.067.520 (adaptador); modelo base 35B |
+| Parametros activos | 3B en el modelo base (MoE); no aplica al adaptador |
 | Longitud de contexto | no disponible (heredada del modelo base) |
-| Tipos de cuantizacion | adaptador en f16 (GGUF); el modelo base admite Q4_K_M segun la model card |
+| Tipos de cuantizacion | Adaptador en f16 GGUF; el base admite Q4_K_M y otras |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors), GGUF (f16) |
+| Formato de pesos | safetensors (PEFT) y GGUF (f16) |
 
 ## Arquitectura y entrenamiento
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE (35B totales, 3B activos segun la nomenclatura). El LoRA de rango 16 y alpha 32 se entrena sobre las proyecciones de atencion, atencion lineal y expertos compartidos (shared-expert projections). El entrenamiento uso 231 ventanas con 5,47M tokens totales, de los cuales 1,18M fueron tokens entrenados, incluyendo el razonamiento propio del modelo. Se aplicaron 2 epocas con learning rate 1e-4, completando los 114 pasos del checkpoint final.
 
-El pipeline de datos es el elemento diferenciador: se inyecto un bug por tarea (rama eliminada, argumentos intercambiados, condicion negada, off-by-one y similares) en siete librerias Python fijadas (boltons, funcy, parse, python-slugify, schema, tomli, toolz). Se ejecutaron 852 rollouts del modelo base (213 tareas x 4) con un presupuesto de 300 s, de los cuales 635 pasaron. Se conservaron hasta dos ejecuciones exitosas y bien fundamentadas por tarea, exigiendo ausencia de errores de herramienta, ausencia de bucles y que cada edicion estuviera anclada a contenido leido por la ejecucion. La evaluacion se hizo sobre tres repos nunca vistos en entrenamiento (cachetools, natsort, semver).
+El adaptador es un LoRA de rango 16 con alpha 32 y learning rate 1e-4, aplicado sobre las proyecciones de atencion, atencion lineal y expertos compartidos del modelo base Qwen4-35B-A3B. Se entreno durante 2 epochs (checkpoint 114 de 114 pasos) sobre 231 ventanas que suman 5,47 millones de tokens, de los cuales 1,18 millones fueron tokens entrenados, incluyendo el razonamiento propio del modelo.
+
+El pipeline de datos partio de 852 rollouts del modelo base (213 tareas x 4 ejecuciones) con presupuesto de 300 segundos, de los que 635 pasaron. Se conservaron hasta dos ejecuciones correctas por tarea con filtros de calidad: sin errores de herramienta, sin bucles y con cada edicion anclada a contenido que la ejecucion habia leido. Las tareas consistian en un bug inyectado por tarea (rama eliminada, argumentos intercambiados, condicion negada, off-by-one) en siete bibliotecas Python fijadas: boltons, funcy, parse, python-slugify, schema, tomli y toolz. La validacion se hizo contra los tests propios de cada repositorio. Los repositorios cachetools, natsort y semver se reservaron como held-out y nunca vieron en entrenamiento.
 
 ## Capacidades
-- Reparacion de bugs en codigo Python mediante edicion anclada a contenido leido, con verificacion por la suite de tests del propio repositorio.
-- Operacion como agente de codigo de terminal con prompts de agente estandar, sin instrucciones especiales.
-- Razonamiento multi-paso dentro de un presupuesto de tiempo acotado (300 s en los rollouts de entrenamiento).
-- Reduccion de tokens de salida en ejecuciones exitosas (0,93x respecto al base) manteniendo la tasa de exito.
-- Compatibilidad con tool calling segun el modelo base Qwen4-35B-A3B (no verificado de forma independiente en la informacion disponible).
-- Soporte en llama.cpp con `--jinja` y en vLLM con `--enable-lora`.
-- Capacidades multilingues: no disponible.
+
+- Reparacion de bugs en codigo Python dentro de un bucle agentico de terminal, con edicion anclada a contenido leido.
+- Generacion de parches y ejecucion de tests para validar la correccion.
+- Razonamiento multi-paso con uso de herramientas (lectura de ficheros, edicion, ejecucion de comandos).
+- Reduccion de tokens de salida en tareas de repositorio pequeno manteniendo la tasa de acierto (0,93x en la suite Mac).
+- Compatibilidad con decodificacion especulativa mediante cabezas MTP afinadas del mismo autor.
+- Soporte de despliegue en vLLM con `--enable-lora` y en llama.cpp con `--lora`.
+- Capacidades multilingues y de vision: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Reparacion automatica de bugs en CI: el adaptador puede integrarse en un pipeline que, ante un test fallido, lance al agente sobre el repositorio, aplique una edicion y verifique con la suite de tests; su menor consumo de tokens reduce el coste por ejecucion.
-- Agentes de codigo en terminal de bajo coste: al recortar un 7% los tokens de salida en ejecuciones exitosas, encaja en entornos con presupuesto ajustado de GPU o de API.
-- Mantenimiento de librerias Python open source: el entrenamiento se hizo sobre librerias MIT/BSD, por lo que el dominio de aplicacion natural son repos pequenos y medianos con tests propios.
-- Evaluacion de tecnicas de rejection sampling: sirve como referencia reproducible para investigadores que quieran replicar el ciclo de self-improvement con datos publicos.
-- Despliegue en hardware de consumo: al ser un adaptador de 0,1 GB, puede cargarse junto al modelo base cuantizado en Q4_K_M en llama.cpp sobre equipos con GPU consumer.
-- Prototipado rapido de agentes de reparacion: permite comparar el comportamiento base frente al ajustado cargando y descargando el adaptador en caliente en el mismo servidor vLLM.
-- Investigacion sobre eficiencia de razonamiento: el hecho de que el adaptador reduzca tokens de salida sin perder precision lo hace util para estudiar trade-offs entre verbosidad y exito.
+
+- Investigacion sobre rejection sampling: replicar el pipeline completo (rollouts, filtrado por groundedness, fine-tuning LoRA) para estudiar como los datos auto-generados afectan a la generalizacion en tareas agenticas.
+- Reparacion de bugs en bibliotecas Python pequenas: el adaptador iguala al base en tareas held-out de un solo bug con presupuesto de 600 segundos, por lo que sirve para automatizar correcciones acotadas en repositorios de tamano reducido.
+- Evaluacion comparativa de adaptadores: usar el checkpoint como linea base frente a omp-v3-lora (74,4% en SWE-bench Verified) para medir el salto entre una ronda de rejection sampling y versiones posteriores.
+- Despliegue en hardware de consumo: el adaptador f16 GGUF se carga sobre un base Q4_K_M en llama.cpp, lo que permite probar el comportamiento agentico en un portatil Apple M5 Pro con latencia un 19-27% mejor que con la cabeza draft original.
+- Analisis de eficiencia de tokens: estudiar por que el adaptador produce menos tokens de salida (0,93x) y menos turnos (29,2 frente a 35,3), y como eso afecta a tareas que requieren exploracion larga.
+- Docencia y formacion: ilustrar las diferencias entre tareas de reparacion corta y tareas tipo SWE-bench, donde el adaptador pierde 8 puntos por quedarse sin presupuesto antes de generar parche.
 
 ## Benchmarks y rendimiento
 
 | Evaluacion | Base | rft-public |
 |---|---|---|
-| Reparacion de bugs en 3 repos no vistos, 60 tareas x 4 ejecuciones (vLLM bf16) | 178/240 (74,2%) | 184/240 (76,7%) |
-| Por repo retenido: cachetools, natsort, semver | 59, 58, 61 de 80 | 59, 61, 64 de 80 |
-| Suite core en Mac, 20 tareas x 3 rondas con JavaScript, TypeScript y Go (llama.cpp Q4_K_M) | 57/60 | 59/60 |
-| Tokens de salida en la suite core en Mac | 1,00x | 0,93x |
+| Reparacion held-out, 3 repos no vistos, 60 tareas x 4, 600 s (vLLM bf16) | 226/240 (94,2%) | 226/240 (94,2%) |
+| Held-out por repo a 600 s: cachetools, natsort, semver | 72, 75, 79 de 80 | 69, 77, 80 de 80 |
+| SWE-bench Verified, muestra estratificada de 100 tareas, 600 s (vLLM bf16) | 59/100 | 51/100 |
+| Ejecuciones SWE-bench que agotan presupuesto sin parche | 25 | 34 |
+| Reparacion held-out, primera ejecucion a 300 s, 32 concurrentes | 178/240 (74,2%) | 184/240 (76,7%) |
+| Suite Mac, 20 tareas x 3 rondas con JS, TS y Go (llama.cpp Q4_K_M) | 57/60 | 59/60 |
+| Tokens de salida en la suite Mac | 1,00x | 0,93x |
 
-La diferencia en repos retenidos es de +2,5 puntos con intervalo bootstrap del 95% de -2,1 a +7,5 sobre tareas, por lo que no es estadisticamente significativa. Ningun repo retenido ni lenguaje de la suite core obtuvo peor resultado que el base.
+En las tareas held-out con 600 segundos la diferencia pareada es de 0,0 puntos (intervalo bootstrap del 95%: -2,5 a +2,1). En SWE-bench Verified el adaptador resuelve 8 puntos menos (intervalo pareado -17 a +1); 6 issues solo los resuelve el adaptador y 14 solo el base.
 
 ## Requisitos de hardware
-- VRAM para el adaptador: despreciable (0,1 GB en f16); el grueso corresponde al modelo base Qwen4-35B-A3B.
-- VRAM para el modelo base: no disponible en la informacion proporcionada; un MoE de 35B totales y 3B activos requiere planificacion segun cuantizacion (Q4_K_M reduce sustancialmente el peso respecto a bf16).
-- GPU recomendadas: no disponibles de forma explicita; la model card cita vLLM en bf16 y llama.cpp en Q4_K_M, lo que sugiere GPU de datacenter (A100/H100) para bf16 y GPU consumer para Q4_K_M.
-- Cabe en GPU consumer: si, en el escenario llama.cpp Q4_K_M documentado en la suite core en Mac.
-- Opciones de despliegue: vLLM con `--enable-lora`, llama.cpp con `llama-server -m ... --lora ... --jinja`, y PEFT/Transformers.
-- Latencia y throughput: no disponibles; solo se reporta la reduccion de tokens de salida (0,93x) en ejecuciones exitosas.
+
+- VRAM: el adaptador ocupa unos 0,1 GB en f16; el modelo base Qwen4-35B-A3B en bf16 requiere aproximadamente 70 GB y en Q4_K_M alrededor de 20-22 GB (estimacion por tamano, no confirmada en la informacion).
+- GPU recomendadas: el autor evaluo con una H200 para vLLM bf16; para el base en cuantizacion Q4 caben alternativas como RTX 4090 (24 GB) o A100 80 GB.
+- Consumer GPU: el base en Q4_K_M puede caber en una RTX 4090 o en un Apple M5 Pro mediante llama.cpp, segun la propia model card.
+- Despliegue: vLLM con `--enable-lora`, llama.cpp con `--lora` y `--jinja`, y PEFT con Transformers.
+- Latencia: en llama.cpp sobre Apple M5 Pro, la decodificacion especulativa con la cabeza MTP afinada es un 19-27% mas rapida que con la cabeza draft original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SWE-bench Verified (muestra 100) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-rft-public-lora (este) | 25M en adaptador sobre 35B/A3B | no disponible | LoRA de reparacion de bugs por rejection sampling | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | Modelo MoE generalista | no disponible en la informacion | Hugging Face |
-| Otros LoRA de codigo para Qwen | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | 59/100 | Apache 2.0 | Hugging Face |
+| rft-public-lora (este) | 25M entrenables | no disponible | 51/100 | Apache 2.0 | Hugging Face |
+| omp-v3-lora (sucesor) | no disponible | no disponible | 372/500 (74,4%) | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de alternativas comparables en la informacion proporcionada.
+El sucesor omp-v3-lora reduce ademas los tokens un 60,3% frente al base. La comparativa con otros adaptadores de codigo de la misma categoria no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- El adaptador se entreno con una sola ronda de rejection sampling sobre reparacion de bugs en Python; no es una actualizacion general de instrucciones.
-- No eleva de forma medible la tasa de exito en repositorios no vistos; el efecto medido es reducir tokens de salida en ejecuciones exitosas sin perder precision.
-- La mejora de +2,5 puntos no es estadisticamente significativa (intervalo -2,1 a +7,5); la mayoria de fallos en ambos brazos fueron ejecuciones cortadas por el presupuesto de 300 s.
-- Dominio limitado a Python y a librerias con tests propios; el rendimiento en otros lenguajes solo se midio de forma cualitativa en la suite core.
-- El GGUF del adaptador solo es compatible con modelos base convertidos con tensores `attn_qkv_gate` fusionados; conversiones antiguas de llama.cpp no coinciden en nombres de tensores.
-- Convertir un LoRA propio de Qwen4 o Qwen3.5 a GGUF requiere la fusion de entrada compartida propuesta en llama.cpp PR #33869.
-- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion disponible; al ser un adaptador sobre un modelo base, hereda los del base.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion.
+
+- El propio autor lo marca como superado por omp-v3-lora y lo describe como checkpoint de investigacion, no para produccion.
+- En SWE-bench Verified rinde 8 puntos por debajo del base: las tareas que requieren exploracion larga agotan el presupuesto de 600 segundos sin producir parche.
+- El pool de entrenamiento premia correcciones cortas y directas, lo que no se traslada a issues de repositorios grandes.
+- Entrenado sobre una sola ronda de rejection sampling en bibliotecas Python pequenas; no cubre otros lenguajes ni dominios.
+- El GGUF solo es compatible con bases convertidos con tensores `attn_qkv_gate` fusionados; conversiones antiguas de llama.cpp no coinciden en nombres de tensores.
+- Una ronda DPO sobre este adaptador resolvio 45 de las mismas 100 issues de SWE-bench Verified y no esta publicada.
+- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion proporcionada.
+- Idiomas soportados: no disponibles; el entrenamiento fue exclusivamente en Python.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-rft-public-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio con codigo, pipeline de datos y writeup: https://github.com/wolfiesch/omp-lora
+- Sucesor omp-v3-lora: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-omp-v3-lora
+- Cabeza MTP afinada GGUF: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-omp-v3-mtp-GGUF
+- Cabeza MTP para llama.cpp: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-mtp-tuned-GGUF
+- Version oMLX: https://huggingface.co/wolfiesch/Qwen4-35B-A3B-oQ4e-mtp-tuned
+- Codigo, pipeline de datos y writeup: https://github.com/wolfiesch/omp-lora
 - PR de llama.cpp sobre fusion de tensores LoRA: https://github.com/ggml-org/llama.cpp/pull/33869

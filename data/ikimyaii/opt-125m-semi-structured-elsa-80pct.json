@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Spotify - Web Player: Listen to Music, Podcasts, and Audiobooks Online",
-      "url": "https://open.spotify.com/",
-      "snippet": "Spotify is a digital music service that gives you access to millions of songs, podcasts, and audiobooks. Listen to your favorites online …"
-    },
-    {
-      "title": "Spotify",
-      "url": "https://accounts.spotify.com/fr/login",
-      "snippet": "Vous n'avez pas de compte ? S'inscrire"
-    },
-    {
-      "title": "Spotify – Lecteur web : écoutez de la musique, des podcasts et des ...",
-      "url": "https://open.spotify.com/intl-fr",
-      "snippet": "Spotify est un service de musique en ligne qui vous permet d'accéder à des millions de titres, de podcasts et de livres audio. Écoutez …"
-    },
-    {
-      "title": "Spotify",
-      "url": "https://accounts.spotify.com/en/login?nosignup=true",
-      "snippet": "Log in to your Spotify account to access music, podcasts, and more."
-    },
-    {
-      "title": "Spotify Advertising",
-      "url": "https://ads.spotify.com/pt-BR/",
-      "snippet": "Nós divulgamos seus negócios para milhões de ouvintes, onde quer que estejam. Comece já a anunciar no Spotify com o nosso …"
-    }
-  ]
+  "sources": []
 }

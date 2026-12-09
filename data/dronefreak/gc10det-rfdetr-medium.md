@@ -2,61 +2,54 @@
 
 ## Resumen
 
-RF-DETR Medium finetuneado sobre GC10-DET es un detector de objetos de código abierto publicado por el usuario dronefreak (Saumya Saksena) en Hugging Face. Se trata de un ajuste fino del modelo base Roboflow/rf-detr-medium sobre el conjunto de datos GC10-DET, un benchmark de defectos superficiales en chapa metálica con diez clases (crease, crescent_gap, inclusion, oil_spot, punching_hole, rolled_pit, silk_spot, waist_folding, water_spot y welding_line). El modelo tiene 33,7 millones de parámetros y se distribuye bajo licencia Apache 2.0.
+RF-DETR Medium Finetuned on GC10-DET es un detector de objetos especializado en defectos superficiales sobre laminas metalicas, publicado por el usuario dronefreak como parte del proyecto DetectionBench. Se trata de un ajuste fino (finetune) del modelo base Roboflow/rf-detr-medium sobre el conjunto de datos GC10-DET, un benchmark publico de inspeccion industrial con diez clases de defectos (arrugas, inclusiones, poros, manchas de aceite, lineas de soldadura, etc.).
 
-El problema que resuelve es la inspección visual automatizada de superficies metálicas en entornos industriales, una tarea en la que los detectores genéricos entrenados sobre COCO rinden de forma insuficiente por el bajo contraste y el tamaño reducido de los defectos. Este checkpoint forma parte de DetectionBench, un framework del mismo autor que entrena y evalúa distintos detectores modernos con una receta idéntica para permitir comparaciones reproducibles. En el split de test de GC10-DET el modelo alcanza 75,93 % de mAP@50 y 41,93 % de mAP@50-95, valores declarados por el autor y no verificados por un tercero.
+El modelo resuelve un problema concreto de control de calidad en fabricacion: la deteccion automatica y localizacion de defectos en superficies metalicas durante el proceso productivo. Frente a alternativas de la familia YOLO, RF-DETR emplea una arquitectura transformer de deteccion (DETR) con un backbone moderno, lo que le permite competir en precision con detectores convolucionales mas ligeros.
 
-Su relevancia actual es doble: por un lado ofrece un punto de partida listo para usar o para afinar en control de calidad industrial; por otro, se publica junto a una tabla comparativa en la que compite con la familia YOLO26, YOLO11 y YOLOv8 bajo el mismo protocolo de evaluación. El repositorio tiene 0,1 GB de tamaño, no registra descargas ni likes en el momento de la consulta y no incluye datos de latencia ni FLOPs.
+Con 33,4 millones de parametros y un peso de repositorio de 0,3 GB, es un modelo compacto y facil de desplegar. Alcanza 75,93 de mAP@50 y 41,93 de mAP@50-95 en el split de test de GC10-DET, situandose en la parte alta de la tabla comparativa del propio proyecto DetectionBench. Su licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (detector transformer tipo DETR, base Roboflow/rf-detr-medium); detalles internos no disponibles en la model card |
-| Parametros totales | 33,7 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de deteccion de objetos; entrada de imagen, no texto) |
-| Tipos de cuantizacion | no disponible; la model card no documenta versiones cuantizadas ni pesos pre-cuantizados |
-| Idiomas soportados | no disponible (modelo de vision; el dataset declara unicamente ingles en sus metadatos y las clases estan en ingles) |
-| Licencia | Apache 2.0 (modelo); el dataset GC10-DET se declara bajo CC-BY-4.0 |
-| Formato de pesos | checkpoint de PyTorch cargado mediante la libreria `rfdetr`; la model card no documenta formatos alternativos (ONNX, TensorRT, GGUF) |
-| Tarea | object-detection |
-| Dataset de entrenamiento | dronefreak/GC10-DET (10 clases) |
-| Tamano del repositorio | 0,1 GB |
-| FLOPs | no publicados ("N/A (not published upstream)" segun la model card) |
+| Arquitectura | Transformer de deteccion (RF-DETR, familia DETR) |
+| Parametros totales | 33.399.618 (33,4 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y checkpoint PyTorch (.pth) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de RF-DETR Medium, el checkpoint de tamano medio de la familia RF-DETR de Roboflow, una linea de detectores basados en la arquitectura transformer DETR orientada a inferencia en tiempo real. La model card no detalla la composicion interna de la red (backbone, numero de capas del decodificador, resolucion de entrada ni estrategia de asignacion de etiquetas), por lo que esos datos deben consultarse en la documentacion de RF-DETR. Lo que si se especifica es que el modelo resultante tiene 33,7 M de parametros y que el ajuste se ha realizado sobre el conjunto GC10-DET.
+El modelo parte de Roboflow/rf-detr-medium, un detector de la familia DETR (Detection Transformer) que combina un backbone de extraccion de caracteristicas con un decodificador transformer que predice conjuntos de cajas y clases de forma directa, sin necesidad de anchors ni de supresion no maxima (NMS) post-procesado. RF-DETR se presenta como una variante optimizada de DETR orientada a precision y velocidad en tareas de deteccion general.
 
-El entrenamiento y la evaluacion se han llevado a cabo dentro de DetectionBench, un framework que aplica recetas de entrenamiento identicas y el mismo pipeline de metricas a todos los detectores comparados. Las metricas que se reportan se calculan sobre el split de test de GC10-DET con la herramienta `detectionbench-evaluate`, que se apoya en las metricas de deteccion de la libreria Supervision. No se indica en la informacion disponible el numero de imagenes de entrenamiento, el numero de epocas, la resolucion de entrada, el uso de aumento de datos ni si hubo una fase de ajuste adicional mas alla del finetuning supervisado.
+El ajuste fino se realizo sobre el conjunto GC10-DET, que contiene imagenes de superficies metalicas con diez tipos de defectos anotados. La model card no detalla el numero de tokens, la composicion exacta del dataset, la resolucion de entrenamiento ni si se aplicaron tecnicas de aumento de datos o regularizacion especificas. Tampoco se documenta el uso de RLHF, DPO ni otras tecnicas de alineacion, algo esperable en un modelo de vision puro. La evaluacion se realizo con el pipeline estandar de DetectionBench y las metricas de la libreria Supervision.
 
 ## Capacidades
 
-- Deteccion de objetos con cajas delimitadoras en imagenes de superficies metalicas, limitada a las diez clases de defecto del dataset GC10-DET: crease, crescent_gap, inclusion, oil_spot, punching_hole, rolled_pit, silk_spot, waist_folding, water_spot y welding_line.
-- Localizacion espacial de cada defecto, apta para calcular posicion y area sobre la pieza inspeccionada.
-- Inferencia sobre imagen individual propia de la familia RF-DETR, cuyo diseno apunta a deteccion en tiempo real (no se publican FPS ni latencia concretos).
-- Integracion programatica mediante la libreria `rfdetr` y `huggingface_hub`, con carga de pesos remotos desde el repositorio.
-- Reutilizacion como modelo base para finetuning adicional en nuevas clases de defectos, dado que se distribuye bajo Apache 2.0.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas ni capacidades multimodales de lenguaje.
-- No soporta tool calling ni function calling.
-- No soporta agentes, planificacion multi-paso ni modo de razonamiento extendido.
-- No tiene capacidades multilingues al no procesar texto.
+- Deteccion de objetos en imagenes: localiza y clasifica defectos superficiales en laminas metalicas.
+- Diez clases de defectos: crease, crescent_gap, inclusion, oil_spot, punching_hole, rolled_pit, silk_spot, waist_folding, water_spot y welding_line.
+- Prediccion con umbral configurable (por defecto 0,25 en el ejemplo de uso).
+- Salida de cajas delimitadoras con clase y puntuacion de confianza.
+- Integracion con la libreria `rfdetr` y descarga de pesos via `huggingface_hub`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
+- No dispone de modo thinking, vision adicional ni audio.
 
 ## Casos de uso
 
-- Inspeccion de calidad en linea de produccion de chapa metalica: el modelo analiza cada imagen capturada por una camara industrial y devuelve las cajas de los defectos detectados, lo que permite descartar piezas con creases, rolled_pit o welding_line defectuosos antes de que avancen en la cadena.
-- Clasificacion y enrutado automatico de piezas: a partir de la clase y el area de los defectos detectados se puede decidir si una pieza va a retrabajo, a chatarra o a envio, usando los umbrales de confianza que la planta configure.
-- Pre-etiquetado de nuevas imagenes para anotacion humana: el detector puede generar cajas candidatas sobre lotes de imagenes no etiquetadas y esas predicciones revisarse con Supervision, lo que reduce el coste de ampliar el dataset interno.
-- Punto de partida para finetuning en una fabrica concreta: al ser un modelo Apache 2.0 de 33,7 M de parametros, se puede reentrenar con las imagenes y clases propias de cada planta, corrigiendo el desajuste de dominio entre GC10-DET y la linea de produccion real.
-- Baseline reproducible en comparativas internas de detectores: DetectionBench proporciona la receta y el pipeline de evaluacion, de modo que este checkpoint sirve como referencia contra la que medir nuevos modelos con el mismo protocolo.
-- Monitorizacion de mantenimiento predictivo: la frecuencia y el tipo de defecto detectado a lo largo del tiempo pueden usarse como indicador indirecto del desgaste de rodillos o de utillaje, correlacionando picos de inclusion o silk_spot con eventos de mantenimiento.
-- Analisis retrospectivo de lotes: procesado por lotes de archivos de imagen almacenados para reconstruir la tasa de defectos de un turno o de un pedido y generar informes de calidad.
-- Investigacion en deteccion de defectos industriales: por su licencia permisiva y su publicacion junto a la tabla comparativa completa, es util para reproducir experimentos y estudiar el comportamiento de los detectores tipo DETR frente a la familia YOLO en dominios de bajo contraste.
+- Control de calidad en linea de produccion: el modelo inspecciona imagenes de laminas metalicas capturadas por camaras industriales y marca defectos como poros o inclusiones en tiempo real, permitiendo descartar piezas defectuosas antes del empaquetado.
+- Inspeccion de superficies en siderurgia: deteccion de arrugas (waist_folding) y lineas de soldadura defectuosas en bobinas de acero, con la ventaja de que el modelo ya esta especializado en esas clases concretas.
+- Auditoria post-produccion por lotes: procesado batch de imagenes historicas para identificar defectos no detectados manualmente, usando el modelo como segunda opinion sobre el archivo fotografico de la planta.
+- Integracion en pipelines de vision artificial existentes: al exportarse como checkpoint PyTorch y cargarse con la libreria `rfdetr`, puede insertarse en sistemas de inspeccion ya desplegados que usen OpenCV o Supervision para el post-procesado.
+- Prototipado rapido de sistemas de inspeccion: gracias a su tamano reducido (33 M de parametros) y licencia Apache 2.0, sirve como base para validar una prueba de concepto de deteccion de defectos antes de invertir en un modelo propio a mayor escala.
+- Investigacion comparativa de detectores: util como referencia reproducible en estudios que comparen RF-DETR con YOLO u otros detectores sobre el mismo benchmark GC10-DET, ya que DetectionBench publica recetas identicas.
+- Deteccion de manchas de aceite y agua (oil_spot, water_spot): escenarios de mantenimiento predictivo donde la presencia de residuos liquidos indica fallos en el proceso de lubricacion o refrigeracion.
 
 ## Benchmarks y rendimiento
 
-Metricas declaradas por el autor sobre el split de test de GC10-DET, obtenidas con el pipeline `detectionbench-evaluate`. El campo `verified` de la model card es `false` en todas ellas, es decir, no han sido verificadas por un tercero independiente.
+Resultados declarados por el autor en el split de test de GC10-DET (no verificados de forma independiente):
 
 | Metrica | Valor (%) |
 |---|---|
@@ -66,7 +59,23 @@ Metricas declaradas por el autor sobre el split de test de GC10-DET, obtenidas c
 | Recall | 67,76 |
 | F1 | 72,63 |
 | Parametros | 33,7 M |
-| FLOPs | no publicados |
+| FLOPs | no disponible |
+
+Comparativa dentro del zoo de modelos de DetectionBench sobre GC10-DET:
+
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
+|---|---|---|---|---|
+| RF-DETR Small | 76,07 | 42,51 | 87,86 | 65,03 |
+| **RF-DETR Medium (este)** | **75,93** | **41,93** | **78,25** | **67,76** |
+| YOLO26s | 75,77 | 38,15 | 77,16 | 74,07 |
+| YOLO26n | 74,25 | 38,31 | 80,50 | 67,99 |
+| YOLO26m | 73,97 | 36,94 | 75,70 | 68,19 |
+| YOLOv8n | 73,25 | 38,74 | 67,99 | 70,87 |
+| YOLO11s | 72,54 | 35,07 | 72,39 | 66,80 |
+| YOLOv8s | 72,54 | 37,79 | 78,54 | 65,23 |
+| YOLOv8m | 71,88 | 38,80 | 69,77 | 70,84 |
+| YOLO11n | 70,44 | 40,09 | 78,93 | 62,64 |
+| RF-DETR Nano | 70,17 | 38,06 | 77,08 | 71,04 |
 
 Rendimiento por clase (mAP@50 / mAP@50-95):
 
@@ -85,55 +94,41 @@ Rendimiento por clase (mAP@50 / mAP@50-95):
 
 ## Requisitos de hardware
 
-- La model card no publica datos de latencia, FPS, VRAM ni FLOPs; el propio autor indica que los FLOPs no estan publicados en el proyecto upstream. DetectionBench incorpora un modulo de perfilado de hardware (`detectionbench-benchmark`) que mide latencia, FPS, VRAM, parametros y FLOPs, pero los resultados no se incluyen en esta ficha.
-- Estimacion a partir del numero de parametros: los pesos ocupan aproximadamente 135 MB en FP32 y 67 MB en FP16. A eso hay que sumar activaciones y buffers de inferencia, cuyo tamano depende de la resolucion de entrada y del tamano de lote, que no se documentan. Es una estimacion propia, no un dato del autor.
-- Con ese orden de magnitud, el modelo cabe holgadamente en GPU de consumo: cualquier GPU con 4 GB o mas de VRAM deberia poder ejecutarlo en FP16 a lote 1, incluidas RTX 3050, RTX 3060, RTX 4060, RTX 4070 y RTX 4090. La cifra exacta depende de la resolucion de entrada.
-- Para entrenamiento o finetuning se recomienda una GPU con al menos 12-16 GB de VRAM (RTX 4080, RTX 4090, A4000) y, para lotes grandes, GPU de centro de datos como A100 o H100.
-- Opciones de despliegue documentadas: la model card solo describe la carga mediante la libreria `rfdetr` junto con `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos. Para exportacion a ONNX o TensorRT hay que consultar la documentacion oficial de RF-DETR, no incluida en esta ficha.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 33,4 M de parametros en precision FP32 el peso ronda los 134 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
+- GPU recomendadas: cualquier GPU NVIDIA moderna (RTX 3060, RTX 4090, A100, H100) es suficiente; el modelo no requiere hardware de gama alta.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 4 GB de VRAM.
+- Opciones de despliegue: la model card solo documenta el uso via la libreria `rfdetr` con `RFDETRMedium` y descarga de pesos desde Hugging Face. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision de este tipo). El checkpoint es un `.pth` de PyTorch.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-La model card incluye el zoo completo de modelos entrenados y evaluados por DetectionBench sobre GC10-DET con la misma receta, lo que permite una comparacion directa. Todos los valores son mAP@50 y mAP@50-95 sobre el split de test y estan declarados por el autor sin verificacion independiente.
-
-| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
+| Modelo | Parametros | mAP@50 (GC10-DET) | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| RF-DETR Small | 76,07 | 42,51 | 87,86 | 65,03 |
-| RF-DETR Medium (este modelo) | 75,93 | 41,93 | 78,25 | 67,76 |
-| YOLO26s | 75,77 | 38,15 | 77,16 | 74,07 |
-| YOLO26n | 74,25 | 38,31 | 80,50 | 67,99 |
-| YOLO26m | 73,97 | 36,94 | 75,70 | 68,19 |
-| YOLOv8n | 73,25 | 38,74 | 67,99 | 70,87 |
-| YOLO11s | 72,54 | 35,07 | 72,39 | 66,80 |
-| YOLOv8s | 72,54 | 37,79 | 78,54 | 65,23 |
-| YOLOv8m | 71,88 | 38,80 | 69,77 | 70,84 |
-| YOLO11n | 70,44 | 40,09 | 78,93 | 62,64 |
-| RF-DETR Nano | 70,17 | 38,06 | 77,08 | 71,04 |
+| RF-DETR Medium (este) | 33,4 M | 75,93 | Apache 2.0 | Hugging Face |
+| RF-DETR Small | no disponible | 76,07 | Apache 2.0 (presumible, segun base) | Hugging Face |
+| RF-DETR Nano | no disponible | 70,17 | Apache 2.0 (presumible, segun base) | Hugging Face |
+| YOLO26s | no disponible | 75,77 | no disponible | no disponible |
+| YOLOv8s | no disponible | 72,54 | no disponible | no disponible |
 
-Observaciones sobre la comparativa: RF-DETR Small supera ligeramente a este modelo en mAP@50 (76,07 frente a 75,93) y en mAP@50-95 (42,51 frente a 41,93), aunque con menor recall (65,03 frente a 67,76) y mayor precision (87,86 frente a 78,25). Frente a YOLO26s, el modelo de este repositorio gana en las dos metricas de mAP pero pierde en recall (67,76 frente a 74,07). No se dispone de datos de parametros, contexto o licencia de los modelos YOLO comparados dentro de la informacion proporcionada.
+El modelo se situa en la parte alta de la tabla de DetectionBench: solo RF-DETR Small le supera ligeramente en mAP@50 (76,07 frente a 75,93), aunque este ultimo tiene mayor precision y menor recall. Frente a YOLO26s, la diferencia en mAP@50 es minima (0,16 puntos), pero la ventaja en mAP@50-95 es notable (41,93 frente a 38,15).
 
 ## Limitaciones y advertencias
 
-- Metricas no verificadas: todas las cifras de la model card tienen el campo `verified` a `false`. Deben tomarse como resultados declarados por el autor, no replicados de forma independiente.
-- Rendimiento muy desigual por clase: crease obtiene solo 26,32 de mAP@50 y 15,56 de mAP@50-95, e inclusion cae a 9,98 en mAP@50-95 pese a marcar 45,13 en mAP@50. Son clases en las que el modelo no es fiable para uso en produccion sin umbrales especificos o datos adicionales.
-- Preprints de arXiv: el repositorio no acompaña a una publicacion revisada por pares, y el proyecto tiene un unico autor, 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validacion externa disponible.
-- Riesgo de desajuste de dominio: el modelo esta entrenado exclusivamente sobre GC10-DET, un dataset de 1K a 10K imagenes de superficies metalicas. Aplicado a otros materiales, iluminaciones o tipos de camara, la precision puede degradarse de forma notable sin un finetuning previo.
-- Falsos positivos y falsos negativos: la precision del 78,25 % y el recall del 67,76 % implican que aproximadamente una de cada cinco detecciones puede ser incorrecta y que cerca de un tercio de los defectos reales pueden no detectarse. En control de calidad esto obliga a definir una estrategia de umbral y de revision humana.
-- Sin datos de calibracion de confianza ni de robustez frente a oclusiones, reflejos o cambios de iluminacion, que son factores criticos en inspeccion de superficies metalicas.
-- Licencia: el modelo se publica bajo Apache 2.0, lo que permite uso comercial, modificacion y redistribucion. El dataset GC10-DET se declara bajo CC-BY-4.0, por lo que cualquier redistribucion del dataset o de derivados debe mantener la atribucion correspondiente. Conviene revisar los terminos del dataset original antes de un uso comercial.
-- Sin informacion sobre sesgos: no se documenta ningun analisis de sesgo ni de equidad, algo poco habitual en deteccion de defectos pero relevante si el modelo se aplica a la clasificacion de piezas.
-- Idiomas: el modelo es puramente visual y no procesa texto, por lo que la ausencia de metadatos de idioma no implica soporte multilingue.
-- Falta de datos operativos: no hay mediciones publicadas de latencia, FPS ni VRAM, imprescindibles para dimensionar una linea de produccion en tiempo real.
+- El modelo esta especializado exclusivamente en las diez clases de defectos de GC10-DET; no generaliza a otros tipos de defectos ni a otras superficies sin reentrenamiento.
+- El rendimiento es muy desigual por clase: `crease` (26,32 mAP@50) e `inclusion` (45,13 mAP@50) son claramente debiles, mientras que `rolled_pit` alcanza 100,0. En produccion, estas clases requeririan umbrales o modelos complementarios.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
+- No se documentan sesgos, pero al entrenarse sobre un dataset industrial concreto puede heredar sesgos de iluminacion, material o camara del dataset original.
+- Riesgo de alucinacion: como todo detector, puede producir falsos positivos en texturas que se parezcan a defectos; el umbral de confianza debe calibrarse por clase.
+- No hay informacion sobre el numero de imagenes de entrenamiento, la resolucion ni el regimen de aumento, lo que dificulta estimar su robustez fuera del dominio.
+- Licencia Apache 2.0 permite uso comercial, pero el dataset GC10-DET tiene su propia licencia y procedencia que conviene revisar en su dataset card antes de un despliegue productivo.
+- No soporta entrada de texto ni instrucciones en lenguaje natural: es un detector puro, no un modelo multimodal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/gc10det-rfdetr-medium
 - Dataset GC10-DET: https://huggingface.co/datasets/dronefreak/GC10-DET
-- Dataset card (README): https://huggingface.co/datasets/dronefreak/GC10-DET/blob/main/README.md
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Codigo de carga del dataset en DetectionBench: https://github.com/dronefreak/DetectionBench/blob/main/src/detectionbench/datasets/gc10det.py
-- Perfil del autor en Hugging Face: https://huggingface.co/dronefreak
-- Documentacion de RF-DETR Medium: https://rfdetr.roboflow.com/reference/medium/
 - Modelo base: https://huggingface.co/Roboflow/rf-detr-medium
-- Supervision (metricas de deteccion): https://github.com/roboflow/supervision
-- Referencias arXiv incluidas en los tags del repositorio: https://arxiv.org/abs/2511.09554, https://arxiv.org/abs/2304.07193, https://arxiv.org/abs/2410.17725, https://arxiv.org/abs/2606.03748
+- Libreria Supervision: https://github.com/roboflow/supervision
+- Paper de referencia (arxiv:2511.09554): https://arxiv.org/abs/2511.09554
+- Paper de referencia (arxiv:2304.07193): https://arxiv.org/abs/2304.07193

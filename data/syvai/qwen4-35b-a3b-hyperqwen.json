@@ -5,7 +5,7 @@
   "author": "syvai",
   "url": "https://huggingface.co/syvai/Qwen4-35B-A3B-HyperQwen",
   "created_at": "2026-12-08T14:09:23.000Z",
-  "updated_at": "2026-12-08T14:53:53.000Z",
+  "updated_at": "2026-12-08T17:19:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 56376690595,
   "parameters_human": "56.38B",

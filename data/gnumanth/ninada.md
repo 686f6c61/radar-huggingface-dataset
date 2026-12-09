@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Ninada (निनाद, "sonido resonante profundo" en sánscrito) v5.1.2 es una suite de síntesis de voz neuronal (TTS) multilingüe desarrollada por gnumanth, orientada a la síntesis en navegador y en múltiples runtimes. Cubre 12 idiomas (sánscrito clásico, inglés indio y diez lenguas índicas) con dos voces por idioma (masculina y femenina), lo que da un total de 24 especialistas y 48 modelos ONNX publicados.
+Ninada (निनाद) v5.1.2 es una suite de síntesis de voz neuronal (text-to-speech) desarrollada por gnumanth, orientada a la síntesis en navegador y en múltiples runtimes. El modelo cubre 12 idiomas (sánscrito clásico, inglés indio y diez lenguas índicas) con 24 voces especializadas (12 masculinas y 12 femeninas), distribuidas en 48 modelos ONNX. Su propuesta diferencial es una arquitectura de enrutamiento dual por capacidad: un nivel "Studio" de alta calidad y un nivel "Mobile" destilado para ejecución en CPU de dispositivos móviles.
 
-El modelo resuelve el problema de la síntesis de voz de calidad estudio en entornos con recursos limitados mediante un enrutamiento de pesos en dos niveles según capacidad: un nivel "Studio" con vocoder HiFi-GAN v1 completo a 24 kHz para escritorio, WebGPU y CPUs multinúcleo, y un nivel "Mobile" con un vocoder iSTFTNet destilado para navegadores móviles y CPUs de baja memoria. Ambos niveles operan en banda completa a 24.000 Hz.
+Técnicamente se apoya en VITS como generador acústico y dos vocoders alternativos: HiFi-GAN v1 para el nivel Studio y un iSTFTNet `c8c8_384` destilado para el nivel Mobile. La síntesis opera a 24 kHz de banda completa, con streaming en tiempo real mediante AudioWorklet y soporte de WebGPU y WASM SIMD. El modelo tiene 81,9 millones de parámetros y un repositorio de 9 GB que incluye los 48 checkpoints ONNX.
 
-La arquitectura es VITS con vocoder HiFi-GAN v1 (Studio) o iSTFTNet (Mobile), con 81.947.110 parámetros totales según los safetensors publicados y un tamaño de repositorio de 9,0 GB. Es relevante por su enfoque en streaming de baja latencia en el navegador (WebAssembly SIMD y WebGPU) y por cubrir idiomas índicos poco atendidos, incluido el sánscrito clásico, con licencia CC-BY-4.0.
+Es relevante porque demuestra TTS neuronal de calidad de estudio ejecutándose íntegramente en el navegador, sin backend, con latencias de primer fragmento de ~43 ms en escritorio y RTF de 0,66x en un Pixel 10 Pro XL. Está publicado bajo licencia CC-BY-4.0, lo que facilita su adopción comercial con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS con vocoder HiFi-GAN v1 (Studio) e iSTFTNet c8c8_384 (Mobile) |
+| Arquitectura | VITS (generador acústico) + HiFi-GAN v1 (Studio) / iSTFTNet c8c8_384 (Mobile) |
 | Parametros totales | 81.947.110 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; niveles Studio y Mobile diferenciados por tamano, no por cuantizacion) |
-| Idiomas soportados | sa, en, hi, kn, mr, bn, ta, te, ml, gu, pa, or |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos ONNX, sin variantes cuantizadas documentadas) |
+| Idiomas soportados | sa, en, hi, kn, mr, bn, ta, te, ml, gu, pa, or (12 idiomas) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | ONNX (safetensors en el repo para parametros) |
-| Frecuencia de muestreo | 24.000 Hz (banda completa) |
-| Voces | 24 especialistas (12 idiomas x masculino/femenino) |
-| Tamano Studio | 27,93 MiB por modelo ONNX |
-| Tamano Mobile | 21,68 MiB por modelo ONNX |
-| Modelos ONNX totales | 48 |
-| Tamano del repo | 9,0 GB |
+| Formato de pesos | ONNX (safetensors en el repo; inferencia vía ONNX) |
 
 ## Arquitectura y entrenamiento
 
-Ninada emplea una arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) con dos variantes de vocoder. El nivel Studio usa un generador HiFi-GAN v1 completo a 24 kHz sin destilar (0,00 dB de perdida por destilacion). El nivel Mobile usa un ISTFTWaveformDecoder destilado con upsampling [8, 8], canales 384 -> 192 -> 96, n_fft = 16, hop = 4 y total_hop = 256 muestras, entrenado durante 30.000 pasos adversariales con discriminadores Multi-Period, Multi-Scale y Multi-Resolution STFT y Sub-Band.
+El sistema combina un generador acústico VITS con dos vocoders según el nivel. El nivel Studio emplea HiFi-GAN v1 a 24 kHz sin destilar (pérdida de destilación 0,00 dB), con un peso de 27,93 MiB por especialista. El nivel Mobile usa un `ISTFTWaveformDecoder` (iSTFTNet) destilado de 21,68 MiB, con upsampling `[8, 8]`, canales `384 -> 192 -> 96`, `n_fft = 16`, `hop = 4` y `total_hop = 256` muestras; consume 10,91 GMAC/s, con 4,1x menos MACs de vocoder que el nivel Studio.
 
-Los datos de entrenamiento provienen de ai4bharat/Rasa (CC-BY-4.0) para once idiomas y de SPRINGLab/IndicTTS-English (CC-BY-4.0) para el inglés indio. En v5.1.2 el inglés indio se reentrenó de extremo a extremo sin congelar el checkpoint donante, partiendo de narraciones de estudio de un solo hablante a 48 kHz remuestreadas a 24 kHz. No se especifica en la informacion disponible el numero total de tokens ni el volumen de horas de audio de entrenamiento, ni si se aplico RLHF o DPO (no aplicable habitualmente en TTS). La innovacion destacable es el enrutamiento dual por capacidad y la destilacion del vocoder para streaming en WASM.
+Los datos de entrenamiento provienen de dos corpus: `ai4bharat/Rasa` (CC-BY-4.0) para los once idiomas índicos y sánscrito, y `SPRINGLab/IndicTTS-English` (CC-BY-4.0) para el inglés indio. El inglés se reentrenó de extremo a extremo sobre narraciones de estudio a 48 kHz remuestreadas a 24 kHz (spec_flatness 0,0005 masculino / 0,0260 femenino). El vocoder Mobile se entrenó con 30.000 pasos adversariales combinando discriminadores Multi-Period, Multi-Scale y Multi-Resolution STFT y Sub-Band, con 100 % de tasa de sonoridad en las 24 voces. No se documenta el uso de RLHF ni DPO, algo esperable en un modelo TTS.
 
 ## Capacidades
 
-- Sintesis de voz neuronal a 24 kHz en banda completa para 12 idiomas.
-- Dos voces por idioma (masculina y femenina), 24 especialistas en total.
-- Soporte de sánscrito clásico (sa), idioma poco cubierto en TTS comerciales.
-- Streaming TTS con AudioWorklet en navegador, con latencia de primer chunk de 519 ms en hardware movil.
-- Ejecucion en WebGPU (escritorio) y WebAssembly SIMD (movil), con enrutamiento automatico de pesos segun capacidad.
+- Síntesis de voz neuronal a 24 kHz de banda completa en 12 idiomas: sánscrito, inglés indio, hindi, kannada, marathi, bengalí, tamil, telugu, malayalam, gujarati, punyabí y odia.
+- 24 voces especializadas (12 masculinas y 12 femeninas), una por idioma y género.
+- Streaming TTS en tiempo real con AudioWorklet, sin backend, ejecutable en navegador.
+- Enrutamiento dual automático por capacidad: nivel Studio en escritorio, WebGPU y runtimes multinúcleo; nivel Mobile en navegadores móviles y CPU de baja memoria.
+- Soporte de WebGPU y WASM SIMD (verificado con 6 hilos SIMD en Chrome).
 - SDK de streaming en JavaScript y Python.
-- Continuidad de streaming sin underruns de AudioWorklet y con pausa natural entre frases de 35 ms.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni capacidades de agente (es un modelo TTS puro).
-- No dispone de vision ni audio de entrada (solo texto a voz).
+- Continuidad de streaming con 0 underruns del AudioWorklet, 0 ms de solapamiento y 35 ms de respiración natural entre frases.
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo TTS puro).
 
 ## Casos de uso
 
-- Lectura de contenido web en navegador: integracion del SDK JS con AudioWorklet para sintetizar articulos en hindi, tamil o bengali directamente en el cliente, sin enviar texto a un servidor, usando el nivel Mobile en dispositivos de gama media.
-- Asistentes de voz para aplicaciones moviles: el nivel Mobile con RTF de 0,66x en WASM permite conversacion en tiempo real en Chrome movil con latencia de primer chunk de 519 ms.
-- Accesibilidad para usuarios con discapacidad visual: narracion de interfaces y documentos en lenguas indicas con dos opciones de voz por idioma, desplegable en WebGPU en escritorio.
-- Localizacion de audiolibros y narraciones: el nivel Studio con HiFi-GAN v1 completo y hasta 56-61 dB de SNR de streaming ofrece calidad de estudio para contenido pregrabado en sánscrito o marathi.
-- Educacion de idiomas: sintesis de sánscrito clasico y de lenguas indicas para materiales de aprendizaje de pronunciacion, con voces masculina y femenina.
-- Generacion de avisos y notificaciones por voz en sistemas embebidos: el modelo Mobile de 21,68 MiB cabe en memoria limitada y se ejecuta en CPU sin GPU.
-- Doctores y narradores de noticias multilingues: sintesis de boletines en varios idiomas con una sola suite y licencia CC-BY-4.0 que permite uso comercial con atribucion.
+- Lectura por voz en aplicaciones web sin backend: el modelo corre íntegramente en el navegador vía AudioWorklet y WASM, eliminando costes de servidor y latencia de red para la síntesis.
+- Accesibilidad para personas con discapacidad visual en lenguas índicas: el nivel Mobile permite narrar contenido en hindi, tamil o bengalí en dispositivos de gama media con RTF de 0,66x.
+- Asistentes de voz embebidos en aplicaciones móviles: el nivel Mobile de 21,68 MiB y 519 ms de primer fragmento encaja en presupuestos de memoria y latencia de navegadores móviles.
+- Localización de contenido educativo en sánscrito y lenguas índicas: 24 voces permiten generar narraciones para cursos, con calidad de estudio en escritorio.
+- Generación de audiolibros y podcasts: el nivel Studio con HiFi-GAN v1 ofrece calidad de estudio a 24 kHz y baja latencia de primer fragmento (~43 ms) para producción por lotes.
+- Sistemas de anuncios y navegación por voz en tiempo real: el streaming continuo con 0 underruns y respiración natural entre frases es adecuado para interfaces conversacionales de baja latencia.
+- Prototipado rápido de interfaces de voz en investigación: los SDK de JavaScript y Python y los manifiestos de audio permiten evaluar calidad (MCD, WER) sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Studio | Mobile |
-|---|---|---|
-| Latencia primer chunk (TTFA) | ~43 ms | 519 ms (861 ms audible en Pixel 10 Pro XL) |
-| RTF en WebGPU | 0,04x | no aplica |
-| RTF en WASM (Pixel 10 Pro XL, 6 hilos SIMD) | no aplica | 0,66x - 0,68x |
-| Underruns de AudioWorklet | no disponible | 0 |
-| SNR de streaming multi-chunk | no disponible | 56 - 61 dB |
-| MCD Mobile (rango por idioma) | no aplica | 0,996 - 2,092 dB (masculino); 1,081 - 2,092 dB (femenino) |
-| Error HF 8-12 kHz (rango por idioma) | no disponible | 0,846 - 5,178 dB (masculino); 0,896 - 2,682 dB (femenino) |
-| WER ingles indio (Whisper-small.en) | no disponible | 1,56% masculino; 4,23% femenino |
-| Tasa de voz sonora | no disponible | 100% en las 24 voces |
+| Metrica | Valor |
+|---|---|
+| TTFA (Studio, WebGPU) | ~43 ms |
+| RTF WebGPU (Studio) | 0,04x |
+| RTF WASM móvil (Pixel 10 Pro XL, Chrome 156, 6 hilos SIMD) | 0,66x - 0,68x |
+| Primer fragmento móvil (compute) | 519 ms |
+| Inicio audible móvil (incluye latencia de salida Android) | 861 ms |
+| Underruns de AudioWorklet en streaming | 0 |
+| SNR de streaming multi-fragmento vs síntesis monolítica | 56 - 61 dB |
+| WER inglés (Whisper-small.en) | 1,56 % masculino / 4,23 % femenino |
+| MCD móvil (0-8 kHz) | 0,996 dB (punyabí M) a 2,092 dB (odia F) |
+| Error HF 8-12 kHz | 0,846 dB (bengalí M) a 5,178 dB (inglés M) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; los modelos ONNX son pequenos (27,93 MiB Studio, 21,68 MiB Mobile) y pueden ejecutarse en CPU.
-- GPU recomendadas: WebGPU en escritorio (sin modelo concreto especificado); en servidor, cualquier GPU con soporte ONNX Runtime.
-- Cabe en GPU consumer: si, dado el tamano reducido de los pesos; tambien en CPU y en navegador movil.
-- Despliegue: ONNX Runtime (incluido onnxruntime-web con WebGPU y WASM SIMD), SDK JS y Python del repositorio GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia: TTFA de ~43 ms en Studio y 519 ms de computo del primer chunk en Mobile (Pixel 10 Pro XL, Chrome 156, 6 hilos WASM SIMD).
-- Throughput: RTF de 0,04x en WebGPU (Studio) y 0,66x-0,68x en WASM movil (Mobile), es decir, aproximadamente 1,5x mas rapido que tiempo real en el navegador movil.
+- VRAM estimada para inferencia: muy baja; cada especialista Studio ocupa 27,93 MiB y cada especialista Mobile 21,68 MiB en memoria de pesos.
+- GPU recomendadas: cualquier GPU con soporte WebGPU para el nivel Studio (RTX 4090, A100, H100 no son necesarias; el modelo está pensado para ejecución en cliente).
+- Cabe en GPU de consumo: sí, holgadamente; también en CPU y en navegadores móviles con WASM SIMD.
+- Opciones de despliegue: ONNX Runtime (incluido onnxruntime-web con WebGPU y WASM), SDK de JavaScript y Python del repositorio de GitHub, y ejecución en navegador vía AudioWorklet.
+- Latencia y throughput: TTFA ~43 ms y RTF 0,04x en WebGPU de escritorio; RTF 0,66x-0,68x en Pixel 10 Pro XL con WASM SIMD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas indicos | Vocoder / frecuencia | Licencia | Despliegue navegador |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Ninada v5.1.2 | 81,9 M | 12 (incluye sa) | HiFi-GAN v1 / iSTFTNet a 24 kHz | CC-BY-4.0 | Si (WebGPU + WASM) |
-| Alternativas comerciales de TTS indico | no disponible | variable | no disponible | propietaria | limitado |
-| Modelos TTS open source multilingues genericos | no disponible | parcial | no disponible | variable | variable |
+| Ninada v5.1.2 | 81,9 M | 12 (índicas + sánscrito + inglés indio) | no aplica | CC-BY-4.0 | ONNX, navegador, WebGPU/WASM |
+| Piper TTS | no disponible | múltiples | no aplica | MIT (mayoría de voces) | ONNX, CPU, embebido |
+| Coqui XTTS v2 | no disponible | 17 | no aplica | Coqui Public Model License (no comercial) | Python, GPU/CPU |
+| Kokoro TTS | 82 M | inglés y otros | no aplica | Apache 2.0 | ONNX, PyTorch |
 
-No se dispone en la informacion proporcionada de datos de benchmarks comparativos con otros modelos TTS de la misma categoria; la comparativa anterior se limita a caracteristicas estructurales y no incluye cifras de rendimiento de terceros.
+La comparativa con Piper y Kokoro es la más directa por tamaño y enfoque de despliegue en cliente; Ninada se diferencia por la cobertura de lenguas índicas y el enrutamiento dual Studio/Mobile. No se dispone de datos comparativos de benchmarks entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo exclusivamente TTS: no genera texto, no razona, no hace tool calling ni soporta agentes.
-- Solo cubre 12 idiomas (sa, en, hi, kn, mr, bn, ta, te, ml, gu, pa, or); no soporta castellano ni otras lenguas fuera de esa lista.
-- La calidad varia por idioma: el MCD Mobile femenino de Odia (2,092 dB) y el error HF masculino de ingles indio (5,178 dB) son los peores de la tabla, lo que indica menor fidelidad en esos casos.
-- Riesgo de alucinacion acustica y artefactos de pronunciacion en textos fuera del dominio de entrenamiento (nombres propios, siglas, numeros).
-- Sesgos de los corpus de origen (ai4bharat/Rasa y SPRINGLab/IndicTTS-English): voces de estudio de un solo hablante, lo que limita la diversidad de acentos y timbres.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; es necesario citar al autor y respetar los terminos de los datasets de origen.
-- El rendimiento en movil se ha verificado en un dispositivo concreto (Google Pixel 10 Pro XL); en hardware mas antiguo el RTF puede degradarse.
-- No se han publicado datos de robustez ante ruido, emocion o control prosodico fino.
+- Modelo TTS puro: no razona, no genera texto libre ni soporta tool calling; no debe evaluarse con benchmarks de LLM.
+- Cobertura limitada a 12 idiomas; no hay soporte documentado para otras lenguas fuera de las índicas y el inglés indio.
+- Riesgo de alucinación acústica: como todo TTS neuronal, puede producir artefactos en entradas fuera de distribución, aunque la tasa de sonoridad reportada es del 100 %.
+- El nivel Mobile presenta mayor error en alta frecuencia (hasta 5,178 dB en inglés masculino y 2,682 dB en odia femenino) y MCD de hasta 2,092 dB en odia femenino; la calidad es inferior al nivel Studio.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero conviene verificar las licencias de los corpus de entrenamiento (ambos CC-BY-4.0) y de las voces derivadas.
+- El rendimiento móvil está verificado en un único dispositivo (Pixel 10 Pro XL con Chrome 156); el comportamiento en otros navegadores y hardware no está documentado.
+- No se documentan variantes cuantizadas ni requisitos de memoria más allá del tamaño de los pesos ONNX.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gnumanth/ninada
-- Demo web Studio (AudioWorklet + WebGPU / WASM SIMD): https://hemanth.github.io/ninada/
-- Repositorio GitHub y SDKs de streaming (JS + Python): https://github.com/hemanth/ninada
-- Dataset de manifiestos Studio a 24 kHz: https://huggingface.co/datasets/gnumanth/ninada-sanskrit-indic
-- Dataset de entrenamiento ai4bharat/Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
-- Dataset de entrenamiento SPRINGLab/IndicTTS-English: https://huggingface.co/datasets/SPRINGLab/IndicTTS-English
+- Hugging Face: https://huggingface.co/gnumanth/ninada
+- Web Studio: https://hemanth.github.io/ninada/
+- Repositorio GitHub y SDKs: https://github.com/hemanth/ninada
+- Manifiestos de audio de estudio: https://huggingface.co/datasets/gnumanth/ninada-sanskrit-indic
+- Dataset ai4bharat/Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
+- Dataset SPRINGLab/IndicTTS-English: https://huggingface.co/datasets/SPRINGLab/IndicTTS-English
+- Paper referenciado (arXiv:2611.10035): https://arxiv.org/abs/2611.10035

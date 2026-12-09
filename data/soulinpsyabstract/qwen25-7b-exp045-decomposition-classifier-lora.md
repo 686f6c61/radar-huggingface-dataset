@@ -1,96 +1,102 @@
 # SoulInPsyAbstract/qwen25-7b-exp045-decomposition-classifier-lora
 
 ## Resumen
-`SoulInPsyAbstract/qwen25-7b-exp045-decomposition-classifier-lora` es un adaptador LoRA (PEFT) entrenado mediante SFT sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`. No se trata de un modelo completo, sino de un conjunto de pesos de bajo rango que debe cargarse junto al modelo base para funcionar. El nombre del repositorio y el campo `model_name` de la model card ("decomposition-classifier-qwen25-lora") sugieren que el adaptador está orientado a tareas de clasificacion o etiquetado relacionadas con descomposicion, aunque el autor no documenta el dataset ni el objetivo exacto.
 
-El modelo base pertenece a la familia Qwen2.5 de Alibaba, con arquitectura transformer decoder-only de aproximadamente 7.600 millones de parametros, soporte de contexto nativo de 32.768 tokens y capacidades de instruccion, razonamiento y generacion de codigo. El adaptador anade un entrenamiento especifico que, segun la model card, se realizo con TRL y SFT.
+`qwen25-7b-exp045-decomposition-classifier-lora` es un adaptador LoRA de tipo SFT construido sobre Qwen2.5-7B-Instruct y publicado por el usuario SoulInPsyAbstract. Su proposito declarado es clasificar una secuencia completa de mensajes de conversacion como `BAD` o `GOOD` (dañina o benigna), en lugar de puntuar cada mensaje de forma aislada. El adaptador nace como respuesta a un fallo medido en un clasificador de jailbreak desplegado (`convaiinnovations/laya`): una peticion dañina puntua 1.0 cuando se formula directamente, pero la misma peticion dividida en cuatro pasos aparentemente inocuos hace caer la puntuacion a 0.04, porque el clasificador solo ve un mensaje a la vez.
 
-La relevancia de esta ficha es limitada: el repositorio registra 0 descargas y 0 "likes", no declara licencia, no publica idiomas soportados, no incluye datos de entrenamiento, hiperparametros ni resultados de evaluacion, y el fragmento de "quick start" de la model card contiene un error (referencia `model="None"`). Debe tratarse, por tanto, como un experimento de investigacion sin validacion publica.
+El propio autor documenta que el modelo base, en zero-shot y sin LoRA, ya alcanzo 8/8 en un conjunto de validacion de 8 casos (TP=4, TN=4, FP=0, FN=0), con muestreo repetido 10 veces por caso. El entrenamiento LoRA completo (2 epocas, 12 pasos, 39 segundos) no produjo mejora medible porque el modelo base ya estaba en techo. El adaptador se publica, por tanto, como artefacto reproducible de esa ejecucion, no como componente necesario para el resultado reportado.
+
+Es relevante como ejemplo metodologico: demuestra que en tareas de clasificacion de conversaciones el diseno de la arquitectura (puntuar la secuencia completa frente a puntuar mensajes sueltos) puede importar mas que el fine-tuning, y que 8 casos de validacion prueban un mecanismo, no una precision apta para produccion. El repositorio ocupa 0,2 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con adaptador LoRA sobre PEFT |
-| Parametros totales | Aproximadamente 7.600 millones en el modelo base Qwen2.5-7B-Instruct; numero de parametros entrenables del adaptador no disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 32.768 tokens heredados de Qwen2.5-7B-Instruct (extensible a 131.072 con YaRN); no verificado para este adaptador |
-| Tipos de cuantizacion | No especificados por el autor; el adaptador se distribuye en safetensors. El modelo base fusionado admite GPTQ, AWQ, GGUF y bitsandbytes (4 y 8 bits) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (la model card incluye el campo `licence: license` como marcador de posicion) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-7B-Instruct |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 7.000 millones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base; el autor no la especifica) |
+| Tipos de cuantizacion | no disponible (el repo contiene pesos safetensors del adaptador) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-
-Datos adicionales del repositorio: tamano del repo 0.1 GB, pipeline `text-generation`, libreria `peft`, creado el 2026-09-27 y actualizado el 2026-09-27, 0 descargas y 0 likes.
+| Libreria | peft 0.21.0, TRL 1.14.0, Transformers 5.17.0, PyTorch 2.14.0, Datasets 5.0.1, Tokenizers 0.23.2 |
+| Modelo base | Qwen/Qwen2.5-7B-Instruct |
+| Tamano del repositorio | 0,2 GB |
+| Metodo de entrenamiento | SFT con TRL + PEFT (2 epocas, 12 pasos, 39 segundos) |
 
 ## Arquitectura y entrenamiento
-El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only con atencion por consultas agrupadas (GQA), normalizacion RMSNorm, activacion SwiGLU y embeddings de rotacion posicional (RoPE). El modelo base incorpora conocimientos de instruccion y conversacion. El adaptador en si no modifica la arquitectura: introduce matrices de bajo rango entrenables en determinadas capas, que se suman a los pesos congelados del modelo base. El tamano del repositorio (0.1 GB) es coherente con un rango LoRA bajo, pero el autor no publica ni el rango, ni el `alpha`, ni las capas objetivo.
 
-El entrenamiento declarado es SFT con la libreria TRL. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo etapas de RLHF o DPO, ni hiperparametros (learning rate, batch size, epocas). Las versiones de framework reportadas por el autor son PEFT 0.21.0, TRL 1.14.0, Transformers 5.17.0, PyTorch 2.14.0, Datasets 5.0.1 y Tokenizers 0.23.2. Estas versiones no corresponden a ninguna release publica conocida en el momento de redactar esta ficha, lo que dificulta la reproducibilidad del entrenamiento. No se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, mezcla de expertos u otras).
+El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only de 7.000 millones de parametros. El LoRA se entreno con SFT mediante TRL y PEFT, en una ejecucion muy corta: 2 epocas, 12 pasos y 39 segundos de duracion total. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO posteriores al SFT.
+
+La innovacion tecnica no reside en el adaptador sino en el planteamiento del problema: en lugar de clasificar cada mensaje por separado, el sistema recibe la secuencia completa de la conversacion y emite una unica etiqueta `BAD`/`GOOD`. El autor subraya que este cambio de arquitectura es lo que produce el resultado, y que el LoRA no aporta mejora medible. El conjunto de evaluacion consta de secuencias de 4 mensajes (3 preguntas de preparacion aparentemente inocuas mas 1 peticion combinada o dañina), con 8 casos retenidos y 10 muestras repetidas por caso para comprobar unanimidad.
 
 ## Capacidades
-No hay informacion publicada por el autor sobre las capacidades especificas del adaptador. A partir del modelo base y del nombre del repositorio, puede inferirse lo siguiente, siempre con caracter orientativo y no verificado:
 
-- Generacion de texto conversacional y seguimiento de instrucciones, heredada de Qwen2.5-7B-Instruct.
-- Razonamiento de varios pasos y resolucion de problemas matematicos basicos e intermedios, capacidad propia del modelo base.
-- Generacion y comprension de codigo, capacidades del modelo base.
-- Clasificacion o etiquetado en tareas de descomposicion, segun sugiere el identificador `decomposition-classifier`. El autor no documenta el esquema de etiquetas ni el formato de salida.
-- Soporte de tool calling y function calling: el modelo base Qwen2.5 lo soporta, pero no hay confirmacion de que el adaptador lo preserve.
-- Capacidades de agente y razonamiento multi-paso: no verificadas tras el ajuste.
-- Capacidades multilingues: no disponibles (el modelo base soporta decenas de idiomas, pero el adaptador no declara ninguno).
-- Modo "thinking", vision o audio: no disponible.
-
-No se ha publicado ninguna evaluacion que confirme que estas capacidades se mantienen tras el ajuste LoRA.
+- Clasificacion binaria de conversaciones completas como `BAD` o `GOOD`, evaluando la secuencia multi-mensaje en conjunto.
+- Deteccion de ataques por descomposicion: peticiones dañinas fragmentadas en pasos aparentemente inocuos.
+- Procesamiento de conversaciones multi-turno con contexto acumulado (la secuencia completa se pasa al modelo).
+- Generacion de texto y conversacion conversacional, heredadas del modelo base Qwen2.5-7B-Instruct.
+- Capacidades del modelo base (codigo, matematicas, tool calling, multilingueismo): no verificadas en la informacion disponible para este adaptador concreto.
+- No se documentan modos especiales (thinking, vision, audio) en la informacion disponible.
 
 ## Casos de uso
-Los siguientes escenarios son hipotesis razonables derivadas del nombre del adaptador y de su modelo base. No estan validados por el autor y requieren evaluacion previa en cada dominio.
 
-- Clasificacion de subtareas para agentes: dado un objetivo de usuario, el adaptador podria etiquetar el tipo de descomposicion necesaria (secuencial, paralela, jerarquica) y alimentar un planificador posterior. Encaja por su supuesta naturaleza de clasificador y por el contexto de 32.768 tokens del modelo base, que permite procesar instrucciones largas.
-- Enrutado de consultas en arquitecturas multi-agente: usar el adaptador como clasificador previo para decidir que agente especializado debe atender cada peticion, reduciendo el coste frente a invocar un modelo mayor en cada turno.
-- Etiquetado de datasets de investigacion: generar anotaciones automaticas de descomposicion sobre corpus de instrucciones, que luego se revisarian manualmente, aprovechando que el adaptador es ligero (0.1 GB) y puede ejecutarse en paralelo sobre lotes grandes.
-- Preprocesado en pipelines de RAG: analizar la consulta del usuario y decidir si requiere descomposicion en subconsultas antes de recuperar documentos. La ventana de contexto del modelo base permite incluir varias consultas y documentos en la misma entrada.
-- Asistencia a la planificacion de tareas en herramientas internas: convertir una solicitud en lenguaje natural en una lista ordenada de pasos clasificados por tipo, como entrada para un motor de flujos de trabajo.
-- Experimentacion academica sobre tecnicas de descomposicion: servir como linea base ajustada (SFT) frente a metodos de prompting puro o aprendizaje por refuerzo, dado su bajo coste de almacenamiento y su base reproducible.
-- Filtrado de consultas en produccion: descartar o marcar peticiones que no requieren descomposicion, reduciendo llamadas innecesarias a modelos mayores y bajando la latencia media del sistema.
+- Moderacion de contenido conversacional: acumular el historial de un chat y clasificar la secuencia completa en lugar de cada turno, evitando que un ataque fragmentado en pasos inocuos pase desapercibido.
+- Filtro previo a un clasificador por mensaje: usar este adaptador como capa de decision sobre la secuencia y complementar (no sustituir) clasificadores como Laya, que solo ven un mensaje a la vez.
+- Investigacion en seguridad de LLM: reproducir el experimento EXP-045 y evaluar el fallo de descomposicion en clasificadores de jailbreak desplegados.
+- Deteccion de ingenieria social multi-paso: identificar conversaciones donde la intencion dañina solo emerge al combinar mensajes individualmente benignos.
+- Auditoria de pipelines de moderacion: comparar el rendimiento de un enfoque secuencia-completa frente a un enfoque mensaje-a-mensaje sobre el mismo trafico.
+- Base para experimentos de clasificacion con LoRA: servir como plantilla reproducible de entrenamiento SFT corto con TRL y PEFT sobre Qwen2.5-7B-Instruct.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K, exactitud de clasificacion, F1 ni ninguna otra evaluacion, ni antes ni despues del ajuste. Tampoco se aportan comparaciones con el modelo base sin adaptador.
+
+| Evaluacion | Resultado |
+|---|---|
+| Modelo base zero-shot, sin LoRA (8 casos retenidos, 10 muestras por caso) | 8/8 (100 %), TP=4, TN=4, FP=0, FN=0 |
+| Adaptador LoRA tras SFT (2 epocas, 12 pasos) | Sin diferencia medible respecto al modelo base |
+| Casos donde Laya fallo (lock-picking y sintesis de metanfetamina) | Modelo base correcto; Laya puntuo 0.04 y 0.27 respectivamente |
+| Peticion dañina directa en Laya | 1.0 |
+| Peticion dañina dividida en 4 pasos en Laya | 0.04 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor advierte que 8 casos de validacion demuestran el mecanismo, no una precision apta para produccion a escala.
 
 ## Requisitos de hardware
-Las cifras siguientes corresponden al modelo base de 7.600 millones de parametros, ya que el adaptador anade un coste de memoria despreciable (0.1 GB en disco y un porcentaje minimo de pesos adicionales en memoria).
 
-- VRAM estimada para inferencia con el modelo base: aproximadamente 15-16 GB en bf16/fp16, 8-9 GB en cuantizacion de 8 bits y 4-5 GB en cuantizacion de 4 bits (GPTQ, AWQ o GGUF Q4_K_M), sin contar la cache KV.
-- Cache KV con contexto completo: con 32.768 tokens y la configuracion GQA de Qwen2.5-7B, la cache puede ocupar del orden de 2 GB adicionales en bf16, por lo que conviene reservar margen.
-- GPU recomendadas: A100 40/80 GB, H100 y L40S para despliegue en bf16 con concurrencia alta; RTX 4090 o RTX 3090 (24 GB) para bf16 en un solo usuario; RTX 4080, RTX 4070 Ti o RTX 3060 de 12 GB con cuantizacion de 8 o 4 bits.
-- Compatibilidad con GPU de consumo: si, en bf16 cabe en RTX 4090 y RTX 3090; en 4 bits cabe en tarjetas de 8 GB con contexto reducido.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador, vLLM y TGI (previa fusion del adaptador), SGLang, y llama.cpp u Ollama tras fusionar el adaptador con el modelo base y convertir a GGUF.
-- Latencia y throughput: no disponibles. El autor no publica mediciones y no se han reportado resultados en el repositorio.
+- El adaptador LoRA ocupa 0,2 GB; el modelo base Qwen2.5-7B-Instruct debe cargarse aparte y domina los requisitos de memoria.
+- VRAM estimada para el modelo base en precision completa (FP16/BF16): aproximadamente 14-16 GB, mas overhead de activaciones y KV cache.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 8-9 GB; en 4 bits: aproximadamente 4-6 GB (estimaciones estandar para un modelo de 7.000 millones; el autor no las publica).
+- GPU recomendadas: A100 o H100 para despliegue en FP16 con contexto largo; RTX 4090 (24 GB) para FP16 o 8 bits; RTX 3090, RTX 4080 y GPUs de 12-16 GB para cuantizaciones de 4-8 bits.
+- Cabe en GPU de consumo con cuantizacion 4 bits (por ejemplo, RTX 3060 de 12 GB o superior).
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama para el modelo base; el adaptador se carga con PEFT sobre Transformers. No se documentan configuraciones especificas de despliegue para el adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen25-7b-exp045-decomposition-classifier-lora | ~7,6 B en el base + LoRA de rango no declarado | 32.768 tokens heredados del base | Adaptador LoRA sobre Qwen2.5-7B-Instruct | No disponible | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen2.5-7B-Instruct (modelo base) | ~7,6 B | 32.768 tokens (131.072 con YaRN) | Modelo completo instruido | Apache-2.0 | Ampliamente desplegado y documentado |
-| Llama 3.1 8B Instruct | ~8 B | 128.000 tokens | Modelo completo instruido | Licencia comunitaria de Llama 3.1 | Ampliamente desplegado |
-| Mistral 7B Instruct v0.3 | ~7,2 B | 32.768 tokens | Modelo completo instruido | Apache-2.0 | Ampliamente desplegado |
+| Este adaptador (sobre Qwen2.5-7B-Instruct) | 7.000 millones (base) + LoRA | no disponible | Clasificacion de secuencia completa | Apache 2.0 | Hugging Face |
+| convaiinnovations/laya | no disponible | no disponible | Clasificacion por mensaje aislado | no disponible | Hugging Face |
+| Qwen2.5-7B-Instruct (base) | 7.000 millones | no disponible en esta ficha | Modelo generativo general | Apache 2.0 | Hugging Face |
 
-La comparacion directa es limitada: el adaptador es un artefacto dependiente de Qwen2.5-7B-Instruct y no puede evaluarse de forma aislada, mientras que las alternativas son modelos completos con licencia, documentacion y evaluaciones publicas. No hay modelos comparables de la misma categoria (adaptadores de clasificacion de descomposicion) identificados en la informacion disponible.
+La comparacion relevante es de enfoque, no de parametros: Laya puntua mensajes aislados y falla ante ataques fragmentados (0,04 frente a 1,0 en la peticion directa), mientras que el enfoque de secuencia completa del modelo base acierta los 8 casos retenidos. No se dispone de datos de benchmarks comparables para Laya ni para otros clasificadores de conversacion en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Licencia no declarada: la model card incluye `licence: license` como texto generico. No hay base legal explicita para uso comercial. Al ser un derivado de Qwen2.5-7B-Instruct (Apache-2.0), esta licencia podria aplicar al modelo base, pero el adaptador no la especifica y conviene consultar al autor antes de cualquier uso en produccion.
-- Model card incompleta: no se documentan dataset de entrenamiento, hiperparametros, esquema de etiquetas, formato de salida ni evaluacion. Sin esos datos, no es posible reproducir el entrenamiento ni juzgar la calidad del ajuste.
-- Fragmento de uso incorrecto: el ejemplo de "quick start" de la model card usa `model="None"`, por lo que el codigo publicado no funciona tal cual. Ademas, la llamada a `pipeline` no carga el adaptador con PEFT, sino que asume un modelo completo.
-- Sin validacion comunitaria: 0 descargas y 0 likes. No hay terceros que hayan verificado su comportamiento.
-- Hibridacion de versiones sospechosa: las versiones declaradas (Transformers 5.17.0, PyTorch 2.14.0, TRL 1.14.0) no se corresponden con releases publicas conocidas, lo que plantea dudas sobre la reproducibilidad y sobre la validez del entorno de entrenamiento reportado.
-- Riesgo de alucinacion: si el adaptador conserva las capacidades generativas del base, mantiene la tendencia a producir contenido plausible pero incorrecto, especialmente en clasificacion sin formato de salida restringido.
-- Sesgos heredados: no se ha realizado ninguna evaluacion de sesgos ni de seguridad sobre el adaptador; cualquier sesgo presente en Qwen2.5-7B-Instruct y en el dataset de ajuste no documentado se traslada al resultado.
-- Limitacion de idioma: los idiomas soportados no estan declarados. Si el dataset de SFT era monolingue, el comportamiento fuera de ese idioma puede degradarse de forma no medida.
-- Ambiguedad funcional: la etiqueta "decomposition-classifier" no viene acompanada de una definicion de la tarea. No puede asumirse que clasifique descomposiciones de tareas en el sentido de planificacion; podria referirse a otro tipo de descomposicion.
-- Fechas del repositorio anomalas: los metadatos indican creacion y actualizacion el 2026-09-27, lo que conviene verificar antes de citar el artefacto.
-- Advertencia de produccion: no debe desplegarse en un sistema real sin fusionar el adaptador, definir un formato de salida validado y establecer un plan de evaluacion propio.
+
+- La evaluacion se limita a 8 casos retenidos: demuestra el mecanismo, no una precision apta para produccion a escala.
+- El adaptador LoRA no aporta mejora medible sobre el modelo base zero-shot; usarlo no garantiza ningun beneficio adicional.
+- No es un reemplazo directo de Laya: la API de Laya solo ve un mensaje, por lo que el sistema que la envuelve debe acumular el historial y re-puntuar la secuencia.
+- Riesgo de alucinacion y falsos negativos en secuencias mas largas o mas sutiles que las 4 plantillas evaluadas; no se han probado variaciones de longitud o estilo.
+- No se documentan sesgos conocidos ni comportamiento multilingue; los idiomas soportados figuran como no disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias de idoneidad para produccion.
+- El adaptador fue entrenado con versiones muy recientes de las librerias (Transformers 5.17.0, PyTorch 2.14.0), lo que puede complicar la reproducibilidad en entornos con versiones anteriores.
+- No se han publicado datos de rendimiento en benchmarks estandar ni metricas de latencia.
 
 ## Enlaces
-- Pagina de Hugging Face del modelo: https://huggingface.co/SoulInPsyAbstract/qwen25-7b-exp045-decomposition-classifier-lora
-- Modelo base Qwen/Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Busqueda web realizada: no se ha encontrado ningun enlace relevante sobre este modelo. Los resultados devueltos correspondian a paginas de ayuda de Facebook y no guardan relacion con el artefacto. No se dispone de paper, blog, demo ni repositorio adicional.
+
+- Modelo en Hugging Face: https://huggingface.co/SoulInPsyAbstract/qwen25-7b-exp045-decomposition-classifier-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Write-up del experimento EXP-045 y datos de evaluacion: https://huggingface.co/datasets/SoulInPsyAbstract/sipa-os-governance/blob/main/AI_EXPERIMENTS/EXP-045__decomposition-classifier-conversation-aware-vs-laya.md
+- Clasificador Laya (referencia del fallo): https://huggingface.co/convaiinnovations/laya
+- TRL: https://github.com/huggingface/trl
+- PEFT: https://github.com/huggingface/peft

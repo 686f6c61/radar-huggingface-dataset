@@ -2,50 +2,49 @@
 
 ## Resumen
 
-kushasareen/qwen35-9b-ft-c100 es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-4B publicado por el usuario kushasareen en Hugging Face. Segun la model card, se trata de un entrenamiento de refuerzo (reinforcement learning) de 100 pasos de optimizador, guardado con los pesos, la configuracion y el tokenizer tal cual los produjo el trainer. El pipeline declarado en el hub es `reinforcement-learning` y la libreria de carga es `transformers`.
+kushasareen/qwen35-9b-ft-c100 es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-9B, desarrollado por el usuario kushasareen y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un checkpoint resultante de un proceso de aprendizaje por refuerzo (reinforcement learning) de 100 pasos de optimizacion, guardado tal cual lo genero el entrenador, con pesos, configuracion y tokenizer incluidos. El modelo conserva la arquitectura y el tamano del base: 9.409.813.744 parametros totales (aproximadamente 9,4 mil millones), empaquetados en un repositorio de 18,8 GB en formato safetensors.
 
-El dato mas llamativo es la discrepancia entre el nombre del repositorio ("9b") y el modelo base declarado (Qwen3.5-4B): el recuento real de parametros en los safetensors es de 9.409.813.744 (aproximadamente 9,4 mil millones), lo que sugiere que el checkpoint resultante no coincide en tamano con el modelo base citado. Esta inconsistencia, junto con la ausencia de una model card detallada, hace que el modelo deba tratarse con cautela y verificarse antes de cualquier uso en produccion.
+La relevancia de esta ficha es limitada pero ilustrativa: se trata de un artefacto de investigacion mas que de un modelo listo para produccion. No incluye model card detallada, no declara idiomas soportados ni resultados de evaluacion, y su pipeline declarado es "reinforcement-learning", lo que sugiere que su publicacion responde mas a la necesidad de compartir un checkpoint intermedio de un experimento que a ofrecer un modelo pulido. Aun asi, al derivar de Qwen3.5-9B, hereda las capacidades multimodales (image-text-to-text) y la arquitectura de la familia Qwen3.5.
 
-No se dispone de informacion sobre la composicion del dataset de entrenamiento, hiperparametros, objetivos de RL ni evaluaciones. La licencia declarada es Apache 2.0 y el repositorio ocupa 18,8 GB. El modelo esta etiquetado como `image-text-to-text`, lo que apunta a capacidades multimodales, aunque no se detalla su alcance.
+Para desarrolladores e investigadores, este modelo puede resultar util como punto de partida para experimentos de RL, como referencia de comparacion frente al base sin ajustar, o como ejemplo de como se guarda un checkpoint de entrenamiento con la libreria transformers. No obstante, la ausencia de documentacion sobre el dataset de RL, la funcion de recompensa o los hiperparametros limita seriamente su reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `qwen3_5`; presumiblemente transformer, sin confirmar) |
-| Parametros totales | 9.409.813.744 (~9,4 mil millones, segun safetensors) |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5; detalles internos no disponibles |
+| Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican GGUF ni otras variantes) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo. La etiqueta `qwen3_5` y el campo `base_model: Qwen/Qwen3.5-4B` indican que deriva de la familia Qwen 3.5, y la etiqueta `image-text-to-text` sugiere un componente multimodal de entrada imagen-texto. No obstante, no se confirma si se trata de un transformer denso, un modelo con atencion lineal, un hibrido o una variante MoE, ni se detalla el mecanismo de atencion ni la ventana de contexto.
+El modelo es un fine-tune del base Qwen/Qwen3.5-9B, un transformer multimodal de la familia Qwen3.5 orientado a tareas image-text-to-text. El autor no documenta la arquitectura interna (numero de capas, dimensiones, mecanismo de atencion, posible uso de atencion lineal o decodificacion especulativa), por lo que los detalles estructurales deben consultarse en la model card del modelo base. El tag "qwen3_5" y la pipeline "image-text-to-text" confirman que se mantiene la capacidad de procesar imagenes y texto de forma conjunta.
 
-En cuanto al entrenamiento, la model card solo indica que es un ajuste fino con reinforcement learning de 100 pasos de optimizador. No se especifica el algoritmo de RL (PPO, GRPO, DPO u otro), la funcion de recompensa, el dataset, el numero de tokens vistos ni si hubo fases previas de SFT. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.). El checkpoint se guarda tal como lo emitio el trainer, sin limpieza ni conversion de formato.
+En cuanto al entrenamiento, la model card indica unicamente que se aplico aprendizaje por refuerzo durante 100 pasos de optimizacion ("100 optimizer steps"). No se especifica el algoritmo de RL empleado (PPO, GRPO, DPO u otro), la funcion de recompensa, el dataset de prompts, el numero de tokens vistos ni si hubo fases previas de SFT. Tampoco se documenta el hardware utilizado ni la semilla. Esta opacidad impide reproducir el ajuste y evaluar su impacto real frente al modelo base.
 
 ## Capacidades
 
-- Generacion de texto: el modelo se carga con `AutoModelForCausalLM.from_pretrained`, por lo que se espera generacion autoregresiva de texto, aunque no hay ejemplos ni evaluaciones publicadas.
-- Entrada multimodal imagen-texto: la etiqueta `image-text-to-text` indica soporte de entrada de imagenes junto a texto, sin detalle sobre resolucion, numero de imagenes o tareas soportadas.
-- Razonamiento y matematicas: no disponible; no se documentan capacidades especificas ni resultados.
-- Generacion de codigo: no disponible; no se documenta.
-- Tool calling / function calling: no disponible; no se documenta.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se documenta.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta relleno.
-- Modo "thinking" u otras capacidades especiales: no disponible.
+- Generacion de texto y razonamiento: heredadas del base Qwen3.5-9B, aunque no se documentan evaluaciones especificas tras el fine-tune.
+- Procesamiento multimodal image-text-to-text: el pipeline y los tags confirman entrada de imagenes junto a texto.
+- Aprendizaje por refuerzo: el checkpoint esta etiquetado como resultado de RL, lo que sugiere un ajuste orientado a preferencias o recompensas, sin detallar el objetivo.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Modo thinking, vision o audio: vision confirmada por el pipeline image-text-to-text; modo thinking y audio no disponibles.
 
 ## Casos de uso
 
-- Investigacion en reinforcement learning: el checkpoint permite reproducir o inspeccionar el efecto de 100 pasos de RL sobre un modelo base Qwen3.5-4B, comparando pesos y comportamiento antes y despues del ajuste en entornos controlados.
-- Experimentacion academica con modelos multimodales: al estar etiquetado como `image-text-to-text`, puede emplearse en prototipos de descripcion de imagenes o respuesta a preguntas visuales, siempre validando primero que el checkpoint carga y responde correctamente.
-- Pruebas de pipelines de carga en `transformers`: sirve como caso de prueba para verificar que `AutoModelForCausalLM.from_pretrained` y el tokenizer incluido funcionan con la configuracion guardada por el trainer.
-- Analisis de divergencias entre modelo base y fine-tune: la diferencia entre el nombre "9b" y el base "4B" lo convierte en un caso de estudio util para auditar practicas de publicacion de checkpoints.
-- Fine-tuning posterior (SFT/DPO) como punto de partida: si se valida su calidad, puede servir de inicializacion para experimentos adicionales con licencia Apache 2.0.
-- Evaluacion comparativa de robustez: util para medir como afecta un ajuste corto de RL a las capacidades del modelo base en tareas de texto e imagen, dentro de un banco de pruebas interno.
+- Investigacion en aprendizaje por refuerzo: el checkpoint sirve como ejemplo practico de como se guarda un modelo tras 100 pasos de RL con transformers, util para comparar curvas de entrenamiento o estudiar la evolucion de pesos respecto al base.
+- Punto de partida para fine-tuning posterior: al estar en safetensors y con licencia Apache 2.0, puede cargarse con `AutoModelForCausalLM.from_pretrained` y reutilizarse como inicializacion en nuevos experimentos de RL o SFT.
+- Evaluacion comparativa base vs. ajustado: investigadores pueden medir si 100 pasos de RL degradan o mejoran capacidades del Qwen3.5-9B original en tareas de razonamiento, codigo o vision.
+- Prototipado de pipelines multimodales: el modelo acepta entradas image-text-to-text, por lo que puede integrarse en demos de descripcion de imagenes o VQA, siempre con validacion previa dado que no hay benchmarks publicados.
+- Reproduccion de entornos de entrenamiento: util para verificar que el checkpoint carga correctamente en transformers y que la configuracion y el tokenizer son coherentes con el base.
+- Docencia y formacion: como caso de estudio de un artefacto de RL publicado sin model card extensa, para discutir buenas practicas de documentacion y reproducibilidad en IA open source.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (FP16/BF16): aproximadamente 18,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 10-12 GB; en 4 bits, en torno a 6-8 GB (estimaciones teoricas, no verificadas para este checkpoint).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para FP16; RTX 3090/4080 o inferiores solo con cuantizacion.
-- Cabe en GPU de consumo: si, en GPUs de 24 GB en FP16 y en GPUs de 8-16 GB con cuantizacion, siempre que el checkpoint cargue correctamente.
-- Opciones de despliegue: `transformers` (libreria declarada); vLLM, TGI, llama.cpp u Ollama no estan confirmados para esta arquitectura y requeririan conversion o soporte especifico.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18,8 GB solo para pesos (9,4 mil millones de parametros x 2 bytes), mas overhead de activaciones y KV cache; se recomienda al menos 24 GB para contexto corto.
+- Cuantizacion a 8 bits: alrededor de 9,4 GB de pesos, viable en GPUs consumer de 12-16 GB.
+- Cuantizacion a 4 bits: alrededor de 4,7-5 GB de pesos, viable en GPUs de 8 GB, aunque la cuantizacion no esta publicada por el autor y requeriria convertir los safetensors.
+- GPUs recomendadas: A100 40/80 GB, H100, L40S para FP16 sin cuantizar; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090, 4080 o 4070 Ti para cuantizaciones de 8 y 4 bits.
+- Cabe en GPU consumer: si, en RTX 4090 en FP16 y en GPUs de 8-16 GB con cuantizacion.
+- Opciones de despliegue: transformers (metodo indicado por el autor), vLLM y TGI para servir en FP16, llama.cpp y Ollama si se generan GGUF a partir de los safetensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kushasareen/qwen35-9b-ft-c100 | ~9,4 B (segun safetensors) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-4B (base declarado) | ~4 B (segun model card) | no disponible | no disponible en la informacion | Hugging Face |
-| Alternativas de ~9 B de la familia Qwen | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| kushasareen/qwen35-9b-ft-c100 | 9,4 mil millones | no disponible | Apache 2.0 | Hugging Face, 31 descargas, 0 likes | Fine-tune RL de 100 pasos, sin benchmarks |
+| Qwen/Qwen3.5-9B (base) | 9,4 mil millones | no disponible | Apache 2.0 (segun el fine-tune) | Hugging Face, modelo oficial | Modelo de referencia sin ajuste RL; capacidades documentadas por el autor original |
+| Alternativas de ~9B de otras familias | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
+La comparacion principal es contra el propio modelo base Qwen3.5-9B: este fine-tune no aporta documentacion que demuestre mejoras sobre el, por lo que en la practica el base sigue siendo la opcion recomendada para produccion hasta que se publiquen evaluaciones.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia de tamano: el nombre del repositorio indica "9b", el campo `base_model` apunta a un modelo de 4B y los safetensors suman ~9,4 B; es imprescindible verificar que el checkpoint carga y que la configuracion es coherente antes de usarlo.
-- Documentacion minima: la model card no describe dataset, hiperparametros, algoritmo de RL ni evaluaciones, lo que impide estimar su calidad.
-- Sin benchmarks: no hay evidencia publicada de rendimiento en tareas de texto, codigo, matematicas o vision.
-- Riesgo de alucinacion: al no haber evaluaciones, no puede acotarse; se asume el riesgo habitual de los modelos generativos y potencialmente mayor por un ajuste de RL corto y no documentado.
-- Sesgos: no documentados; no se ha realizado ninguna evaluacion de sesgo.
-- Idiomas: el campo de idiomas esta vacio; no se garantiza soporte multilingue ni calidad en castellano.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B puede tener condiciones adicionales que deben revisarse en su repositorio original.
-- Produccion: con 0 descargas y 0 likes, no hay evidencia de uso comunitario ni de validacion por terceros; no se recomienda su despliegue en produccion sin una evaluacion interna exhaustiva.
-- Formato: solo se publican pesos en safetensors; no hay versiones GGUF ni cuantizadas listas para usar.
+- Ausencia total de benchmarks: no hay evidencia de que el ajuste RL mejore al base; podria incluso degradar capacidades si el entrenamiento fue inestable.
+- Model card minima: no se documentan dataset, funcion de recompensa, hiperparametros ni hardware, lo que impide reproducir el entrenamiento.
+- Idiomas no declarados: se desconoce el soporte multilingue real tras el ajuste.
+- Longitud de contexto no especificada: no se puede planificar su uso en tareas de contexto largo sin consultar el base.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin evaluaciones no puede cuantificarse.
+- Sesgos: no documentados; al derivar de Qwen3.5-9B hereda los sesgos del base y los del dataset de RL no publicado.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar la licencia del modelo base.
+- Bajo nivel de adopcion: 31 descargas y 0 likes indican que no ha sido validado por la comunidad.
+- Formato unico safetensors sin cuantizaciones: requiere conversion manual para despliegues ligeros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kushasareen/qwen35-9b-ft-c100
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/kushasareen/qwen35-9b-ft-c100
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -39,16 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GinDuck/microduck-hill-climb-1m5-hill-2 · Hugging Face",
-      "url": "https://huggingface.co/GinDuck/microduck-hill-climb-1m5-hill-2",
-      "snippet": "Instructions to use GinDuck/microduck-hill-climb-1m5-hill-2 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Microduck How to use GinDuck/microduck-hill-climb-1m5-hill-2 with Microduck: # Replace SLOT with the slot specified in the model card (walk, stand, sitstand, ground_pick, kick_left, kick_right, roulade). sudo robotctl policy ..."
-    },
-    {
-      "title": "Hugging Face is selling a cute $399 open source duck robot, Microduck",
-      "url": "https://techcrunch.com/2026/08/27/hugging-face-is-selling-a-cute-399-open-source-duck-robot-microduck/",
-      "snippet": "Hugging Face unveiled the Microduck on Thursday, a cute little duck-like robot that sells for $399 — and ships before Christmas. Clem Delangue, CEO of Hugging Face, said the Microduck is an ..."
-    }
-  ]
+  "sources": []
 }

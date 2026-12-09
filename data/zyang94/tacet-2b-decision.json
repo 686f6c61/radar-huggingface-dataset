@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Make Chrome your default browser",
-      "url": "https://support.google.com/chrome/answer/95417?hl=en&co=GENIE.Platform%3DDesktop",
-      "snippet": "On your computer, open Chrome. At the top right, select More Settings. In the \"Default browser\" section, select Make default. If you …"
-    },
-    {
-      "title": "How to Change Your Default Browser: Desktop & Mobile - wikiHow",
-      "url": "https://www.wikihow.com/Change-Your-Default-Browser",
-      "snippet": "Oct 22, 2025 · This wikiHow article teaches you how to change your default browser on a computer, phone, or tablet. If you want to …"
-    },
-    {
-      "title": "Make Chrome your default browser - Google Chrome Help",
-      "url": "https://support.google.com/chrome/answer/16737851?hl=en",
-      "snippet": "You can change your default browser anytime. On your computer, open Chrome. At the top right, select More Settings. In the …"
-    },
-    {
-      "title": "Change Default Apps in Windows | Microsoft Support",
-      "url": "https://support.microsoft.com/en-us/windows/apps/change-default-apps-in-windows",
-      "snippet": "Learn how to change default apps and protocol handlers in Windows, including an example about how to configure the default browser."
-    },
-    {
-      "title": "How to Change Your Default Web Browser - PCMag",
-      "url": "https://www.pcmag.com/how-to/how-to-change-your-default-web-browser",
-      "snippet": "May 2, 2025 · Want your Windows PC to open links in Firefox, your Mac to load up Chrome, or your iPhone to favor Edge? Here’s …"
-    }
-  ]
+  "sources": []
 }

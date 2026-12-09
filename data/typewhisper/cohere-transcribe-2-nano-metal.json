@@ -1,0 +1,104 @@
+{
+  "schema": 2,
+  "id": "TypeWhisper/cohere-transcribe-2-nano-metal",
+  "slug": "typewhisper-cohere-transcribe-2-nano-metal",
+  "author": "TypeWhisper",
+  "url": "https://huggingface.co/TypeWhisper/cohere-transcribe-2-nano-metal",
+  "created_at": "2026-12-09T08:10:37.000Z",
+  "updated_at": "2026-12-09T11:56:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "pl",
+    "el",
+    "ar",
+    "ja",
+    "zh",
+    "vi",
+    "ko"
+  ],
+  "tags": [
+    "safetensors",
+    "cohere_asr_v2",
+    "cohere-transcribe",
+    "metal",
+    "apple-silicon",
+    "automatic-speech-recognition",
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "pl",
+    "el",
+    "ar",
+    "ja",
+    "zh",
+    "vi",
+    "ko",
+    "base_model:CohereLabs/cohere-transcribe-2.0-nano",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0-nano",
+    "license:apache-2.0",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 437543481,
+  "parameters_human": "437.5M",
+  "storage_bytes": 472042688,
+  "storage_human": "472 MB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0-nano",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "TypeWhisper for macOS, Windows, iOS, and Android - Private …",
+      "url": "https://www.typewhisper.com/en/",
+      "snippet": "TypeWhisper can learn confident corrections after insertion, then apply them automatically the next time recurring words, names, or …Read more"
+    },
+    {
+      "title": "TypeWhisper - GitHub",
+      "url": "https://github.com/TypeWhisper",
+      "snippet": "TypeWhisper is a free, open-source speech-to-text app that runs entirely on your device. Press a hotkey, speak, and the transcription …Read more"
+    },
+    {
+      "title": "Installation - Windows - TypeWhisper",
+      "url": "https://www.typewhisper.com/en/docs/windows/installation/",
+      "snippet": "From version 1.2, an MSI installs TypeWhisper for all users of a device. Silent installation, Intune packages, and central settings are …Read more"
+    },
+    {
+      "title": "TypeWhisper - Free download and install on Windows | Microsoft Store",
+      "url": "https://apps.microsoft.com/detail/9pf42zcr0jr0",
+      "snippet": "Dictate into your apps, transcribe recordings, and turn spoken ideas into finished text. TypeWhisper brings speech-to-text, a …Read more"
+    },
+    {
+      "title": "TypeWhisper for Windows - GitHub",
+      "url": "https://github.com/TypeWhisper/typewhisper-win",
+      "snippet": "TypeWhisper for Windows Dictate into Windows applications, transcribe recordings and process text with reusable workflows. …Read more"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
   "author": "fastforks",
   "url": "https://huggingface.co/fastforks/dedode",
   "created_at": "2026-11-15T21:13:54.000Z",
-  "updated_at": "2026-12-02T14:08:28.000Z",
+  "updated_at": "2026-12-07T13:25:16.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "fastforks",
+    "dedode",
     "matching",
     "dense-matching",
     "image-matching",
@@ -25,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 9,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

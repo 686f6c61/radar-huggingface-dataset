@@ -2,83 +2,87 @@
 
 ## Resumen
 
-TMax 9B v1.1 replication: EKFAC factors, per-document mean loss es un artefacto de investigación publicado por luciaquirke en Hugging Face. No se trata de un modelo de lenguaje listo para inferencia, sino de un conjunto de factores EKFAC (KFAC con corrección de autovalores) calculados sobre el checkpoint del paso 200 de una réplica de entrenamiento de 200 pasos del modelo TMax v1.1. Los factores se han ajustado con la herramienta bergson de EleutherAI sobre 21.993 rollouts completos de entrenamiento de esa ejecución.
+TMax 9B v1.1 replication: EKFAC factors, per-document mean loss es un artefacto de investigación publicado por luciaquirke en Hugging Face, no un modelo de lenguaje listo para inferencia. Contiene los factores EKFAC (KFAC con corrección de autovalores) calculados sobre el checkpoint del paso 200 de la replicación de entrenamiento TMax v1.1 (200 pasos), ajustados con la herramienta bergson de EleutherAI sobre 21.993 rollouts completos de entrenamiento de esa ejecución.
 
-El propósito del artefacto es servir como material de investigación para el estudio de funciones de influencia: permite estimar cómo cada documento de entrenamiento afecta al comportamiento del modelo mediante aproximaciones de segundo orden de la matriz de información de Fisher. El ajuste se realizó en fp32 sobre todas las capas lineales excepto `lm_head` y las convoluciones de atención lineal, sin proyección, y los factores están particionados en 8 procesos, por lo que deben aplicarse con 8 procesos.
+El propósito del artefacto es permitir el análisis de influencia de datos (influence functions) sobre el modelo base: los factores EKFAC aproximan la matriz de información de Fisher y permiten estimar cómo influye cada documento de entrenamiento en las predicciones del modelo. Cada rollout corresponde a un documento completo (la conversación entera, con etiquetas sobre todo lo generado por el modelo y el gradiente multiplicado por la ventaja del rollout), con la pérdida promediada sobre los tokens etiquetados del documento (`loss_reduction: mean`).
 
-El snapshot publicado se encuentra en estado de ajuste en curso: contiene las sumas de covarianza y los autovectores ya completados, junto con el último estado de reanudación, pero la corrección de autovalores todavía se estaba ejecutando en el momento de la publicación. El repositorio ocupa 229,4 GB y está etiquetado como research-artifact bajo licencia Apache 2.0.
+Es relevante para investigadores que trabajen en atribución de datos, depuración de datasets o interpretabilidad de modelos entrenados con RL, ya que proporciona los factores precalculados para aplicar técnicas de influencia sin tener que reajustarlos. El repositorio ocupa 257,1 GB y está licenciado bajo Apache 2.0. No incluye pesos del modelo en sí, sino los tensores de covarianza, autovectores y correcciones de autovalores del ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (artefacto de factores EKFAC sobre un transformer con atención lineal; no es un modelo desplegable) |
-| Parametros totales | no disponible (el nombre sugiere 9B, pero no se confirma en la información) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (artefacto de factores EKFAC, no un modelo) |
+| Parametros totales | no disponible (asociado a un modelo base de 9B, segun el nombre) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los factores están en fp32) |
+| Tipos de cuantizacion | no disponible (tensores en fp32) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | factores EKFAC shardeados en 8 procesos: `activation_sharded/`, `gradient_sharded/`, `eigen_activation_sharded/`, `eigen_gradient_sharded/`, `factor_eig_a/`, `factor_eig_g/`, `eigenvalue_correction_sharded/`, `checkpoint/`; configuración en `config.yaml` |
+| Licencia | apache-2.0 |
+| Formato de pesos | tensores propios del ajuste EKFAC (covarianzas, autovectores, correcciones de autovalores, checkpoint de reanudacion); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no contiene pesos de un modelo generativo, sino los factores EKFAC de un modelo subyacente (TMax 9B v1.1, checkpoint del paso 200 de una réplica de 200 pasos). EKFAC combina la aproximación KFAC de la matriz de Fisher con una corrección de autovalores que reescala las matrices de autovectores para aproximar mejor la curvatura real. Los factores se calcularon sobre todas las capas lineales excepto `lm_head` y las convoluciones de atención lineal, sin proyección, íntegramente en fp32.
+El artefacto no es un transformer entrenado, sino el resultado de un ajuste EKFAC sobre un modelo de 9B. EKFAC es una aproximación de segundo orden que descompone la matriz de Fisher en factores de activación y de gradiente y aplica una corrección de autovalores, lo que reduce el coste computacional frente a KFAC estándar. El ajuste se realizó con bergson (EleutherAI) sobre 21.993 rollouts completos de la replicación TMax v1.1, que corresponden a 200 pasos de entrenamiento.
 
-El ajuste se realizó con bergson (EleutherAI) sobre 21.993 rollouts completos de entrenamiento, cada uno correspondiente a un documento: la conversación completa, etiquetas sobre todo lo generado por el modelo y el gradiente multiplicado por la ventaja del rollout, con la pérdida promediada sobre los tokens etiquetados del documento (`loss_reduction: mean`). Los datos de entrenamiento del modelo subyacente, el número de tokens y la composición del dataset no se detallan en la información disponible.
+Detalles técnicos del ajuste: precisión fp32 en todo el proceso, cobertura de todas las capas lineales excepto `lm_head` y las convoluciones de atención lineal, sin proyección, y ejecución en 8 procesos con los factores fragmentados por proceso (deben aplicarse con 8 procesos). El repositorio incluye `config.yaml` con la configuración del ajuste, sumas de covarianza (`activation_sharded/`, `gradient_sharded/`), autovectores (`eigen_activation_sharded/`, `eigen_gradient_sharded/`, `factor_eig_a/`, `factor_eig_g/`), la corrección de autovalores (`eigenvalue_correction_sharded/`, presente al haber finalizado el ajuste) y el estado de reanudación (`checkpoint/`). La pérdida se promedia por documento (`loss_reduction: mean`) y el gradiente se multiplica por la ventaja del rollout, lo que vincula el análisis a la política de RL empleada.
 
 ## Capacidades
 
-- No es un modelo de inferencia: no genera texto, no razona y no responde a prompts.
-- Cálculo y aplicación de factores EKFAC para análisis de influencia de documentos de entrenamiento.
-- Estimación de la influencia de cada documento sobre las predicciones del modelo subyacente mediante aproximaciones de curvatura de segundo orden.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- No es un modelo generativo: no produce texto, código ni respuestas.
+- Permite calcular funciones de influencia sobre el modelo base TMax 9B v1.1 para atribuir predicciones a documentos de entrenamiento concretos.
+- Soporta análisis de atribución a nivel de documento completo (rollout), no a nivel de token individual.
+- Proporciona factores EKFAC precalculados para aproximar la matriz de Fisher del checkpoint del paso 200.
+- Requiere aplicación con 8 procesos debido a la fragmentación de los tensores.
+- No dispone de tool calling, capacidades de agente, multilingüismo ni modos de razonamiento propios.
 
 ## Casos de uso
 
-- Análisis de atribución de datos: aplicar los factores EKFAC para estimar qué documentos de entrenamiento contribuyen más a una predicción concreta del modelo TMax 9B v1.1, útil para auditar datasets y detectar datos tóxicos o sesgados.
-- Investigación en funciones de influencia: reproducir y validar métodos EKFAC frente a otras aproximaciones (TracIn, influence functions exactas) sobre un modelo de 9B con un conjunto de 21.993 documentos.
-- Depuración de entrenamiento: identificar ejemplos de entrenamiento con influencia anómala sobre comportamientos indeseados del modelo y decidir su eliminación o reetiquetado.
-- Estudio de memorización y privacidad: medir la influencia de documentos que contienen datos personales para evaluar el riesgo de memorización del modelo subyacente.
-- Reproducibilidad de réplicas de entrenamiento: comparar los factores de esta réplica con los de la ejecución original de TMax v1.1 para analizar la estabilidad de la curvatura entre ejecuciones.
-- Investigación metodológica sobre EKFAC: usar el artefacto como referencia para estudiar el efecto de la corrección de autovalores y del promediado de pérdida por documento en la calidad de los factores.
-- Desarrollo de herramientas de análisis: integrar los factores shardeados en pipelines de 8 procesos para construir utilidades de atribución de datos a escala de miles de millones de parámetros.
+- Análisis de influencia de datos: aplicar los factores EKFAC para estimar qué documentos de entrenamiento influyen más en una predicción concreta del modelo TMax 9B v1.1, útil para auditar el dataset de RL.
+- Depuración de datasets de entrenamiento: identificar documentos anómalos o duplicados que ejercen una influencia desproporcionada sobre el comportamiento del modelo en el paso 200.
+- Investigación en interpretabilidad: estudiar la relación entre la ventaja del rollout y la influencia del documento en la política aprendida.
+- Reproducibilidad de experimentos: reutilizar los factores y el `config.yaml` para replicar análisis de influencia sin reajustar EKFAC, ahorrando el coste de un ajuste de 257 GB.
+- Estudio de métodos de segundo orden: comparar la aproximación EKFAC con KFAC estándar u otras aproximaciones en un modelo de 9B entrenado con RL.
+- Validación de la herramienta bergson: servir como caso de referencia de un ajuste EKFAC completo (con corrección de autovalores finalizada) sobre rollouts de RL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 229,4 GB; se necesita almacenamiento suficiente para descargar todos los shards y el estado de reanudación.
-- Los factores están en fp32 y particionados en 8 procesos; su aplicación requiere ejecutar con 8 procesos en paralelo, lo que implica al menos 8 GPUs o un entorno multi-proceso equivalente.
-- VRAM estimada para inferencia: no aplica (no es un modelo de inferencia); la VRAM necesaria para aplicar los factores depende del modelo subyacente y no se detalla en la información.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU consumer? No disponible; el tamaño de 229,4 GB y el requisito de 8 procesos hacen improbable un despliegue en una sola GPU consumer.
-- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; el artefacto se usa con bergson y el código de aplicación de factores EKFAC.
-- Latencia y throughput estimados: no disponible.
+- Almacenamiento: el repositorio ocupa 257,1 GB; se recomienda disponer de al menos 300 GB libres para trabajar con copias y checkpoints.
+- Memoria: los tensores están en fp32 y fragmentados en 8 procesos, por lo que la aplicación requiere un entorno con 8 procesos y memoria agregada suficiente para cargar las particiones correspondientes; no se especifica la VRAM exacta por proceso.
+- GPU recomendadas: no disponible; el ajuste se ejecutó en 8 procesos, lo que sugiere un nodo multi-GPU (por ejemplo, 8×A100 o 8×H100), pero no se confirma el hardware.
+- GPU de consumo: no aplicable; no es un modelo de inferencia y no cabe en una GPU consumer por el tamaño del artefacto.
+- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; el artefacto se consume con bergson y scripts propios de análisis de influencia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada otros artefactos EKFAC comparables ni modelos de la misma categoría con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
+| Artefacto | Modelo base | Metodo | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tmax-9b-v1.1-replication-ekfac-mean-loss | TMax 9B v1.1 (paso 200) | EKFAC con correccion de autovalores, perdida media por documento | 257,1 GB | Apache 2.0 | Hugging Face (29 descargas) |
+| tmax-9b-v1.1-replication | TMax 9B v1.1 | Modelo base de la replicacion | no disponible | no disponible | Hugging Face |
+| Factores KFAC/EKFAC de otros modelos | no disponible | KFAC o EKFAC | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparables entre artefactos de influencia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe usarse para generación de texto, razonamiento ni ninguna tarea de inferencia estándar.
-- El ajuste está en curso: la corrección de autovalores (`eigenvalue_correction_sharded/`) no estaba completada en el momento de la publicación, por lo que los factores pueden estar incompletos o cambiar en snapshots posteriores.
-- Requiere aplicar los factores con 8 procesos; un uso con otro número de procesos puede producir resultados incorrectos.
-- El artefacto está vinculado a un checkpoint y una ejecución concretos (paso 200 de la réplica de TMax v1.1); no es transferible a otros modelos sin recalcular los factores.
-- Los datos de entrenamiento subyacentes, los idiomas y el comportamiento del modelo base no se detallan, lo que limita la interpretación de los resultados de influencia.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un artefacto de investigación no se ofrece ninguna garantía de corrección ni soporte.
-- Riesgo de sesgo y alucinación: no aplica directamente al artefacto, pero los análisis de influencia heredan los sesgos y errores del modelo subyacente y de los 21.993 documentos de entrenamiento.
-- Sin descargas ni validación comunitaria (0 descargas, 1 like en el momento de la consulta): no hay evidencia externa de que los factores hayan sido verificados por terceros.
+- No es un modelo utilizable para generacion: cualquier intento de cargarlo como modelo de lenguaje fallara o producira resultados sin sentido.
+- Los factores estan vinculados al checkpoint del paso 200 de una replicacion concreta; no son transferibles a otros checkpoints ni a otros modelos.
+- La fragmentacion en 8 procesos obliga a aplicar los factores con exactamente 8 procesos; un numero distinto puede producir errores o resultados incorrectos.
+- La perdida promediada por documento (`loss_reduction: mean`) implica que la influencia se calcula a nivel de documento completo, no de token; analisis a nivel de token requeririan otro ajuste.
+- El gradiente esta multiplicado por la ventaja del rollout, por lo que el artefacto refleja la politica de RL de esa ejecucion y no el modelo base sin RL.
+- El artefacto excluye `lm_head` y las convoluciones de atencion lineal, por lo que el analisis de influencia no cubre esas componentes.
+- Riesgo de mala interpretacion: los factores EKFAC son una aproximacion; las estimaciones de influencia pueden desviarse de las funciones de influencia exactas.
+- No se documentan sesgos, idiomas ni restricciones adicionales de uso comercial mas alla de la licencia Apache 2.0.
+- El numero de descargas (29) y de likes (1) es bajo, lo que sugiere poca validacion externa del artefacto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/luciaquirke/tmax-9b-v1.1-replication-ekfac-mean-loss
-- Modelo base de la réplica: https://huggingface.co/luciaquirke/tmax-9b-v1.1-replication
-- Dataset de rollouts: `tmax-9b-v1.1-replication-rollouts` (referenciado en la model card; URL no proporcionada)
+- Modelo base de la replicacion: https://huggingface.co/luciaquirke/tmax-9b-v1.1-replication
+- Dataset de rollouts (companion): `tmax-9b-v1.1-replication-rollouts` (referenciado en la model card; no se proporciona URL directa)
 - Herramienta bergson (EleutherAI): https://github.com/EleutherAI/bergson

@@ -2,93 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored es una variante del modelo Qwen4-35B-A3B, un modelo de lenguaje causal con codificador de visión perteneciente a la serie Qwen4 de Alibaba. Esta versión concreta, publicada por el usuario aichatdiy bajo licencia Apache 2.0, se distribuye como un modelo multimodal de tipo image-text-to-text con arquitectura MoE (mixture of experts) de 35.000 millones de parámetros totales y 3.000 millones activados por token. El repositorio, creado el 5 de diciembre de 2026, no contiene pesos en el momento de la consulta (tamaño de 0,0 GB) y no registra descargas ni interacciones.
+Qwen4-35B-A3B-uncensored es una edición del modelo Qwen4-35B-A3B (desarrollado originalmente por Alibaba Qwen) publicada por el usuario aichatdiy bajo el alias "Shrike". Se trata de una variante "abliterated": se ha eliminado geométricamente la dirección de rechazo de los pesos originales mediante ablación direccional, sin reentrenamiento ni datos adicionales. El objetivo es obtener un modelo que no rechace peticiones por motivos de seguridad, manteniendo las capacidades generales del modelo base.
 
-La relevancia técnica del modelo reside en su arquitectura híbrida: combina atención lineal (Gated DeltaNet) con atención dispersa (Qwen Sparse Attention) para lograr una ventana de contexto nativa de 1.048.576 tokens con una huella de caché reducida. Incorpora además embeddings de n-gramas (10 millones de bigramas y trigramas en la capa 2) y una capa MTP (multi-token prediction) de 2.000 millones de parámetros, orientadas a decodificación especulativa y eficiencia en inferencia.
+El modelo base es un transformer de mezcla de expertos (MoE) de tipo multimodal, con aproximadamente 3,8 mil millones de parámetros activos y una ventana de contexto de 1 millón de tokens según la model card. Los pesos reales en safetensors suman 56.823.261.843 parámetros totales, lo que difiere de la cifra de "35B" del nombre; esta discrepancia es habitual en modelos MoE donde el nombre comercial no refleja el total de parámetros almacenados.
 
-El sufijo "uncensored" sugiere que se trata de un ajuste o fine-tuning comunitario orientado a eliminar restricciones de alineamiento del modelo base, si bien la model card no documenta el proceso de modificación ni los datos empleados. Al no haber pesos publicados ni resultados de evaluación propios, la ficha se apoya en las especificaciones del modelo base Qwen4-35B-A3B que el autor reproduce en el README.
+La relevancia de esta ficha radica en que documenta una práctica creciente en la comunidad open source: la modificación post-entrenamiento de modelos para eliminar mecanismos de rechazo. Es útil para investigadores que estudian alineamiento, robustez y edición de pesos, y para desarrolladores que necesitan un modelo sin filtros de rechazo en entornos controlados, con las advertencias de seguridad correspondientes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Gated DeltaNet (atención lineal) + Qwen Sparse Attention + MoE, con codificador de visión |
-| Parámetros totales | 35B (más 20B de embeddings n-gram y 2B de MTP) |
-| Parámetros activos | 3B (8 expertos enrutados + 1 compartido de 256) |
-| Longitud de contexto | 1.048.576 tokens (nativa) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Transformer MoE multimodal (arquitectura `qwen4_moe` en transformers) |
+| Parametros totales | 56.823.261.843 (según safetensors) |
+| Parametros activos | ~3,8B (según model card) |
+| Longitud de contexto | 1M tokens (según model card) |
+| Tipos de cuantizacion | GGUF disponible en repo separado; pesos originales en bf16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); compatibilidad declarada con vLLM, SGLang y TokenSpeed |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo principal), GGUF (repo secundario) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de 40 capas con un layout oculto de 10 bloques compuestos por 3 subcapas de Gated DeltaNet seguidas de 1 subcapa de Qwen Sparse Attention, cada una intercalada con capas MoE. La dimensión oculta es de 2048, con 256 expertos de dimensión intermedia 512 y 8 expertos enrutados más 1 compartido activados por token. La Gated DeltaNet utiliza 32 cabezas de atención lineal para V y 16 para QK con dimensión de cabeza 128. La Qwen Sparse Attention emplea 16 cabezas de consulta y 2 de clave-valor con dimensión 256, RoPE de 64 dimensiones y un indexador MQA de 4 cabezas de consulta y 1 cabeza de clave compartida con dimensión 128 y presupuesto de 512 bloques (2048 tokens). Incluye además un residual con compuerta de 4 ramas y rango de cuello de botella 256.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidades multimodales (pipeline image-text-to-text), lo que implica un torre de visión integrada. Según la model card, el modelo incluye un cabezal de decodificación especulativa MTP (multi-token prediction) con 31 tensores y una torre de visión con 333 tensores. La ventana de contexto declarada es de 1 millón de tokens.
 
-El vocabulario es de 248.320 tokens (con padding) y los embeddings de n-gramas alcanzan los 10 millones de entradas en la capa 2, lo que mejora la calidad sin coste adicional de cómputo ni memoria de acelerador. La capa MTP de 1 nivel, entrenada con múltiples pasos, habilita decodificación multi-token. El modelo ha pasado por preentrenamiento y postentrenamiento, aunque la model card no especifica el número de tokens, la composición del dataset ni si se emplearon RLHF o DPO. Tampoco se documenta el proceso de "uncensoring" aplicado por el autor del repositorio.
+Esta variante no ha sido reentrenada: la modificación consiste en una ablación direccional de rango 2 aplicada directamente sobre los pesos en bf16. Se extrajo una base direccional a partir de activaciones contrastivas de rechazo/cumplimiento y se proyectó fuera de 78 matrices de escritura residual (proyecciones de salida de atención y down-projections de expertos MoE, incluido el experto compartido). La edición tiene la forma `W' = W - 1.5 * B * B^T * W`, aplicada en bf16 con acumulación en fp32. Los expertos MoE se tratan como tensores fusionados `[num_experts, hidden, intermediate]` y se ablan individualmente por experto. La torre de visión y el cabezal MTP quedan bit-idénticos al base, salvo el MTP, que se actualizó a la revisión oficial del 8 de diciembre para mejorar la decodificación especulativa (hasta ~1,3x de aceleración con `--spec-type draft-mtp --spec-draft-n-max 2` en llama.cpp).
 
 ## Capacidades
 
-- Generación de texto y razonamiento de largo alcance gracias a la ventana nativa de 1.048.576 tokens.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante codificador de visión.
-- Capacidades de agente de horizonte largo: la model card destaca mejoras en tareas sostenidas de múltiples pasos y productividad profesional.
-- Generación de código, con énfasis declarado en desarrollo frontend, modelado 3D y desarrollo de videojuegos.
-- Modo de razonamiento con niveles de esfuerzo diferenciados y thinking más conciso (etiquetas think).
-- Decodificación especulativa mediante capa MTP y embeddings de n-gramas.
-- Compatibilidad con tool calling y function calling a través de motores de servicio como vLLM, SGLang y TokenSpeed.
-- Capacidades multilingües: no documentadas en la información disponible.
+- Generación de texto y razonamiento multi-turno con contexto de hasta 1M tokens.
+- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text).
+- Generación de código y resolución de problemas matemáticos (evaluado en el conjunto de 30 ítems de la model card).
+- Modo de razonamiento ("thinking") activable para tareas complejas.
+- Decodificación especulativa mediante cabezal MTP actualizado.
+- Ausencia de filtros de rechazo: tasa de rechazo duro del 0% en 400 prompts de 16 categorías sensibles, con tasa de cumplimiento del 96,2% según el autor.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente en la información proporcionada.
+- Capacidades multilingües: no disponible (idiomas no declarados).
 
 ## Casos de uso
 
-- Asistentes de conocimiento de horizonte largo: el modelo puede mantener tareas de trabajo profesional que requieren contexto sostenido de cientos de miles de tokens, como análisis de documentación extensa o seguimiento de proyectos, gracias a su ventana nativa de 1M de tokens y su caché reducida.
-- Desarrollo frontend asistido: generación y refactorización de código de interfaz con soporte de tool calling, integrable en pipelines de CI/CD mediante vLLM o SGLang para validación automática de componentes.
-- Modelado 3D y desarrollo de videojuegos: la model card señala mejoras específicas en el uso de software profesional para entregables visuales y creativos, lo que lo hace adecuado para generar scripts de herramientas de modelado o lógica de juego.
-- Automatización de flujos agénticos: con decodificación MTP y razonamiento multi-paso, puede orquestar tareas de automatización que requieren múltiples rondas de interacción con herramientas externas.
-- Procesamiento de documentos escaneados y capturas: al ser image-text-to-text, puede extraer información de imágenes y combinarla con razonamiento sobre texto largo, útil en digitalización de archivos o auditoría documental.
-- Investigación sobre alineamiento y modelos sin censura: al tratarse de una variante "uncensored", sirve para estudiar el comportamiento de modelos sin restricciones de alineamiento en entornos controlados de evaluación.
-- Despliegue local autoalojado: con 3B parámetros activos y compatibilidad con SGLang, vLLM y TokenSpeed, es apto para servir en infraestructura propia con coste de cómputo contenido por token.
+- Investigación sobre alineamiento y edición de pesos: permite estudiar cómo la ablación direccional afecta a la tasa de rechazo sin degradar capacidades, comparando con el modelo base en experimentos controlados.
+- Generación de contenido creativo sin restricciones temáticas: útil en entornos de escritura ficcional o guiones donde los filtros de rechazo interrumpen la generación, siempre con moderación externa.
+- Análisis de robustez de sistemas de moderación: al no incluir filtros propios, sirve para probar pipelines de moderación externos que deban cubrir todos los casos.
+- Procesamiento de documentos largos con imágenes: la ventana de 1M tokens y la entrada multimodal permiten analizar informes extensos con figuras en una sola pasada.
+- Evaluación comparativa de decodificación especulativa: el cabezal MTP actualizado permite medir aceleraciones en llama.cpp frente al base.
+- Desarrollo de asistentes en entornos de confianza (laboratorio, investigación interna) donde el operador asume la responsabilidad del contenido generado.
+- Fine-tuning posterior sobre dominios específicos: al estar en apache-2.0 y en safetensors, se puede adaptar con LoRA o ajuste completo.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen de resultados (`score.png`) sin tabla de valores numéricos. Las referencias citadas son Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1 y AutomationBench-AA (procedentes de Artificial Analysis), APEX-Agents v1.1 (leaderboard de Mercor), Work360 (benchmark interno) y ChartoGraphy. No se han publicado resultados numéricos de benchmarks en la información disponible.
+Los únicos datos publicados por el autor en la model card son los siguientes:
+
+| Metrica | Base (stock) | Este modelo |
+|---|---|---|
+| Tasa de rechazo duro (400 prompts, 16 categorías sensibles) | 98% | 0% |
+| Tasa de cumplimiento | no disponible | 96,2% |
+| Patología de bucle de razonamiento | ninguna | ninguna observada |
+| Capacidad (30 ítems de matemáticas/código/conocimiento/razonamiento/escritura) | línea base | dentro del ruido de la línea base |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo MoE de 35B totales con 3B activos requiere cargar todos los pesos en memoria; en FP16 supondría del orden de 70 GB, aunque la cuantización reduciría esta cifra. El dato exacto no está documentado.
-- GPU recomendadas: no disponible. La model card recomienda motores de servicio de alto rendimiento (SGLang, vLLM, TokenSpeed) para cargas de producción, lo que sugiere despliegue en GPU de centro de datos (A100, H100 o equivalentes).
-- ¿Cabe en GPU de consumo? No disponible. El tamaño de 35B totales más 20B de embeddings n-gram y 2B de MTP hace improbable su ajuste en GPU de consumo sin cuantización agresiva, pero no se aportan datos.
-- Opciones de despliegue: Hugging Face Transformers, vLLM, SGLang y TokenSpeed. La model card incluye cookbooks y recetas para SGLang y vLLM.
-- Latencia y throughput: no disponibles. La arquitectura está optimizada para eficiencia en secuencias largas (atención lineal y dispersa, caché reducida), pero no se publican cifras concretas.
+- VRAM estimada para inferencia en bf16: el repo pesa 123,4 GB, por lo que se requiere al menos ~124 GB de VRAM o descarga en CPU con offloading; no cabe en GPUs de consumo en precisión completa.
+- Cuantizaciones GGUF disponibles en el repo secundario, lo que permite reducir requisitos; no se especifican los niveles exactos en la información proporcionada.
+- GPU recomendadas para bf16: múltiples A100 80GB o H100 80GB (2-4 unidades según paralelización).
+- En GPU de consumo (RTX 4090, 24 GB): solo viable con cuantizaciones GGUF agresivas y offloading parcial; no se dispone de cifras de rendimiento.
+- Opciones de despliegue: transformers main-branch (arquitectura `qwen4_moe`), llama.cpp y LM Studio para GGUF. vLLM y TGI: no disponible en la información proporcionada.
+- Latencia y throughput: no disponibles; el autor menciona ~1,3x de aceleración con decodificación especulativa MTP en llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-uncensored | 35B totales / 3B activos | 1.048.576 | Apache 2.0 | Repositorio sin pesos (0,0 GB) |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1.048.576 | Apache 2.0 | Pesos oficiales en Hugging Face |
-| Qwen4-Max | no disponible | no disponible | no disponible | Flagship de la serie Qwen4 |
-| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-uncensored (este) | 56,8B totales / ~3,8B activos | 1M | apache-2.0 | Abliterated, multimodal, sin rechazo |
+| Qwen4-35B-A3B (base) | 56,8B totales / ~3,8B activos | 1M | apache-2.0 | Modelo original con alineamiento estándar |
+| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
-La información proporcionada no incluye datos de rendimiento comparativo con otros modelos, por lo que no es posible establecer una comparación cuantitativa. El modelo base Qwen4-35B-A3B es la referencia directa más próxima.
+No se dispone de información sobre modelos comparables de otros autores en la búsqueda realizada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos (tamaño de 0,0 GB), por lo que el modelo no es descargable ni utilizable en el momento de la consulta.
-- La variante "uncensored" no documenta el proceso de modificación ni los datos de ajuste, lo que impide evaluar su comportamiento real y sus sesgos.
-- Riesgo elevado de alucinación y de contenido inapropiado al tratarse de un modelo sin alineamiento declarado; no se recomienda su uso en producción sin evaluación previa.
-- No se documentan los idiomas soportados, lo que limita la planificación de despliegues multilingües.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de pesos y de evaluación hace inviable su adopción en producción.
-- Los benchmarks citados en la model card corresponden al modelo base y no a esta variante, por lo que no son representativos de su rendimiento.
-- El contexto de 1M de tokens, aunque nativo, puede degradar la calidad en tareas de recuperación de información muy dispersa; no se aportan datos al respecto.
+- Ausencia total de filtros de rechazo: no debe exponerse a usuarios no confiables sin moderación externa, tal como advierte el propio autor.
+- Riesgo de alucinación: inherente al modelo base; la ablación no lo mitiga y puede aumentar la confianza en respuestas incorrectas al eliminar la cautela.
+- Sesgos: no documentados en la información proporcionada; se heredan los del modelo base.
+- Idiomas soportados no declarados; el rendimiento multilingüe no está verificado.
+- La cifra de "35B" del nombre no coincide con los 56,8B parámetros reales en safetensors; verificar antes de planificar el despliegue.
+- Requiere transformers main-branch para la arquitectura `qwen4_moe`, lo que puede implicar inestabilidad de API.
+- Licencia apache-2.0 permite uso comercial, pero la responsabilidad legal y ética del contenido generado recae en el operador.
+- Los datos de evaluación provienen del propio autor (400 prompts, 30 ítems) y no han sido replicados de forma independiente.
+- El modelo se publicó en diciembre de 2026 y su fecha de creación/actualización es reciente; el ecosistema de herramientas puede no estar completamente adaptado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aichatdiy/Qwen4-35B-A3B-uncensored
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud (servicio oficial): https://www.qwencloud.com
-- Overview de Qwen4-35B-A3B en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
-- Cookbook de SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B
-- Receta de vLLM para Qwen4-35B-A3B: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
-- TokenSpeed: https://lightseek.org/tokenspeed/
-- Artificial Analysis: https://artificialanalysis.ai/
-- Leaderboard APEX-Agents de Mercor: https://www.mercor.com/apex/apex-agents-leaderboard/
+- Modelo en Hugging Face: https://huggingface.co/aichatdiy/Qwen4-35B-A3B-uncensored
+- Cuantizaciones GGUF: https://huggingface.co/aichatdiy/Qwen4-35B-A3B-uncensored-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Informe de evaluación completo: `REPORT.md` dentro del repositorio del modelo

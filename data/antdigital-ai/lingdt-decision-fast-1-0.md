@@ -2,135 +2,112 @@
 
 ## Resumen
 
-LingDT-Decision-Fast-1.0 es un modelo de decisión y extracción estructurada de alto rendimiento desarrollado por antdigital-ai, construido sobre el backbone Ling-3.0-Tiny de inclusionAI. A diferencia de los modelos generativos convencionales, no produce respuestas token a token: incorpora cabezas especializadas que predicen directamente decisiones binarias, selección entre candidatos, puntuaciones y spans de texto, lo que reduce la latencia y aumenta el throughput en tareas de enrutamiento y extracción de información.
+LingDT-Decision-Fast-1.0 es un modelo especializado en toma de decisiones estructuradas desarrollado por antdigital-ai (Ant Digital Technologies). No es un modelo generativo de propósito general: se trata de un modelo de decisión no autorregresivo construido sobre el backbone de inclusionAI/Ling-3.0-tiny, orientado a tareas de elección única (single-choice), puntuación, routing de agentes y extracción de información estructurada. Con 7.650 millones de parámetros totales y pesos en safetensors, se distribuye a través de Hugging Face con la librería transformers y arquitectura declarada `bailing_moe_v3`.
 
-El modelo parte de un backbone MoE de 7,9B parámetros totales y 1,3B activos por token, y la configuración "Fast" declara aproximadamente 1,5B parámetros activos incluyendo componentes específicos, un dato que el autor indica que debe verificarse contra el checkpoint desplegado. Su ventana de contexto declarada es de 64K tokens y admite hasta 255 candidatos en tareas de elección.
+Su relevancia radica en que aborda un nicho concreto: sustituir la generación libre de texto por predicción estructurada (clasificación, selección entre opciones, extracción de campos) en pipelines de agentes e información. El modelo se presenta como un perfil de publicación por etapas ("Decision + Extract") y reporta un 85,56 % de precisión macro en 15 benchmarks de elección única y un 66,65 % de puntuación macro de extracción en 10 benchmarks, según evaluación interna del autor.
 
-Es relevante porque ataca un cuello de botella concreto en pipelines de agentes: las decisiones de enrutamiento y la extracción de slots no necesitan generación libre, y un modelo no autorregresivo especializado puede ser más rápido y barato que un LLM generativo del mismo tamaño. La release se limita a las tareas Noul, Choice, Score y Slotting, con integración prevista en las APIs Decisions y Extractions de OpenRouter en lugar de Chat Completions.
+La ficha se basa en la información pública disponible en Hugging Face; varios datos técnicos (licencia, contexto, cuantizaciones) no están publicados y se indican como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone MoE + cabezas especializadas de decisión/extracción; predicción no autorregresiva |
-| Parámetros totales | 7,9B (backbone Ling-3.0-Tiny) |
-| Parámetros activos | Aproximadamente 1,5B, incluyendo componentes específicos del modelo (pendiente de confirmación final) |
-| Longitud de contexto | 64K tokens (límite de producción declarado) |
-| Tipos de cuantización | FP8 planificado para serving; no se detallan otros formatos |
-| Idiomas soportados | Inglés (en); los benchmarks incluyen Massive-zh y Duee, pero el idioma declarado es solo inglés |
+| Arquitectura | `bailing_moe_v3` (mixture-of-experts, no autorregresiva, con código personalizado) |
+| Parametros totales | 7.651.955.232 (7,65 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (tamaño del repo: 0.0 GB) |
+| Formato de pesos | safetensors (repo de 15,8 GB) |
+| Modelo base | inclusionAI/Ling-3.0-tiny |
+| Pipeline declarado | feature-extraction |
+| Tarea especializada | decision-model, structured-prediction, information-extraction, agent-routing |
 
 ## Arquitectura y entrenamiento
 
-LingDT-Decision-Fast-1.0 reutiliza el backbone MoE de Ling-3.0-Tiny (7,9B totales, 1,3B activos por token) y le añade cabezas de tarea especializadas que realizan predicción estructurada directa en lugar de decodificación autorregresiva. El modelo cubre cuatro tareas nativas: Noul (juicio binario), Choice (selección de un candidato entre hasta 255), Score (puntuación de candidatos) y Slotting (extracción de spans condicionados por slots directamente del texto de entrada).
+El modelo se construye sobre el backbone Ling-3.0-tiny de inclusionAI y declara la arquitectura `bailing_moe_v3`, un transformer con mezcla de expertos (MoE). La característica diferencial es su naturaleza no autorregresiva: en lugar de generar tokens secuencialmente, produce predicciones estructuradas (selección entre opciones, puntuaciones, campos extraídos), lo que encaja con tareas de decisión y extracción. El repositorio requiere `custom_code`, por lo que la carga no es estándar y depende del código incluido por el autor.
 
-No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineación. Tampoco se documenta el procedimiento de entrenamiento de las cabezas especializadas ni el esquema exacto de la pérdida de extracción de spans. La innovación principal declarada es la eficiencia de inferencia: en cargas representativas de Choice, el modelo reporta aceleraciones de throughput de peticiones de 2,01x (corto), 2,76x (medio) y 2,83x (largo) en BF16 frente a LingDT-Decision-1.0-4B, y de 1,53x, 2,18x y 2,29x en FP8. Estas cifras son benchmarks internos y dependen de hardware, batching, forma de las peticiones, concurrencia y configuración de serving.
+No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card menciona un "staged release profile — Decision + Extract", lo que sugiere una publicación por fases de capacidades. Tampoco se detalla la innovación técnica concreta más allá de la combinación de MoE con predicción estructurada no autorregresiva.
 
 ## Capacidades
 
-- Juicio binario (Noul): decide sí/no sobre una entrada de texto.
-- Selección de candidato (Choice): elige una opción entre hasta 255 candidatos.
-- Puntuación de candidatos (Score): asigna una puntuación a cada candidato para ranking o umbralización.
-- Extracción de slots (Slotting): extrae spans del texto de origen condicionados por slots solicitados; por ejemplo, para "Schedule a meeting with Alex tomorrow in Shanghai" con slots `person`, `date` y `location`, devuelve `Alex`, `tomorrow` y `Shanghai`.
-- Enrutamiento de agentes: pensado para decisiones de routing dentro de pipelines de agentes.
-- Extracción de información estructurada: orientado a information extraction y slot-filling.
-- Integración vía API: Noul, Choice y Score a través de la Decisions API de OpenRouter; Slotting a través de la Extractions API (validación de integración pendiente).
-- No se documentan capacidades de generación libre de texto, razonamiento multi-paso, tool calling genérico, visión, audio ni modo thinking.
+- Elección única (single-choice): selección de la opción correcta entre un conjunto de candidatas, evaluada en 15 benchmarks con 85,56 % de precisión macro.
+- Puntuación (score): asignación de puntuaciones a opciones o candidatos, útil para ranking y reranking.
+- Extracción de información estructurada: extracción de campos tipo slot-filling en 10 benchmarks, con 66,65 % de puntuación macro.
+- Routing de agentes: clasificación y enrutado de peticiones hacia herramientas o subagentes.
+- Predicción estructurada no autorregresiva: salida determinista y acotada, adecuada para pipelines donde no se desea texto libre.
+- Multilingüe limitado: inglés y chino (en, zh).
+- No se documentan capacidades de visión, audio, tool calling generativo ni modo de razonamiento explícito (thinking).
 
 ## Casos de uso
 
-- Enrutamiento de agentes: el modelo puede decidir a qué herramienta, subagente o flujo derivar una petición mediante Noul o Choice, con hasta 255 candidatos y contexto de 64K, lo que permite incluir historial largo de conversación en la decisión.
-- Clasificación de intenciones en atención al cliente: con Choice sobre un conjunto cerrado de intenciones (por ejemplo, los 77 intents de BANKING77), el modelo selecciona la categoría directamente sin generar texto, reduciendo latencia frente a un LLM generativo.
-- Extracción de entidades para formularios: con Slotting se pueden poblar campos estructurados (persona, fecha, lugar, importe) a partir de texto libre, útil en asistentes de agenda, reservas o tramitación.
-- Filtrado y moderación binaria: Noul permite aplicar políticas de aceptación/rechazo sobre contenido o sobre respuestas candidatas antes de mostrarlas al usuario.
-- Ranking de respuestas o documentos: Score permite puntuar candidatos generados por otro modelo y ordenarlos, como etapa de reranking en un pipeline RAG o de generación.
-- Automatización de backoffice: extracción de campos de correos y tickets (fechas, importes, referencias) mediante Slotting para alimentar sistemas de gestión, con el throughput adicional que aporta la predicción no autorregresiva.
-- Evaluación de decisiones en producción: al ser determinista en la salida estructurada y no generar texto libre, simplifica la validación y el testing de pipelines de decisión frente a alternativas generativas.
+- Clasificación de intenciones en atención al cliente: dado un mensaje de usuario y un conjunto de intenciones predefinidas, el modelo selecciona la categoría correcta; el benchmark BANKING77-3080 (93,90) respalda este uso en dominios bancarios.
+- Routing de agentes: en un sistema multiagente, el modelo decide qué herramienta o subagente debe atender cada petición, sustituyendo la generación libre por una elección estructurada y auditable.
+- Extracción de campos en documentos: a partir de texto no estructurado, extrae entidades y slots (fechas, importes, nombres) para alimentar bases de datos o formularios, con una puntuación macro de 66,65 % en la suite de extracción.
+- Moderación y filtrado por categorías: clasificación de contenido en categorías de política mediante elección única, con salida determinista y bajo coste de integración.
+- Reranking en búsqueda: puntuación de candidatos recuperados por un motor de búsqueda para reordenar resultados según relevancia.
+- Enrutado de consultas en asistentes internos: selección de la base de conocimiento o del flujo de trabajo adecuado según la consulta del empleado, aprovechando su soporte bilingüe en/zh.
+- Evaluación automática de respuestas: uso de la capacidad de puntuación para comparar respuestas candidatas en pipelines de evaluación de LLM.
 
 ## Benchmarks y rendimiento
 
-Resultados internos publicados por el autor (mayor es mejor):
+Resultados de evaluación interna del autor (mayores es mejor). Se muestran los benchmarks de elección única y la comparación con modelos de referencia.
 
-| Capacidad | Suite | Métrica | Puntuación |
-|---|---|---|---|
-| Single-choice | 15 benchmarks | Exactitud macro | 83,77% |
-| Slotting | 10 benchmarks | Puntuación macro de extracción | 66,11% |
+| Benchmark | LingDT-Decision-Fast-1.0 | SII-Decision-27B | start-lux-4b | H2O-4B | OpenJev-27B |
+|---|---|---|---|---|---|
+| SemIf-144 | 93,75 | 97,92 | 93,75 | 93,75 | 98,61 |
+| Scienthoon-pooled | 79,61 | 76,75 | 74,91 | 75,83 | 74,34 |
+| WANLI-256 | 71,48 | 76,17 | 74,22 | 74,22 | 78,91 |
+| TypeSafe-102 | 84,31 | 88,24 | 87,25 | 81,37 | 87,25 |
+| JevBench-231 | 94,81 | 87,45 | 87,88 | 87,45 | 87,45 |
+| BANKING77-3080 | 93,90 | 80,45 | 89,03 | 91,04 | 76,14 |
+| Transfer-v9-dev | 83,56 | 80,59 | 79,92 | 77,72 | 77,92 |
+| Decision-v7-dev | 85,52 | 84,97 | 86,47 | 84,41 | 83,07 |
+| Decision-v7-test | 85,50 | 84,00 | 87,00 | 82,33 | 81,92 |
+| Transfer-v4-dev | 83,84 | 83,38 | 84,60 | 82,32 | 85,06 |
+| Transfer-v4-test | 87,35 | 87,96 | 87,96 | 84,30 | 87,20 |
+| MASSIVE-en | 87,14 | 87,43 | 88,29 | 88,57 | 86,86 |
+| Nimble-282 | 89,36 | 93,97 | 79,79 | 83,69 | 94,33 |
+| JEVal | 98,67 | 79,58 | 76,46 | 72,20 | 63,09 |
+| OpenDecision | 64,53 | 79,87 | 78,81 | 78,58 | 71,03 |
+| **Macro promedio** | **85,56** | **84,58** | **83,76** | **82,52** | **82,21** |
 
-Desglose de single-choice:
-
-| Benchmark | Exactitud (%) |
-|---|---|
-| SemIf-144 | 93,75 |
-| Scienthoon-pooled | 75,49 |
-| WANLI-256 | 69,53 |
-| TypeSafe-102 | 83,33 |
-| JevBench-231 | 93,51 |
-| BANKING77-3080 | 93,70 |
-| Transfer-v9-dev | 83,75 |
-| Decision-v7-dev | 86,00 |
-| Decision-v7-test | 85,92 |
-| Transfer-v4-dev | 83,69 |
-| Transfer-v4-test | 87,96 |
-| MASSIVE-en | 86,29 |
-| Nimble-282 | 88,65 |
-| JEVal | 98,03 |
-| OpenDecision | 46,94 |
-
-Desglose de slotting:
-
-| Benchmark | Puntuación (%) |
-|---|---|
-| SGD | 71,01 |
-| ATIS | 67,81 |
-| Snips | 69,18 |
-| Finslot | 65,50 |
-| Massive-en | 60,94 |
-| Massive-zh | 66,42 |
-| Duee | 41,23 |
-| CATSLU | 77,47 |
-| CATSLU_asr | 75,31 |
-| RiSAWOZ_id | 66,26 |
-
-Comparación de slotting frente a baselines generativos Qwen3.5 (evaluación interna): LingDT 66,11%, Qwen3.5-27B 65,07%, Qwen3.5-9B 55,85%, Qwen3.5-4B 46,09%. En single-choice, el modelo ocupa la 9.ª posición entre 17 modelos evaluados; supera a los baselines de clase 4B listados, pero su margen sobre el más cercano es de 0,01 puntos porcentuales, lo que el propio autor señala como no significativo estadísticamente. La métrica exacta de extracción y las reglas de matching están pendientes de confirmación, y las comparaciones son resultados internos, no rankings oficiales de OpenRouter.
+En extracción de información, el modelo reporta 66,65 % de puntuación macro en 10 benchmarks, 1,58 puntos por encima del baseline generativo Qwen-27B (65,07 %) y 19,94 puntos por encima de scaledown-Extract (46,71 %). Todos los resultados son de evaluación interna, no de un ranking oficial.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un backbone MoE de 7,9B totales en BF16 requiere del orden de 16 GB solo para pesos, más overhead de activaciones y KV cache; en FP8 se reduce aproximadamente a la mitad. Estas cifras son estimaciones y no proceden de la documentación del autor.
-- GPU recomendadas: no disponible. El serving planificado es en FP8, lo que apunta a GPUs con soporte FP8 (por ejemplo, H100 o L40S), pero el autor no publica una lista de hardware validado.
-- ¿Cabe en GPU de consumo? No confirmado. Con cuantización agresiva podría ser viable en GPUs de 24 GB, pero no hay datos publicados.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. La vía de acceso prevista es la API de OpenRouter (Decisions API y Extractions API).
-- Latencia y throughput: se reportan aceleraciones de throughput de peticiones frente a LingDT-Decision-1.0-4B de 2,01x/2,76x/2,83x en BF16 y 1,53x/2,18x/2,29x en FP8 para entradas cortas/medias/largas. No se publican valores absolutos de latencia ni de peticiones por segundo.
+- VRAM estimada para inferencia: con 7,65 mil millones de parámetros en safetensors, en precisión completa (fp16/bf16) requiere aproximadamente 15-16 GB de VRAM; en cuantización de 8 bits, unos 8 GB; en 4 bits, unos 4-5 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: A100, H100 o L40S para despliegue en fp16 con concurrencia; RTX 4090 (24 GB) permite inferencia en fp16 de una sola instancia.
+- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en fp16 y en GPUs de 8-12 GB con cuantización, siempre que el código personalizado lo permita.
+- Opciones de despliegue: transformers con `trust_remote_code=True`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y la naturaleza no autorregresiva puede requerir adaptaciones específicas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Macro single-choice | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LingDT-Decision-Fast-1.0 | ~1,5B activos (7,9B totales) | 64K | No autorregresivo, cabezas de decisión/extracción | no disponible | Hugging Face (repo vacío), API OpenRouter prevista |
-| LingDT-Decision-1.0-4B | no disponible (backbone Qwen3.5-4B) | no disponible | Decisión/extracción | no disponible | Referencia interna del autor |
-| Qwen3.5-4B | 4B | no disponible | Generativo | no disponible | Usado como baseline interno |
-| Qwen3.5-9B | 9B | no disponible | Generativo | no disponible | Usado como baseline interno |
-| Qwen3.5-27B | 27B | no disponible | Generativo | no disponible | Usado como baseline interno |
+| LingDT-Decision-Fast-1.0 | 7,65 B (MoE) | no disponible | 85,56 % | no disponible | Hugging Face |
+| SII-Decision-27B | 27 B | no disponible | 84,58 % | no disponible | Referenciado en la model card |
+| start-lux-4b | 4 B | no disponible | 83,76 % | no disponible | Referenciado en la model card |
+| Qwen-27B (baseline generativo) | 27 B | no disponible | no disponible | no disponible | Baseline de extracción |
 
-En slotting, LingDT supera a los tres baselines Qwen3.5 en la evaluación interna del autor; en single-choice queda por encima de los baselines de clase 4B con un margen no significativo. No se dispone de datos públicos independientes para validar estas comparaciones.
+LingDT supera a SII-Decision-27B (27 B) en precisión macro con un modelo de 7,65 B, y supera en 1,80 puntos a start-lux-4b, el mejor baseline de la clase 4B. En extracción, supera al baseline Qwen-27B en 1,58 puntos.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- El repositorio de Hugging Face figura con 0.0 GB y 0 descargas; no está claro que los pesos estén publicados o accesibles.
-- El recuento final de parámetros activos (~1,5B) está pendiente de confirmación por el propio autor.
-- La métrica exacta de extracción de slots y las reglas de matching no están confirmadas, lo que limita la reproducibilidad de los resultados de slotting.
-- Los benchmarks son internos, con posibles solapamientos entre datos de entrenamiento y evaluación; no son rankings oficiales.
-- El margen de 0,01 puntos sobre el mejor baseline 4B en single-choice no es evidencia de superioridad estadística.
-- Idioma declarado solo inglés, aunque se evalúe en Massive-zh y Duee; el rendimiento multilingüe no está garantizado.
-- OpenDecision obtiene solo 46,94% de exactitud, muy por debajo del resto de suites, lo que sugiere un dominio donde el modelo falla con frecuencia.
-- No es un modelo generativo: no sirve para chat libre, redacción ni razonamiento abierto; su uso está acotado a decisión y extracción estructurada.
-- Riesgo de alucinación en spans: al predecir directamente fragmentos del texto, puede devolver spans incorrectos o mal alineados en entradas ruidosas (CATSLU_asr baja a 75,31% frente a 77,47% en texto limpio).
-- La integración con la Extractions API de OpenRouter está pendiente de validación; el formato de respuesta no está finalizado.
-- Las cifras de speedup dependen de hardware, batching, concurrencia y configuración de serving; no son garantías de latencia por petición.
+- Licencia no publicada: no se puede confirmar el uso comercial; es imprescindible verificar los términos antes de producción.
+- Resultados de evaluación interna del autor, no verificados de forma independiente ni publicados en un ranking oficial.
+- Naturaleza no autorregresiva: no es adecuado para generación de texto libre, chat abierto ni razonamiento generativo; su uso está acotado a predicción estructurada.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- Longitud de contexto no publicada, lo que dificulta planificar casos con documentos largos.
+- Requiere `custom_code` y `trust_remote_code=True`, con el riesgo de seguridad y mantenimiento asociado.
+- Riesgo de degradación en dominios fuera de la distribución de entrenamiento (p. ej., OpenDecision, con 64,53 %, es su benchmark más bajo).
+- No se documentan sesgos, pero al ser un modelo de clasificación puede heredar sesgos de los datasets de entrenamiento no publicados.
+- Sin datos sobre cuantizaciones oficiales ni soporte verificado en motores de inferencia de alto rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.0
-- Modelo base Ling-3.0-Tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Documentación de OpenRouter: https://openrouter.ai/docs
+- Modelo en Hugging Face: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.0
+- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Documentación en OpenRouter: https://openrouter.ai/antdigital/lingdt-decision-fast-1.0:free

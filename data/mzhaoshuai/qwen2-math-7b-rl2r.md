@@ -2,88 +2,98 @@
 
 ## Resumen
 
-Qwen2-Math-7B-RL2R es un modelo derivado (fine-tune) del modelo base Qwen2-Math-7B de Alibaba, publicado en Hugging Face por el usuario mzhaoshuai bajo licencia Apache 2.0. El nombre sugiere una variante orientada a razonamiento matematico con una etapa de aprendizaje por refuerzo (RL, por sus siglas en ingles), aunque la model card publicada no contiene descripcion tecnica, datos de entrenamiento ni resultados de evaluacion. El repositorio no registra descargas ni interacciones en el momento de la consulta.
+Qwen2-Math-7B-RL2R es un ajuste fino del modelo Qwen2.5-Math-7B de Alibaba (7.615.616.512 parametros) desarrollado por Shuai Zhao (mzhaoshuai) mediante aprendizaje por refuerzo con recompensas basadas en referencias (RL2R). El modelo parte de un transformer decoder-only denso especializado en matematicas y aplica un entrenamiento estilo R1-Zero en el que, ademas de la verificacion binaria de la respuesta final, se premia la similitud semantica con soluciones de referencia sintetizadas. El objetivo es resolver el problema del escaso senal de aprendizaje cuando la verificacion basada en reglas falla en problemas dificiles.
 
-El modelo hereda la arquitectura del Qwen2-Math-7B original, un transformer decoder-only de aproximadamente 7.600 millones de parametros con atencion por grupos (GQA) y ventana de contexto de 128.000 tokens, disenado especificamente para tareas de matematicas y razonamiento simbolico. No obstante, al tratarse de una publicacion sin documentacion, no es posible confirmar que hiperparametros, dataset o metodologia de RL se han aplicado sobre la base.
+La innovacion principal es la funcion de recompensa: combina la correccion binaria con BERTScore ponderado por IDF a nivel de respuesta y de paso intermedio, lo que proporciona retroalimentacion densa en problemas donde el modelo nunca acierta y por tanto no recibiria gradiente con un esquema puramente binario. El resultado es una mejora sustancial en benchmarks de razonamiento matematico de competicion, con un promedio de 51.8% frente al 26.5% del modelo base.
 
-La relevancia de esta ficha es limitada por la ausencia de informacion verificable: el autor no ha publicado detalles de entrenamiento, benchmarks ni instrucciones de uso, y el modelo no cuenta con traccion en la comunidad. Se recomienda tratarlo como un experimento no validado y no como una alternativa de produccion al Qwen2-Math-7B oficial.
+Es relevante para investigadores interesados en RL para razonamiento (RLVR), en tecnicas de recompensa densa y en la reproducibilidad de pipelines R1-Zero sobre modelos matematicos de 7B. La licencia Apache 2.0 facilita su uso comercial, aunque el modelo esta disenado exclusivamente para matematicas y no incorpora plantilla de chat.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2-Math-7B, no confirmada por el autor) |
-| Parametros totales | Aproximadamente 7.600 millones (heredado del modelo base; no confirmado por el autor) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base Qwen2-Math-7B soporta 128.000 tokens, pero el autor no lo especifica) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only denso (Qwen2) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens (contexto de entrenamiento); generacion maxima 3072 tokens |
+| Tipos de cuantizacion | no disponible (pesos en bf16; compatible con cuantizacion estandar de transformers/vLLM) |
+| Idiomas soportados | no disponible (entrenado sobre problemas matematicos, predominantemente en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el repositorio no detalla safetensors, GGUF ni otros formatos) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada por el autor sobre la arquitectura concreta de esta variante ni sobre el proceso de entrenamiento. Por el identificador del modelo y su nombre, cabe inferir que se parte de Qwen2-Math-7B, un transformer decoder-only con atencion de consulta agrupada (GQA), normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE) con soporte de contexto largo. Sin embargo, esta inferencia no esta respaldada por la model card, que unicamente declara la licencia.
+El modelo hereda la arquitectura Qwen2 (transformer decoder-only con RoPE, RMSNorm y atencion con GQA) del checkpoint Qwen2.5-Math-7B. Sobre esa base se aplica RL con el algoritmo Dr. GRPO, con 1 epoca interna por lote de rollouts, dual clip 3.0, sin penalizacion KL, learning rate constante de 1e-6, batch global de 128 prompts, 8 rollouts por prompt y temperatura 1.0. El entrenamiento se realizo en bf16 con el framework basado en oat y rollouts generados con vLLM.
 
-El sufijo "RL2R" sugiere una etapa de aprendizaje por refuerzo, posiblemente orientada a mejorar el razonamiento paso a paso o la verificacion de respuestas, pero no se especifica el algoritmo (PPO, DPO, GRPO u otro), el dataset de preferencias, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de decodificacion especulativa o modos de pensamiento extendido. Tampoco se documenta si el fine-tune se realizo sobre el modelo base o sobre una version ya instruida.
+Los datos de entrenamiento son 8.523 problemas matematicos de niveles 3 a 5 de dificultad (subconjunto del split `math_12k` de "Understanding R1-Zero-Like Training"), que omiten soluciones paso a paso. Para cada problema se sintetizo una solucion de referencia con `gpt-5.4`, retenida solo si su respuesta final coincidia con la verdad de referencia bajo el grader de equivalencia. La recompensa es `R = 1.0·R_rule + 0.3·Sim_ans + 0.3·Sim_step`, donde `R_rule` es verificacion binaria con `math-verify` y `Sim_ans`/`Sim_step` son BERTScore (recall) ponderado por IDF a nivel de respuesta y de paso, calculado con `facebook/bart-large-mnli`; las recompensas se normalizan con `Z_norm = 1.6`. El checkpoint final (paso 690) se selecciono por precision media en el conjunto de evaluacion. Se entrenaron 12 epocas de prompts.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico: se espera que herede las capacidades del Qwen2-Math-7B original para resolver problemas aritmeticos, algebraicos y de geometria, aunque no hay evaluacion publicada que lo confirme.
-- Razonamiento multi-paso: el sufijo RL2R apunta a un entrenamiento orientado a cadenas de razonamiento, pero no se documenta el formato de salida ni si existe un modo "thinking" explicito.
-- Generacion de codigo: el modelo base Qwen2-Math-7B incluye cierta capacidad de codigo por su entrenamiento conjunto, no verificada en esta variante.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible; el autor no declara idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Razonamiento matematico de competicion: resolucion de problemas de AIME, AMC, MATH500, Minerva y OlympiadBench con cadena de razonamiento y respuesta final en `\boxed{}`.
+- Generacion de soluciones paso a paso con razonamiento extendido (hasta 3072 tokens de generacion).
+- Verificacion y extraccion de respuestas mediante `math-verify` en el pipeline de evaluacion.
+- No soporta tool calling ni function calling de forma nativa (no se menciona en la model card).
+- No esta disenado para uso agentico ni multi-step con herramientas.
+- Capacidades multilingues no documentadas; el entrenamiento se realizo sobre problemas en ingles.
+- No dispone de modo thinking explicito con etiquetas think; el razonamiento es texto plano seguido de la respuesta en `\boxed{}`.
+- Sin capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Experimentacion academica con tecnicas de RL para matematicas: el modelo puede servir como punto de partida para reproducir o comparar variantes de aprendizaje por refuerzo sobre Qwen2-Math-7B, siempre que se valide su comportamiento antes de extraer conclusiones.
-- Prototipado de tutores matematicos: se podria integrar en un cuaderno interactivo para resolver ejercicios paso a paso, aunque sin benchmarks publicados no hay garantia de precision.
-- Generacion de problemas y soluciones sinteticas: util para aumentar datasets de entrenamiento matematico, con revision humana obligatoria por el riesgo de alucinacion.
-- Evaluacion comparativa de fine-tunes: sirve como caso de estudio de publicaciones sin documentacion y de su impacto en la reproducibilidad.
-- Investigacion sobre verificacion de respuestas: si el entrenamiento RL2R incluye senales de recompensa, podria emplearse para estudiar la calibracion de la confianza en respuestas matematicas.
-- Despliegue en entornos de bajo riesgo: dado que la licencia es Apache 2.0, se puede usar en demos internas no criticas, siempre con supervision y sin asumir calidad de produccion.
+- Evaluacion de tecnicas de RLVR: sirve como referencia reproducible para comparar recompensas binarias frente a recompensas densas basadas en referencias en tareas de razonamiento.
+- Generacion de soluciones para problemas de olimpiada matematica: el modelo produce cadenas de razonamiento largas y respuestas verificables en `\boxed{}`, adecuado para pipelines de correccion automatica con `math-verify`.
+- Destilacion de datos de razonamiento: sus salidas pueden usarse para generar trazas de solucion de alta calidad sobre problemas de nivel MATH 3-5, utiles para entrenar modelos menores.
+- Investigacion en recompensas semanticas: el codigo y los checkpoints permiten reproducir el esquema BERTScore ponderado por IDF y estudiar su efecto en el aprendizaje.
+- Benchmarking de modelos matematicos: al estar evaluado en cinco suites estandar con protocolo documentado (greedy, 3072 tokens, sin plantilla de chat), sirve como baseline en comparativas.
+- Fine-tuning posterior sobre dominios cientificos: al ser un modelo de 7B con licencia Apache 2.0, puede adaptarse a fisica, quimica o ingenieria con recursos moderados.
+- Analisis de robustez de verificadores: permite estudiar como se comporta el modelo cuando el grader de respuestas es ruidoso o cuando la solucion de referencia es incorrecta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Precision (%) con decodificacion greedy (temperatura 0, top-p 1), generacion maxima de 3072 tokens, prompts sin plantilla de chat y extraccion con `math-verify`.
+
+| Modelo | AIME 2024 (n=30) | AMC (n=83) | MATH500 (n=500) | Minerva (n=272) | OlympiadBench (n=675) | Media |
+|---|---|---|---|---|---|---|
+| Qwen2.5-Math-7B (base) | 16.7 | 38.6 | 50.6 | 9.9 | 16.6 | 26.5 |
+| Qwen2-Math-7B-RL2R (este modelo) | 43.3 | 60.2 | 80.6 | 30.5 | 44.4 | 51.8 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia del modelo base de 7.600 millones de parametros, en FP16 se requieren aproximadamente 15-16 GB de VRAM, y en cuantizacion de 4 bits alrededor de 5-6 GB, aunque estas cifras no estan confirmadas para esta variante.
-- GPU recomendadas: no disponible. Para el modelo base serian adecuadas A100, H100, L40S o RTX 4090; no hay validacion por parte del autor.
-- Compatibilidad con GPU de consumo: no confirmada. Si la variante mantiene el tamano del base, cabria en RTX 4090 (24 GB) en FP16 y en GPUs de 8-12 GB con cuantizacion, pero sin garantia.
-- Opciones de despliegue: no disponible. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en bf16: aproximadamente 15-16 GB solo para pesos, mas KV cache y activaciones; en la practica se recomienda 24 GB o mas.
+- Cuantizacion a 8 bits: alrededor de 8-9 GB de pesos; a 4 bits: alrededor de 4-5 GB, cabe en GPUs consumer de 8-12 GB con contexto reducido.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) para bf16 en contexto completo; RTX 4070 Ti / 4080 (16 GB) viables en 8 bits.
+- Cabe en GPU consumer: si, en RTX 4090/3090 con bf16 y en GPUs de 8-12 GB con cuantizacion de 4 bits.
+- Opciones de despliegue: transformers (referencia oficial), vLLM (usado para rollouts en entrenamiento), llama.cpp y Ollama mediante conversion a GGUF, TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; con generacion de hasta 3072 tokens por problema, la latencia por consulta es alta en comparacion con modelos de respuesta corta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Documentacion |
+| Modelo | Parametros | Contexto | Media en suite matematica | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mzhaoshuai/Qwen2-Math-7B-RL2R | ~7.600 M (heredado, no confirmado) | No disponible | Fine-tune con RL sobre Qwen2-Math-7B | Apache 2.0 | Practicamente inexistente |
-| Qwen2-Math-7B (oficial) | ~7.600 M | 128.000 tokens | Modelo matematico base de Alibaba | Apache 2.0 | Completa, con benchmarks publicados |
-| Qwen2.5-Math-7B (oficial) | ~7.600 M | 4.096 tokens (ampliable) | Sucesor con mejoras en razonamiento | Apache 2.0 | Completa, con benchmarks publicados |
-| DeepSeek-Math-7B | ~7.000 M | 4.096 tokens | Modelo matematico con RL | Licencia propia con restricciones | Completa, con benchmarks publicados |
+| Qwen2-Math-7B-RL2R | 7.6B | 4096 | 51.8 | Apache 2.0 | Hugging Face |
+| Qwen2.5-Math-7B (base) | 7.6B | 4096 | 26.5 | Apache 2.0 | Hugging Face |
+| DeepSeek-R1-Distill-Qwen-7B | 7.6B | 32768 (segun model card publica) | no disponible en esta informacion | MIT (segun model card publica) | Hugging Face |
 
-La comparativa se basa en caracteristicas publicas de los modelos oficiales; para esta variante no hay datos verificables de rendimiento, contexto efectivo ni calidad de generacion.
+La comparacion con DeepSeek-R1-Distill-Qwen-7B no incluye cifras porque no se han proporcionado resultados de benchmarks de ese modelo en la informacion disponible; se incluye solo como referencia de categoria (7B con razonamiento estilo R1-Zero).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo declara la licencia, sin descripcion, datos de entrenamiento, hiperparametros ni instrucciones de uso.
-- Imposibilidad de reproducir el entrenamiento: no se indica el dataset, el algoritmo de RL ni la semilla, lo que impide validar o replicar los resultados.
-- Riesgo elevado de alucinacion: sin benchmarks ni validacion, no hay evidencia de que el fine-tune haya mejorado o preservado la precision matematica del modelo base.
-- Idiomas no declarados: se desconoce si el modelo conserva el soporte multilingue del Qwen2 original.
-- Sin traccion en la comunidad: cero descargas y cero "likes" en el momento de la consulta, lo que reduce la probabilidad de que otros hayan auditado el modelo.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; el usuario asume todo el riesgo legal y tecnico.
-- Posible sobreajuste o degradacion: los fine-tunes con RL sin documentacion pueden degradar capacidades generales del modelo base; no hay evaluacion que lo descarte.
-- No apto para produccion sin auditoria previa: se recomienda evaluar en un conjunto de validacion propio antes de cualquier despliegue.
+- Entrenado exclusivamente para matematicas: no es un modelo de proposito general y su rendimiento en conversacion, codigo o tareas abiertas no esta documentado.
+- No usa plantilla de chat: alimentar el modelo con formato conversacional puede degradar la calidad; debe recibir el problema en texto plano.
+- Riesgo de alucinacion en pasos intermedios: aunque la respuesta final sea verificable, las cadenas de razonamiento pueden contener pasos incorrectos que no se detectan con la verificacion binaria.
+- Dependencia de soluciones de referencia sintetizadas con `gpt-5.4`: si esas referencias contienen errores o sesgos, la recompensa densa puede reforzar razonamientos incorrectos.
+- Contexto limitado a 4096 tokens y generacion a 3072: problemas muy largos pueden truncarse.
+- Idiomas no documentados; probable sesgo hacia el ingles en problemas matematicos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Math-7B tambien debe cumplir su propia licencia (Apache 2.0).
+- Solo 31 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado, sin garantias de mantenimiento.
+- Los benchmarks se midieron con `math-verify` y sin plantilla de chat; reproducir las cifras requiere el mismo protocolo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mzhaoshuai/Qwen2-Math-7B-RL2R
-- Modelo base de referencia (Qwen2-Math-7B): https://huggingface.co/Qwen/Qwen2-Math-7B
-- Repositorio oficial de Qwen2.5-Math: https://huggingface.co/Qwen/Qwen2.5-Math-7B
-- Paper de Qwen2 (arquitectura base): https://arxiv.org/abs/2407.10671
-- Paper de Qwen2-Math: https://arxiv.org/abs/2409.12122
+- Modelo en Hugging Face: https://huggingface.co/mzhaoshuai/Qwen2-Math-7B-RL2R
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Math-7B
+- Paper RL2R: https://huggingface.co/papers/2504.09895 (arXiv:2504.09895)
+- Paper "Understanding R1-Zero-Like Training": https://arxiv.org/abs/2503.20783
+- Repositorio GitHub: https://github.com/mzhaoshuai/RL2R/tree/reasoning
+- Framework oat: https://github.com/sail-sg/oat
+- Modelo BERTScore usado: https://huggingface.co/facebook/bart-large-mnli

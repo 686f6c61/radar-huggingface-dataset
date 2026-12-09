@@ -2,87 +2,92 @@
 
 ## Resumen
 
-healguard-v6-recovery es un adaptador LoRA publicado por el usuario bononi sobre el modelo base CohereLabs/tiny-aya-global. Se distribuye como un repositorio PEFT (0,1 GB) que contiene únicamente los pesos del adaptador, no el modelo completo. La model card es la plantilla por defecto de Hugging Face sin cumplimentar: no documenta el propósito, los datos de entrenamiento, la licencia ni los idiomas. Los metadatos indican que se ha entrenado con DPO (Direct Preference Optimization) sobre el modelo base, lo que sugiere un ajuste orientado a alineamiento o preferencias, presumiblemente en el ámbito de seguridad o salud que sugiere el nombre ("healguard").
+HealGuard v6_recovery es un adaptador PEFT (QLoRA) de tipo KL-DPO entrenado sobre el modelo base CohereLabs/tiny-aya-global, un transformer de aproximadamente 3B parametros. Lo desarrolla el usuario bononi como parte del proyecto HealGuard, una linea de experimentos centrada en ensenar a un agente de tool calling a manejar derivas silenciosas (silent drift) en las respuestas de las herramientas que invoca. El objetivo concreto de esta version era evitar el olvido catastrofico anclando el adaptador al checkpoint base v0 mediante regularizacion KL con beta=0.1.
 
-El modelo base, tiny-aya-global, pertenece a la familia Aya de Cohere Labs, diseñada para cobertura multilingüe. Al tratarse de un adaptador, su huella de almacenamiento es mínima y su despliegue requiere cargar primero el modelo base y aplicar el adaptador encima. La relevancia de esta ficha es limitada: no hay descargas ni interacciones, la documentación es inexistente y no se han publicado evaluaciones, por lo que cualquier uso en producción exige una validación propia previa.
+La relevancia de esta ficha es doble. Por un lado, documenta un experimento de alineacion con DPO sobre un modelo pequeno y un dataset de solo 40 pares de preferencia. Por otro, y sobre todo, constituye un caso de estudio de un resultado negativo publicado de forma transparente: el modelo fue detenido de forma temprana al no superar al baseline, con un 40,0% (6/15) en las primeras 15 tareas del bloque de deriva D5 frente al 46,7% (7/15) del baseline v0 en las mismas tareas.
 
-La información disponible no permite confirmar el tamaño de parámetros del modelo base, la longitud de contexto efectiva ni los idiomas soportados tras el ajuste. Todo lo que sigue se basa en los metadatos del repositorio y en las convenciones de la familia Aya, y se marca explícitamente como no disponible cuando no hay dato verificable.
+El autor concluye que 40 pares DPO son insuficientes para ensenar a un modelo de 3B una politica condicional compleja (sondear tras una carga util vacia silenciosa), incluso con ancla KL. La licencia CC-BY-NC-4.0 restringe el uso comercial. El repositorio ocupa 0,1 GB y acumula 31 descargas en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (modelo base CohereLabs/tiny-aya-global) |
-| Parametros totales | No disponible (el repositorio contiene solo el adaptador; el total depende del modelo base) |
+| Arquitectura | Transformer (modelo base CohereLabs/tiny-aya-global) con adaptador PEFT QLoRA |
+| Parametros totales | Aproximadamente 3B en el modelo base; el adaptador LoRA usa r=16 (numero exacto de parametros del adaptador no disponible) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base tiny-aya-global) |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion aplicable es la del modelo base) |
-| Idiomas soportados | No disponible (la familia Aya es multilingue, pero no se documenta el efecto del ajuste) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | QLoRA implica cuantizacion del base durante el entrenamiento; formatos de inferencia disponibles no especificados |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | CC-BY-NC-4.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con DPO mediante la librería TRL y empaquetado con PEFT 0.21.2. No se especifica el rango del adaptador, los módulos objetivo ni los hiperparámetros de entrenamiento. La elección de DPO indica un ajuste sobre pares de preferencia (respuesta elegida frente a rechazada) en lugar de un fine-tuning supervisado clásico, lo que en la práctica se usa para alinear el estilo, la seguridad o la utilidad de las respuestas del modelo base.
+El adaptador se entrena sobre CohereLabs/tiny-aya-global, un transformer denso de la familia Aya de Cohere Labs orientado a cobertura multilingue. El entrenamiento emplea QLoRA con rango r=16 y una fase de DPO regularizada con KL (beta=0.1), usando como referencia un adaptador v0 congelado y fusionado en el modelo base. Los hiperparametros documentados son learning rate 5e-5, una epoca y 40 pares de preferencia verificados, todos centrados en la deriva D5 (respuesta con carga util vacia silenciosa que el agente debe detectar y sondear).
 
-No hay información sobre el dataset de preferencias, el número de pasos, la composición lingüística ni si se aplicaron filtros de seguridad. Tampoco se documenta el proceso de recogida de preferencias ni quién lo etiquetó. El nombre del repositorio sugiere un enfoque en "guard" (protección o salvaguarda), posiblemente orientado a moderación o respuestas seguras, pero esto es una inferencia a partir del identificador y no un dato confirmado por el autor.
+La innovacion metodologica del experimento es el ancla KL explicita contra v0 para mitigar el olvido catastrofico al aprender la nueva politica condicional. El resultado, sin embargo, es un fallo de la regla de aceptacion: la puerta de evaluacion exigia una mejora del 10% sobre el baseline (alrededor del 66,5% en el bloque completo de 200 tareas) y el modelo se quedo en 40,0% en las primeras 15 tareas, lo que hacia matematicamente imposible alcanzar el umbral antes de la fecha limite. El autor lo describe como early-stop y no como una ejecucion completa de la puerta.
 
 ## Capacidades
 
-- Generación de texto conversacional heredada del modelo base tiny-aya-global.
-- Ajuste por preferencias (DPO) que, según la intención del autor, debería modular el estilo o la seguridad de las respuestas; no verificable sin evaluación.
-- Soporte multilingüe potencial derivado de la familia Aya; el alcance real tras el adaptador es no disponible.
-- Tool calling, function calling y razonamiento multi-paso: no documentado.
-- Modo thinking, visión o audio: no documentado.
-- Capacidades de código y matemáticas: no documentadas para este adaptador.
+- Generacion de texto en ingles sobre el modelo base tiny-aya-global.
+- Tool calling y function calling, segun los tags del repositorio (agent, tool-calling).
+- Comportamiento de agente orientado a sondear tras respuestas vacias o anomalas de herramientas (politica objetivo del entrenamiento D5), aunque el rendimiento medido no supera al baseline.
+- Razonamiento multi-paso dentro de un bucle de agente, heredado del modelo base y del entrenamiento de preferencias.
+- Capacidades multilingues del modelo base Aya, no verificadas en este adaptador y no documentadas para la version ajustada.
+- No se documentan capacidades de vision, audio ni modo thinking explicito.
 
 ## Casos de uso
 
-- Experimentación en alineamiento: el adaptador sirve como ejemplo práctico de un pipeline DPO con TRL y PEFT sobre un modelo pequeño, útil para reproducir el flujo de entrenamiento en un entorno de investigación.
-- Prototipado de moderación o respuestas seguras: si el nombre "healguard" refleja su propósito, podría evaluarse como capa de estilo sobre el modelo base en tareas de filtrado o reformulación de respuestas, siempre con validación propia.
-- Investigación comparativa de adaptadores: al ser un LoRA de pequeño tamaño, permite comparar el efecto de distintas configuraciones DPO sobre el mismo modelo base con coste de almacenamiento mínimo.
-- Docencia y formación: útil para demostrar cómo se carga y aplica un adaptador PEFT con transformers y cómo se sirve junto al modelo base.
-- Pruebas de integración en pipelines de inferencia: permite validar el flujo de carga de adaptadores en vLLM o TGI antes de invertir en adaptadores mayores.
-- Evaluación de riesgos: sirve como caso de estudio de repositorios sin model card ni licencia, para diseñar políticas internas de admisión de modelos.
+- Investigacion en alineacion con DPO: sirve como referencia reproducible de un experimento KL-DPO con presupuesto muy reducido (40 pares) sobre un modelo de 3B, util para calibrar expectativas antes de lanzar entrenamientos mayores.
+- Estudio de olvido catastrofico: el par v0 frente a v6_recovery permite analizar si el ancla KL con beta=0.1 preserva el comportamiento base cuando el dataset de preferencias es minimo.
+- Evaluacion de robustez de agentes ante silent drift: el adaptador puede usarse como caso negativo en un banco de pruebas que mida la deteccion de cargas utiles vacias en pipelines de tool calling.
+- Prototipado de bajo coste en local: al ser un adaptador de 0,1 GB sobre un base de 3B, se puede cargar en una GPU de consumo para experimentar con PEFT y DPO sin infraestructura dedicada.
+- Docencia y divulgacion: ejemplo real de publicacion de resultados negativos y de criterios de parada temprana en experimentos de alineacion.
+- No recomendado para produccion: cualquier despliegue real de atencion al cliente o automatizacion deberia usar el baseline v0 (56,5% en el bloque completo) o un modelo superior, dado que este adaptador rinde por debajo del baseline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Evaluacion | HealGuard v6_recovery | Baseline v0 |
+|---|---|---|
+| Primeras 15 tareas (deriva D5) | 40,0% (6/15) | 46,7% (7/15) |
+| Bloque completo de 200 tareas | No evaluado (parada temprana) | 56,5% |
+| Umbral de aceptacion (+10%) | Aproximadamente 66,5% | No aplica |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa aproximadamente 0,1 GB; el requisito real lo determina el modelo base tiny-aya-global.
-- VRAM estimada: no disponible sin conocer el tamaño del modelo base; para un modelo de la familia "tiny" es plausible que quepa en GPU de consumo, pero no hay confirmación.
-- GPU recomendadas: no disponible.
-- Despliegue: compatible con el ecosistema PEFT/transformers; para servir con vLLM, TGI o llama.cpp habría que convertir o fusionar el adaptador con el modelo base, y no se documenta el procedimiento.
+- VRAM estimada para inferencia: el adaptador pesa 0,1 GB; con el base de 3B en FP16 se requieren aproximadamente 6-7 GB, y en cuantizacion de 4 bits alrededor de 2-3 GB (estimacion orientativa, no publicada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 8 GB para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en FP16 y en 4-6 GB con cuantizacion.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga con la libreria peft sobre transformers; para servir en produccion se puede fusionar con el base y exportar a vLLM, TGI o llama.cpp/Ollama tras conversion a GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Documentacion |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bononi/healguard-v6-recovery | Adaptador LoRA (DPO) | No disponible | No disponible | No disponible | Plantilla vacia |
-| CohereLabs/tiny-aya-global | Modelo base completo | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Consultar su model card |
-| Adaptadores DPO publicos sobre modelos pequenos | Adaptador LoRA | Variable | Depende del base | Variable | Habitualmente documentados |
+| HealGuard v6_recovery | Aproximadamente 3B (adaptador LoRA) | No disponible | 40,0% en 15 tareas D5 | CC-BY-NC-4.0 | Hugging Face (31 descargas) |
+| HealGuard v0 (baseline) | Aproximadamente 3B (adaptador) | No disponible | 46,7% en 15 tareas D5; 56,5% en 200 tareas | No disponible | Referenciado en la model card |
+| CohereLabs/tiny-aya-global | Aproximadamente 3B | No disponible | No evaluado en esta tarea | No disponible en la informacion proporcionada | Hugging Face |
 
-La comparación con alternativas concretas no es posible con los datos proporcionados; se recomienda consultar la model card del modelo base para obtener sus especificaciones.
+No se dispone de datos para comparar con alternativas de la misma categoria fuera del ecosistema HealGuard.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla por defecto: no hay información sobre sesgos, datos, evaluación ni uso previsto.
-- Licencia no especificada: no se puede garantizar el uso comercial ni la redistribución; es un bloqueo para producción.
-- Sin descargas ni interacciones: no hay evidencia de validación por parte de la comunidad.
-- Riesgo de alucinación y de comportamiento no alineado no evaluado; el ajuste DPO no garantiza seguridad.
-- El alcance multilingüe y la calidad por idioma tras el adaptador son desconocidos.
-- Al ser un adaptador, cualquier cambio en el modelo base puede romper la compatibilidad; conviene fijar la revisión exacta del base.
-- No se documenta el dataset de preferencias, por lo que no se puede auditar la procedencia de los datos ni posibles sesgos introducidos.
-- Uso en producción desaconsejado sin una evaluación propia y sin aclarar la licencia con el autor.
+- Rendimiento inferior al baseline: 40,0% frente a 46,7% en las primeras 15 tareas de la deriva D5, por lo que no debe desplegarse como sustituto de v0.
+- Entrenamiento con solo 40 pares de preferencia: insuficiente, segun el propio autor, para ensenar una politica condicional compleja a un modelo de 3B.
+- Evaluacion incompleta: la puerta se detuvo de forma temprana y no se ejecuto el bloque completo de 200 tareas, por lo que no hay una medicion fiable del rendimiento global.
+- Idiomas: la model card solo declara ingles; las capacidades multilingues del base Aya no estan verificadas en el adaptador.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial.
+- Riesgo de alucinacion y sesgos: no documentados especificamente para este adaptador; se heredan los del modelo base, no evaluados en la informacion disponible.
+- Contexto maximo: no disponible, lo que impide planificar despliegues con conversaciones largas sin verificacion previa.
+- Estado experimental: se trata de un experimento de investigacion de un dia, no de un modelo listo para produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bononi/healguard-v6-recovery
+- Modelo en Hugging Face: https://huggingface.co/bononi/healguard-v6-recovery
+- Articulo principal HealGuard: https://huggingface.co/bononi/healguard-article
+- Repositorio de codigo en GitHub: https://github.com/prarthana2031/HealGuard-Lexsi
+- Dataset de entrenamiento: https://huggingface.co/datasets/bononi/healguard-data
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-global
-- PEFT: https://github.com/huggingface/peft
-- TRL: https://github.com/huggingface/trl
-- Calculadora de impacto de carbono citada en la model card: https://mlco2.github.io/impact
-- Referencia Lacoste et al. (2019): https://arxiv.org/abs/1910.09700

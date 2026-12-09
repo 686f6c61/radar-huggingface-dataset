@@ -2,105 +2,104 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-SiOQ-L0-nax es un paquete de pesos derivado del modelo DeepSeek-V4.1-Flash (desarrollado por DeepSeek) publicado por el usuario unigilby. No se trata de un modelo entrenado desde cero, sino de una redistribucion de los pesos originales en el formato propietario SiOQ-L0, un contenedor preorganizado ("pre-swizzled") para ejecucion eficiente sobre Apple Silicon mediante Metal 4.1 NAX y Metal 3.2 SIMD. El autor declara que el empaquetado es sin perdida ("lossless", 0 bits de perdida de pesos respecto al release oficial).
+DeepSeek-V4.1-Flash-SiOQ-L0-nax es un empaquetado de pesos (weight pack) del modelo DeepSeek-V4.1-Flash, desarrollado por el usuario unigilby sobre el modelo base de DeepSeek. No se trata de un modelo nuevo ni de un reentrenamiento, sino de una redistribucion de los pesos originales en el formato propietario SiOQ (Sioq Optimized Quantization, en su variante L0 sin perdida) preconfigurado para su ejecucion en Apple Silicon mediante los kernels Metal 4.1 NAX y Metal 3.2 SIMD.
 
-La propuesta de valor es el rendimiento en hardware de Apple: el autor reporta que este pack alcanza una huella de GPU cableada de aproximadamente 282,1 GiB y velocidades de prefill superiores al release oficial en su motor de serving TensorFold, con divergencia KL mediana de 0,0007 frente al modelo original. El modelo base es un MoE de gran escala, aunque la model card no detalla el numero de parametros totales ni activos.
+El problema que resuelve es la ineficiencia de ejecutar un modelo MoE de gran tamano en hardware Apple: el pack reduce el footprint de memoria cableada de la GPU a aproximadamente 282,1 GiB frente a los 291,0 GiB del release oficial, y acelera el prefill de forma notable (de 1.228 a 3.052 tok/s a 4K de contexto en un M5 Ultra). La promesa central es "lossless" en pesos: cero bits de perdida respecto al release, con divergencia KL mediana de 0,0007 frente al original.
 
-Es relevante para investigadores y desarrolladores que quieran ejecutar localmente un modelo de la familia DeepSeek-V4.1 en equipos Apple de memoria unificada muy alta (clase 512 GiB), dado que el tamano del repositorio es de 295,8 GB y requiere hardware de gama extremadamente alta. La licencia es MIT, heredada del modelo base.
+Es relevante ahora porque demuestra una via practica para servir modelos frontier de tipo MoE en estaciones de trabajo Apple con memoria unificada de 512 GiB, sin GPU dedicada, usando decodificacion especulativa integrada (DSpark) y un contenedor `.sioq` con mmap zero-copy y verificacion CRC32C por shard. La informacion disponible no detalla el tamano de parametros del modelo base ni su longitud de contexto nativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), segun tags; detalles de capas no disponibles |
+| Arquitectura | MoE (Mixture of Experts) transformer, segun tags del repo; detalles no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (valor usado en la configuracion de referencia del motor, `--context 65536`) |
-| Tipos de cuantizacion | Formato propietario SiOQ-L0 sin perdida (0 bits de perdida); activaciones BF16 (A16); el release oficial usa activaciones FP8 (A8) |
+| Longitud de contexto | 65.536 tokens (configuracion de serving documentada: `--context 65536`) |
+| Tipos de cuantizacion | SiOQ-L0 (lossless, 0 bits de perdida); variante alternativa SiOQ-2.9bpw citada en benchmarks; activaciones BF16 (A16) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | Contenedor `.sioq` (ABI `SIOQ0001`, layout_abi 1/nax), mmap zero-copy de 16 KiB, CRC32C por shard; safetensors como tag del repo |
-| Tamano del repositorio | 295,8 GB |
-| Huella de GPU cableada | ~282,1 GiB (clase 512 GiB de memoria unificada) |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash |
+| Licencia | MIT (heredada del modelo base) |
+| Formato de pesos | `.sioq` (contenedor `SIOQ0001`, layout_abi 1/nax, mmap zero-copy de 16 KiB, CRC32C por shard); repo en safetensors como tag |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash es un transformer con arquitectura de mezcla de expertos (MoE), segun los tags del repositorio. La model card no aporta informacion sobre el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones arquitectonicas internas del modelo base.
+El modelo base DeepSeek-V4.1-Flash es un transformer con arquitectura MoE, segun los tags del repositorio y la nomenclatura del proyecto. La informacion disponible no especifica el numero de capas, dimensiones ocultas, numero de expertos ni el volumen de tokens de entrenamiento, por lo que estos datos deben consultarse en la model card oficial del modelo base.
 
-La contribucion tecnica de este repositorio es el formato de empaquetado SiOQ-L0, que reorganiza los pesos para acceso eficiente en Metal (NAX en M5 Pro/Max/Ultra y SIMD en M1-M4), con verificacion de integridad por CRC32C y carga por mmap sin copia. El autor menciona decodificacion especulativa integrada ("DSpark") en el motor TensorFold, usada en la configuracion de evaluacion (`--parallel 8 --context 65536`). Las tablas Engram del modelo base se excluyen del repositorio y se cargan bajo demanda desde los shards oficiales mediante `--engram-dir`.
+La innovacion tecnica de este repositorio no reside en el entrenamiento sino en el formato de empaquetado y el motor de serving. El pack SiOQ-L0 preserva integramente los pesos del release (0 bits perdidos) y los reorganiza ("pre-swizzled") para dos rutas de kernel: Metal 4.1 NAX en Apple M5 Pro/Max/Ultra y Metal 3.2 SIMD en Apple M1-M4. El motor TensorFold (fork `sioq`, escrito en Zig) incorpora decodificacion especulativa DSpark y soporte de paralelismo (`--parallel 8`). Las tablas Engram (aproximadamente 190 GiB) se excluyen del repositorio y se cargan bajo demanda desde los shards oficiales via `--engram-dir`, lo que reduce la duplicacion de almacenamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base DeepSeek-V4.1-Flash; la model card no enumera capacidades concretas.
-- Capacidades de codigo y matematicas: no documentadas en la informacion disponible.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas.
-- Capacidades especiales: no documentadas; el autor menciona tablas Engram (memoria asociativa) como componente del modelo base.
-- Ejecucion local en Apple Silicon: soporte nativo en M1-M4 (Metal 3.2 SIMD) y aceleracion NAX en M5 Pro/Max/Ultra (Metal 4.1).
-- Decodificacion especulativa: soportada por el motor TensorFold (`DSpark`).
+- Generacion de texto y razonamiento: hereda las capacidades del modelo base DeepSeek-V4.1-Flash; el detalle concreto no esta disponible en la informacion proporcionada.
+- Codigo y matematicas: presumiblemente soportadas por el modelo base, aunque no se documentan explicitamente en este repositorio.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Razonamiento multi-paso y agentes: no documentado en la informacion disponible.
+- Capacidades multilingues: no documentadas; el campo de idiomas figura como no disponible.
+- Decodificacion especulativa DSpark integrada en el motor de serving.
+- Serving con contexto de 65.536 tokens y paralelismo de 8 peticiones.
+- Ejecucion nativa en Apple Silicon sin GPU dedicada, con memoria unificada de 512 GiB.
 
 ## Casos de uso
 
-- Investigacion local en Apple Silicon de gama alta: ejecutar un modelo MoE de gran escala en un Mac Studio o Mac Pro con 512 GiB de memoria unificada, sin depender de GPUs dedicadas, usando el motor TensorFold y este pack de pesos.
-- Evaluacion comparativa de formatos de cuantizacion: el pack sirve como referencia "sin perdida" para medir divergencia KL y calidad frente a variantes comprimidas (SiOQ-2.9bpw, FITQ-t3, TFQ5-3b) con el mismo motor de serving.
-- Serving de alto throughput en hardware Apple: con prefill reportado de 3.052-4.147 tok/s en M5 Ultra, adecuado para cargas de inferencia por lotes donde la latencia de red no es critica.
-- Desarrollo y depuracion de kernels Metal: el formato `.sioq` y el motor TensorFold permiten probar optimizaciones SIMD/NAX sobre pesos reales de un modelo grande.
-- Despliegue de un asistente de contexto largo (65.536 tokens) en entornos de laboratorio o prototipado, aprovechando la ventana de contexto configurada.
-- Reproducibilidad de evaluaciones: al conservar los pesos exactos del release, sirve para replicar resultados del modelo oficial con activaciones BF16 en lugar de FP8.
+- Inferencia local de un modelo frontier en estaciones de trabajo Apple: el pack permite ejecutar DeepSeek-V4.1-Flash en un Mac Studio o Mac Pro con 512 GiB de memoria unificada, sin necesidad de clústeres de GPU NVIDIA, usando el motor TensorFold compilado para Metal.
+- Desarrollo y evaluacion de agentes con contexto largo: la ventana de 65.536 tokens y el paralelismo de 8 peticiones permiten mantener conversaciones multi-turno extensas y pipelines de agentes con historial amplio en una sola maquina.
+- Prototipado de aplicaciones de IA en entornos de investigacion con hardware Apple: util para laboratorios que ya disponen de equipos M3/M5 Ultra y quieren evitar el coste de GPU dedicadas, aprovechando los 83,83 tok/s documentados en M3 Ultra.
+- Serving de baja latencia con decodificacion especulativa: el motor DSpark eleva el rendimiento en generacion de c=1 a c=16 celdas (de 60,24 a 111,51 tok/s en M3 Ultra), adecuado para asistentes interactivos donde la latencia percibida importa.
+- Prefill intensivo de documentos largos: con 3.052-4.147 tok/s de prefill a 4K-16K en M5 Ultra, resulta apropiado para tareas de resumen, extraccion o RAG sobre documentos extensos.
+- Referencia de formato y tooling: el repositorio y la libreria de referencia SiOQ sirven como base para empaquetar otros modelos MoE en formato `.sioq` y para validar integridad de pesos mediante CRC32C por shard.
+- Evaluacion comparativa de formatos de cuantizacion: los benchmarks publicados permiten contrastar SiOQ-L0 frente a FITQ-t3 y TFQ5-3b en terminos de KL, flips de alta confianza y throughput.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en Apple M5 Ultra (512 GiB, Metal 4.1 NAX), 44 prompts de evaluacion, divergencia KL sobre vocabulario completo de 129.280 tokens, decodificacion especulativa DSpark (`--parallel 8 --context 65536`):
+Resultados publicados en la model card, sobre Apple M5 Ultra (512 GiB, Metal 4.1 NAX), mismo motor de serving, 44 prompts de evaluacion, divergencia KL sobre vocabulario completo de 129.280 tokens, decodificacion especulativa DSpark (`--parallel 8 --context 65536`):
 
-| Checkpoint / formato | RAM GPU cableada | KL vs release (media / mediana) | HC70 flips | GM 20 celdas (c=1 / c=4 / c=16) | Prefill 4K / 8K / 16K (tok/s) |
+| Checkpoint / formato | RAM GPU cableada | KL vs release (media / mediana) | Flips HC70 | GM 20 celdas `sparkDash` (c=1 / c=4 / c=16) | Prefill 4K / 8K / 16K (tok/s) |
 |---|---:|---:|---:|---:|---:|
-| Release oficial (A8 act) | 291,0 GiB | 0,0000 / 0,0000 | 0/42 | 119,61 (88,7 / 120,2 / 179,8) | 1.228 / 1.410 / 1.514 |
-| SiOQ-L0-nax (este repo, A16 BF16) | 282,1 GiB | 0,0119 / 0,0007 | 0/42 | 148,44 (97,1 / 157,5 / 213,5) | 3.052 / 3.732 / 4.147 |
+| Release oficial (`orig`, act. A8) | 291,0 GiB | 0,0000 / 0,0000 | 0/42 | 119,61 (88,7 / 120,2 / 179,8) | 1.228 / 1.410 / 1.514 |
+| **SiOQ-L0-nax (este repo, act. A16 BF16)** | **282,1 GiB** | 0,0119 / 0,0007 | **0/42** | **148,44 (97,1 / 157,5 / 213,5)** | **3.052 / 3.732 / 4.147** |
 | SiOQ-2.9bpw-nax (clase 256 GiB) | 210,1 GiB | 0,0124 / 0,0010 | 0/42 | 103,05 (62,5 / 106,9 / 146,3) | 1.584 / 1.798 / 1.919 |
 | FITQ-t3 (3,0 bpw uniforme) | 206,8 GiB | 0,0387 / 0,0038 | 0/42 | 76,57 (47,0 / 75,0 / 126,2) | 1.900 / 2.260 / 2.480 |
 | TFQ5-3b (3,0 bpw uniforme) | 212,1 GiB | 0,0372 / 0,0048 | 1/42 | 68,65 (55,1 / 82,8 / 54,2) | 788 / 944 / 1.042 |
 
-Resultados en Apple M3 Ultra (512 GiB, Metal 3.2 SIMD, sin NAX): el mismo pack alcanza 83,83 tok/s de GM 20 celdas (c=1: 60,24; c=4: 86,10; c=8: 93,38; c=16: 111,51; estructurado c=16: 152,0 tok/s) con 281,7 GiB cableados.
-
-No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En Apple M3 Ultra (512 GiB, Metal 3.2 SIMD, sin NAX), el mismo pack funciona de forma nativa con 281,7 GiB cableados y un GM de 20 celdas de 83,83 tok/s (c=1: 60,24; c=4: 86,10; c=8: 93,38; c=16: 111,51; estructurado c=16: 152,0 tok/s).
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada: aproximadamente 282,1 GiB cableados en M5 Ultra; 281,7 GiB en M3 Ultra. Requiere equipos de clase 512 GiB de memoria unificada.
-- GPU recomendadas: Apple M5 Pro / Max / Ultra (Metal 4.1 NAX) para maxima aceleracion; Apple M1-M4 (Metal 3.2 SIMD) soportados sin NAX.
-- GPU de consumo (RTX 4090, etc.): no aplicable; el formato esta orientado exclusivamente a Apple Silicon y el tamano excede con mucho la VRAM de cualquier GPU de consumo.
-- Almacenamiento: repositorio de 295,8 GB, mas aproximadamente 190 GiB adicionales de tablas Engram del modelo base cargadas bajo demanda desde NVMe.
-- Despliegue: motor TensorFold (rama `sioq`, compilado con Zig en `ReleaseFast`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 3.052-4.147 tok/s (4K-16K) en M5 Ultra; GM de 148,44 en M5 Ultra y 83,83 tok/s en M3 Ultra.
+- VRAM/unified memory estimada: aproximadamente 282,1 GiB cableados en M5 Ultra (NAX) y 281,7 GiB en M3 Ultra (SIMD). Requiere clase de 512 GiB de memoria unificada.
+- GPU recomendadas: Apple M5 Pro / Max / Ultra (Metal 4.1 con NAX) para maximo rendimiento; Apple M1-M4 (Metal 3.2 SIMD) soportadas de forma nativa.
+- No cabe en GPU de consumo con memoria dedicada (RTX 4090, 24 GB; A100 80 GB; H100 80 GB): el modelo completo excede ampliamente cualquier VRAM discreta convencional.
+- Almacenamiento: el repositorio ocupa 295,8 GB; adicionalmente se necesitan los shards Engram oficiales de DeepSeek-V4.1-Flash (aproximadamente 190 GiB) cargados bajo demanda via NVMe.
+- Opciones de despliegue: motor TensorFold (fork `sioq`, rama `sioq`, compilado con `zig build dsv41-metal-serve -Doptimize=ReleaseFast`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput documentado: prefill de 3.052-4.147 tok/s (4K-16K) en M5 Ultra; generacion de 60,24-111,51 tok/s en M3 Ultra segun concurrencia; 152,0 tok/s en modo estructurado c=16.
+- Latencia: no disponible de forma explicita; el prefill acelerado y la decodificacion especulativa DSpark reducen la latencia frente al release oficial.
 
 ## Comparativa con modelos similares
 
-| Modelo / formato | Parametros | Contexto | RAM GPU | Calidad (KL mediana) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| SiOQ-L0-nax (este repo) | no disponible (MoE) | 65.536 | 282,1 GiB | 0,0007 | MIT | Hugging Face |
-| Release oficial DeepSeek-V4.1-Flash (A8) | no disponible (MoE) | no disponible | 291,0 GiB | 0,0000 (referencia) | MIT | Hugging Face |
-| SiOQ-2.9bpw-nax | no disponible (MoE) | 65.536 | 210,1 GiB | 0,0010 | MIT | Hugging Face |
-| FITQ-t3 (3,0 bpw) | no disponible (MoE) | 65.536 | 206,8 GiB | 0,0038 | no disponible | Hugging Face |
-| TFQ5-3b (3,0 bpw) | no disponible (MoE) | 65.536 | 212,1 GiB | 0,0048 | no disponible | Hugging Face |
+Comparativa entre variantes de empaquetado del mismo modelo base, segun los datos publicados en la model card:
 
-Las alternativas comparadas son variantes de cuantizacion del mismo modelo base evaluadas por el autor; no se dispone de datos de modelos de otros desarrolladores para una comparacion cruzada.
+| Variante | RAM cableada | KL mediana | Flips HC70 | GM 20 celdas | Prefill 16K (tok/s) | Licencia |
+|---|---:|---:|---:|---:|---:|---|
+| SiOQ-L0-nax (este repo) | 282,1 GiB | 0,0007 | 0/42 | 148,44 | 4.147 | MIT |
+| SiOQ-2.9bpw-nax | 210,1 GiB | 0,0010 | 0/42 | 103,05 | 1.919 | MIT (presumible) |
+| FITQ-t3 | 206,8 GiB | 0,0038 | 0/42 | 76,57 | 2.480 | no disponible |
+| TFQ5-3b | 212,1 GiB | 0,0048 | 1/42 | 68,65 | 1.042 | no disponible |
+
+No se dispone de datos para comparar con modelos de otros autores de la misma categoria (mismo tamano o tarea) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los resultados reportados por el autor.
-- El modelo base es muy reciente (repo creado el 2026-12-03) y la ficha no documenta sesgos, tasas de alucinacion ni evaluaciones de seguridad.
-- Requiere hardware Apple de clase 512 GiB de memoria unificada; no es ejecutable en GPUs convencionales ni en equipos de consumo.
-- Depende de un motor de serving especifico (TensorFold, rama `sioq`) y de un formato propietario (`.sioq`); no hay soporte documentado en ecosistemas estandar como vLLM o llama.cpp.
-- Las tablas Engram no estan incluidas y deben descargarse por separado desde el modelo base (unos 190 GiB adicionales), lo que anade complejidad operativa.
-- La divergencia KL no es cero (media 0,0119) pese a la etiqueta "lossless"; la diferencia se atribuye al uso de activaciones BF16 frente a FP8 del release.
-- La licencia MIT del modelo base se mantiene, pero conviene verificar las condiciones del modelo original DeepSeek-V4.1-Flash antes de uso comercial.
-- No hay informacion sobre idiomas soportados ni sobre capacidades de tool calling, agentes o vision.
+- El repositorio no contiene un modelo nuevo: cualquier limitacion del modelo base DeepSeek-V4.1-Flash (sesgos, alucinacion, cobertura idiomatica) se hereda integramente.
+- Requiere hardware Apple Silicon con 512 GiB de memoria unificada; no es desplegable en GPU discretas convencionales ni en equipos de consumo.
+- Depende de un motor de serving no estandar (fork TensorFold en Zig, rama `sioq`) y de un formato propietario `.sioq`; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI.
+- Las tablas Engram no se incluyen en el repositorio: es obligatorio descargar los shards oficiales del modelo base y configurar `--engram-dir`, lo que anade complejidad operativa y dependencia de red/NVMe.
+- El rendimiento en M1-M4 es notablemente inferior al de M5 con NAX (83,83 tok/s GM frente a 148,44 en M5 Ultra).
+- La licencia MIT se hereda del modelo base, pero conviene verificar los terminos de uso del modelo DeepSeek-V4.1-Flash original para produccion comercial.
+- La model card no documenta sesgos especificos, tasas de alucinacion ni evaluaciones de seguridad; estos datos deben obtenerse del modelo base.
+- El repositorio tiene solo 34 descargas y 0 likes en el momento de la consulta, lo que implica una validacion comunitaria muy limitada.
+- Los benchmarks publicados proceden del propio autor del pack; no se han verificado de forma independiente en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-SiOQ-L0-nax
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Especificacion del formato y libreria de referencia: https://github.com/gilby/sioq
-- Motor de serving TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq
+- Especificacion del formato y libreria de referencia SiOQ: https://github.com/gilby/sioq
+- Motor de serving TensorFold (fork, rama `sioq`): https://github.com/gilby/TensorFold/tree/sioq

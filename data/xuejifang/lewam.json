@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "XuejiFang/LeWAM · Hugging Face",
-      "url": "https://huggingface.co/XuejiFang/LeWAM",
-      "snippet": "Use this model · LeWAM predicts 32 robot actions per inference call using 10 denoising steps by default. This repository contains the LeWAM predictor, the frozen I-JEPA-Huge vision encoder, the scheduler, and RoboTwin action statistics. Download all weights together: hf download XuejiFang/LeWAM --local-dir outputs/lewam ·"
-    },
-    {
-      "title": "GitHub - XuejiFang/LeWAM · GitHub",
-      "url": "https://github.com/XuejiFang/LeWAM",
-      "snippet": "LeWAM learns robot actions and visual dynamics in JEPA embedding space, without a pretrained video diffusion backbone. Our controlled comparison of frozen visual encoders finds I-JEPA-Huge most effective for action generation among the evaluated ..."
-    },
-    {
-      "title": "XuejiFang (Hakim) · GitHub",
-      "url": "https://github.com/xuejifang",
-      "snippet": "@XuejiFang is a joint CS Ph.D. at MAPLE Lab of Westlake and Zhejiang University. B.S. Intelligent Science and Technology, Shanghai University. ... Contact GitHub support about this user’s behavior. Learn more about reporting abuse. Report abuse ... 🌱 I’m currently working on unified discrete diffusion Multimodal Large Language Models (dMLLMs)."
-    },
-    {
-      "title": "GitHub - XuejiFang/XuejiFang: Config files for my GitHub profile.",
-      "url": "https://github.com/XuejiFang/XuejiFang",
-      "snippet": "🌱 I’m currently working on Large Video Generation Model."
-    },
-    {
-      "title": "Simplify FocusDiT README description by XuejiFang · Pull Request ...",
-      "url": "https://github.com/XuejiFang/FocusDiT/pull/2",
-      "snippet": "Remove the Implementation status section and adjacent release-limitations wording. The README now presents the model and available inference workflow directly, without commentary about differences from the method description."
-    }
-  ]
+  "sources": []
 }

@@ -2,92 +2,97 @@
 
 ## Resumen
 
-aliRafik/sam3.1_pet_merged_16bit_Segment_Cats es un checkpoint publicado en Hugging Face por el usuario aliRafik, etiquetado con la librería transformers y el pipeline `feature-extraction`. Por el nombre del repositorio y la etiqueta `sam3`, se trata de una variante del modelo Segment Anything Model (SAM) en su version 3.1, previsiblemente especializada en segmentacion de mascotas y gatos, con pesos fusionados ("merged") en precision de 16 bits. El checkpoint contiene 840.376.374 parametros en formato safetensors, lo que lo situa en el rango de los modelos de segmentacion de imagen de gran tamano.
+SAM 3.1 Pet Segmentation (Cats & Dogs) es un modelo de segmentación semántica de imagen guiada por texto, desarrollado por Ali Rafik como un ajuste fino del modelo base `unsloth/sam3.1`. Resuelve un problema muy concreto: segmentar gatos y perros en imágenes a partir de un prompt textual simple (`"cat"` o `"dog"`), devolviendo una máscara binaria del animal. El modelo está pensado para tareas de recorte automático, eliminación de fondo y pipelines de visión por computador centrados en mascotas.
 
-La relevancia de este checkpoint es limitada y muy especifica: no cuenta con descargas ni interacciones en el momento de la consulta, la model card es la plantilla automatica de Hugging Face sin contenido sustantivo y no se declara licencia ni idiomas. Se trata, por tanto, de un artefacto derivado de un modelo base (probablemente SAM 3.1 de Meta) sobre el que se ha aplicado algun tipo de fusion de pesos o ajuste orientado a la segmentacion de gatos y mascotas.
+Técnicamente es un modelo visión-lenguaje de la familia SAM 3.1 con 840.376.374 parámetros (unos 840 M), sobre el que se aplicó un adaptador LoRA (`r=8`, `lora_alpha=16`) que posteriormente se fusionó en los pesos base, dando lugar a un checkpoint único en precisión de 16 bits (bfloat16/float16) publicado en formato safetensors. El repositorio ocupa 1,7 GB y se carga con la librería `transformers` mediante `Sam3Model` y `Sam3Processor`.
 
-No debe confundirse con un modelo de lenguaje: su pipeline es `feature-extraction` y su naturaleza es la vision por computador, concretamente la segmentacion de imagenes. Cualquier evaluacion de sus capacidades conversacionales, de generacion de codigo o de razonamiento textual queda fuera de su ambito de diseno.
+Su innovación principal no es arquitectónica sino de entrenamiento: una estrategia de pares negativos (50 % de las muestras con prompt incorrecto y máscara vacía) que reduce drásticamente los falsos positivos. Si se le pide "dog" en una imagen de un gato, el modelo tiende a devolver una máscara vacía en lugar de alucinar una segmentación. Es relevante ahora porque demuestra cómo un ajuste fino pequeño y barato (10 épocas, batch 4, 2.944 imágenes) sobre un modelo fundacional de segmentación puede especializarse con un comportamiento controlado ante prompts erróneos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `sam3`, familia Segment Anything Model) |
+| Arquitectura | Vision-lenguaje de segmentación semántica (SAM 3.1) con adaptador LoRA fusionado |
 | Parametros totales | 840.376.374 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
-| Tipos de cuantizacion | pesos en 16 bits (sufijo `16bit` en el nombre); otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; no aplica ventana de texto) |
+| Tipos de cuantizacion | no disponible (publicado en 16 bits: bfloat16/float16) |
+| Idiomas soportados | inglés (prompts de texto) |
+| Licencia | Apache 2.0 (según model card; el campo de licencia del repo HF figura como no disponible) |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 1,7 GB |
-| Pipeline | feature-extraction |
-| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna en la model card publicada, que es la plantilla automatica de Hugging Face sin rellenar. Por la etiqueta `sam3` y el nombre del repositorio, cabe inferir que deriva de la familia Segment Anything Model (SAM), un modelo de segmentacion de imagenes basado en un codificador de imagen tipo transformer (ViT) y un decodificador de mascaras ligero que acepta prompts (puntos, cajas o mascaras). El sufijo `merged` sugiere una fusion de pesos, posiblemente mediante tecnicas de model merging (por ejemplo, SLERP o task arithmetic) a partir de checkpoints ajustados, y `16bit` indica que los pesos se han convertido a precision de 16 bits.
+El modelo parte de `unsloth/sam3.1`, un modelo fundacional de segmentación guiada por texto, y añade un adaptador LoRA con rango 8, `lora_alpha=16` y dropout 0,05 aplicado a las capas de atención de la torre de visión (Q/V). El adaptador se fusionó en los pesos base, por lo que el checkpoint final es un modelo denso de 840 M de parámetros sin capas adicionales en tiempo de inferencia. La precisión usada es bfloat16 en entrenamiento con precisión mixta.
 
-No hay informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes procesadas, la composicion de los datos, ni sobre si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Todo ello debe considerarse no disponible.
+El entrenamiento se realizó sobre el Oxford-IIIT Pet Dataset (unas 2.944 imágenes de entrenamiento, 37 razas), convirtiendo los trimaps en máscaras binarias (primer plano = 1, fondo = 0). La innovación clave es la estrategia de pares negativos: el 50 % de las muestras emparejan la imagen con el prompt correcto y la máscara real, y el otro 50 % emparejan la imagen con el prompt incorrecto (por ejemplo, "dog" para una imagen de gato) y una máscara vacía. Se entrenó durante 10 épocas, batch size 4, learning rate 1e-4, optimizador AdamW y función de pérdida BCE + Dice. La evaluación se hizo sobre un 10 % de holdout (150 imágenes) con métricas IoU y coeficiente Dice.
 
 ## Capacidades
 
-- Extraccion de caracteristicas visuales y generacion de embeddings de imagen, segun el pipeline declarado (`feature-extraction`).
-- Segmentacion de imagenes, presumiblemente orientada a gatos y mascotas por el nombre del repositorio, aunque no se documenta el comportamiento exacto.
-- Procesamiento de prompts de segmentacion (puntos, cajas o mascaras) si mantiene la interfaz de la familia SAM; no confirmado en la model card.
-- Capacidades de generacion de texto: no disponibles; el modelo no es un modelo de lenguaje.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: solo vision (segmentacion), sin confirmacion documental.
+- Segmentación semántica de imagen guiada por texto con prompts simples (`"cat"` o `"dog"`).
+- Generación de máscaras binarias de primer plano del animal, redimensionables a la resolución original de la imagen.
+- Supresión de falsos positivos ante prompts incorrectos: devuelve máscara vacía cuando la clase pedida no está presente.
+- Recorte automático y eliminación de fondo centrados en gatos y perros.
+- Integración con la API de `transformers` (`Sam3Model`, `Sam3Processor`) y salida en el campo `semantic_seg`.
+- Capacidades multilingües: no disponibles; los prompts están pensados en inglés.
+- Tool calling, agentes, razonamiento multi-paso, thinking mode, audio o visión general: no disponibles (el modelo es específico de segmentación).
 
 ## Casos de uso
 
-- Segmentacion de mascotas en fotografias: el modelo puede generar mascaras de gatos y otros animales en imagenes de entrada, util para edicion fotografica automatica o para separar sujetos del fondo.
-- Preprocesado para pipelines de vision: los embeddings extraidos pueden alimentar clasificadores, sistemas de recuperacion de imagenes o modelos de deteccion posteriores.
-- Anonimizacion o recorte automatico en aplicaciones de adopcion de animales: separar el sujeto del fondo para generar fichas visuales limpias en plataformas de refugios.
-- Etiquetado asistido de datasets: generar mascaras preliminares que un humano revise, reduciendo el coste de anotacion en proyectos de vision con animales.
-- Filtrado de contenido en aplicaciones de fotografia: detectar y aislar mascotas para aplicar efectos, fondos o plantillas sin intervencion manual.
-- Investigacion en segmentacion: servir como checkpoint de referencia para experimentos de model merging o ajuste fino en dominios especificos de animales, dado su caracter de artefacto derivado.
-- Integracion en herramientas de escritorio o moviles con transformers: al pesar 1,7 GB en 16 bits, puede desplegarse en entornos con GPU de gama media para tareas de segmentacion interactiva.
+- Recorte automático de mascotas para apps de fotografía: se pasa la imagen y el prompt `"cat"` o `"dog"` y se obtiene la máscara para recortar al animal, aprovechando la salida `semantic_seg` redimensionada a la resolución original.
+- Eliminación de fondo en e-commerce de artículos para mascotas: la máscara binaria permite separar al animal del fondo y generar imágenes de catálogo con fondo transparente o uniforme.
+- Moderación y clasificación de contenido en plataformas de adopción: segmentar y verificar la presencia de gato o perro en fotos subidas por usuarios, con la ventaja de que el modelo devuelve máscara vacía si la clase no está presente.
+- Preprocesado en pipelines de visión por computador: generar máscaras de mascotas como paso previo a modelos de reconocimiento de raza, estimación de pose o análisis de condición corporal.
+- Automatización de edición fotográfica por lotes: procesar carpetas de imágenes con prompts fijos y aplicar recortes o desenfoques de fondo de forma desatendida.
+- Investigación en segmentación guiada por texto: servir como punto de partida o referencia para estudiar el efecto de estrategias de pares negativos en la calibración de modelos de segmentación.
+- Filtrado de imágenes en datasets: descartar o etiquetar imágenes que no contienen gatos ni perros mediante la detección de máscaras vacías.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card menciona evaluación sobre un 10 % de holdout del Oxford-IIIT Pet Dataset (150 imágenes) con métricas IoU y coeficiente Dice, pero el texto proporcionado se interrumpe en la sección de resultados ("By fi") y no incluye las cifras. Por tanto:
+
+No se han publicado resultados de benchmarks completos en la informacion disponible.
+
+| Metrica | Resultado |
+|---|---|
+| IoU (holdout 150 imágenes) | no disponible |
+| Coeficiente Dice (holdout 150 imágenes) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en 16 bits: aproximadamente 1,7 GB solo para pesos, mas memoria para activaciones y el codificador de imagen; en la practica, entre 3 y 6 GB segun resolucion de entrada y tamano de lote.
-- GPU recomendadas: NVIDIA RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para lotes grandes o alta resolucion.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 6-8 GB de VRAM para inferencia a una sola imagen; modelos como RTX 3060, RTX 4060 Ti o superiores son suficientes.
-- Opciones de despliegue: transformers con PyTorch, y potencialmente ONNX Runtime u otros runners compatibles con safetensors; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje.
+- VRAM estimada para inferencia: en 16 bits, los 840 M de parámetros ocupan aproximadamente 1,7 GB de pesos; con activaciones y buffers de imagen, se puede estimar un uso de 3-5 GB de VRAM para resoluciones habituales.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas.
+- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más de VRAM en 16 bits; con cuantización a 8 bits o inferior el requisito bajaría, aunque no se publican checkpoints cuantizados.
+- Opciones de despliegue: `transformers` con PyTorch (ruta oficial mostrada en la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además están orientadas a modelos de texto.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto / entrada | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aliRafik/sam3.1_pet_merged_16bit_Segment_Cats | 840 M | no aplica | no disponible | Hugging Face, 0 descargas | Checkpoint derivado, sin model card sustantiva |
-| Segment Anything Model (SAM) original | ~600 M (ViT-B) a ~1,2 B (ViT-H) | no aplica | Apache 2.0 (version original) | Ampliamente disponible | Modelo base de referencia para segmentacion con prompts |
-| SAM 2 | ~40 M a ~1,2 B | no aplica | Apache 2.0 (version original) | Ampliamente disponible | Extension a video y segmentacion temporal |
-| Otros checkpoints comunitarios de SAM | variable | no aplica | variable | Hugging Face | Calidad y soporte dependen del autor |
+| aliRafik/sam3.1_pet_merged_16bit_Segment_Cats | 840 M | imagen + prompt de texto | Gatos y perros (Oxford-IIIT Pet) | Apache 2.0 | Hugging Face, 25 descargas |
+| unsloth/sam3.1 (modelo base) | no disponible | imagen + prompt de texto | Segmentación general guiada por texto | no disponible | Hugging Face |
+| SAM 2 (Meta) | no disponible en la información | imagen/vídeo + prompts | Segmentación general de imagen y vídeo | no disponible en la información | Hugging Face / Meta |
+| SAM original (Meta) | no disponible en la información | imagen + puntos/cajas | Segmentación general de imagen | no disponible en la información | Hugging Face / Meta |
 
-La comparativa se basa en la familia SAM como referencia; los datos exactos de SAM 3.1 no estan disponibles en la informacion proporcionada y deben verificarse en la documentacion oficial de Meta.
+La comparación cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automatica de Hugging Face y no documenta sesgos, riesgos ni limitaciones del modelo.
-- No se declara licencia, por lo que el uso comercial es incierto y potencialmente restringido; debe contactarse con el autor o verificar la licencia del modelo base.
-- Riesgo de alucinacion en el sentido de mascaras incorrectas o incompletas, especialmente en imagenes con oclusiones, multiples animales o fondos complejos.
-- El modelo parece especializado en gatos y mascotas; su rendimiento en otras categorias de objetos no esta documentado.
-- No hay informacion sobre idiomas, aunque al ser un modelo de vision el concepto de idioma no aplica directamente.
-- Cero descargas y cero interacciones: no hay evidencia de validacion por parte de la comunidad.
-- El nombre sugiere una fusion de pesos sin documentar; la reproducibilidad y la trazabilidad del entrenamiento no estan garantizadas.
-- No apto para tareas de generacion de texto, razonamiento o codigo; usarlo fuera de su ambito de vision producira resultados sin sentido.
+- Sesgo de raza: aunque se entrenó con 37 razas, el Oxford-IIIT Pet Dataset tiene representación desigual, lo que puede degradar el rendimiento en razas raras.
+- Dependencia extrema del prompt: la estrategia agresiva de pares negativos hace que el modelo sea muy sensible al texto; prompts descriptivos largos pueden dar resultados subóptimos.
+- Supresión de fondo: si el animal ocupa una fracción muy pequeña de la imagen o está muy ocluido, el modelo puede devolver una máscara completamente vacía.
+- Fuera de dominio: el rendimiento en otras especies u objetos puede ser peor que el del modelo base `unsloth/sam3.1`.
+- Riesgo de alucinación: reducido por diseño para prompts incorrectos, pero no eliminado; conviene validar las máscaras en producción.
+- Idiomas: los prompts están pensados en inglés; no se documenta soporte de otros idiomas.
+- Licencia: la model card indica Apache 2.0, pero el campo de licencia del repositorio de Hugging Face figura como no disponible; conviene verificar antes de uso comercial.
+- Contexto: no aplica ventana de texto; la limitación relevante es la resolución de imagen y la simplicidad del prompt.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aliRafik/sam3.1_pet_merged_16bit_Segment_Cats
-- Paper de referencia citado en los tags (Machine Learning Impact calculator, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Documentacion de transformers: https://huggingface.co/docs/transformers
-- Repositorio oficial de Segment Anything (Meta): https://github.com/facebookresearch/segment-anything
+- Modelo en Hugging Face: https://huggingface.co/aliRafik/sam3.1_pet_merged_16bit_Segment_Cats
+- Modelo base: https://huggingface.co/unsloth/sam3.1
+- Dataset Oxford-IIIT Pet: https://www.robots.ox.ac.uk/~vgg/data/pets/
+- Paper de SAM 3.1: no disponible en la información proporcionada
+- Blog o demo del autor: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada

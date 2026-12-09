@@ -5,7 +5,7 @@
   "author": "edbrdi",
   "url": "https://huggingface.co/edbrdi/kroko-fr-q24",
   "created_at": "2026-12-08T08:36:05.000Z",
-  "updated_at": "2026-12-08T08:36:08.000Z",
+  "updated_at": "2026-12-08T08:42:06.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -14,14 +14,6 @@
     "fr"
   ],
   "tags": [
-    "streaming",
-    "zipformer",
-    "transducer",
-    "2-bit",
-    "4-bit",
-    "webassembly",
-    "automatic-speech-recognition",
-    "fr",
     "base_model:BoumedineBillal/esp32-pie-asr-kroko-fr",
     "base_model:finetune:BoumedineBillal/esp32-pie-asr-kroko-fr",
     "license:cc-by-sa-4.0",

@@ -2,97 +2,99 @@
 
 ## Resumen
 
-`Qwen2.5-7B-Comment-Sexuality-Reasoner` es un modelo de lenguaje fine‑tuneado a partir de `Qwen/Qwen2.5-7B-Instruct` para la clasificación contextual de comentarios en redes sociales en español. Desarrollado por `diego-florez`, el modelo no solo asigna una etiqueta (`non-sexualized`, `sexualized` o `neutral`) a cada comentario, sino que además genera un razonamiento en español y probabilidades para las tres clases. La tarea es sensible al contexto: el modelo recibe una descripción textual de la imagen asociada, el tema, el autor y su género (si está disponible), lo que permite evaluar la intención del comentario más allá de las palabras individuales.
+Qwen2.5-7B-Comment-Sexuality-Reasoner es un ajuste fino del modelo Qwen/Qwen2.5-7B-Instruct desarrollado por el usuario diego-florez. Está especializado en la clasificación contextual de comentarios en redes sociales en castellano, evaluando si un comentario es sexualizado, no sexualizado o neutro en relación con el contexto de una imagen, el tema asociado y los metadatos del autor. El modelo no solo emite una etiqueta, sino que devuelve un razonamiento breve en castellano y una distribución de probabilidad sobre las tres clases.
 
-El modelo se entrenó mediante fine‑tuning eficiente con DoRA (Weight-Decomposed Low-Rank Adaptation) sobre el framework Unsloth, en dos fases, con un dataset curado específico para esta tarea. Con 7.615.616.512 parámetros (7,6B), el modelo se distribuye en formato `safetensors` y está pensado para inferencia con vLLM. Su licencia Apache 2.0 permite uso comercial, aunque el autor lo presenta como un modelo de investigación, no como un sistema de moderación listo para producción.
+El modelo parte de la arquitectura transformer decoder-only de Qwen2.5, con 7.615.616.512 parámetros totales y una ventana de contexto nativa de 32.768 tokens en la familia Qwen2.5-7B. El ajuste se realizó mediante QDoRA (adaptadores DoRA sobre una base cuantizada a 4 bits) con Unsloth y TRL, y el adaptador final se fusionó con el modelo base y se guardó en 16 bits. La relevancia actual radica en que aborda un problema de moderación de contenido sensible al contexto, donde los enfoques basados solo en palabras clave fallan sistemáticamente.
 
-La relevancia de este modelo radica en su enfoque contextual y razonado para la detección de sexualización en comentarios, un problema complejo en moderación de contenido. Al compararse con `Qwen2.5-32B-Instruct` en un conjunto de evaluación de 448 comentarios, alcanza una accuracy de 70,54% y un Macro F1 de 70,53%, superando al modelo de 32B en precisión y con una inferencia mucho más rápida (35 segundos frente a 4 minutos 30 segundos).
+La tarea es explícitamente investigadora: el autor lo describe como un modelo de investigación y no como un sistema de moderación listo para producción. Aun así, su enfoque de etiquetado débil con corrección humana selectiva y su salida estructurada en JSON lo convierten en una pieza útil para anotación de datasets, generación de etiquetas débiles y análisis de razonamiento en tareas de moderación en castellano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder‑only (arquitectura Qwen2.5) |
-| Parametros totales | 7.615.616.512 (7,6B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (el modelo base Qwen2.5-7B-Instruct soporta 128K tokens) |
-| Tipos de cuantizacion | No especificados; el repo indica pesos guardados en 16‑bit (FP16) |
-| Idiomas soportados | Español (es) |
+| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino con QDoRA |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens en entrenamiento (max_seq_length); contexto nativo de la familia Qwen2.5-7B: 32.768 tokens |
+| Tipos de cuantizacion | Base entrenada en 4 bits; pesos finales en 16 bits; no se documentan GGUF ni otras cuantizaciones publicadas |
+| Idiomas soportados | Castellano (es) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen2.5-7B-Instruct`, un transformer decoder‑only con atención causal y mecanismos estándar de Qwen2.5 (incluyendo RoPE, SwiGLU y normalización RMSNorm). Sobre esta base se aplicó fine‑tuning eficiente con DoRA (Weight‑Decomposed Low‑Rank Adaptation), que descompone las actualizaciones de pesos en una parte de baja dimensión y una parte de escala, mejorando la estabilidad del entrenamiento frente a LoRA convencional. El entrenamiento se realizó con el framework Unsloth, conocido por optimizar el uso de memoria y velocidad en fine‑tuning.
+El modelo es un transformer decoder-only de la familia Qwen2.5, con 7.615.616.512 parámetros. Sobre el modelo base Qwen2.5-7B-Instruct se aplicó un adaptador QDoRA con rsLoRA de rango 64, alpha 128 y dropout 0,05, aplicado a las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, lo que supone 162,9 millones de parámetros entrenables (2,09 % del total). El modelo base se cargó en 4 bits y el entrenamiento se ejecutó en una NVIDIA A100 de 80 GB con max_seq_length de 2.048.
 
-El proceso de entrenamiento se dividió en dos fases. La segunda fase se centró en mejorar el comportamiento de razonamiento deseado usando un dataset curado y etiquetado. Los datos de entrenamiento incluyen descripciones de imágenes, temas, texto de comentarios, metadatos del autor, anotaciones y ejemplos de razonamiento. El objetivo no era solo aprender la clasificación en tres clases, sino también un estilo de razonamiento que considerase explícitamente el comentario, el contexto de la imagen, el tema y el contexto del autor. El modelo final se fusionó con el modelo base y se guardó en formato de 16 bits para inferencia.
-
-No se especifican el número total de tokens de entrenamiento ni la composición exacta del dataset. Tampoco se indica si se aplicaron técnicas de RLHF o DPO; la model card solo menciona fine‑tuning supervisado con DoRA.
+El entrenamiento se dividió en dos fases sobre el mismo adaptador. La fase 1 aprendió la clasificación de tres clases con 8.618 comentarios anotados por Qwen2.5-32B-Instruct-AWQ mediante supervisión débil con ejemplos few-shot de un conjunto oro humano, usando 3 épocas, learning rate 1,5e-4, batch 24 y scheduler coseno con warmup 0,1; el mejor checkpoint se seleccionó por pérdida de validación (paso 600 de 1.029). La fase 2 refinó el estilo de razonamiento con 1.344 comentarios (344 corregidos manualmente más 1.000 anotados por LLM estratificados), con 2 épocas, learning rate 4e-5 y 112 pasos, para preservar la capacidad de clasificación. El conjunto oro de evaluación nunca se usó en entrenamiento.
 
 ## Capacidades
 
-- Clasificación de comentarios en español en tres categorías: `non-sexualized`, `sexualized` y `neutral`.
-- Generación de un razonamiento en español que justifica la clasificación, considerando el contexto de la imagen, el tema y el autor.
-- Salida de probabilidades para las tres clases, diseñadas para sumar 1.00, lo que permite análisis de calibración.
-- Procesamiento de múltiples comentarios de un mismo autor sobre una misma imagen, agrupados por `image_id + comment_author`, para aprovechar contexto adicional.
-- Análisis contextual: evalúa la intención del comentario en relación con la descripción de la imagen y el tema, no solo palabras sueltas.
-- Capacidad de razonamiento multi‑paso implícito al considerar varios elementos de entrada (imagen, tema, autor, género).
-- Inferencia eficiente con vLLM, con tiempos notablemente menores que modelos de mayor tamaño (35 segundos para 448 muestras).
+- Clasificación contextual de comentarios en castellano en tres clases: no sexualizado, sexualizado y neutro.
+- Generación de razonamiento breve en castellano que justifica la etiqueta asignada.
+- Salida de probabilidades calibradas para las tres clases, con suma esperada de 1,00.
+- Salida estructurada en JSON: un objeto por comentario de entrada, en el mismo orden.
+- Procesamiento por lotes de varios comentarios del mismo autor sobre la misma imagen, agrupados por image_id y comment_author.
+- Integración de metadatos del autor (género estimado: masculino, femenino o no identificable) como contexto adicional.
+- Capacidad de razonamiento multi-paso derivada del modelo base Qwen2.5-7B-Instruct, orientada a la tarea de moderación.
+- No se documentan capacidades de tool calling, agentes, visión ni audio específicas para este ajuste.
 
 ## Casos de uso
 
-- Investigación académica sobre moderación de contenido: el modelo permite estudiar cómo los LLM razonan sobre comentarios sexualizados en redes sociales, analizando el razonamiento generado y las probabilidades asociadas.
-- Anotación de datasets: puede utilizarse como herramienta de etiquetado débil o semisupervisado para clasificar grandes volúmenes de comentarios en español, reduciendo el esfuerzo manual.
-- Análisis de sesgos en moderación: al comparar las predicciones y razonamientos del modelo con anotaciones humanas, se pueden identificar sesgos de género o de contexto en la detección de sexualización.
-- Prototipado de sistemas de moderación asistida: aunque no es un sistema de producción, puede integrarse en pipelines experimentales donde un humano revisa las clasificaciones y razonamientos generados.
-- Evaluación comparativa de modelos de razonamiento: sirve como punto de referencia para medir la calidad del razonamiento contextual en tareas de clasificación de comentarios, frente a modelos más grandes como Qwen2.5-32B-Instruct.
-- Desarrollo de herramientas de análisis de redes sociales: investigadores y analistas pueden emplearlo para estudiar patrones de comentarios sexualizados en plataformas, con contexto de imagen y autor, en español.
+- Anotación de datasets de moderación: el modelo puede etiquetar grandes volúmenes de comentarios en castellano con etiqueta, razonamiento y probabilidades, sirviendo como etiquetador débil que luego se revisa con muestreo humano selectivo, tal como se hizo en su propio entrenamiento.
+- Moderación asistida en plataformas sociales: integrado en un pipeline previo a la revisión humana, filtra comentarios candidatos a sexualización contextual y reduce la carga de revisión manual, con la salvedad de que no es un sistema de producción listo.
+- Investigación sobre sesgos de género: al incorporar el género estimado del autor y devolver razonamiento, permite analizar si las decisiones de moderación varían según el autor, un uso alineado con el análisis de sesgos del propio autor.
+- Análisis de comentarios en estudios de comunicación: investigadores pueden clasificar corpus de comentarios en redes con contexto de imagen y tema, obteniendo distribuciones de probabilidad para análisis estadístico en lugar de etiquetas binarias rígidas.
+- Generación de explicaciones auditables: el campo de razonamiento en castellano permite construir informes de moderación explicables para equipos de confianza y seguridad.
+- Evaluación comparativa de anotadores LLM: el modelo puede usarse como referencia para medir el acuerdo entre anotadores automáticos y humanos en tareas de clasificación sensible al contexto.
+- Detección de insinuaciones implícitas: al evaluar el comentario frente al contexto de la imagen y el tema, detecta casos que un clasificador de palabras clave no capturaría, como comentarios aparentemente neutros con intención sexual fuera de contexto.
 
 ## Benchmarks y rendimiento
 
-El autor declara los siguientes resultados en un conjunto de evaluación propio (gold dataset) de 448 comentarios, comparando con `Qwen2.5-32B-Instruct` bajo la misma configuración de tarea:
+La model card incluye una evaluación sobre un conjunto oro humano de 448 comentarios (342 no sexualizados, 54 sexualizados, 52 neutros), comparando con Qwen2.5-32B-Instruct-AWQ bajo las mismas condiciones (mismo prompt, sin few-shot, vLLM sobre A100). La tabla de resultados de clasificación aparece truncada en la información disponible, por lo que no se pueden reproducir las métricas numéricas.
 
-| Metrica | Qwen2.5-32B-Instruct | Qwen2.5-7B-Comment-Sexuality-Reasoner |
+| Modelo | Conjunto | Métricas |
 |---|---|---|
-| Accuracy | 42,19% | **70,54%** |
-| Macro F1 | 49,24% | **70,53%** |
-| Tiempo de inferencia (448 muestras) | 4m 30s | **35s** |
-| Reasoning TTR | **0,859** | 0,822 |
+| Qwen2.5-7B-Comment-Sexuality-Reasoner | 448 comentarios oro humano | no disponible (tabla truncada en la información) |
+| Qwen2.5-32B-Instruct-AWQ | 448 comentarios oro humano | no disponible (tabla truncada en la información) |
 
-El benchmark es específico de la tarea de clasificación de sexualización en comentarios y no debe interpretarse como un benchmark general de LLM. El modelo supera claramente al de 32B en precisión y velocidad, aunque el TTR (probablemente una métrica de similitud del razonamiento con el de referencia) es ligeramente inferior. No se han publicado resultados en benchmarks generales como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible. El autor advierte que el benchmark es específico de la tarea y no debe interpretarse como una medida de rendimiento general del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con pesos en FP16 (15,2 GB), se necesitan al menos 16 GB de VRAM para inferencia básica; se recomienda 24 GB para mayor margen.
-- GPUs recomendadas: RTX 4090 (24 GB), A100 (40 GB o 80 GB), H100 (80 GB) o similares. Una RTX 3090 (24 GB) también sería suficiente.
-- Cabe en GPUs de consumo: sí, una RTX 4090 o RTX 3090 con 24 GB puede ejecutar el modelo en FP16 sin cuantización. Con cuantización GGUF (no proporcionada oficialmente) podría caber en GPUs de 12 GB, pero no se ofrecen dichos archivos.
-- Opciones de despliegue: el autor menciona vLLM como framework de inferencia; también es compatible con transformers estándar y puede usarse con text-generation-inference (según tags). No se proporcionan archivos GGUF para llama.cpp u Ollama.
-- Latencia y throughput: en el benchmark, el modelo procesa 448 muestras en 35 segundos, lo que equivale a aproximadamente 12,8 muestras por segundo en una GPU no especificada (probablemente una GPU de gama alta). Para despliegues reales, vLLM puede ofrecer throughput superior con batching.
+- VRAM estimada para inferencia en 16 bits: aproximadamente 15,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 20-24 GB.
+- VRAM estimada en cuantización de 8 bits: alrededor de 8 GB de pesos, con 12-16 GB recomendados en total.
+- VRAM estimada en cuantización de 4 bits: alrededor de 4-5 GB de pesos, con 8-12 GB recomendados en total, aunque no se publican pesos GGUF oficiales.
+- GPU recomendadas: NVIDIA A100 80GB (usada en entrenamiento y evaluación), H100 para alto throughput, RTX 4090 (24 GB) para inferencia en 16 bits con contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 4090 en 16 bits; en GPUs de 12-16 GB requeriría cuantización, no publicada oficialmente.
+- Opciones de despliegue: vLLM es el framework recomendado por el autor; también es compatible con transformers y, previsiblemente, con TGI y llama.cpp si se generan cuantizaciones, aunque no se documentan.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Especializacion |
-|---|---|---|---|---|
-| Qwen2.5-7B-Comment-Sexuality-Reasoner | 7,6B | No disponible (base 128K) | Apache 2.0 | Clasificacion de sexualizacion en comentarios (español) |
-| Qwen2.5-7B-Instruct (base) | 7,6B | 128K | Apache 2.0 | Modelo general de instrucciones, sin fine‑tuning específico |
-| Qwen2.5-32B-Instruct | 32B | 128K | Apache 2.0 | Modelo general de instrucciones, usado como comparativa en la evaluación |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen2.5-7B-Comment-Sexuality-Reasoner | 7,6 mil millones | 2.048 en entrenamiento (32.768 nativo) | Clasificación contextual de comentarios en castellano | Apache 2.0 | Hugging Face |
+| Qwen2.5-7B-Instruct | 7,6 mil millones | 32.768 nativo | Modelo generalista de instrucciones | Apache 2.0 | Hugging Face |
+| Qwen2.5-32B-Instruct-AWQ | 32 mil millones | 32.768 nativo | Modelo generalista, usado como anotador | Apache 2.0 | Hugging Face |
 
-El modelo fine‑tuneado supera al base y al de 32B en la tarea específica, pero carece de las capacidades generales de razonamiento y generación del modelo base. No hay otros modelos comparables con la misma especialización en detección de sexualización contextual en español disponibles públicamente.
+La comparativa directa con alternativas especializadas en moderación contextual en castellano no está disponible en la información proporcionada. El modelo se distingue de su base por la tarea específica, la salida JSON con probabilidades y el razonamiento en castellano, a costa de un contexto de entrenamiento reducido a 2.048 tokens.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor indica explícitamente que no es un sistema de moderación listo para producción; su uso en entornos reales requiere validación adicional.
-- Sesgos potenciales: al entrenarse con datos de comentarios y metadatos de género, puede heredar sesgos de género, culturales o contextuales presentes en los datos de entrenamiento.
-- Riesgo de alucinación en el razonamiento: el razonamiento generado puede ser plausible pero incorrecto, especialmente en casos ambiguos o con contexto insuficiente.
-- Dependencia del contexto: la clasificación depende críticamente de la calidad de la descripción de la imagen y del tema; si estos son erróneos o incompletos, las predicciones pueden degradarse.
-- Limitación de idioma: solo está entrenado para español; no es adecuado para comentarios en otros idiomas.
-- Probabilidades no calibradas: aunque las probabilidades suman 1.00, no se ha verificado su calibración; pueden no reflejar la verdadera incertidumbre.
-- Sin cuantizaciones oficiales: no se ofrecen versiones GGUF o GPTQ, lo que limita su despliegue en entornos con poca VRAM.
-- Restricciones de uso: la licencia Apache 2.0 permite uso comercial, pero el autor recomienda limitarlo a fines de investigación y anotación, no a moderación automática sin supervisión humana.
+- El autor lo define explícitamente como modelo de investigación, no como sistema de moderación listo para producción.
+- Riesgo de alucinación y de razonamientos plausibles pero incorrectos, especialmente en comentarios ambiguos o con contexto insuficiente.
+- Sesgos potenciales derivados del anotador LLM (Qwen2.5-32B-Instruct-AWQ) y de la corrección humana parcial (solo 344 comentarios revisados); el autor documenta un análisis de sesgos por tema y género del autor, pero no se detallan sus conclusiones en la información disponible.
+- El conjunto de entrenamiento está fuertemente desbalanceado hacia la clase no sexualizada (81,5 % en fase 1, 76,3 % en fase 2), lo que puede infrarepresentar la clase sexualizada en producción.
+- El contexto de entrenamiento es de 2.048 tokens, muy inferior al contexto nativo del modelo base; entradas largas pueden degradar el rendimiento.
+- Solo soporta castellano; no se documenta rendimiento en otras lenguas.
+- Depende de metadatos auxiliares (descripción de imagen, tema, género estimado del autor) cuya calidad y disponibilidad condicionan el resultado.
+- La licencia Apache 2.0 permite uso comercial, pero la naturaleza de la tarea (moderación de contenido sensible) exige revisión humana y cumplimiento normativo adicional.
+- No se publican cuantizaciones oficiales ni métricas de latencia, lo que dificulta la planificación de despliegues.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/diego-florez/Qwen2.5-7B-Comment-Sexuality-Reasoner
-- Modelo base (Qwen2.5-7B-Instruct): https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Informe técnico de Qwen2.5 (arXiv): https://arxiv.org/abs/2412.15115
-- Blog de Qwen sobre Qwen2.5: https://qwen.ai/blog?id=qwen2.5
+- [Modelo en Hugging Face](https://huggingface.co/diego-florez/Qwen2.5-7B-Comment-Sexuality-Reasoner)
+- [Modelo base Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct)
+- [Unsloth](https://github.com/unslothai/unsloth)
+- [TRL](https://github.com/huggingface/trl)
+- [vLLM](https://github.com/vllm-project/vllm)

@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - LiangXu123/DriftSE: Interspeech2026 Oral",
-      "url": "https://github.com/LiangXu123/DriftSE",
-      "snippet": "Interspeech2026 Oral. Contribute to LiangXu123/DriftSE development by creating an account on GitHub."
-    },
-    {
-      "title": "LIANGXU123/DriftSE · Hugging Face",
-      "url": "https://huggingface.co/LIANGXU123/DriftSE",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "LiangXu123/Speech-Enhancement-Based-on-Drifting-Models-DriftSE- - GitHub",
-      "url": "https://github.com/LiangXu123/Speech-Enhancement-Based-on-Drifting-Models-DriftSE-/tree/main",
-      "snippet": "Speech Enhancement Based on Drifting Models (DriftSE) 🔗 Project page 🔗 Paper DriftSE DriftSE is a speech enhancement method that reformulates denoising as a distribution transport problem. Instead of iterative denoising or direct regression, it learns a drifting field that moves noisy speech distributions toward clean speech."
-    },
-    {
-      "title": "LIANGXU123 (LIANG XU) - Hugging Face",
-      "url": "https://huggingface.co/LIANGXU123",
-      "snippet": "DriftSE 🌖 Speech Enhancement Based on Drifting Models (Interspeech2026 LIANGXU123 Jun 8 models2"
-    },
-    {
-      "title": "[2604.24199] Speech Enhancement Based on Drifting Models",
-      "url": "https://arxiv.org/abs/2604.24199",
-      "snippet": "We propose Speech Enhancement based on Drifting Models (DriftSE), a novel generative framework that formulates denoising as an equilibrium problem. Rather than relying on iterative sampling, DriftSE natively achieves one-step inference by evolving the pushforward distribution of a mapping function to directly match the clean speech distribution. This evolution is driven by a Drifting Field, a ..."
-    }
-  ]
+  "sources": []
 }

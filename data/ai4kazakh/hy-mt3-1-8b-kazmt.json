@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ai4kazakh/Hy-MT3-1.8B-kk-ru-en",
+  "renamed_at": "2026-12-09T05:59:49.993Z",
   "benchmarks": [],
   "sources": []
 }

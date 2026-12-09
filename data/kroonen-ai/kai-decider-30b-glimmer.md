@@ -2,104 +2,96 @@
 
 ## Resumen
 
-kai-decider-30b-glimmer es un modelo de decisión desarrollado por kroonen-ai a partir de meta-models/Muse-Glimmer-30B mediante fine-tuning con LoRA y posterior fusión de los adaptadores. No es un modelo generativo al uso: lee un estado (texto o JSON) y una o varias preguntas tipadas (`choice`, `noul`, `score`) y devuelve una probabilidad para cada opción, extraída de la distribución del siguiente token sobre las etiquetas de las opciones, sin escribir texto. Está pensado para tareas de clasificación y enrutamiento con salida probabilística calibrada.
+kai-decider-30b-glimmer es un modelo de decisión especializado, desarrollado por kroonen-ai, que parte del modelo base meta-models/Muse-Glimmer-30B (revisión 1297fd7) y se afina mediante LoRA. A diferencia de un modelo generativo convencional, no escribe texto: lee un estado (en texto o JSON) y una o varias preguntas tipadas (`choice`, `noul`, `score`) y devuelve una probabilidad para cada opción, extraída de la distribución del siguiente token sobre las etiquetas de las opciones.
 
-El modelo tiene 29.776.626.688 parámetros (aproximadamente 29,8 mil millones) y se distribuye en formato safetensors con un repositorio de 59,6 GB. Se entrenó sobre 117.870 filas repartidas en seis familias de tareas y se publica bajo la licencia muse-spark-open. Está etiquetado como `text-classification` y `image-text-to-text`, aunque la documentación se centra en decisiones sobre estados de texto y JSON.
+El modelo resuelve el problema de convertir un modelo de lenguaje grande en un motor de decisión calibrado y determinista, apto para automatizar clasificación, enrutado, gating de llamadas a herramientas y veredictos de política. Con 29.776.626.688 parámetros (unos 29,8 mil millones) y pesos en safetensors, se distribuye bajo la licencia muse-spark-open con un pipeline declarado de text-classification.
 
-Su relevancia radica en la calibración: incorpora temperaturas por tipo de pregunta ajustadas en un split de calibración, con un error de calibración (ECE) de 0,0082 en el conjunto de test retenido. Está construido para la White Circle Halo Competition y requiere transformers 5.26 o superior para leer los ficheros `decision.json` y `decision_template.jinja`.
+Su relevancia actual radica en la calibración: incluye temperaturas por tipo de pregunta ajustadas sobre una partición de calibración reservada (`choice` 1.01, `noul` 0.856, `score` 1.16), lo que permite usar las probabilidades de salida directamente como estimaciones de confianza en sistemas de producción. El modelo está orientado al inglés y se integra con transformers 5.26 o superior.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tuning LoRA sobre Muse-Glimmer-30B, adaptadores fusionados) |
-| Parámetros totales | 29.776.626.688 |
+| Arquitectura | Transformer (derivado de Muse-Glimmer-30B; no se detalla la arquitectura interna del base) |
+| Parámetros totales | 29.776.626.688 (29,8 mil millones) |
 | Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible en la model card; existe versión GGUF para Ollama y llama.cpp |
-| Idiomas soportados | en |
-| Licencia | muse-spark-open (license: other) |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
+| Tipos de cuantización | no disponible en la model card; existe una versión GGUF de terceros (rob-x-ai) para Ollama y llama.cpp |
+| Idiomas soportados | inglés (en) |
+| Licencia | muse-spark-open (licencia "other"; enlace a LICENSE-MUSE-SPARK-OPEN.md) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Muse-Glimmer-30B en la revisión `1297fd7` y se ajusta con supervisión (SFT) con la pérdida calculada únicamente sobre el turno de respuesta. El fine-tuning emplea LoRA con r 64 y alpha 128 sobre las proyecciones de atención y MLP, 1 época con tasa de aprendizaje 0,0001 (coseno), secuencias empaquetadas de 8.192 tokens y recorte de gradiente a 1,0, ejecutado en 8 GPU B200. El adaptador se fusiona en los pesos base, por lo que el repositorio contiene el modelo completo.
+El modelo se construye sobre meta-models/Muse-Glimmer-30B mediante un ajuste fino supervisado con LoRA (r 64, alpha 128) aplicado a las proyecciones de atención y MLP, con una única época a una tasa de aprendizaje de 0,0001 (coseno), secuencias empaquetadas de 8.192 tokens y recorte de gradiente a 1.0, entrenado en 8 GPUs B200. El adaptador se fusiona en los pesos base. La pérdida se calcula únicamente sobre el turno de respuesta, y la salida se lee de la distribución del siguiente token sobre las etiquetas de las opciones (A a Z, AA a ZZ, hasta 255 por pregunta).
 
-Los datos de entrenamiento suman 117.870 filas en seis familias: typed_public (30.000), policy_verdict (23.999), tool_gating (23.998), routing (20.000), typed (13.879) y policy_severity (5.994). Cada etiqueta procede de la anotación gold de un dataset o de construcción (el código que genera la fila fija su etiqueta); ninguna es juicio de un modelo. El profesor (Muse Spark Open sobre Baseten) redacta el texto de los escenarios sintéticos según una especificación, y una segunda llamada descarta escenarios cuyo texto no coincide con la especificación. Se retuvieron 6.726 filas de test y 1.886 de calibración, divididas por grupo, con tipos de escenario e intenciones no vistos en entrenamiento.
-
-La innovación principal es el mecanismo de decisión: las opciones se etiquetan de A a Z y luego de AA a ZZ, hasta 255 por pregunta, y las probabilidades se leen de la distribución del siguiente token sobre esas etiquetas. Las temperaturas de calibración por tipo de pregunta son 1,01 para `choice`, 0,856 para `noul` y 1,16 para `score`.
+El conjunto de entrenamiento consta de 117.870 filas en seis familias, publicadas como kroonen-ai/kai-decider-data: typed_public (30.000), policy_verdict (23.999), tool_gating (23.998), routing (20.000), typed (13.879) y policy_severity (5.994). Cada etiqueta procede de la anotación gold de un dataset o de construcción (el código que genera la fila fija su etiqueta); ninguna es el juicio de un modelo. El profesor Muse Spark Open (en Baseten) redacta el texto de los escenarios sintéticos según una especificación, y una segunda llamada descarta escenarios cuyo texto no coincide con su especificación. Se reservan 6.726 filas de test y 1.886 de calibración, divididas por grupo, con tipos de escenario e intenciones no vistos en entrenamiento.
 
 ## Capacidades
 
 - Decisiones tipadas: responde preguntas `choice` (probabilidad por criterio), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
-- Entrada sobre estados de texto o JSON, con tablas de enrutamiento o políticas escritas dentro del propio estado.
-- Policy verdicts: evaluar contenido bajo una política dada, con pares de intercambio de política.
-- Tool gating: decidir si ejecutar, corregir o bloquear una llamada a herramienta propuesta, incluida la detección de instrucciones inyectadas en resultados de herramientas.
-- Routing: enrutar un mensaje a un equipo o escalarlo, con aproximadamente un 10% de intenciones no vistas en entrenamiento.
-- Severidad ordinal en una escala de niveles 2 a 10.
-- Calibración probabilística con temperaturas ajustadas por tipo de pregunta.
-- No genera texto: la salida es exclusivamente probabilística.
-- Soporte multilingüe limitado al inglés (`en`).
+- Estados en texto o JSON: acepta el estado de entrada en ambos formatos.
+- Hasta 255 opciones por pregunta, etiquetadas de A a Z y de AA a ZZ.
+- Calibración integrada: temperaturas por tipo de pregunta ajustadas sobre una partición reservada.
+- Veredictos de política: evalúa contenido bajo una política escrita en el estado, con pares de intercambio de política.
+- Gating de llamadas a herramientas: decide ejecutar, corregir o bloquear una llamada propuesta (incluye errores de argumentos, llamadas fuera de tarea e instrucciones plantadas en resultados de herramientas).
+- Enrutado: dirige un mensaje a un equipo o lo escala, con la tabla de enrutado en el estado; aproximadamente el 10% de las intenciones no aparecen en entrenamiento.
+- Severidad ordinal: puntuación en una escala de niveles 2 a 10.
+- No genera texto: la salida es siempre una distribución de probabilidad.
+- Idiomas: únicamente inglés.
 
 ## Casos de uso
 
-- Triaje de facturas y alertas financieras: el modelo recibe un estado JSON con datos de la factura y devuelve la probabilidad de cada estado (pagada, vencida, borrador) y la urgencia esperada, lo que permite priorizar la cola de revisión con umbrales calibrados.
-- Moderación de contenido bajo política: dado un texto y una política escrita en el estado, el modelo emite un veredicto (flagged o no) con probabilidad, útil para sistemas que cambian de política sin reentrenar.
-- Control de llamadas a herramientas en agentes: antes de ejecutar una llamada propuesta por un LLM, el modelo puntúa si debe ejecutarse, corregirse o bloquearse, incluyendo la detección de instrucciones plantadas en resultados de herramientas.
-- Enrutamiento de tickets de soporte: con la tabla de enrutamiento en el estado, el modelo asigna el mensaje a un equipo o lo escala, manteniendo robustez ante intenciones no vistas durante el entrenamiento.
-- Puntuación de severidad en revisiones de contenido: sobre una escala ordinal de 2 a 10, el modelo devuelve la probabilidad de cada nivel y el valor esperado, adecuado para colas de revisión priorizadas.
-- Gate de decisiones en pipelines de CI/CD: usar la salida probabilística como condición de aceptación o rechazo con umbral explícito, aprovechando la calibración para fijar el punto de corte.
-- Extracción de decisiones estructuradas en back office: recasting de anotaciones de datasets públicos sobre estados de texto y JSON con hasta 255 opciones por pregunta.
+- Automatización de cuentas por pagar: el modelo lee un estado JSON con los datos de una factura (proveedor, importe, estado de pago, vencimiento) y devuelve la probabilidad de cada estado (`paid`, `overdue`, `draft`) y la urgencia esperada, lo que permite priorizar la cola de revisión sin escribir reglas ad hoc.
+- Moderación de contenido con política configurable: dado un texto y una política incluida en el estado, devuelve la probabilidad de que deba marcarse; los pares de intercambio de política permiten verificar que el mismo contenido se permite bajo otra política, útil para auditar reglas de moderación.
+- Gating de agentes y llamadas a herramientas: antes de ejecutar una llamada propuesta por un agente, el modelo estima la probabilidad de que sea correcta, tenga errores de argumentos o esté fuera de tarea, y bloquea las que superan un umbral de riesgo.
+- Enrutado de tickets y mensajes: con la tabla de equipos en el estado, calcula la probabilidad de cada destino y la de escalado; al cubrir intenciones no vistas en entrenamiento, sirve para bandejas de entrada con colas cambiantes.
+- Puntuación de severidad en revisión de contenido: sobre una escala ordinal de 2 a 10, devuelve la distribución de niveles y el valor esperado, lo que permite ordenar casos por gravedad en lugar de aplicar umbrales binarios.
+- Decisión con abstención por incertidumbre: al estar calibrado (ECE 0,0082 en el conjunto de test en distribución), las probabilidades pueden usarse para derivar automáticamente los casos de baja confianza a revisión humana, reduciendo falsos positivos en pipelines de clasificación.
+- Integración como servicio: `transformers serve` expone las mismas peticiones en `POST /v1/systemone`, lo que facilita desplegarlo detrás de una API interna para múltiples consumidores.
 
 ## Benchmarks y rendimiento
 
-Conjunto de test retenido (6.726 filas, en distribución): decision score 84,14, exactitud micro 88,4% y error de calibración (ECE) 0,0082.
+Conjunto de test reservado (6.726 filas, en distribución para este modelo): decision score 84,14, exactitud micro 88,4%, ECE 0,0082.
 
 | Benchmark | Ítems | Puntuación | Otras métricas | Posición |
 |---|---:|---|---|---|
-| Typed Decisions (test, zero-shot) | 2.000 decisiones | accuracy 0,711 | KL 0,379 · Brier 0,140 · ECE 0,040 | 26 de 46 |
+| Typed Decisions (test, zero-shot) | 2.000 decisiones | exactitud 0,711 | KL 0,379 · Brier 0,140 · ECE 0,040 | 26 de 46 |
 | OpenDecisions (1.0.1) | 2.352 | Capability 73,9 | Intelligence 66,2 · Calibration 81,7 · TVD 0,234 | 19 de 26 |
-| DecisionPivot (v1.1, core track) | 7.800 | pair accuracy 25,0 | accuracy 59,2 · level-3 pair 11,6 · auto at 5% 10,5 | no disponible (dato truncado en la información) |
+| DecisionPivot (v1.1, core track) | 7.800 | pair accuracy 25,0 | exactitud 59,2 · level-3 pair 11,6 · auto at 5% 10,5 | no disponible (dato truncado en la información) |
+
+No se han publicado en la información disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 29,8 mil millones de parámetros, en bfloat16 se sitúa en torno a 60 GB de pesos, y en cuantizaciones de 8 y 4 bits se reduce aproximadamente a la mitad y a un cuarto respectivamente.
-- GPU recomendadas: el entrenamiento se realizó en 8 GPU B200; para inferencia se requiere hardware de clase profesional con memoria suficiente para el tamaño del modelo.
-- ¿Cabe en GPU de consumo? No disponible en la información; con cuantización GGUF podría evaluarse en GPUs de consumo de gama alta, pero no se aportan cifras.
-- Opciones de despliegue: pipeline `decision` de transformers 5.26 o superior con `dtype="bfloat16"` y `device_map="auto"`; `transformers serve` expone `POST /v1/systemone`; para Ollama y llama.cpp existe el repositorio GGUF rob-x-ai/kai-decider-30b-glimmer-GGUF.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 60 GB solo para los pesos (29,8 mil millones de parámetros), más memoria para activaciones y caché KV; el repositorio ocupa 59,6 GB.
+- GPU recomendadas para bfloat16: A100 80 GB, H100 80 GB o B200; no cabe en una GPU de consumo de 24 GB en precisión completa.
+- GPU de consumo: viable únicamente con cuantización, a través de la versión GGUF de terceros (rob-x-ai/kai-decider-30b-glimmer-GGUF) para Ollama y llama.cpp; el nivel de cuantización concreto no está disponible en la información.
+- Opciones de despliegue: pipeline `decision` de transformers 5.26 o superior con `dtype="bfloat16"` y `device_map="auto"`; `transformers serve` con endpoint `POST /v1/systemone`; Ollama y llama.cpp mediante la versión GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de parámetros, contexto ni licencia de los modelos comparables en la información proporcionada; solo se conocen las posiciones relativas en las tablas publicadas de los benchmarks.
-
-| Benchmark | Este modelo | Posición relativa |
-|---|---|---|
-| Typed Decisions | accuracy 0,711 | 26 de 46 |
-| OpenDecisions | Capability 73,9 | 19 de 26 |
-| DecisionPivot | pair accuracy 25,0 | no disponible |
-
-No se han publicado comparativas directas con alternativas concretas en la información disponible.
+No se dispone de datos de modelos comparables en la información proporcionada (parámetros, contexto, rendimiento, licencia y disponibilidad de alternativas). La model card únicamente ofrece la posición del modelo dentro de las tablas publicadas de cada benchmark de decisión: 26 de 46 en Typed Decisions y 19 de 26 en OpenDecisions.
 
 ## Limitaciones y advertencias
 
-- El modelo solo está entrenado y evaluado en inglés; no se garantiza comportamiento en otros idiomas.
-- No genera texto: cualquier caso de uso que requiera explicaciones o justificaciones textuales queda fuera de su alcance.
-- El conjunto de test retenido es en distribución; los benchmarks públicos muestran un rendimiento notablemente inferior (por ejemplo, accuracy 0,711 en Typed Decisions frente a 88,4% en test interno).
-- En DecisionPivot el rendimiento es bajo en precisión de pares (25,0) y en nivel-3 (11,6), lo que sugiere dificultades en comparaciones finas entre opciones.
-- Riesgo de alucinación no aplica en el sentido generativo, pero las probabilidades pueden estar mal calibradas fuera de la distribución de entrenamiento; las temperaturas se ajustaron en un split concreto.
-- La licencia muse-spark-open es de tipo "other"; deben revisarse sus términos antes de un uso comercial.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica poca validación externa.
-- El límite de 255 opciones por pregunta y el etiquetado A-Z/AA-ZZ condicionan el diseño de las preguntas.
+- Idiomas: solo inglés; no se garantiza comportamiento en castellano ni en otros idiomas.
+- Sesgos: los datos de entrenamiento provienen de datasets públicos de moderación, atención al cliente y llamadas a funciones, por lo que pueden heredar sesgos de esas fuentes; no se documenta un análisis de sesgo específico.
+- Alucinación: el modelo no genera texto, por lo que el riesgo de alucinación textual es nulo; sin embargo, las probabilidades pueden estar mal calibradas fuera de la distribución de entrenamiento (los resultados publicados en Typed Decisions y OpenDecisions, con ECE de 0,040 y calibración 81,7, son peores que en el test interno).
+- Contexto: la longitud de contexto no está documentada; las secuencias de entrenamiento se empaquetaron a 8.192 tokens, lo que sugiere un límite práctico en ese orden.
+- Licencia: muse-spark-open es una licencia "other"; deben revisarse las condiciones de uso comercial en LICENSE-MUSE-SPARK-OPEN.md antes de desplegar en producción.
+- Integración: requiere transformers 5.26 o superior para leer `decision.json` y `decision_template.jinja`; las versiones GGUF son de terceros y no están cubiertas por la garantía del autor.
+- Uso: no es un modelo conversacional ni generativo; emplearlo para generar texto no es su propósito y no está soportado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kroonen-ai/kai-decider-30b-glimmer
+- Licencia muse-spark-open: https://huggingface.co/kroonen-ai/kai-decider-30b-glimmer/blob/main/LICENSE-MUSE-SPARK-OPEN.md
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
 - Dataset de entrenamiento: https://huggingface.co/datasets/kroonen-ai/kai-decider-data
-- Versión GGUF: https://huggingface.co/rob-x-ai/kai-decider-30b-glimmer-GGUF
+- Versión GGUF de terceros: https://huggingface.co/rob-x-ai/kai-decider-30b-glimmer-GGUF
 - Repositorio Halo: https://github.com/whitecircle/halo
-- Licencia: https://huggingface.co/kroonen-ai/kai-decider-30b-glimmer/blob/main/LICENSE-MUSE-SPARK-OPEN.md
 - Benchmark Typed Decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
 - Benchmark OpenDecisions: https://huggingface.co/datasets/jgeuter/OpenDecisions
 - Benchmark DecisionPivot: https://huggingface.co/datasets/startlux-models/DecisionPivot

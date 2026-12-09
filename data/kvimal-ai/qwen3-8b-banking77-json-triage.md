@@ -2,88 +2,86 @@
 
 ## Resumen
 
-KVimal-ai/qwen3-8b-banking77-json-triage es un ajuste fino (fine-tuning) del modelo Qwen3-8B, publicado por el usuario KVimal-ai en Hugging Face. El modelo parte de la versión cuantizada en 4 bits de Unsloth (unsloth/Qwen3-8B-unsloth-bnb-4bit) y se ha entrenado con la librería Unsloth y TRL. Por el nombre y las etiquetas, está orientado a la clasificación y triaje de consultas bancarias en formato JSON, presumiblemente sobre el conjunto de datos Banking77. La model card es mínima y no aporta detalles sobre el proceso de entrenamiento ni sobre el rendimiento.
+El modelo `KVimal-ai/qwen3-8b-banking77-json-triage` es un adaptador QLoRA (PEFT) entrenado sobre el modelo base `unsloth/Qwen3-8B-unsloth-bnb-4bit`, que a su vez deriva de Qwen3-8B. Lo desarrolla el usuario KVimal-ai y su propósito es convertir mensajes de soporte bancario en lenguaje natural en salidas JSON estrictas con dos campos: `intent` (una de 77 categorías del dataset Banking77) y `department` (departamento de enrutamiento). El problema que resuelve es el triaje automático de tickets de atención al cliente en el sector bancario, generando una estructura consumible por sistemas downstream sin postprocesado frágil.
 
-El modelo hereda la arquitectura transformer densa de Qwen3-8B, con aproximadamente 8.200 millones de parámetros y una ventana de contexto nativa de 32.768 tokens (ampliable según la configuración de Qwen3). El ajuste se ha realizado sobre pesos cuantizados en 4 bits, lo que condiciona tanto la precisión como las opciones de despliegue. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
-
-La relevancia de esta ficha es limitada: se trata de un modelo con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados ni documentación técnica más allá de la plantilla estándar de Unsloth. Resulta útil como ejemplo de flujo de trabajo de ajuste fino con Unsloth sobre Qwen3, pero no como modelo de producción validado.
+El modelo es relevante porque combina un LLM de 8 000 millones de parámetros con la disciplina de formato JSON estricto exigida en producción, algo que los modelos generalistas rara vez garantizan de forma consistente. El adaptador es pequeño (0,2 GB en el repositorio) y se distribuye bajo licencia Apache 2.0, lo que facilita su integración en pipelines empresariales. La información disponible sobre arquitectura interna del modelo base no se detalla en la model card del adaptador; el contexto, el número de parámetros y demás especificaciones de Qwen3-8B no se han publicado en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), ajustado sobre pesos cuantizados en 4 bits (bnb-4bit) |
-| Parametros totales | ~8.200 millones (heredados de Qwen3-8B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (nativo de Qwen3-8B; no confirmado en la model card) |
-| Tipos de cuantizacion | El modelo base está en 4 bits (bitsandbytes); no se especifican otras cuantizaciones publicadas |
-| Idiomas soportados | Inglés (etiqueta `en` en la model card) |
+| Arquitectura | Adaptador QLoRA (PEFT) sobre Qwen3-8B (transformer decoder-only, base cuantizada en 4 bits) |
+| Parametros totales | No disponible (adaptador de bajo rango; el modelo base Qwen3-8B tiene 8 000 millones, dato no confirmado en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base en bnb-4bit (QLoRA); el adaptador en safetensors sin cuantizar |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0,2 GB, compatible con transformers) |
+| Formato de pesos | Safetensors (adaptador PEFT); el modelo base se distribuye en formato Unsloth bnb-4bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de Qwen3-8B, un transformer decoder-only denso con atención por cabezas y mecanismos de atención lineal en algunas capas (según la familia Qwen3). El entrenamiento se realizó con Unsloth, que aplica optimizaciones de kernels y gestión de memoria para acelerar el fine-tuning, y con TRL para la orquestación del entrenamiento supervisado. El punto de partida es la versión de Unsloth cuantizada en 4 bits con bitsandbytes, lo que implica que el ajuste se hizo sobre pesos ya comprimidos.
+Se trata de un adaptador QLoRA de bajo rango sobre el checkpoint `unsloth/Qwen3-8B-unsloth-bnb-4bit`, es decir, un Qwen3-8B con los pesos base cuantizados a 4 bits mediante bitsandbytes y adaptado con Low-Rank Adaptation. El entrenamiento se realizó con Unsloth, según indican las etiquetas del repositorio, y se prolongó durante 250 pasos, lo que equivale a 0,2 épocas sobre el dataset `PolyAI/banking77`. No se especifican en la model card el número total de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El nombre del modelo sugiere el uso del dataset Banking77 (77 intenciones bancarias) y una salida estructurada en JSON para triaje, pero la model card no lo confirma ni detalla el formato exacto de las etiquetas. No se documentan innovaciones técnicas adicionales más allá del uso de Unsloth.
+La innovación principal no reside en la arquitectura, sino en la formulación de la tarea: el modelo se entrena para emitir exclusivamente JSON válido con dos claves (`intent` y `department`), lo que elimina la necesidad de parsers tolerantes a errores en producción. La model card no documenta detalles sobre la función de pérdida, el masking de etiquetas ni el preprocesado del dataset Banking77.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen3-8B.
-- Clasificación de consultas bancarias y generación de salidas en formato JSON, según el nombre y el propósito inferido del ajuste.
-- Soporte de tool calling y function calling, heredado de Qwen3 (no verificado tras el ajuste).
-- Capacidades multilingües limitadas al inglés según la etiqueta de idioma de la model card.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode) en la información disponible.
-- No se confirma soporte de agentes multi-paso ni decodificación especulativa.
+- Clasificación de intención en 77 categorías bancarias finas a partir de texto libre del cliente.
+- Generación de JSON estricto con los campos `intent` y `department`, con una tasa de formato válido del 100 % en la evaluación reportada.
+- Enrutamiento a departamento de soporte (`General_Banking_Support` en el ejemplo disponible).
+- Extracción de estructura a partir de mensajes no estructurados y potencialmente ambiguos.
+- Capacidad de razonamiento y generación general heredada del modelo base Qwen3-8B (no evaluada en la model card).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Triaje de tickets bancarios: el modelo puede clasificar consultas de clientes en las 77 intenciones de Banking77 y devolver un JSON con la categoría, lo que facilita el enrutamiento automático a equipos especializados.
-- Extracción de intención en chatbots de atención al cliente: integrado en un pipeline de preprocesamiento, convierte mensajes libres en etiquetas estructuradas antes de pasarlos a un sistema de respuesta.
-- Anonimización y normalización de consultas: al generar salidas JSON controladas, se puede usar para estandarizar el formato de las consultas antes de almacenarlas en un CRM.
-- Prototipado rápido de clasificadores de dominio: gracias a su licencia Apache 2.0 y a su tamaño de 8B, sirve como base para experimentos internos de clasificación sin coste de licencia.
-- Evaluación de flujos de ajuste fino con Unsloth: útil como referencia para equipos que quieran replicar el pipeline de entrenamiento con cuantización 4-bit y TRL.
-- Generación de datos sintéticos etiquetados: puede producir ejemplos JSON de consultas bancarias para aumentar datasets de entrenamiento de otros modelos, siempre con revisión humana.
-- Filtrado previo en sistemas de moderación: clasificar mensajes como consultas bancarias válidas o fuera de dominio antes de procesarlos con modelos más grandes.
+- Triaje automático de tickets de banca: el modelo recibe el mensaje del cliente y devuelve un JSON con la intención y el departamento, que un sistema de ticketing puede usar para enrutar sin intervención humana.
+- Enrutamiento a colas de soporte especializadas: al clasificar en 77 categorías, permite dirigir consultas de tarjetas, transferencias, cargos o préstamos al equipo adecuado.
+- Preetiquetado para anotación humana: el JSON generado sirve como borrador que los anotadores revisan, reduciendo el coste de etiquetado de nuevos tickets.
+- Análisis de volumen de consultas: agregando las intenciones predichas se obtienen métricas de demanda por tipo de incidencia para priorizar recursos.
+- Integración en pipelines de CI/CD de soporte: al garantizar JSON válido, el adaptador puede desplegarse tras un servicio de inferencia y validarse automáticamente con un esquema JSON.
+- Clasificación en tiempo real dentro de un chatbot: el modelo puede invocarse en cada turno para decidir si la conversación debe derivarse a un agente humano y a qué departamento.
+- Filtrado y priorización de correos entrantes: el mensaje se clasifica antes de llegar a la bandeja del agente, marcando urgencias por intención (por ejemplo, cargos no reconocidos).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado | Condiciones |
+|---|---|---|
+| Tasa de JSON valido | 100 % (100/100) | Split de test no visto |
+| Precision de intencion estricta | 73 % | 77 clases finas, 250 pasos, 0,2 epocas |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. No se ofrecen comparaciones con modelos alternativos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al estar los pesos en 4 bits, el modelo ocupa aproximadamente 4-5 GB en memoria, más overhead de activaciones y caché KV.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para inferencia cómoda; A100/H100 para despliegues con mayor concurrencia o contexto largo.
-- Cabe en GPU de consumo: sí, en GPUs con al menos 8-12 GB de VRAM en cuantización 4 bits, aunque el contexto largo puede requerir más memoria.
-- Opciones de despliegue: transformers, text-generation-inference (etiqueta TGI), vLLM y llama.cpp/Ollama si se convierte a GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre un Qwen3-8B cuantizado en 4 bits, la huella del modelo base ronda los 5-6 GB, aunque este dato no se confirma en la model card.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del modelo base (8B en 4 bits) es plausible que quepa en GPUs de consumo con 8-12 GB de VRAM, pero no se aporta evidencia.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base y fusionar o aplicar el adaptador; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| KVimal-ai/qwen3-8b-banking77-json-triage | ~8,2B | 32.768 (heredado) | Apache 2.0 | Hugging Face |
-| Qwen3-8B (base) | ~8,2B | 32.768 | Apache 2.0 | Hugging Face |
-| Llama 3.1 8B Instruct | 8B | 128.000 | Llama 3.1 Community License | Hugging Face |
-| Mistral 7B Instruct | 7,3B | 32.000 | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo para el modelo ajustado, por lo que la comparación se limita a parámetros, contexto y licencia.
+No disponible. La model card no incluye comparaciones con otros modelos de clasificación de intenciones ni con alternativas basadas en Qwen3 u otras familias. Tampoco se dispone de datos de benchmarks de modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo con cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad.
-- La model card no documenta el dataset de entrenamiento, el número de pasos ni las métricas de evaluación, lo que impide verificar la calidad del ajuste.
-- El ajuste se realizó sobre pesos cuantizados en 4 bits, lo que puede degradar la precisión respecto a un fine-tuning en precisión completa.
-- Riesgo de alucinación inherente a los modelos de 8B, especialmente en la generación de JSON si el esquema no se valida externamente.
-- Idioma limitado al inglés según la etiqueta de la model card; no se garantiza un rendimiento adecuado en castellano.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Para producción, se recomienda validar el esquema JSON de salida y establecer un fallback ante respuestas mal formadas.
+- Precisión limitada: el 73 % de acierto estricto sobre 77 clases implica que aproximadamente uno de cada cuatro tickets se clasifica incorrectamente, lo que exige revisión humana o umbrales de confianza en producción.
+- Entrenamiento corto: solo 250 pasos y 0,2 épocas, lo que sugiere un ajuste superficial y posible infrautilización del dataset.
+- Idioma: el adaptador está etiquetado únicamente para inglés; su comportamiento en castellano u otros idiomas no está evaluado.
+- Sesgos: no se documentan análisis de sesgo; al entrenarse sobre Banking77, puede heredar los sesgos de dominio y de distribución de ese dataset.
+- Riesgo de alucinación: aunque el formato JSON es estricto, el contenido de `intent` y `department` puede ser incorrecto o inventar categorías fuera de las 77 si la entrada es ambigua o anómala.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-8B y del checkpoint Unsloth utilizados.
+- Producción: no se documentan pruebas de robustez ante entradas adversarias, mensajes muy largos ni ruido tipográfico.
+- Fecha de creación: el repositorio figura creado en 2026-12-05, dato que conviene contrastar antes de citarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KVimal-ai/qwen3-8b-banking77-json-triage
-- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen3-8B-unsloth-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Dataset Banking77 (referencia inferida): https://huggingface.co/datasets/PolyAI/banking77
+- Modelo base: https://huggingface.co/unsloth/Qwen3-8B-unsloth-bnb-4bit
+- Dataset Banking77: https://huggingface.co/datasets/PolyAI/banking77
+- Unsloth (framework de entrenamiento): https://github.com/unslothai/unsloth

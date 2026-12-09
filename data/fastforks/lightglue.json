@@ -5,7 +5,7 @@
   "author": "fastforks",
   "url": "https://huggingface.co/fastforks/lightglue",
   "created_at": "2026-11-15T21:15:05.000Z",
-  "updated_at": "2026-12-02T14:09:11.000Z",
+  "updated_at": "2026-12-07T13:26:26.000Z",
   "license": "see-model-card",
   "license_family": "unknown",
   "pipeline_tag": "image-to-image",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "fastforks",
+    "lightglue",
     "matching",
     "dense-matching",
     "image-matching",
@@ -25,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

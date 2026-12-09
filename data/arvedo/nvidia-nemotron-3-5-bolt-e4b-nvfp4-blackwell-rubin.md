@@ -2,111 +2,110 @@
 
 ## Resumen
 
-Nemotron-3.5-Bolt-E4B-NVFP4-Blackwell-Rubin es una cuantización de 4 bits en formato NVFP4 del modelo `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, publicada por el usuario arvedo. El modelo base deriva de `google/gemma-4-E4B-it` y ha sido postentrenado por NVIDIA; esta versión cuantizada está pensada específicamente para GPUs NVIDIA Blackwell y Rubin, e incluye soporte multimodal de visión y audio. El resultado es un modelo de 7.996.156.490 parámetros totales que reduce el peso en disco de 14,89 GiB a 6,00 GB (5,20 GiB de VRAM) manteniendo, según el autor, más del 99,6 % de la precisión del BF16 original.
+Nemotron-3.5-Bolt-E4B-NVFP4-Blackwell-Rubin es una cuantizacion NVFP4 de 4 bits del modelo `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, publicada por el usuario `arvedo`. El modelo base es un post-entrenamiento de `google/gemma-4-E4B-it` con aproximadamente 8.000 millones de parametros totales, y esta variante comprime los pesos desde 14,89 GiB en BF16 hasta 6,00 GB en disco (5,20 GiB de VRAM en tiempo de ejecucion), manteniendo segun el autor mas del 99,6 % de la precision del original.
 
-La relevancia de esta ficha radica en que combina tres factores poco habituales en el ecosistema open source: cuantización de precisión muy baja (W4A4) calibrada para contexto de 128k, recuperación completa de las capacidades de visión y audio tras la cuantización, y un rendimiento de decodificación en contexto largo aproximadamente el doble que el modelo BF16 en vLLM. Está orientada a despliegues en hardware Blackwell (por ejemplo, DGX Spark GB10) donde los Tensor Cores FP4 permiten explotar el formato NVFP4 de forma nativa.
+La relevancia de esta ficha radica en que combina cuantizacion de muy baja precision (NVFP4 W4A4 para las capas transformer, MXFP8 para los codificadores de vision y audio) con soporte multimodal completo (texto, imagen y audio) y una ventana de contexto de 128k tokens. Esta disenada especificamente para GPUs NVIDIA Blackwell y Rubin, aprovechando los Tensor Cores FP4 nativos, y se sirve mediante vLLM con kernels Triton personalizados para las tablas de embeddings.
 
-El modelo se distribuye únicamente en safetensors para vLLM (no hay pesos GGUF en este repositorio, aunque el autor publica una edición GGUF separada). La licencia es OpenMDW 1.1, y los idiomas declarados son inglés, alemán, francés, español, italiano y japonés.
+El resultado es un modelo omni-modal que cabe en hardware de consumo de gama alta y en aceleradores de borde como el DGX Spark GB10, con una velocidad de decodificacion en contexto largo aproximadamente el doble que la version BF16. La licencia es OpenMDW 1.1, lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4 E4B, `Gemma4ForConditionalGeneration`) con cuantización NVFP4 W4A4 y MXFP8 en codificadores |
-| Parametros totales | 7.996.156.490 (de los cuales 3.490 millones corresponden a tablas de embedding Token y PLE) |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 128k (calibración de cuantización a 128k; contexto nativo del modelo base no detallado) |
-| Tipos de cuantizacion | NVFP4 (W4A4) en capas transformer; MXFP8 (E4M3 con escalas de bloque E8M0 de 32 elementos) en codificadores de visión y audio; FP8 en tablas de embedding (edición estándar); lm_head en 4 bits con kernel `B12xBlockscaledLinear` (W4A16) |
+| Arquitectura | Transformer denso (base Gemma 4 E4B), con modulos de vision y audio; cuantizacion NVFP4/MXFP8 |
+| Parametros totales | 7.996.156.490 (~8B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens |
+| Tipos de cuantizacion | NVFP4 (W4A4) en capas transformer; MXFP8 (E4M3 + E8M0, escalas de bloque 32) en codificadores de vision y audio; lm_head en 4 bits B12xBlockscaledLinear (W4A16); embeddings en FP8 (edicion estandar) o NVFP4 (edicion low-memory) |
 | Idiomas soportados | en, de, fr, es, it, ja |
-| Licencia | OpenMDW 1.1 (`openmdw-1.1`) |
-| Formato de pesos | safetensors (librería vLLM); existe edición GGUF separada publicada por el mismo autor |
+| Licencia | OpenMDW 1.1 (openmdw-1.1) |
+| Formato de pesos | safetensors (vLLM); existe repo hermano en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal derivado de `google/gemma-4-E4B-it`, postentrenado por NVIDIA como parte de la familia Nemotron 3.5. La arquitectura incluye 42 capas transformer y un mecanismo de embeddings por capa (Per-Layer Embedding, PLE) con tablas de búsqueda de dimensiones `[262144, 13312]`, que suman 3.490 millones de parámetros y constituyen una parte sustancial del total. El pipeline declarado es `image-text-to-text`, con codificadores separados para visión y audio.
+El modelo base es un transformer denso derivado de `google/gemma-4-E4B-it`, con 42 capas transformer y aproximadamente 8.000 millones de parametros. Incorpora un esquema de embeddings por capa (Per-Layer Embeddings, PLE) con tablas de busqueda de 3,49B parametros de forma `[262144, 13312]`, junto con modulos separados para codificacion de vision y audio que habilitan el pipeline `image-text-to-text`. La ventana de contexto alcanza los 128k tokens y el modelo fue calibrado para cuantizacion sobre esa longitud de contexto.
 
-Esta versión concreta no reentrena el modelo: aplica cuantización post-entrenamiento con NVIDIA ModelOpt. Las 42 capas transformer se empaquetan en NVFP4 con calibración a 128k de contexto; los codificadores de visión y audio se cuantizan en MXFP8 con escalas de bloque de 32 elementos; el `lm_head` usa un kernel de 4 bits `B12xBlockscaledLinear` en modo W4A16. Las búsquedas de embedding se aceleran mediante kernels Triton de un solo lanzamiento (`_nemo_fp8_embed_kernel` en la edición estándar). La edición LowMemory, publicada aparte, empaqueta los embeddings en NVFP4 con un kernel de decodificación de registros fusionado (`_nemo_nvfp4_embed_kernel`, v5 de `vllm_nemotron_patch.py`). No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el postentrenamiento de NVIDIA.
+Esta variante no reentrena el modelo, sino que aplica cuantizacion post-entrenamiento con NVIDIA ModelOpt. Las capas transformer se empaquetan en NVFP4 (W4A4) con calibracion a 128k de contexto; los codificadores de vision y audio usan MXFP8 con escalas de bloque de 32 elementos (E4M3 + E8M0); el `lm_head` se sirve con un kernel B12xBlockscaledLinear de 4 bits (W4A16). La edicion estandar almacena las tablas de embeddings en FP8 mediante `_nemo_fp8_embed_kernel`, mientras que la edicion low-memory las empaqueta en NVFP4 y usa un kernel Triton fusionado (`_nemo_nvfp4_embed_kernel` v5) que lee un 44 % menos de bytes por lookup. El autor reporta que la cuantizacion preserva el 99,6 % de la precision BF16 en texto y paridad superior al 100 % en vision y audio.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en seis idiomas (en, de, fr, es, it, ja).
-- Razonamiento matemático, resolución de problemas y respuesta a instrucciones, evaluados por el autor sobre 16 benchmarks de matemáticas, código, razonamiento y seguimiento de instrucciones.
-- Generación y comprensión de código.
-- Comprensión de imágenes (visión) mediante codificador MXFP8, con pipeline image-text-to-text.
-- Comprensión de audio mediante codificador MXFP8.
-- Procesamiento de contexto largo, con cuantización calibrada a 128k tokens.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni de razonamiento agéntico multi-paso.
-- No se documenta un modo "thinking" explícito.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Comprension de imagenes (image-text-to-text): descripcion, respuesta a preguntas visuales y analisis de contenido grafico.
+- Comprension de audio: transcripcion y respuesta a preguntas sobre contenido sonoro.
+- Procesamiento de contexto largo de hasta 128.000 tokens.
+- Capacidades multilingues en ingles, aleman, frances, espanol, italiano y japones.
+- Soporte de tool calling y function calling heredado del modelo base (no verificado de forma independiente en esta ficha).
+- Razonamiento multi-paso y uso en pipelines de agentes (no verificado de forma independiente).
+- Modo de razonamiento extendido segun el modelo base (no detallado en la informacion disponible).
 
 ## Casos de uso
 
-- Análisis de documentos extensos con imágenes intercaladas: la ventana de 128k y el codificador de visión permiten procesar informes, contratos o manuales con figuras en una sola pasada, sin trocear el contenido.
-- Transcripción y análisis de reuniones o notas de voz: el codificador de audio MXFP8 permite alimentar el modelo con audio y obtener resúmenes o respuestas en los seis idiomas soportados.
-- Asistencia técnica multilingüe: al cubrir en, de, fr, es, it y ja, puede atender consultas de soporte en varios mercados europeos y japonés con un único despliegue.
-- Despliegue en estaciones de trabajo con GPU Blackwell de gama profesional: con 5,20 GiB de VRAM en la edición estándar, cabe en tarjetas de 8-16 GB y deja margen para el contexto y el resto del pipeline.
-- Procesamiento por lotes de contexto largo en servidor: el autor reporta 46.853 tok/s de prefill y 491,5 tok/s de decodificación pura a concurrencia 32 en DGX Spark GB10, lo que lo hace apto para ingesta masiva de documentos.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la pérdida de precisión de NVFP4 frente a BF16 en tareas de texto, visión y audio, dado que el autor publica los deltas por suite.
-- Pruebas locales sin GPU Blackwell: la edición GGUF del mismo autor permite validar el comportamiento del modelo en CPU o en `llama.cpp`, aunque sin las ventajas de velocidad de NVFP4.
+- Atencion al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 128k tokens e interpretar capturas de pantalla o imagenes enviadas por el usuario, lo que permite resolver incidencias tecnicas sin derivar a un agente humano en primera instancia.
+- Analisis de documentos escaneados: al combinar vision y contexto largo, puede procesar facturas, contratos o informes de varias paginas en una sola pasada y extraer campos estructurados o responder preguntas sobre el contenido.
+- Transcripcion y analisis de reuniones: el soporte de audio permite transcribir grabaciones y generar resumenes o actas directamente, sin necesidad de un pipeline ASR separado.
+- Asistente de codigo en local: con 5,20 GiB de VRAM en su edicion estandar, puede desplegarse en una estacion de trabajo con GPU Blackwell de gama consumer para autocompletado, explicacion de codigo y generacion de tests en un entorno sin conexion.
+- Despliegue en el borde (edge): su huella reducida lo hace apto para aceleradores como el DGX Spark GB10, donde el autor reporta 120,9 tok/s en decodificacion pura con contexto de 32k, suficiente para asistentes embebidos en tiempo real.
+- Procesamiento por lotes de alto rendimiento: con 46.853 tok/s de prefill en lote a concurrencia 32, es adecuado para tareas de clasificacion, extraccion de informacion o moderacion de contenido a gran escala en servidores con GPUs Blackwell.
+- Investigacion en cuantizacion: sirve como referencia reproducible para estudiar el impacto de NVFP4 y MXFP8 en modelos multimodales, dado que el autor publica metricas comparativas frente al BF16.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card:
+El autor proporciona resultados de evaluacion propios (suites internas de 20.565 preguntas de texto y 2.203 de vision y audio), no benchmarks academicos estandar como MMLU o HumanEval.
 
-| Suite | Modelo BF16 base | Esta cuantización NVFP4 | Delta |
+| Metrica | Base BF16 | NVFP4 estandar | NVFP4 low-memory |
 |---|---|---|---|
-| Texto (20.565 preguntas, 16 benchmarks) | 79,40 % | 79,09 % | -0,31 % |
-| Visión y audio (2.203 preguntas) | 73,40 % (referencia Gemma 4 E4B-IT BF16) | 73,81 % | paridad superior al 100 % |
-| Edición LowMemory, suite de texto | 79,09 % (edición estándar) | 78,74 % | -0,35 % |
-| Edición LowMemory, suite visión y audio | 73,81 % (edición estándar) | 73,72 % | 99,9 % de paridad |
+| Suite de texto (20.565 preguntas) | 79,40 % | 79,09 % (-0,31 %) | 78,74 % (-0,66 %) |
+| Suite vision y audio (2.203 preguntas) | referencia | 73,81 % (>100 % paridad) | 73,72 % (99,9 % paridad) |
+| Tamano en disco | 14,89 GiB | 6,00 GB | 4,79 GiB |
+| VRAM en ejecucion | 15,20 GiB | 5,20 GiB | 4,65 GiB |
 
-Rendimiento en DGX Spark GB10 con benchmark de Wikipedia de 32k (25.258 tokens de prompt por petición):
+Rendimiento en DGX Spark GB10 (benchmark Wikipedia, 25.258 tokens de prompt por peticion):
 
-| Métrica | BF16 base | NVFP4 |
+| Escenario | Base BF16 | NVFP4 |
 |---|---|---|
-| Decodificación pura a concurrencia 1 | 59,2 tok/s | 120,9 tok/s (2,04x) |
-| Decodificación pura a concurrencia 32 | sin memoria | 491,5 tok/s |
-| Prefill por lotes a concurrencia 32 | no disponible | 46.853,4 tok/s |
+| Decodificacion pura a concurrencia 1 | 59,2 tok/s | 120,9 tok/s (2,04x) |
+| Decodificacion pura a concurrencia 32 | sin memoria | 491,5 tok/s |
+| Prefill en lote a concurrencia 32 | no disponible | 46.853,4 tok/s |
 
-No se han publicado en la información disponible resultados desglosados por benchmark individual (MMLU, HumanEval, GSM8K u otros); solo se ofrece el agregado de las suites.
+No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5,20 GiB en la edición estándar; 4,65 GiB en la edición LowMemory. El modelo BF16 base requiere 15,20 GiB en ejecución.
-- GPU soportadas de forma nativa: NVIDIA Blackwell y Rubin, que disponen de Tensor Cores FP4 para NVFP4 y soporte de MXFP8. El autor cita explícitamente DGX Spark GB10 como plataforma de referencia.
-- GPU consumer: cabe en tarjetas con 8 GB o más de VRAM de arquitectura Blackwell. En GPUs anteriores (Ampere, Ada) no se puede explotar el formato NVFP4 de forma nativa y el rendimiento esperado no está documentado.
-- Opciones de despliegue: vLLM es la vía soportada (librería declarada y kernels Triton específicos). Para CPU o `llama.cpp` existe la edición GGUF publicada por el mismo autor, con 6,11 GB de pesos más 946 MB de mmproj.
-- Latencia y throughput: 120,9 tok/s de decodificación pura a concurrencia 1 y 491,5 tok/s a concurrencia 32 en DGX Spark GB10 con prompts de 32k; prefill de 46.853,4 tok/s a concurrencia 32.
-- Tamaño en disco: 6,00 GB (edición estándar), 4,79 GiB (LowMemory), 31,0 GB de repositorio total en Hugging Face.
+- VRAM estimada: 5,20 GiB en la edicion estandar y 4,65 GiB en la edicion low-memory para inferencia.
+- GPUs recomendadas: NVIDIA Blackwell (B200, GB200, RTX 50xx) y Rubin; el modelo depende de Tensor Cores FP4 nativos y no funciona correctamente en arquitecturas anteriores (Ampere, Hopper) sin soporte NVFP4.
+- Cabe en GPU consumer: si, en tarjetas Blackwell con al menos 8 GB de VRAM, como la RTX 5060 Ti o superiores.
+- Opciones de despliegue: vLLM (libreria oficial del repo, con flag `--revision low-memory` para la edicion reducida); llama.cpp mediante el repo hermano GGUF; no se mencionan Ollama ni TGI.
+- Latencia y throughput: 120,9 tok/s de decodificacion pura a 32k de contexto y concurrencia 1 en DGX Spark GB10; 491,5 tok/s a concurrencia 32; 46.853 tok/s de prefill en lote.
+- Almacenamiento: 6,00 GB (estandar), 4,79 GiB (low-memory) o 6,11 GB mas 532-946 MB de proyector multimodal en la version GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Modalidad |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Bolt-E4B-NVFP4 (esta ficha) | 7,996 mil M | 128k | NVFP4 W4A4 + MXFP8 | OpenMDW 1.1 | vLLM en Blackwell/Rubin; GGUF en repo aparte |
-| NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | 7,996 mil M (mismo base) | 128k | BF16 | OpenMDW 1.1 | vLLM; 14,89 GiB en disco |
-| Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio-LowMemory | 7,996 mil M (mismo base) | 128k | NVFP4 con embeddings en 4 bits | OpenMDW 1.1 | vLLM; 4,79 GiB en disco |
-| Gemma 4 E4B-IT BF16 (referencia del autor) | no disponible en la información | no disponible | BF16 | no disponible en la información | no disponible en la información |
+| Nemotron-3.5-Bolt-E4B-NVFP4 (esta ficha) | ~8B | 128k | NVFP4/MXFP8 | OpenMDW 1.1 | Texto, vision, audio |
+| Nemotron-3.5-Bolt-E4B-BF16 (base) | ~8B | 128k | BF16 | OpenMDW 1.1 | Texto, vision, audio |
+| Gemma-4-E4B-it (origen) | ~8B | no disponible | BF16/FP16 | Gemma terms | Texto, vision |
+| Versiones GGUF Q4_K_M de modelos ~8B | ~8B | variable | Q4_K_M | variable | segun modelo |
 
-La comparación relevante es interna a la familia: la edición estándar sacrifica 1,21 GB de disco y 0,55 GiB de VRAM frente a LowMemory a cambio de una precisión ligeramente superior (79,09 % frente a 78,74 % en texto). Frente al BF16 base, la cuantización reduce el consumo de VRAM un 65 % con un delta de precisión de -0,31 puntos en texto.
+La comparativa con modelos de otros fabricantes del mismo tamano no esta disponible en la informacion proporcionada. Frente a su modelo base, la principal ventaja es la reduccion de VRAM (5,20 GiB frente a 15,20 GiB) con una perdida de precision inferior al 0,7 % en las suites del autor, a cambio de requerir hardware Blackwell o Rubin.
 
 ## Limitaciones y advertencias
 
-- La cuantización NVFP4 W4A4 solo se aprovecha en hardware Blackwell o Rubin; en GPUs anteriores el modelo puede no cargar o rendir de forma muy inferior, y no se documenta compatibilidad.
-- El modelo está pensado para vLLM con los kernels y parches específicos del autor (`vllm_nemotron_patch.py`); no es un checkpoint portable a otros runtimes sin conversión.
-- La pérdida de precisión es pequeña pero real: -0,31 puntos en la suite de texto y -0,35 puntos en la edición LowMemory. En tareas de razonamiento fino o matemáticas puede amplificarse.
-- No se documentan evaluaciones de sesgo, toxicidad ni robustez frente a alucinaciones en la información disponible.
-- El contexto de 128k es la ventana de calibración de la cuantización; no se especifica si el modelo base soporta más contexto ni cómo se degrada más allá de esa longitud.
-- La licencia OpenMDW 1.1 impone condiciones que deben revisarse antes de uso comercial; no es una licencia permisiva tipo Apache 2.0 y el autor la declara como `license: other`.
-- El repositorio tiene 319 descargas y 0 likes en el momento de la ficha, lo que indica una validación comunitaria todavía muy limitada.
-- El modelo base es un postentrenamiento de Gemma 4 E4B-IT; las limitaciones idiomáticas y de conocimiento del modelo original se heredan, aunque solo se declaran seis idiomas.
-- No se documenta soporte de tool calling ni de flujos agénticos, por lo que no debe asumirse en producción sin validación previa.
+- Dependencia de hardware: el modelo usa instrucciones NVFP4 y MXFP8 que solo estan disponibles en GPUs NVIDIA Blackwell y Rubin; no es ejecutable de forma nativa en Ampere, Hopper ni en GPUs de otros fabricantes.
+- Benchmarks no estandarizados: las cifras de precision provienen de suites internas del autor, no de evaluaciones academicas independientes, por lo que no son directamente comparables con resultados publicados de MMLU, HumanEval o GSM8K.
+- Riesgo de alucinacion: inherente a los modelos de ~8B; la cuantizacion agresiva a 4 bits puede amplificar errores en tareas de razonamiento complejo o generacion de codigo.
+- Cobertura linguistica limitada: solo seis idiomas declarados (en, de, fr, es, it, ja); el rendimiento en espanol no se ha evaluado de forma independiente en la informacion disponible.
+- Licencia OpenMDW 1.1: es una licencia con terminos propios que deben revisarse antes de un uso comercial; no es una licencia permisiva tipo Apache 2.0 o MIT.
+- Madurez del ecosistema: el modelo se publico en octubre de 2026 y tiene 167 descargas, por lo que la validacion comunitaria es escasa; los kernels Triton personalizados requieren la version de vLLM compatible con el parche incluido.
+- La edicion GGUF esta pensada para pruebas en CPU o llama.cpp y el propio autor advierte que no ofrece mejoras de velocidad frente a un Q4_K_M nativo.
+- El modelo base es un post-entrenamiento de Gemma 4 E4B, por lo que hereda los sesgos y limitaciones del modelo original, no documentados en esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-Blackwell-Rubin
+- Repositorio Hugging Face: https://huggingface.co/arvedo/NVIDIA-Nemotron-3.5-Bolt-E4B-NVFP4-Blackwell-Rubin
+- Edicion low-memory: https://huggingface.co/arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio/tree/low-memory
+- Repo hermano GGUF: https://huggingface.co/arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio-GGUF
 - Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Modelo original de Google: https://huggingface.co/google/gemma-4-E4B-it
-- Edición LowMemory: https://huggingface.co/arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio-LowMemory
-- Edición GGUF: https://huggingface.co/arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio-GGUF
+- Modelo de origen Gemma 4 E4B: https://huggingface.co/google/gemma-4-E4B-it
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Patrocinador del hardware y la ingeniería de kernels: https://cdemy.de/
+- Patrocinador (infraestructura GPU): https://cdemy.de/

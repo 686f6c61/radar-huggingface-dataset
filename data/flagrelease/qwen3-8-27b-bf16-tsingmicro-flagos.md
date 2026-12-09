@@ -2,93 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-27B-BF16-tsingmicro-FlagOS es una adaptación del modelo Qwen3.8-27B de Alibaba, publicada por la comunidad FlagOS con soporte específico para el chip Tsingmicro. Forma parte de la iniciativa Day0 de FlagOS, que busca ofrecer despliegue inmediato de modelos open source sobre múltiples arquitecturas de aceleradores. Este modelo concreto está optimizado para el chip Tsingmicro, aunque la misma familia cubre otros diez aceleradores, incluyendo NVIDIA, Huawei Ascend, Moore Threads, Metax, Kunlunxin, Hygon, Tianshu Zhixin, Enflame y Alibaba T-Head.
+Qwen3.8-27B es un modelo de lenguaje y visión de 27.781 millones de parámetros desarrollado por Alibaba, distribuido bajo licencia Apache 2.0. Esta ficha concreta corresponde a la versión publicada por FlagRelease, el brazo de publicación del ecosistema FlagOS impulsado por la comunidad Zhongzhi (众智), que adapta el modelo original a aceleradores de IA de distintos fabricantes. El repositorio contiene pesos en BF16 (55,6 GB) preparados para su despliegue sobre chips Tsingmicro (清微智能) mediante la pila FlagOS, que integra FlagScale, FlagGems, FlagCX, FlagTree y un plugin de vLLM.
 
-El modelo base Qwen3.8-27B es un modelo denso híbrido de tipo GDN (vision-language) con 27.781 millones de parámetros, que soporta entrada multimodal y razonamiento. Esta versión FlagOS proporciona pesos en BF16, scripts de inferencia preconfigurados y una imagen de contenedor Docker lista para usar, con el objetivo de reducir el tiempo de despliegue a minutos. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
+La relevancia de esta variante no reside en el modelo en sí, sino en la capa de portabilidad: FlagOS permite ejecutar el mismo modelo sobre once familias de aceleradores (T-Head, NVIDIA, Moore Threads, MetaX, Kunlunxin, Ascend, Hygon, Iluvatar CoreX, Tsingmicro, Enflame y Sunrise) sin reescribir el stack de inferencia. NVIDIA y Moore Threads soportan despliegue en FP8, mientras que el resto opera en BF16, y se ha extendido la adaptación a plataformas ARM de borde con una variante W4A8 de baja precisión.
 
-La relevancia de este lanzamiento radica en la estandarización del despliegue de modelos Qwen sobre hardware alternativo a NVIDIA, un paso importante para la soberanía tecnológica y la reducción de costes en entornos de producción que no dependen exclusivamente de GPUs de gama alta.
+El modelo base es multimodal (visión-lenguaje), con soporte declarado de chino e inglés. La model card no detalla la longitud de contexto, la composición del dataset de entrenamiento ni el esquema de alineación, por lo que esos datos se marcan como no disponibles en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5MoeForCausalLM (híbrida densa GDN, vision-language) |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 204.800 tokens (configuración vLLM recomendada) |
-| Tipos de cuantizacion | BF16 (esta versión); FP8 e INT8 disponibles en otras variantes FlagOS |
-| Idiomas soportados | chino (zh), inglés (en) |
+| Arquitectura | Transformer multimodal (vision-lenguaje); tag de libreria `qwen3_5`; detalles internos no disponibles |
+| Parametros totales | 27.781.427.952 (27,78 B) |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 en este repo; FP8 en despliegue NVIDIA y Moore Threads; W4A8 en variante ARM edge (segun model card) |
+| Idiomas soportados | zh, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 55,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura híbrida densa GDN (probablemente una combinación de atención densa con mecanismos de visión), diseñada para tareas de razonamiento multimodal. La variante FlagOS utiliza la arquitectura declarada como `Qwen3_5MoeForCausalLM` en la sobreescritura de Hugging Face, lo que sugiere que el modelo base incorpora componentes de mezcla de expertos (MoE) dentro de su diseño híbrido. El checkpoint incluye soporte para multi-token prediction (MTP) integrado en el propio modelo, lo que acelera la decodificación especulativa.
+La model card identifica el modelo como vision-lenguaje y el tag de la libreria de Transformers es `qwen3_5`, lo que sitúa la arquitectura en la familia Qwen 3.5. No se especifican el número de capas, la dimensión oculta, el mecanismo de atención, el número de tokens de entrenamiento, la composición del corpus ni si hubo fases de RLHF o DPO. Tampoco se detalla el encoder visual ni la resolución de imagen soportada.
 
-La comunidad FlagOS ha realizado un trabajo de adaptación multiplataforma que incluye alineación de precisión y verificación de despliegue sobre el stack de software unificado FlagOS. Este proceso garantiza que los resultados de inferencia en chips alternativos sean consistentes con los obtenidos en la pila nativa de NVIDIA. Los datos de entrenamiento del modelo base no se han publicado en la información disponible; se sabe que Alibaba ha entrenado la familia Qwen3.8 con un enfoque en codificación, trabajo de oficina, investigación y tareas de horizonte largo.
+La innovación técnica documentada en este repositorio es de infraestructura, no de modelado: la adaptación multi-chip vía FlagOS. La pila incluye FlagScale (orquestación del ciclo de vida del modelo), FlagGems (biblioteca de operadores genéricos en Triton, neutral respecto al backend), FlagCX (comunicación distribuida), FlagTree (compilador unificado multi-backend compatible con el ecosistema Triton) y vllm-plugin-fl (integración con vLLM 0.20.2 en la imagen publicada). El objetivo declarado es "desarrollar una vez, ejecutar en cualquier sitio", eliminando la fragmentación entre stacks propietarios de cada fabricante de aceleradores.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: el modelo acepta entradas de imagen y texto, lo que permite tareas de comprensión visual y respuesta a preguntas sobre imágenes.
-- Razonamiento avanzado: incluye un parser de razonamiento `qwen3` en la configuración de vLLM, lo que indica soporte para cadenas de pensamiento y modos de razonamiento explícito.
-- Tool calling y function calling: la configuración recomendada activa `--enable-auto-tool-choice` con el parser `qwen3_xml`, lo que permite al modelo seleccionar y llamar herramientas externas de forma autónoma.
-- Soporte para agentes: la combinación de tool calling, razonamiento multi-paso y contexto largo (204.800 tokens) habilita la construcción de agentes autónomos que pueden planificar y ejecutar tareas complejas.
-- Multilingüe limitado: soporta chino e inglés, con posible degradación en otros idiomas.
-- Despliegue distribuido: preparado para inferencia multi-nodo y multi-GPU con tensor parallelism, pipeline parallelism y expert parallelism.
+- Generación de texto conversacional multi-turno en chino e inglés.
+- Procesamiento de imagen y texto (modelo vision-lenguaje): descripción de imágenes, respuesta a preguntas visuales y razonamiento sobre contenido gráfico.
+- Razonamiento de sentido común y tareas de tipo puzzle lógico, evidenciado por la evaluación en muSR (murder mysteries).
+- Razonamiento científico de nivel experto, evaluado con GPQA Diamond.
+- Servicio compatible con la API OpenAI de chat completions (`/v1/chat/completions`), lo que habilita integración directa con clientes existentes.
+- Integración documentada con AnythingLLM para interfaces de chat sobre documentos.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
+- Capacidades de audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente multimodal: el modelo puede procesar capturas de pantalla, documentos escaneados o imágenes de productos junto con texto, gestionando conversaciones de soporte con contexto largo (hasta 204.800 tokens) para mantener el historial completo de la interacción.
-- Generación de código asistida por imagen: un desarrollador puede proporcionar un diagrama de arquitectura o un mockup de interfaz y el modelo genera el código correspondiente, integrando tool calling para ejecutar pruebas o consultar documentación.
-- Análisis de documentos técnicos: con su ventana de contexto amplia, puede resumir y extraer información de manuales extensos, informes de investigación o especificaciones técnicas de cientos de páginas.
-- Agente de automatización de oficina: combinando tool calling y razonamiento multi-paso, puede orquestar flujos de trabajo que involucran calendarios, correos electrónicos y hojas de cálculo, tomando decisiones basadas en el contenido de los documentos.
-- Investigación académica asistida: el modelo puede analizar figuras y tablas de artículos científicos, responder preguntas sobre metodología y ayudar a redactar secciones de papers, manteniendo el contexto de múltiples fuentes.
-- Despliegue en entornos con hardware alternativo: organizaciones que utilizan aceleradores Tsingmicro (u otros chips soportados por FlagOS) pueden ejecutar un modelo de última generación sin depender de GPUs NVIDIA, reduciendo costes y dependencias.
+- Despliegue sobre aceleradores no NVIDIA: el caso de uso central de este repo. Un equipo con hardware Tsingmicro puede levantar el servicio con la imagen Docker preconfigurada y los pesos BF16, evitando portar manualmente kernels de atención o capas de normalización al backend propietario.
+- Sustitución de stack CUDA en entornos con restricciones de suministro: organizaciones que no pueden adquirir GPU NVIDIA encuentran en la adaptación FlagOS una vía para ejecutar un modelo de 27 B con API compatible con OpenAI sobre Ascend, Kunlunxin, Hygon o MetaX.
+- Asistente documental sobre AnythingLLM: la model card documenta explícitamente la integración, de modo que se puede montar un chat sobre corpus internos con el endpoint servido en el puerto 9003 y el cliente de escritorio de AnythingLLM.
+- Análisis de documentos con componente visual: al ser un modelo vision-lenguaje, permite extraer información de capturas, diagramas o formularios escaneados dentro de un pipeline de digitalización.
+- Razonamiento científico asistido: con resultados reportados de 90,4 en GPQA Diamond en el stack nativo NVIDIA, es adecuado para apoyo a investigación en dominios técnicos donde se requiere razonamiento de nivel posgrado.
+- Evaluación comparativa de backends: FlagOS publica validaciones de consistencia entre el stack nativo y el adaptado, lo que convierte este repo en una pieza útil para equipos que necesitan medir la degradación de precisión al migrar de NVIDIA a otro acelerador.
+- Prototipado en plataformas ARM de borde: la variante W4A8 mencionada en la model card habilita escenarios de inferencia en dispositivo con presupuesto de memoria reducido.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona resultados de evaluación comparando la pila nativa de NVIDIA con la pila FlagOS sobre el mismo hardware NVIDIA:
-
-| Metrica | Qwen3.8-27B-Nvidia-Origin | Qwen3.8-27B-Nvidia-FlagOS |
+| Benchmark | Qwen3.8-27B-Nvidia-Origin | Qwen3.8-27B-Tsingmicro-FlagOS |
 |---|---|---|
-| GPQA_Diamond | 88,89 | 89,9 |
-| MUSR | 71,96 | 69,05 |
+| musr_murder_mysteries | 76,8 | En evaluación |
+| GPQA_Diamond | 90,4 | En evaluación |
 
-Estos resultados indican que la pila FlagOS mantiene un rendimiento prácticamente equivalente al nativo, con una ligera mejora en GPQA_Diamond y una pequeña degradación en MUSR. No se han publicado benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
+Los valores corresponden al stack nativo sobre NVIDIA. La columna de Tsingmicro con FlagOS figura como "Evaluating" en la model card, por lo que no hay datos de rendimiento publicados para esta variante concreta. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de throughput o latencia en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos BF16 de 27.781 millones de parámetros ocupan aproximadamente 55,6 GB, por lo que se requiere al menos 64 GB de VRAM para inferencia en BF16 sin cuantización adicional.
-- GPU recomendadas: la configuración de despliegue de la model card utiliza 8 nodos con tensor-parallel-size 16 y pipeline-parallel-size 4, lo que implica un total de 64 GPUs. Sin embargo, según la documentación de SGLang, el modelo base Qwen3.8-27B puede ejecutarse en una sola GPU H200 (141 GB), RTX PRO 6000 o RTX 5090.
-- Compatibilidad con consumer GPUs: no es viable en GPUs de consumo convencionales (RTX 4090 con 24 GB) sin cuantización agresiva; con cuantización INT8 o FP8 podría ser posible en GPUs de 48 GB.
-- Opciones de despliegue: vLLM (recomendado en la model card), SGLang, y posiblemente llama.cpp u Ollama si se publican pesos GGUF.
-- Latencia y throughput: no se han publicado datos específicos de latencia o throughput en la información disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 55,6 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica requiere del orden de 64-80 GB por instancia.
+- La imagen Docker documentada usa `--shm-size=128g` y `--privileged` con acceso a `/sys`, `/dev` y `/lib/modules`, lo que indica acceso directo a los dispositivos del acelerador.
+- El script de arranque se denomina `serve_27B_dp.sh`, sugiriendo despliegue con paralelismo de datos sobre varias instancias de chip.
+- GPU recomendadas: no disponible de forma explícita; el destino de este repo es Tsingmicro. Para el modelo base, el stack de referencia es NVIDIA con soporte FP8, lo que reduce el requisito de memoria aproximadamente a la mitad respecto a BF16.
+- Encaje en GPU de consumo: no disponible. Con 27,78 B de parámetros en BF16 no cabe en tarjetas de 24 GB; requeriría cuantización a 4 bits (no publicada en este repo) para acercarse a ese rango.
+- Opciones de despliegue: vLLM 0.20.2 con vllm-plugin-fl dentro de la imagen FlagOS; el resto de runtimes (llama.cpp, Ollama, TGI) no están documentados para esta variante.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-27B (FlagOS) | 27,78B | 204.800 | Híbrida GDN + MoE | Apache 2.0 | Hugging Face, ModelScope |
-| Qwen3-30B-A3B (referencia) | 30B total, 3B activos | 32.768 | MoE | Apache 2.0 | Hugging Face |
-| Qwen2.5-32B | 32,8B | 131.072 | Densa | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.8-27B (esta ficha, FlagOS/Tsingmicro) | 27,78 B | no disponible | Apache 2.0 | Vision-lenguaje, adaptado a 11 familias de chips vía FlagOS |
+| Qwen3.8-27B (stack nativo NVIDIA) | 27,78 B | no disponible | Apache 2.0 | Referencia de precisión; soporta FP8; GPQA Diamond 90,4 |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos en la información disponible |
 
-La comparativa se basa en modelos de la misma familia Qwen con tamaño similar. Qwen3.8-27B destaca por su contexto mucho más largo (204.800 tokens) y su naturaleza multimodal, mientras que Qwen3-30B-A3B es un MoE más eficiente en inferencia. Qwen2.5-32B es una alternativa densa con buen rendimiento pero sin capacidades multimodales.
+No se dispone de información sobre modelos comparables de otros fabricantes en el material proporcionado, por lo que no se puede establecer una comparación cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se ha publicado información específica sobre sesgos; como modelo entrenado principalmente con datos en chino e inglés, puede presentar sesgos culturales y lingüísticos de esos dominios.
-- Riesgo de alucinación: no se han publicado tasas de alucinación específicas; como todo modelo generativo, puede producir información falsa o inventada, especialmente en tareas de razonamiento complejo.
-- Limitaciones de idioma: solo soporta chino e inglés de forma fiable; el rendimiento en otros idiomas puede ser significativamente inferior.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial sin restricciones, pero es recomendable revisar los términos de la licencia del modelo base Qwen3.8 de Alibaba.
-- Requisitos de despliegue: la configuración recomendada requiere 8 nodos con 64 GPUs, lo que limita su uso a entornos con infraestructura de gran escala; el despliegue en un solo nodo requiere GPUs de alta gama con al menos 80 GB de VRAM.
-- Dependencia del stack FlagOS: el rendimiento verificado se ha validado con la pila de software FlagOS; el uso con otras pilas puede requerir ajustes adicionales.
-- Fecha de creación: el modelo se publicó en agosto de 2026, por lo que es relativamente reciente y puede tener problemas no documentados.
+- Solo se declaran los idiomas chino e inglés; el rendimiento en castellano no está validado y probablemente sea inferior.
+- No se documenta la longitud de contexto, lo que impide planificar cargas de trabajo con documentos largos sin una prueba previa.
+- Los benchmarks de esta variante concreta están pendientes ("Evaluating"); no hay evidencia publicada de que la precisión se mantenga tras la adaptación a Tsingmicro.
+- El modelo base es propenso a alucinaciones como cualquier LLM de su clase; no se documentan tasas de error ni mitigaciones específicas.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero conviene verificar las licencias de la imagen Docker y de los componentes FlagOS por separado.
+- El despliegue requiere `--privileged` y montaje de `/sys` y `/dev`, lo que otorga al contenedor acceso amplio al host: riesgo de seguridad relevante en entornos multiusuario.
+- El repositorio tiene 30 descargas y 0 likes, con lo que la validación por parte de la comunidad es prácticamente nula.
+- La imagen Docker está alojada en `harbor.baai.ac.cn` con un tag largo y específico; la disponibilidad a largo plazo de ese registro no está garantizada.
+- No se especifican requisitos de versión de driver ni de firmware del acelerador Tsingmicro.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FlagRelease/Qwen3.8-27B-BF16-tsingmicro-FlagOS
-- Variante FP8 para Enflame: https://huggingface.co/FlagRelease/Qwen3.8-2.4T-A95B-FP8-enflame-FlagOS
-- Variante FP8 para Moore Threads: https://huggingface.co/FlagRelease/Qwen3.8-2.4T-A95B-FP8-mthreads-FlagOS
-- Documentación de despliegue con SGLang: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen3.8-27B
-- Repositorio FlagOS en GitHub: https://github.com/flagos-ai/FlagRelease
-- Información sobre Qwen3.8 en OpenLM.ai: https://openlm.ai/qwen3.8/
+- Repositorio Hugging Face: https://huggingface.co/FlagRelease/Qwen3.8-27B-BF16-tsingmicro-FlagOS
+- AnythingLLM: https://anythingllm.com/
+- Triton (dependencia de FlagGems): https://github.com/openai/triton
+- Repositorio de FlagOS, FlagScale, FlagGems, FlagCX y FlagTree: no disponible en la información proporcionada
+- Paper técnico del modelo Qwen3.8-27B: no disponible en la información proporcionada
+- Demo o espacio de inferencia: no disponible en la información proporcionada

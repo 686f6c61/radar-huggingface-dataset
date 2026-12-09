@@ -2,141 +2,121 @@
 
 ## Resumen
 
-El modelo `dronefreak/bdd100k-weather-resnet18` es un clasificador de imagenes de escenas de conduccion que predice la condicion meteorologica a partir de una unica fotografia de carretera. Se trata de un ResNet-18 (11,2 millones de parametros) afinado sobre el conjunto BDD100K Weather Classification, una tarea no oficial derivada del campo `attributes.weather` de las anotaciones de BDD100K. La salida es una de siete clases: `clear`, `partly cloudy`, `overcast`, `rainy`, `snowy`, `foggy` y `unknown`.
+`dronefreak/bdd100k-weather-resnet18` es un clasificador de imagenes basado en ResNet-18, afinado sobre el dataset BDD100K Weather Classification para predecir la condicion meteorologica de una escena de conduccion en siete clases: clear, partly cloudy, overcast, rainy, snowy, foggy y unknown. Lo desarrolla el usuario dronefreak como parte del proyecto BDD100K-Toolkit, un conjunto de herramientas para preparar BDD100K, entrenar modelos sobre el y evaluarlos con las mismas metricas y particiones.
 
-Lo publica el usuario `dronefreak` como parte de BDD100K-Toolkit, una herramienta orientada a preparar el dataset, entrenar modelos sobre el y evaluarlos con las mismas metricas y los mismos splits. El checkpoint esta implementado con la libreria `timm` sobre PyTorch y se distribuye bajo licencia Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
+El modelo parte de los pesos preentrenados `timm/resnet18.a1_in1k` y se distribuye en formato safetensors con 11.189.703 parametros (11,2 M), un tamano de repositorio de 0,1 GB y licencia Apache 2.0. Se integra de forma nativa con la libreria `timm` mediante `timm.create_model("hf-hub:...")`, lo que permite cargarlo con una sola linea y obtener la configuracion de preprocesado (tamano de entrada, media, desviacion tipica y nombres de etiquetas) directamente desde el `config.json` del repositorio.
 
-Su relevancia practica esta en dos frentes. Por un lado, sirve como etiquetador automatico de clima para curar y filtrar datasets de conduccion autonomo, y como modulo de enrutado condicional en pipelines de percepcion (activar deslluvia o desempanado solo cuando hace falta). Por otro, es un baseline reproducible y ligero (repo de 0,1 GB) que cabe en hardware de gama media y en dispositivos de borde. Conviene tener presente desde el principio que la clase `foggy` no se clasifica correctamente en el split de evaluacion, con 13 imagenes y 0% de recall.
+Su relevancia es practica: la clasificacion meteorologica por imagen es un componente habitual en pipelines de conduccion autonoma y vision para vehiculos, donde las condiciones de iluminacion y climatologia condicionan la decision de otros modulos (deteccion, planificacion, activacion de sistemas de asistencia). El modelo es pequeno, rapido y facil de desplegar en hardware modesto, aunque con un rendimiento desigual por clase que conviene tener en cuenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 (CNN con conexiones residuales; implementacion `resnet18` de `timm`) |
-| Parametros totales | 11,2 millones |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificacion de imagenes; entrada fija de 224 x 224 px) |
-| Tipos de cuantizacion | no disponible; el repositorio solo publica pesos en precision completa. Es cuantizable a int8/fp16 con herramientas estandar (ONNX Runtime, TensorRT, OpenVINO), pero el autor no reporta resultados de esas variantes |
-| Idiomas soportados | no aplica (modelo de vision; no procesa texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | checkpoint PyTorch `.pt` (`best.pt`) con las claves `model_name`, `state_dict`, `class_names`, `imgsz`, `mean` y `std`. No se publican safetensors, ONNX ni GGUF |
-| Tarea | Clasificacion de imagen multiclase (7 clases) |
-| Clases | `clear`, `partly cloudy`, `overcast`, `rainy`, `snowy`, `foggy`, `unknown` |
-| Framework | PyTorch + `timm` (`torch.load(..., weights_only=True)` compatible) |
-| Preprocesado | Redimensionado a 224 x 224, `ToTensor`, normalizacion con la media y desviacion tipica almacenadas en el propio checkpoint |
-| Tamano del repositorio | 0,1 GB |
-| Dataset de entrenamiento | `dronefreak/BDD100K-Weather-Classification` (derivado de BDD100K) |
+| Arquitectura | ResNet-18 (red neuronal convolucional con conexiones residuales) |
+| Parametros totales | 11.189.703 (11,2 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF u ONNX) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (pesos principales) y `best.pt` (checkpoint de entrenamiento con pesos EMA y metadatos) |
 
 ## Arquitectura y entrenamiento
 
-La red es un ResNet-18 estandar, es decir, una CNN de 18 capas con bloques residuales que mitigan el problema de desvanecimiento del gradiente mediante conexiones de identidad. No incorpora atencion, mecanismos de mezcla de expertos ni componentes de estado (SSM); es una arquitectura puramente convolucional, con una capa final de clasificacion reconfigurada al numero de clases del dataset (`num_classes` se toma del propio checkpoint). Con 11,2 M de parametros y una entrada de 224 x 224 px, el coste computacional es bajo comparado con los transformers de vision habituales.
+La arquitectura es una ResNet-18 clasica, compuesta por un tronco convolucional con bloques residuales y una cabeza de clasificacion lineal adaptada a siete clases de salida. El modelo base es `timm/resnet18.a1_in1k`, preentrenado en ImageNet-1k, sobre el que se realiza un ajuste fino supervisado con el dataset BDD100K Weather Classification.
 
-El ajuste fino se realizo con los siguientes hiperparametros declarados en la model card: batch size 128, resolucion de imagen 224, un maximo de 50 epocas, entrenamiento detenido en la epoca 19 y mejor checkpoint en la epoca 9, seleccionado por macro F1 sobre el split de validacion, con paciencia de early stopping de 10 epocas. El optimizador, el learning rate, el esquema de decaimiento y las tecnicas de aumento de datos no estan disponibles: ese bloque de la model card aparece truncado en la informacion proporcionada. No se menciona ningun uso de RLHF, DPO ni ajuste por preferencias, algo que no aplica a un clasificador de imagen.
-
-La tarea se construye extrayendo el campo `attributes.weather` de BDD100K y mapeandolo a siete categorias, siguiendo el dataset de Kaggle con el mismo nombre. La model card aclara explicitamente que se trata de una tarea no oficial, lo que implica que la particion train/valid/test, los criterios de mapeo de etiquetas y el tratamiento de los casos ambiguos (la clase `unknown`) son decisiones del autor y no un estandar del benchmark original.
+El dataset de entrenamiento deriva del campo `attributes.weather` de BDD100K, una tarea no oficial que sigue el dataset de Kaggle del mismo nombre. La evaluacion se realiza sobre la particion `test` de 10.000 imagenes. La model card no detalla el numero de tokens ni la composicion exacta del conjunto de entrenamiento, ni si se aplicaron tecnicas de aumento de datos o regularizacion mas alla del ajuste fino estandar. El checkpoint `best.pt` conserva pesos EMA y metadatos de entrenamiento, lo que sugiere el uso de media movil exponencial de pesos durante el entrenamiento.
 
 ## Capacidades
 
-- Clasificacion de imagen multiclase en siete categorias meteorologicas a partir de una fotografia de escena de conduccion.
-- Reconocimiento robusto de condiciones frecuentes en BDD100K: `clear` (F1 91,27%), `snowy` (78,09%), `rainy` (74,55%), `unknown` (73,29%), `overcast` (67,58%) y `partly cloudy` (65,35%).
-- Salida de probabilidades por clase (softmax), util para umbralizar decisiones o encadenar con un segundo modulo.
-- Inferencia sobre imagenes individuales, con preprocesado reproducible integrado en el checkpoint (media, desviacion tipica y tamano de entrada).
-- Uso como etiquetador automatico para anotar o filtrar grandes volumenes de fotogramas de video de conduccion.
-- Capacidad de servir como extractor de caracteristicas convolucionales (backbone), ya que el `state_dict` de ResNet-18 es reutilizable para otras cabezas.
-- Sin soporte de tool calling, function calling, agentes, razonamiento multi-paso, texto, audio ni video nativo: el modelo procesa una unica imagen y devuelve una etiqueta.
+- Clasificacion de imagenes en siete clases meteorologicas: clear, partly cloudy, overcast, rainy, snowy, foggy y unknown.
+- Prediccion de probabilidades por clase mediante softmax, con acceso a la etiqueta ganadora y su confianza.
+- Integracion directa con `timm` y `torchvision` para preprocesado estandarizado (redimensionado, normalizacion con media y desviacion tipica configuradas).
+- Inferencia sobre imagenes RGB individuales o lotes, adecuada para pipelines de vision por computador.
+- Capacidad de servir como modulo auxiliar en sistemas de conduccion autonoma para condicionar el comportamiento de otros componentes.
+- Soporte de carga desde Hugging Face Hub mediante `hf-hub:dronefreak/bdd100k-weather-resnet18`.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni procesamiento de audio.
 
 ## Casos de uso
 
-- Etiquetado y curacion de datasets de conduccion autonomo: dado un conjunto de fotogramas extraidos de video, el modelo asigna la condicion meteorologica a cada imagen, lo que permite construir subconjuntos equilibrados por clima o descartar escenas poco representadas antes de entrenar un detector.
-- Evaluacion de robustez de modelos de percepcion: aplicando el clasificador como etiquetador auxiliar, se puede desagregar la precision de un detector de objetos por condicion meteorologica y detectar degradaciones que las metricas agregadas ocultan.
-- Enrutado condicional en pipelines ADAS: si la etiqueta es `rainy` o `snowy`, el sistema puede activar modulos especificos de mejora de imagen, ajustar umbrales de deteccion o reducir la velocidad recomendada. Con 224 x 224 px y 11,2 M de parametros, el coste de ejecutar este clasificador en cada fotograma es minimo.
-- Monitorizacion de flotas y logistica: a partir de las camaras ya instaladas en los vehiculos, clasificar las condiciones de la via para generar informes de riesgo por tramo horario, planificar mantenimiento o avisar de cambios bruscos de visibilidad.
-- Control de calidad en anotacion: verificar que las etiquetas meteorologicas de un dataset externo son coherentes con el contenido de la imagen, marcando discrepancias para revision humana.
-- Inferencia en dispositivo de borde: por su tamano, es viable en plataformas embebidas (Jetson, SoC con acelerador de vision) para preprocesado local, evitando enviar video a la nube.
-- Investigacion academica y docencia: sirve como baseline reproducible de bajo coste para comparar backbone convolucionales, estrategias de aumento de datos o funciones de perdida en una tarea de clima de siete clases.
-- Sistema de alerta de niebla: solo como componente auxiliar y nunca como unico sensor, dado que el modelo no detecta la clase `foggy` de forma fiable (recall 0% en el split de evaluacion).
+- Clasificacion meteorologica en tiempo real para vehiculos autonomos: el modelo procesa cada fotograma de camara y etiqueta la condicion climatica, permitiendo que el sistema de planificacion ajuste la velocidad o active modos de conduccion conservadores en lluvia o nieve.
+- Preprocesado de datasets de conduccion: se puede usar para etiquetar automaticamente grandes colecciones de imagenes de carretera por condicion meteorologica, filtrando o estratificando datos antes de entrenar otros modelos de deteccion o segmentacion.
+- Sistemas de asistencia a la conduccion (ADAS): integrado en el pipeline de percepcion, informa a los modulos de control sobre visibilidad reducida o calzada deslizante, activando alertas al conductor o ajustando los sistemas de frenado.
+- Monitorizacion de flotas y logistica: clasificacion de imagenes de camaras de vehiculos para analizar las condiciones meteorologicas encontradas en rutas y correlacionarlas con incidencias o retrasos.
+- Investigacion en vision por computador: modelo de referencia ligero para experimentos de clasificacion de escenas de conduccion, con metricas reproducibles sobre una particion de test fija.
+- Despliegue en dispositivos de borde: con 11,2 M de parametros y un repositorio de 0,1 GB, es viable en GPUs de consumo, sistemas embebidos con aceleracion y CPUs, lo que facilita su uso en vehiculos o unidades de computo limitadas.
+- Filtrado de contenido en plataformas de video o imagen: clasificacion de escenas de trafico por clima para organizar o moderar contenido audiovisual.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split `test` (10.000 imagenes) del dataset BDD100K Weather Classification. Los valores estan marcados como no verificados (`verified: false`) en el model-index.
+Resultados declarados por el autor sobre la particion `test` (10.000 imagenes) del dataset BDD100K Weather Classification. No verificados de forma independiente.
 
 | Metrica | Valor |
 |---|---|
-| Top-1 accuracy | 82,19% |
-| Top-5 accuracy | 99,85% |
-| Macro F1 | 64,30% |
-| Balanced accuracy | 62,97% |
-| Macro precision | 66,08% |
-| Macro recall | 62,97% |
+| Top-1 accuracy | 82,19 % |
+| Top-5 accuracy | 99,85 % |
+| Macro F1 | 64,30 % |
+| Balanced accuracy | 62,97 % |
+| Macro precision | 66,08 % |
+| Macro recall | 62,97 % |
 
-Desglose por clase en el mismo split:
+Rendimiento por clase:
 
 | Clase | Precision | Recall | F1 | Imagenes de test |
 |---|---|---|---|---|
-| clear | 89,68% | 92,93% | 91,27% | 5346 |
-| foggy | 0,00% | 0,00% | 0,00% | 13 |
-| overcast | 67,44% | 67,72% | 67,58% | 1239 |
-| partly cloudy | 68,19% | 62,74% | 65,35% | 738 |
-| rainy | 83,90% | 67,07% | 74,55% | 738 |
-| snowy | 83,33% | 73,47% | 78,09% | 769 |
-| unknown | 70,06% | 76,84% | 73,29% | 1157 |
-
-No se han publicado resultados de benchmarks en la informacion disponible para tareas distintas de esta clasificacion (no hay ImageNet, MMLU, HumanEval ni similares).
+| clear | 89,68 % | 92,93 % | 91,27 % | 5346 |
+| foggy | 0,00 % | 0,00 % | 0,00 % | 13 |
+| overcast | 67,44 % | 67,72 % | 67,58 % | 1239 |
+| partly cloudy | 68,19 % | 62,74 % | 65,35 % | 738 |
+| rainy | 83,90 % | 67,07 % | 74,55 % | 738 |
+| snowy | 83,33 % | 73,47 % | 78,09 % | 769 |
+| unknown | 70,06 % | 76,84 % | 73,29 % | 1157 |
 
 ## Requisitos de hardware
 
-- Tamano de los pesos (estimacion a partir de 11,2 M de parametros): unos 45 MB en fp32, unos 22 MB en fp16 y unos 11 MB en int8.
-- VRAM para inferencia: por debajo de 1 GB en fp32 con batch 1 e incluyendo el contexto de CUDA (estimacion). El entrenamiento declarado con batch 128 a 224 x 224 px requiere del orden de 2-4 GB en fp32 con precision mixta (estimacion, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con 2 GB o mas. Funciona sin problemas en RTX 3050, RTX 3060, RTX 4060, RTX 4090, T4, L4, A10, L40S. En A100 o H100 es claramente sobredimensionado para un modelo de este tamano.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, e incluso en iGPU integradas para inferencia puntual.
-- Edge y CPU: viable en CPU x86 moderna (latencia no medida) y en plataformas embebidas tipo Jetson Nano, Jetson Orin o Raspberry Pi 5 con un runtime optimizado. La latencia y el throughput concretos no estan disponibles en la informacion proporcionada.
-- Opciones de despliegue: PyTorch + `timm` como ruta de referencia (script de uso incluido en la model card), exportacion a TorchScript, ONNX Runtime, TensorRT, OpenVINO, y servidores de inferencia como Triton Inference Server o TorchServe. No aplica llama.cpp, Ollama ni GGUF, ya que no es un modelo de lenguaje.
+- VRAM estimada para inferencia: inferior a 1 GB en precision FP32, dado el tamano de 11,2 M de parametros y una entrada de imagen estandar de ResNet (224x224). En FP16 o cuantizacion INT8 el consumo es aun menor.
+- GPU recomendadas: cualquier GPU moderna sirve; para produccion con alto throughput, una NVIDIA T4, L4, A10 o A100. Para desarrollo y pruebas, una RTX 3060, RTX 4060 o superior es mas que suficiente.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo con al menos 2 GB de VRAM, e incluso en CPU con latencia aceptable para aplicaciones no criticas.
+- Opciones de despliegue: `timm` con PyTorch (recomendado), exportacion a ONNX Runtime o TensorRT para inferencia optimizada, TorchScript y despliegue en servicios tipo Triton Inference Server. No se documentan variantes GGUF ni soporte nativo en Ollama o llama.cpp, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera una latencia de milisegundos por imagen en GPU y de decenas de milisegundos en CPU, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-Todos los modelos de la tabla pertenecen al mismo model zoo del autor, evaluados sobre el mismo split `test` con las mismas metricas. No se dispone de datos de parametros, licencia ni contexto de las alternativas en la informacion proporcionada.
+El autor publica un model zoo con otros clasificadores entrenados sobre la misma particion de test. La siguiente tabla compara el modelo con las alternativas mejor posicionadas:
 
-| Modelo | Top-1 | Macro F1 | Balanced accuracy | Macro precision | Parametros | Licencia |
-|---|---|---|---|---|---|---|
-| convnext_atto | 83,00% | 67,44% | 65,25% | 81,38% | no disponible | no disponible |
-| efficientvit_b0 | 82,79% | 65,10% | 63,62% | 67,11% | no disponible | no disponible |
-| resnet18 (este modelo) | 82,19% | 64,30% | 62,97% | 66,08% | 11,2 M | Apache-2.0 |
-| mobilenetv4_conv_small | 82,16% | 66,51% | 64,37% | 80,44% | no disponible | no disponible |
-| yolo26n-cls | 82,04% | 64,09% | 62,46% | 66,57% | no disponible | no disponible |
-| yolo11n-cls | 81,32% | 62,91% | 61,19% | 65,68% | no disponible | no disponible |
-| yolov8n-cls | 81,22% | 63,07% | 61,42% | 65,52% | no disponible | no disponible |
+| Modelo | Top-1 | Macro F1 | Balanced accuracy | Macro precision |
+|---|---|---|---|---|
+| TinyViT-21M | 83,90 % | 68,65 % | 67,15 % | 74,81 % |
+| EfficientViT-B3 | 83,51 % | 68,17 % | 66,34 % | 81,75 % |
+| EfficientViT-B2 | 83,46 % | 66,07 % | 65,04 % | 67,54 % |
+| EfficientFormerV2-L | 83,27 % | 65,93 % | 65,03 % | 67,12 % |
+| RepViT-M1.5 | 83,19 % | 67,78 % | 65,71 % | 81,56 % |
+| EfficientViT-L1 | 83,13 % | 65,70 % | 65,11 % | 66,46 % |
+| RepViT-M2.3 | 83,02 % | 65,46 % | 64,33 % | 67,02 % |
+| ConvNeXt-Atto | 83,00 % | 67,44 % | 65,25 % | 81,38 % |
+| EfficientFormerV2-S2 | 82,90 % | 65,50 % | 64,68 % | 66,98 % |
+| EfficientViT-B0 | 82,79 % | 65,10 % | 63,62 % | 67,11 % |
+| EfficientViT-B1 | 82,67 % | 64,95 % | 63,50 % | 66,98 % |
 
-Lectura de la comparativa: la diferencia entre el mejor y el peor modelo del zoo en Top-1 es de solo 1,78 puntos porcentuales, mientras que en macro precision el rango es mucho mayor (de 65,52% a 81,38%), lo que indica que la eleccion del backbone afecta sobre todo al equilibrio entre clases, no a la precision global. `convnext_atto` y `mobilenetv4_conv_small` superan al ResNet-18 en casi todas las metricas macro pese a ser modelos mas pequenos, por lo que este checkpoint es una opcion razonable pero no la optima del zoo.
-
-Como referencia externa, el repositorio oficial `SysCV/bdd100k-models` incluye una configuracion de etiquetado meteorologico con ResNet-18 (`resnet18_4x_weather_tag_bdd100k`), pero no se dispone de sus cifras de rendimiento en la informacion proporcionada.
+El modelo evaluado (ResNet-18) obtiene 82,19 % de Top-1 y 64,30 % de Macro F1, por debajo de las alternativas listadas en el model zoo. TinyViT-21M y EfficientViT-B3 son las opciones con mejor rendimiento global. No se dispone de informacion sobre parametros, contexto ni licencia de estos modelos comparables en la informacion proporcionada, salvo que comparten la misma tarea y particion de evaluacion.
 
 ## Limitaciones y advertencias
 
-- La clase `foggy` no se clasifica correctamente: 0% de precision, recall y F1 sobre las 13 imagenes de test de esa clase. El propio autor recomienda tratarla como no soportada. Cualquier uso que dependa de detectar niebla es inseguro.
-- Desequilibrio severo de clases: `clear` concentra 5346 de las 10.000 imagenes de test (53,5%), mientras que `foggy` tiene 13 (0,13%). Las metricas macro bajas (F1 64,30%) reflejan este problema; la Top-1 de 82,19% es enganosamente alta porque esta dominada por la clase mayoritaria.
-- Confusion entre condiciones visualmente proximas: `partly cloudy` (recall 62,74%) y `overcast` (67,72%) son las clases mas dificiles, y `rainy` pierde un tercio de sus positivos (recall 67,07%).
-- Metricas no verificadas: los valores del model-index tienen `verified: false`, es decir, proceden del autor y no han sido reproducidos por un tercero independiente.
-- Ambiguedad del split de evaluacion: segun una publicacion del propio autor referida a sus zoos de BDD100K, el conjunto que se denomina `test` corresponde al split de validacion oficial de BDD100K. Conviene confirmarlo antes de comparar cifras con otros trabajos que usen la particion oficial.
-- Etiquetas derivadas de un campo de atributos de BDD100K, no de un benchmark meteorologico oficial: la taxonomia, el mapeo y el tratamiento de la clase `unknown` son decisiones del autor, lo que limita la comparabilidad con otros estudios.
-- Modelo puramente visual y monocuadro: no usa informacion temporal ni datos de sensores, de modo que una imagen aislada con poca senal visual (noche sin iluminacion, tuneles, camaras sucias o sobreexpuestas) puede etiquetarse de forma erronea.
-- Riesgo de alucinacion en el sentido de falsos positivos seguros de si mismos: la salida softmax puede dar alta confianza en clases incorrectas, especialmente en dominios distintos de BDD100K (otras camaras, paises, montajes o resoluciones). Es imprescindible validar el umbral de confianza con datos propios antes de usarlo en produccion.
-- Sesgos geograficos y de captura: BDD100K se grabo fundamentalmente en Estados Unidos, con la distribucion de camaras, iluminacion y climatologia propia de ese entorno. El rendimiento en otras regiones no esta medido.
-- Uso en sistemas de seguridad critica: este modelo no debe emplearse como fuente unica de decision en frenado, control de velocidad ni avisos de visibilidad, dado el fallo total en `foggy` y el desequilibrio de clases.
-- Licencia Apache-2.0: permite uso comercial, modificacion y redistribucion manteniendo el aviso de licencia y el fichero de cambios. No se imponen restricciones de campo de uso, pero el dataset BDD100K subyacente tiene sus propias condiciones, que deben revisarse por separado.
-- Adopcion practica: 0 descargas y 0 likes en el momento de la consulta, sin publicacion cientifica asociada, lo que reduce la validacion externa disponible.
-- Los detalles de optimizacion (optimizador, learning rate, aumentos de datos) no estan disponibles, lo que dificulta reproducir exactamente el entrenamiento.
+- La clase `foggy` no se clasifica correctamente en ninguna de las 13 imagenes de test (precision, recall y F1 del 0 %); debe considerarse una clase no soportada en la practica.
+- El rendimiento es muy desigual: la clase `clear` alcanza un F1 de 91,27 %, mientras que `partly cloudy` y `overcast` se quedan en torno al 65-67 %, lo que indica confusion entre condiciones de nubosidad.
+- El Macro F1 de 64,30 % es notablemente inferior al Top-1 de 82,19 %, reflejo del desequilibrio de clases y del fallo en clases minoritarias.
+- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de clasificaciones erroneas con alta confianza en condiciones visualmente ambiguas o con baja iluminacion.
+- Los resultados son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
+- La tarea es no oficial y deriva de una anotacion secundaria de BDD100K (`attributes.weather`), lo que puede introducir ruido en las etiquetas de referencia.
+- No se documentan sesgos demograficos ni geograficos, pero al entrenarse sobre BDD100K el modelo puede estar sesgado hacia las condiciones de camara, climatologia y geografia de ese dataset (principalmente escenas urbanas y de carretera de determinadas regiones).
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, con la obligacion de incluir el aviso de licencia y la atribucion correspondiente. Conviene revisar las condiciones de uso del dataset BDD100K original para usos derivados.
+- Para produccion en conduccion autonoma, no debe usarse como unico componente de decision; su precision en clases minoritarias y la ausencia de soporte para niebla lo desaconsejan en escenarios criticos de seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-weather-resnet18
-- Dataset de entrenamiento: https://huggingface.co/datasets/dronefreak/BDD100K-Weather-Classification
 - Repositorio BDD100K-Toolkit: https://github.com/dronefreak/bdd100k-toolkit
-- Publicacion del autor sobre los zoos de BDD100K: https://huggingface.co/posts/dronefreak/988753800362571
-- Coleccion de modelos de deteccion de objetos BDD100K del mismo autor: https://huggingface.co/collections/dronefreak/bdd100k-object-detection-model-zoo
-- Model zoo oficial de BDD100K (SysCV): https://github.com/SysCV/bdd100k-models
-- Configuracion oficial de etiquetado meteorologico con ResNet-18: https://github.com/SysCV/bdd100k-models/blob/main/tagging/configs/weather/resnet18_4x_weather_tag_bdd100k.py
-- BDD100K en la plataforma de Ultralytics: https://platform.ultralytics.com/ultralytics/datasets/bdd100k
+- Dataset BDD100K Weather Classification: https://huggingface.co/datasets/dronefreak/BDD100K-Weather-Classification
 - Paper de ResNet (Deep Residual Learning for Image Recognition): https://arxiv.org/abs/1512.03385
-- Paper de BDD100K: https://arxiv.org/abs/1805.04687
-- Enlace al paper de referencia de `timm`: no disponible en la informacion proporcionada
-- Dataset de Kaggle con el mismo nombre mencionado en la model card: no disponible en la informacion proporcionada
+- Paper de BDD100K (BDD100K: A Diverse Driving Dataset for Heterogeneous Multitask Learning): https://arxiv.org/abs/1805.04687
+- Modelo base en timm: https://huggingface.co/timm/resnet18.a1_in1k

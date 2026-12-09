@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SPIEGEL ONLINE - Aktuelle Nachrichten",
-      "url": "http://www.spiegel.de/",
-      "snippet": "Deutschlands führende Nachrichtenseite. Alles Wichtige aus Politik, Wirtschaft, Sport, Kultur, Wissenschaft, Technik und mehr."
-    },
-    {
-      "title": "Start - DER SPIEGEL",
-      "url": "https://www.spiegel.de/start/",
-      "snippet": "19 hours ago · Deutschlands führende Nachrichtenseite. Alles Wichtige aus Politik, Wirtschaft, Sport, Kultur, Wissenschaft, Technik …"
-    },
-    {
-      "title": "Deutschland - Politik - DER SPIEGEL",
-      "url": "https://www.spiegel.de/politik/deutschland/",
-      "snippet": "19 hours ago · Nach SPIEGEL-Recherchen erhielt Sahra Wagenknechts Partei im Wahlkampf Unterstützung von dubiosen Vereinen. …"
-    },
-    {
-      "title": "Panorama - DER SPIEGEL",
-      "url": "https://www.spiegel.de/panorama/",
-      "snippet": "19 hours ago · Als »Checker Tobi« erklärt Tobias Krell Kindern die Welt. Was sagt der Ersatzlehrer der Nation zur Bildungsmisere? …"
-    },
-    {
-      "title": "DER SPIEGEL",
-      "url": "https://www.spiegel.de/thema/der_spiegel/",
-      "snippet": "Dec 20, 2025 · Oktober 1994 ging der SPIEGEL als weltweit erstes Nachrichtenmagazin ins World Wide Web. Die Website wurde …"
-    }
-  ]
+  "sources": []
 }

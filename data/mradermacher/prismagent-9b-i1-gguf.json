@@ -31,8 +31,6 @@
     "en",
     "multilingual",
     "dataset:flintglass/PrismAgent-RLVR-Dataset",
-    "base_model:flintglass/PrismAgent-9B",
-    "base_model:quantized:flintglass/PrismAgent-9B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -40,7 +38,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2525,
+  "downloads_30d": 2540,
   "trending_score": 0,
   "parameters": 9197093888,
   "parameters_human": "9.20B",

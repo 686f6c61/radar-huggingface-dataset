@@ -2,91 +2,99 @@
 
 ## Resumen
 
-`gemma-4-31B-it-abliterated-Japanese-RP` es un ajuste fino por LoRA (fusionado en bfloat16) del modelo `wangzhang/gemma-4-31B-it-abliterated`, publicado por el usuario de Hugging Face anaaaaaa13421312. Está especializado en roleplay japonés multijugador y de formato largo, con un formato de salida propio que alterna líneas de narración (`@*...*`) y turnos de personaje (`@NombrePersonaje,diálogo`). El modelo hereda la arquitectura Gemma 4 de 31B parámetros con encoder de visión y una ventana de contexto de 262.144 tokens.
+`gemma-4-31B-it-abliterated-Japanese-RP` es un ajuste fino por LoRA (fusionado en `bfloat16`) del modelo `wangzhang/gemma-4-31B-it-abliterated`, que a su vez deriva de la familia Gemma 4 de Google. Lo publica el usuario de Hugging Face `anaaaaaa13421312` y esta orientado especificamente a rol conversacional (roleplay) japonés de formato largo y con multiples personajes. El objetivo es ofrecer un modelo con un formato de salida estructurado —narrativa en `@*...*` y turnos de personaje en `@Nombre,dialogo`— que mantenga la coherencia de personajes y el ritmo a lo largo de conversaciones extensas.
 
-El interés del modelo es doble: por un lado, demuestra un flujo de trabajo completo de ajuste fino con Unsloth sobre un modelo abliterated (es decir, con los mecanismos de rechazo eliminados), incluyendo versiones cuantizadas en GGUF Q4_K_M, INT8 W8A8 y FP8 Dynamic; por otro, expone de forma explícita en su model card las limitaciones de su dataset (sesgo hacia perspectivas de personaje femenino y usuario masculino) y una advertencia de deprecación sobre el checkpoint publicado (CP75 frente a CP50).
+Arquitectonicamente hereda la estructura multimodal de Gemma 4: 60 capas de texto (50 de atencion deslizante y 10 de atencion completa), `max_position_embeddings` de 262.144 tokens y un vocabulario de 262.144 entradas, mas un codificador de vision de 27 capas (sin codificador de audio en esta variante de 31B). El ajuste fino solo actualiza las capas de lenguaje mediante LoRA, dejando congelado el codificador de vision.
 
-Es relevante ahora porque ejemplifica una tendencia creciente: modelos derivados de pesos abiertos con fines de rol conversacional, publicados con múltiples formatos de cuantización y con documentación inusualmente transparente sobre sesgos y evaluación. No obstante, su naturaleza abliterated y su etiqueta `not-for-all-audiences` lo sitúan fuera de casos de uso comerciales convencionales.
+Es relevante ahora porque demuestra un caso de personalizacion agresiva sobre un modelo base "abliterated" (con los mecanismos de rechazo eliminados) para un nicho muy concreto: el rol japonés. No obstante, el propio autor advierte en la model card que el resultado es deficiente ("This is garbage") y que esta preparando un reentrenamiento, ademas de senalar que el checkpoint `CP50` probablemente supere al `CP75` publicado por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only multimodal (`Gemma4ForConditionalGeneration`) con 60 capas de texto (50 `sliding_attention` + 10 `full_attention`) y encoder de visión de 27 capas |
-| Parametros totales | 31.273.086.512 (31,27 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer multimodal (Gemma4ForConditionalGeneration), 60 capas de texto (50 sliding_attention + 10 full_attention) + 27 capas de vision |
+| Parametros totales | 31.273.086.512 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens (`max_position_embeddings`) |
 | Tipos de cuantizacion | BF16 (principal), GGUF Q4_K_M, INT8 W8A8, FP8 Dynamic |
-| Idiomas soportados | Japonés (ja) e inglés (en) según la model card; el campo `language` de los metadatos de Hugging Face no está disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 2 shards, 58,25 GiB), GGUF, cuantizaciones INT8/FP8; checkpoints LoRA en fp32 (~0,912 GiB cada uno, 244.858.880 parámetros) |
+| Idiomas soportados | japones (ja) e ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16, 2 shards, 58,25 GiB), GGUF, INT8, FP8; checkpoints LoRA en fp32 |
+| Vocabulario | 262.144 tokens |
+| Tamano del repo | 505,2 GB |
+| Modelo base | wangzhang/gemma-4-31B-it-abliterated |
+| Libreria | transformers (>= 5.17.0 segun el autor) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Gemma 4 de 31B en configuración `Gemma4ForConditionalGeneration`, con `bfloat16` como precisión nativa. El backbone de texto consta de 60 capas que combinan atención deslizante (`sliding_attention`) y atención completa (`full_attention`), un vocabulario de 262.144 tokens y una ventana de contexto máxima de 262.144 posiciones. Incluye además un encoder de visión de 27 capas; en esta versión de 31B no hay encoder de audio (`audio_config: null`). El ajuste fino se aplicó exclusivamente sobre las capas de lenguaje mediante LoRA, manteniendo el encoder de visión congelado, y posteriormente se fusionó en pesos BF16 nativos.
+El modelo conserva la arquitectura de Gemma 4: un transformer con atencion hibrida que combina 50 capas de atencion deslizante (ventana local) con 10 capas de atencion completa, lo que permite manejar contextos muy largos (262.144 tokens) con un coste computacional contenido. Incorpora un codificador de vision de 27 capas para entrada imagen-texto, aunque esta variante de 31B no incluye codificador de audio (`audio_config: null`). El ajuste fino se realizo mediante LoRA en `bfloat16` sobre las capas de lenguaje, manteniendo congelado el codificador de vision, y posteriormente se fusionaron los pesos. Los checkpoints LoRA en fp32 se distribuyen en el repositorio (`checkpoint-25`, `50`, `75` y final, de unos 0,912 GiB y 244.858.880 parametros cada uno).
 
-El entrenamiento se realizó con Unsloth sobre el modelo base abliterated de wangzhang, con un dataset de conversaciones de roleplay japonés centrado en personajes femeninos y perspectiva de usuario masculino: según la model card, 6 de 171 conversaciones multijugador tenían personajes masculinos y 0 de 171 conversaciones uno a uno eran de personaje masculino. Se generaron checkpoints intermedios en los pasos 25, 50 y 75, más un checkpoint final. La model card advierte que la evaluación comparativa por checkpoint se omitió inicialmente al publicar CP75 y que los resultados provisionales sugieren que CP50 podría superar a CP75 en conjunto, por lo que el README podría quedar deprecado. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición completa del dataset ni si se aplicaron fases de RLHF o DPO.
+El entrenamiento se centro en conversaciones de roleplay japones con un sesgo marcado hacia personajes femeninos y perspectiva de usuario masculino: segun el autor, 6 de 171 conversaciones multijugador estaban lideradas por personajes masculinos y 0 de 171 eran 1-a-1 masculinas. No se documentan el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales. La innovacion principal es el formato de salida estructurado que alterna narracion interna y turnos de personaje, junto con el soporte del chat template de Gemma 4 IT con `enable_thinking` configurable (verdadero o falso).
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés, con formato de roleplay estructurado: narración en `@*...*` y turnos de personaje en `@NombrePersonaje,diálogo` con acciones inline en `*...*`.
-- Roleplay multijugador (varios personajes en una misma escena) y de formato largo, con separación de personas y cumplimiento de formato en turnos cortos.
-- Modo de razonamiento configurable mediante `enable_thinking` (True/False) en la plantilla de chat, heredado de la especificación IT de Gemma 4.
-- Procesamiento de entradas imagen-texto gracias al encoder de visión de 27 capas, aunque el ajuste fino no modificó dicho encoder.
-- Conversación multi-turno con contexto muy largo (hasta 262.144 tokens).
-- Compatibilidad con endpoints (`endpoints_compatible` en los metadatos).
-- No se documenta soporte explícito de tool calling, function calling ni comportamiento agéntico multi-paso en la información disponible.
+- Generacion de texto conversacional en japones e ingles, con formato de roleplay estructurado (narracion en `@*...*`, turnos en `@Nombre,dialogo`, acciones inline en `*...*`).
+- Roleplay multi-personaje y de formato largo, con separacion de personas y mantenimiento de tono.
+- Entrada multimodal imagen-texto mediante `AutoProcessor` y `AutoModelForImageTextToText` (codificador de vision heredado del base).
+- Soporte de modo "thinking" configurable a traves de `enable_thinking` en el chat template.
+- Capacidades de lenguaje general heredadas de Gemma 4 (razonamiento, codigo, matematicas) potencialmente degradadas por el ajuste fino de rol.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas especificamente para este ajuste.
 
 ## Casos de uso
 
-- Roleplay japonés de formato largo: el modelo mantiene escenas multi-turno con narración y diálogo separados gracias a su formato de salida dedicado y a la ventana de 262.144 tokens, adecuado para sesiones extensas con memoria de contexto amplia.
-- Simulación de personajes en ficción interactiva: la alternancia `@*...*` / `@Personaje,...` permite integrar la salida directamente en motores de novela visual o frontends de rol sin postprocesado complejo.
-- Escenas multijugador con varios personajes: el ajuste incluye conversaciones con varios personajes (aunque con sesgo hacia personajes femeninos), útil para narrativa ramificada con reparto coral.
-- Prototipado de investigación sobre abliteration: sirve como caso de estudio de cómo un ajuste fino por LoRA sobre un modelo abliterated afecta al cumplimiento de formato y a la coherencia de personaje, con checkpoints intermedios comparables (CP25, CP50, CP75).
-- Evaluación de pipelines de cuantización: las versiones GGUF Q4_K_M, INT8 W8A8 y FP8 Dynamic permiten comparar calidad y latencia entre formatos sobre el mismo ajuste, útil para laboratorios que estudian despliegue eficiente.
-- Generación bilingüe japonés-inglés para contenido narrativo: la model card incluye un prompt equivalente en inglés (SFW) que permite usar el modelo en escenarios de ficción en ambos idiomas.
-- Experimentación con entradas multimodales: aunque el encoder de visión está congelado, el modelo conserva la capacidad imagen-texto de la base, aprovechable para prototipos de narrativa asistida por imágenes.
+- Roleplay conversacional en japones: el modelo esta disenado para mantener escenas multi-turno con varios personajes, alternando narracion y dialogo gracias a su formato de salida estructurado y a su ventana de 262.144 tokens para conservar contexto de escena largo.
+- Simulacion de personajes en videojuegos o novelas visuales: el formato `@Nombre,dialogo` permite parsear la salida de forma programatica y asignar cada linea a un personaje concreto en el motor del juego.
+- Generacion de ficcion interactiva asistida: escritores pueden usar el modelo para continuar escenas con coherencia de tono y acciones, aprovechando el modo de narracion `@*...*` para descripciones.
+- Prototipado de chatbots de entretenimiento en japones: util para evaluar pipelines de inferencia con GGUF Q4_K_M o FP8 en entornos con recursos limitados.
+- Investigacion sobre "abliteration" y alineacion: sirve como caso de estudio de como el ajuste fino y la eliminacion de rechazos afectan al comportamiento del modelo en dominios sensibles.
+- Evaluacion comparativa de checkpoints de LoRA: los checkpoints intermedios (`CP25`, `CP50`, `CP75`) permiten estudiar el efecto del numero de pasos de entrenamiento en la calidad del rol.
+- Experimentacion multimodal en japones: combinando el codificador de vision con prompts de rol se pueden probar entradas imagen-texto, aunque el ajuste fino no entreno el codificador visual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona métricas de RP obtenidas con la cuantización GGUF Q4_K_M, pero no proporciona los valores numéricos en el extracto disponible, y señala que la inferencia BF16 extremo a extremo no se ha evaluado directamente en `transformers` porque los pesos superan los 58,25 GiB de VRAM.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card menciona metricas de rol obtenidas con la cuantizacion GGUF Q4_K_M, pero no se proporcionan los valores numericos en la informacion facilitada.
 
 ## Requisitos de hardware
 
-- VRAM para BF16: los pesos solos ocupan 58,25 GiB, por lo que se necesitan al menos 64 GB de VRAM (por ejemplo, una A100 80 GB o H100 80 GB) para inferencia completa; con overhead de activaciones y caché KV para contexto largo, el requisito crece por encima de 80 GB en configuraciones de contexto muy extenso.
-- Cuantización Q4_K_M (GGUF): reduce el peso a aproximadamente 16-18 GB, lo que permite ejecución en una RTX 4090 (24 GB) o RTX 3090 (24 GB) con contexto moderado.
-- INT8 W8A8 y FP8 Dynamic: orientadas a GPUs con soporte de FP8 (H100, L40S) o INT8 (A100, L4), con pesos en torno a 31 GB en INT8.
-- Cabe en GPU de consumo: sí, en formato GGUF Q4_K_M en GPUs de 24 GB; en BF16 no cabe en ninguna GPU de consumo actual.
-- Opciones de despliegue: `transformers` (>= 5.17.0 según la model card, con `Gemma4ForConditionalGeneration` y `AutoProcessor` para visión), llama.cpp/Ollama mediante el GGUF publicado, y presumiblemente vLLM/TGI para los formatos INT8/FP8, aunque la información disponible no confirma compatibilidad explícita con estos últimos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para BF16: los pesos principales ocupan 58,25 GiB, por lo que se necesitan al menos 64 GB de VRAM (A100 80 GB, H100 80 GB) para inferencia comoda con `transformers`.
+- VRAM para GGUF Q4_K_M: aproximadamente 18-20 GB, apto para una RTX 4090 (24 GB) o RTX 3090.
+- VRAM para INT8 W8A8: en torno a 32 GB, requiere A100 40 GB o dos GPU consumer.
+- VRAM para FP8 Dynamic: aproximadamente 32 GB, adecuado para H100 o L40S.
+- GPU recomendadas: A100 80 GB o H100 para BF16; RTX 4090 o RTX 3090 para Q4_K_M; L40S para FP8.
+- Cabe en GPU consumer: si, en cuantizacion Q4_K_M (RTX 4090/3090); en BF16 no.
+- Opciones de despliegue: `transformers` (>= 5.17.0 segun el autor), llama.cpp u Ollama para GGUF, vLLM/TGI para FP8/INT8 (compatibilidad no verificada en la informacion).
+- Latencia y throughput: no disponibles; el autor indica que la inferencia BF16 extremo a extremo no se ha evaluado por exceder la VRAM disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-4-31B-it-abliterated-Japanese-RP | 31,27 B | 262.144 | Apache 2.0 | Roleplay japonés, abliterated, LoRA fusionado | HF (BF16, GGUF, INT8, FP8) |
-| wangzhang/gemma-4-31B-it-abliterated (base) | 31,27 B | 262.144 | No disponible en la información | Abliterated generalista, sin ajuste de rol | HF |
-| google/gemma-4-31b-it | 31 B (aprox.) | 262.144 | No disponible en la información | Modelo instructivo multimodal original | HF |
+| gemma-4-31B-it-abliterated-Japanese-RP | 31,27 B | 262.144 | apache-2.0 | Roleplay japones, abliterated | Hugging Face (BF16, GGUF, INT8, FP8) |
+| wangzhang/gemma-4-31B-it-abliterated (base) | 31,27 B | 262.144 | apache-2.0 | Abliterated generalista | Hugging Face |
+| google/gemma-4-31b-it (original) | 31 B | 262.144 | Gemma license (no apache-2.0) | Asistente general multimodal | Hugging Face |
 
-La comparación con alternativas de otros ecosistemas (por ejemplo, ajustes de rol sobre Llama o Mistral) no está disponible en la información proporcionada. El modelo base y el original de Google comparten arquitectura y contexto; la diferencia principal es el ajuste de rol y la abliteration, que no vienen acompañados de benchmarks públicos en esta ficha.
+El ajuste fino comparte arquitectura y contexto con su base y con el Gemma 4 IT original; la diferencia esta en el formato de rol, el sesgo hacia japones y la eliminacion de rechazos. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dataset documentado por el autor: el ajuste se entrenó principalmente con conversaciones de personaje femenino y perspectiva de usuario masculino (6 de 171 multijugador con personaje masculino; 0 de 171 uno a uno). La usabilidad a largo plazo con perspectiva de usuario femenino no se ha evaluado en profundidad.
-- Advertencia de deprecación: el autor indica que CP50 podría superar a CP75 (checkpoint publicado por defecto) y que el README podría ser reemplazado; conviene verificar la versión antes de desplegar.
-- Modelo abliterated: la eliminación de mecanismos de rechazo implica que puede generar contenido sensible sin las salvaguardas del modelo original; la etiqueta `not-for-all-audiences` lo confirma.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; en roleplay el riesgo es menor, pero en usos informativos es alto.
-- Cobertura lingüística limitada a japonés e inglés según la model card; el rendimiento en castellano no está documentado.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado y la naturaleza abliterated pueden entrar en conflicto con políticas de plataforma o requisitos regulatorios; se recomienda revisión legal y filtros adicionales en producción.
-- La inferencia BF16 no se ha validado extremo a extremo en `transformers` según el autor; las métricas de calidad provienen de la versión GGUF Q4_K_M.
-- El encoder de visión está congelado: las capacidades multimodales no se han ajustado al dominio de rol y pueden degradarse en ese contexto.
+- El autor califica explicitamente el modelo como deficiente ("This is garbage") y anuncia un reentrenamiento.
+- El checkpoint publicado por defecto (`CP75`) podria ser inferior al `CP50`, segun evaluaciones en curso; el README puede quedar obsoleto.
+- Sesgo de dataset muy marcado: entrenado casi exclusivamente con personajes femeninos y perspectiva de usuario masculino (6 de 171 multijugador masculinas, 0 de 171 1-a-1 masculinas); la usabilidad para roleplay con usuario femenino no esta evaluada.
+- Modelo "abliterated": se han eliminado los mecanismos de rechazo, lo que aumenta el riesgo de contenido inapropiado y reduce las salvaguardas de seguridad.
+- Riesgo de alucinacion inherente a un modelo de 31B ajustado para ficcion; no apto para tareas factuales sin verificacion.
+- Etiqueta `not-for-all-audiences`: el contenido generado puede no ser apto para todos los publicos.
+- Idiomas limitados a japones e ingles; el rendimiento en castellano no esta evaluado.
+- La licencia apache-2.0 se declara sobre un modelo derivado de Gemma, cuya licencia original no es apache-2.0; conviene verificar la compatibilidad legal para uso comercial.
+- Inferencia BF16 no evaluada extremo a extremo por requisitos de VRAM; las metricas de rol proceden de GGUF Q4_K_M.
+- No hay documentacion sobre tool calling, agentes ni capacidades multimodales tras el ajuste fino.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anaaaaaa13421312/gemma-4-31B-it-abliterated-Japanese-RP
-- README en japonés: https://huggingface.co/anaaaaaa13421312/gemma-4-31B-it-abliterated-Japanese-RP/blob/main/README_ja.md
+- README en japones: https://huggingface.co/anaaaaaa13421312/gemma-4-31B-it-abliterated-Japanese-RP/blob/main/README_ja.md
 - GGUF Q4_K_M: https://huggingface.co/anaaaaaa13421312/gemma-4-31B-it-abliterated-Japanese-RP-GGUF
 - INT8 W8A8: https://huggingface.co/anaaaaaa13421312/gemma-4-31B-it-abliterated-Japanese-RP-INT8-W8A8
 - FP8 Dynamic: https://huggingface.co/anaaaaaa13421312/gemma-4-31B-it-abliterated-Japanese-RP-FP8-Dynamic
 - Modelo base: https://huggingface.co/wangzhang/gemma-4-31B-it-abliterated
-- Modelo original de Google: https://huggingface.co/google/gemma-4-31b-it
+- Gemma 4 31B IT original: https://huggingface.co/google/gemma-4-31b-it

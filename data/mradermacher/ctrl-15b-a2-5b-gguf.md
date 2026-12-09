@@ -2,100 +2,104 @@
 
 ## Resumen
 
-CTRL-15B-A2.5B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por expedient-ai, publicado bajo licencia Apache 2.0. Cuenta con 15.002.556.640 parametros totales y, segun la nomenclatura del nombre, aproximadamente 2.500 millones de parametros activos por token, lo que lo situa en la categoria de modelos MoE con activacion dispersa. Esta disenado para tareas conversacionales y de contexto largo, segun indican las etiquetas de la model card (moe, long-context, conversational).
+CTRL-15B-A2.5B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por expedient-ai, distribuido en formato GGUF por mradermacher. Con 15.002.556.640 parámetros totales y aproximadamente 2.500 millones de parámetros activos por token (según indica el nombre del modelo), está disenado para ofrecer un equilibrio entre capacidad y eficiencia computacional: solo una fracción de la red se activa en cada paso de inferencia, lo que reduce el coste de cómputo frente a un modelo denso del mismo tamano.
 
-El modelo base fue entrenado aparentemente sobre el dataset NousResearch/arete-data-pairs, lo que sugiere un enfoque en pares de instruccion-respuesta de alta calidad. La ficha que nos ocupa corresponde a la version cuantizada en formato GGUF publicada por mradermacher, un conocido cuantizador de la comunidad que distribuye pesos optimizados para inferencia local con llama.cpp y herramientas compatibles.
+El modelo se presenta como un modelo conversacional de contexto largo (long-context) y está especializado en inglés. Se ha afinado sobre el dataset NousResearch/arete-data-pairs, un conjunto de pares de instrucciones y respuestas orientado a conversación. La licencia Apache 2.0 permite uso comercial sin restricciones significativas, lo que lo hace atractivo para despliegues en producción.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo MoE de 15B parametros totales con solo ~2.5B activos en hardware de consumo, manteniendo una ventana de contexto potencialmente larga. Sin embargo, la informacion publicada es escasa: no se detallan la arquitectura exacta, el numero de tokens de entrenamiento ni resultados de benchmarks, por lo que muchas especificaciones quedan como "no disponible".
+Esta ficha cubre la versión cuantizada en GGUF publicada por mradermacher, que incluye 11 variantes de cuantización desde Q2_K (5,7 GB) hasta Q8_0 (16,1 GB). Es relevante ahora porque permite ejecutar un MoE de 15B parámetros totales en hardware de consumo gracias a su bajo número de parámetros activos y a las cuantizaciones disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, segun etiqueta "moe" de la model card; detalles de capas y atencion no disponibles |
-| Parametros totales | 15.002.556.640 (~15B) |
-| Parametros activos | ~2.5B (inferido del nombre del modelo; no confirmado en la model card) |
-| Longitud de contexto | no disponible (etiqueta "long-context" sin cifra concreta) |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas; no hay quants con imatrix) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Mixture of Experts (MoE), transformer |
+| Parametros totales | 15.002.556.640 |
+| Parametros activos | ~2.500 millones (según nomenclatura del modelo) |
+| Longitud de contexto | no disponible (etiquetado como long-context) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones); pesos originales del modelo base presumiblemente en safetensors |
-| Tamano del repo | 102.5 GB (incluye todas las cuantizaciones) |
-| Dataset de entrenamiento | NousResearch/arete-data-pairs |
-| Modelo base | expedient-ai/CTRL-15B-A2.5B |
+| Formato de pesos | GGUF (también safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card etiqueta el modelo como "moe" (mezcla de expertos) y "long-context", pero no proporciona detalles sobre el numero de expertos, la estrategia de enrutamiento, el numero de capas ni el tipo de atencion. El nombre "15B-A2.5B" sigue la convencion habitual en modelos MoE (parametros totales - parametros activos), lo que indica que en cada paso de inferencia se activan aproximadamente 2.500 millones de parametros, reduciendo el coste computacional frente a un modelo denso de 15B.
+CTRL-15B-A2.5B emplea una arquitectura de mezcla de expertos (MoE) sobre una base transformer. El modelo cuenta con 15.000 millones de parámetros totales, pero solo activa aproximadamente 2.500 millones por token, lo que reduce el coste computacional de la inferencia. Esta configuración permite que el modelo tenga una capacidad de representación propia de un modelo de 15B mientras su coste de cómputo se aproxima al de un modelo denso de 2.5B.
 
-En cuanto al entrenamiento, solo se conoce el dataset utilizado: NousResearch/arete-data-pairs, un conjunto de pares de instruccion-respuesta. No se especifica el numero de tokens, la composicion del corpus, ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible a partir de las fuentes consultadas.
+El modelo fue afinado sobre el dataset NousResearch/arete-data-pairs, un conjunto de pares de instrucciones y respuestas orientado a conversación. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo está etiquetado como long-context y conversational, lo que sugiere un entrenamiento orientado a diálogos multi-turno con ventanas de contexto extensas, aunque la longitud exacta no se especifica en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" y entrenado sobre pares de instruccion-respuesta, lo que sugiere uso en dialogos multi-turno.
-- Razonamiento y respuesta a instrucciones: el formato de dataset (pares) apunta a un ajuste para seguir instrucciones, aunque no hay benchmarks que lo confirmen.
-- Contexto largo: la etiqueta "long-context" indica soporte para ventanas extendidas, si bien no se especifica la longitud exacta.
-- Capacidades multilingues: limitadas al ingles segun el campo `language: en`; no se declara soporte para castellano ni otros idiomas.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, modo thinking): no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés, con especial énfasis en diálogos multi-turno.
+- Capacidad de contexto largo (long-context), adecuada para procesar documentos extensos o conversaciones prolongadas.
+- Razonamiento y generación de texto general, aunque no se detallan capacidades específicas de código o matemáticas.
+- Arquitectura MoE con activación eficiente: solo ~2.5B parámetros activos por token, lo que reduce latencia y coste.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales (thinking mode, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en ingles: el modelo puede gestionar dialogos multi-turno gracias a su ajuste sobre pares de instruccion-respuesta y su etiqueta "conversational", adecuado para chatbots de soporte en entornos de habla inglesa.
-- Inferencia local en hardware de consumo: al ser un MoE con ~2.5B parametros activos y disponer de cuantizaciones desde Q2_K (5.7 GB), puede ejecutarse en GPUs consumer con 8-16 GB de VRAM mediante llama.cpp u Ollama, lo que lo hace util para prototipado offline.
-- Procesamiento de documentos largos en ingles: la etiqueta "long-context" sugiere su uso para resumir o extraer informacion de textos extensos, aunque la longitud exacta debe validarse empiricamente.
-- Generacion de texto asistida en pipelines de bajo coste: al activar solo ~2.5B parametros por token, el coste de inferencia es menor que el de un modelo denso de 15B, lo que lo hace atractivo para servicios de generacion de texto a gran escala.
-- Experimentacion e investigacion en MoE: util para investigadores que quieran estudiar el comportamiento de modelos MoE pequenos con licencia permisiva Apache 2.0.
-- Despliegue en entornos con restricciones de licencia: la licencia Apache 2.0 permite uso comercial sin restricciones adicionales, adecuado para productos derivados.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en inglés gracias a su orientación conversacional y su etiquetado long-context, manteniendo coherencia en diálogos extensos con un coste de inferencia reducido por su arquitectura MoE.
+- Procesamiento de documentos largos: su capacidad de contexto largo permite resumir, extraer información o responder preguntas sobre documentos extensos en inglés, con la ventaja de que solo se activan ~2.5B parámetros por token.
+- Despliegue en hardware de consumo: las cuantizaciones GGUF desde Q2_K (5,7 GB) hasta Q8_0 (16,1 GB) permiten ejecutar el modelo en GPUs de consumo como la RTX 4090 (24 GB) con cuantizaciones Q4_K_M o superiores, o en equipos con 8-16 GB de VRAM con cuantizaciones bajas.
+- Generación de contenido en inglés: redacción de textos, respuestas y material conversacional donde se requiera un modelo con licencia Apache 2.0 para uso comercial sin restricciones.
+- Prototipado rápido de asistentes conversacionales: la disponibilidad de GGUF y la compatibilidad con llama.cpp y Ollama permiten integrar el modelo en prototipos locales sin infraestructura de GPU dedicada.
+- Investigación sobre arquitecturas MoE: el modelo sirve como caso de estudio para evaluar el rendimiento de un MoE de 15B con 2.5B activos en tareas conversacionales, comparando calidad frente a modelos densos de tamano similar.
+- Fine-tuning sobre dominio específico: al estar bajo Apache 2.0 y disponible en safetensors (modelo base), puede ajustarse para tareas concretas en inglés y luego cuantizarse a GGUF para despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (tamano de archivo GGUF):
-  - Q2_K: ~5.7 GB
-  - Q3_K_S: ~6.7 GB
-  - Q4_K_S: ~8.7 GB
-  - Q4_K_M: ~9.2 GB
-  - Q5_K_M: ~10.8 GB
-  - Q6_K: ~12.4 GB
-  - Q8_0: ~16.1 GB
-- GPU recomendadas: para Q4_K_M basta una RTX 3060 de 12 GB o RTX 4060 Ti de 16 GB; para Q8_0 se recomienda RTX 4080/4090 (16-24 GB) o A100/H100 en entornos de servidor.
-- Cabe en GPU consumer: si, en modelos con 8 GB o mas de VRAM usando cuantizaciones Q2_K a Q4_K_S; con 16 GB se puede usar Q8_0.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base en safetensors podria servirse con vLLM o TGI si soporta la arquitectura MoE concreta (no confirmado).
-- Latencia y throughput: no disponibles; al activar ~2.5B parametros por token se espera un throughput superior al de un modelo denso de 15B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia según cuantización:
+  - Q2_K: ~5,7 GB
+  - Q3_K_S: ~6,7 GB
+  - Q3_K_M: ~7,3 GB
+  - Q3_K_L: ~7,9 GB
+  - IQ4_XS: ~8,2 GB
+  - Q4_K_S: ~8,7 GB
+  - Q4_K_M: ~9,2 GB
+  - Q5_K_S: ~10,5 GB
+  - Q5_K_M: ~10,8 GB
+  - Q6_K: ~12,4 GB
+  - Q8_0: ~16,1 GB
+- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q5-Q8 con margen; RTX 3090/4080 (16-24 GB) para Q4-Q6; GPUs de 8-12 GB para Q2-Q3. Para despliegue en servidor, A100 o H100 permiten el modelo en precisión completa o Q8_0 con alto throughput.
+- Cabe en GPU de consumo: sí, desde GPUs de 8 GB (Q2_K) hasta 16 GB (Q8_0). La RTX 4090 puede ejecutar Q8_0 con margen.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI (aunque no se confirma soporte explícito de MoE en estas herramientas para esta arquitectura concreta).
+- Latencia y throughput estimados: no disponible. La arquitectura MoE con ~2.5B parámetros activos sugiere una latencia inferior a la de un modelo denso de 15B, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| CTRL-15B-A2.5B (este) | ~15B | ~2.5B | no disponible | Apache 2.0 | GGUF, safetensors |
-| Mixtral 8x7B | ~46.7B | ~12.9B | 32K | Apache 2.0 | safetensors, GGUF |
-| Qwen1.5-MoE-A2.7B | ~14.3B | ~2.7B | 32K | Apache 2.0 | safetensors, GGUF |
-| DeepSeek-V2-Lite | ~15.7B | ~2.4B | 32K | DeepSeek License | safetensors |
+| CTRL-15B-A2.5B | 15B | ~2.5B | no disponible (long-context) | Apache 2.0 | GGUF, safetensors |
+| Mixtral 8x7B | 46.7B | ~12.9B | 32k | Apache 2.0 | safetensors, GGUF |
+| Qwen1.5-MoE-A2.7B | 14.3B | ~2.7B | 32k | Apache 2.0 | safetensors, GGUF |
+| DeepSeek-MoE-16B | 16.4B | ~2.8B | 4k | no disponible | safetensors |
 
-La comparativa se basa en caracteristicas publicas de modelos MoE de tamano similar; no se dispone de resultados de benchmarks de CTRL-15B-A2.5B para comparar rendimiento real. Qwen1.5-MoE-A2.7B y DeepSeek-V2-Lite son las alternativas mas cercanas en parametros activos, aunque sus licencias y contextos declarados difieren.
+La comparativa se basa en características públicas de modelos MoE de tamano similar. No se dispone de datos de rendimiento comparativo para CTRL-15B-A2.5B, por lo que la comparación se limita a parámetros, contexto y licencia. Qwen1.5-MoE-A2.7B es el comparable más cercano en parámetros activos y totales, aunque su contexto es mayor (32k) y su licencia también Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse sobre un dataset no descrito en detalle, se desconoce la composicion y los posibles sesgos.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones publicadas, el riesgo es desconocido.
-- Limitaciones de idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas es presumiblemente pobre.
-- Limitaciones de contexto: la etiqueta "long-context" no viene acompanada de una cifra concreta, por lo que la ventana real debe validarse.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base (expedient-ai/CTRL-15B-A2.5B) por si hubiera terminos adicionales.
-- Caveats para produccion: informacion muy escasa (sin benchmarks, sin detalles de arquitectura, sin documentacion de tool calling); no se recomienda su uso en produccion sin una evaluacion empirica previa.
-- Cuantizaciones: no hay quants con imatrix disponibles; las cuantizaciones Q2_K y Q3_K_M pueden degradar la calidad segun las notas del cuantizador.
+- Idioma: el modelo solo soporta inglés según la model card; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Sesgos conocidos: no se documentan sesgos específicos, pero al ser un modelo entrenado sobre datos conversacionales en inglés, es probable que herede sesgos presentes en esos datos.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; como todo modelo generativo, puede producir información incorrecta o inventada.
+- Limitaciones de contexto: aunque se etiqueta como long-context, no se especifica la longitud exacta de la ventana de contexto, lo que impide planificar su uso en escenarios que requieran ventanas concretas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones, pero se recomienda verificar la licencia del modelo base (expedient-ai/CTRL-15B-A2.5B) por si hubiera condiciones adicionales no reflejadas en la información disponible.
+- Caveat para producción: no se dispone de benchmarks ni evaluaciones de calidad; se recomienda validar el modelo en el dominio de aplicación antes de desplegarlo. La versión GGUF es una cuantización estática; para máxima calidad, considerar la versión i1 (imatrix) o el modelo base en safetensors.
+- Soporte de tool calling y agentes: no confirmado; no asumir su disponibilidad sin validación previa.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/mradermacher/CTRL-15B-A2.5B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/CTRL-15B-A2.5B-GGUF
 - Modelo base: https://huggingface.co/expedient-ai/CTRL-15B-A2.5B
-- Dataset: https://huggingface.co/datasets/NousResearch/arete-data-pairs
-- Pagina de resumen del cuantizador: https://hf.tst.eu/model#CTRL-15B-A2.5B-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Cuantizaciones i1 (imatrix): https://huggingface.co/mradermacher/CTRL-15B-A2.5B-i1-GGUF
+- Página de resumen del modelo: https://hf.tst.eu/model#CTRL-15B-A2.5B-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/NousResearch/arete-data-pairs
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

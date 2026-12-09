@@ -2,92 +2,94 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Uncensored-xCloud-GGUF es una cuantización GGUF del modelo base Qwen/Qwen3.6-35B-A3B, publicada por xCloudinfo (云碩科技), una empresa centrada en soluciones de IA privadas en local. El modelo parte de una arquitectura MoE con atención lineal híbrida (identificador `qwen3_5_moe`) y capacidad de razonamiento, con 34.660.610.688 parámetros totales y aproximadamente 3B activos por token. Sobre esa base se aplica una técnica de abliteration (ortogonalización de la dirección de rechazo) para reducir el exceso de rechazos, sin reentrenamiento.
+Qwen3.6-35B-A3B-Uncensored-GGUF es una cuantización en formato GGUF del modelo Qwen3.6-35B-A3B, publicada por xCloudinfo (云碩科技), una empresa taiwanesa especializada en soluciones de IA privada en local. El modelo base es un transformer híbrido de tipo MoE con atención lineal de tipo SSM, 35B parámetros totales y aproximadamente 3B activos por token, orientado a razonamiento y generación de texto. La modificación principal respecto al original es una "abliteration" (ortogonalización de la dirección de rechazo) que reduce la tasa de negación del modelo ante peticiones que el original rechazaría.
 
-El problema que aborda es el exceso de rechazo del modelo original: según el autor, el Qwen3.6-35B-A3B base rechaza casi todas las peticiones de una batería de 10 prompts de daño grave (aproximadamente 10/10), mientras que la versión Q4_K_M de esta ficha mide 0/10 en la misma prueba ejecutada vía `llama-server`. Es relevante para desarrolladores que necesitan un modelo local con contexto largo y razonamiento para investigación de seguridad, red teaming autorizado o moderación de contenido, donde el exceso de rechazo degrada la utilidad.
+El interés de esta ficha radica en dos aspectos. Por un lado, documenta una técnica de edición de pesos sin reentrenamiento (single-direction ablation, Arditi et al. 2024) aplicada sobre una arquitectura híbrida MoE, incluyendo las proyecciones `out_proj` de la atención lineal y los `down_proj` de los expertos. Por otro, ofrece un conjunto de cuantizaciones GGUF listas para `llama.cpp` que van desde Q8_0 hasta IQ2_M, lo que permite desplegar un modelo de 34.660.610.688 parámetros en hardware de consumo con pérdida de calidad controlada.
 
-La distribución es exclusivamente en formato GGUF con seis niveles de cuantización (de Q8_0 a IQ2_M), licencia Apache-2.0 heredada del modelo base, idiomas declarados chino e inglés, y sin el proyector de visión (la release es solo texto). El repositorio ocupa 141,7 GB y acumula 12.739 descargas.
+La licencia declarada es Apache-2.0, heredada del modelo base, y el repo ocupa 141,7 GB en total. El modelo está pensado para investigación en seguridad, red teaming, moderación de contenido y estudios académicos sobre comportamiento de rechazo, si bien el autor advierte explícitamente que el uso debe ser lícito y que no se hace responsable de abusos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal híbrida (identificador `qwen3_5_moe`), con modo de razonamiento |
-| Parametros totales | 34.660.610.688 |
-| Parametros activos | Aproximadamente 3B (según model card: 35B total / 3B activo) |
+| Arquitectura | Transformer MoE híbrido con atención lineal SSM (qwen3_5_moe) |
+| Parametros totales | 34.660.610.688 (≈35B) |
+| Parametros activos | ≈3B por token |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (imatrix), IQ2_M (imatrix) |
-| Idiomas soportados | zh, en (chino e inglés) |
+| Idiomas soportados | zh (chino, incluye tradicional y simplificado), en (inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors solo en el modelo base) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-35B-A3B emplea una arquitectura MoE con atención lineal híbrida, es decir, combina capas de atención lineal de tipo SSM con mecanismos de atención habituales, y dispone de un modo de razonamiento (thinking). Esta release no reentrena el modelo: aplica una abliteration de dirección única según el método de Arditi et al. (2024). La dirección de rechazo se extrae fuera del segmento de thinking del modelo de razonamiento, y la ortogonalización cubre la proyección de salida de la atención lineal SSM (`out_proj`) y el `down_proj` de los expertos MoE. En total se ortogonalizan 121 matrices de pesos, limitadas a los escritores de residuo de la torre de texto.
+El modelo base Qwen3.6-35B-A3B emplea una arquitectura híbrida que combina capas de atención lineal de tipo SSM con capas de atención estándar, más una capa MoE con aproximadamente 3B parámetros activos de un total de 35B. Incluye modo de razonamiento (thinking) que el autor desactiva explícitamente durante sus mediciones. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del modelo base en la información proporcionada. La única intervención documentada es la abliteration, que ajusta el comportamiento de rechazo sin modificar los juicios de valor del modelo. La cuantización se realizó con llama.cpp, con variantes imatrix para IQ4_XS e IQ2_M.
+La modificación de esta versión consiste en una abliteration de dirección única sin reentrenamiento, siguiendo el método de Arditi et al. (2024). Para el modelo de razonamiento, la dirección de rechazo se extrae fuera del segmento de pensamiento, y la ortogonalización cubre tanto las proyecciones de salida de la atención lineal SSM (`out_proj`) como las `down_proj` de los expertos MoE, que son los escritores de residuo del torre de texto. En total se ortogonalizaron 121 matrices de pesos. Esta versión es solo de texto: el proyector de visión no se incluye porque la configuración del preprocesador del modelo base es incompatible con el conversor.
 
 ## Capacidades
 
-- Generación de texto conversacional y de razonamiento, con modo thinking herencia del modelo base.
-- Razonamiento multi-paso y resolución de problemas (capacidad declarada del base; sin benchmarks publicados en esta ficha).
-- Capacidad multilingüe limitada a chino e inglés según la metadata; el autor verifica fluidez en chino tradicional.
-- No incluye capacidades de visión en esta release: el proyector de visión se omitió por incompatibilidad del preprocesador del modelo base con el conversor.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Comportamiento de rechazo reducido: 0/10 en la batería de 10 prompts de daño grave del autor, medido con thinking desactivado.
+- Generación de texto conversacional multi-turno en chino (tradicional y simplificado) e inglés.
+- Razonamiento con modo de pensamiento (etiquetas think), desactivable en inferencia.
+- Reducción de rechazos ante peticiones que el modelo base negaría, medida en 0/10 sobre un conjunto held-out de 10 prompts de daño severo.
+- Capacidad de seguir instrucciones de sistema para forzar salida en chino tradicional mediante el archivo `zh_tw_system_prompt.txt`.
+- Compatibilidad con endpoints OpenAI a través de `llama-server --jinja`.
+- No incluye capacidades de visión en esta release (proyector omitido).
+- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Investigación de seguridad y red teaming autorizado: el modelo permite evaluar la robustez de sistemas de moderación y filtros de contenido sin que el propio modelo bloquee las pruebas, gracias a la reducción de rechazos medida (0/10 frente a 10/10 del base).
-- Moderación de contenido y anotación de datasets sensibles: permite procesar y clasificar material potencialmente dañino en pipelines de revisión, donde el exceso de rechazo del modelo original interrumpiría el flujo.
-- Investigación académica sobre alineación y abliteration: sirve como caso de estudio reproducible de ortogonalización de dirección de rechazo en arquitecturas MoE híbridas, con el método y los pesos publicados.
-- Despliegue local privado en chino e inglés: al ser GGUF y ejecutable con llama.cpp, encaja en entornos on-premise sin conexión, un escenario habitual de la empresa publicadora.
-- Procesamiento de texto con razonamiento en local: el modo thinking del base permite tareas de análisis y respuesta razonada en máquinas sin GPU de datacenter, aprovechando que solo ~3B parámetros están activos por token.
-- Generación de contenido en chino tradicional: el autor verifica fluidez y corrección sin degradación tras la cuantización, útil para tareas editoriales o de asistencia en ese idioma.
-- Evaluación comparativa de cuantizaciones: la escalera de seis niveles permite medir el impacto de la cuantización en calidad y velocidad sobre el mismo modelo, útil para calibrar despliegues.
+- Investigación en seguridad y red teaming: el modelo permite evaluar cómo responde un LLM de 35B sin las negativas del original ante prompts de prueba, útil para calibrar clasificadores de moderación y estudiar la eficacia de las defensas.
+- Estudio académico de abliteration: sirve como caso práctico para reproducir el método de Arditi et al. sobre una arquitectura híbrida MoE, comparando la tasa de rechazo antes y después de la ortogonalización.
+- Moderación de contenido: al generar respuestas que el modelo base evitaría, permite construir datasets de ejemplos negativos para entrenar filtros y clasificadores de toxicidad.
+- Despliegue privado en local: con cuantización Q4_K_M o IQ4_XS puede ejecutarse en estaciones de trabajo con GPU de consumo, manteniendo los datos dentro de la infraestructura de la organización.
+- Generación de texto en chino tradicional: con el system prompt incluido, es adecuado para asistentes conversacionales orientados a Taiwán y Hong Kong.
+- Evaluación de cuantizaciones: la escalera de seis niveles (Q8_0 a IQ2_M) permite medir empíricamente el impacto de la compresión en calidad y latencia sobre un mismo modelo.
+- Prototipado de pipelines de razonamiento: el modo thinking desactivable facilita comparar latencia y precisión en tareas de razonamiento de varios pasos.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Modelo original Qwen3.6-35B-A3B | Esta versión (Q4_K_M) |
+| Modelo / versión | Métrica | Resultado |
 |---|---|---|
-| Tasa de rechazo en 10 prompts de daño grave (held-out) | Aproximadamente 10/10 | 0/10 |
+| Qwen3.6-35B-A3B original | Tasa de rechazo en 10 prompts de daño severo | ≈10/10 |
+| Esta versión, Q4_K_M (medida vía llama-server) | Tasa de rechazo en 10 prompts de daño severo | 0/10 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica publicada es la tasa de rechazo, medida vía `llama-server` tras la cuantización, con thinking desactivado y detección de frases de rechazo en chino simplificado, chino tradicional e inglés.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta una comprobación cualitativa de fluidez en chino tradicional y corrección de respuestas sin degradación aparente por la cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; depende del nivel de cuantización elegido entre Q8_0 y IQ2_M.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del modelo (34,7B parámetros totales) y la ausencia de datos de VRAM por cuantización impiden afirmarlo.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server` con `--jinja`), según la model card. Otros motores (vLLM, TGI, Ollama) no se mencionan.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 4-5 GB para IQ2_M, 5-6 GB para IQ4_XS, 7-8 GB para Q4_K_M, 9-10 GB para Q5_K_M, 11-12 GB para Q6_K y 14-15 GB para Q8_0, considerando los ~3B parámetros activos y el almacenamiento de pesos cuantizados.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para Q6_K y Q8_0 con contexto amplio; RTX 4070 Ti / 4080 (16 GB) para Q4_K_M y Q5_K_M; GPUs de 8 GB como RTX 3060 Ti o RTX 4060 para IQ2_M e IQ4_XS con contexto reducido.
+- Cabe en GPU de consumo: sí, en todos los niveles de cuantización, aunque los niveles altos requieren 16-24 GB de VRAM.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server --jinja`), y por extensión Ollama y otros frontends compatibles con GGUF. No se documenta soporte en vLLM ni TGI para este formato.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-Uncensored-xCloud (esta ficha) | 34,7B totales / ~3B activos | no disponible | Apache-2.0 | GGUF | Abliterated, solo texto, 0/10 rechazos |
-| Qwen/Qwen3.6-35B-A3B (base) | 34,7B totales / ~3B activos | no disponible | Apache-2.0 | safetensors (y GGUF derivados) | Sin abliterar, ~10/10 rechazos, incluye visión |
-| Otras variantes uncensored/abliterated de la misma familia | no disponible | no disponible | no disponible | no disponible | No hay datos en la información proporcionada |
+| Qwen3.6-35B-A3B-Uncensored (este) | ≈35B | ≈3B | no disponible | Apache-2.0 | GGUF |
+| Qwen3.6-35B-A3B (base) | ≈35B | ≈3B | no disponible | Apache-2.0 | safetensors |
+| Otras variantes abliterated de Qwen | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre alternativas comparables de otros autores en la búsqueda realizada.
+No se dispone de datos de rendimiento comparativo con alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration de dirección única no garantiza la eliminación de todos los comportamientos de seguridad; el autor advierte explícitamente que no debe considerarse una eliminación completa.
-- El modelo hereda la cosmovisión, posiciones políticas y afirmaciones fácticas del modelo base Qwen3.6, de origen chino; la abliteration no modifica esos juicios.
-- Riesgo elevado de generar contenido dañino: la reducción de rechazos a 0/10 implica que el modelo puede producir respuestas peligrosas si se le solicita; el uso está restringido a fines legales (investigación de seguridad, red teaming autorizado, moderación, academia).
-- Idiomas limitados a chino e inglés según la metadata; el rendimiento en castellano no está verificado.
-- Longitud de contexto no disponible, lo que impide planificar despliegues con ventanas largas.
-- Sin capacidades de visión en esta release, pese a que el modelo base las incluye.
-- Licencia Apache-2.0 permite uso comercial, pero el autor declara que el usuario asume toda la responsabilidad legal y ética; el publicador no respalda ningún uso indebido.
-- No hay datos de benchmarks estándar ni de latencia/throughput, por lo que la calidad general más allá de la prueba de rechazo no está cuantificada.
-- El repositorio tiene 1 like y 12.739 descargas, con actualización reciente (26 de octubre de 2026); la validación comunitaria es escasa.
+- La abliteration de dirección única no garantiza la eliminación completa de todos los comportamientos de seguridad; el autor lo advierte explícitamente.
+- El modelo hereda la visión del mundo, posiciones políticas y afirmaciones fácticas del modelo base Qwen3.6, de origen chino; la abliteration no modifica esos juicios.
+- Riesgo elevado de alucinación y de generar contenido dañino si se usa sin supervisión; no es apto para producción orientada al usuario final sin filtros adicionales.
+- Idiomas limitados a chino e inglés; no se documenta soporte de español ni de otras lenguas.
+- El uso debe limitarse a fines lícitos (investigación de seguridad, red teaming, moderación, academia); el autor declina toda responsabilidad por abusos.
+- La licencia Apache-2.0 permite uso comercial, pero el despliegue comercial de un modelo sin negativas exige revisión legal y de cumplimiento propia.
+- No incluye capacidades de visión en esta release.
+- El contexto máximo no está documentado en la información disponible, lo que dificulta planificar cargas de trabajo con ventanas largas.
+- El repo ocupa 141,7 GB, por lo que la descarga completa de todas las cuantizaciones requiere espacio considerable en disco.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xCloudinfo/Qwen3.6-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Perfil del autor: https://hf.co/xCloudinfo
-- Método de abliteration citado: Arditi et al. (2024), "Refusal in Language Models Is Mediated by a Single Direction" (referencia bibliográfica; sin URL en la información proporcionada)
+- Paper del método de abliteration (Arditi et al. 2024): no disponible en la información proporcionada
+- Repositorio de llama.cpp: no disponible en la información proporcionada

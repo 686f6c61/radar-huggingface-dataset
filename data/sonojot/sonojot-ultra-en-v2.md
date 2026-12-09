@@ -2,113 +2,113 @@
 
 ## Resumen
 
-SonoJot Ultra EN v2 es un modelo de reconocimiento automático del habla (ASR) en inglés, publicado por SonoJot como un fine-tune cuantizado del backbone Qwen/Qwen3-ASR-1.7B-hf. Se distribuye en formato safetensors con pesos empaquetados INT8/UINT4-g32 (1,404 GB) y un vocabulario reducido de 96.242 tokens que restaura los 90.975 tokens ASCII imprimibles, incluyendo 13.492 tokens de puntuación técnica, URL, CLI y correo electrónico. El modelo base tiene 1.307.746.930 parámetros reales según el fichero safetensors.
+SonoJot Ultra EN v2 es un modelo de reconocimiento automático del habla (ASR) en inglés, derivado por fine-tuning y cuantización del modelo base Qwen/Qwen3-ASR-1.7B-hf de Alibaba Qwen, publicado por el usuario SonoJot. El modelo empaqueta pesos cuantizados en 4 bits (GPTQ) junto con un vocabulario inglés reducido de 96.242 tokens que restaura los 90.975 caracteres ASCII imprimibles, orientado a transcripción de dictado, reuniones y código dictado por voz.
 
-La propuesta del autor no es solo el modelo, sino un paquete de inferencia completo: incluye recetas de comité U3-Studio (v3.3 por defecto y v3.4g "Studio Max" opcional) y decodificadores Spoken-Structure (ssd_v0.py, ssd_v1.py, ssd_v2.py). Estas recetas combinan el modelo con witnesses adicionales y decodificación estructurada para reducir la tasa de error de palabra (WER) en dictado, reuniones y dominios técnicos como VoiceCodeBench.
+La propuesta del autor no es solo un checkpoint cuantizado, sino un paquete de inferencia con recetas de comité ("U3-Studio" v3.3 por defecto y v3.4g opcional) y decodificadores de estructura del habla (SSD) que combinan las salidas del modelo con lógica de post-procesado para reducir errores de inserción y falsas ediciones. Según la model card, el sistema completo alcanza un WER agregado de 1,407% en dictado y 3,242% en reuniones con la receta por defecto.
 
-Es relevante para desarrolladores que necesitan transcripción en inglés con buen rendimiento en vocabulario técnico y con requisitos de VRAM moderados: el autor reporta 5.167 MiB de VRAM pico en una RTX 5070 de 12 GB y un RTFx efectivo de 16,23x en modo v3.3. La licencia Apache-2.0 y la calibración exclusivamente sobre corpus permisivos (CC-BY-4.0, CC0-1.0) facilitan su uso comercial.
+Es relevante para desarrolladores que necesitan ASR en inglés con licencia Apache-2.0, bajo consumo de VRAM (unos 5 GB en una RTX 5070 de 12 GB) y latencia de unos 277 ms por clip corto, con throughput efectivo de 16,23x RTFx en la configuración medida por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ASR (derivado de Qwen3-ASR-1.7B), pesos empaquetados INT8/UINT4-g32 |
-| Parametros totales | 1.307.746.930 |
+| Arquitectura | Transformer ASR (derivada de Qwen3-ASR-1.7B), pesos empaquetados INT8/UINT4-g32 (`sonojot-g2-packed-v1`) |
+| Parametros totales | 1.307.746.930 (1,31 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4-bit (Gram-GPTQ secuencial capa a capa), pesos empaquetados INT8/UINT4-g32 (`sonojot-g2-packed-v1`); tags indican 4-bit y 8-bit |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (1,404 GB), con tokenizer.json, config.json, processor_config.json, generation_config.json, chat_template.jinja |
-| Vocabulario | 96.242 tokens retenidos de un vocabulario completo de 151.936 (`en_vocab_keep_ids.json`) |
-| Modelo base | Qwen/Qwen3-ASR-1.7B-hf |
-| Tamano del repo | 1,4 GB |
-| Pipeline | automatic-speech-recognition |
+| Tipos de cuantizacion | GPTQ 4-bit (calibracion Gram-GPTQ secuencial por capas); pesos empaquetados INT8/UINT4 con grupo de 32 |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (1,404 GB empaquetados), mas JSON de vocabulario, tokenizer, config y recetas |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Qwen3-ASR-1.7B, un transformer de reconocimiento del habla. Sobre él se aplica una cuantización GPTQ de 4 bits con calibración Gram-GPTQ secuencial capa a capa, realizada estrictamente sobre 128 clips públicos en inglés (`train_mini`) de LibriSpeech, AMI, Loquacious (CC-BY-4.0) y VoxPopuli (CC0-1.0). El autor indica que esta calibración exclusivamente inglesa elimina la dilución multilingüe y reporta 342/342 tensores con roundtrip bit-exacto y una diferencia absoluta máxima de 0,0 en la capa 0.
+El modelo parte de Qwen3-ASR-1.7B-hf, un modelo ASR basado en transformer con encoder de audio y decoder de texto. SonoJot aplica una cuantizacion GPTQ de 4 bits capa por capa, calibrada exclusivamente con 128 clips de audio ingles de dominio publico permisivo (LibriSpeech y AMI con CC BY 4.0, VoxPopuli con CC0-1.0 y componentes de LoquaciousSet con licencias CC BY 3.0, CC BY 4.0 y CC0-1.0). El autor reporta una verificacion de roundtrip bit-exacto en 342 de 342 tensores, con diferencia absoluta maxima de 0,0 en la capa 0.
 
-La revisión 2 introduce un vocabulario EN+ASCII de 96.242 filas que restaura los 90.975 tokens ASCII imprimibles, incluidos 13.492 tokens de puntuación técnica, URL, CLI y correo electrónico que se habían eliminado en la revisión 1 (80k); según el autor, esto reduce las inserciones en reuniones un 10,91%. Además del modelo, se entregan recetas de inferencia: `u3_studio_v33` (comité de 2 modelos por defecto) y `u3_studio_v34g` ("Studio Max", 4 witnesses, solo metadatos de código sin pesos duplicados), junto con decodificadores Spoken-Structure (ssd_v1.py y recipes/ssd_v2.py) que actúan como post-proceso estructurado. No se detalla en la información disponible el número de tokens de entrenamiento del fine-tune ni si hubo RLHF o DPO.
+Una innovacion destacable es el vocabulario inglés de 96.242 filas que restaura 90.975 tokens ASCII imprimibles, incluidos 13.492 tokens de puntuacion tecnica, URL, CLI y correo electronico que se habian eliminado en la revision 1 (80k), lo que segun el autor reduce las inserciones en reuniones un 10,91%. Ademas, el paquete incluye decodificadores "Spoken-Structure Decoders" (ssd_v0.py, ssd_v1.py, ssd_v2.py) y recetas de comite que combinan varios testigos de decodificacion para reducir el WER y las falsas ediciones. Las transcripciones de calibracion se generaron con nvidia/parakeet-tdt-0.6b-v2 y se filtraron por umbral de error frente a la referencia humana. No se detalla en la informacion disponible si hubo RLHF o DPO adicionales sobre el modelo base.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (speech-to-text) en inglés, con salida de transcripción.
-- Manejo de vocabulario técnico, URLs, comandos CLI y direcciones de correo gracias al vocabulario ASCII restaurado.
-- Decodificación estructurada mediante los decodificadores Spoken-Structure (ssd_v0/v1/v2), que según el autor logran una tasa de falsa edición de 0,000 por cada 1.000 palabras.
-- Modos de comité: v3.3 (2 modelos) y v3.4g Studio Max (4 witnesses) para mayor precisión a costa de latencia.
-- Optimizado para dictado y transcripción de reuniones en inglés.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo thinking en la información disponible.
-- Capacidad multilingüe: no disponible (el modelo es solo inglés).
+- Reconocimiento automatico del habla en ingles (speech-to-text) con salida de transcripcion.
+- Transcripcion de dictado con WER agregado reportado de 1,407% en la receta v3.3 y 1,288% en v3.4g.
+- Transcripcion de reuniones multihablante con WER agregado de 3,242% (v3.3) y 3,097% (v3.4g).
+- Manejo de vocabulario tecnico, URLs, comandos de consola y correos electronicos gracias al vocabulario ASCII restaurado.
+- Decodificacion con comite de multiples modelos/testigos (recetas U3-Studio v3.3 y v3.4g) para mejorar robustez.
+- Decodificadores SSD que aplican estructura del habla para reducir falsas ediciones (tasa reportada de 0,000 por cada 1.000 palabras).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas a ingles; no se declaran otros idiomas.
+- Capacidades especiales: modo de comite opcional "Studio Max" con cuatro testigos; no se declaran vision ni audio generativo.
 
 ## Casos de uso
 
-- Dictado profesional: el modelo logra un WER agregado de dictado del 1,407 % en modo v3.3 y 1,288 % en v3.4g, adecuado para herramientas de escritura por voz donde la precisión por palabra es crítica.
-- Transcripción de reuniones: con WER agregado de reunión del 3,242 % (v3.3) y 3,097 % (v3.4g), y una reducción del 10,91 % en inserciones gracias al vocabulario ASCII, es apto para actas automáticas y subtitulado de reuniones en inglés.
-- Documentación técnica por voz: la restauración de 13.492 tokens de puntuación técnica, URL y CLI permite transcribir comandos, rutas y correos sin deformarlos, útil en entornos de desarrollo.
-- VoiceCodeBench y dictado de código: el modelo reporta 86,37 % CTEM en v3.3 y 87,11 % en v3.4g, por lo que puede emplearse en asistentes de voz para escribir código o identificadores técnicos.
-- Subtitulado y transcripción de audio público en inglés: con FLEURS en_us WER del 4,619 % (v3.3) y 4,598 % (v3.4g), encaja en pipelines de generación de subtítulos para contenido en inglés.
-- Despliegue en estaciones de trabajo con GPU de consumo: con 5.167 MiB de VRAM pico en una RTX 5070 de 12 GB y RTFx de 16,23x, permite transcripción casi en tiempo real en hardware asequible.
-- Procesamiento por lotes de audio: el throughput de 16,23x en modo v3.3 permite transcribir grandes volúmenes de audio en servidores con una sola GPU de 12 GB.
+- Dictado profesional y transcripcion de notas de voz: el modelo esta optimizado para dictado en ingles con WER agregado por debajo del 1,5%, adecuado para herramientas de escritura por voz en entornos de productividad.
+- Actas de reuniones: con WER agregado de aproximadamente 3,2% en la receta por defecto, puede transcribir conversaciones multihablante y servir de base para resumenes posteriores.
+- Subtitulado y transcripcion de contenido audiovisual en ingles: la licencia Apache-2.0 permite integrarlo en pipelines comerciales de generacion de subtitulos.
+- Dictado de codigo y comandos: el vocabulario restaurado de 90.975 caracteres ASCII imprimibles y 13.492 tokens de puntuacion tecnica lo hace util para transcribir instrucciones de CLI, rutas y correos electronicos.
+- Asistentes de voz integrados en aplicaciones: con unos 5 GB de VRAM y latencia de unos 277 ms por clip corto en una RTX 5070, es viable en estaciones de trabajo con GPU consumer.
+- Investigacion en ASR: el paquete incluye recetas, decodificadores y scripts de inferencia que permiten reproducir y comparar configuraciones (v3.3 frente a v3.4g) sobre corpus publicos.
+- Preprocesado de audio para pipelines de datos: su throughput efectivo de 16,23x RTFx en la configuracion medida permite transcribir lotes de audio en servidores con GPU de gama media.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card:
+Resultados reportados por el autor en la model card (no verificados de forma independiente):
 
-| Metrica | Standalone EN96K | v3.3 por defecto (2 modelos + SSD v1) | v3.4g Studio Max (4 witnesses + SSD v2) |
+| Metrica | EN96K standalone | v3.3 por defecto (2 modelos + SSD v1) | v3.4g Studio Max (4 testigos + SSD v2) |
 |---|---:|---:|---:|
-| VoiceCodeBench CTEM (%) | 83,81 | 86,37 | 87,11 |
-| VoiceCodeBench Fold-1 CTEM (%) | no disponible | 84,35 | 85,16 |
-| VoiceCodeBench TSR (%) | no disponible | 53,33 | 55,67 |
-| Dictation WER agregado (%) | 1,684 | 1,407 | 1,288 |
-| Meeting WER agregado (%) | 3,506 | 3,242 | 3,097 |
-| AMI-SDM-500 WER (%) | 28,430 | 24,204 | 22,600 |
-| EDACC-500 WER (%) | 12,660 | 12,226 | 12,125 |
-| FLEURS en_us WER (%) | 4,725 | 4,619 | 4,598 |
-| SSD False-Edit Rate (por 1k palabras) | no disponible | 0,000 | 0,000 |
+| VoiceCodeBench CTEM (%) | 83,81% | 86,37% | 87,11% |
+| VoiceCodeBench Fold-1 CTEM (%) | no disponible | 84,35% | 85,16% |
+| VoiceCodeBench TSR (%) | no disponible | 53,33% | 55,67% |
+| WER dictado (agregado) | 1,684% | 1,407% | 1,288% |
+| WER reuniones (agregado) | 3,506% | 3,242% | 3,097% |
+| AMI-SDM-500 WER | 28,430% | 24,204% | 22,600% |
+| EDACC-500 WER | 12,660% | 12,226% | 12,125% |
+| FLEURS en_us WER | 4,725% | 4,619% | 4,598% |
+| Tasa de falsas ediciones SSD (por 1.000 palabras) | no disponible | 0,000 | 0,000 |
 
-Latencia y VRAM medidas por el autor sobre 10 clips públicos (44,925 s de audio, RTX 5070 de 12 GB):
+Latencia y VRAM medidas por el autor en 10 clips publicos (44,925 s de audio, RTX 5070 de 12 GB):
 
-| Modo | Latencia media por clip | RTFx efectivo | VRAM pico de dispositivo | VRAM pico de PyTorch | Delta vs v3.3 |
-|---|---:|---:|---:|---:|---:|
-| v3.3 por defecto (2 modelos) | 276,8 ms | 16,23x | 5167 MiB | 4,541 GiB | baseline |
-| v3.4g gated (10 clips medidos) | 334,4 ms | 13,43x | 5167 MiB | 4,541 GiB | +57,7 ms (+20,83 %), +0 MiB |
-| v3.4g esperado (tasas de disparo dev800) | 311,6 ms | 14,42x | 5167 MiB | 4,541 GiB | +34,8 ms (+12,58 %) |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible, al tratarse de un modelo ASR.
+| Modo | Latencia media por clip | RTFx efectivo | VRAM pico del dispositivo | Delta frente a v3.3 |
+|---|---:|---:|---:|---:|
+| v3.3 por defecto (2 modelos) | 276,8 ms | 16,23x | 5167 MiB | linea base |
+| v3.4g medido (10 clips) | 334,4 ms | 13,43x | 5167 MiB | +57,7 ms (+20,83%) |
+| v3.4g esperado (tasas dev800) | 311,6 ms | 14,42x | 5167 MiB | +34,8 ms (+12,58%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 5.167 MiB de VRAM pico de dispositivo y 4,541 GiB de VRAM pico de PyTorch en modo v3.3, medidos en una RTX 5070 de 12 GB.
-- GPU recomendadas: RTX 5070 de 12 GB (medida por el autor); cualquier GPU con al menos 6 GB de VRAM libre debería ser suficiente según las cifras reportadas. Para mayor throughput, A100 o H100 no están documentadas explícitamente.
-- Cabe en GPU de consumo: sí, según la medición en RTX 5070 de 12 GB.
-- Opciones de despliegue: el paquete incluye `inference_recipe.json` como contrato de runtime, recetas `recipes/u3_studio_v34g_recipe.json` y `recipes/u3_studio_selector.py`, y decodificadores `ssd_v0.py`, `ssd_v1.py`, `ssd_v2.py`. No se documenta compatibilidad explícita con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: latencia media de 276,8 ms por clip y RTFx efectivo de 16,23x en v3.3; 334,4 ms y 13,43x en v3.4g gated; 311,6 ms y 14,42x en v3.4g esperado.
+- VRAM estimada para inferencia: aproximadamente 5.167 MiB de pico en el dispositivo y 4,541 GiB de pico en PyTorch, medidos por el autor en una RTX 5070 de 12 GB con la receta v3.3.
+- GPU recomendadas: RTX 5070 de 12 GB (medida por el autor); se espera funcionamiento en GPUs consumer con al menos 6-8 GB de VRAM, aunque no se aportan medidas para otros modelos.
+- Cabe en GPU consumer: si, segun la medicion del autor en RTX 5070; no se dispone de datos para GPUs de gama de entrada.
+- Opciones de despliegue: el paquete incluye scripts de inferencia y recetas propias (inference_recipe.json, ssd_v0.py, ssd_v1.py, ssd_v2.py, recipes/u3_studio_selector.py). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: 276,8 ms de latencia media por clip y 16,23x RTFx efectivo en la configuracion v3.3; 334,4 ms y 13,43x RTFx en v3.4g medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| SonoJot Ultra EN v2 | 1.307.746.930 | no disponible | en | apache-2.0 | Fine-tune cuantizado GPTQ 4-bit de Qwen3-ASR-1.7B con recetas de comité y SSD |
-| Qwen/Qwen3-ASR-1.7B-hf | no disponible (modelo base) | no disponible | no disponible | apache-2.0 | Modelo base sin cuantizar; no se dispone de sus benchmarks en la información proporcionada |
-| Whisper large-v3 | no disponible | no disponible | multilingüe | MIT (según conocimiento general, no verificado en esta búsqueda) | No se dispone de comparación numérica en la información proporcionada |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| SonoJot Ultra EN v2 | 1,31 B | no disponible | ASR ingles cuantizado 4-bit con recetas de comite | Apache-2.0 | Hugging Face (53 descargas) |
+| Qwen/Qwen3-ASR-1.7B-hf (base) | 1,7 B (nominal) | no disponible | ASR multilingue de Qwen | Apache-2.0 | Hugging Face |
+| nvidia/parakeet-tdt-0.6b-v2 | 0,6 B | no disponible | ASR ingles (usado para generar transcripciones de calibracion) | CC BY 4.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada, por lo que no es posible una comparación numérica fiable.
+No se dispone de resultados de benchmarks comparativos directos entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Solo admite inglés; no hay soporte multilingüe documentado.
-- El WER en AMI-SDM-500 es alto (22,60 % en v3.4g), lo que indica dificultad en audio de reuniones con solapamientos o ruido.
-- Los benchmarks y métricas de latencia proceden del propio autor y no han sido verificados de forma independiente; el modelo tiene 0 descargas y 0 likes en el momento de la ficha.
-- Las recetas de comité (v3.3 y v3.4g) añaden latencia (hasta +20,83 % en v3.4g gated) y complejidad de despliegue frente al modo standalone.
-- Riesgo de alucinación y de inserciones en audio con ruido o dominio no cubierto por la calibración (LibriSpeech, AMI, Loquacious, VoxPopuli).
-- La cuantización GPTQ 4-bit puede degradar la precisión frente al modelo base sin cuantizar en dominios no representados en la calibración.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda verificar las licencias de los corpus de calibración (CC-BY-4.0 requiere atribución en algunos casos) y del modelo base.
-- No se documentan sesgos específicos ni evaluaciones de robustez más allá de los benchmarks citados.
-- El formato de pesos empaquetado propietario (`sonojot-g2-packed-v1`) puede requerir el código de inferencia del autor; no se garantiza compatibilidad con runtimes estándar.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- Es un modelo ASR: no genera texto libre, razonamiento ni codigo; su uso esta acotado a transcripcion.
+- Los benchmarks y metricas de latencia son reportados por el autor, no verificados de forma independiente; deben tratarse con cautela en produccion.
+- El WER en dominios dificiles sigue siendo alto: AMI-SDM-500 reporta 22,600% en la mejor configuracion y EDACC-500 un 12,125%.
+- La cuantizacion GPTQ de 4 bits puede introducir degradaciones no capturadas por las metricas reportadas; se recomienda validar sobre el dominio propio.
+- La receta v3.4g incrementa la latencia entre un 12,58% y un 20,83% frente a v3.3 segun las mediciones del autor.
+- La calibracion se realizo con corpus publicos permisivos; no se detalla el comportamiento sobre acentos no representados en LibriSpeech, AMI, VoxPopuli o LoquaciousSet.
+- Licencia Apache-2.0: permite uso comercial, pero se deben respetar las atribuciones de los corpus de calibracion citados (CC BY 3.0, CC BY 4.0, CC0-1.0).
+- Riesgo de alucinacion en transcripcion: no se aportan metricas especificas de inserciones de texto no presentes en el audio, aunque el autor reporta una tasa de falsas ediciones SSD de 0,000 por 1.000 palabras.
+- El modelo tiene 53 descargas y 0 likes en el momento de la ficha, lo que indica poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SonoJot/sonojot-ultra-en-v2
+- Modelo en Hugging Face: https://huggingface.co/SonoJot/sonojot-ultra-en-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B-hf
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo usado para transcripciones de calibracion: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+- Corpus LoquaciousSet: https://huggingface.co/datasets/speechbrain/LoquaciousSet
+- Paper de LoquaciousSet: T. Parcollet et al., "Loquacious Set: 25,000 Hours of Transcribed and Diverse English Speech Recognition Data for Research and Commercial Use", Interspeech 2025 (no se proporciona URL directa en la informacion disponible).

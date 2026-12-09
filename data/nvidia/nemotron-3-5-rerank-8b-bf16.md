@@ -2,83 +2,85 @@
 
 ## Resumen
 
-Nemotron-3.5-Rerank-8B-BF16 es un modelo de reranking (cross-encoder) desarrollado por NVIDIA para recuperación de información multilingüe y multimodal. Su función es recibir una consulta textual junto con un documento candidato —que puede ser texto, una imagen de página o una combinación de ambos, incluyendo gráficos, tablas e infografías— y emitir un logit que representa la relevancia del documento respecto a la consulta. Está pensado para integrarse como segunda etapa de pipelines de RAG clásicos o de RAG visual agéntico, refinando los resultados de un modelo de embeddings y mejorando la precisión final.
+Nemotron-3.5-Rerank-8B-BF16 es un modelo de reranking (cross-encoder) desarrollado por NVIDIA para recuperación de información multilingüe y multimodal, orientado a sistemas de generación aumentada por recuperación (RAG). A diferencia de un modelo generativo, recibe un par consulta-documento y emite un único logit de relevancia: cuanto mayor es el valor, más pertinente es el documento para la consulta. El documento puede ser texto plano, una imagen de página (gráficos, tablas, infografías) o una combinación de ambos, lo que lo habilita para pipelines de *vision RAG* tanto clásicos como agénticos.
 
-El modelo se construye sobre el backbone Ministral-3-8B-Instruct-2512-BF16 de Mistral AI, al que se añade un encoder visual basado en Pixtral y se convierte la torre de lenguaje en bidireccional para el cómputo de relevancia. Cuenta con 8.381.159.424 parámetros (8,38B) y una longitud de contexto máxima de 32.768 tokens. Según la model card, alcanza resultados state-of-the-art en el leaderboard ViDoRe v3.1 Reranking a fecha de 20 de octubre de 2026.
+El modelo parte del backbone Mistral Ministral-3-8B-Instruct-2512-BF16 (8.381.159.424 parámetros según los pesos en safetensors, 8,38B reportados por el autor) y añade un codificador visual basado en Pixtral junto con una torre lingüística Ministral3 convertida en bidireccional. Soporta hasta 32.768 tokens de contexto y fue evaluado en 34 idiomas para texto y 18 para imagen.
 
-Su relevancia actual radica en cubrir el reranking multimodal (texto e imagen) con cobertura amplia de idiomas —34 idiomas evaluados en recuperación textual y 18 en recuperación de imágenes— y en estar publicado con una licencia permisiva para uso comercial (OpenMDW-1.1), lo que lo hace directamente desplegable en sistemas de producción.
+Su relevancia actual radica en que encabeza la clasificación ViDoRe v3.1 Reranking (a fecha de 20 de octubre de 2026) y se distribuye con licencia OpenMDW-1.1 que permite uso comercial, en formatos BF16 y NVFP4 y con soporte declarado para vLLM y sentence-transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer cross-encoder: encoder visual basado en Pixtral + torre de lenguaje Ministral3 bidireccional |
+| Arquitectura | Transformer cross-encoder; codificador visual Pixtral + torre lingüística Ministral3 bidireccional |
 | Parametros totales | 8.381.159.424 (8,38B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | BF16 (version publicada); existe variante NVFP4 del mismo modelo |
-| Idiomas soportados | Multilingue: 34 idiomas evaluados en texto (en, ar, as, bn, bg, zh, da, nl, fi, fr, de, hi, hinglish, id, it, ja, ko, ms, mr, ne, no, fa, pt, ro, ru, es, sw, sv, ta, te, th, uk, ur, vi) y 18 en imagen |
-| Licencia | OpenMDW-1.1 (modelo base Ministral-3-8B bajo Apache 2.0) |
-| Formato de pesos | safetensors (BF16) |
+| Tipos de cuantizacion | BF16 (esta variante); NVFP4 (variante separada del mismo modelo) |
+| Idiomas soportados | Multilingüe; 34 idiomas evaluados en texto (en, ar, as, bn, bg, zh, da, nl, fi, fr, de, hi, hinglish, id, it, ja, ko, ms, mr, ne, no, fa, pt, ro, ru, es, sw, sv, ta, te, th, uk, ur, vi) y 18 en imagen |
+| Licencia | OpenMDW-1.1 (modelo base Ministral-3-8B-Instruct bajo Apache 2.0) |
+| Formato de pesos | safetensors (BF16); variante NVFP4 disponible por separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder que procesa conjuntamente una consulta y un documento y produce un único logit de relevancia. La arquitectura combina un encoder visual de tipo Pixtral con una torre de lenguaje Ministral3 convertida a bidireccional, de modo que la representación de la secuencia pueda atender en ambas direcciones para la tarea de ranking. La entrada admite texto, imagen RGB o una combinación de ambos; el `longest_edge` por defecto para las imágenes es de 1.120 píxeles y puede elevarse hasta 1.540.
+El modelo es un cross-encoder multimodal. La entrada es un par (consulta de texto, documento) donde el documento puede ser texto, imagen RGB o ambos; la salida es un vector unidimensional de logits de relevancia. La arquitectura combina un codificador visual de tipo Pixtral con una torre de lenguaje Ministral3 configurada como bidireccional, lo que permite que cada token atienda al conjunto completo de la secuencia consulta-documento en lugar de generar de forma autorregresiva. La resolución de imagen por defecto es `longest_edge` de 1.120 píxeles, ampliable a 1.540.
 
-El entrenamiento se realizó en dos etapas. En la primera, un checkpoint reranker de 8B derivado del backbone Ministral-3-8B-Instruct-2512-BF16 se entrenó sobre una mezcla de datasets solo de texto. En la segunda, el modelo inicializado desde ese checkpoint se entrenó sobre datasets de imagen y de imagen más texto combinados. La model card no detalla el número de tokens de entrenamiento, la composición exacta de los datasets ni si se aplicaron técnicas de RLHF o DPO. La salida es una lista de floats (un logit por par consulta-documento), donde valores más altos indican mayor relevancia.
+El entrenamiento se realizó en dos etapas: primero se entrenó un checkpoint reranker de 8B derivado del backbone Ministral-3-8B-Instruct-2512-BF16 sobre una mezcla de conjuntos de datos solo de texto; después, partiendo de ese checkpoint, se entrenó sobre datos de imagen y de imagen-texto combinados. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; esos datos figuran como no disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Reranking de relevancia consulta-documento mediante un logit escalar por par.
-- Recuperación multimodal: documentos de texto, imágenes de página o combinaciones de imagen y texto, incluyendo gráficos, tablas e infografías.
-- Recuperación visual de documentos (visual-document-retrieval) integrable en pipelines de vision RAG.
-- Soporte multilingüe amplio: 34 idiomas en texto y 18 en imagen, con posible cobertura adicional no evaluada.
-- Integración con `sentence-transformers`, `transformers` y `vLLM`.
-- Procesamiento de contexto largo de hasta 32.768 tokens por par.
-- No es un modelo generativo: no produce texto, tool calling ni razonamiento multi-paso; su función es puntuar relevancia.
+- Puntuación de relevancia consulta-documento mediante un logit escalar (mayor valor, mayor relevancia).
+- Reranking de texto multilingüe en 34 idiomas evaluados.
+- Reranking multimodal: documentos con imágenes de página, gráficos, tablas e infografías.
+- Recuperación visual de documentos (visual-document-retrieval) en 18 idiomas evaluados.
+- Integración en pipelines RAG clásicos y agénticos de tipo vision RAG.
+- Compatibilidad con sentence-transformers, transformers y vLLM.
+- No es un modelo generativo: no produce texto, tool calling ni razonamiento multi-paso por sí mismo; su función es puntuar y reordenar candidatos.
+- Capacidad de procesar pares individuales consulta-documento; el batching y la orquestación recaen en el sistema anfitrión.
 
 ## Casos de uso
 
-- Reranking en pipelines de RAG textual: tras la recuperación densa inicial, el modelo reordena los candidatos evaluando consulta y documento conjuntamente, mejorando la precisión de los fragmentos que se pasan al generador.
-- RAG visual sobre documentos escaneados: para páginas con tablas, gráficos o infografías, el modelo puntúa directamente la imagen de la página frente a la consulta, evitando depender solo de OCR.
-- Búsqueda semántica empresarial multilingüe: en corpus con documentos en varios de los 34 idiomas evaluados, permite reranking cruzado entre consulta y documento en distintos idiomas.
-- Atención al cliente con base de conocimiento: reordena artículos y FAQ recuperados para que el sistema devuelva primero los más relevantes antes de generar la respuesta.
-- Búsqueda en documentación técnica y manuales: con contexto de 32.768 tokens puede evaluar fragmentos largos o páginas completas sin truncar en exceso.
-- Moderación y filtrado de resultados de búsqueda: el logit de relevancia permite aplicar umbrales para descartar candidatos poco pertinentes antes de etapas posteriores.
-- Evaluación y ajuste de sistemas de recuperación: sirve como juez de relevancia para medir la calidad de un retriever o comparar configuraciones.
+- Reranking en pipelines RAG de texto: tras una recuperación densa inicial, el modelo reordena los candidatos y eleva la precisión de los fragmentos que se pasan al generador, aprovechando su ventana de 32.768 tokens para documentos largos.
+- Vision RAG sobre documentos escaneados: permite puntuar páginas con tablas, gráficos o infografías frente a una consulta, algo que un reranker solo de texto no puede hacer.
+- Búsqueda semántica empresarial multilingüe: cubre 34 idiomas en texto, útil para bases documentales con contenido en español, árabe, hindi, japonés o suajili entre otros.
+- Atención al cliente con base de conocimiento: reordena artículos y capturas de pantalla de producto para que el agente generativo reciba el contexto más relevante.
+- Recuperación en investigación académica: clasifica figuras, tablas y texto de artículos científicos según su relevancia para una pregunta concreta.
+- Filtrado de candidatos en motores de búsqueda internos: reduce el ruido de la primera etapa de recuperación antes de la respuesta final, mejorando la precisión global del sistema.
+- Moderación y triaje documental: puntúa la pertinencia de documentos frente a criterios textuales en flujos de revisión automatizada.
 
 ## Benchmarks y rendimiento
 
-La model card indica que el modelo alcanza resultados state-of-the-art en el leaderboard ViDoRe v3.1 Reranking a fecha de 20 de octubre de 2026, pero no incluye en la información proporcionada la tabla de puntuaciones numéricas por benchmark ni comparaciones cifradas con otros modelos. No se han publicado resultados de benchmarks detallados en la información disponible.
+La model card indica que el modelo alcanza resultados state-of-the-art en la clasificación ViDoRe v3.1 Reranking (a 20 de octubre de 2026). No se han publicado en la información disponible las puntuaciones numéricas desglosadas por benchmark (MMLU, HumanEval, GSM8K u otros), por lo que no se presentan cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 16,8 GB solo para los pesos (8,38B parámetros × 2 bytes), más overhead de activaciones y del encoder visual; en la práctica se recomienda al menos 24 GB para contexto moderado.
-- Existe una variante NVFP4 del mismo modelo (Nemotron-3.5-Rerank-8B-NVFP4) que reduce el footprint de memoria y está pensada para GPUs NVIDIA con soporte de FP4.
-- GPU recomendadas: A100, H100, L40S y GPUs de datacenter con suficiente memoria; en consumer, RTX 4090 (24 GB) puede alojar la versión BF16 con margen limitado, y GPUs con 16 GB requerirían cuantización.
-- Cabe en consumer GPU de gama alta (RTX 4090, RTX 5090) en BF16; en GPUs de 16 GB o menos conviene usar la variante NVFP4 o cuantizaciones adicionales.
-- Opciones de despliegue: `sentence-transformers`, `transformers`, `vLLM`; la model card menciona optimización para sistemas acelerados por GPU NVIDIA con CUDA.
+- VRAM estimada en BF16: en torno a 16,8 GB solo para los pesos (tamaño del repo), más overhead de activaciones y del codificador visual; se recomienda al menos 24 GB para inferencia cómoda.
+- La variante NVFP4 reduce sustancialmente el peso en memoria y está pensada para GPUs con soporte de FP4.
+- GPU recomendadas: A100, H100 y GPUs de la familia RTX con memoria suficiente; el fabricante declara optimización para sistemas acelerados por NVIDIA (CUDA).
+- En GPUs de consumo, una RTX 4090 (24 GB) o superior puede alojar la variante BF16; la NVFP4 facilita el despliegue en GPUs con menos memoria.
+- Opciones de despliegue: sentence-transformers, transformers y vLLM; también está etiquetado para Azure.
 - Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia |
-|---|---|---|---|---|
-| Nemotron-3.5-Rerank-8B-BF16 | 8,38B | 32.768 tokens | Texto + imagen | OpenMDW-1.1 |
-| Nemotron-3.5-Rerank-1B-BF16 | 1B (aprox.) | no disponible | Texto + imagen | OpenMDW-1.1 |
-| Nemotron-3.5-Rerank-8B-NVFP4 | 8,38B | 32.768 tokens (según variante BF16) | Texto + imagen | OpenMDW-1.1 |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nemotron-3.5-Rerank-8B-BF16 | 8,38B | 32.768 tokens | Texto + imagen | OpenMDW-1.1 (uso comercial) | Hugging Face, variantes BF16 y NVFP4 |
+| Nemotron-3.5-Rerank-1B-BF16 | 1B (aprox.) | no disponible | Texto + imagen | OpenMDW-1.1 | Hugging Face, variantes BF16 y NVFP4 |
+| Rerankers de texto de la familia BGE / Cohere | no disponible | no disponible | Solo texto | variable | Hugging Face / API |
 
-Las alternativas de otros fabricantes (rerankers cross-encoder de 7-8B como bge-reranker o jina-reranker) no están documentadas en la información proporcionada, por lo que no se incluyen datos comparativos de rendimiento. No disponible.
+La comparación con alternativas de terceros no puede completarse con datos verificados en la información disponible; los datos de la familia Nemotron 3.5 Rerank provienen de la propia model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no responde preguntas ni produce texto; solo emite un logit de relevancia.
-- Riesgo de sesgo heredado del backbone Ministral-3 y de los datasets de entrenamiento; la model card no documenta evaluaciones de sesgo.
-- Posible degradación en idiomas fuera de los 34 evaluados en texto y los 18 en imagen.
-- El rendimiento en imágenes depende de la resolución: el `longest_edge` por defecto es 1.120 px y el máximo 1.540 px; documentos muy densos pueden requerir ajuste.
-- La licencia OpenMDW-1.1 permite uso comercial, pero conviene revisar sus términos; el modelo base Ministral-3-8B está bajo Apache 2.0.
-- No se documentan en la información disponible los datos exactos de entrenamiento, por lo que no puede evaluarse la contaminación de benchmarks.
-- El modelo está optimizado para hardware NVIDIA; el rendimiento en otras plataformas no está garantizado.
+- No es un modelo generativo: no responde preguntas ni produce texto; solo emite logits de relevancia.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos o negativos en la puntuación de relevancia, especialmente con documentos ambiguos o muy largos.
+- La evaluación multimodal cubre 18 idiomas frente a 34 en texto; el rendimiento fuera de esos conjuntos no está garantizado.
+- El contexto máximo es de 32.768 tokens; documentos más largos deben truncarse o dividirse.
+- La resolución de imagen por defecto es de 1.120 píxeles de lado mayor, ampliable a 1.540; imágenes de mayor resolución pueden degradar la calidad o requerir preprocesado.
+- La licencia OpenMDW-1.1 permite uso comercial, pero conviene revisar sus términos completos; el modelo base Ministral-3-8B-Instruct está bajo Apache 2.0.
+- El fabricante declara optimización para hardware NVIDIA; el rendimiento en otras plataformas no está documentado.
+- No se han publicado en la información disponible datos sobre sesgos, composición del dataset de entrenamiento ni auditorías de robustez.
 
 ## Enlaces
 
@@ -87,7 +89,8 @@ Las alternativas de otros fabricantes (rerankers cross-encoder de 7-8B como bge-
 - Variante 1B NVFP4: https://huggingface.co/nvidia/Nemotron-3.5-Rerank-1B-NVFP4
 - Variante 8B NVFP4: https://huggingface.co/nvidia/Nemotron-3.5-Rerank-8B-NVFP4
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
+- Blog de NVIDIA sobre retrieval: https://huggingface.co/blog/nvidia/nemotron-retriever-world-class-agentic-retrieval
+- Informe técnico (arXiv): https://arxiv.org/abs/2612.02850
 - Leaderboard ViDoRe v3.1: https://leaderboard.mteb.org/benchmark/ViDoRe(v3.1)
-- Blog de NVIDIA sobre retrievers: https://huggingface.co/blog/nvidia/nemotron-retriever-world-class-agentic-retrieval
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0.txt

@@ -2,92 +2,104 @@
 
 ## Resumen
 
-pi05_cube2cross_dr_bs128 es un fine-tuning del modelo Vision-Language-Action (VLA) π₀.₅ (Pi05), originalmente desarrollado por Physical Intelligence, adaptado a la biblioteca LeRobot de Hugging Face. El modelo base (lerobot/pi05_base) está diseñado para generalización en mundo abierto, permitiendo que robots manipuladores operen en entornos y situaciones no vistas durante el entrenamiento. Esta versión concreta ha sido entrenada por el usuario felsager para una tarea específica de manipulación: recoger cubos de colores (verde, azul, amarillo y rojo) y colocarlos sobre una cruz roja, usando un robot UR5e con mano (ur5e_hand_e).
+π₀.₅ (Pi05) es un modelo vision-lenguaje-acción (VLA) desarrollado por Physical Intelligence y adaptado a la librería LeRobot de Hugging Face. Este checkpoint concreto, `felsager/pi05_cube2cross_dr_bs128`, es un ajuste fino del modelo base `lerobot/pi05_base` para una tarea robótica muy específica: recoger un cubo de color y colocarlo sobre una cruz roja. El modelo resuelve el problema de control robótico de manipulación mediante imitación, consumiendo imágenes de dos cámaras y el estado del robot para producir acciones de 10 dimensiones.
 
-El modelo se ha entrenado mediante aprendizaje por imitación sobre un dataset propio de 999 episodios y más de 510.000 fotogramas grabados a 30 FPS, con dos cámaras (superior y de muñeca). Con aproximadamente 4.143 millones de parámetros, pertenece a la categoría de políticas VLA de tamaño medio, capaces de procesar imágenes y estados del robot para generar acciones de control continuo. Su relevancia radica en la creciente adopción de LeRobot como marco estándar para robótica open source, que permite a cualquier laboratorio o aficionado adaptar modelos VLA de última generación a sus propios robots con relativamente poco esfuerzo.
+El modelo se distribuye a través de LeRobot 0.6.2 con pesos en safetensors y un total de 4.143.404.816 parámetros (aproximadamente 4,1 mil millones). El repositorio ocupa 24,5 GB, lo que refleja el tamaño del checkpoint en precisión completa junto con los artefactos de entrenamiento. La licencia es Gemma, heredada del modelo base, y el pipeline declarado es `robotics`.
+
+Es relevante ahora porque demuestra el flujo completo de ajuste fino de un VLA de última generación sobre un robot concreto (UR5e con mano) usando datos de teleoperación, un patrón cada vez más común en investigación aplicada de robótica con modelos fundacionales. No obstante, se trata de un checkpoint de tarea única y sin resultados de evaluación publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) basada en π₀.₅ (implementación LeRobot de OpenPI) |
-| Parametros totales | 4.143.404.816 (~4.143 M) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Vision-Language-Action (VLA), derivada de π₀.₅ (Pi05) de Physical Intelligence |
+| Parametros totales | 4.143.404.816 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible (las instrucciones de tarea están en inglés) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | gemma |
-| Formato de pesos | safetensors (tamaño del repo: 24,9 GB) |
+| Formato de pesos | safetensors |
+| Libreria | lerobot |
+| Modelo base | lerobot/pi05_base |
+| Tipo de robot | ur5e_hand_e |
+| Camaras | top, wrist |
+| Entrada de estado | observation.state, shape (10,) |
+| Entrada visual | observation.images.top y observation.images.wrist, shape (3, 480, 640) |
+| Salida de accion | action, shape (10,) |
+| Tamano del repo | 24,5 GB |
+| Fecha de creacion | 2026-11-03 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de lerobot/pi05_base, la implementación en LeRobot del modelo π₀.₅ de Physical Intelligence (repositorio OpenPI). π₀.₅ es un modelo VLA que combina un backbone de visión-lenguaje con una cabeza de acción para generar comandos de control continuo para robots manipuladores; su propuesta de valor frente a π₀ es la generalización a entornos y situaciones completamente nuevos no vistos durante el preentrenamiento. Los detalles internos exactos del backbone (modelo de lenguaje base, tokenizador de imágenes, tipo de cabeza de acción como flow matching o diffusion) no están especificados en la model card de este repo.
+El modelo es un ajuste fino de π₀.₅, un VLA de Physical Intelligence que evoluciona π₀ para generalizar a entornos y situaciones no vistos durante el entrenamiento. La implementación disponible en LeRobot está adaptada del repositorio OpenPI de los autores originales. La arquitectura combina un backbone vision-lenguaje con un cabezal de acciones que mapea observaciones multimodales (dos vistas de cámara a 480x640 y un vector de estado de 10 dimensiones) a un vector de acción de 10 dimensiones. Los detalles internos de capas, atención y tokenización no se especifican en la información disponible.
 
-El entrenamiento se realizó sobre el dataset felsager/vla_cubes_cross_dr, que contiene 999 episodios con 510.363 fotogramas a 30 FPS, cubriendo cuatro tareas de recogida y colocación de cubos de colores sobre una cruz roja. La configuración de entrenamiento fue: 30.000 pasos, batch size 8, optimizador AdamW con learning rate 5e-05 y semilla 0, usando LeRobot versión 0.6.2. Las observaciones de entrada incluyen el estado del robot (vector de 10 dimensiones), imágenes de las cámaras top y wrist a 480x640, y una cámara adicional vacía (empty_camera_0) a 224x224. La salida es un vector de acción de 10 dimensiones. No hay datos sobre si se emplearon técnicas adicionales como RLHF o DPO (habitual en modelos de lenguaje, pero no aplicable directamente a políticas de imitación).
+El ajuste fino se realizó sobre el dataset `felsager/vla_cubes_cross_dr`, con 999 episodios y 510.363 fotogramas a 30 FPS. Las tareas cubiertas son cuatro variantes de "recoger el cubo [verde/azul/amarillo/rojo] y colocarlo sobre la cruz roja". La configuración de entrenamiento fue: 60.000 pasos, batch size 16, optimizador AdamW, learning rate 5e-05, semilla 0 y LeRobot 0.6.2. No se especifica si hubo RLHF, DPO ni la composición exacta del dataset más allá de los episodios de teleoperación.
 
 ## Capacidades
 
-- Generación de acciones de control continuo (vectores de 10 dimensiones) para un robot manipulador UR5e con mano.
-- Percepción visual mediante dos cámaras: vista superior (top) y vista de muñeca (wrist), ambas a 480x640 píxeles.
-- Seguimiento de instrucciones en lenguaje natural para las cuatro tareas entrenadas: recoger el cubo verde, azul, amarillo o rojo y colocarlo sobre la cruz roja.
-- Discriminación de objetos por color en escenas de manipulación.
-- Compatibilidad con el ecosistema LeRobot: despliegue mediante `lerobot-rollout` y reentrenamiento desde el modelo base con `lerobot-train`.
-- Al derivar de π₀.₅, hereda potencialmente cierta capacidad de generalización, aunque este fine-tuning concreto está especializado en la tarea descrita.
-
-No hay evidencia en la model card de capacidades de razonamiento textual, generación de código, tool calling, capacidades de agentes ni soporte multilingüe: se trata de una política robótica, no de un chatbot.
+- Control robótico de manipulación: genera acciones de 10 dimensiones para un UR5e con mano a partir de observaciones visuales y de estado.
+- Percepción visual binocular: procesa simultáneamente una cámara cenital (`top`) y una de muñeca (`wrist`) a resolución 480x640.
+- Ejecución de tareas de picking-and-placing guiadas por instrucción en lenguaje natural, con cuatro instrucciones de tarea definidas.
+- Condicionamiento por tarea: la instrucción textual selecciona qué cubo recoger (verde, azul, amarillo o rojo).
+- Integración con LeRobot: ejecutable mediante `lerobot-rollout` y reentrenable con `lerobot-train`.
+- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento general, matemáticas ni multilingüismo; es un modelo especializado en robótica.
 
 ## Casos de uso
 
-- Automatización de tareas pick-and-place en laboratorios de investigación: el modelo puede ejecutar de forma autónoma la recogida de cubos de colores y su colocación en una marca objetivo, útil como punto de partida para experimentos de manipulación reproducibles.
-- Prototipado rápido de políticas VLA personalizadas: al estar basado en pi05_base, sirve como referencia práctica para quien quiera hacer fine-tuning sobre sus propios datasets grabados con LeRobot, siguiendo el comando `lerobot-train` documentado.
-- Validación de setups de teleoperación y captura de datos: el dataset de 999 episodios y el pipeline de entrenamiento ilustran un flujo completo de grabación (30 FPS, cámaras top y wrist) que otros equipos pueden replicar para sus robots UR5e.
-- Evaluación de generalización entre variaciones de tarea: al entrenar con cuatro colores de cubo distintos, el modelo permite estudiar si la política generaliza a combinaciones no vistas o a nuevas posiciones de objetos.
-- Docencia y formación en robótica: el ejemplo completo (dataset, configuración de entrenamiento, comandos de despliegue) es material didáctico para cursos sobre aprendizaje por imitación en robótica.
-- Integración en células robóticas con UR5e: cualquier laboratorio con un UR5e, una pinza/mano compatible y cámaras OpenCV puede desplegar la política directamente con `lerobot-rollout` indicando el puerto del robot y las cámaras.
+- Automatización de picking-and-placing en laboratorio: el modelo ejecuta la secuencia de recoger un cubo y depositarlo sobre una cruz roja, adecuado para bancos de pruebas de manipulación con UR5e.
+- Investigación en imitación robótica: sirve como punto de partida para estudiar cómo un VLA fundacional se adapta a una tarea concreta con 999 episodios de teleoperación.
+- Clasificación y manipulación por color: las cuatro instrucciones permiten evaluar la capacidad del modelo de discriminar objetos por color y actuar en consecuencia.
+- Prototipado de pipelines LeRobot: útil para validar el flujo completo de `lerobot-rollout` y `lerobot-train` en un robot real antes de escalar a tareas más complejas.
+- Benchmark interno de ajuste fino: permite comparar hiperparámetros (batch size, pasos, learning rate) sobre una tarea reproducible y acotada.
+- Docencia y demostraciones: tarea sencilla y visual que ilustra el funcionamiento de un VLA en un entorno controlado con dos cámaras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet" (no se han proporcionado resultados de evaluación para esta política). No existen datos de tasa de éxito en las tareas, ni comparativas con otras políticas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación para esta política.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explícitamente; con ~4.143 millones de parámetros en safetensors (repo de 24,9 GB, lo que sugiere pesos en precisión completa o mixta), una GPU con al menos 16-24 GB de VRAM sería un punto de partida razonable, aunque la cifra exacta no está documentada.
-- GPU recomendadas: no disponible; el entrenamiento se configuró con `--policy.device=cuda`, por lo que se requiere una GPU NVIDIA compatible con CUDA.
-- Consumer GPUs: no disponible; no consta en qué tarjetas de consumo se ha probado. Dado el tamaño (~4.100 M de parámetros), una RTX 4090 (24 GB) sería candidata plausible, pero sin confirmación oficial.
-- Opciones de despliegue: LeRobot es la vía documentada, mediante el comando `lerobot-rollout` con `--policy.path=felsager/pi05_cube2cross_dr_bs128`. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje convencional.
-- Latencia y throughput: no disponible. El dataset se grabó a 30 FPS, lo que sugiere que la inferencia debería operar a frecuencias compatibles con ese ritmo de control, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 4,14 mil millones de parámetros, en FP16 se requerirían aproximadamente 8,3 GB solo para pesos, más el overhead del backbone visual y los buffers de inferencia; en cuantización de 8 bits rondaría los 4,2 GB, pero estos cálculos son estimaciones y no datos del autor.
+- GPU recomendadas: no especificadas. Por tamaño, una GPU con 16-24 GB (RTX 4090, A10, L4) sería suficiente en FP16 para los pesos, aunque el pipeline completo de LeRobot puede requerir más memoria.
+- Cabe en GPU de consumo: probablemente sí en RTX 4090 (24 GB) y posiblemente en RTX 4080 (16 GB) en FP16, sujeto a verificación empírica.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` para ejecución en robot, `lerobot-train` para reentrenamiento). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| felsager/pi05_cube2cross_dr_bs128 | ~4.143 M | Pick-and-place de cubos de colores (UR5e) | gemma | Público en Hugging Face |
-| lerobot/pi05_base | ~4.143 M (base) | Modelo VLA base multi-tarea | gemma | Público en Hugging Face |
-| Otros fine-tunings de pi05 en LeRobot | ~4.143 M | Variadas, según dataset de cada autor | gemma | Públicos en Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| felsager/pi05_cube2cross_dr_bs128 | 4.143.404.816 | no disponible | Manipulación cubo-cruz (UR5e) | gemma | Hugging Face |
+| lerobot/pi05_base | no disponible | no disponible | VLA generalista (base) | no disponible | Hugging Face |
+| π₀ (Pi0) original | no disponible | no disponible | VLA generalista | no disponible | OpenPI |
 
-No se dispone de datos de rendimiento que permitan comparar calidad entre estos modelos. Como referencia de categoría, π₀.₅ compite con otros VLA open source como OpenVLA u GR00T de NVIDIA, pero no hay datos publicados en este repo que cuantifiquen esas diferencias.
+La comparación cuantitativa de rendimiento no está disponible porque este checkpoint no publica métricas de éxito. El modelo base `lerobot/pi05_base` es la referencia directa, y π₀ es la generación anterior del mismo linaje.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: la política está entrenada únicamente para cuatro tareas concretas (recoger cubo de un color específico y colocarlo sobre la cruz roja) con un robot ur5e_hand_e y unas cámaras concretas (top y wrist a 480x640). No debe esperarse que funcione en otros robots, otras cámaras u otras tareas sin reentrenamiento.
-- Sin evaluación publicada: no hay datos de tasa de éxito, robustez ante cambios de iluminación, posiciones nuevas de objetos o distractores. El propio template de la model card advierte de que estos factores afectan a la dificultad.
-- Requisitos de hardware robótico: el despliegue exige un UR5e físico con mano, cámaras OpenCV configuradas con los nombres exactos de las claves de observación (`top`, `wrist`, `empty_camera_0`) y el puerto del robot correctamente indicado.
-- Licencia gemma: hereda las restricciones de la licencia Gemma, que incluye condiciones de uso aceptable y limitaciones sobre redistribución; conviene revisar los términos antes de cualquier uso comercial.
-- Riesgo de sobreajuste: con 999 episodios de una única célula de trabajo, el comportamiento fuera de la distribución de entrenamiento (nuevas posiciones, objetos distintos, fondos diferentes) es impredecible.
-- Cero descargas y cero likes en el momento de la ficha: no existe evidencia comunitaria de que el modelo funcione como se describe; se recomienda validar en un entorno controlado antes de cualquier despliegue.
-- Al ser un modelo de imitación, no hay garantías de seguridad física: la política puede generar acciones inesperadas y debe probarse siempre con el robot en un espacio seguro y con supervisión.
+- Tarea única: el modelo está entrenado exclusivamente para recoger cubos de cuatro colores y colocarlos sobre una cruz roja; no generaliza a otras tareas sin reentrenamiento.
+- Sin evaluación publicada: no hay tasas de éxito ni pruebas en robot real documentadas, por lo que se desconoce su fiabilidad.
+- Dependencia de hardware específico: asume un robot `ur5e_hand_e` con cámaras `top` y `wrist` en posiciones concretas; cambiar la configuración invalida el modelo.
+- Riesgo de sobreajuste al entorno de entrenamiento: al ser un ajuste fino sobre 999 episodios de un único dataset, es probable que falle ante cambios de iluminación, posiciones de objetos o distracciones no vistas.
+- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos de la licencia Gemma antes de cualquier despliegue productivo.
+- Idiomas: no se documenta soporte multilingüe; las instrucciones de tarea están en inglés.
+- Sin datos de cuantización ni de contexto: no se puede planificar el despliegue en hardware limitado sin pruebas empíricas.
+- Riesgo de alucinación en el sentido de acciones incorrectas: como todo modelo de imitación, puede generar trayectorias erráticas ante entradas fuera de distribución.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/felsager/pi05_cube2cross_dr_bs128
 - Modelo base: https://huggingface.co/lerobot/pi05_base
 - Dataset de entrenamiento: https://huggingface.co/datasets/felsager/vla_cubes_cross_dr
-- Visualización del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=felsager/vla_cubes_cross_dr
-- Blog de π₀.₅ (Physical Intelligence): https://www.physicalintelligence.company/blog/pi05
-- Repositorio OpenPI: https://github.com/Physical-Intelligence/openpi (referenciado como "OpenPI repository" en la model card)
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=felsager/vla_cubes_cross_dr
+- Blog de π₀.₅: https://www.physicalintelligence.company/blog/pi05
+- Repositorio OpenPI: no disponible como URL directa en la información proporcionada
 - LeRobot en GitHub: https://github.com/huggingface/lerobot
 - Guía de pi05 en LeRobot: https://huggingface.co/docs/lerobot/main/en/pi05
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guía de instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
+- Guía de instalación: https://huggingface.co/docs/lerobot/main/en/installation
 - Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Documentación de rollout/inferencia: https://huggingface.co/docs/lerobot/main/en/inference
+- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia: https://huggingface.co/docs/lerobot/main/en/inference

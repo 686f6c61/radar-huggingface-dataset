@@ -2,88 +2,87 @@
 
 ## Resumen
 
-El modelo `bassatbassat/elon-lfm2.5-1.2b-lora` es un adaptador LoRA (Low-Rank Adaptation) publicado en Hugging Face por el usuario bassatbassat. Se trata de un ajuste fino ligero sobre el modelo base `unsloth/LFM2.5-1.2B-Instruct`, un modelo instructivo de 1.200 millones de parámetros de la familia LFM2.5. El adaptador se distribuye en formato PEFT (safetensors) y está pensado para cargarse junto al modelo base mediante la librería `peft` de Hugging Face.
+elon-lfm2.5-1.2b-lora es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario bassatbassat sobre el modelo base unsloth/LFM2.5-1.2B-Instruct. Su proposito es responder preguntas imitando el estilo conversacional de Elon Musk, en primera persona, con frases cortas, razonamiento de primeros principios, cifras concretas y humor seco. Se desarrollo como proyecto academico para el curso "Talk Like Elon" y corresponde a la version 2, que sustituye a un adaptador anterior.
 
-La relevancia de este artefacto es limitada y fundamentalmente práctica: demuestra el flujo de trabajo de ajuste fino con Unsloth sobre un modelo pequeño, lo que permite experimentar con personalización de comportamiento en hardware de consumo. El nombre del adaptador ("elon") sugiere una personalización estilística o de personaje, aunque la model card no documenta el objetivo, los datos ni el procedimiento de entrenamiento.
+Tecnicamente no es un modelo independiente: es un adaptador PEFT de rango 16 (r=16, alpha=16) que se carga sobre el modelo base de 1.200 millones de parametros. El repositorio ocupa aproximadamente 0,1 GB, lo que corresponde unicamente a los pesos del adaptador en formato safetensors. El autor publica ademas una version fusionada del modelo en cuantizacion Q4_K_M GGUF en un repositorio separado.
 
-La información disponible es muy escasa: la model card es la plantilla por defecto de Hugging Face sin rellenar, el repositorio tiene 0 descargas y 0 likes, y no se declaran licencia, idiomas, datos de entrenamiento ni resultados de evaluación. Cualquier dato técnico no explicitado se marca como "no disponible" en esta ficha.
+Su relevancia es limitada y muy especifica: se trata de un experimento de ajuste de personaje (persona) sobre un modelo pequeno, no de un modelo de proposito general. Resulta util como ejemplo reproducible de fine-tuning con LoRA y NEFTune sobre un modelo de 1,2B, y como caso de estudio de los riesgos de alucinacion cuando se imita a una figura publica real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (modelo base LFM2.5-1.2B-Instruct); arquitectura interna del base no disponible |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 1.2B) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base LFM2.5-1.2B-Instruct) |
+| Parametros totales | Adaptador LoRA con r=16 sobre un modelo base de 1,2B; numero exacto de parametros del adaptador no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base LFM2.5-1.2B-Instruct) |
-| Tipos de cuantizacion | No disponible para el adaptador; el base admite cuantizacion via GGUF/otros segun ecosistema Unsloth (no confirmado en la informacion) |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base; valor no indicado) |
+| Tipos de cuantizacion | Adaptador en safetensors (sin cuantizar); version fusionada publicada en GGUF Q4_K_M |
+| Idiomas soportados | No disponible (la model card no lo especifica; el dataset de entrenamiento esta en ingles) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (PEFT/LoRA) |
-| Libreria | peft 0.21.2 |
-| Modelo base | unsloth/LFM2.5-1.2B-Instruct |
-| Tamano del repo | 0.0 GB (adaptador de pesos ligeros) |
-| Pipeline | text-generation |
-| Fecha de creacion | 2026-12-03 |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF Q4_K_M en el repositorio fusionado |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo. La técnica LoRA congela los pesos del modelo base e inserta matrices de bajo rango entrenables en determinadas capas, lo que reduce drásticamente el número de parámetros a entrenar y el coste de ajuste fino. En este caso, el adaptador se ha entrenado presumiblemente con la librería Unsloth (indicada en los tags y en las versiones de framework), que optimiza el entrenamiento de LoRA en GPUs de consumo.
+El adaptador se entrena sobre unsloth/LFM2.5-1.2B-Instruct, un modelo base decoder-only de 1,2B parametros. El ajuste emplea LoRA con rango 16, alpha 16 y dropout 0,05, junto con NEFTune con alpha=5, una tecnica de regularizacion que anade ruido uniforme a los embeddings durante el entrenamiento para reducir el sobreajuste en tareas de generacion. El calculo de la perdida se restringe unicamente a los tokens de la respuesta, no a la pregunta.
 
-No hay información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos, el rango del adaptador, las capas objetivo ni si se aplicaron técnicas de RLHF o DPO. La model card no documenta hiperparámetros, régimen de precisión (fp16/bf16) ni duración del entrenamiento. Tampoco se especifica el propósito de la personalización ni el comportamiento esperado del adaptador respecto al base.
+El dataset de la version 2 (data/elon_qa_v2.json) contiene 1.112 pares pregunta/respuesta extraidos de transcripciones publicas de entrevistas, divididos en 989 ejemplos de entrenamiento y 123 de validacion. Se eliminaron las respuestas demasiado cortas y, cuando la pregunta lo requeria, se incorporaron las lineas previas de la entrevista como contexto. El entrenamiento duro 5 epocas con tasa de aprendizaje 1e-4, guardando el mejor checkpoint segun la perdida de validacion. El prompt de sistema usado en entrenamiento instruye al modelo a responder en primera persona con el estilo de Musk y a no declararse nunca una IA.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base instructivo LFM2.5-1.2B-Instruct.
-- Ajuste de comportamiento o estilo presumiblemente orientado al personaje "elon" (no documentado).
-- Capacidades del modelo base (razonamiento, código, matemáticas, tool calling, multilingüismo): no confirmadas en la información disponible para este adaptador.
-- No se documentan capacidades especiales (thinking mode, visión, audio) en el adaptador.
+- Generacion de texto conversacional en primera persona imitando el estilo de Elon Musk.
+- Respuestas con estructura de razonamiento de primeros principios, frases cortas y cifras concretas.
+- Tono con humor seco, segun el prompt de sistema empleado en entrenamiento.
+- Generacion de respuestas multi-turno condicionadas por contexto previo de la conversacion (las preguntas pueden incluir lineas anteriores de la entrevista).
+- Capacidades heredadas del modelo base LFM2.5-1.2B-Instruct (no detalladas en la informacion disponible).
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Experimentación con ajuste fino: cargar el adaptador sobre el base con `peft` para estudiar cómo un LoRA de bajo rango modifica el comportamiento de un modelo de 1.2B, útil en docencia e investigación de personalización.
-- Prototipado de personajes conversacionales: evaluar si el adaptador produce un estilo consistente en diálogos multi-turno, siempre que se valide empíricamente (no hay métricas).
-- Pruebas de despliegue PEFT: integrar el adaptador en pipelines de `transformers` para validar el flujo de carga, merge y exportación a otros formatos.
-- Comparación base vs. adaptador: medir diferencias de salida en tareas controladas para cuantificar el efecto del ajuste fino.
-- Desarrollo en hardware de consumo: al ser un adaptador ligero sobre un base de 1.2B, permite experimentar en GPUs modestas o incluso CPU para inferencia puntual.
-- Reproducción de recetas Unsloth: servir como referencia práctica del formato de salida de un entrenamiento LoRA con Unsloth y PEFT 0.21.2.
+- Demostracion educativa de fine-tuning con LoRA: el adaptador sirve como ejemplo reproducible de ajuste de personaje sobre un modelo de 1,2B con PEFT, util en cursos y talleres de IA.
+- Prototipado de personajes conversacionales: permite experimentar con tecnicas de persona (prompt de sistema, dataset de estilo, NEFTune) antes de escalar a modelos mayores.
+- Generacion de contenido satirico o divulgativo: puede producir respuestas con el registro caracteristico de Musk para piezas de entretenimiento, siempre etiquetadas como imitacion no oficial.
+- Estudio de alucinacion en personajes: util para investigar como un modelo pequeno inventa hechos y cifras al imitar a una figura publica, y para disenar mitigaciones.
+- Pruebas de configuracion de decodificacion: la model card documenta el impacto de temperatura, top_p y penalizacion de repeticion, lo que lo convierte en un banco de pruebas para estudiar repeticiones en modelos pequenos.
+- Despliegue local ligero: la version GGUF Q4_K_M permite ejecutar el modelo en hardware modesto con llama.cpp u Ollama para demos interactivas.
+- Evaluacion comparativa de adaptadores: permite contrastar la version 1 y la version 2 del mismo adaptador para medir el efecto de ampliar el dataset y ajustar hiperparametros.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card unicamente aporta una metrica cualitativa sobre repeticion de respuestas: con los ajustes de generacion recomendados, entre el 0,7 % y el 3,7 % de las respuestas se repiten (frente al 6 % en transcripciones reales de Elon Musk), mientras que con decodificacion greedy la tasa de repeticion asciende al 77 %.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; para el modelo base de 1.2B en fp16 se estiman del orden de 2,4 GB de pesos más overhead de activaciones y KV cache (cálculo teórico, no confirmado en la información).
-- GPU recomendadas: no disponibles en la información; por tamaño del base, GPUs de consumo tipo RTX 3060/4060 en adelante serían suficientes para fp16 (estimación no verificada).
-- ¿Cabe en consumer GPU? Probablemente sí, dado el tamaño del base (1.2B), pero no está confirmado en la información.
-- Opciones de despliegue: `transformers` + `peft` (confirmado por los tags); vLLM, llama.cpp, Ollama o TGI no están confirmados para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador ocupa unos 0,1 GB; el modelo base de 1,2B en precision completa (fp16) requiere aproximadamente 2,4 GB de VRAM, y en cuantizacion Q4_K_M alrededor de 0,7-1 GB.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM puede ejecutar el modelo base en fp16; una RTX 3060, RTX 4060 o superior es suficiente. Para entrenamiento del adaptador, se recomienda una GPU con 8-16 GB (RTX 3090, RTX 4090, A100).
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna, incluso en cuantizacion Q4 sobre CPU.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador, llama.cpp u Ollama con la version GGUF Q4_K_M fusionada. No se documenta soporte especifico de vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bassatbassat/elon-lfm2.5-1.2b-lora | Adaptador LoRA sobre 1.2B | No disponible | No disponible | safetensors (PEFT) | 0 descargas, 0 likes; sin documentación |
-| unsloth/LFM2.5-1.2B-Instruct (base) | 1.2B | No disponible | No disponible | safetensors | Modelo base instructivo |
-| Adaptadores LoRA comunitarios sobre modelos pequeños | Variable | Variable | Variable | safetensors | Ecosistema amplio; calidad variable |
+| elon-lfm2.5-1.2b-lora | Adaptador LoRA sobre 1,2B | No disponible | Adaptador de persona | No disponible | Hugging Face (41 descargas) |
+| unsloth/LFM2.5-1.2B-Instruct (base) | 1,2B | No disponible | Modelo instructivo general | No disponible | Hugging Face |
+| Adaptadores de persona comparables | Variable | Variable | LoRA de personaje | Variable | No disponible |
 
-No se dispone de datos de rendimiento para comparar cuantitativamente con alternativas.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas. La comparacion mas directa es con el propio modelo base, del que este adaptador hereda todas las capacidades y al que anade unicamente el estilo de persona.
 
 ## Limitaciones y advertencias
 
-- Model card sin rellenar: no hay información sobre datos, sesgos, evaluación ni uso previsto.
-- Licencia no declarada: riesgo legal para uso comercial; debe verificarse la licencia del modelo base y del adaptador antes de cualquier despliegue.
-- Idiomas no declarados: no se puede garantizar cobertura multilingüe.
-- Riesgo de alucinación: inherente a modelos generativos de 1.2B; sin evaluación no cuantificable.
-- Posibles sesgos derivados del dataset de ajuste fino, desconocido; el nombre "elon" sugiere una personalización de personaje que puede introducir sesgos estilísticos o de contenido.
-- Sin métricas ni validación: no apto para producción sin evaluación propia.
-- Repositorio sin tracción (0 descargas, 0 likes): no hay evidencia de uso o validación por la comunidad.
-- El adaptador requiere el modelo base `unsloth/LFM2.5-1.2B-Instruct`; su comportamiento depende enteramente de este.
+- Es una imitacion no oficial: no es Elon Musk y afirma cosas que el nunca dijo, incluyendo hechos y cifras inventados. No debe presentarse su salida como palabras reales de la persona.
+- Riesgo elevado de alucinacion: al tratarse de un modelo de 1,2B ajustado para imitar un estilo, tiende a generar datos plausibles pero falsos.
+- Repeticion: con decodificacion greedy, el 77 % de las respuestas se repiten; es imprescindible usar temperatura 0,7, top_p 0,9, penalizacion de repeticion 1,15 y no_repeat_ngram_size=4.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de cualquier despliegue en produccion.
+- Idiomas no especificados: el dataset de entrenamiento esta en ingles, por lo que el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no documentada: se desconoce la ventana efectiva del modelo base y como afecta el adaptador.
+- Sesgos: al imitar a una figura publica concreta, el modelo puede reproducir opiniones, tonos y sesgos asociados a esa persona, ademas de los sesgos del dataset de entrevistas.
+- Uso etico: no debe emplearse para desinformar, suplantar identidad o generar declaraciones atribuidas falsamente a una persona real.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bassatbassat/elon-lfm2.5-1.2b-lora
+- Repositorio del adaptador: https://huggingface.co/bassatbassat/elon-lfm2.5-1.2b-lora
+- Version fusionada GGUF Q4_K_M: https://huggingface.co/bassatbassat/elon-lfm2.5-1.2b
 - Modelo base: https://huggingface.co/unsloth/LFM2.5-1.2B-Instruct
-- Paper de referencia citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact#compute

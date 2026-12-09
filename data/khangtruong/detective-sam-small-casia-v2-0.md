@@ -2,91 +2,101 @@
 
 ## Resumen
 
-Detective-SAM-small-Casia-v2.0 es un modelo de segmentación de imágenes orientado a la detección de imágenes sintéticas generadas por difusión. Lo publica el usuario KhangTruong en Hugging Face bajo licencia Apache 2.0 y se distribuye como checkpoints de PyTorch para la librería `sid-unet`, con pipeline declarado `image-segmentation`. El repositorio ocupa 0,6 GB e incluye configuración, manifiesto de versiones, checkpoints y reportes de evaluación.
+Detective-SAM-small-Casia-v2.0 es un modelo de segmentación de imágenes orientado a la detección y localización de imágenes sintéticas generadas por difusión. Lo publica el usuario KhangTruong en Hugging Face bajo licencia Apache 2.0 y se distribuye como checkpoints de PyTorch para la librería `sid-unet`, una implementación propia del autor (SID-UNet) en lugar de un transformer generativo convencional. El modelo no genera texto: su salida es una máscara de segmentación que marca las regiones de una imagen que el modelo considera artificiales.
 
-El modelo se presenta como la versión v2.0 de una familia "Detective-SAM" con variante "small" y sufijo "Casia", lo que sugiere un entrenamiento o evaluación sobre el conjunto CASIA (habitual en detección de imágenes manipuladas o sintéticas). La información pública disponible es muy limitada: no se especifican parámetros, longitud de contexto (no aplica, al ser un modelo de visión), composición del dataset ni resultados de benchmarks más allá de una única métrica de validación.
+El repositorio se organiza con un sistema de versionado propio (`v1` como versión activa) y herramientas CLI asociadas (`sid-pull`, `sid-train`, `sid-push`) para descargar, reanudar el entrenamiento y publicar nuevos checkpoints. El mejor resultado de validación registrado es 0,2734 en la época 8, sobre un total de 8 épocas de entrenamiento, un valor bajo que sugiere que el modelo está en una fase temprana de desarrollo y no debe considerarse listo para producción.
 
-La relevancia actual del modelo radica en su tarea: distinguir y localizar píxeles pertenecientes a imágenes generadas por modelos de difusión, un problema creciente para moderación de contenido, verificación de autenticidad y pipelines de datos. No obstante, el mejor score de validación reportado (0,2517 en la época 5) es bajo en términos absolutos, y el autor no documenta la métrica empleada, lo que limita seriamente su evaluación objetiva.
+La relevancia actual del proyecto reside en el problema que aborda: la detección forense de imágenes generadas por modelos de difusión, un área con creciente demanda para verificación de contenido, moderación de plataformas y análisis de autenticidad documental. No obstante, la información publicada es muy limitada: no se detallan la arquitectura interna, el volumen ni la composición del dataset de entrenamiento, los idiomas, ni benchmarks frente a alternativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SID-UNet (según tag `sid-unet`; detalles internos no disponibles) |
+| Arquitectura | SID-UNet (U-Net para segmentación, implementación `sid-unet`) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible (checkpoints en PyTorch `.pt`; no se publican versiones GGUF/ONNX) |
-| Idiomas soportados | no disponible (no aplica a la tarea principal) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible (checkpoints `.pt` en precisión original) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | PyTorch (`.pt`: `checkpoint_best.pt`, `checkpoint_latest.pt`, `checkpoint_periodic.pt`) |
+| Tarea | Segmentación de imágenes (`image-segmentation`) |
+| Dominio | Detección de imágenes sintéticas / generadas por difusión |
+| Tamaño del repositorio | 1,4 GB |
+| Versión activa | `v1` (mejor score de validación 0,2734 en época 8) |
+| Épocas de entrenamiento | 8 |
 
 ## Arquitectura y entrenamiento
 
-La model card etiqueta el modelo con la arquitectura `sid-unet`, lo que apunta a una U-Net adaptada para segmentación de imágenes sintéticas (SID, *synthetic image detection*). No se detallan el número de parámetros, la profundidad del encoder/decoder, el uso de atención, ni si incorpora componentes de SAM (el nombre "Detective-SAM" sugiere alguna relación con Segment Anything, pero no se confirma en la documentación). El repositorio incluye un `config.yaml` que presumiblemente contiene la definición completa, pero su contenido no está disponible en la información proporcionada.
+La arquitectura declarada es SID-UNet, una variante de U-Net para segmentación de imágenes empaquetada en la librería `sid-unet` del propio autor. Se trata, por tanto, de una red convolucional encoder-decoder con conexiones skip, especializada en producir mapas de segmentación píxel a píxel, y no de un transformer generativo. No se especifica el número de parámetros, la profundidad del encoder, el backbone utilizado ni la resolución de entrada.
 
-En cuanto al entrenamiento, la model card indica un total de 5 épocas y una mejor validación en la época 5 con un score de 0,25174492285173633. No se especifica el número de tokens o imágenes de entrenamiento, la composición del dataset, si se usó CASIA como fuente principal, ni si hubo etapas de ajuste fino, aumento de datos o entrenamiento adversarial. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal (no aplicables a este tipo de modelo). El flujo de trabajo se gestiona con las herramientas `sid-pull`, `sid-train` y `sid-push`, lo que indica un pipeline propietario de gestión de checkpoints.
+En cuanto al entrenamiento, la model card solo indica que se completaron 8 épocas y que el mejor checkpoint se obtuvo en la época 8 con una métrica de validación de 0,2734. No se documentan el número de imágenes de entrenamiento, la procedencia o composición del dataset (aunque el nombre "Casia" sugiere vínculo con el conjunto CASIA), si se aplicó aumento de datos, ni si hubo ajuste fino desde otro checkpoint. Tampoco se describe ninguna innovación técnica específica más allá del uso de SID-UNet para la tarea de detección de imágenes sintéticas.
 
 ## Capacidades
 
-- Segmentación de imágenes a nivel de píxel para detectar regiones generadas por modelos de difusión.
-- Clasificación implícita de imágenes como reales o sintéticas a partir del mapa de segmentación.
-- Detección de imágenes sintéticas (*synthetic-image-detection*) y de difusión (*diffusion-detection*), según los tags del repositorio.
-- Integración con el ecosistema `sid-unet` para entrenamiento, reanudación y publicación de checkpoints.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo de segmentación).
-- No se documentan capacidades multilingües, de texto, audio o vídeo.
-- No se documenta un modo "thinking" ni capacidades generativas.
+- Segmentación de imágenes: genera máscaras que delimitan regiones sospechosas de ser sintéticas o generadas por difusión.
+- Detección de imágenes artificiales: clasificación a nivel de píxel orientada a distinguir contenido real de contenido generado.
+- Salida densa por píxel: adecuada para localizar zonas manipuladas, no solo para clasificar la imagen completa.
+- Integración con el ecosistema `sid-unet`: descarga, reanudación de entrenamiento y publicación de checkpoints mediante CLI.
+- No soporta generación de texto, razonamiento, código ni matemáticas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües (no procesa lenguaje).
+- No dispone de modo thinking, visión multimodal general, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas: el modelo puede generar máscaras de píxeles sospechosos de haber sido generados por difusión, lo que permite a los equipos de confianza y seguridad priorizar la revisión manual de las regiones marcadas en lugar de la imagen completa.
-- Verificación de autenticidad en medios: en redacciones o agencias de verificación, el mapa de segmentación ayuda a documentar qué partes de una imagen son probablemente sintéticas, aportando evidencia visual al análisis periodístico.
-- Filtrado de datasets de entrenamiento: antes de entrenar otros modelos generativos o de visión, se puede pasar el segmentador sobre el corpus para descartar o aislar imágenes sintéticas y reducir la contaminación del dataset.
-- Detección de *deepfakes* estáticos en imágenes de perfil: en servicios de identidad o redes sociales, el modelo puede señalar regiones manipuladas en fotos de usuario como primera capa de un sistema de verificación.
-- Investigación en forense digital: como baseline reproducible (Apache 2.0) para comparar técnicas de detección de difusión y estudiar la transferibilidad entre generadores.
-- Análisis de procedencia en pipelines de datos científicos: para marcar figuras o imágenes sospechosas en preprints y repositorios, apoyando la revisión por pares.
-- Integración en herramientas de anotación: el mapa de segmentación puede precargar máscaras en plataformas de etiquetado para acelerar la revisión humana.
+- Verificación de autenticidad de imágenes en plataformas de contenido: el modelo puede producir una máscara que señale las regiones de una imagen candidatas a haber sido generadas por difusión, como paso previo a una revisión humana.
+- Moderación de contenido sintético: integrado en un pipeline de subida de imágenes, permitiría marcar automáticamente archivos sospechosos para su revisión, aunque el bajo score de validación exige tratar la salida como indicio y no como veredicto.
+- Análisis forense de documentos e imágenes periodísticas: útil para localizar visualmente qué partes de una imagen han podido ser sintetizadas, apoyando al analista con un mapa de calor de segmentación.
+- Investigación académica sobre detección de deepfakes y difusión: sirve como checkpoint de partida para fine-tuning con `sid-train` sobre datasets propios, dado que el repositorio incluye configuración y scripts de reanudación.
+- Construcción de datasets etiquetados: las máscaras generadas pueden usarse para preetiquetar imágenes y acelerar la anotación manual en proyectos de detección de contenido sintético.
+- Prototipado de sistemas de cadena de custodia digital: combinado con metadatos y otras señales, el modelo aporta una capa de evidencia visual sobre la posible manipulación de una imagen.
+- Desarrollo de herramientas de verificación para redes sociales o marketplaces: para señalar imágenes de producto o perfiles potencialmente generados por IA.
 
 ## Benchmarks y rendimiento
 
-La única métrica publicada es el mejor score de validación de la versión activa `v1`:
+La model card solo publica la métrica de validación del mejor checkpoint. No se detallan los benchmarks empleados ni comparaciones con otros modelos.
 
-| Version | Best metric score | Best epoch | Updated |
-|---|---|---|---|
-| v1 | 0,25174492285173633 | 5 | 2026-11-04 |
+| Metrica | Valor | Epoca |
+|---|---|---|
+| Mejor score de validación | 0,2734 | 8 |
+| Epocas totales de entrenamiento | 8 | - |
 
-No se especifica qué métrica corresponde ese valor (podría ser IoU, Dice, F1 o una métrica compuesta), ni se publican resultados en MMLU, HumanEval, GSM8K u otros benchmarks estándar (no aplicables). Tampoco se ofrecen comparaciones con modelos similares en la información disponible.
+No se han publicado resultados de benchmarks estándar (mIoU, F1, AUC, precisión/recall) en la información disponible, ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; al tratarse de una variante "small" de U-Net con repositorio de 0,6 GB (incluyendo checkpoints y reportes), es plausible que el checkpoint activo ocupe unos cientos de MB, pero no se confirma.
-- GPU recomendadas: no disponibles; por el tamaño del repositorio, cabría esperar ejecución en GPUs de consumo (RTX 3060/4060 en adelante), pero es una inferencia no verificada.
-- ¿Cabe en GPU de consumo? Probablemente sí, dado el tamaño del repositorio, pero no está documentado.
-- Opciones de despliegue: el flujo oficial es `sid-pull` / `sid-train` / `sid-push` con PyTorch. No se documentan exportaciones a ONNX, TensorRT, vLLM, llama.cpp, Ollama ni TGI (estos últimos no aplican a un modelo de segmentación).
+- VRAM estimada para inferencia: no disponible con precisión; al ser un U-Net de segmentación y no un LLM, los requisitos dependen de la resolución de entrada y del tamaño real del modelo, que no se especifica. El repositorio ocupa 1,4 GB, lo que da una cota superior aproximada del tamaño de los checkpoints.
+- GPU recomendadas: no disponibles. Para un U-Net de segmentación de tamaño moderado, una GPU consumer tipo RTX 3060/4070 o superior sería suficiente en la mayoría de escenarios, pero no hay confirmación del autor.
+- Compatibilidad con GPU consumer: probable por la naturaleza del modelo (U-Net), aunque no confirmada.
+- Opciones de despliegue: el ecosistema propio `sid-unet` (CLI `sid-pull`, `sid-train`, `sid-push`) y PyTorch estándar. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparables en la información proporcionada. Como referencia cualitativa de la categoría (detección/segmentación de imágenes sintéticas), podrían considerarse trabajos como *NPR* (Neighboring Pixel Relationships), *UniversalFakeDetect* o variantes de *CLIP-based detectors*, pero no se han proporcionado resultados de este modelo frente a ellos, por lo que la comparación numérica no está disponible.
+No se dispone de datos de benchmarks ni de especificaciones suficientes para establecer una comparativa rigurosa con alternativas de detección de imágenes sintéticas (por ejemplo, clasificadores tipo CNNDetection, UniversalFakeDetect o enfoques basados en DIRE). La información publicada no permite comparar parámetros, contexto ni rendimiento.
 
-| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Detective-SAM-small-Casia-v2.0 | Segmentación de imágenes sintéticas | no disponible | no aplica | Apache 2.0 | Hugging Face |
-| Alternativas de la categoría | Detección de imágenes sintéticas | no disponible | no aplica | variable | no disponible |
+| Modelo | Tarea | Parametros | Licencia | Datos de rendimiento |
+|---|---|---|---|---|
+| Detective-SAM-small-Casia-v2.0 | Segmentación de imágenes sintéticas | no disponible | Apache 2.0 | Score validación 0,2734 |
+| Alternativas de detección de difusión | Detección/clasificación | no disponible | variable | no disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- El mejor score de validación reportado (0,2517) es bajo y no se especifica la métrica, lo que impide valorar su utilidad real en producción.
-- Solo se han entrenado 5 épocas según la model card; es probable que el modelo esté infraentrenado.
-- No se documenta el dataset de entrenamiento ni la procedencia de las imágenes "Casia", lo que dificulta evaluar sesgos y generalización.
-- Riesgo de falsos positivos y negativos en imágenes reales con texturas, ruido o compresión que imiten artefactos de difusión.
-- No se documentan sesgos demográficos, geográficos o de contenido; al ser un modelo de visión, pueden aparecer sesgos heredados del dataset no declarado.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación sobre el origen de los datos de entrenamiento puede plantear dudas de cumplimiento.
-- No hay garantías de robustez frente a generadores de difusión no vistos durante el entrenamiento (problema conocido de generalización en detección de imágenes sintéticas).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por la comunidad.
-- El pipeline `sid-unet` es poco común; la integración con herramientas estándar (PyTorch puro, ONNX) no está documentada.
+- El mejor score de validación (0,2734) es bajo y el entrenamiento solo cubrió 8 épocas, lo que sugiere un modelo en fase temprana y no validado para producción.
+- No se documenta el dataset de entrenamiento ni su composición, por lo que se desconoce el sesgo hacia generadores concretos (Stable Diffusion, Midjourney, DALL·E, etc.) y su capacidad de generalización.
+- Riesgo elevado de falsos positivos y negativos en imágenes reales con características atípicas; la salida debe tratarse como indicio, nunca como prueba definitiva.
+- No hay información sobre sesgos demográficos, culturales o de contenido del dataset.
+- No se detallan limitaciones de resolución, formato de imagen ni preprocesado requerido.
+- Licencia Apache 2.0 permite uso comercial, pero al no haber validación pública de rendimiento, su uso en producción con fines de moderación o forense conlleva riesgo reputacional y legal.
+- El sistema de versionado (`v1`) y las herramientas CLI propias implican dependencia del ecosistema `sid-unet`, lo que puede dificultar la integración en stacks estándar.
+- No hay garantías de mantenimiento ni soporte por parte del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KhangTruong/Detective-SAM-small-Casia-v2.0
-- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/KhangTruong/Detective-SAM-small-Casia-v2.0
+- Repositorio del autor en Hugging Face: https://huggingface.co/KhangTruong
+- Documentación de la librería `sid-unet`: no disponible en la información proporcionada
+- Paper o blog del modelo: no disponible en la información proporcionada
+- Demo o Space asociado: no disponible en la información proporcionada

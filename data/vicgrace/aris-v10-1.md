@@ -2,101 +2,89 @@
 
 ## Resumen
 
-ARIS V10.1 es un ajuste fino del modelo Qwen2.5-1.5B-Instruct desarrollado por el usuario Vicgrace, orientado a funcionar como asesor agronomico offline para pequenos agricultores de Nigeria. Se distribuye como un unico archivo GGUF cuantizado en Q4_K_M, pensado explicitamente para ejecutarse en hardware modesto: 8 GB de RAM, 4 vCPU y sin conexion a internet. El problema que aborda es la falta de asistentes en lengua local accesibles en zonas rurales con conectividad limitada.
+ARIS V10.1 es un ajuste fino de Qwen2.5-1.5B-Instruct orientado a un nicho muy concreto: asistencia agronómica offline para pequeños agricultores de Nigeria. Lo desarrolla el usuario Vicgrace y se distribuye con licencia CC-BY-4.0. El modelo parte de la arquitectura transformer densa de Qwen2.5, con 1.543.714.304 parámetros, y se ha especializado mediante QLoRA sobre un corpus propio de 2.448 registros agronómicos nigerianos.
 
-Tecnicamente es un transformer denso, decoder-only, de 1.543.714.304 parametros (aproximadamente 1,54 mil millones), heredado de la arquitectura Qwen2.5. El ajuste se realizo con QLoRA (r=64, alpha=128) sobre 1.911 registros agronomicos nigerianos propios, con perdida calculada solo sobre la respuesta y 2 epocas de entrenamiento. El resultado es un adaptador fusionado y cuantizado, no un modelo entrenado desde cero.
+La propuesta de valor es la inferencia local en hardware muy modesto: el autor publica un GGUF Q4_K_M pensado para equipos de 8 GB de RAM y 4 vCPU sin conexión a internet. Esto encaja con escenarios rurales donde no hay conectividad ni GPU, y donde un modelo pequeño cuantizado en llama.cpp puede ejecutarse en un portátil o en una placa de bajo consumo.
 
-Su relevancia actual es acotada pero ilustrativa: demuestra el flujo completo de adaptacion de un modelo pequeno multilingue a un dominio vertical y a un idioma de bajos recursos como el pidgin nigeriano (codigo ISO `pcm`), con un coste de entrenamiento minimo y despliegue en CPU. No obstante, el repositorio no publica resultados de evaluacion, no tiene descargas ni interacciones registradas, y su licencia CC-BY-4.0 permite uso comercial con atribucion.
+El modelo cubre inglés y pcm (pidgin nigeriano), lo que refuerza su enfoque local. No obstante, la información pública es escasa: no hay benchmarks, no se detalla la composición del dataset de ajuste fino ni el proceso de alineación posterior, y el número de descargas (176) y likes (1) indica una adopción muy limitada. Es una ficha de interés para quien busque un ejemplo de ajuste fino de dominio con QLoRA sobre un modelo pequeño, más que un modelo listo para producción general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, decoder-only, derivado de Qwen2.5 (no confirmado en la model card, inferido del modelo base) |
-| Parametros totales | 1.543.714.304 (aproximadamente 1,54 B) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 32.768 tokens segun las especificaciones del modelo base Qwen2.5-1.5B-Instruct; no confirmado en la model card de ARIS V10.1 |
-| Tipos de cuantizacion | Q4_K_M (GGUF). No se distribuyen otras cuantizaciones |
-| Idiomas soportados | Ingles (en) y pidgin nigeriano (pcm) segun los metadatos; el pidgin es el idioma objetivo del ajuste |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (heredada de Qwen2.5-1.5B-Instruct, no confirmada en la model card) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); safetensors en el repo |
+| Idiomas soportados | en, pcm (pidgin nigeriano) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | GGUF (`ARIS-V10.1-1.5B-Q4_K_M.gguf`); el ajuste original fue un adaptador QLoRA |
-| Tamano del repositorio | 1,0 GB |
-| Hardware objetivo declarado | 8 GB de RAM, 4 vCPU, funcionamiento offline |
-| Modelo base | unsloth/Qwen2.5-1.5B-Instruct (revision b2e27ed8774d78eb2ee474cfe99d2d3b5fae11e5) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only con normalizacion RMSNorm, activacion SwiGLU, embeddings de tokens atados a la proyeccion de salida y attention con sesgo QKV. Se trata de un modelo denso, sin componentes de mezcla de expertos ni mecanismos de estado recurrente. La model card de ARIS V10.1 no detalla modificaciones estructurales, por lo que se asume que la topologia es identica a la del modelo base y que el unico cambio es el ajuste de pesos.
+El modelo es un ajuste fino del checkpoint `unsloth/Qwen2.5-1.5B-Instruct` (revisión `3d254dbee5e3beae81bb8a717ad3a03427a09d26`), por lo que hereda la arquitectura transformer densa de Qwen2.5 con 1.500 millones de parámetros. El entrenamiento se realizó con QLoRA, con rango r=64 y alpha=128, sobre 2.448 registros agronómicos nigerianos generados internamente ("in-house"), con pérdida calculada solo sobre la respuesta (response-only loss) y durante 2 épocas.
 
-El entrenamiento consistio en un ajuste QLoRA con rango 64 y alpha 128 sobre 1.911 registros agronomicos nigerianos generados internamente, con perdida aplicada unicamente a los tokens de respuesta (response-only loss) durante 2 epocas. No se documenta el numero total de tokens de entrenamiento, la composicion exacta del dataset, ni el uso de RLHF, DPO u otra fase de alineacion posterior al ajuste supervisado. El autor indica que la procedencia completa (dataset, entrenamiento y evaluacion) se incluye en un paquete de envio bajo el directorio `provenance/`, pero ese material no esta disponible en la informacion consultada. Tampoco se declara ninguna innovacion tecnica especifica mas alla de la cuantizacion Q4_K_M para llama.cpp.
+No se especifica el número total de tokens de entrenamiento, la composición detallada del dataset, ni si hubo una fase posterior de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del propio ajuste LoRA. La cuantización publicada es Q4_K_M en formato GGUF, orientada a llama.cpp y a hardware de 8 GB de RAM y 4 vCPU sin conexión.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y pidgin nigeriano, con registro adaptado al dominio agronomico.
-- Asesoramiento agronomico: consultas sobre cultivos, practicas de cultivo, plagas y manejo agricola en el contexto nigeriano.
-- Razonamiento basico y respuesta a preguntas de dominio limitado, heredado de las capacidades del Qwen2.5-1.5B-Instruct.
-- Ejecucion completamente offline: no requiere conectividad de red en tiempo de inferencia.
-- Funcionamiento en CPU sin GPU, gracias a la cuantizacion Q4_K_M y al tamano reducido del modelo.
-- No se documenta soporte de tool calling ni function calling en la model card. El modelo base Qwen2.5-Instruct si incorpora capacidades de function calling, pero no hay confirmacion de que el ajuste las preserve.
-- No se documenta modo de razonamiento explicito (thinking mode), soporte de vision, audio ni capacidades multimodales.
-- No se documenta soporte de agentes ni razonamiento multi-paso; el modelo esta etiquetado como conversacional.
-- Capacidades multilingues fuera de `en` y `pcm`: no disponibles.
+- Generación de texto conversacional en inglés y pidgin nigeriano.
+- Asesoramiento agronómico de dominio: el ajuste fino se centra en consultas agrícolas para pequeños productores nigerianos.
+- Inferencia offline: el GGUF Q4_K_M está pensado para ejecutarse sin conexión en llama.cpp.
+- Conversación multi-turno heredada del modelo base instruct.
+- Soporte de tool calling y function calling: no documentado en la model card; no se puede confirmar.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingües: limitadas a en y pcm según los metadatos.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Consulta agronomica offline en campo: un agricultor sin cobertura movil puede ejecutar el modelo en un portatil o mini-PC modesto y plantear dudas sobre preparacion del suelo, epoca de siembra o rotacion de cultivos obteniendo respuestas en pidgin nigeriano.
-- Aplicacion movil o de escritorio embebida: con 1,0 GB de pesos Q4_K_M y un objetivo declarado de 8 GB de RAM, el modelo se puede integrar en un cliente local tipo llama.cpp sin depender de APIs externas.
-- Extension de servicios de divulgacion agricola: ONGs y cooperativas pueden desplegar terminales o puntos de acceso comunitarios donde el modelo responda preguntas frecuentes en ausencia de un agronomo presencial.
-- Traduccion y adaptacion de material tecnico al pidgin: dado su ajuste en `pcm`, puede emplearse para reformular recomendaciones tecnicas en un registro comprensible para el publico objetivo.
-- Prototipado de asistentes de dominio restringido: sirve como banco de pruebas de bajo coste para validar si un modelo de 1,5 B ajustado con QLoRA resulta suficiente antes de escalar a modelos mayores.
-- Educacion y formacion agricola: generacion de explicaciones paso a paso y material de apoyo para escuelas de campo, con la ventaja de no requerir conexion.
-- Investigacion sobre ajuste eficiente: caso de estudio reproducible para analizar el efecto de QLoRA con r=64 sobre un dataset de menos de 2.000 ejemplos en un idioma de bajos recursos.
+- Asistencia agronómica offline en zonas rurales: el modelo se ejecuta en llama.cpp sobre un equipo de 8 GB de RAM y 4 vCPU, sin conexión, respondiendo consultas sobre cultivos, plagas o fertilización en inglés o pidgin nigeriano.
+- Despliegue en portátiles de campo o placas de bajo consumo: al publicarse en GGUF Q4_K_M, puede integrarse en dispositivos sin GPU para consultas puntuales durante visitas a explotaciones.
+- Formación de extensionistas agrícolas: serviría como base para un asistente conversacional de apoyo que responda dudas frecuentes en pidgin, acercando la información a productores con baja alfabetización en inglés.
+- Prototipado rápido de asistentes de dominio: el par QLoRA + GGUF sirve como plantilla reproducible para adaptar un modelo de 1,5 B a un vertical concreto con pocos recursos de entrenamiento.
+- Investigación sobre ajuste fino de bajo coste: útil para estudiar cómo se comporta un modelo pequeño tras QLoRA con 2.448 ejemplos y 2 épocas en una tarea de nicho.
+- Evaluación de cobertura lingüística en pidgin: permite experimentar con generación en pcm sobre un modelo que originalmente no lo prioriza, midiendo la degradación respecto al inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de evaluacion (MMLU, HumanEval, GSM8K u otras) ni metricas de dominio agronomico, y el autor remite a un paquete de procedencia externo que no se ha podido consultar. Tampoco hay datos de latencia o throughput declarados.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: el archivo Q4_K_M ocupa aproximadamente 1,0 GB, por lo que la huella en memoria se situa en el entorno de 1,5-2,5 GB contando contexto y overhead del runtime. Los pesos en fp16 del modelo base requeririan alrededor de 3,1 GB.
-- GPU recomendadas: cualquier GPU con 4 GB de VRAM o mas es suficiente para el archivo cuantizado. Modelos como RTX 3050, RTX 4060, GTX 1660, A100 o H100 funcionan, aunque estas dos ultimas estan sobredimensionadas para este tamano.
-- Compatibilidad con GPU de consumo: si, cabe holgadamente en practicamente cualquier GPU de consumo de los ultimos ocho anos, e incluso en iGPU con memoria unificada suficiente.
-- Ejecucion en CPU: viable. El autor declara como objetivo 8 GB de RAM y 4 vCPU, un perfil propio de mini-PC, portatil de gama baja o placa tipo Raspberry Pi 5 con 8 GB.
-- Opciones de despliegue: llama.cpp es el runtime de referencia indicado por el autor. Ollama y otros frontends compatibles con GGUF pueden cargar el archivo. vLLM y TGI no son aplicables directamente al archivo GGUF, aunque podrian servir los pesos base en safetensors si se fusionaran aparte.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: el autor indica un objetivo de 8 GB de RAM y 4 vCPU con el GGUF Q4_K_M; un modelo de 1,5 B en Q4_K_M ocupa aproximadamente 1 GB de pesos, por lo que el resto del presupuesto se destina a contexto y overhead del runtime.
+- GPU recomendadas: no documentadas; por tamaño, cualquier GPU consumer con 4-8 GB de VRAM es suficiente para el GGUF cuantizado.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares; también en CPU pura.
+- Opciones de despliegue: llama.cpp (formato publicado); vLLM, TGI u Ollama no están confirmados en la model card, aunque Ollama puede importar GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| ARIS V10.1 | 1,54 B | 32.768 tokens (heredado del base) | CC-BY-4.0 | GGUF Q4_K_M en Hugging Face, 0 descargas | Ajuste de dominio agronomico en en/pcm, sin evaluacion publicada |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens | Apache 2.0 | safetensors y multiples cuantizaciones, ampliamente distribuido | Modelo base, licencia mas permisiva y ecosistema de cuantizaciones mucho mayor |
-| Llama-3.2-1B-Instruct | 1,24 B | 128.000 tokens | Llama 3.2 Community License | safetensors y GGUF, ampliamente distribuido | Alternativa de tamano similar, contexto mayor, pero sin ajuste para pidgin nigeriano |
-| Gemma-2-2B-it | 2,61 B | 8.192 tokens | Gemma Terms of Use | safetensors y GGUF, ampliamente distribuido | Mas parametros y contexto mas corto; requiere revision de la licencia para uso comercial |
+| ARIS V10.1 | 1,5 B | no disponible | CC-BY-4.0 | Agronomía Nigeria, offline | HF (safetensors + GGUF) |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens (según su model card) | Apache-2.0 | Instrucción general | HF |
+| SmolLM2-1.7B-Instruct | 1,7 B | 8.192 tokens (según su model card) | Apache-2.0 | Instrucción general, eficiente | HF |
+| Gemma 2 2B Instruct | 2,6 B | 8.192 tokens (según su model card) | Términos de Gemma | Instrucción general | HF |
 
-La comparacion debe interpretarse con cautela: no existen numeros de benchmark de ARIS V10.1 que permitan situarlo objetivamente frente a estas alternativas. La ventaja diferencial declarada es la especializacion en agronomia nigeriana y en pidgin, no el rendimiento general.
+La comparación es aproximada: ARIS V10.1 no publica benchmarks, por lo que no puede contrastarse su rendimiento frente a estos modelos generalistas. Su ventaja es la especialización de dominio y el despliegue offline; su desventaja, la falta de datos de evaluación y una licencia más restrictiva que Apache-2.0.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion publicada: no hay benchmarks, ni evaluacion humana, ni metricas de dominio que respalden la calidad de las respuestas.
-- Riesgo elevado de alucinacion: un ajuste sobre 1.911 registros y 2 epocas puede producir recomendaciones agronomicas incorrectas (dosis de fertilizante, plaguicidas, calendarios de siembra). En un dominio donde un error tiene consecuencias sobre cosechas o salud, esto exige supervision humana.
-- Sobreajuste probable al dataset de entrenamiento: con menos de 2.000 ejemplos y 2 epocas, el modelo puede reproducir patrones del corpus y degradar su capacidad generalista (olvido catastrofico de las capacidades originales de Qwen2.5).
-- Sesgo geografico y de dominio: el ajuste esta limitado al contexto nigeriano. Las recomendaciones pueden no ser validas para otras latitudes, suelos o marcos regulatorios.
-- Cobertura idiomatica restringida: solo `en` y `pcm`. No se documenta soporte de hausa, yoruba, igbo ni de ninguna otra lengua del entorno.
-- Modelo de 1,5 B: capacidad limitada para razonamiento complejo, matematicas, codigo y cadenas de razonamiento largas en comparacion con modelos de mayor tamano.
-- Sin evidencia de soporte de tool calling o function calling tras el ajuste; conviene verificarlo antes de integrarlo en pipelines que dependan de llamadas a herramientas.
-- Trazabilidad incompleta: el autor remite a un directorio `provenance/` que no esta disponible en el repositorio consultado, por lo que no se puede auditar la composicion del dataset ni la metodologia de evaluacion.
-- Licencia CC-BY-4.0: permite uso comercial, pero obliga a atribucion. Al derivar de Qwen2.5 (Apache 2.0), conviene verificar la compatibilidad de la licencia elegida con los terminos del modelo base si se redistribuye.
-- Adopcion nula: 0 descargas y 0 interacciones en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Metadatos con fecha de creacion futura (2026-09-19) respecto al momento de la consulta, lo que dificulta datar el artefacto.
+- No hay benchmarks publicados: el rendimiento real en tareas agronómicas es desconocido.
+- El dataset de ajuste fino es pequeño (2.448 registros) y propietario; el riesgo de sobreajuste y de respuestas poco generalizables es alto.
+- Riesgo de alucinación en recomendaciones agronómicas: un modelo de 1,5 B ajustado con pocos datos puede inventar dosis, plaguicidas o prácticas de cultivo; no debe usarse como única fuente en decisiones que afecten a cosechas.
+- Cobertura lingüística limitada a inglés y pidgin nigeriano; el español y otros idiomas no están soportados de forma fiable.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar también las condiciones del modelo base Qwen2.5.
+- Adopción muy baja (176 descargas, 1 like): no hay comunidad ni validación externa.
+- La model card no documenta el contexto máximo efectivo ni el proceso de alineación; no se recomienda para producción sin una evaluación propia.
+- El pipeline no está declarado en Hugging Face, lo que complica el uso directo vía `transformers` sin configuración manual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Vicgrace/ARIS-V10.1
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct
-- Repositorio oficial de Qwen2.5: no disponible en la informacion proporcionada
-- Paper o documentacion tecnica de ARIS V10.1: no disponible
-- Repositorio de codigo o demo: no disponible
-- Paquete de procedencia (`provenance/`): referenciado en la model card, no accesible en la informacion consultada
-
-Nota: los resultados de la busqueda web proporcionados no contienen enlaces relevantes al modelo; corresponden a consultas no relacionadas sobre vivienda y salud. No se han incluido por no ser pertinentes.
+- Repositorio de Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Unsloth: https://github.com/unslothai/unsloth

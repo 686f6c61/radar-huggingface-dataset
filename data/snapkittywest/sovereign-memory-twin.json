@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SNAPKITTYWEST (SNAPKITTY COLLECTIVE) · GitHub",
-      "url": "https://github.com/SNAPKITTYWEST",
-      "snippet": "SnapKitty Sovereign Compute Architecture Self-verifying multi-witness proof system — WORM-chain consensus, P/NP swarm solving, deterministic memory layers, and a constitutional cold-boot protocol for sovereign compute. Ω ← TRUST ∧ CODE — The system is coherent iff the omega-field is sealed and every proof carries three independent ..."
-    },
-    {
-      "title": "SNAPKITTYWEST (ahmad parr) - Hugging Face",
-      "url": "https://huggingface.co/SNAPKITTYWEST",
-      "snippet": "Cloud “power lens” AI Use APIs only when needed: Gemini for hackathon demos, multimodal, Google ecosystem Claude for long reasoning/docs OpenAI for tool calling, structured workflows, polished assistants This keeps SnapKitty sovereign but lets you rent extra horsepower when useful."
-    },
-    {
-      "title": "GitHub - SNAPKITTYWEST/TWIN: Algorithm powering the For You feed on X",
-      "url": "https://github.com/SNAPKITTYWEST/TWIN/tree/main/",
-      "snippet": "Algorithm powering the For You feed on X. Contribute to SNAPKITTYWEST/TWIN development by creating an account on GitHub."
-    },
-    {
-      "title": "Snapkitty/sovereign-harness · Hugging Face",
-      "url": "https://huggingface.co/Snapkitty/sovereign-harness",
-      "snippet": "Downloads last month Downloads are not tracked for this model. How to track Inference ProvidersNEW This model isn't deployed by any Inference Provider.🙋Ask for provider support Space using Snapkitty/sovereign-harness1 Snapkitty/infrastructure-and-tools Collection including Snapkitty/sovereign-harness"
-    },
-    {
-      "title": "SnapKitty Sovereign Router",
-      "url": "https://snapkittywest.github.io/router.html",
-      "snippet": "⬡ Sovereign Router online. I route every task to the right engine automatically: • Math/Proofs → DeepSeek R1 • Code/Git → Mistral Codestral (free) • Reasoning/Law → Claude Sonnet 4.6 • Research/News → Nova Pro • Papers → Nova Premier (DEVTRIAL) • Local → Nemotron (Ollama) Watch the panels — see routing happen live."
-    }
-  ]
+  "sources": []
 }

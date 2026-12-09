@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Bethel Hall",
-      "url": "https://bethelhall.tech/",
-      "snippet": "My research explores neurosymbolic approaches to AI safety, combining formal methods with LLMs to uncover exploitable gaps, verify model outputs, and guide targeted repairs. I am interested in how these techniques can strengthen safety during pre-training and post-training, as well as through post-hoc verification."
-    },
-    {
-      "title": "Bethel Hall - AI Verification Research Resume",
-      "url": "https://bethelhall.tech/data/resume_bethel.pdf",
-      "snippet": "SUMMARY Ph.D. researcher building trustworthy AI systems through LLM evaluation, formal verification, and neurosymbolic reasoning. Designs evaluation benchmarks and solver-in-the-loop LLM pipelines across finance, healthcare, and cloud security, with prior experience in safety-constrained model training."
-    }
-  ]
+  "sources": []
 }

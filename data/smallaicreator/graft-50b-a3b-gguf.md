@@ -1,109 +1,98 @@
 # SmallAICreator/GRAFT-50B-A3B-GGUF
 
 ## Resumen
+GRAFT-50B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por UltraLabs (publicado en Hugging Face bajo el alias SmallAICreator). Se trata de un ajuste fino del modelo Qwen3-Next-80B-A3B-Instruct de Alibaba, reducido mediante una técnica propia denominada GRAFT hasta algo menos de dos tercios de su tamano original, y posteriormente "curado" mediante destilacion desde el modelo de 80B. El resultado es un modelo de 50.664 millones de parametros totales con solo unos 3.200 millones activos por token, lo que le permite generar texto a una velocidad comparable a la de un modelo de 3B.
 
-GRAFT-50B-A3B es un modelo de chat de tipo mixture-of-experts (MoE) desarrollado por UltraLabs (publicado bajo el handle SmallAICreator) como un ajuste fino del modelo Qwen3-Next-80B-A3B-Instruct de Alibaba. El modelo reduce el tamaño del original de aproximadamente 80B a unos 50.664 millones de parámetros totales, manteniendo solo unos 3.200 millones de parámetros activos por token. Esta relación de activación tan baja permite una velocidad de generación propia de un modelo de 3B con un conocimiento parametrizado mucho mayor.
+La relevancia de este modelo radica en su eficiencia: mantiene gran parte del conocimiento de un modelo de 80B con un coste de inferencia mucho menor, y se distribuye en formato GGUF cuantizado (Q4_K_M, 30,9 GB) listo para ejecutarse en llama.cpp. Incluye una plantilla de chat ChatML con soporte de tool calling embebida y una actualizacion orientada a agentes (SFT2) publicada en diciembre de 2026.
 
-La técnica de compresión empleada, denominada GRAFT por sus autores, reduce el modelo base a menos de dos tercios de su tamaño y posteriormente lo "sana" mediante destilación desde el modelo original de 80B. El resultado se distribuye principalmente en formato GGUF cuantizado Q4_K_M (30,9 GB) y está pensado para su uso con llama.cpp, incluyendo despliegue en hardware de consumo con soporte para descarga de expertos a RAM del sistema.
-
-El modelo se orienta a conversación general, generación de código, matemáticas y tool calling, con plantilla ChatML embebida en el GGUF y licencia Apache 2.0. Su relevancia actual radica en ofrecer un MoE de gran tamaño con contexto largo barato (solo 12 de las 48 capas mantienen caché KV) en un paquete que cabe en una única GPU de 48 GB o en configuraciones mixtas de RAM y VRAM.
+Arquitectura hibrida Qwen3-Next con 48 capas (36 Gated DeltaNet y 12 de atencion con compuertas), 320 expertos (10 activos por token mas uno compartido) y tamano oculto de 2048. La licencia es Apache 2.0 y el idioma principal es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-Next híbrida: 48 capas (36 Gated DeltaNet + 12 gated attention), MoE con 320 expertos (10 activos por token + 1 experto compartido), hidden size 2048 |
-| Parametros totales | 50.664.487.680 (~50,7B) |
-| Parametros activos | ~3,2B por token |
-| Longitud de contexto | 32K recomendado en el ejemplo de llama-server; soporta hasta 128K según la prueba needle-in-a-haystack |
-| Tipos de cuantizacion | Q4_K_M (30,9 GB) publicado; no se detallan otras variantes |
-| Idiomas soportados | Inglés (principal); otros idiomas funcionan pero con menor calidad |
+| Arquitectura | Qwen3-Next hibrida: 48 capas (36 Gated DeltaNet + 12 de atencion con compuertas), MoE con 320 expertos |
+| Parametros totales | 50.664.487.680 (50,7B) |
+| Parametros activos | 3,2B por token (10 expertos activos + 1 compartido) |
+| Longitud de contexto | 32.768 tokens (configuracion recomendada en llama.cpp); contexto largo barato: solo 12 de 48 capas mantienen cache KV |
+| Tipos de cuantizacion | GGUF Q4_K_M (30,9 GB la version base; 31,6 GB la SFT2) |
+| Idiomas soportados | Ingles (english first) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo GRAFT-50B-A3B-Q4_K_M.gguf) |
+| Formato de pesos | GGUF (safetensors no disponible en el repo) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3-Next-80B-A3B-Instruct, una arquitectura hibrida que combina capas Gated DeltaNet (un mecanismo de atencion lineal) con capas de atencion tradicional con compuertas. GRAFT-50B-A3B conserva 48 capas, 320 expertos (10 activos por token mas uno compartido) y un tamano oculto de 2048, pero reduce el total de parametros a 50,7B. La tecnica GRAFT, desarrollada por UltraLabs, reduce el modelo original a menos de dos tercios de su tamano y despues lo "cura" mediante destilacion desde el modelo de 80B original, ademas de ensenarle su propia identidad (nombre y creador) sin necesidad de system prompt.
 
-El modelo hereda la arquitectura híbrida de Qwen3-Next, que combina 36 capas con Gated DeltaNet (un mecanismo de atención lineal/estado recurrente) y 12 capas con atención con puerta tradicional. El componente MoE contiene 320 expertos, de los cuales se activan 10 por token más un experto compartido, sobre una dimensión oculta de 2048. Esta configuración explica que solo 12 de las 48 capas mantengan caché KV, lo que abarata enormemente el contexto largo: 32K de contexto requieren bastante menos de 1 GB.
-
-El proceso de entrenamiento consistió en aplicar el método propietario GRAFT para reducir el modelo base Qwen3-Next-80B-A3B-Instruct a menos de dos tercios de su tamaño, seguido de una fase de "sanación" mediante destilación desde el modelo original de 80B. Adicionalmente se le enseñó su propia identidad (nombre y autoría) para que no requiera system prompt. No se especifican en la información disponible el número de tokens de destilación, la composición del dataset ni si se aplicaron fases de RLHF o DPO adicionales.
+La version SFT2 es una segunda ronda de ajuste fino supervisado sobre el modelo base, orientada a uso como agente: se entreno con conversaciones en las que cada llamada a herramienta se ejecuto realmente y sus resultados se verificaron, con el objetivo de encadenar llamadas (ejecutar codigo, leer y escribir ficheros, buscar) y finalizar la tarea, reducir la invencion de hechos y seguir con mas fidelidad el system prompt. No se menciona el uso de RLHF ni DPO en la informacion disponible. No se especifica el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno con plantilla ChatML embebida en el GGUF.
-- Razonamiento y respuesta a preguntas factuales de conocimiento general (77,4% en MMLU completo).
-- Generación de código con pass@1 del 84,1% en HumanEval y 35,1% en LiveCodeBench v6.
-- Matemáticas de nivel escolar fuerte (97,2% en GSM8K) y razonamiento matemático competitivo moderado (36,7% en AIME 2025).
-- Tool calling / function calling mediante el formato `<tool_call>`, con soporte para el esquema `tools` estilo OpenAI a través de la plantilla Jinja.
-- Capacidad de contexto largo verificada hasta 128K tokens (needle-in-a-haystack 15/15).
-- Identidad propia sin system prompt: se presenta como GRAFT-50B-A3B de UltraLabs solo cuando se le pregunta.
-- No se documentan capacidades de visión, audio ni modo de pensamiento explícito (thinking mode).
+- Generacion de texto conversacional en ingles con respuestas directas (sin bloque de pensamiento en la version SFT2; la base tampoco usa etiquetas think segun la model card).
+- Razonamiento matematico paso a paso (GSM8K 97,2%, AIME 2025 36,7%).
+- Generacion de codigo (HumanEval 84,1% pass@1, LiveCodeBench v6 35,1%).
+- Soporte de tool calling / function calling mediante el formato `<tool_call>` y plantilla ChatML embebida en el GGUF, compatible con `tools` de estilo OpenAI.
+- Capacidades de agente multi-paso en la version SFT2: encadenamiento de llamadas a herramientas y finalizacion de tareas.
+- Autoconocimiento de identidad sin system prompt (sabe su nombre y creador).
+- Capacidades multilingues limitadas al ingles como idioma principal.
+- Sin soporte de vision ni audio segun la informacion disponible.
 
 ## Casos de uso
-
-- Asistente conversacional autoalojado: el modelo puede gestionar diálogos multi-turno con contexto de hasta 32K tokens (ampliable a 128K) manteniendo un coste de memoria de caché KV muy bajo gracias a sus 12 capas con caché, lo que lo hace adecuado para despliegues en una sola GPU de 48 GB.
-- Generación de código en pipelines de desarrollo: con 84,1% en HumanEval y soporte de tool calling, puede integrarse en flujos de autocompletado, revisión o generación de tests invocando herramientas externas mediante `<tool_call>`.
-- Atención al cliente automatizada: su plantilla ChatML con soporte de herramientas permite conectar el modelo a APIs de CRM o ticketing, y su capacidad de contexto largo facilita arrastrar historiales extensos de conversación.
-- Razonamiento matemático educativo: con 97,2% en GSM8K, es apto para tutores automáticos que resuelvan problemas de aritmética y álgebra elemental paso a paso.
-- Procesamiento de documentos largos: la prueba needle-in-a-haystack a 128K y el bajo coste de contexto permiten tareas de extracción de información y resumen sobre documentos extensos.
-- Despliegue en hardware de consumo o servidores sin GPU dedicada: con 30,9 GB en Q4_K_M y la opción `--n-cpu-moe` para descargar expertos a RAM, puede ejecutarse en equipos con 32 GB de RAM más una GPU modesta, o en CPU pura a 8,8 tokens/s en un servidor de 24 núcleos.
-- Prototipado de agentes con tool calling: la plantilla embebida compatible con el esquema OpenAI permite usarlo como backend en frameworks de agentes sin configuración adicional de prompt.
+- Agentes autonomos de codigo: la version SFT2 puede encadenar llamadas a herramientas para ejecutar codigo, leer y escribir ficheros y buscar informacion, finalizando tareas multi-paso; es adecuada por su entrenamiento con resultados reales de herramientas y su bajo coste de inferencia (3,2B activos).
+- Asistente de programacion en local: con HumanEval del 84,1% y soporte de tool calling, puede integrarse en editores o pipelines de CI/CD para generar y explicar codigo en una GPU de 48 GB o incluso en CPU.
+- Razonamiento matematico asistido: su 97,2% en GSM8K y 36,7% en AIME 2025 lo hacen util para tutoria o resolucion de problemas paso a paso en entornos con recursos limitados.
+- Despliegue en servidores sin GPU: segun la model card, funciona solo con CPU si cabe en RAM, con 8,8 tokens/s medidos en un servidor de 24 nucleos; util para prototipos y entornos air-gapped.
+- Chat de atencion al cliente en ingles: gestiona conversaciones multi-turno con 32K de contexto y un coste de cache KV bajo (menos de 1 GB para 32K), lo que permite mantener historiales largos en memoria.
+- Procesamiento de documentos largos con recuperacion: la prueba needle in a haystack supera 15/15 a 8K, 16K y 32K, lo que lo hace apto para extraccion de datos en documentos extensos.
+- Experimentacion e investigacion: al ser un modelo reducido por destilacion con licencia Apache 2.0, sirve para estudiar tecnicas de compresion de MoE y para fine-tuning posterior en hardware de gama media.
 
 ## Benchmarks y rendimiento
-
-Resultados publicados por el autor, ejecutados sobre el propio archivo Q4_K_M con llama.cpp, decodificación greedy y sin system prompt:
+Resultados publicados por el autor, ejecutados sobre el fichero Q4_K_M exacto con llama.cpp, decodificacion greedy y sin system prompt:
 
 | Benchmark | Configuracion | GRAFT-50B-A3B |
 |---|---|---|
-| MMLU (test completo) | 14.042 preguntas, zero-shot, letra de respuesta | 77,4% |
-| GSM8K | primeras 250 preguntas, paso a paso | 97,2% |
-| HumanEval | 164 problemas, pass@1 | 84,1% |
-| LiveCodeBench v6 | 131 problemas (feb-abr 2025), pass@1, límite 16K tokens | 35,1% (fácil 28/31, medio 15/39, difícil 3/61) |
-| AIME 2025 | 30 problemas (I + II), límite 14K tokens | 36,7% (11/30) |
-| GPQA Diamond | 159 de 198 preguntas, zero-shot, límite 8K tokens | 35,2% (56/159) |
-| Humanity's Last Exam | 500 preguntas aleatorias de 2.158 (442 terminadas), límite 8K tokens | 3,6% (16/442) |
-| Needle in a haystack | passkey de 5 dígitos a 10%/50%/90% de profundidad | 15/15 (3/3 a 8K, 16K, 32K, 64K y 128K) |
+| MMLU | 14.042 preguntas, zero-shot, letra de respuesta | 77,4% |
+| GSM8K | primeros 250 problemas de test, paso a paso | 97,2% |
+| HumanEval | 164 problemas, pass@1, codigo ejecutado contra tests | 84,1% |
+| LiveCodeBench v6 | 131 problemas (feb-abr 2025), pass@1, limite 16K | 35,1% (facil 28/31, medio 15/39, dificil 3/61) |
+| AIME 2025 | 30 problemas (I + II), limite 14K, respuesta entera exacta | 36,7% (11/30) |
+| GPQA Diamond | 159 de 198 preguntas (corte por tiempo), zero-shot, limite 8K | 35,2% (56/159; 47 alcanzaron el limite, 50% de acierto en las terminadas) |
+| Humanity's Last Exam | 500 aleatorias de 2.158 (442 terminadas), limite 8K | 3,6% (16/442; biologia/medicina 14,6% el mejor) |
+| Needle in a haystack | passkey de 5 digitos a 10%/50%/90% de profundidad | 15/15 (3/3 a 8K, 16K y 32K) |
 
-Comparación de la fase de sanación sobre un subconjunto fijo de 285 preguntas de MMLU (5 por materia):
-
-| Modelo | MMLU (subconjunto) |
-|---|---|
-| Qwen3-Next-80B-A3B-Instruct (original) | 85,6% |
-| GRAFT-50B-A3B antes de sanación | 76,1% |
-| GRAFT-50B-A3B (esta versión) | 78,9% |
-
-El autor advierte que son ejecuciones zero-shot propias y no los setups oficiales de 5-shot, por lo que deben compararse con otros modelos ejecutados de la misma forma. Las áreas más fuertes en MMLU son historia, gobierno y política, psicología, política exterior y marketing (92-98%); las más débiles son química, física y matemáticas de nivel universitario (50-58%).
+La version SFT2 no ha sido evaluada con benchmarks segun la model card (early release).
 
 ## Requisitos de hardware
-
-- Memoria: aproximadamente 31 GB para el modelo en Q4_K_M; se recomienda 32 GB de RAM más una GPU, o 48 GB o más de RAM/VRAM.
-- GPU: una única GPU de 48 GB puede alojar el modelo completo. No se especifican modelos concretos (A100, H100, RTX 4090), pero por capacidad de VRAM encajaría en A100 80GB, H100 y tarjetas de 48 GB; una RTX 4090 de 24 GB no lo aloja completo y requeriría descargar expertos a RAM.
-- Solo CPU: funciona si cabe en RAM; el autor midió 8,8 tokens/s en un servidor de 24 núcleos.
-- Opciones de despliegue: llama.cpp (llama-cli y llama-server con `--jinja`), y cualquier aplicación GGUF con soporte de Qwen3-Next. El servidor de llama.cpp expone una API compatible con OpenAI en el puerto 8080.
-- Descarga parcial de expertos: el flag `--n-cpu-moe N` permite mantener los expertos de N capas en RAM del sistema, reduciendo el requisito de VRAM.
-- Contexto: 32K de contexto requiere bastante menos de 1 GB de caché KV gracias a que solo 12 de las 48 capas mantienen caché.
-- Latencia y throughput: no se publican cifras de GPU; solo el dato de 8,8 tokens/s en CPU de 24 núcleos.
+- Memoria: aproximadamente 31 GB para el modelo Q4_K_M; se necesita 32 GB de RAM mas una GPU, o 48 GB o mas de RAM/VRAM.
+- GPU: una sola GPU de 48 GB (por ejemplo A100 80GB, H100, o RTX 6000 Ada de 48 GB) aloja el modelo completo; en GPUs con menos VRAM puede mantenerse parte de los expertos en RAM del sistema con `--n-cpu-moe N`.
+- CPU: funciona solo con CPU si cabe en RAM; 8,8 tokens/s medidos en un servidor de 24 nucleos.
+- GPU de consumo: no se especifica compatibilidad con RTX 4090 (24 GB) para el modelo completo; requeriria descarga parcial de expertos a CPU.
+- Despliegue: llama.cpp (llama-cli, llama-server), y cualquier aplicacion GGUF con soporte de Qwen3-Next; vLLM, TGI u Ollama no se mencionan en la informacion disponible.
+- Contexto: 32K de contexto necesita menos de 1 GB de cache KV gracias a que solo 12 de 48 capas mantienen cache.
+- Latencia y throughput: no disponibles salvo el dato de 8,8 tokens/s en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros totales / activos | Contexto | MMLU | HumanEval | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| GRAFT-50B-A3B | ~50,7B | ~3,2B | 32K recomendado, hasta 128K | Apache 2.0 | GGUF Q4_K_M | MMLU 77,4%, GSM8K 97,2%, HumanEval 84,1% |
-| Qwen3-Next-80B-A3B-Instruct (base) | ~80B | ~3B | No disponible en la información | No disponible en la información | No disponible en la información | MMLU 85,6% en el subconjunto de 285 preguntas del autor |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos comparables en la información disponible |
+| GRAFT-50B-A3B | 50,7B / 3,2B | 32K (recomendado) | 77,4% | 84,1% | Apache 2.0 | GGUF |
+| Qwen3-Next-80B-A3B-Instruct (modelo base) | 80B / 3B (aprox.) | no disponible | no disponible | no disponible | Apache 2.0 | safetensors |
+| Otros MoE de ~50B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de resultados de benchmarks del modelo base ni de alternativas comparables en la informacion proporcionada, por lo que la comparativa cuantitativa queda limitada a los datos del propio GRAFT.
 
 ## Limitaciones y advertencias
-
-- Ciencia y matemáticas de nivel universitario son sus áreas de conocimiento más débiles (aproximadamente 50-58% en esas materias de MMLU); conviene verificar cálculos importantes.
-- En razonamiento muy difícil puede entrar en bucles de pensamiento y agotar los tokens antes de responder (47 de 159 preguntas de GPQA alcanzaron el límite de 8K tokens); se recomienda darle un presupuesto de tokens amplio para problemas complejos.
-- Tiende a responder con seguridad; hay que verificar hechos relevantes y ejecutar y probar el código generado.
-- Está ajustado en inglés; otros idiomas funcionan pero con menor pulido, lo que limita su uso en producción multilingüe sin evaluación adicional.
-- No se documentan sesgos específicos conocidos en la información disponible.
-- Licencia Apache 2.0, que permite uso comercial, pero al derivar de Qwen3-Next conviene revisar las condiciones del modelo base.
-- Requiere una versión reciente de llama.cpp con soporte de Qwen3-Next; versiones antiguas no cargarán el modelo.
-- El rendimiento en GPU no está cuantificado por el autor; solo se dispone de la cifra de CPU (8,8 tokens/s en 24 núcleos).
+- Idioma: entrenado principalmente en ingles; el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera inferior.
+- Alucinacion: la model card reconoce que la version SFT2 se entreno para reducir hechos inventados, lo que implica que la version base puede inventar mas; en GPQA Diamond solo acerto el 50% de las preguntas que termino.
+- Razonamiento limitado en tareas muy dificiles: AIME 2025 36,7%, GPQA Diamond 35,2% y Humanity's Last Exam 3,6% indican techo bajo en razonamiento experto.
+- Limite de tokens: varios benchmarks alcanzaron el tope de tokens (47 preguntas de GPQA sin responder), lo que sugiere que el modelo puede divagar en problemas complejos.
+- La version SFT2 es un early release sin benchmarks; para chat general o conocimiento se recomienda la version base segun el autor.
+- No se documentan sesgos especificos ni evaluaciones de seguridad.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen3-Next, cuyas condiciones deben verificarse por separado.
+- Requiere una version reciente de llama.cpp con soporte de Qwen3-Next; otras herramientas de inferencia no estan confirmadas.
+- El contexto maximo real no se especifica mas alla de los 32K recomendados; no se confirma si soporta ventanas mayores.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/SmallAICreator/GRAFT-50B-A3B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/SmallAICreator/GRAFT-50B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct
 - Perfil del autor: https://huggingface.co/SmallAICreator
+- Repositorio de llama.cpp (soporte Qwen3-Next): no disponible en la informacion proporcionada
+- Paper o blog de la tecnica GRAFT: no disponible en la informacion proporcionada

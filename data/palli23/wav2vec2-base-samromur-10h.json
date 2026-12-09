@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Painel informativo sobre o contexto do assunto",
-      "url": "https://support.google.com/youtube/answer/9004474?hl=pt-BR",
-      "snippet": "Para oferecer mais contexto sobre um assunto, esses painéis mostram referências coletadas de parceiros externos independentes. …"
-    },
-    {
-      "title": "Cómo evalúa YouTube el contenido educativo, documental, científico y ...",
-      "url": "https://support.google.com/youtube/answer/6345162?hl=es-419",
-      "snippet": "Cómo se otorga una excepción de EDSA al contenido Evaluamos caso por caso para decidir si corresponde al contenido una …"
-    },
-    {
-      "title": "Usar o Chrome com extensões de acessibilidade",
-      "url": "https://support.google.com/chrome/answer/7040464?hl=pt-BR",
-      "snippet": "Descrições longas no menu de contexto (ver descrições longas) Com a extensão Descrições longas no menu de contexto, é …"
-    },
-    {
-      "title": "Políticas sobre contenido violento o explícito",
-      "url": "https://support.google.com/youtube/answer/2802008?hl=es",
-      "snippet": "En YouTube no se permite el contenido violento o sangriento cuyo propósito sea causar conmoción o repulsión a los usuarios, ni el …"
-    },
-    {
-      "title": "Política de conteúdo nocivo ou perigoso - Ajuda do YouTube",
-      "url": "https://support.google.com/youtube/answer/2801964?hl=pt-BR",
-      "snippet": "Há contexto educacional, documental, científico ou artístico, como o fornecimento de informações sobre os riscos do ato. Por …"
-    }
-  ]
+  "sources": []
 }

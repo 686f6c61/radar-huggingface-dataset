@@ -53,8 +53,6 @@
     "conversational",
     "en",
     "zh",
-    "base_model:DavidAU/Qwen3.5-9B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING-X8b",
-    "base_model:merge:DavidAU/Qwen3.5-9B-Claude-4.6-OS-Auto-Variable-HERETIC-UNCENSORED-THINKING-X8b",
     "base_model:Jackrong/Qwopus3.5-9B-Coder",
     "base_model:merge:Jackrong/Qwopus3.5-9B-Coder",
     "base_model:OmniJev/OneJev-9B",
@@ -75,7 +73,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 8953801728,
   "parameters_human": "8.95B",

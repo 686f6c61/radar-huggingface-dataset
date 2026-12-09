@@ -2,100 +2,106 @@
 
 ## Resumen
 
-Flownium/zeus-27B-v0.1 es un repositorio de modelo publicado en Hugging Face por el usuario Flownium, distribuido bajo licencia Apache-2.0. En el momento de redactar esta ficha, la model card del repositorio no contiene mas informacion que la declaracion de licencia en formato YAML: no se documentan arquitectura, datos de entrenamiento, tokenizador, capacidades ni resultados de evaluacion. La nomenclatura "27B" sugiere un modelo de aproximadamente 27.000 millones de parametros, pero este dato no esta confirmado por el autor en la informacion disponible.
+Zeus-27B-v0.1 es un modelo de decisión tipada desarrollado por Flownium, construido sobre el modelo base Qwen/Qwen3.8-27B-FP8 y el adaptador convaiinnovations/laya. No es un modelo de chat generalista al uso: está diseñado para seleccionar opciones, clasificar y enrutar decisiones estructuradas (selección de herramientas, triaje, elección simple y múltiple, puntuación ordinal), devolviendo una selección tipada en lugar de texto libre. Su pipeline declarado es image-text-to-text, aunque el uso principal documentado es la toma de decisiones sobre entradas textuales con reglas y hechos explícitos.
 
-El repositorio registra cero descargas y cero "likes", y las fechas de creacion y ultima actualizacion son identicas (2026-10-07), lo que apunta a un artefacto recien subido, experimental o todavia en preparacion, sin validacion por parte de la comunidad. No se ha localizado documentacion externa asociada (paper, blog tecnico, repositorio de codigo o demo).
+El modelo emplea una arquitectura transformer heredada de Qwen3.8-27B en formato FP8, con 27.781.427.952 parámetros totales (unos 27,8 mil millones) y un adaptador de decisión entrenado con Muon sobre datasets propios (zeus-dataset, zeus-30k-trace-dataset) y de terceros (LocalLLaMA/typed-decisions, Team-ACE/ToolACE). La licencia es Apache 2.0 y los pesos se distribuyen en safetensors dentro de un repositorio de 31,3 GB.
 
-Por tanto, esta ficha recoge exclusivamente los metadatos verificables y marca como "no disponible" todo aquello que el autor no ha publicado. Cualquier dato de arquitectura, contexto, cuantizacion o rendimiento debera confirmarse contra el repositorio una vez que el autor complete la model card o publique los ficheros de pesos.
+La relevancia de este lanzamiento radica en su enfoque: separar la decisión estructurada del texto generativo, con una compuerta (gate) de confianza y escalado automático para casos que el modelo no resuelve con fiabilidad. Los resultados publicados por el autor son modestos y transparentes (6/12 aciertos en una muestra ilustrativa), por lo que debe evaluarse como un experimento de investigación más que como un componente listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (la nomenclatura "27B" sugiere ~27.000 millones, sin confirmar) |
-| Parametros activos | no disponible (no se puede confirmar si es un modelo MoE) |
+| Arquitectura | Transformer (Qwen3.8-27B-FP8) con adaptador de decisión Laya |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | FP8 (formato base); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card publicada en el repositorio no incluye ninguna seccion tecnica: no se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con espacios de estado (SSM) o cualquier otra variante. Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF, DPO u otras tecnicas de alineamiento.
+El modelo parte de Qwen/Qwen3.8-27B-FP8, un transformer de aproximadamente 27,8 mil millones de parámetros en precisión FP8, y le añade un adaptador de decisión denominado Laya. La salida no es texto libre sino una selección tipada entre opciones proporcionadas, con una compuerta de confianza que acepta o escala la decisión. El entrenamiento del adaptador utiliza el optimizador Muon y combina datasets propios de trazas de decisión (zeus-dataset, zeus-30k-trace-dataset) con datos de selección de funciones (Team-ACE/ToolACE) y decisiones tipadas (LocalLLaMA/typed-decisions).
 
-No se documenta ninguna innovacion tecnica destacable (atencion lineal, decodificacion especulativa, atencion con ventana deslizante, cuantizacion nativa, etc.). El unico dato objetivo del repositorio es la licencia Apache-2.0 declarada en el front-matter YAML.
+La model card documenta la distribución de datos de entrenamiento: aproximadamente 83% de elección simple, 10% de elección múltiple, 4% de puntuación y 3% de sí/no en extracciones ponderadas esperadas. Las 11.676 filas de elección múltiple provienen íntegramente de selección de siguiente función de ToolACE, y la puntuación dispone de 2.400 filas etiquetadas por profesor de cuatro familias de flujos de trabajo. El autor reconoce que estos formatos difieren de tareas generales de elegibilidad, planificación y rúbricas aritméticas explícitas, lo que apunta a un problema de generalización. La validación y selección de checkpoints no incluyó ejemplos de puntuación ni de sí/no, y el ajuste de la compuerta solo usó ejemplos de elección simple.
 
 ## Capacidades
 
-No disponible. Al no existir model card tecnica ni ficheros de configuracion publicos, no es posible confirmar ninguna de las siguientes capacidades para este modelo:
-
-- Generacion de texto, razonamiento, codigo o matematicas: sin confirmar.
-- Soporte de tool calling o function calling: sin confirmar.
-- Comportamiento agentico o razonamiento multi-paso: sin confirmar.
-- Cobertura multilingue: sin confirmar; no se declaran idiomas en los metadatos.
-- Capacidades multimodales (vision, audio): sin confirmar.
-- Modo de razonamiento explicito ("thinking mode"): sin confirmar.
-
-Cualquier afirmacion sobre capacidades requeriria inspeccionar los pesos, el `config.json` y el tokenizador del repositorio, o bien esperar a que el autor publique una descripcion funcional.
+- Selección de herramientas o acciones: elige una opción entre un conjunto de herramientas o acciones propuestas.
+- Clasificación y triaje: asigna categorías a entradas con hechos y reglas suministrados.
+- Decisiones de elección simple: selecciona una única opción entre varias, con confianza calibrada en este lanzamiento.
+- Decisiones de elección múltiple: selecciona un conjunto de opciones válidas (con escalado automático en esta versión).
+- Preguntas de sí/no y puntuación ordinal: responde decisiones binarias y asigna niveles ordinales (con escalado automático).
+- Enrutamiento de decisiones con compuerta de confianza: acepta la selección o la escala a un mecanismo externo.
+- Procesamiento image-text-to-text según el pipeline declarado, aunque no se detallan capacidades de visión en la información disponible.
+- Soporte de tool calling implícito en su caso de uso principal (selección de funciones), sin ejecución real de herramientas.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos para zeus-27B-v0.1 sin datos verificados de arquitectura, contexto, idiomas y capacidades. Los escenarios que se enumeran a continuacion son los habituales para un modelo denso de ~27.000 millones de parametros, y quedan explicitamente condicionados a que el autor confirme las capacidades correspondientes:
-
-- Generacion de codigo asistida en IDE: un modelo de ~27B puede cubrir autocompletado y refactorizacion local si soporta una ventana de contexto de al menos 32.000 tokens; sin ese dato confirmado no puede dimensionarse su uso en repositorios grandes.
-- Atencion al cliente multi-turno: requiere contexto largo y control de alucinacion; ambos parametros son desconocidos en este repositorio.
-- Procesamiento de documentos y resumen extractivo: viable solo si se confirma la ventana de contexto y el soporte de los idiomas objetivo.
-- Extraccion de datos estructurados con salida JSON: exige validar el soporte de decodificacion restringida o function calling, no documentado.
-- Despliegue como modelo base para ajuste fino especifico de dominio (LoRA/QLoRA): la licencia Apache-2.0 no impone restricciones de uso comercial, pero se desconoce la procedencia de los datos de entrenamiento originales.
-- Traduccion automatica y clasificacion de texto en produccion: no evaluable sin conocer la cobertura idiomatica.
-- Uso en pipelines agenticos con llamadas a herramientas: no evaluable sin confirmar el soporte de tool calling.
+- Selección de acciones en incidentes: dado un conjunto de evidencias y acciones de depuración candidatas, el modelo elige la acción más adecuada. Es el caso con mejores resultados publicados (3/3 aciertos en la muestra del autor).
+- Triaje de soporte: clasifica tickets entrantes en categorías de prioridad o equipo. El autor reporta 2/3 aciertos y una clasificación de prioridad incorrecta aceptada por la compuerta, por lo que requiere supervisión.
+- Enrutamiento de herramientas en agentes: selecciona la siguiente función a invocar en un pipeline de agente, aprovechando el entrenamiento sobre ToolACE.
+- Decisiones de elegibilidad y recursos: evalúa si una solicitud cumple reglas suministradas (por ejemplo, pedidos elegibles o capacidad de trabajadores). Los resultados publicados muestran fallos en elección múltiple, por lo que debe usarse con escalado a revisión humana.
+- Puntuación de cumplimiento documental: asigna una calificación ordinal según criterios explícitos. La dependencia del orden de opciones documentada limita su uso directo.
+- Filtro previo en pipelines de decisión: actúa como primera etapa que acepta decisiones de alta confianza y escala el resto, reduciendo carga en un modelo mayor o en revisión humana.
+- Clasificación de baja latencia: con tiempos de decisión medios de 117-186 ms en dos RTX 5090, puede integrarse en flujos interactivos donde la latencia importa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra evaluacion, y no se ha localizado ninguna publicacion externa que los aporte.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica una muestra ilustrativa de doce tareas sintéticas, que él mismo califica como no representativa de la precisión general:
+
+| Uso previsto | Aciertos | Decision media (ms) | Decision mediana (ms) | Aceptadas por compuerta | Escaladas |
+|---|---:|---:|---:|---:|---:|
+| Seleccion de herramienta o accion | 3/3 (100,0%) | 121,9 | 118,0 | 3 | 0 |
+| Clasificacion y triaje | 2/3 (66,7%) | 119,1 | 115,7 | 3 | 0 |
+| Decision eleccion simple y multiple | 0/3 (0,0%) | 386,2 | 179,3 | 0 | 3 |
+| Si/no estructurado y puntuacion ordinal | 1/3 (33,3%) | 117,1 | 116,9 | 0 | 3 |
+| Total doce muestras | 6/12 (50,0%) | 186,1 | 117,9 | 6 | 6 |
+
+Entre las 6 selecciones aceptadas por la compuerta, 5/6 coincidieron con la referencia. Solo la confianza de elección simple está calibrada en este lanzamiento. Los tiempos se midieron con dos RTX 5090 sincronizadas, sin relleno, e incluyen codificación de entrada, transferencias, prefill de Qwen, cabeza Laya, compuerta y conversión de resultado; excluyen carga del modelo (25,5 s) y un calentamiento no puntuado (10,81 s).
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones genericas para un hipotetico modelo denso de 27.000 millones de parametros, condicionadas a que la nomenclatura "27B" del repositorio se corresponda con el tamano real. No proceden del autor del modelo:
-
-- VRAM para inferencia en FP16/BF16: aproximadamente 54 GB solo para pesos, mas overhead de cache KV, lo que en la practica exige 60-80 GB.
-- VRAM en INT8: aproximadamente 27-30 GB, ajustado a una A100 40 GB o H100.
-- VRAM en cuantizacion de 4 bits: aproximadamente 14-17 GB, lo que permitiria ejecucion en una unica GPU de consumo.
-- GPU de consumo: una RTX 4090 o RTX 3090 con 24 GB podria alojar cuantizaciones de 4-5 bits con contexto limitado; una RTX 4060 Ti de 16 GB quedaria al limite en 4 bits.
-- GPU de datacenter: A100 80 GB, H100 80 GB o 2xA100 40 GB para precision completa.
-- Opciones de despliegue: vLLM, TGI, SGLang, llama.cpp, Ollama y transformers, siempre que los pesos publicados sean compatibles con el formato esperado por cada herramienta (dato no disponible).
-- Latencia y throughput: no disponible.
+- VRAM estimada: al tratarse de un modelo de 27,8 mil millones de parámetros en FP8, se requiere aproximadamente 28 GB solo para pesos, más overhead de activaciones y contexto; en la práctica, más de 30 GB.
+- GPU recomendadas: el autor ejecutó el modelo en dos RTX 5090; también cabría en A100 80 GB, H100 80 GB o configuraciones multi-GPU.
+- GPU de consumo: una única RTX 5090 (32 GB) podría alojar los pesos FP8, pero el autor usó dos, lo que sugiere que una sola no basta con overhead. No se documentan cuantizaciones GGUF para reducir requisitos.
+- Opciones de despliegue: transformers (librería declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: tiempos de decisión de 117-186 ms de media según el tipo de tarea, medidos en dos RTX 5090. No se publica throughput.
 
 ## Comparativa con modelos similares
 
-No existen datos de rendimiento de zeus-27B-v0.1 que permitan una comparacion funcional. La tabla siguiente contrasta los metadatos verificables del repositorio con tres alternativas abiertas de tamano comparable; los datos de las alternativas proceden de sus respectivas model cards publicas, no de este repositorio.
+No se dispone de datos de benchmarks comparables publicados para Zeus-27B-v0.1 frente a alternativas. La siguiente tabla recoge solo lo que puede afirmarse con la información disponible:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Flownium/zeus-27B-v0.1 | no disponible | no disponible | Apache-2.0 | Repositorio sin documentacion, 0 descargas |
-| Qwen3-32B | 32.000 millones (denso) | 128.000 tokens | Apache-2.0 | Pesos y model card completos |
-| Gemma 3 27B | 27.000 millones (denso) | 128.000 tokens | Licencia Gemma (con restricciones de uso) | Pesos y model card completos |
-| Mistral Small 3.1 24B | 24.000 millones (denso) | 128.000 tokens | Apache-2.0 | Pesos y model card completos |
+| Zeus-27B-v0.1 | 27,8 mil millones | no disponible | Apache 2.0 | Decision tipada sobre Qwen3.8-27B-FP8 |
+| Qwen/Qwen3.8-27B-FP8 (base) | ~27,8 mil millones | no disponible | no disponible en la informacion | Modelo generativo generalista |
+| convaiinnovations/laya (base) | no disponible | no disponible | no disponible en la informacion | Adaptador de decision |
 
-La comparacion en terminos de calidad, latencia o coste de despliegue no puede realizarse con la informacion disponible.
+El autor menciona una comparación académica Qwen-Zeus cuyos resultados y limitaciones quedan documentados en la model card, pero no se incluyen cifras en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar la arquitectura, el tokenizador ni el pipeline declarado, lo que impide evaluar la reproducibilidad del modelo.
-- Cero descargas y cero interacciones: no existe evidencia de que el modelo haya sido probado por terceros.
-- Procedencia de los datos de entrenamiento desconocida: aunque la licencia Apache-2.0 permite uso comercial, la ausencia de informacion sobre el dataset impide descartar riesgos de licencia derivados de datos de origen no declarado.
-- Riesgo de alucinacion no evaluado: no hay benchmarks de veracidad ni evaluaciones de sesgo publicados.
-- Idiomas soportados no declarados: no puede asumirse un rendimiento adecuado en castellano ni en ningun otro idioma.
-- Fechas de creacion y actualizacion identicas (2026-10-07): el repositorio parece no haber recibido mantenimiento posterior a su publicacion inicial.
-- No apto para produccion sin validacion previa: se recomienda inspeccionar el `config.json`, el tokenizador y los pesos, y ejecutar evaluaciones propias antes de cualquier despliegue.
-- No se ha localizado informacion sobre versiones anteriores, changelog ni roadmap del proyecto.
+- Fiabilidad limitada: 6/12 aciertos en la muestra ilustrativa del propio autor; no es un benchmark y no garantiza precisión general.
+- Elección múltiple deficiente: la cabeza clasifica opciones inválidas por encima de las válidas (94,2% y 94,6% para opciones no elegibles frente a 83,9% para una elegible); ningún umbral monotónico recupera el conjunto correcto.
+- Sensibilidad al orden de opciones: la puntuación ordinal depende del orden presentado pese a hechos idénticos; el orden ascendente y descendente producen resultados distintos.
+- Cobertura de entrenamiento sesgada: 83% elección simple; toda la elección múltiple proviene de ToolACE; validación y calibración de la compuerta sin ejemplos de puntuación ni sí/no.
+- Confianza calibrada solo para elección simple; elección múltiple, sí/no y puntuación escalan automáticamente.
+- No ejecuta herramientas reales: seleccionar correctamente una herramienta propuesta no demuestra ejecución exitosa.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinación.
+- Idiomas soportados no disponibles; no se garantiza rendimiento multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y los fallos documentados desaconsejan su uso en producción sin supervisión y escalado.
+- El pipeline declarado es image-text-to-text, pero no se documentan capacidades de visión ni su evaluación.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Flownium/zeus-27B-v0.1
-- Paper: no disponible
-- Blog o nota tecnica del autor: no disponible
-- Repositorio de codigo: no disponible
-- Demo o espacio de inferencia: no disponible
+- Hugging Face: https://huggingface.co/Flownium/zeus-27B-v0.1
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
+- Adaptador base: https://huggingface.co/convaiinnovations/laya
+- Dataset zeus-dataset: https://huggingface.co/datasets/Flownium/zeus-dataset
+- Dataset zeus-30k-trace-dataset: https://huggingface.co/datasets/Flownium/zeus-30k-trace-dataset
+- Dataset typed-decisions: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
+- Dataset ToolACE: https://huggingface.co/datasets/Team-ACE/ToolACE
+- Ejemplos de uso previsto: https://huggingface.co/Flownium/zeus-27B-v0.1/tree/main/examples/intended-use-2026-10-10

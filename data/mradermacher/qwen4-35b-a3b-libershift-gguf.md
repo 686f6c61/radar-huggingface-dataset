@@ -2,52 +2,55 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-LiberShift-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo Qwen4-35B-A3B-LiberShift, publicada por el usuario mradermacher en Hugging Face. El repositorio no contiene pesos originales, sino conversiones del checkpoint base alojado en la cuenta de akumaburn, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles con GGUF.
+Qwen4-35B-A3B-LiberShift-GGUF es una cuantizacion estatica en formato GGUF del modelo akumaburn/Qwen4-35B-A3B-LiberShift, publicada por mradermacher. El modelo subyacente es una variante "abliterated" (sin censura, tambien etiquetada como "uncensored") de un modelo de la familia Qwen4 con arquitectura MoE (mixture of experts), disenada para investigacion. El repositorio incluye unicamente pesos cuantizados en GGUF y un proyector multimodal (mmproj) que sugiere capacidades de vision en el modelo base.
 
-El nombre del modelo sugiere una arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, aunque el dato real de parametros reportado en la ficha de safetensors asciende a 56.376.690.560 (unos 56.400 millones), lo que no coincide con la nomenclatura del nombre. Esta discrepancia no se aclara en la informacion disponible y debe tratarse con cautela.
+La relevancia practica de esta publicacion es la disponibilidad de cuantizaciones listas para inferencia local en llama.cpp y derivados (Ollama, LM Studio, etc.), con un abanico de 12 tipos de cuantizacion desde Q2_K (25,7 GB) hasta Q8_0 (60,4 GB). El modelo base declara 56.376.690.560 parametros totales reales segun safetensors, aunque la nomenclatura "35B-A3B" indica 35 mil millones de parametros con aproximadamente 3 mil millones activos por token, tipico de un diseno MoE disperso.
 
-La relevancia de este repositorio es practica: ofrece hasta doce variantes de cuantizacion (desde Q2_K hasta F16, incluyendo IQ4_XS) que cubren un rango amplio de requisitos de memoria, lo que facilita el despliegue local. No obstante, la model card es practicamente inexistente: no hay descripcion del modelo base, ni datos de entrenamiento, ni benchmarks, ni licencia declarada.
+Se trata de un modelo marcado como "research-only" por el autor original, lo que condiciona su uso en produccion. La licencia declarada es Apache 2.0, pero la etiqueta de investigacion y la naturaleza abliterated introducen caveats importantes que se detallan mas abajo. No se dispone de informacion sobre contexto, idiomas o datos de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE con 35B totales y 3B activos) |
-| Parametros totales | 56.376.690.560 (segun safetensors del repo) |
-| Parametros activos | no disponible (el nombre indica A3B, es decir, 3B activos) |
+| Arquitectura | MoE (mixture of experts) transformer, segun tags qwen4_moe; detalles no disponibles |
+| Parametros totales | 56.376.690.560 (56,38 B) segun safetensors; nomenclatura comercial "35B" |
+| Parametros activos | aproximadamente 3 B por token (segun nomenclatura "A3B") |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion estatica, quantize_version 2, output_tensor_quantised 1, convert_type hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; ademas mmproj Q8_0 y f16 |
+| Idiomas soportados | en (segun model card); resto no disponible |
+| Licencia | apache-2.0 (con etiqueta research-only del autor original) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en safetensors |
+| Tamano del repo | 413,0 GB (incluye todas las cuantizaciones) |
+| Cuantizacion mas pequena | Q2_K, 25,7 GB |
+| Cuantizacion mas grande | Q8_0, 60,4 GB |
+| Proyector multimodal | mmproj Q8_0 (0,7 GB) y f16 (1,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base. El nombre "Qwen4-35B-A3B" apunta a un transformer con capas de mezcla de expertos (MoE), con 35.000 millones de parametros totales y 3.000 millones activos por token, pero esta inferencia no esta confirmada por la model card. El dato de parametros totales en safetensors (56.376 millones) contradice esa nomenclatura y podria deberse a que el checkpoint incluye pesos adicionales, a un error de etiquetado o a una variante distinta del modelo base.
+La informacion disponible confirma que el modelo pertenece a la familia Qwen4 y usa una arquitectura MoE (tag qwen4_moe), con aproximadamente 3 mil millones de parametros activos sobre un total real de 56,38 mil millones. La nomenclatura "35B-A3B" del nombre comercial no coincide con el recuento de safetensors; esta discrepancia es habitual en modelos MoE donde el conteo comercial puede excluir ciertos componentes o referirse a una variante concreta. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o similar.
 
-Tampoco hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o attention lineal. El sufijo "LiberShift" en el nombre del modelo base sugiere un ajuste fino o una variante de la comunidad sobre un modelo Qwen4, pero su naturaleza exacta no se documenta.
-
-El proceso de cuantizacion si esta parcialmente documentado en los metadatos del README: se trata de cuantizaciones estaticas generadas con quantize_version 2, con cuantizacion de tensores de salida activada y conversion desde pesos en formato Hugging Face. No se indica la herramienta exacta empleada ni si se conserva el tensor mmproj (skip_mmproj vacio), lo que sugiere que no hay componente multimodal.
+El modelo base es una variante "LiberShift" abliterated, lo que implica una modificacion de los pesos orientada a eliminar los mecanismos de rechazo y moderacion del modelo original. La presencia de un proyector multimodal (mmproj) en el repositorio indica que el modelo base conserva capacidades de vision. El tag "mtp" sugiere soporte de multi-token prediction, una tecnica de decodificacion especulativa que permite predecir varios tokens por paso para acelerar la inferencia. No hay informacion sobre innovaciones adicionales de atencion ni sobre la composicion del entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la unica etiqueta funcional declarada es "conversational", lo que indica un modelo ajustado para dialogo.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse a traves de infraestructura de inferencia estandar.
-- Razonamiento, codigo y matematicas: no disponible, no hay documentacion que lo confirme.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; la ausencia de mmproj en la cuantizacion apunta a que no hay vision.
+- Generacion de texto conversacional en ingles, con formato de chat multi-turno.
+- Razonamiento y generacion de codigo, heredados del modelo base Qwen4 (no verificado con benchmarks en la informacion disponible).
+- Capacidades multimodales de vision: el repositorio incluye proyectores mmproj Q8_0 y f16, lo que permite procesar imagenes junto con texto en llama.cpp.
+- Comportamiento "uncensored"/abliterated: el modelo evita los rechazos tipicos de los modelos alineados, lo que amplia el rango de respuestas pero elimina barreras de seguridad.
+- Posible soporte de multi-token prediction (tag mtp) para acelerar la generacion.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
+- Multilingue: solo se declara ingles; no hay evidencia de otros idiomas.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las variantes Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPUs de consumo con 24 GB de VRAM o en configuraciones CPU+GPU, gracias al formato GGUF y a llama.cpp.
-- Prototipado de asistentes conversacionales: la etiqueta "conversational" y la disponibilidad de cuantizaciones ligeras (Q2_K, Q3_K_S) facilitan pruebas rapidas de dialogo en hardware modesto.
-- Evaluacion comparativa de cuantizaciones: al ofrecer doce variantes del mismo checkpoint, el repositorio sirve para medir la degradacion de calidad entre Q2_K y F16 en tareas concretas antes de fijar una configuracion de produccion.
-- Inferencia en servidores sin GPU dedicada: las variantes Q4_K_S y Q3_K_M caben en memoria RAM de servidores convencionales y pueden servirse con llama.cpp en modo CPU.
-- Integracion en pipelines de CI para pruebas de regresion: un modelo GGUF de este tamano puede levantarse en contenedores con recursos acotados para validar prompts y respuestas en cada cambio de codigo.
-- Experimentacion academica con modelos MoE: si se confirma la arquitectura MoE con 3B activos, el modelo resulta util para estudiar el equilibrio entre coste de inferencia y calidad en entornos con presupuesto limitado.
-- Fine-tuning posterior sobre GGUF: aunque el formato no es el ideal, las variantes F16 y Q8_0 permiten reconvertir a otros formatos para ajuste adicional.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration comparando respuestas con el modelo original, util en entornos academicos controlados.
+- Inferencia local en estaciones de trabajo con GPU de gran memoria: con cuantizaciones Q4_K_M (36,7 GB) o Q5_K_M (41,6 GB) se puede ejecutar en una unica GPU de 48 GB o en configuraciones multi-GPU, usando llama.cpp u Ollama.
+- Procesamiento de documentos con imagenes: gracias al proyector mmproj, se puede usar para extraer y describir contenido de capturas, diagramas o formularios en pipelines locales, siempre que se acepte el caracter research-only.
+- Generacion de texto creativo sin restricciones de contenido: escritura de ficcion, guiones o material editorial donde se requiere ausencia de filtros, con revision humana obligatoria.
+- Experimentacion con arquitecturas MoE: el modelo sirve para medir throughput y latencia de un MoE de ~3 B activos frente a modelos densos de tamano similar en tareas de generacion larga.
+- Prototipado de asistentes conversacionales en ingles: su formato conversacional y su despliegue via GGUF permiten montar demos rapidas en local sin infraestructura cloud.
+- Educacion e investigacion en tecnicas de cuantizacion: el repositorio ofrece 12 variantes para comparar calidad (perplejidad) frente a tamano, util para estudiar el impacto de la cuantizacion en modelos MoE.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +58,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano del repo de 36,7 GB y el numero de parametros):
-  - F16: en torno a 110-115 GB (no cabe en una sola GPU de consumo).
-  - Q8_0: en torno a 60 GB.
-  - Q6_K: en torno a 46 GB.
-  - Q5_K_M: en torno a 40 GB.
-  - Q4_K_M: en torno a 34-36 GB.
-  - Q3_K_M: en torno a 26-28 GB.
-  - Q2_K: en torno a 20-22 GB.
-  - IQ4_XS: en torno a 30-32 GB.
-- GPU recomendadas:
-  - F16 y Q8_0: A100 80 GB, H100 80 GB o multi-GPU.
-  - Q4_K_M y Q5_K_M: A100 40 GB, RTX 6000 Ada (48 GB) o dos RTX 4090.
-  - Q3_K_M y Q2_K: RTX 4090 (24 GB) con ajuste justo, o RTX 3090.
-- Cabe en GPU de consumo: las variantes Q2_K y Q3_K_S son las unicas con opciones realistas en 24 GB, y con margen escaso para el contexto. En 16 GB no cabe ninguna variante completa.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan los pesos originales en safetensors.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente el tamano del archivo GGUF mas overhead de contexto. Q2_K ~26 GB, Q4_K_M ~37 GB, Q8_0 ~60 GB.
+- GPU recomendadas: A100 80 GB o H100 80 GB para Q6_K y Q8_0; A100 40 GB o dos RTX 3090/4090 para Q4_K_M y Q5_K_M con contexto moderado.
+- Consumer GPU: Q4_K_S (35,3 GB) no cabe en una RTX 4090 de 24 GB; requiere al menos 48 GB (RTX 6000 Ada, A6000) o reparto entre dos GPU de 24 GB. Las cuantizaciones Q2_K y Q3_K_S (~26-28 GB) quedan al limite de una GPU de 32 GB.
+- Despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF. El tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia tipo OpenAI.
+- Throughput y latencia: no disponibles. Al tratarse de un MoE con ~3 B activos, se espera una velocidad de generacion superior a la de un denso de 56 B, pero no hay mediciones publicadas en la informacion proporcionada.
+- Almacenamiento: el repo completo ocupa 413 GB; conviene descargar solo la cuantizacion necesaria.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni identificacion fiable del modelo base, por lo que no es posible establecer una comparacion rigurosa con alternativas.
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-LiberShift (este) | 56,38 B (real) | ~3 B | no disponible | Apache 2.0 + research-only | GGUF | Abliterated, vision via mmproj |
+| Modelo base Qwen4-35B-A3B (original) | ~35 B nominal | ~3 B | no disponible | no disponible | safetensors | Alineado, con filtros de seguridad |
+| Otras variantes abliterated de la familia Qwen | variable | variable | no disponible | variable | safetensors/GGUF | Sin datos concretos en la informacion disponible |
+
+No se dispone de datos de rendimiento ni de contexto para establecer una comparacion cuantitativa con alternativas concretas. La comparacion se limita a la disponibilidad de cuantizaciones GGUF y a la naturaleza abliterated del modelo.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el modelo base, el proceso de ajuste "LiberShift" ni la procedencia de los pesos, lo que impide verificar su comportamiento y sus sesgos.
-- Existe una discrepancia entre el nombre (35B) y los parametros reportados en safetensors (56.376 millones); conviene validar el modelo antes de usarlo en produccion.
-- No se declara licencia, por lo que el uso comercial queda en un limbo legal hasta confirmar los terminos del modelo base original.
-- No hay informacion sobre idiomas soportados; el rendimiento en castellano es desconocido.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la ausencia de benchmarks y evaluaciones publicadas.
-- Las cuantizaciones Q2_K y Q3_K_S degradan la calidad de forma notable; no se recomiendan para tareas de razonamiento o codigo.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Al ser una cuantizacion de terceros, pueden existir diferencias respecto al checkpoint original no documentadas.
+- Etiqueta research-only: el autor original marca el modelo para investigacion; no esta pensado para produccion ni para uso comercial sin una evaluacion legal y de seguridad adicional, pese a la licencia Apache 2.0.
+- Modelo abliterated/uncensored: se han eliminado los mecanismos de rechazo, por lo que puede generar contenido danino, ilegal o sesgado sin advertencia. Requiere moderacion externa obligatoria en cualquier despliegue.
+- Riesgo elevado de alucinacion: no hay datos de entrenamiento ni evaluaciones publicadas que permitan acotar la fiabilidad factual.
+- Idioma: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- Contexto: no se ha publicado la longitud de contexto, lo que impide planificar casos de uso con documentos largos.
+- Discrepancia de parametros: el nombre comercial (35B) no coincide con el recuento de safetensors (56,38 B); conviene verificar la configuracion real antes de dimensionar hardware.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_S degradan notablemente la calidad; para uso serio se recomienda Q4_K_M o superior.
+- Vision: el proyector mmproj esta disponible, pero no se documenta que version del modelo base lo soporta ni su calidad.
+- Sin garantias de tool calling ni de comportamiento agentico: no hay evidencia en la informacion disponible.
+- El repositorio ocupa 413 GB; la descarga completa es costosa y debe seleccionarse la cuantizacion concreta.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-LiberShift-GGUF
-- Modelo base referenciado: https://huggingface.co/akumaburn/Qwen4-35B-A3B-LiberShift
+- Modelo base: https://huggingface.co/akumaburn/Qwen4-35B-A3B-LiberShift
+- Cuantizaciones imatrix (i1): https://huggingface.co/mradermacher/Qwen4-35B-A3B-LiberShift-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-LiberShift-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de perplejidad por cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Empresa del autor de las cuantizaciones: https://www.nethype.de/

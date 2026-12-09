@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-fast-GGUF es una cuantizacion GPTQ en formato GGUF del modelo Qwen4-35B-A3B, desarrollado por el equipo Qwen (Alibaba). El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, disenado para tareas de generacion de texto, razonamiento, codigo y matematicas con un coste computacional de inferencia reducido gracias a su arquitectura dispersa.
+Qwen4-35B-A3B-fast-GGUF es una cuantización GPTQ en formato GGUF del modelo Qwen4-35B-A3B del equipo Qwen, publicada por el usuario nahcmon. Se trata de una variante orientada a inferencia local eficiente sobre llama.cpp, con un enfoque explícito en mantener la calidad de cuantización por debajo de la referencia UD-Q4_K_XL de Unsloth mientras se habilita la ejecución en una GPU de 12 GB mediante offload parcial de expertos a RAM del sistema. El repositorio incluye además un drafter especulativo DFlash2 convertido a GGUF para el modo de máxima velocidad.
 
-El autor de la cuantizacion, nahcmon, ha publicado esta version "Quality" que, segun sus mediciones, obtiene un KLD medio de 0.0647 frente a Q8_0 de referencia, inferior al 0.0812 de la cuantizacion UD-Q4_K_XL de Unsloth con un tamano practicamente identico (25.1 GB). La innovacion principal no es solo la cuantizacion en si, sino el launcher y las modificaciones del motor llama.cpp que permiten ejecutar el modelo en una unica GPU de 12 GB manteniendo los expertos en RAM del sistema, con velocidades de decodificacion de 51.7 tok/s en una RTX 3080 Ti.
+El modelo base es un MoE con arquitectura híbrida (atención dispersa con indexador, GDN y mezcladores de hiperconexión, según la model card), aunque los parámetros totales declarados en safetensors (395.158.784, unos 395 M) no coinciden con el nombre comercial "35B-A3B", lo que sugiere que el dato de safetensors corresponde a un componente o está mal reportado. La model card describe decodificación especulativa, caché KV de 4/8 bits, soporte de visión mediante `mmproj-F16.gguf` y ventanas de contexto de hasta 128k tokens en el modo Quality.
 
-El modelo es relevante para desarrolladores que quieren desplegar un MoE de 35B en hardware de consumo, ya que combina una cuantizacion de alta calidad con un esquema de offloading de expertos a RAM que evita la penalizacion severa de velocidad tipica de este tipo de configuraciones. La licencia Apache-2.0 del modelo base facilita su uso comercial.
+La relevancia actual reside en que demuestra que un MoE grande puede servirse en hardware de consumo con pérdida de calidad medible y documentada (KLD 0.0647 frente a Q8_0), usando técnicas de cuantización por bloques con compensación de error y covarianza real de entrada por experto. Es una ficha útil para desarrolladores que quieran evaluar el trade-off velocidad/calidad/VRAM antes de desplegar Qwen4 en local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con atencion dispersa (sparse-attention indexer) y GDN |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token, top-8 routing |
-| Longitud de contexto | 36.000 tokens (configuracion recomendada por el autor, 36864) |
-| Tipos de cuantizacion | GPTQ con bloques de 256 columnas; tipos Q4_K / Q5_K / Q6_K para expertos, Q8_0 para tensores no expertos |
-| Idiomas soportados | no disponibles |
+| Arquitectura | MoE con atención dispersa (indexador sparse-attention), GDN e hiperconexiones; transformer híbrido según model card |
+| Parametros totales | 35B nominales (nombre del modelo); 395.158.784 reportados en safetensors (dato inconsistente) |
+| Parametros activos | A3B (~3B activos, según nomenclatura) |
+| Longitud de contexto | 128k en modo Quality; 96k en modo Fast; 64k en Fast + DFlash2 |
+| Tipos de cuantizacion | GPTQ por experto con tipos Q4_K / Q5_K / Q6_K; tensores no-expertos en Q8_0; tabla de tokens por capa en Q8_0; drafter en Q5_K_M |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), dividido en 2 archivos; el segundo es la tabla de tokens Q8_0 de Unsloth |
+| Formato de pesos | GGUF (llama.cpp); repo de 25,4 GB en dos ficheros principales |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con 35B parametros totales y 3B activos por token, usando top-8 routing. Incorpora mecanismos de atencion dispersa (sparse-attention indexer) y capas GDN (gated delta networks), asi como mezcladores de hiper-conexion. La model card de la cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo RLHF/DPO; esa informacion corresponde al modelo base y no esta disponible en la informacion proporcionada.
+El modelo base Qwen4-35B-A3B es un MoE con enrutamiento top-8 y atención dispersa mediante indexador, además de componentes GDN (probablemente gated delta network o similar) y mezcladores de hiperconexión. La model card menciona que el enrutamiento top-8 y el indexador de atención dispersa "flipean" bajo perturbaciones pequeñas, lo que explica el suelo de KLD incluso en Q8_0 (0.0533 frente a PyTorch de precisión completa). No se detallan datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
-La cuantizacion se realizo con GPTQ procesando un bloque de 256 columnas a la vez con compensacion de error, usando la covarianza de entrada real de cada experto registrada con `llama-imatrix`. Los expertos usan los mismos tipos Q4_K / Q5_K / Q6_K que UD-Q4_K_XL, con un error de salida por experto aproximadamente un 20 % inferior. Todos los tensores no expertos (atencion, GDN, mezcladores de hiper-conexion, router, experto compartido, embeddings, salida) se mantienen en Q8_0, y la tabla de tokens por capa se mantiene en Q8_0 en CPU. El launcher modifica llama.cpp para soportar `--moe-cache-mib`, `--moe-cache-cpu-share` y un gate de comparticion en CPU para lotes pequenos.
+La innovación de esta publicación está en el proceso de cuantización: los expertos se cuantizan con GPTQ bloque a bloque (256 columnas) con compensación de error, usando la covarianza real de entrada de cada experto registrada con `llama-imatrix`. El resultado es una reducción de ~20 % en el error de salida por experto respecto a UD-Q4_K_XL. Todos los tensores no-expertos (atención, GDN, mezcladores, router, experto compartido, embeddings, salida) se mantienen en Q8_0. Adicionalmente, el motor modificado incluye kernels fusionados de hiperconexión, un kernel mat-vec para filas cortas de expertos MoE (+8-12 % en decode), caché de grafos CUDA por token completo, buffer redimensionado del indexador de atención dispersa y alimentación del drafter DFlash2 desde el mix de hiperconexión de Qwen4.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, con 3B parametros activos por token.
-- Generacion de codigo y matematicas (capacidades heredadas del modelo base Qwen4).
-- Soporte de tool calling / function calling mediante el flag `--jinja` de llama-server.
-- Capacidades de agente y razonamiento multi-paso, segun el modelo base.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: la model card no lo menciona explicitamente; no disponible.
-- Vision y audio: no disponibles en la informacion proporcionada.
-- Inferencia con contexto largo (36k tokens) manteniendo velocidades de decodificacion gracias al offloading de expertos a RAM.
+- Generación de texto y razonamiento multi-turno con contexto de hasta 128k tokens en modo Quality.
+- Entrada de imágenes: requiere `mmproj-F16.gguf` de Unsloth; una foto de 4032x3024 tarda ~1 s en procesarse.
+- Decodificación especulativa mediante drafter DFlash2 (modo Fast + DFlash2) para acelerar la generación.
+- Soporte de plantillas Jinja (`--jinja`) y servidor compatible con endpoints (`endpoints_compatible` en tags).
+- Ejecución multi-chat: el launcher por defecto reparte el contexto entre 4 chats.
+- Cuantización de caché KV configurable (4 bits en modos Fast, 8 bits en Quality).
+- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPU de 12 GB: el launcher permite ejecutar un MoE de 35B en una RTX 3080 Ti manteniendo los expertos en RAM del sistema, con 51.7 tok/s de decodificacion en prompts cortos y 46.7 tok/s tras un prompt de 28.8k tokens. Adecuado para desarrolladores que quieren probar un modelo grande sin adquirir hardware de datacenter.
-- Asistente de codigo en local: con tool calling via `--jinja` y contexto de 36k tokens, se puede integrar en editores o pipelines de CI/CD para generacion y revision de codigo sin enviar datos a la nube.
-- Procesamiento de documentos largos: la ventana de 36k tokens y el prefill caliente de 1.492-1.719 tok/s permiten resumir o extraer informacion de documentos extensos en una sola pasada.
-- Servicio multi-usuario de baja concurrencia: con `-np 4` y el cache de MoE configurado, el autor reporta 89.8 tok/s totales con 8 chats simultaneos, adecuado para equipos pequenos o uso interno.
-- Razonamiento y matematicas en entornos con requisitos de privacidad: al ejecutarse completamente en local, es apto para analisis de datos sensibles sin salida a Internet.
-- Prototipado de agentes con contexto largo: la combinacion de contexto de 36k, tool calling y velocidad de decodificacion sostenida permite iterar en bucles de agente multi-paso sin penalizacion severa por el offloading de expertos.
+- Asistente local con visión en GPU de 12 GB: el modo Quality permite cargar el modelo con encoder de imagen y 128k de contexto en una RTX 3080 Ti, sirviendo para análisis de capturas, documentos escaneados o fotos con preguntas en lenguaje natural.
+- Procesamiento de documentos largos: con 128k tokens de contexto y prefill de 1.554 tok/s en caliente, es adecuado para resumir contratos, informes o expedientes que no caben en modelos de contexto corto.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: el offload de expertos a RAM con caché GPU de 3,75 GB permite servir el modelo en equipos con 32 GB de RAM y NVMe, sin necesidad de A100/H100.
+- Chat multi-sesión en local: el launcher reparte el contexto entre 4 chats, útil para un pequeño equipo o para un asistente personal que mantiene varias conversaciones abiertas.
+- Prototipado rápido de aplicaciones sobre llama.cpp: al ser GGUF con servidor compatible con endpoints, se integra en pipelines existentes de llama-server sin reescribir la capa de inferencia.
+- Evaluación comparativa de cuantizaciones: el repo documenta KLD, top-1 y PPL frente a Q8_0 y UD-Q4_K_XL, lo que lo convierte en referencia para medir el impacto de distintas estrategias de cuantización en MoE.
+- Inferencia de baja latencia en modo Fast: 142-157 tok/s de decode en 12 GB de VRAM sirve para aplicaciones interactivas donde la calidad Q4 es suficiente.
 
 ## Benchmarks y rendimiento
 
-Calidad (kld.py, 80 x 512 tokens, KLD y acuerdo top-1 frente a Q8_0 de Unsloth):
+Calidad (kld.py, 80 x 512 tokens, frente a Unsloth Q8_0):
 
-| Archivo | KLD medio | KLD 99 % | Top-1 | PPL |
+| Fichero | KLD medio | KLD 99 % | Top-1 | PPL |
 |---|---:|---:|---:|---:|
 | Unsloth UD-Q4_K_XL | 0.0812 | 1.179 | 92.72 % | 2.700 |
 | Unsloth UD-Q4_K_XL + tabla Q8 | 0.0691 | 1.010 | 93.34 % | 2.688 |
-| Esta cuantizacion | 0.0647 | 0.951 | 93.28 % | 2.688 |
+| Esta cuantización | 0.0647 | 0.951 | 93.28 % | 2.688 |
+| Esta cuantización, KV 8 bits | 0.0669 | 1.006 | 93.29 % | 2.697 |
+| Esta cuantización, KV 4 bits | 0.0750 | 1.103 | 92.90 % | 2.698 |
 
-Frente a una ejecucion PyTorch de precision completa de los pesos Q8: esta cuantizacion 0.0754, UD-Q4_K_XL + tabla Q8 0.0782, Q8_0 de llama.cpp 0.0533 (suelo por el routing top-8 y el indexer de atencion dispersa de Qwen4).
+Frente a PyTorch de precisión completa con pesos Q8: esta cuantización 0.0754, UD-Q4_K_XL + tabla Q8 0.0782, Q8_0 de llama.cpp 0.0533 (suelo).
 
-Velocidad (RTX 3080 Ti 12 GB, Ryzen 5 5600X, 32 GB RAM, NVMe, contexto 36k, KV q8_0):
+Velocidad (RTX 3080 Ti 12 GB, Ryzen 5 5600X, 32 GB RAM, NVMe):
 
-| Metrica | Unsloth UD-Q4_K_XL, llama.cpp stock | Esta cuantizacion + launcher |
-|---|---:|---:|
-| Decodificacion, prompt corto | 29.1 tok/s | 51.7 tok/s |
-| Prefill 6.4k / 28.8k tokens | 130 / 76 tok/s | 1.492 / 1.719 tok/s en caliente |
-| Decodificacion tras prompt de 28.8k | 21.3 tok/s | 46.7 tok/s |
-| 8 chats simultaneos, total | no disponible | 89.8 tok/s |
+| Modo | Modelo | Decode | Prefill 28.8k | Contexto | KLD / top-1 |
+|---|---|---:|---:|---:|---:|
+| Fast + DFlash2 | Unsloth UD-IQ1_M + drafter, todo en VRAM | 157 tok/s | 2.296 tok/s | 64k | 0.416 / 82.5 % |
+| Fast | Unsloth UD-IQ1_M, todo en VRAM | 142 tok/s | 2.361 tok/s | 96k | 0.416 / 82.5 % |
+| Quality | Esta cuantización, expertos en RAM + 3,75 GB caché GPU | 50 tok/s | 1.554 tok/s | 128k | 0.067 / 93.3 % |
 
-El primer prompt largo tras el arranque es mas lento (~650 tok/s) mientras se leen los expertos desde disco.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Comparativa de velocidad en modo Quality frente a llama.cpp estándar con UD-Q4_K_XL: decode corto 50,2 vs 29,1 tok/s; prefill 28.8k 1.554 vs 76 tok/s; decode tras prompt de 28.8k 54,5 vs 21,3 tok/s. Prompt más largo probado: 123k tokens a 1.582 tok/s sin spill a memoria compartida. El primer prompt largo tras arrancar es más lento (~380-650 tok/s) mientras se leen expertos de disco.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12 GB para la configuracion recomendada con expertos en RAM del sistema; el archivo principal ocupa 25.1 GB y el segundo archivo (tabla de tokens Q8_0) 21.8 GB, ambos fuera de VRAM en el esquema del launcher.
-- GPU recomendadas: RTX 3080 Ti 12 GB (medida por el autor); cualquier GPU con 12 GB o mas deberia funcionar con el mismo esquema de offloading.
-- Cabe en GPU de consumo: si, en GPUs de 12 GB como la RTX 3080 Ti, con expertos en RAM del sistema (32 GB recomendados).
-- Opciones de despliegue: llama.cpp / llama-server con los flags del launcher (`--moe-cache-mib`, `--moe-cache-cpu-share`, `--cpu-moe`, `-ot per_layer_token_embd=CPU`); requiere una version reciente de llama.cpp con el gate de comparticion en CPU del repositorio qwen4-fast-llama.cpp. En Windows, `run-qwen4.ps1 -Mode Quality`.
-- Latencia y throughput: 51.7 tok/s de decodificacion en prompt corto, 46.7 tok/s tras 28.8k tokens, prefill de 1.492-1.719 tok/s en caliente, 89.8 tok/s totales con 8 chats concurrentes.
-- Almacenamiento: se necesitan ambos archivos GGUF (~47 GB en total) mas el modelo base si se quiere comparar.
+- VRAM: 12 GB para el modo Quality (3,75 GB de caché de expertos + resto de tensores y caché KV); el modo Fast cabe íntegramente en VRAM de 12 GB con UD-IQ1_M.
+- RAM del sistema: 32 GB recomendados; los expertos y la tabla de tokens Q8_0 residen en RAM (la tabla no consume VRAM).
+- Almacenamiento: NVMe recomendado; el primer prompt largo lee expertos de disco a ~380-650 tok/s.
+- GPU probada: RTX 3080 Ti 12 GB. No se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo de 12 GB o superior; no se especifica comportamiento en GPUs de 8 GB o menos.
+- Despliegue: llama.cpp con la rama modificada `nahcmon/qwen4-fast-llama.cpp` (necesaria para `--moe-cache-*`, `MTMD_WEIGHTS_ON_HOST=2`, fix del buffer del indexador y reparto CPU de batch pequeño). llama.cpp estándar requiere contexto menor.
+- Throughput: 50 tok/s decode en Quality, 142-157 tok/s en Fast; prefill 1.554-2.361 tok/s según modo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KLD medio) | Velocidad (tok/s) | Licencia |
-|---|---|---:|---:|---:|---|
-| Esta cuantizacion (Qwen4-35B-A3B Quality) | 35B totales / 3B activos | 36k | 0.0647 | 51.7 (RTX 3080 Ti) | Apache-2.0 |
-| Unsloth UD-Q4_K_XL | 35B totales / 3B activos | no disponible | 0.0812 | 29.1 (RTX 3080 Ti) | Apache-2.0 |
-| Unsloth UD-Q4_K_XL + tabla Q8 | 35B totales / 3B activos | no disponible | 0.0691 | no disponible | Apache-2.0 |
-| Q8_0 de llama.cpp | 35B totales / 3B activos | no disponible | 0.0533 (suelo) | no disponible | Apache-2.0 |
+| Modelo | Parámetros | Contexto | Calidad (KLD vs Q8) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Esta cuantización (Quality) | 35B MoE / ~3B activos | 128k | 0.0647 | Apache-2.0 | GGUF, repo propio |
+| Unsloth UD-Q4_K_XL | 35B MoE / ~3B activos | 36k según prueba | 0.0812 | Apache-2.0 | GGUF en Unsloth |
+| Unsloth UD-IQ1_M | 35B MoE / ~3B activos | 96k | 0.416 | Apache-2.0 | GGUF en Unsloth |
+| Q8_0 llama.cpp | 35B MoE / ~3B activos | según VRAM | 0.0533 (suelo) | Apache-2.0 | GGUF en Unsloth |
 
-No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
+No se dispone de comparación con modelos de otros proveedores (Llama, Mistral, DeepSeek) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de calidad frente a Q8_0 (KLD 0.0647 frente a 0.0533); el propio autor senala que el routing top-8 y el indexer de atencion dispersa de Qwen4 amplifican cualquier perturbacion.
-- Requiere descargar un segundo archivo de Unsloth (21.8 GB) y enlazarlo manualmente; sin el, el modelo no funciona correctamente.
-- El esquema de offloading de expertos a RAM depende de una version reciente de llama.cpp y del gate de comparticion en CPU del repositorio del autor; no funciona con llama.cpp estandar sin esos cambios.
-- El primer prompt largo tras el arranque es notablemente mas lento (~650 tok/s) por la lectura de expertos desde disco.
-- Riesgo de alucinacion inherente al modelo base; no cuantificado en la informacion disponible.
-- Sesgos conocidos del modelo base: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; conviene verificar el comportamiento multilingue antes de usarlo en produccion.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base Qwen4-35B-A3B.
-- No se han publicado benchmarks estandar (MMLU, HumanEval, GSM8K) para esta cuantizacion; las metricas disponibles son KLD y velocidad.
+- El dato de parámetros totales en safetensors (395.158.784) no concuerda con el nombre "35B-A3B"; verificar antes de dimensionar despliegues.
+- El modelo base presenta sensibilidad al ruido: el enrutamiento top-8 y el indexador de atención dispersa cambian bajo perturbaciones mínimas, lo que fija un suelo de KLD incluso en Q8_0.
+- La cuantización a 4 bits de la caché KV degrada más a esta cuantización que al modelo Fast (KLD 0.0750 vs 0.0647); el launcher usa 8 bits por defecto en Quality.
+- Requiere una rama modificada de llama.cpp; llama.cpp estándar necesita reducir el contexto.
+- El primer prompt largo tras arrancar es notablemente más lento por lectura de expertos desde disco.
+- No se documentan sesgos, capacidades multilingües ni comportamiento de tool calling; no asumir estas capacidades sin evaluarlas.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar los términos del modelo base Qwen4-35B-A3B y de los componentes de terceros (Unsloth, RadixArk) por separado.
+- El repositorio tiene 0 likes y 474 descargas; es una publicación de un autor individual, no oficial de Qwen ni de Unsloth.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nahcmon/Qwen4-35B-A3B-fast-GGUF
+- Repositorio Hugging Face: https://huggingface.co/nahcmon/Qwen4-35B-A3B-fast-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del motor y launcher: https://github.com/nahcmon/qwen4-fast-llama.cpp
-- Tabla de tokens Q8_0 de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Motor y launcher: https://github.com/nahcmon/qwen4-fast-llama.cpp
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- GGUF de Unsloth (tabla Q8_0 y mmproj): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

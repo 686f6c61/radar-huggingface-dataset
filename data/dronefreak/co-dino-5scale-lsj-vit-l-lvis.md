@@ -2,104 +2,98 @@
 
 ## Resumen
 
-Co-DINO 5-scale LSJ ViT-L es un detector de objetos basado en la familia Co-DETR ("DETRs with Collaborative Hybrid Assignments Training"), publicado originalmente por Zhuofan Zong, Guanglu Song y Yu Liu (SenseTime X-Lab) en ICCV 2023. El checkpoint que se documenta aquí es un espejo subido por el usuario `dronefreak`, que redistribuye los mismos pesos publicados por los autores, acompanados del fichero de configuracion necesario para ejecutarlos y de una tarjeta de modelo propia. No es un release oficial.
+Co-DINO es un detector de objetos basado en la familia DETR, concretamente en la variante DINO con cinco escalas de features, publicado en el marco del trabajo Co-DETR ("DETRs with Collaborative Hybrid Assignments Training", ICCV 2023) por Zhuofan Zong, Guanglu Song y Yu Liu (SenseTime X-Lab). Este checkpoint concreto es un espejo no oficial alojado por el usuario dronefreak que empaqueta los pesos originales de los autores junto con el fichero de configuración correspondiente, algo que la publicación original no incluía y que impedía ejecutar el modelo directamente.
 
-Tecnicamente combina un backbone ViT-L (304M de parametros) con inicializacion EVA-02, un cuello que explota cinco escalas de caracteristicas, aumento de datos mediante Large Scale Jitter (LSJ) y un head DINO (DETR con consultas y entrenamiento por denoising). Sobre esa base se aplica el esquema Co-DETR: durante el entrenamiento se anaden heads auxiliares con asignacion uno-a-muchos (ATSS y un head RoI tipo Faster R-CNN) que se eliminan en inferencia, quedando unicamente el decodificador DETR con matching hungaro uno-a-uno. El modelo se preentrena en Objects365 y se afina despues en LVIS, lo que explica su rendimiento en taxonomias largas y de cola larga.
+El modelo emplea un backbone ViT-Large (304M de parámetros en la variante EVA-02) con un cuello de cinco escalas y un decodificador DETR con atención deformable, entrenado en dos fases: preentrenamiento sobre Objects365 y ajuste fino sobre LVIS v1 con estrategia LSJ (large-scale jittering). Resuelve la detección de objetos en vocabulario abierto dentro del conjunto LVIS, con 1.203 categorías frecuentes, comunes y raras, un escenario considerablemente más exigente que COCO por el desbalance extremo entre clases.
 
-El checkpoint resulta relevante para quien necesite un detector de alta precision sobre las mas de 1200 categorias de LVIS sin entrenar desde cero, o como referencia de investigacion para reproducir resultados de Co-DETR. Su principal friccion practica es de entorno: no es un modelo de `transformers` ni de PyTorch plano, sino que requiere el stack antiguo de OpenMMLab (MMDetection 2.25.3, MMCV-full 1.5.0 y PyTorch 1.11). Ademas, la licencia de los pesos aparece como no determinada y el preentrenamiento en Objects365 tiene caracter research-only.
+Su relevancia actual reside en el rendimiento declarado: 68,0 box AP en LVIS v1 val, una cifra alta para un detector de este tamaño. No obstante, es un modelo de investigación con requisitos de despliegue específicos (MMDetection 2.25.3, MMCV-full 1.5.0, PyTorch 1.11) y con una licencia de pesos sin determinar, además de un preentrenamiento sobre Objects365 restringido a uso de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de deteccion (Co-DETR: DETR/DINO con matching uno-a-uno + heads auxiliares uno-a-muchos en entrenamiento), backbone ViT-L con inicializacion EVA-02, esquema multi-escala de 5 niveles, aumento LSJ |
-| Parametros totales | 350,2M en inferencia (backbone ViT-L: 304M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de deteccion de objetos; la entrada es imagen o video, no texto) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones en la informacion proporcionada; los pesos distribuidos estan en el formato nativo de PyTorch) |
-| Idiomas soportados | en (etiqueta del repositorio); el modelo no procesa lenguaje natural, solo imagenes |
-| Licencia | unknown / no determinada; los pesos derivan de un preentrenamiento en Objects365 marcado como research-only |
-| Formato de pesos | `.pth` (checkpoint PyTorch) + fichero de configuracion `.py` de MMDetection; no hay safetensors ni GGUF |
+| Arquitectura | Co-DETR (DINO con cinco escalas) sobre backbone ViT-Large EVA-02 |
+| Parametros totales | 355.375.244 (fichero safetensors); 350,2M medidos en inferencia según el autor |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (etiquetas de clases en inglés) |
+| Licencia | unknown (los pesos originales no tienen licencia determinada; el preentrenamiento con Objects365 es research-only) |
+| Formato de pesos | safetensors en el repo; el checkpoint operativo es .pth para MMDetection |
 
 ## Arquitectura y entrenamiento
 
-Co-DETR no introduce una arquitectura nueva, sino un esquema de entrenamiento. Al decodificador DETR (aqui, un head DINO trabajando a cinco escalas) se le anaden heads auxiliares con asignacion uno-a-muchos: un head ATSS y un head de regiones tipo Faster R-CNN. Esos heads generan propuestas positivas que se reinyectan como supervision extra sobre las consultas del decodificador, lo que acelera la convergencia y mejora la precision respecto a entrenar solo con matching hungaro. En inferencia los heads auxiliares se descartan y solo se ejecuta el camino DETR, propio de la familia DETR en su formulacion original por no requerir supresion de no maximos (NMS) en el decodificador. El backbone es un ViT-L de 304M de parametros con inicializacion EVA-02, configurado a cinco escalas, y el pipeline de datos usa Large Scale Jitter (LSJ).
+Co-DETR no introduce una arquitectura nueva sino un esquema de entrenamiento colaborativo. Junto al emparejamiento húngaro uno-a-uno del decodificador DETR, añade cabezas auxiliares con asignación de etiquetas uno-a-muchos: una cabeza ATSS y una cabeza RoI de estilo Faster R-CNN. Las propuestas positivas generadas por estas cabezas se reinyectan como consultas adicionales en el decodificador, lo que acelera la convergencia y mejora la calidad de las representaciones aprendidas por el encoder. Este checkpoint usa la configuración de cinco escalas con ViT-Large, lo que implica un coste computacional elevado en el backbone.
 
-El entrenamiento sigue dos etapas: preentrenamiento en Objects365 y afinado posterior en LVIS, que es la taxonomia objetivo de este checkpoint. La model card distribuida esta truncada, de modo que no se especifican el numero exacto de tokens o imagenes vistas, la composicion detallada del dataset ni si se aplicaron fases de RLHF o DPO (no aplicables en deteccion). Tampoco se documentan innovaciones de inferencia como decodificacion especulativa, que no tienen sentido en este dominio. Los detalles completos de receta deben consultarse en el paper de Co-DETR y en el fichero `co_dino_5scale_lsj_vit_large_lvis.py` incluido en el repositorio.
+El entrenamiento sigue un calendario en dos etapas: preentrenamiento sobre Objects365 y ajuste fino sobre LVIS v1 con large-scale jittering (LSJ), una técnica de aumento de datos que escala aleatoriamente las imágenes antes de recortarlas, beneficiosa en conjuntos con objetos de tamaños muy dispares. La model card no detalla el número exacto de tokens ni de iteraciones, ni si se aplicaron técnicas de destilación o refinamiento posteriores; esa información debe consultarse en el paper original (arXiv:2211.12860).
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes con cajas delimitadoras (bounding boxes), tarea principal del modelo.
-- Cobertura de la taxonomia LVIS, con mas de 1200 categorias y enfasis en clases de cola larga (frecuencia baja).
-- Deteccion multi-escala gracias al esquema de cinco niveles de caracteristicas, adecuada para objetos de tamanos muy distintos en la misma imagen.
-- Robustez a variaciones de escala y encuadre por el uso de Large Scale Jitter durante el entrenamiento.
-- Inferencia sobre imagen individual, carpeta de imagenes, video y webcam mediante `tools/inference.py`, con opcion de exportar resultados a JSON (`--save-json`).
-- Deteccion en escenas complejas del mundo real: la propia tarjeta incluye un video de demostracion con clips de dashcam.
-- Capacidades que el modelo no ofrece: generacion de texto, razonamiento, codigo, matematicas, vision-lenguaje, tool calling, function calling, agentes, razonamiento multi-paso, audio ni modo "thinking". No es un modelo de lenguaje ni un modelo multimodal conversacional.
+- Detección de objetos en imágenes con 1.203 categorías del vocabulario LVIS, incluyendo clases raras con pocos ejemplos.
+- Detección en vídeo y webcam mediante el script de inferencia del repositorio mantenido.
+- Salida en formato JSON de detecciones (etiquetas, cajas y puntuaciones) apta para pipelines posteriores.
+- Procesamiento por lotes de imágenes y carpetas completas.
+- Detección multi-escala gracias a las cinco escalas de features del cuello.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de visión.
+- Capacidad multilingüe limitada a las etiquetas de clase en inglés.
 
 ## Casos de uso
 
-- Preetiquetado de datasets de deteccion: el modelo puede generar cajas automaticas sobre imagenes nuevas para que un equipo humano solo revise y corrija, reduciendo el coste de anotacion en taxonomias amplias tipo LVIS.
-- Analisis de trafico y video dashcam: con `tools/inference.py` se procesan clips de video completos y se exportan detecciones a JSON, lo que permite construir pipelines de conteo de vehiculos, peatones o senalizacion.
-- Vision para retail e inventario: la granularidad de LVIS (productos, envases, utiles) permite inventariar estanterias o detectar huecos a partir de fotos de tienda, con la salvedad de que conviene validar el subconjunto de clases relevantes.
-- Inspeccion industrial asistida: partiendo de este checkpoint como inicializacion y afinando con un dataset propio de defectos, se obtiene un detector especializado reutilizando el backbone EVA-02 preentrenado.
-- Filtrado y mineria de imagenes a gran escala: ejecutado en batch sobre un corpus, sirve para seleccionar imagenes que contienen determinadas categorias antes de entrenar otros modelos o de construir datasets curados.
-- Investigacion en deteccion de cola larga: es una referencia para reproducir y comparar resultados de Co-DETR sobre LVIS v1 val y para hacer ablaciones sobre esquemas de asignacion de etiquetas.
-- Analisis forense o de contenido en pipelines internos: deteccion de objetos concretos en lotes de imagenes para triaje previo a revision humana, siempre que la licencia se resuelva antes de un uso en produccion.
+- Análisis de vídeo de tráfico y dashcam: el checkpoint incluye una demo con clips de salpicadero y detecta vehículos, peatones y señalización; su vocabulario LVIS cubre muchas categorías de escena urbana, lo que lo hace útil para auditoría de grabaciones o conteo de flujo.
+- Anotación asistida de datasets: generar preanotaciones sobre imágenes nuevas y revisarlas manualmente reduce el coste de etiquetado, especialmente en dominios con clases poco frecuentes donde los modelos entrenados solo en COCO fallan.
+- Inventario y control de stock en retail: detección de productos y estanterías en imágenes de cámara fija, aprovechando la capacidad multi-escala para objetos pequeños y densos.
+- Inspección industrial y control de calidad: localización de defectos o componentes en líneas de producción, con salida JSON integrable en sistemas de gestión.
+- Investigación en detección de vocabulario abierto: servir de baseline fuerte para comparar nuevas propuestas sobre LVIS, dado su 68,0 box AP declarado.
+- Moderación de contenido visual: detección de objetos y escenas en imágenes subidas por usuarios dentro de un pipeline de revisión por lotes.
+- Robótica y percepción embarcada en servidor: percepción de escena en tiempo casi real si se dispone de GPU dedicada, con la salida de cajas alimentando planificación.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| Deteccion de objetos | LVIS v1 val | box AP | 68,0 | No (declarado por el autor; `verified: false` en el model-index) |
+Datos declarados por el autor del modelo (no verificados de forma independiente):
 
-No se han publicado en la informacion disponible otros resultados de benchmarks (por ejemplo COCO, Objects365 o desglose AP por rareza de clase en LVIS). No se deben extrapolar cifras distintas de la reportada.
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| LVIS v1 val | box AP | 68,0 |
+
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, por tratarse de un modelo de visión. Tampoco se aportan métricas desglosadas por clase frecuente, común y rara, ni latencia o throughput medidos.
 
 ## Requisitos de hardware
 
-- Pesos en FP32: 350,2M de parametros equivalen a aproximadamente 1,40 GB, coherente con el tamano del repositorio (1,4 GB). En FP16 los pesos ocuparian alrededor de 0,70 GB.
-- VRAM total en inferencia: no disponible como medicion publicada. Ademas del peso de los parametros hay que sumar las activaciones, que con entrada a alta resolucion y cinco escalas de caracteristicas pueden ser el termino dominante. Cualquier cifra concreta debe medirse en el entorno real.
-- GPU recomendadas: no hay mediciones publicadas. Por tamano de modelo, es previsible que quepa en GPUs de consumo con 8-12 GB o mas de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) a batch 1; para lotes grandes o resoluciones altas tiene sentido usar A100 o H100.
-- Caveat de compatibilidad: el stack exige PyTorch 1.11 y MMCV-full 1.5.0. Las ruedas precompiladas de PyTorch 1.11 no incluyen kernels para arquitecturas posteriores a Ampere (sm_86), por lo que las GPU Ada (RTX 40xx, sm_89) pueden requerir compilacion propia o contenedores adaptados.
-- Opciones de despliegue: MMDetection 2.25.3 con MMCV-full 1.5.0 (rama 2.x), usando el script `tools/inference.py` del fork mantenido y el entorno conda que crea `tools/setup_codetr_env.sh`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ni esta soportado como modelo de `transformers` (la propia tarjeta marca `inference: false` en ese sentido).
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del checkpoint (2,8 GB en safetensors, pesos .pth de orden similar) y un backbone ViT-L, se requiere una GPU con al menos 16-24 GB para lotes pequeños en precisión FP32/FP16.
+- GPU recomendadas: A100 o H100 para procesamiento por lotes y vídeo; RTX 4090 o RTX A6000 como opción de gama alta en estación de trabajo.
+- Cabe en GPU de consumo: previsiblemente en RTX 3090/4090 con lotes reducidos, aunque no hay cifras oficiales de consumo de memoria.
+- Opciones de despliegue: exclusivamente el stack OpenMMLab 1.x (MMDetection 2.25.3, MMCV-full 1.5.0, PyTorch 1.11) con el código de Co-DETR. No es compatible con transformers, vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada / contexto | LVIS v1 val | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | LVIS val box AP | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dronefreak/co-dino-5scale-lsj-vit-l-lvis (este) | 350,2M en inferencia | imagen o video, 5 escalas | box AP 68,0 (reportado, sin verificar) | no determinada (research-only por el preentrenamiento en Objects365) | Hugging Face, incluye config y script de entorno |
-| zongzhuofan/co-detr-vit-large-lvis (publicacion de los autores) | mismos pesos | imagen o video | no indicado en la informacion disponible (son los mismos pesos) | no determinada | Hugging Face, solo pesos sin config |
-| Otros detectores de cola larga para LVIS (por ejemplo DINO o ViT-Adapter) | no disponible | imagen | no disponible | no disponible | no disponible |
+| Co-DINO 5-scale ViT-L (este) | 355M | no aplica | 68,0 (declarado) | unknown | Hugging Face (espejo) y Hub del autor |
+| Co-DETR ViT-L original (zongzhuofan/co-detr-vit-large-lvis) | ~350M | no aplica | no disponible en esta ficha | unknown | Hugging Face (Hub del autor) |
+| DINO Swin-L (referencia de la familia) | no disponible | no aplica | no disponible en esta ficha | no disponible | MMDetection model zoo |
 
-No se dispone en la informacion proporcionada de cifras verificables de alternativas comparables, por lo que no se establece una comparacion cuantitativa. La diferencia practica frente al checkpoint de los autores es de empaquetado: el espejo anade el fichero de configuracion y un entorno reproducible.
+No se dispone en la información proporcionada de cifras comparativas verificadas de alternativas como DINO, Grounding DINO o modelos de detección abierta de otros autores, por lo que la comparación cuantitativa queda limitada al dato declarado de este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Licencia no determinada: la tarjeta indica "undetermined" y la propia pagina lo etiqueta como `license: unknown`. Antes de cualquier uso comercial hay que aclarar la situacion con los autores originales.
-- Preentrenamiento research-only: los pesos derivan de Objects365, marcado en la tarjeta como research-only, lo que restringe el uso comercial incluso si la licencia del checkpoint se resolviera.
-- Es un espejo no oficial: no hay soporte ni garantia por parte de los autores; el propio espejo se compromete a retirarlo a peticion de estos.
-- Sesgos y falsos positivos: como cualquier detector entrenado con datos de anotacion humana, hereda los sesgos de frecuencia y de anotacion de Objects365 y LVIS; las clases raras de LVIS presentan habitualmente peor AP que las frecuentes (no se aporta el desglose por rareza).
-- Alucinacion en el sentido generativo: no aplica. El riesgo equivalente son detecciones espurias o cajas mal localizadas, especialmente en categorias poco representadas.
-- Sin capacidades de lenguaje: no soporta prompts textuales, tool calling, agentes ni razonamiento multi-paso. La etiqueta de idioma `en` es heredada del repositorio y no implica procesamiento de texto.
-- Restricciones de entorno: dependencia de versiones antiguas y fijas (MMDetection 2.25.3, MMCV-full 1.5.0, PyTorch 1.11); migrar a MMDetection 3.x no es directo y puede romper la carga del checkpoint.
-- Model card truncada: la informacion publica no detalla el numero de imagenes de entrenamiento, la composicion exacta del dataset ni el desglose de metricas, lo que dificulta auditar el 68,0 de box AP.
-- Metrica no verificada: el resultado de LVIS v1 val figura con `verified: false`, es decir, es una cifra declarada y no reproducida de forma independiente.
-- Adopcion nula en el momento de la ficha: 0 descargas y 0 "likes", sin senales de uso en produccion ni de mantenimiento por parte del espejo.
+- Licencia de pesos sin determinar: no hay autorización explícita de uso comercial; debe contactarse con los autores originales antes de cualquier despliegue productivo.
+- El preentrenamiento sobre Objects365 está marcado como research-only en la propia model card, lo que restringe adicionalmente el uso comercial.
+- Es un espejo no oficial: el mantenimiento, las correcciones y el soporte dependen del usuario que lo aloja, no de SenseTime.
+- Requiere un stack de dependencias antiguo y frágil (PyTorch 1.11, MMCV-full 1.5.0, MMDetection 2.25.3), lo que complica la integración en entornos modernos.
+- Riesgo de falsos positivos y negativos en clases raras de LVIS, donde el número de ejemplos de entrenamiento es muy bajo.
+- Sensibilidad al dominio: el rendimiento puede degradarse en imágenes muy distintas de las de Objects365 y LVIS (por ejemplo, imágenes médicas o aéreas).
+- Etiquetas de clase únicamente en inglés; no hay soporte multilingüe.
+- No es un modelo generativo: no puede describir escenas ni responder preguntas, solo devolver cajas y etiquetas.
+- El dato de 68,0 box AP está marcado como no verificado en el model-index.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/co-dino-5scale-lsj-vit-l-lvis
-- Configuracion incluida en el repositorio: https://huggingface.co/dronefreak/co-dino-5scale-lsj-vit-l-lvis/blob/main/co_dino_5scale_lsj_vit_large_lvis.py
-- Poster de la demo: https://huggingface.co/dronefreak/co-dino-5scale-lsj-vit-l-lvis/resolve/main/assets/demo_banner_poster.jpg
-- Video de la demo: https://huggingface.co/dronefreak/co-dino-5scale-lsj-vit-l-lvis/resolve/main/assets/demo_banner.mp4
-- Checkpoint de los autores originales: https://huggingface.co/zongzhuofan/co-detr-vit-large-lvis
+- Hub del autor original: https://huggingface.co/zongzhuofan/co-detr-vit-large-lvis
 - Repositorio oficial: https://github.com/Sense-X/Co-DETR
-- Fork mantenido con script de entorno: https://github.com/dronefreak/Co-DETR
-- MMDetection 2.x: https://github.com/open-mmlab/mmdetection/tree/2.x
-- Paper de Co-DETR (ICCV 2023): https://arxiv.org/abs/2211.12860
-- Paper de EVA-02 (referenciado en los tags): https://arxiv.org/abs/2303.11331
-- Paper de ATSS (referenciado en los tags): https://arxiv.org/abs/1908.03195
-- Dataset LVIS: https://huggingface.co/datasets/lvis
-
-Nota: la busqueda web realizada no devolvio ningun enlace relevante sobre este modelo; los resultados obtenidos trataban sobre Visual Studio Code, la busqueda visual de Edge y generacion de numeros aleatorios en Java, y no se han utilizado.
+- Fork mantenido: https://github.com/dronefreak/Co-DETR
+- Paper Co-DETR (ICCV 2023): https://arxiv.org/abs/2211.12860
+- Paper DETR: https://arxiv.org/abs/1908.03195
+- Paper DINO: https://arxiv.org/abs/2303.11331
+- MMDetection: https://github.com/open-mmlab/mmdetection/tree/2.x

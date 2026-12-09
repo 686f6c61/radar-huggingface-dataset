@@ -2,102 +2,98 @@
 
 ## Resumen
 
-Search-ASR es un modelo de reconocimiento automático del habla (ASR) desarrollado por FunAudioLLM (equipo vinculado a QwenAudio) que reformula la transcripción como una tarea de agente con acceso a la Web. Partiendo del modelo multimodal Qwen3-Omni-30B-A3B-Instruct, el modelo aprende a escuchar el audio, detectar entidades cuyo deletreo resulta incierto (nombres propios, marcas, términos técnicos) y lanzar búsquedas en la Web para verificar la grafía correcta antes de emitir la transcripción final.
+Search-ASR es un modelo de reconocimiento automatico del habla (ASR) desarrollado por FunAudioLLM (equipo vinculado a QwenAudio) que reformula la tarea de transcripcion como un problema de agente con capacidad de busqueda web. En lugar de transcribir directamente, el modelo aprende a "escuchar, buscar y verificar": detecta entidades inciertas o de cola larga (nombres propios, productos emergentes, toponimos poco frecuentes), lanza consultas a un motor de busqueda web y usa la evidencia recuperada para fijar la grafia correcta antes de emitir la transcripcion final.
 
-La propuesta resuelve un problema clásico del ASR: la transcripción fonética es ambigua para entidades poco frecuentes, y los sistemas convencionales o bien alucinan una grafía plausible o bien dependen de listas de hotwords predefinidas. Search-ASR sustituye esa dependencia por un bucle de razonamiento con herramientas (tool calling) que combina pistas acústicas, contexto y evidencia recuperada de la Web.
+El modelo se construye como un fine-tuning de Qwen3-Omni-30B-A3B-Instruct, un transformer multimodal con arquitectura MoE (30B parametros totales, 3B activos) y capacidades de audio, texto y vision. Search-ASR conserva esa base y anade un comportamiento de tool calling orientado a busqueda, con hasta 7 turnos de interaccion y hasta 3 llamadas por herramienta. Los pesos se distribuyen en safetensors (31.719.205.488 parametros, repo de 63,5 GB) bajo licencia Apache-2.0, con soporte de ingles y chino.
 
-El modelo se publica con licencia Apache-2.0, pesos en BF16 y aproximadamente 31.700 millones de parámetros totales sobre una arquitectura MoE (heredera de Qwen3-Omni), con soporte de inglés y chino. Su relevancia actual radica en que demuestra que un LLM omni puede integrar recuperación externa dentro del propio pipeline de ASR, con una reducción reportada del 53,1 % en WER en inglés y del 25,5 % en CER en chino frente a Qwen3-Omni en el conjunto de evaluación del paper.
+Su relevancia actual reside en atacar el problema de las entidades emergentes y de cola larga en ASR, donde los sistemas clasicos fallan por no tener la grafia en el vocabulario o en el modelo de lenguaje. Segun la model card, el modelo reduce el WER en ingles un 53,1% y el CER en chino un 25,5% respecto a Qwen3-Omni sobre 498 y 395 enunciados respectivamente. Es, por tanto, una propuesta de "ASR aumentado por recuperacion" que combina reconocimiento acustico con verificacion externa en tiempo de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal basada en Qwen3-Omni (qwen3_omni_moe) |
-| Parametros totales | 31.719.205.488 (~31,7 mil millones) |
-| Parametros activos | no disponible (el modelo base Qwen3-Omni-30B-A3B sugiere ~3 mil millones activos, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | Transformer multimodal con MoE (base Qwen3-Omni-30B-A3B-Instruct) |
+| Parametros totales | 31.719.205.488 (~31,7B) |
+| Parametros activos | ~3B (hereda la configuracion A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se publica checkpoint BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Apache-2.0 (pesos); codigo acompanante Apache-2.0; benchmarks CC BY 4.0 |
-| Formato de pesos | safetensors (BF16), con tokenizer, chat template y configuracion |
+| Tipos de cuantizacion | no disponible (se publica checkpoint BF16) |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 (pesos); codigo Apache-2.0; benchmarks CC BY 4.0 |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-Search-ASR es un fine-tuning de Qwen3-Omni-30B-A3B-Instruct, un modelo omni multimodal con arquitectura Mixture-of-Experts que procesa audio y texto y genera texto. El ajuste convierte la tarea de transcripcion en una trayectoria de agente: el modelo recibe el audio, identifica segmentos con entidades ambiguas, formula consultas de busqueda Web, contrasta los resultados y emite la transcripcion final alineada con la evidencia recuperada.
+Search-ASR parte de Qwen3-Omni-30B-A3B-Instruct, un modelo multimodal con mezcla de expertos en el que solo se activan aproximadamente 3B parametros por token, lo que reduce el coste de inferencia frente a un denso del mismo tamano total. Sobre esa base, el fine-tuning ensena al modelo a comportarse como un agente de ASR: recibe audio y contexto, decide si necesita buscar, formula consultas web, interpreta los resultados y consolida la transcripcion. La model card describe un protocolo de evaluacion con hasta 7 turnos y un maximo de 3 llamadas por herramienta, lo que indica entrenamiento con trayectorias multi-turno de tool use.
 
-El entrenamiento se apoya en busqueda Web real (Serper en la configuracion de evaluacion), con hasta 7 turnos y un maximo de 3 llamadas por herramienta. La model card indica que los datos de entrenamiento privados, los plugins de recompensa, los pipelines de sintesis y el RAG interno no se distribuyen. El protocolo de evaluacion del paper emplea `MODE=legacy_empty_rag` en servidor y cliente, con RAG vacio, y mide la recuperacion estricta de entidades (`entity_strict_recall`) mediante coincidencia exacta de subcadena tras normalizacion, sin coincidencia difusa ni semantica. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; la model card indica explicitamente que los datos de entrenamiento privados, los plugins de recompensa, los pipelines de sintesis y el RAG interno no se incluyen en la release. La innovacion tecnica destacable es el bucle "listen, search, verify": el modelo usa senales acusticas y contexto para detectar entidades inciertas y resuelve su grafia con evidencia recuperada de la web, algo que un ASR convencional no puede hacer sin un lexico externo actualizado.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en ingles y chino con foco en entidades nombradas.
-- Deteccion de incertidumbre en el deletreo de entidades a partir de pistas acusticas y contexto.
-- Busqueda Web mediante tool calling para verificar grafias y terminos.
-- Razonamiento multi-turno con herramientas: hasta 7 turnos y 3 llamadas por herramienta en el protocolo del paper.
-- Generacion de texto (salida exclusivamente textual).
-- Procesamiento de audio de entrada (heredado de Qwen3-Omni).
-- Capacidad de verificar y contrastar evidencia recuperada antes de transcribir.
-- No se documentan capacidades de vision, audio de salida ni modo thinking explicito en la informacion disponible.
+- Reconocimiento automatico del habla en ingles y chino con foco en entidades nombradas y vocabulario de cola larga.
+- Tool calling orientado a busqueda web: el modelo genera consultas, consume resultados y verifica grafias.
+- Razonamiento multi-turno y multi-paso (hasta 7 turnos, hasta 3 llamadas por herramienta en el protocolo del paper).
+- Verificacion de entidades basada en pistas acusticas, contexto y evidencia recuperada.
+- Entrada de audio (heredada de Qwen3-Omni) y salida de texto.
+- Capacidades multimodales del modelo base (vision y audio) potencialmente disponibles, aunque no documentadas especificamente para esta variante.
+- No se documenta modo thinking explicito ni etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones con nombres propios y marcas: el modelo detecta terminos ambiguos (por ejemplo, nombres de productos o personas) y consulta la Web para fijar la grafia correcta, reduciendo correcciones manuales posteriores.
-- Subtitulado de contenido tecnico: en podcasts o videos sobre herramientas y empresas poco conocidas, la busqueda de entidades evita transcripciones erroneas de nombres de productos y siglas.
-- Actas y notas de prensa: util para transcribir entrevistas donde aparecen cargos, instituciones y toponimos que el ASR convencional suele deformar.
-- Atencion al cliente con grabaciones: transcripcion de llamadas donde se citan numeros de referencia, modelos de producto o nombres de clientes, con verificacion de grafia antes de volcar a un CRM.
-- Investigacion en ASR: banco de pruebas para estudiar agentes de busqueda aplicados a reconocimiento del habla y para reproducir el protocolo de evaluacion del paper.
-- Localizacion de contenido en ingles y chino: transcripcion bilingue de material audiovisual con entidades cruzadas entre ambos idiomas.
-- Generacion de datasets de entrenamiento: uso del modelo para producir transcripciones enriquecidas con entidades verificadas que sirvan como pseudoetiquetas.
+- Transcripcion de reuniones y entrevistas con nombres propios: el modelo detecta apellidos o cargos poco frecuentes, busca su grafia y evita errores sistematicos en actas y resumenes.
+- Subtitulado de contenido tecnologico: productos y modelos recien anunciados (por ejemplo, variantes de modelos de IA) se resuelven consultando la web en lugar de depender de un vocabulario estatico.
+- Atencion al cliente con transcripcion de llamadas: la verificacion de nombres de producto, referencias o direcciones reduce correcciones manuales en CRM y tickets.
+- Investigacion periodistica y entrevistas: transcripcion fiable de nombres de instituciones, cargos y toponimos poco comunes, con trazabilidad de la busqueda realizada.
+- Dominio medico y legal: verificacion de terminos especializados y nombres de pacientes o entidades en entornos donde la exactitud de la grafia es critica.
+- Pipeline de datos para entrenamiento de ASR: generacion de transcripciones de alta calidad sobre corpus con entidades emergentes, utiles como pseudoetiquetas.
+- Integracion en asistentes de voz con acceso a herramientas: el modelo puede encadenar reconocimiento y busqueda dentro de un agente mayor que ya disponga de infraestructura de tool calling.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados del paper (no una reevaluacion de esta subida) sobre 498 enunciados en ingles y 395 en chino:
+Segun la model card, sobre 498 enunciados en ingles y 395 en chino:
 
-| Metrica | Resultado reportado |
+| Metrica | Resultado relativo a Qwen3-Omni |
 |---|---|
-| Reduccion de WER en ingles frente a Qwen3-Omni | 53,1 % menor |
-| Reduccion de CER en chino frente a Qwen3-Omni | 25,5 % menor |
-| Recuperacion estricta de entidades | medida con `entity_strict_recall` (coincidencia exacta tras normalizacion) |
+| WER en ingles | 53,1% menor |
+| CER en chino | 25,5% menor |
 
-No se han publicado en la informacion disponible tablas numericas completas de MMLU, HumanEval, GSM8K ni WER/CER absolutos por conjunto. Los sistemas propietarios comparados se evaluaron en septiembre de 2026 segun el paper.
+La model card advierte de que se trata de los resultados originales del paper y no de una reevaluacion de esta subida, y que los sistemas de codigo cerrado se evaluaron en septiembre de 2026. No se proporcionan en la informacion disponible cifras absolutas de WER/CER, resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas detalladas con otros sistemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 63,5 GB solo de pesos, mas overhead de activaciones y cache; se recomienda un minimo de 80 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB, H200; para cuantizaciones de 8 bits o 4 bits, GPUs con 40-48 GB (A6000, L40S, RTX 6000 Ada).
-- No cabe en GPUs de consumo de 24 GB en BF16; requeriria cuantizacion agresiva no documentada por el autor.
-- Opciones de despliegue: el repositorio oficial proporciona guia de despliegue con herramientas de busqueda; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles; la latencia dependera del numero de turnos de busqueda y de la latencia de la API de busqueda (Serper).
-- Requiere conectividad a Internet y una clave de Serper para el modo de evaluacion; el arranque realiza una peticion de preflight facturable.
+- VRAM estimada para inferencia en BF16: en torno a 64 GB solo para pesos, mas overhead de activaciones y KV cache; se recomienda un entorno con 80 GB o mas por GPU.
+- GPU recomendadas: A100 80 GB, H100 80 GB, H200; configuraciones multi-GPU para servir con comodidad.
+- No cabe en GPU de consumo (RTX 4090 24 GB, RTX 3090 24 GB) en BF16. Requeriria cuantizacion, no documentada en la release.
+- Opciones de despliegue: el repositorio de codigo (QwenAudio/Search-ASR) incluye una guia de despliegue; los pesos por si solos no habilitan la busqueda web, es necesario el codigo companion y una clave de Serper (la puesta en marcha realiza una peticion preflight facturable).
+- Latencia y throughput: no disponibles. El bucle de busqueda anade latencia dependiente del motor externo y del numero de turnos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Search-ASR | ~31,7 mil millones (MoE) | no disponible | ASR con agente de busqueda Web | Apache-2.0 | Hugging Face |
-| Qwen3-Omni-30B-A3B-Instruct | ~30 mil millones (MoE) | no disponible | Omni multimodal (audio, texto) | no disponible en esta ficha | Hugging Face |
-| Whisper large-v3 | ~1,55 mil millones | 30 s por ventana | ASR clasico supervisado | MIT | Abierto |
-| Sistemas ASR propietarios evaluados en el paper | no disponible | no disponible | ASR comercial | propietaria | API |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Search-ASR | ~31,7B (MoE, ~3B activos) | no disponible | ASR con busqueda web y verificacion de entidades | Apache-2.0 |
+| Qwen3-Omni-30B-A3B-Instruct | ~31,7B (MoE, ~3B activos) | no disponible | Multimodal generalista (audio, texto, vision) | no disponible en esta ficha |
+| Whisper large-v3 | ~1,55B | 30 s por ventana | ASR clasico, sin tool use | MIT (habitual) |
+| Parakeet / Conformer ASR | variable | variable | ASR acustico sin recuperacion externa | variable |
 
-La comparacion con Whisper es orientativa por categoria (ASR), no por tamano: Search-ASR es un orden de magnitud mayor y anade busqueda Web, mientras que Whisper es un modelo denso ligero sin tool calling. No se dispone de datos numericos de la comparacion con sistemas propietarios en la informacion proporcionada.
+La comparativa se limita a categorias: Search-ASR se distingue por incorporar busqueda web en el bucle de reconocimiento, algo que los ASR clasicos no hacen. No se dispone de datos numericos comparativos adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo emite texto; no genera audio ni realiza otras tareas multimodales del modelo base.
-- Los pesos por si solos no habilitan la busqueda Web: se requiere el codigo de despliegue y una API de busqueda (Serper), con coste asociado.
-- Dependencia de resultados de busqueda en vivo: la salida puede variar entre ejecuciones y los resultados pueden ser incorrectos o estar desactualizados.
-- Solo se documentan ingles y chino; el rendimiento en otros idiomas no esta garantizado.
-- Riesgo de alucinacion en la verificacion de entidades si la busqueda devuelve evidencia ambigua o contradictoria.
-- La evaluacion usa coincidencia exacta estricta de entidades, sin coincidencia difusa ni semantica, lo que puede infravalorar o sobrevalorar resultados segun el caso.
-- No se distribuyen datos de entrenamiento, plugins de recompensa ni RAG interno, lo que limita la reproducibilidad completa del entrenamiento.
-- Licencia Apache-2.0 permite uso comercial de los pesos, pero los componentes de terceros conservan sus propias licencias y deben revisarse.
-- No se documentan sesgos especificos; al heredar el modelo base, es previsible que arrastre sesgos de Qwen3-Omni.
-- El checkpoint es BF16 de ~63,5 GB, lo que exige hardware de gama alta para inferencia sin cuantizar.
+- Solo cubre ingles y chino; no se documenta soporte de otras lenguas.
+- Depende de un motor de busqueda externo (Serper en el protocolo del paper); los resultados en vivo pueden variar o ser incorrectos, y la calidad final depende de la calidad de la recuperacion.
+- Requiere el codigo companion y una clave de API para funcionar como agente; los pesos por si solos no habilitan la busqueda.
+- La puesta en marcha realiza una peticion preflight facturable en Serper.
+- Riesgo de alucinacion en la verificacion de entidades si la evidencia recuperada es ambigua o contradictoria.
+- No se publican datos de entrenamiento, plugins de recompensa ni RAG interno, lo que limita la reproducibilidad del fine-tuning.
+- Los resultados del paper no han sido reevaluados sobre esta subida concreta.
+- Licencia Apache-2.0 para pesos y codigo, permisiva para uso comercial, pero los componentes de terceros conservan sus propias licencias.
+- El coste de inferencia en BF16 exige hardware de gama alta; no hay cuantizaciones oficiales publicadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FunAudioLLM/Search-ASR
-- Repositorio de codigo: https://github.com/QwenAudio/Search-ASR
+- Hugging Face: https://huggingface.co/FunAudioLLM/Search-ASR
+- Codigo: https://github.com/QwenAudio/Search-ASR
 - Guia de despliegue: https://github.com/QwenAudio/Search-ASR/blob/main/examples/search_asr/README.md
-- Guia de evaluacion del paper: https://github.com/QwenAudio/Search-ASR/blob/main/examples/search_asr/evaluation/PAPER_EVAL.md
+- Guia de evaluacion: https://github.com/QwenAudio/Search-ASR/blob/main/examples/search_asr/evaluation/PAPER_EVAL.md
 - Demo interactiva de trayectoria: https://github.com/QwenAudio/Search-ASR/blob/main/examples/search_asr/docs/TRAJECTORY_DEMO.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct

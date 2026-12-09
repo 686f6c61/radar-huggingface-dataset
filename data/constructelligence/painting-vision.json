@@ -55,6 +55,31 @@
   "removal_pattern": null,
   "renamed_to": "constructelligence/painting-vision-robotics-kit",
   "renamed_at": "2026-11-13T05:07:31.174Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Wall / window / other segmentation (hosted best.pt, real facades)",
+      "dataset": "painting_vision held-out test split, real facade subset (76 images)",
+      "metric": "mIoU (other/wall/window, real facades)",
+      "value": 0.7717
+    },
+    {
+      "task": "Wall / window / other segmentation (hosted best.pt, real facades)",
+      "dataset": "painting_vision held-out test split, real facade subset (76 images)",
+      "metric": "wall_painted IoU (real facades)",
+      "value": 0.838
+    },
+    {
+      "task": "Wall / window / other segmentation (hosted best.pt, real facades)",
+      "dataset": "painting_vision held-out test split, real facade subset (76 images)",
+      "metric": "window IoU (real facades)",
+      "value": 0.642
+    },
+    {
+      "task": "Wall / window / other segmentation (hosted best.pt, real facades)",
+      "dataset": "painting_vision held-out test split, real facade subset (76 images)",
+      "metric": "window recall (real facades)",
+      "value": 0.861
+    }
+  ],
   "sources": []
 }

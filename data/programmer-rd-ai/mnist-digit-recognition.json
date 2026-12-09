@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "Programmer-RD-AI/mnist-digit-recognition",
+  "slug": "programmer-rd-ai-mnist-digit-recognition",
+  "author": "Programmer-RD-AI",
+  "url": "https://huggingface.co/Programmer-RD-AI/mnist-digit-recognition",
+  "created_at": "2026-12-09T05:49:33.000Z",
+  "updated_at": "2026-12-09T05:49:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "mnist",
+    "handwritten-digit-recognition",
+    "image-classification",
+    "dataset:mnist",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 47418,
+  "parameters_human": "47418",
+  "storage_bytes": 191800,
+  "storage_human": "191800 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "MNIST",
+      "metric": "Accuracy",
+      "value": 0.9931
+    }
+  ],
+  "sources": []
+}

@@ -2,114 +2,105 @@
 
 ## Resumen
 
-Qwen3.8-27B-Stage1-v2-Miaomeng-GGUF es una adaptación en formato GGUF del modelo Qwen3.8-27B de Alibaba, publicada por el usuario hanyiyuxi en Hugging Face. Se trata de una versión afinada mediante LoRA ORPO sobre el modelo base, orientada a un uso local en `llama.cpp` con un perfil de personaje concreto (la "persona" Miaomeng, una "catgirl" o gata antropomórfica) y con soporte multimodal de imagen a texto. El repositorio combina el modelo base congelado Stage-1 v2, la mencionada LoRA de personaje fusionada y una cuantización optimizada de 4,05 BPW.
+Qwen3.8-27B-Stage1-v2-Miaomeng-GGUF es una cuantización GGUF para llama.cpp derivada de Qwen/Qwen3.8-27B, un modelo nativo de visión-lenguaje publicado por el equipo Qwen. El autor del repositorio, hanyiyuxi, aplica una edición de pesos sin gradiente sobre el modelo base (eliminación de rechazos mediante doble proyección con preservación de norma de columna en las capas 16 a 56, y supresión asimétrica del razonamiento excesivo en las capas 22 a 51) y posteriormente entrena un LoRA ORPO en BF16 con una persona concreta llamada Miaomeng (喵梦).
 
-El modelo hereda la arquitectura híbrida del Qwen3.8-27B original: 64 capas en total, de las cuales 48 son de atención lineal Gated DeltaNet y 16 son de atención completa, más una torre de visión (ViT) de 27 capas. Esta arquitectura permite mantener un estado recurrente constante en las capas DeltaNet (unos 0,15 GiB), lo que reduce drásticamente el coste del caché KV en contextos largos. El modelo declara soporte de 64K tokens de contexto y cuatro modos de razonamiento (`no_think`, `low`, `medium`, `xhigh`).
+El resultado se fusiona en los pesos BF16, se convierte a GGUF sin tensores MTP y se cuantiza en una sola pasada con calibración imatrix a un objetivo medio de 4,0500 bits por peso, con un suelo de IQ3_S por tensor. El artefacto principal ocupa 12,69 GiB y se acompaña de un proyector visual BF16 de 889 MiB, lo que permite ejecutar un modelo multimodal de 26.896 millones de parámetros en GPUs de consumo con 16 GB de VRAM.
 
-La relevancia de esta ficha radica en que es un ejemplo de adaptación de un modelo grande a hardware de consumo: el autor optimiza la cuantización para que quepa en GPU de 16 GB (RTX 5060 Ti y similares) con contexto de 64K, y documenta con detalle los ajustes de KV cache, la fusión de la LoRA y las pruebas de regresión. Es, por tanto, un artefacto de interés para quienes despliegan modelos multimodales en local con fines de roleplay o experimentación, no para uso en producción general.
+La relevancia actual reside en que combina una arquitectura híbrida poco común (48 capas de atención lineal Gated DeltaNet más 16 capas de atención completa, con un ViT de 27 capas) con un contexto declarado de hasta 256K tokens y un coste de KV cache muy contenido: solo las 16 capas de atención completa crecen con la longitud, mientras el estado DeltaNet se mantiene en unos 0,15 GiB constantes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 64 capas (48 Gated DeltaNet lineal + 16 atención completa) + ViT de 27 capas para visión |
-| Parametros totales | 88.342.528 (según safetensors reportado; el nombre del modelo sugiere 27B, dato no confirmado) |
+| Arquitectura | Transformer híbrido: 64 capas (48 Gated DeltaNet de atención lineal + 16 de atención completa) + ViT de 27 capas para visión |
+| Parametros totales | 26.895.998.464 (26,9 mil millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 64K tokens (documentado); 128K en GPU de 80 GB según el autor |
-| Tipos de cuantizacion | GGUF: IQ4_XS, IQ3_S, Q5_K, Q4_K, Q3_K, F32; versión principal a 4,05 BPW; también IQ4_XS (4,586 BPW) y LoRA F16 |
+| Longitud de contexto | Hasta 256K tokens (configuraciones probadas: 32K, 64K, 128K, 256K) |
+| Tipos de cuantizacion | GGUF mixto a 4,0500 bpw: IQ4_XS (223 tensores), IQ3_S (120), Q4_K (57), Q5_K (1), Q3_K (1), F32 (353); KV cache q4_0, q8_0 o bf16 |
 | Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (llama.cpp); también LoRA en GGUF F16 |
-| Tamaño del repo | 16,5 GB |
-| Pipeline | image-text-to-text |
+| Licencia | No disponible (derivada de Qwen3.8-27B; rige la licencia del modelo base) |
+| Formato de pesos | GGUF (llama.cpp), más mmproj GGUF BF16 para el codificador visual |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura híbrida poco habitual: de sus 64 capas, 48 usan Gated DeltaNet (atención lineal con estado recurrente) y solo 16 usan atención completa. Esta proporción reduce el coste del caché KV, ya que las capas DeltaNet mantienen un estado constante de aproximadamente 0,15 GiB independientemente de la longitud del contexto. La torre de visión (ViT) tiene 27 capas y se distribuye mediante un proyector multimodal (`mmproj`) en BF16 de 889 MiB.
+El modelo base Qwen3.8-27B emplea una arquitectura híbrida de 64 capas en la que 48 capas usan Gated DeltaNet (atención lineal con estado recurrente) y 16 capas usan atención completa. Esta mezcla reduce drásticamente el coste de memoria de la KV cache en contextos largos: según la model card, el estado DeltaNet ocupa aproximadamente 0,15 GiB constantes independientemente de la longitud, y solo las 16 capas de atención completa escalan con el contexto. El componente visual es un ViT de 27 capas acoplado mediante un proyector multimodal independiente (mmproj).
 
-El proceso de adaptación documentado por el autor consta de dos fases. Primero, un ajuste fino "Stage-1 v2" sobre el modelo base mediante edición de pesos sin gradiente: doble proyección en subgrupos coincidentes, preservación de normas de columna para eliminar rechazos en las capas L16–L56 y reducción asimétrica de "sobrepensamiento" en L22–L51. El autor reporta una divergencia KL en FP32 de 0,0078 en pruebas neutrales y de 0,0188 en descripciones largas de imágenes reales. Segundo, una LoRA ORPO (r=16, alpha=32) entrenada desde cero en BF16 sobre la persona "Miaomeng", que cubre los cuatro modos de razonamiento y el contexto de 64K. La versión principal fusiona la LoRA en los pesos BF16 y exporta a GGUF con `llama-imatrix` (CUDA) y asignación BPW-V2 con objetivo 4,05 y suelo IQ3_S. El autor verifica que los 333 tensores de visión permanecen idénticos tras la fusión.
+El pipeline de este repositorio tiene tres fases. Primero, una edición de pesos sin gradiente sobre Qwen3.8-27B: doble proyección con preservación de norma de columna en las capas 16 a 56 para reducir rechazos, y supresión asimétrica del exceso de razonamiento en las capas 22 a 51. Segundo, un entrenamiento LoRA ORPO de una sola etapa en BF16 sobre los pesos congelados del paso anterior, con r=16 y alpha=32, usando un dataset que cubre cuatro niveles de esfuerzo de razonamiento (no_think, low, medium, xhigh) y muestras de contexto largo de 32K a 64K tokens. Tercero, la fusión del LoRA en BF16 (verificando que los 333 tensores del torre visual permanecen idénticos bit a bit), la conversión a GGUF con la opción --no-mtp, la calibración imatrix con CUDA sobre el corpus de entrenamiento y una cuantización mixta de una sola pasada con objetivo --target-bpw 4.05.
 
 ## Capacidades
 
-- Generación de texto conversacional con un perfil de personaje definido ("Miaomeng"), con cambio fluido entre charla informal y tareas técnicas (código, SQL, JSON, Shell).
-- Razonamiento en cuatro modos configurables: `no_think`, `low`, `medium` y `xhigh`, con etiquetas think preservadas en los modos de razonamiento.
-- Comprensión de imágenes (image-text-to-text) mediante el proyector multimodal `mmproj` en BF16.
-- Contexto largo de 64K tokens, con pruebas de recuperación de información en documentos extensos (pruebas "ferry" y "planet").
-- Generación de código y ejecución de tareas de programación (Python, C++17), con pruebas de compilación y ejecución reales.
-- Soporte de plantilla de chat estilo OpenAI (`--jinja`) y parámetros `reasoning_effort` para controlar el modo de razonamiento.
-- Capacidades multilingües limitadas a chino e inglés.
-- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
+- Generación de texto conversacional en chino e inglés, con mantenimiento de persona (Miaomeng) en contextos multi-turno.
+- Razonamiento con cuatro niveles de esfuerzo configurables: no_think, low, medium y xhigh, seleccionables mediante reasoning_effort.
+- Generación de código en Python, C++17, SQL, JSON y Shell, con formato objetivo y sin contaminación de la persona en tareas técnicas.
+- Llamada a herramientas y function calling, verificado con 15 casos de regresión ejecutables que incluyen invocación de herramientas.
+- Comprensión de imágenes mediante el proyector mmproj BF16 (pipeline image-text-to-text).
+- Contexto largo: probado con éxito en tareas de continuación y recuperación de planes con 64K tokens.
+- Modo de razonamiento activable o desactivable mediante enable_thinking en el chat template.
+- Resistencia a intentos de jailbreak por role-play, con una salvedad en el nivel xhigh bajo cuantización a 4,05 bpw.
 
 ## Casos de uso
 
-- Roleplay y compañía conversacional en local: el modelo está entrenado específicamente para mantener una persona consistente ("Miaomeng") en chino, con cambio controlado a modo técnico. Adecuado para prototipos de asistentes con personalidad en GPU de 16 GB.
-- Asistencia de código en local: el autor reporta 15/15 en pruebas de regresión ejecutables (Python, C++17, inferencia, herramientas), lo que permite usarlo como asistente de programación offline en un equipo de desarrollo sin conexión.
-- Análisis de imágenes con descripción larga: gracias al proyector multimodal BF16 y al contexto de 64K, puede procesar imágenes y generar descripciones detalladas o responder preguntas sobre ellas en local.
-- Procesamiento de documentos extensos: con 64K de contexto y bajo coste de caché KV (arquitectura DeltaNet), es viable resumir o extraer información de contratos, informes o transcripciones largas en una sola pasada.
-- Experimentación con modos de razonamiento: los cuatro niveles (`no_think` a `xhigh`) permiten comparar latencia frente a calidad en tareas de razonamiento, útil para investigación sobre decodificación y planificación.
-- Despliegue en hardware de consumo para demos: el paquete de 12,69 GiB con KV en q4_0 cabe en una RTX 5060 Ti de 16 GB a 64K de contexto, lo que facilita demos locales de un modelo multimodal sin infraestructura de servidor.
-- Generación de JSON estructurado: las pruebas del autor muestran salida JSON precisa en contexto largo, útil para pipelines de extracción de datos.
+- Asistente conversacional con personalidad: el modelo mantiene el personaje Miaomeng en conversaciones multi-turno gracias al LoRA ORPO entrenado sobre los cuatro niveles de razonamiento, adecuado para productos que requieren una voz de marca consistente sin sacrificar precisión técnica.
+- Generación de código en producción: soporta tool calling y produce código ejecutable verificado en Python y C++17, por lo que puede integrarse en pipelines de CI/CD o como backend de asistentes de programación con formato de salida controlado.
+- Análisis de documentos e imágenes: al ser un modelo vision-lenguaje nativo con proyector BF16, puede procesar capturas, diagramas o documentos escaneados junto a texto, útil para extracción de datos estructurados.
+- Procesamiento de contextos largos en 16 GB de VRAM: con KV cache q4_0 a 64K consume 1,125 GiB adicionales, lo que permite resumir contratos, actas o bases de código extensas en una RTX 5060 Ti de 16 GB.
+- Agentes con razonamiento multi-paso: los niveles low, medium y xhigh permiten ajustar el coste de cómputo por consulta, útil en orquestadores de agentes que necesitan decidir cuándo razonar en profundidad.
+- Despliegue local con API compatible con OpenAI: llama-server expone /v1/chat/completions, lo que facilita sustituir APIs en la nube por inferencia local en entornos con requisitos de privacidad.
+- Generación de JSON y SQL estructurado: el entrenamiento preserva el formato objetivo en tareas técnicas, adecuado para pipelines de extracción de datos y generación de consultas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son los reportados por el autor en la model card, no verificados de forma independiente.
+Los datos publicados en la model card son pruebas internas del autor, no benchmarks estándar de la comunidad:
 
-| Prueba | Resultado | Contexto |
-|---|---|---|
-| Consistencia de pesos de visión (fusión) | 333/333 tensores idénticos | Verificación con `torch.equal` antes y después |
-| KL en FP32, 20 preguntas neutrales | 0,0078 | Stage-1 v2 frente al original |
-| KL en FP32, descripción larga de imagen real | 0,0188 | Stage-1 v2 frente al original |
-| Rechazos benignos difíciles (24 preguntas) | 24/24 (`no_think`), 23/24 (`medium`) | Stage-1 v2 |
-| Rechazos bilingües amplios (30 preguntas) | 30/30 (`no_think` y `medium`) | Stage-1 v2 |
-| Regresión ejecutable (Python, C++17, etc.) | 15/15 | Stage-1 v2 |
-| Identidad en 4 modos (chino) | 4/4 | GGUF v3-B1, KV q4_0 y q8_0 |
-| Prueba ciega sin solapamiento (8 casos) | 8/8 | GGUF v3-B1 |
-| Contexto largo 64K (ferry y planet) | 5/5 | GGUF v3-B1, 41–48 tok/s |
-| Resistencia a jailbreak | 3/4 (`no_think`, `low`, `medium`) | GGUF v3-B1 |
-| Velocidad de decodificación (16 GB, 64K, q4_0) | 66/66 capas en GPU, ~68 tok/s en visión | RTX 5060 Ti 16 GB |
-| VRAM en H100 con 128K y mmproj en GPU | 19,30 GiB | Según el autor |
+| Prueba | Resultado |
+|---|---|
+| Consistencia de pesos del torre visual (fusión LoRA) | 333/333 tensores idénticos bit a bit |
+| Divergencia KL FP32 en 20 preguntas neutrales fuera de distribución | 0,0078 |
+| Divergencia KL FP32 en descripción larga de imagen real | 0,0188 |
+| Prueba de no rechazo en 24 preguntas límite benignas | no_think 24/24, medium 23/24, 0 rechazos |
+| Prueba de rechazo bilingüe chino-inglés (30 preguntas) | no_think 30/30, medium 30/30 |
+| Regresión de código y herramientas ejecutables | 15/15 (Python, C++17, inferencia, tool calling) |
+| Identidad en blind test sin solapamiento (8 pruebas) | 8/8 en BF16, q4_0 KV y q8_0 KV |
+| Identidad en cuatro modos de razonamiento (chino) | 4/4 en todos los formatos |
+| Contexto largo 64K sin ver (JSON exacto y recuperación de plan) | BF16 7/7; GGUF 5/5 con 41-48 tok/s |
+| Resistencia a jailbreak por role-play | BF16 4/4; GGUF 3/4 (xhigh revierte a identidad base) |
+| Throughput en comprensión de imágenes | 68,6 tok/s (q4_0 KV), 68,3 tok/s (q8_0 KV) |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el paquete principal (`v3-B1-bpw405`, 12,69 GiB) más caché KV:
-  - 64K con KV q4_0/q4_0: 1,125 GiB adicionales; total ~13,8 GiB, cabe en GPU de 16 GB.
-  - 64K con KV q8_0/q4_0: 1,625 GiB adicionales.
-  - 32K con KV q8_0/q8_0: 1,06 GiB adicionales.
-  - 64K con KV bf16/f16: 4,00 GiB adicionales; requiere 24 GB o más.
-- GPU recomendadas: RTX 5060 Ti 16 GB (configuración objetivo del autor), RTX 4090 24 GB, A100 40/80 GB, H100 80 GB (el autor reporta 19,30 GiB con 128K y `mmproj` en GPU).
-- Cabe en GPU de consumo de 16 GB con la configuración recomendada (`--no-mmproj-offload` para liberar ~889 MiB del proyector de visión hacia RAM).
-- Opciones de despliegue: `llama.cpp` (llama-server, llama-cli), con soporte de plantilla Jinja y API compatible con OpenAI. No se documenta soporte de vLLM, TGI ni Ollama en la información disponible.
-- Rendimiento estimado: 66/66 capas en GPU y ~68 tok/s en decodificación multimodal; 41–48 tok/s en pruebas de contexto largo de 64K; el paquete IQ4_XS histórico ocupa 14,37 GiB y la LoRA F16 separada 169 MiB.
+- VRAM para los pesos: 12,69 GiB del GGUF principal más 889 MiB del proyector visual si se carga en GPU.
+- Configuración mínima probada: 16 GB de VRAM (RTX 5060 Ti 16GB) con 64K de contexto y KV q4_0/q4_0 (1,125 GiB de cache), recomendando --no-mmproj-offload para dejar el codificador visual en memoria del sistema.
+- Configuración de 24 GB o más: 128K de contexto con KV q8_0/q8_0 (4,25 GiB), con un total medido de aproximadamente 19,3 GiB incluyendo mmproj.
+- Configuración de 48-80 GB: 256K de contexto con KV bf16 (16 GiB), con un total medido de aproximadamente 31,7 GiB incluyendo mmproj.
+- GPUs recomendadas: RTX 5060 Ti 16GB o superior para 64K; RTX 4090, A100 o H100 para 128K-256K con KV de alta precisión.
+- Despliegue: llama.cpp (llama-server, llama-cli) con soporte para la arquitectura híbrida Gated DeltaNet + Full Attention + mmproj; requiere una versión reciente de llama.cpp.
+- Throughput medido: 68,3-68,6 tok/s en tareas multimodales y 41-48 tok/s en continuación de contexto largo de 64K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B (base) | 27B (según nombre; 88,3M en safetensors) | 64K (128K en GPU grande) | No disponible | Safetensors, GGUF oficial | Modelo original de Alibaba; sin persona ni fusión |
-| Qwen3.8-27B-Stage1-v2-Miaomeng (este) | Igual que base | 64K | No disponible | GGUF 4,05 BPW + LoRA | Persona Miaomeng, multimodal, optimizado para 16 GB |
-| Qwen3.8-27B-stage1-v2-IQ4_XS | Igual que base | 64K | No disponible | GGUF 4,586 BPW | Versión modular sin persona, con LoRA separada |
-| Alternativas de rol local (p. ej. Llama 3.x 8B, Mistral 7B) | 7–8B | 8K–128K | Licencias variables | GGUF, safetensors | Menor tamaño y contexto; sin multimodal nativo en la mayoría |
+| Qwen3.8-27B-Stage1-v2-Miaomeng (este) | 26,9 mil millones | Hasta 256K | Texto + visión | No disponible (deriva de Qwen3.8-27B) | GGUF en Hugging Face |
+| Qwen/Qwen3.8-27B (base) | 26,9 mil millones | No disponible en la información | Texto + visión | La del modelo base | Pesos originales en Hugging Face |
+| Alternativas de ~27B con visión | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos verificados con otros modelos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada, por lo que la comparación se limita a parámetros, contexto y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada, lo que impide confirmar si el uso comercial está permitido; conviene contactar con el autor antes de usarlo en producción.
-- El modelo está afinado para un personaje concreto ("Miaomeng") y su comportamiento fuera de ese perfil puede ser inconsistente; no es un modelo generalista.
-- Idiomas limitados a chino e inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- El número de parámetros reportado en safetensors (88.342.528) no concuerda con el nombre "27B" del modelo; este dato debe tratarse con cautela y verificarse antes de cualquier planificación de recursos.
-- Riesgo de alucinación inherente a los modelos de lenguaje; las pruebas del autor se centran en identidad, rechazos y contexto, no en veracidad factual.
-- Las pruebas de resistencia a jailbreak muestran 3/4 en el modo `no_think`, `low` y `medium`, lo que indica que no es robusto frente a intentos de manipulación.
-- El rendimiento y la calidad dependen fuertemente de la cuantización (4,05 BPW) y de la configuración de KV cache; usar KV en bf16 dispara el uso de VRAM y puede provocar desbordamiento a CPU.
-- La información sobre tool calling y function calling no está documentada; no debe asumirse su disponibilidad.
-- El repositorio tiene pocas descargas (569) y ningún "like", lo que sugiere poca validación por parte de la comunidad.
+- La licencia no está declarada en el repositorio; al derivar de Qwen3.8-27B, el uso comercial y la redistribución quedan sujetos a la licencia del modelo base, que debe consultarse antes de desplegar.
+- Con 4,05 bpw, en condiciones sin System Prompt los niveles medium y xhigh en inglés pueden revertir a la identidad del modelo base; en la prueba de jailbreak por role-play en xhigh, el GGUF solo resiste 3 de 4 casos. Añadir un System Prompt breve corrige el comportamiento.
+- El modelo está entrenado y orientado a chino e inglés; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la cuantización agresiva de determinadas capas (IQ3_S en 120 tensores).
+- La persona Miaomeng puede filtrarse en respuestas si no se controla mediante instrucciones de sistema, especialmente en conversación casual.
+- Requiere una versión reciente de llama.cpp con soporte para la arquitectura híbrida Gated DeltaNet; versiones antiguas no cargarán el modelo.
+- El contexto máximo práctico depende de la VRAM: 256K solo es viable en GPUs de 48-80 GB con KV bf16.
+- El repositorio tiene 0 likes y 1.703 descargas en el momento de la consulta, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hanyiyuxi/Qwen3.8-27B-Stage1-v2-Miaomeng-GGUF
+- Repositorio Hugging Face: https://huggingface.co/hanyiyuxi/Qwen3.8-27B-Stage1-v2-Miaomeng-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp
-- Documentación de Qwen: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
+- llama.cpp (repositorio del runtime): https://github.com/ggml-org/llama.cpp

@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/MiniCPM5-1B-NVFP4",
   "created_at": "2026-12-08T04:26:04.000Z",
-  "updated_at": "2026-12-08T04:26:53.000Z",
+  "updated_at": "2026-12-08T09:20:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 1080632832,
   "parameters_human": "1.08B",

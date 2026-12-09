@@ -2,89 +2,109 @@
 
 ## Resumen
 
-NatureV1-500 es un modelo publicado en Hugging Face por el usuario Sigmandndnns bajo el identificador `Sigmandndnns/NatureV1-500`. La informacion disponible es extremadamente limitada: la model card del repositorio unicamente contiene la declaracion de licencia (bigscience-openrail-m), sin descripcion del modelo, sin arquitectura declarada, sin datos de entrenamiento y sin resultados de evaluacion. El repositorio ocupa 6,3 GB y no registra descargas ni likes en el momento de la consulta.
+NatureV1-500 es un modelo de predicción meteorológica probabilística de 89 millones de parámetros desarrollado por Sigmandndnns (Nathan), publicado bajo licencia Apache-2.0. Su objetivo es doble: pronosticar el estado global de la atmósfera hasta cinco días y, específicamente, predecir trayectoria, intensidad, intensificación rápida y llegada a tierra de ciclones tropicales. Se construye sobre iHELIX, un motor de atención que opera sobre la geometría física del planeta en lugar de una rejilla plana, y se entrena con un pipeline reanudable y autoverificable.
 
-El modelo se publico el 22 de septiembre de 2026 y se actualizo por ultima vez el 26 de septiembre de 2026, segun los metadatos de Hugging Face. No consta pipeline declarado, ni idiomas soportados, ni informacion sobre el formato de pesos mas alla del tamano total del repositorio. Esta ausencia de documentacion impide verificar la arquitectura, el numero de parametros, la longitud de contexto o las capacidades reales del modelo.
+La entrada son seis fotogramas de la atmósfera correspondientes a las últimas 30 horas de reanálisis ERA5: 89 canales (11 campos de superficie y 6 variables en 13 niveles de presión) sobre una rejilla global de 1,5 grados. La salida incluye un rollout completo del estado atmosférico a 6, 12, 18, 24, 36, 48, 72, 96 y 120 horas, con incertidumbre asociada, además de cabezas específicas para ciclones tropicales.
 
-Por tanto, esta ficha se limita a reflejar los metadatos verificables y a marcar como "no disponible" todo aquello que el autor no ha documentado. Un modelo sin model card sustantiva, sin benchmarks y sin pipeline declarado no es evaluable de forma rigurosa para uso en produccion sin una inspeccion directa de los pesos y una validacion empirica por parte del integrador.
+El modelo es relevante como ejercicio de investigación abierta: todo el stack (motor, modelo, pipeline y verificación) es público y fue escrito por una sola persona. No obstante, el propio autor lo describe como un modelo de investigación, no operativo, y advierte explícitamente de que no debe usarse para decisiones reales. El repositorio ocupa 488,5 GB, lo que refleja la inclusión de datos y artefactos de entrenamiento además de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el repositorio ocupa 6,3 GB, dato no concluyente sobre el numero de parametros) |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (unicamente el peso total del repositorio, 6,3 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | bigscience-openrail-m |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni ningun otro formato) |
+| Arquitectura | Transformer con atención geodésica (motor iHELIX), física informada |
+| Parametros totales | 89.445.865 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 6 fotogramas de entrada (últimas 30 horas); horizonte de salida hasta 120 horas |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (metadatos); el modelo no es lingüístico |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, PyTorch |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no indica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido. Tampoco se documenta el tokenizador, el vocabulario, el mecanismo de atencion ni ninguna innovacion tecnica asociada.
+NatureV1 emplea un transformer con atención geodésica implementada en el motor iHELIX, que opera sobre la geometría esférica del planeta en lugar de una rejilla cartesiana plana. El modelo procesa 89 canales de entrada (11 campos de superficie y 6 variables en 13 niveles de presión) sobre una rejilla global de 1,5 grados, y genera un rollout completo de 86 canales prognósticos desde la superficie hasta 50 hPa, avanzando en pasos de 6 horas sobre su propia predicción con conservación de masa hasta 72 horas en forma de ensemble.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del dataset, el uso de ajuste supervisado, RLHF, DPO u otras tecnicas de alineamiento. El tamano del repositorio (6,3 GB) es el unico dato cuantitativo disponible, pero por si solo no permite deducir ni la arquitectura ni el regimen de entrenamiento: un repositorio de ese tamano puede corresponder a pesos en precision completa, a pesos en fp16/bf16, a multiples shards con optimizador incluido o a una combinacion de pesos y artefactos auxiliares. Cualquier estimacion de parametros a partir de ese dato seria especulativa.
+El entrenamiento se realizó en aproximadamente una semana de tiempo real sobre una única GPU en un cuaderno alojado (molab), incluyendo reinicios de sesión y reconfiguración; solo la etapa de rollout consumió 74 horas de GPU. Los datos provienen de ERA5 (a través de WeatherBench2) y HURDAT2 para ciclones. El pipeline incorpora etapas sucesivas: la versión 0.11 añadió imágenes infrarrojas de satélite centradas en la tormenta para las cabezas de huracanes y corrigió hallazgos de un ejercicio de red team (probabilidades calibradas, monitor de entrada y restricciones de estructura físicamente imposible). Las versiones 0.12, 0.13, 0.13.1 y 0.14 añaden mejoras de código, física de ciclones sin red neuronal, dirección mediante vientos de modelos dinámicos y mezcla con ensembles multi-modelo.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica del modelo en la informacion disponible.
-- No consta soporte declarado de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte para agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues ni sobre el idioma o idiomas de entrenamiento.
-- No consta ningun modo especial (thinking mode, vision, audio, decodificacion especulativa) en la documentacion publicada.
+- Predicción meteorológica global probabilística: rollout completo del estado atmosférico a 6, 12, 18, 24, 36, 48, 72, 96 y 120 horas, con media e intervalo del 90%.
+- Predicción de trayectoria de ciclones tropicales como escenarios probabilísticos, no como una única trayectoria determinista.
+- Predicción de intensidad, intensificación rápida y llegada a tierra para ciclones tropicales.
+- Detección de génesis: el componente de física de ciclones (versión 0.13) identifica el 68% de las formaciones con una mediana de 24 horas de antelación.
+- Física de ciclones sin red neuronal: 39 módulos de física de ciclones tropicales medidos sobre 4.447 pronósticos de 407 tormentas en todas las cuencas.
+- Asimilación de datos y decodificador de 0,25 grados en la versión 0.13.
+- Capacidad de combinación con otros modelos (destilación multi-profesor, mezcla con GFS, ECMWF IFS, AIFS, GraphCast-GFS, GEFS).
+- Monitor de entrada y probabilidades calibradas desde la versión 0.11.
+- No soporta tool calling, agentes ni capacidades lingüísticas: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin conocer la arquitectura, el tamano, el contexto y las capacidades reales del modelo. Cualquier aplicacion propuesta seria especulativa. Como orientacion general para un integrador que quiera evaluar este repositorio, los pasos previos serian:
-
-- Inspeccion de pesos: descargar el repositorio y determinar el formato real de los ficheros (safetensors, bin, GGUF), el numero de shards y el numero de parametros a partir de las shapes de los tensores.
-- Identificacion de la arquitectura: revisar `config.json` si existe, para determinar la familia del modelo (transformer, MoE, SSM), las dimensiones de las capas, el numero de cabezas de atencion y la longitud de contexto entrenada.
-- Verificacion del tokenizador: comprobar si el tokenizador es compatible con alguna familia conocida, lo que permitiria inferir el origen del modelo base.
-- Evaluacion empirica: ejecutar pruebas de generacion de texto, coherencia multi-turno y calidad en el idioma objetivo antes de considerar cualquier uso.
-- Pruebas de tool calling: solo si la plantilla de chat y el tokenizador incluyen marcadores de herramientas, algo que no esta documentado.
-- Analisis de licencia: revisar las condiciones de bigscience-openrail-m antes de cualquier uso comercial.
+- Investigación en predicción meteorológica con arquitecturas geométricas: el modelo sirve como referencia reproducible para estudiar atención geodésica aplicada a rejillas esféricas, con todo el código y el pipeline publicados.
+- Evaluación de física informada en ciclones: los 39 módulos de física de ciclones de la versión 0.13 permiten analizar el comportamiento de un consenso físico sobre 407 tormentas en cuencas y temporadas no vistas durante el ajuste.
+- Generación de ensembles probabilísticos de trayectoria: dado el centro actual de una tormenta, el modelo produce escenarios de trayectoria con incertidumbre, útiles para estudios de riesgo y comparación de metodologías.
+- Docencia y formación en meteorología computacional: el pipeline autoverificable y el cuaderno único facilitan reproducir el entrenamiento y la evaluación en un entorno académico.
+- Comparación de métodos de corrección de sesgo: las versiones 0.13.1 y 0.14 documentan cómo la dirección con vientos de modelos dinámicos y la mezcla multi-modelo reducen errores de trayectoria (72 h: 512 a 184 km, y después a 142 km), lo que permite estudiar técnicas de blending.
+- Análisis de impacto costero en el Caribe: el sandbox de enjambre de la versión 0.13 mapea impactos parish por parish a partir de fijaciones satelitales minuto a minuto, adecuado para investigación de impactos, no para alertas operativas.
+- Estudio de calibración y red teaming en modelos científicos: los hallazgos documentados sobre modos de fallo y las correcciones introducidas en 0.11 ofrecen un caso práctico de auditoría de modelos físicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandarizada, y no existe informacion de comparacion con modelos similares.
+Los resultados publicados en la model card se refieren a versiones sucesivas y a componentes específicos. Se resumen a continuación los datos disponibles:
+
+| Evaluación | Resultado | Contexto |
+|---|---|---|
+| Trayectoria de huracanes, temporada 2023 (El Niño fuerte, no vista) | Supera a la dirección puramente física y a la extrapolación lineal en todos los plazos | Varias veces menos preciso que el National Hurricane Center y los principales modelos globales |
+| Física de ciclones v0.13 (4.447 pronósticos, 407 tormentas, temporadas 2018 y 2020-2022) | Supera a la extrapolación lineal en todos los plazos de 6 a 120 h (+12% a +38%, intervalos claros de cero); supera a CLIPER en todos los plazos | No supera a GraphCast, Pangu-Weather, HRES, Aurora, FGN (WeatherNext 2), FuXi ni GenCast más allá de 6 h |
+| Combinación con otros modelos (v0.13) | Nunca peor que cualquiera de ellos por separado; mejor a 6-12 h | — |
+| Detección de génesis (v0.13) | 68% de las formaciones detectadas, mediana de 24 h de antelación | — |
+| Trayectoria con dirección dinámica v0.13.1 (held-out) | Reducción del error del 12% al 65%; a 72 h: 512 a 184 km; ligeramente por delante de HRES solo hasta 72 h | — |
+| Mezcla multi-modelo v0.14 (held-out) | Reducción adicional del 11% a 24 h y del 19-23% a 48-120 h; a 72 h: 142 km | — |
+| Huracán Melissa (v0.13.1) | La trayectoria curva hacia el norte hacia Jamaica; la intensidad sigue muy por debajo de la real | — |
+| Cono de incertidumbre (v0.13) | No mejor que el cono fijo | — |
+
+No se han publicado resultados de benchmarks estándar de modelos de lenguaje (MMLU, HumanEval, GSM8K) porque el modelo no es lingüístico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del numero de parametros y del tipo de cuantizacion, datos ambos no documentados.
-- GPU recomendadas: no disponible, por la misma razon.
-- Compatibilidad con GPU de consumo: indeterminada. Solo se sabe que el repositorio completo ocupa 6,3 GB en disco, lo que no equivale a la VRAM necesaria en inferencia, ya que depende de la precision de los pesos y de la longitud de contexto utilizada.
-- Opciones de despliegue: no disponibles. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI, TensorRT-LLM ni con ninguna otra herramienta.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 89,4 millones de parámetros, los pesos en precisión completa ocuparían aproximadamente 0,36 GB, pero el repositorio de 488,5 GB incluye datos y artefactos adicionales.
+- GPU recomendadas: no disponible. El entrenamiento se realizó en una única GPU en un cuaderno alojado (molab), lo que sugiere que el modelo cabe en hardware de una sola GPU, pero no se especifica el modelo exacto.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño de parámetros, aunque no se confirma en la información disponible.
+- Opciones de despliegue: el paquete se instala con `pip install naturev1[all]` y el motor con `pip install ihelix`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el numero de parametros, la arquitectura, la longitud de contexto ni el rendimiento del modelo, no es posible establecer una comparacion rigurosa con alternativas de la misma categoria. Cualquier tabla comparativa requeriria primero determinar el tamano real del modelo y su familia arquitectonica.
+| Modelo | Parámetros | Contexto / horizonte | Rendimiento relativo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NatureV1-500 | 89,4 M | 6 fotogramas de entrada; hasta 120 h de salida | Inferior a GraphCast, Pangu-Weather, HRES, Aurora, FGN, FuXi y GenCast más allá de 6 h en ciclones; mejor que extrapolación lineal y CLIPER | Apache-2.0 | Hugging Face y PyPI |
+| GraphCast | No disponible en la información | No disponible | Supera a NatureV1 en ciclones más allá de 6 h | No disponible | No disponible |
+| Pangu-Weather | No disponible en la información | No disponible | Supera a NatureV1 en ciclones más allá de 6 h | No disponible | No disponible |
+| GenCast | No disponible en la información | No disponible | Supera a NatureV1 en ciclones más allá de 6 h | No disponible | No disponible |
 
-| Criterio | NatureV1-500 | Alternativas comparables |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Longitud de contexto | no disponible | no disponible |
-| Rendimiento en benchmarks | no disponible | no disponible |
-| Licencia | bigscience-openrail-m | no disponible |
-| Disponibilidad | Hugging Face, 0 descargas | no disponible |
+Los datos de los modelos comparables no se detallan en la información proporcionada; solo se indica que NatureV1 no los supera en plazos superiores a 6 horas en la tarea de ciclones.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no hay descripcion, arquitectura, datos de entrenamiento ni evaluacion. Esto impide cualquier validacion tecnica previa a su uso.
-- Sesgos conocidos: no disponibles. Sin informacion sobre el dataset de entrenamiento no se pueden anticipar sesgos de genero, raza, idioma o dominio.
-- Riesgo de alucinacion: no evaluado. No hay ningun estudio ni prueba publicada sobre la fiabilidad factual del modelo.
-- Limitaciones de contexto e idioma: no disponibles. Se desconoce la ventana de contexto entrenada y los idiomas cubiertos.
-- Licencia: bigscience-openrail-m incluye clausulas de uso responsable, obligaciones de atribucion y restricciones especificas (por ejemplo, sobre uso en determinados contextos). Es imprescindible revisar el texto completo de la licencia antes de un uso comercial.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que existan informes de terceros, issues resueltos o validaciones independientes.
-- Fechas de creacion y actualizacion (septiembre de 2026) posteriores a la fecha habitual de publicacion de modelos de referencia; conviene verificar la procedencia y originalidad del repositorio.
-- Sin pipeline declarado: no se puede confirmar que el modelo este pensado para text-generation, text2text-generation u otra tarea, lo que complica su integracion automatica en pipelines de Hugging Face.
-- Recomendacion operativa: tratar el modelo como no verificado y no desplegarlo en produccion sin una auditoria de pesos, una evaluacion empirica propia y una revision legal de la licencia.
+- Modelo de investigación, no operativo: el autor advierte explícitamente de que no debe usarse para decisiones reales y remite al National Hurricane Center para pronósticos operativos.
+- Precisión limitada: es varias veces menos preciso que el National Hurricane Center y los principales modelos globales en trayectoria de huracanes.
+- Falla en intensificación rápida: el modelo no captura este fenómeno, como demuestra el caso del huracán Melissa, donde la intensidad quedó muy por debajo de la real.
+- Cabezas de superficie sin habilidad: las salidas directas de temperatura a 2 m, presión a nivel del mar, viento a 10 m y precipitación no se actualizaron tras la etapa de rollout y no tienen habilidad en esta versión; debe usarse el rollout.
+- Cabeza de tipo meteorológico nunca entrenada: existe pero no se muestra.
+- Cono de incertidumbre no mejor que el fijo en la versión 0.13.
+- Modos de fallo documentados: un ejercicio de red team identificó fallos que el autor recomienda conocer antes de usar cualquier salida.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero el modelo puede generar estructuras físicamente imposibles antes de las correcciones de la versión 0.11.
+- Limitaciones de idioma: el modelo no procesa lenguaje natural; los metadatos indican inglés.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las advertencias del autor sobre su falta de precisión operativa desaconsejan cualquier uso en producción crítica.
+- Versiones no entrenadas: las versiones 0.12 y posteriores describen código listo pero no entrenado; los pesos publicados corresponden a una etapa anterior según `training_record.json`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Sigmandndnns/NatureV1-500
-- Licencia bigscience-openrail-m: https://huggingface.co/spaces/bigscience/license (referencia general de la licencia; no consta enlace especifico en la informacion proporcionada)
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados al modelo en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Sigmandndnns/NatureV1-500
+- Paquete naturev1 en PyPI: https://pypi.org/project/naturev1/
+- Motor ihelix en PyPI: https://pypi.org/project/ihelix/
+- National Hurricane Center: https://www.nhc.noaa.gov
+- Dataset WeatherBench2/ERA5: https://huggingface.co/datasets/weatherbench2/era5
+- Dataset HURDAT2: no disponible como enlace directo en la información proporcionada

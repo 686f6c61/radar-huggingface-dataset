@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kaggle: The World's AI Proving Ground",
-      "url": "https://www.kaggle.com/",
-      "snippet": "Learn cutting edge ML techniques and what worked and didn't from the top Kaggle competitors."
-    },
-    {
-      "title": "Find Open Datasets and Machine Learning Projects | Kaggle",
-      "url": "https://www.kaggle.com/datasets",
-      "snippet": "Browse and download hundreds of thousands of open datasets for AI research, model training, and analysis. Join a community of …"
-    },
-    {
-      "title": "Kaggle — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Kaggle",
-      "snippet": "Rechercher Rechercher Basculer la table des matières Kaggle 16 languesAjouter un sujet"
-    },
-    {
-      "title": "Kaggle - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Kaggle",
-      "snippet": "Kaggle enables users to find and publish datasets, explore and build models in a web-based data science environment, work with …"
-    },
-    {
-      "title": "Login or Register | Kaggle",
-      "url": "https://www.kaggle.com/account/login",
-      "snippet": "Discover what actually works in AI. Join millions of builders, researchers, and labs evaluating agents, models, and frontier technology …"
-    }
-  ]
+  "sources": []
 }

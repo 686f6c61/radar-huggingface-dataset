@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GSP.ro - ultimele stiri din sport, rezultate live",
-      "url": "https://www.gsp.ro/",
-      "snippet": "Marius Baciu A DEMISIONAT de la FCSB! Se vede cu Gigi Becali să-i comunice decizia Gazeta Sporturilor"
-    },
-    {
-      "title": "Ultima oră în sport - Gazeta Sporturilor - GSP",
-      "url": "https://www.gsp.ro/ultima-ora",
-      "snippet": "19 hours ago · Ultimele știri sportive din România pe Gazeta Sporturilor – află noutăți și actualizări de ultimă oră din fotbal și alte …"
-    },
-    {
-      "title": "Gazeta Sporturilor | Știri sportive de ultimă oră — fotbal, tenis ...",
-      "url": "https://gazeta-sporturilor.ro/",
-      "snippet": "19 hours ago · Cu Gazeta Sporturilor ai acces la materiale editoriale aprofundate despre transfer și calendar, sportul românesc și …"
-    },
-    {
-      "title": "SPORT.RO - Stiri din sport",
-      "url": "https://www.sport.ro/",
-      "snippet": "Stiri si informatii de ultima ora din sport, interviuri si comentarii la cald din fotbalul de pretutindeni. Afla cele mai noi stiri de pe site!"
-    },
-    {
-      "title": "Sport | Gazeta Sporturilor",
-      "url": "https://gazeta-sporturilor.ro/sport/",
-      "snippet": "Categorie Sport Urmărește sport: reportaje, analize și noutăți de la Gazeta Sporturilor."
-    }
-  ]
+  "sources": []
 }

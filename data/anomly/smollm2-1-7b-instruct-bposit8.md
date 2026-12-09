@@ -2,77 +2,89 @@
 
 ## Resumen
 
-Este modelo es una conversión a b-posit8 del modelo HuggingFaceTB/SmolLM2-1.7B-Instruct, realizada por Anomly para el perfil exacto del runtime INVAR. Se trata de una cuantización post-entrenamiento que utiliza 32 bloques de código con escala potencia de dos y códigos posit de 8 bits (es = 2), diseñada para garantizar resultados bit a bit idénticos en cualquier runtime determinista que implemente dicho perfil. El modelo tiene 1.711.376.384 parámetros y se distribuye en formato GGUF, con un tamaño de archivo de 1.77 GB.
+SmolLM2-1.7B-Instruct-bposit8 es una recuantización del modelo instructivo SmolLM2-1.7B-Instruct de HuggingFaceTB, publicada por Anomly (anomly-labs) como parte del proyecto INVAR. El modelo base es un transformer decoder-only de 1.711.376.384 parámetros (aproximadamente 1,7 mil millones) entrenado originalmente por Hugging Face para generación de texto y conversación. La recuantización convierte los pesos a un formato denominado b-posit8: bloques de 32 códigos con una escala de potencia de dos y códigos posit de 8 bits (es = 2), lo que supone 8,25 bits por peso en almacenamiento, comparable a Q8_0.
 
-La relevancia del modelo radica en la reproducibilidad de la inferencia: cada multiplicación de matrices acumula en un quire de 256 bits con un único redondeo, de modo que los logits y las activaciones son idénticos en CPUs x86, GPUs CUDA y arquitecturas aarch64. Esta característica lo convierte en una herramienta útil para investigaciones sobre verificación de resultados, auditoría de despliegues y pruebas de regresión en pipelines de desarrollo. La ficha no especifica la arquitectura original ni la longitud de contexto, por lo que estos datos no están disponibles.
+La relevancia de esta ficha no reside en el modelo lingüístico en sí, sino en el objetivo de la cuantización: la inferencia determinista y reproducible. Según la model card, cada matmul acumula en un quire de 256 bits con un único redondeo, de modo que un runtime determinista produce activaciones y logits idénticos bit a bit en x86, CUDA y aarch64. Esto permite que implementaciones de referencia independientes reproduzcan una respuesta servida a partir de los pesos y los token ids, algo que las cuantizaciones convencionales no garantizan.
+
+El modelo se distribuye como un único archivo GGUF de 1,77 GB con SHA-256 publicado, y solo funciona en el fork determinista de llama.cpp que utiliza INVAR, no en llama.cpp estándar ni en Ollama. La licencia del modelo base (apache-2.0) se mantiene sin cambios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible |
+| Arquitectura | Transformer decoder-only (modelo base SmolLM2-1.7B-Instruct) |
 | Parametros totales | 1.711.376.384 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | b-posit8 (32 bloques de codigo, escala potencia de dos, 8 bits, es=2; GGUF file_type 42) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (b-posit8), safetensors como referencia del modelo base |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | b-posit8 (bloques de 32 codigos, escala potencia de dos, 8,25 bits por peso); el modelo base dispone de otras cuantizaciones no detalladas aqui |
+| Idiomas soportados | Ingles (segun la model card: `language: [en]`) |
+| Licencia | Apache-2.0 (heredada del modelo base) |
+| Formato de pesos | GGUF (tensor type 43, file type 42, b-posit8); archivo `SmolLM2-1.7B-Instruct-bposit8.gguf` de 1,77 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una re-cuantización del modelo base HuggingFaceTB/SmolLM2-1.7B-Instruct, por lo que conserva la arquitectura original de un modelo de lenguaje de 1.7B, aunque la ficha no aporta detalles internos sobre la misma. Tampoco se proporcionan datos sobre el proceso de entrenamiento original ni sobre la composición del dataset.
+La arquitectura subyacente es la del SmolLM2-1.7B-Instruct original de Hugging Face: un transformer decoder-only denso de aproximadamente 1,7 mil millones de parámetros, ajustado para instrucciones y conversación. La model card de esta recuantización no documenta el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO), por lo que esos datos deben consultarse en la ficha original de HuggingFaceTB.
 
-La innovación técnica principal es la conversión al formato b-posit8, una cuantización post-entrenamiento con 32 bloques de código, escala potencia de dos y códigos posit de 8 bits con es=2. Cada matmul acumula en un quire de 256 bits con una sola redondeo, lo que permite que un runtime determinista produzca activaciones y logits idénticos bit a bit en x86, CUDA y aarch64. Este comportamiento forma parte del perfil exacto de INVAR, que incluye una especificación en `docs/EXACT-PROFILE-SPEC.md` y vectores de prueba en `go/crverify/testdata`.
+La innovación técnica de esta publicación es el formato de cuantización y el perfil de ejecución. b-posit8 almacena 8 bits por peso más una escala con signo de potencia de dos por cada 32 pesos. Sobre ese formato, el perfil exacto de INVAR impone que cada matmul acumule en un quire de 256 bits con un solo redondeo, lo que, combinado con un runtime determinista, produce activaciones y logits bit-idénticos entre x86, NVIDIA CUDA y aarch64 (comparación tensor a tensor de volcados de grafo completo). La model card advierte que el tipo de dato por sí solo no garantiza reproducibilidad: sin el perfil determinista de operaciones elementwise, b-posit8 diverge entre máquinas más que Q8_0. La reproducibilidad es la combinación de tipo más perfil, que es lo que especifica el perfil exacto de INVAR. La especificación pública está en `docs/EXACT-PROFILE-SPEC.md` del repositorio INVAR, con fixture de conformidad y vectores de tokenizador en `go/crverify/testdata`.
 
 ## Capacidades
 
-- Inferencia reproducible: produce activaciones y logits bit a bit idénticos en runtimes deterministas que cumplan el perfil exacto de INVAR.
-- Compatible con endpoints (según tags del repositorio).
-- Conversacional (según tags).
-- Cuantización b-posit8 con múltiples bloques de código y una única redondeo por multiplicación de matrices.
-- Verificación de integración mediante los comandos `invar serve` e `invar verify`, con `--spot-check` y `--spot-check-units`.
-- No se documentan en la ficha capacidades adicionales como tool calling, vision, audio ni multilinguismo.
-- Longitud de contexto, idiomas soportados y tareas específicas no están especificados en la información disponible.
+- Generación de texto y conversación multi-turno, heredadas del modelo base instructivo SmolLM2-1.7B-Instruct.
+- Razonamiento y respuesta a instrucciones en inglés.
+- Generación de código y matemáticas básicas, en la medida en que lo soporte el modelo base (no verificado en la información disponible para esta recuantización).
+- Inferencia determinista y reproducible bit a bit: la misma entrada y los mismos token ids producen las mismas activaciones y logits en x86, CUDA y aarch64 bajo el perfil exacto de INVAR.
+- Verificación criptográfica del artefacto mediante SHA-256 publicado.
+- Reproducción de respuestas servidas por implementaciones de referencia independientes a partir de los pesos y los token ids.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-1. Investigación en reproducibilidad de inferencia: permite verificar que implementaciones independientes producen los mismos logits a partir de los pesos y los token ids, lo que resulta útil en trabajos de especificación y auditoría.
-2. Pipelines de CI/CD para modelos de lenguaje: la verificación con `invar verify` permite comparar respuestas de referencia (worldline.jsonl) y detectar regresiones en el comportamiento del modelo.
-3. Despliegue en entornos heterogéneos: al mantener resultados idénticos en x86, CUDA y aarch64, es una opción para aplicaciones que deben ejecutarse en múltiples plataformas sin variaciones.
-4. Aplicaciones conversacionales de bajo coste: por su tamaño de 1.7B y formato GGUF, puede ejecutarse en entornos con recursos limitados, aunque la ficha no aporta datos de rendimiento.
-5. Uso como modelo re-cuantizado con licencia Apache 2.0: al mantener la licencia original, puede integrarse en proyectos comerciales sin coste de licencia, respetando la atribución.
-6. Servicio mediante INVAR: el comando `invar serve` permite desplegar el modelo como servicio local, y el tag `endpoints_compatible` sugiere integración en APIs de inferencia.
-7. Verificación de integridad y trazabilidad: el archivo GGUF incluye un SHA-256 documentado, lo que facilita la validación del artefacto distribuido.
+- Auditoría de inferencia en producción: servir el modelo con `invar serve` y registrar un `worldline.jsonl` que después se verifica con `invar verify`, de modo que un tercero pueda reproducir exactamente las respuestas servidas a partir de los pesos y los token ids.
+- Cumplimiento y trazabilidad regulatoria: en entornos donde hay que demostrar que una respuesta concreta se produjo con unos pesos concretos y una ejecución concreta, el par b-posit8 más perfil exacto permite reconstruir la cadena completa sin depender de la máquina original.
+- Depuración de discrepancias entre plataformas: al ser bit-idéntico en x86, CUDA y aarch64, elimina la variabilidad numérica como fuente de error al comparar el comportamiento de un servicio entre clústeres heterogéneos.
+- Validación de implementaciones de runtime: el fixture de conformidad y los vectores de tokenizador del repositorio INVAR permiten comprobar que un nuevo backend implementa correctamente el perfil exacto antes de desplegarlo.
+- Prototipado de asistentes conversacionales en inglés: con 1,7 mil millones de parámetros y 1,77 GB de pesos, cabe en hardware modesto y sirve para iterar sobre prompts y flujos conversacionales antes de escalar a modelos mayores.
+- Reproducibilidad en investigación: publicar resultados experimentales acompañados de los pesos cuantizados y el registro de verificación, de forma que otros grupos puedan replicar exactamente las generaciones citadas en un artículo.
+- Verificación de integridad de artefactos: comprobar el SHA-256 del GGUF antes de cargarlo en un pipeline, como control de cadena de suministro de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta mediciones de reproducibilidad (igualdad bit a bit de volcados de grafo completo entre x86, CUDA y aarch64) y la observación de que b-posit8 sin el perfil determinista presenta mayor divergencia entre máquinas que Q8_0. No se aportan cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia.
 
 ## Requisitos de hardware
 
-- El archivo GGUF tiene un tamaño de 1.77 GB, lo que da una idea del espacio de almacenamiento necesario, pero no se proporcionan requisitos de VRAM.
-- La información no incluye estimaciones de VRAM, GPUs recomendadas, latencia ni throughput.
-- El modelo está pensado para ejecutarse con el runtime INVAR y el binario `llama-cli` (fork de llama-cpp-et). No se mencionan otros motores de despliegue como vLLM, TGI u Ollama.
-- Los resultados deterministas están garantizados en CPUs x86, GPUs CUDA y arquitecturas aarch64, pero no se especifica qué GPU concreta es necesaria.
-- No disponible: datos de latencia y throughput.
+- VRAM estimada para inferencia: aproximadamente 1,8 GB solo para los pesos (archivo GGUF de 1,77 GB); hay que añadir la memoria de la caché KV y del contexto, cuyo tamaño no se detalla en la información disponible.
+- GPU recomendadas: no se especifican en la model card; el perfil exacto se ha medido en NVIDIA CUDA además de x86 y aarch64, pero no se indican modelos concretos.
+- GPU de consumo: por tamaño de pesos (1,77 GB) es plausible que quepa en GPUs de consumo con 4 GB o más de VRAM, pero esta afirmación no está confirmada por el autor y depende de que el fork determinista soporte dichas GPU.
+- Opciones de despliegue: exclusivamente el fork determinista de llama.cpp usado por INVAR, invocado mediante `invar serve --model ... --binary llama-cli` y verificado con `invar verify`. No funciona en llama.cpp estándar ni en Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La ficha no incluye comparaciones con otros modelos.
+| Modelo | Parametros | Contexto | Cuantizacion | Determinismo entre plataformas | Licencia | Runtime |
+|---|---|---|---|---|---|---|
+| SmolLM2-1.7B-Instruct-bposit8 (esta ficha) | 1,71 B | No disponible | b-posit8 (8,25 bits/peso) | Si, con perfil exacto INVAR | Apache-2.0 | Fork determinista de llama.cpp (INVAR) |
+| SmolLM2-1.7B-Instruct (original) | 1,71 B | No disponible en esta busqueda | FP16/BF16 y cuantizaciones estandar | No | Apache-2.0 | llama.cpp, transformers, vLLM, etc. |
+| SmolLM2-1.7B-Instruct en Q8_0 | 1,71 B | No disponible en esta busqueda | Q8_0 (8,5 bits/peso aprox.) | No; la model card reporta menor divergencia entre maquinas que b-posit8 sin perfil | Apache-2.0 | llama.cpp estandar, Ollama |
+
+La comparación con otras alternativas de la misma categoría (por ejemplo, Qwen2.5-1.5B-Instruct o Llama-3.2-1B-Instruct) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización b-posit8 y el perfil exacto de INVAR requieren un runtime específico (el fork llama-cpp-et). El uso con herramientas estándar de llama.cpp puede no reproducir los resultados esperados.
-- Los resultados bit a bit idénticos solo se garantizan en runtimes deterministas que implementen el protocolo de INVAR.
-- La ficha no documenta la longitud de contexto, idiomas soportados ni capacidades de razonamiento, tool calling u otras habilidades del modelo.
-- No se proporcionan evaluaciones de sesgos, riesgos de alucinación ni comportamiento en tareas específicas; estos aspectos heredarían las características del modelo base, pero no están verificados en esta conversión.
-- El modelo tiene 0 descargas y 0 likes, lo que sugiere un estado experimental y ausencia de validación en producción.
-- La licencia Apache 2.0 permite el uso comercial, pero es necesario cumplir los requisitos de atribución indicados en la licencia original.
+- El modelo solo se ejecuta en el fork determinista de llama.cpp que usa INVAR; no es compatible con llama.cpp estándar, Ollama ni otros runtimes convencionales.
+- El visor GGUF de Hugging Face no reconoce el tipo de tensor b-posit8 (tensor type 43, file type 42), por lo que muestra que no puede determinar las variantes de cuantización; el archivo es un GGUF válido y el visor de metadatos lo lee correctamente.
+- b-posit8 sin el perfil determinista de operaciones elementwise diverge entre máquinas más que Q8_0; la reproducibilidad depende de usar tipo y perfil conjuntamente.
+- El modelo base está orientado al inglés (`language: [en]`); no se documenta soporte multilingüe.
+- No se documentan sesgos, tasas de alucinación ni evaluaciones de seguridad para esta recuantización; deben asumirse los del modelo base SmolLM2-1.7B-Instruct.
+- La licencia Apache-2.0 se hereda del modelo base sin cambios, incluidas las restricciones de uso y los requisitos de atribución que esta imponga.
+- Es un modelo de 1,7 mil millones de parámetros: su capacidad de razonamiento, código y matemáticas es limitada en comparación con modelos de mayor tamaño.
+- El número de descargas (84) y de likes (0) indica una adopción muy baja; no hay evidencia de uso en producción.
+- La fecha de creación indicada (2026-09-05) es posterior a la fecha actual, lo que conviene tratar como una posible anomalía de metadatos antes de confiar en la cronología del artefacto.
 
 ## Enlaces
 
-- https://huggingface.co/Anomly/SmolLM2-1.7B-Instruct-bposit8
-- https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct
-- https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- https://github.com/anomly-labs/invar
+- Modelo en Hugging Face: https://huggingface.co/Anomly/SmolLM2-1.7B-Instruct-bposit8
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct
+- Repositorio INVAR: https://github.com/anomly-labs/invar
+- Especificación del perfil exacto: `docs/EXACT-PROFILE-SPEC.md` en el repositorio INVAR
+- Fixture de conformidad y vectores de tokenizador: `go/crverify/testdata` en el repositorio INVAR

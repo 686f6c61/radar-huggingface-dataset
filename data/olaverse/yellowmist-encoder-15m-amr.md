@@ -2,124 +2,115 @@
 
 ## Resumen
 
-YellowMIST-Encoder-15M-AMR es un encoder minúsculo de nivel de carácter (15,0 millones de parámetros) desarrollado por olaverse para tareas de etiquetado y corrección de texto sobre lenguas de las Américas escritas en alfabeto latino. Cubre 42 idiomas, entre ellos inglés, haitiano, papiamento, groenlandés, náhuatl, quechua, guaraní, mapudungun y varias lenguas criollas y planificadas. No es un modelo generativo: lee texto en ambas direcciones (bidireccional, estilo BERT) y devuelve etiquetas o texto corregido.
+YellowMIST-Encoder-15M-AMR es un encoder de caracteres de tamano muy reducido (15,02 millones de parametros) desarrollado por olaverse como parte de la familia YellowMIST. Su proposito no es generar texto, sino servir como modelo base para tareas de etiquetado y correccion a nivel de caracter: deteccion de cambios de codigo, segmentacion de palabras, autocorreccion, restauracion de marcas de tono, puntuacion y mayusculas, y reconocimiento de entidades nombradas de alcance limitado. Esta variante cubre el grupo regional de las Americas en escritura latina, con 42 idiomas, muchos de ellos de bajos recursos.
 
-Su interés práctico está en el despliegue en dispositivo (on-device): al operar a nivel de punto de código Unicode NFC, prescinde de tokenizador y maneja cualquier ortografía o marca tonal de su script. Con 60 MB en fp32 y unos 15 MB en int8, encaja en móviles y sistemas embebidos donde un modelo de subpalabras no cabría.
+La arquitectura es un hibrido denso de 6 capas denominado `dew-1-enc-hybrid`, con un patron `GGAGGA`: cuatro capas bidireccionales de Gated DeltaNet (memoria de tamano fijo leida en ambos sentidos) y dos capas de atencion, cada una con un bloque feed-forward SwiGLU denso y tamano oculto de 320. El modelo lee puntos de codigo Unicode NFC, por lo que prescinde de tokenizador y maneja cualquier ortografia o marca de tono de su escritura. El contexto de entrenamiento es de 512 caracteres, aunque puede procesar textos mas largos en inferencia.
 
-La arquitectura es un encoder híbrido "Dew" con 4 capas Gated DeltaNet bidireccionales y 2 capas de atención, tamaño oculto 320 y contexto de entrenamiento de 512 caracteres. Se distribuye como modelo base para fine-tuning, con utilidades específicas en la librería `yellowmist` para puntuación, segmentación y restauración de marcas.
+Su relevancia actual reside en dos factores: por un lado, la cobertura de decenas de lenguas americanas con muy pocos datos disponibles (varias por debajo del millon de caracteres), y por otro, su huella minima (60 MB en fp32, unos 15 MB en int8), que lo hace apto para despliegue en dispositivo. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dew hybrid encoder: 6 capas (4 Gated DeltaNet bidireccionales + 2 de atención), FFN SwiGLU densa, hidden size 320 |
+| Arquitectura | Dew `dew-1-enc-hybrid`: 6 capas (4 Gated DeltaNet bidireccionales + 2 de atencion), patron `GGAGGA`, SwiGLU denso por capa, tamano oculto 320 |
 | Parametros totales | 15.021.648 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 caracteres en entrenamiento; admite texto más largo en inferencia |
-| Tipos de cuantizacion | int8 mencionada (≈15 MB); el archivo cuantizado no está exportado todavía |
-| Idiomas soportados | 42 lenguas latinas de las Américas (agu, arn, atj, avk, ayr, cak, cni, ctu, dak, djk, emp, eng, gcf, gcr, gub, guc, gug, guh, gui, gym, hat, ikt, jam, jbo, kal, lfn, nah, nav, pap, qub, quc, qup, quy, quz, srm, srn, tlh, tok, tzh, tzo, yua, zap) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 caracteres en entrenamiento; admite textos mas largos en inferencia |
+| Tipos de cuantizacion | int8 mencionada en la model card (archivo no exportado aun); fp32 disponible en safetensors |
+| Idiomas soportados | 42 lenguas de las Americas en escritura latina (agu, arn, atj, avk, ayr, cak, cni, ctu, dak, djk, emp, eng, gcf, gcr, gub, guc, gug, guh, gui, gym, hat, ikt, jam, jbo, kal, lfn, nah, nav, pap, qub, quc, qup, quy, quz, srm, srn, tlh, tok, tzh, tzo, yua, zap) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); exportación ONNX vía la librería `yellowmist` |
+| Formato de pesos | safetensors (libreria transformers); tamano del repo 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un encoder híbrido denominado Dew con patrón de capas `GGAGGA`: cuatro capas Gated DeltaNet (memoria de tamaño fijo leída en sentido directo e inverso) y dos capas de atención, cada una seguida de un bloque feed-forward SwiGLU denso. El tamaño oculto es 320 y la entrada son caracteres Unicode en forma NFC, con el primer token del texto reservado como etiqueta de idioma (`<|lang:xxx_Xxxx|>`). Esta disposición se eligió tras un piloto de 3 semillas sobre datos de África Occidental, donde superó a un encoder transformer del mismo tamaño en todas las pruebas y por más que la dispersión entre semillas.
+El modelo emplea un encoder hibrido bidireccional de 6 capas con patron `GGAGGA`, donde las capas Gated DeltaNet implementan una memoria de tamano fijo que se lee en sentido directo e inverso, y las capas de atencion aportan interaccion global entre posiciones. Cada capa incorpora un bloque feed-forward SwiGLU denso con tamano oculto de 320. La capa Gated DeltaNet procede del trabajo de Yang, Kautz y Hatamizadeh, *Gated Delta Networks: Improving Mamba2 with Delta Rule* (2024), y el entrenamiento utiliza los kernels de flash-linear-attention sobre GPU. El primer token de cada texto es una etiqueta de idioma con el formato `<|lang:xxx_Xxxx|>`.
 
-El objetivo de entrenamiento es enmascarado de caracteres: se ocultan tramos de 3 caracteres en el 15 % de las posiciones y el modelo los rellena. Los datos proceden del corpus YellowMIST (texto web y de chat filtrado por licencia), con 2.050 millones de caracteres únicos en este grupo. Se entrenó sobre 4.000 millones de caracteres en 61.035 pasos de 128 × 512; las lenguas pequeñas se repiten como máximo 4 veces y el inglés se limita a un cuarto del texto de entrenamiento. No se menciona RLHF ni DPO.
+El objetivo de entrenamiento es enmascaramiento de caracteres: se ocultan tramos de 3 caracteres en el 15% de las posiciones y el modelo los rellena. Los datos provienen del corpus YellowMIST (texto web y de chat con filtrado de licencias), con 2.050 millones de caracteres unicos en este grupo regional, y el modelo se entreno sobre 4.000 millones de caracteres en 61.035 pasos de lotes 128 x 512. Las lenguas pequenas se repiten como maximo 4 veces y el ingles se limita a un cuarto del texto de entrenamiento. En un piloto de 3 semillas sobre datos de Africa Occidental, esta arquitectura supero a un encoder transformer del mismo tamano en todas las pruebas (caracteres enmascarados 65,89 frente a 64,43; restauracion de marcas 82,89 frente a 82,44; F1 de puntuacion 36,67 frente a 34,33; F1 de mayusculas 59,07 frente a 57,07), con diferencias superiores a la dispersion entre semillas.
 
 ## Capacidades
 
-- Relleno de caracteres enmascarados (tarea `fill-mask`) a nivel de punto de código.
-- Detección de cambio de código (code-switching) entre lenguas del grupo.
-- Segmentación de palabras y restauración de límites.
-- Autocorrección de texto.
-- Restauración de marcas tonales y diacríticos en lenguas que los usan.
-- Restauración de puntuación y mayúsculas.
-- Reconocimiento de entidades nombradas (NER) de pequeño tamaño.
-- Etiquetado del idioma por palabra.
-- Multilingüe dentro del grupo latinoamericano; sin generación de texto.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un encoder de etiquetado.
+- Relleno de caracteres enmascarados (tarea `fill-mask`), con un 68,1% de acierto en documentos no vistos.
+- Restauracion de marcas de tono y diacriticos: 95,6% de palabras correctas de media en 7 lenguas.
+- Restauracion de puntuacion (F1 41,1) y de mayusculas (F1 65,3) mediante ajuste fino corto.
+- Segmentacion de palabras y deteccion de limites lexicos.
+- Deteccion de cambios de codigo (code-switching) entre lenguas del grupo.
+- Reconocimiento de entidades nombradas de alcance limitado.
+- Autocorreccion ortografica a nivel de caracter, sin dependencia de tokenizador.
+- Procesamiento bidireccional del texto (tipo BERT): etiqueta y corrige, no genera.
+- Manejo de cualquier ortografia o marca de tono dentro de la escritura latina gracias a la lectura por puntos de codigo NFC.
+- Capacidad multilingue restringida a las 42 lenguas del grupo americano.
 
 ## Casos de uso
 
-- Autocorrección en teclados móviles: al operar por carácter y pesar 15 MB en int8, puede ejecutarse en el propio dispositivo para corregir erratas y restaurar diacríticos sin conexión.
-- Restauración de tonos y marcas en lenguas como náhuatl, quechua o yucateco: un fine-tune sobre el encoder recupera las marcas que el usuario omite al escribir en chat.
-- Puntuación y mayúsculas automáticas en transcripciones de voz: el modelo base se ajusta con `finetune_punct` para insertar puntuación en texto sin formato.
-- Segmentación de palabras en lenguas sin separadores claros o con convenciones inconsistentes, útil en pipelines de indexación y búsqueda.
-- Detección de cambio de código en conversaciones bilingües (por ejemplo, español-inglés o guaraní-español) para enrutar consultas a módulos lingüísticos adecuados.
-- NER ligero en dispositivos para extraer nombres propios y topónimos en lenguas minoritarias donde no existen modelos preentrenados.
-- Etiquetado del idioma por palabra en corpus multilingües para limpieza y análisis previo a otros modelos.
+- Normalizacion de texto para corpus de lenguas americanas: el modelo restaura diacriticos y mayusculas en transcripciones de campo (por ejemplo, en nahuatl o quechua) antes de indexarlas, aprovechando su entrenamiento especifico en marcas de tono.
+- Corrector ortografico en aplicaciones de mensajeria para lenguas de bajos recursos: con 15 MB en int8 y lectura por caracteres, puede ejecutarse en el propio dispositivo y corregir palabras sin conexion.
+- Segmentacion de palabras en lenguas sin separadores claros o con convenciones inconsistentes, como paso previo a la tokenizacion en pipelines de PLN.
+- Puntuacion automatica de transcripciones de audio (ASR) en lenguas como el guarani o el haitiano criollo: el modelo inserta signos de puntuacion y mayusculas sobre texto sin formato.
+- Deteccion de cambios de codigo en comunidades bilingues (por ejemplo, espanol-ingles o espanol-guarani) para estudios sociolinguisticos o para enrutar contenido en sistemas de moderacion.
+- Etiquetado de entidades en documentos historicos o etnograficos digitalizados, donde el modelo actua como base afinable con pocos datos etiquetados.
+- Preprocesamiento en pipelines de traduccion automatica de lenguas minoritarias: normalizar el texto de entrada antes de pasarlo a un modelo generativo mayor.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre documentos reservados (no vistos en entrenamiento). Media del grupo: caracteres enmascarados 68,1 %; restauración de marcas 95,6 % de palabras correctas (media de 7 lenguas); F1 de puntuación 41,1; F1 de mayúsculas 65,3.
+Resultados sobre documentos no vistos (held-out) publicados en la model card:
 
-| Lengua | Caracteres enmascarados % | Restauración de marcas % | F1 puntuación | F1 mayúsculas | Caracteres únicos |
+| Metrica | Resultado |
+|---|---|
+| Caracteres enmascarados acertados | 68,1% |
+| Restauracion de marcas (media 7 lenguas) | 95,6% de palabras correctas |
+| F1 de puntuacion | 41,1 |
+| F1 de mayusculas | 65,3 |
+
+Resultados por lengua (seleccion):
+
+| Lengua | Caracteres enmascarados % | Restauracion de marcas % | F1 puntuacion | F1 mayusculas | Caracteres unicos |
 |---|---|---|---|---|---|
-| hat_Latn | 81,0 | 97,8 | 38,9 | 61,7 | 296M |
-| pap_Latn | 84,0 | 99,9 | 46,6 | 75,1 | 289M |
-| kal_Latn | 80,4 | – | 49,7 | 76,8 | 127M |
-| gug_Latn | 78,7 | 91,6 | 31,6 | 45,9 | 79M |
-| yua_Latn | 77,3 | 98,4 | 36,9 | 73,8 | 20M |
-| tlh_Latn | 66,9 | – | 31,8 | 92,6 | 9M |
-| ayr_Latn | 65,8 | 96,1 | 29,8 | 60,8 | 9M |
-| lfn_Latn | 76,5 | – | 74,5 | 79,5 | 6M |
-| gcf_Latn | 62,0 | 93,2 | 25,7 | 50,1 | 3M |
-| arn_Latn | 61,5 | 92,5 | 34,1 | 69,2 | 2M |
-| avk_Latn | 42,5 | – | 94,1 | 95,0 | 2M |
-| quy_Latn | 70,2 | – | 36,5 | 54,6 | 16M |
-| nah_Latn | 60,2 | – | 23,0 | 48,5 | 2M |
-| jbo_Latn | 65,3 | – | 63,4 | 0,0 | 3M |
-| quz_Latn | 68,7 | – | 36,7 | 65,7 | 2M |
-| tok_Latn | 80,3 | – | 69,3 | 75,8 | 5M |
-| srn_Latn | 50,8 | – | – | – | <1M |
-| tzh_Latn | 61,1 | – | 24,4 | 51,4 | 2M |
-| guc_Latn | 53,3 | – | – | – | <1M |
-| qup_Latn | 74,5 | – | – | – | <1M |
-| atj_Latn | 54,6 | – | – | – | <1M |
-| eng_Latn | 83,1 | – | 51,6 | 83,0 | 1.160M |
+| `eng_Latn` | 83,1 | – | 51,6 | 83,0 | 1.160M |
+| `pap_Latn` | 84,0 | 99,9 | 46,6 | 75,1 | 289M |
+| `hat_Latn` | 81,0 | 97,8 | 38,9 | 61,7 | 296M |
+| `kal_Latn` | 80,4 | – | 49,7 | 76,8 | 127M |
+| `gug_Latn` | 78,7 | 91,6 | 31,6 | 45,9 | 79M |
+| `yua_Latn` | 77,3 | 98,4 | 36,9 | 73,8 | 20M |
+| `lfn_Latn` | 76,5 | – | 74,5 | 79,5 | 6M |
+| `avk_Latn` | 42,5 | – | 94,1 | 95,0 | 2M |
+| `arn_Latn` | 61,5 | 92,5 | 34,1 | 69,2 | 2M |
+| `nah_Latn` | 60,2 | – | 23,0 | 48,5 | 2M |
 
-Comparación de arquitectura en el piloto de África Occidental (15M, mismos datos y pasos, 3 semillas):
-
-| Modelo | Caracteres enmascarados | Restauración de marcas | F1 puntuación | F1 mayúsculas |
-|---|---|---|---|---|
-| Dew hybrid | 65,89 ± 0,13 | 82,89 ± 0,04 | 36,67 ± 0,35 | 59,07 ± 0,59 |
-| Transformer encoder | 64,43 ± 0,19 | 82,44 ± 0,02 | 34,33 ± 1,10 | 57,07 ± 1,44 |
+Las celdas con `–` indican que no se ejecuto la prueba o que la lengua tiene menos de un millon de caracteres y su conjunto de test es demasiado pequeno para una puntuacion estable.
 
 ## Requisitos de hardware
 
-- VRAM en fp32: unos 60 MB de pesos; en int8, unos 15 MB (archivo no exportado todavía).
-- Cabe holgadamente en cualquier GPU de consumo (GTX 1650, RTX 3060, RTX 4090) y en CPU.
-- Diseñado para inferencia en dispositivo: móviles, Raspberry Pi y sistemas embebidos.
-- Despliegue con `transformers` (PyTorch) o exportación ONNX mediante la librería `yellowmist`; no requiere vLLM ni TGI por su tamaño.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: unos 60 MB en fp32 y aproximadamente 15 MB en int8 (esta ultima aun no exportada).
+- GPU recomendadas: cualquier GPU moderna, incluidas integradas; no requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1650 lo ejecutan con holgura.
+- Cabe en cualquier GPU de consumo y en CPU; tambien en dispositivos moviles y embebidos por su tamano.
+- Opciones de despliegue: transformers (libreria nativa), libreria `yellowmist` (`pip install yellowmist`, con extra `[train]` para ajuste fino), y exportacion a otros runtimes no documentada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YellowMIST-Encoder-15M-AMR | 15,0M | 512 caracteres | Encoder carácter bidireccional, 42 lenguas americanas | Apache 2.0 | Hugging Face |
-| mBERT (bert-base-multilingual) | 178M | 512 tokens | Transformer de subpalabras, 104 lenguas | Apache 2.0 | Hugging Face |
-| XLM-RoBERTa base | 278M | 512 tokens | Transformer de subpalabras, 100 lenguas | MIT | Hugging Face |
-| DistilBERT multilingüe | 135M | 512 tokens | Transformer destilado de subpalabras | Apache 2.0 | Hugging Face |
+| YellowMIST-Encoder-15M-AMR | 15,0M | 512 caracteres | Encoder hibrido caracter-level, 42 lenguas americanas | Apache 2.0 | Hugging Face |
+| Encoder transformer de 15M (referencia del piloto) | 15M | no disponible | Transformer encoder caracter-level | no disponible | no disponible |
+| Modelos BERT multilingues pequenos | decenas de millones | 512 tokens | Tokenizador subword, lenguas mayoritarias | variable | Hugging Face |
 
-No se dispone de comparativas directas de rendimiento frente a estos modelos en la información proporcionada; la ventaja diferencial de YellowMIST es su tamaño (unas 10 veces menor) y su cobertura de lenguas americanas de bajos recursos.
+La comparacion directa con alternativas publicas es limitada: no se dispone de datos de benchmarks de terceros en la informacion proporcionada para establecer una comparativa cuantitativa homogenea.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: solo etiqueta o corrige texto; no produce respuestas ni razonamiento.
-- Sesgos derivados del corpus web y de chat: sobrerrepresentación del inglés (limitado a un cuarto del entrenamiento) y posible infrarrepresentación de lenguas con menos de 1M de caracteres.
-- Riesgo de alucinación bajo en tareas de relleno, pero puede producir correcciones incorrectas en lenguas con pocos datos (por ejemplo, quc, zap, qub, gym, emp, con menos de 1M de caracteres).
-- Contexto de 512 caracteres: textos largos requieren troceado o ventanas deslizantes.
-- Algunas lenguas no tienen sondas de evaluación (marcadas con "–"), por lo que su calidad real es desconocida.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la procedencia de los datos de entrenamiento para usos regulados.
-- El archivo int8 no está exportado; el despliegue ligero requiere conversión propia.
-- Requiere la etiqueta de idioma al inicio del texto; sin ella el comportamiento puede degradarse.
+- Es un modelo base para ajuste fino, no un generador: no produce texto libre.
+- Contexto de entrenamiento de solo 512 caracteres; textos mas largos pueden degradar la coherencia de las predicciones.
+- Cobertura desigual: varias lenguas tienen menos de un millon de caracteres y sus resultados no son estables (marcadas con `–` en la tabla).
+- Riesgo de alucinacion en el sentido de rellenar caracteres incorrectos, especialmente en lenguas con pocos datos o en textos con ortografia no vista.
+- Sesgos derivados del corpus web y de chat: posible sobrerrepresentacion de registros informales y de ingles (limitado a un cuarto del entrenamiento).
+- La cuantizacion int8 esta mencionada pero el archivo no se ha exportado todavia.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias del corpus de origen si se redistribuyen derivados.
+- No se han publicado datos de latencia ni throughput, por lo que las estimaciones de produccion deben validarse en el entorno objetivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/olaverse/YellowMIST-Encoder-15M-AMR
-- Documentación de la librería yellowmist: https://olaverse-labs.github.io/yellowmist/
-- Repositorio GitHub: https://github.com/Olaverse-Labs/yellowmist
-- Notebook de fine-tuning: https://github.com/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
-- Notebook en Colab: https://colab.research.google.com/github/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
+- Modelo en Hugging Face: https://huggingface.co/olaverse/YellowMIST-Encoder-15M-AMR
+- Repositorio de la arquitectura Dew: https://github.com/Olaverse-Labs/dew
+- Documentacion de la libreria yellowmist: https://olaverse-labs.github.io/yellowmist/
+- Paper de Gated Delta Networks: https://arxiv.org/abs/2412.06464
+- Kernels flash-linear-attention: https://github.com/fla-org/flash-linear-attention

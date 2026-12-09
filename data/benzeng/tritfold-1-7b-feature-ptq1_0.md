@@ -2,110 +2,104 @@
 
 ## Resumen
 
-Tritfold 1.7B es un modelo de generación de texto derivado de Qwen/Qwen3-1.7B cuyos pesos han sido cuantizados a ternario mediante entrenamiento consciente de cuantización (QAT) y destilación a nivel de características. Lo desarrolla el autor independiente benzeng como reproducción de investigación del método de cuantización ternaria, sin vinculación con PrismML ni Caltech. Su interés radica en que demuestra que un modelo de ~2.030 millones de parámetros (2.031.739.904) puede almacenarse en 424 MB (1,75 bits por peso) conservando tanto la capacidad de discriminación como la de generación de texto coherente.
+Tritfold 1.7B feature-ptq1_0 es un modelo de lenguaje derivado de Qwen/Qwen3-1.7B mediante cuantizacion ternaria con entrenamiento consciente de cuantizacion (QAT) y destilacion de caracteristicas. Lo publica el autor independiente benzeng dentro del proyecto de investigacion Tritfold, cuyo objetivo es demostrar que un modelo ternario de 1,75 bits por peso puede conservar capacidad de discriminacion (seleccionar la respuesta correcta entre opciones) y, ademas, recuperar generacion de texto coherente. El artefacto pesa 424 MB, es decir, 9,1 veces mas pequeno que el modelo base en bf16.
 
-La innovación principal de la versión v0.6 es la combinación de destilación a nivel de salida (KL) con coincidencia de coseno a nivel de características (hidden-state cosine matching), lo que según el autor separa dos dimensiones independientes: la forma de la distribución (cómo habla el modelo) y la internalización de conocimiento (qué sabe). Esto permite al modelo seleccionar la respuesta correcta entre opciones con bastante más fiabilidad de la que muestra al generar esa misma respuesta en texto libre.
+La relevancia del modelo es fundamentalmente metodologica: la model card documenta un experimento controlado que separa dos dimensiones independientes, la coincidencia de distribucion (saber como hablar) y la internalizacion de conocimiento (saber que responder). El autor corrige publicamente una atribucion erronea de su version anterior y demuestra que la mayor parte de la mejora en sciq proviene de un fallo en el pipeline de datos, no del emparejamiento por coseno de estados ocultos. Es, por tanto, una ficha de interes para investigadores en cuantizacion extrema y destilacion, no tanto para despliegues de produccion convencionales.
 
-El modelo es relevante como caso de estudio de cuantización extrema a 1,58 bits y como pieza para despliegues en hardware muy limitado. No es un modelo de propósito general: su generación factual está restringida por la capacidad de almacenamiento de pesos ternarios, por lo que encaja mejor como componente dentro de pipelines con recuperación aumentada (RAG) o como modelo auxiliar.
+El modelo tiene 2.031.739.904 parametros totales (heredados de Qwen3-1.7B), se distribuye en formato GGUF y requiere un fork especifico de llama.cpp para cargarse. La licencia es Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder denso (heredada de Qwen/Qwen3-1.7B) con pesos ternarios; no es MoE ni SSM |
-| Parametros totales | 2.031.739.904 (~2,03 mil millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la model card; un índice de terceros (Free2AITools) indica 4.096 tokens |
-| Tipos de cuantizacion | Ternaria PTQ1_0, 1,75 bpw efectivos (1,58 bits por peso); tamaño del fichero 424 MB |
-| Idiomas soportados | No disponible (el autor no especifica idiomas; el modelo base Qwen3-1.7B es multilingüe) |
+| Arquitectura | Transformer (derivado de Qwen3-1.7B) con pesos ternarios {-1, 0, +1} a 1,75 bpw |
+| Parametros totales | 2.031.739.904 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | PTQ1_0 ternario (1,75 bits por peso); no se documentan otras variantes |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (librería gguf) |
+| Formato de pesos | GGUF (libreria gguf); tamano del repo 0,5 GB, artefacto 424 MB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen/Qwen3-1.7B, un transformer decoder denso, sobre el que se ha aplicado una cuantización ternaria (valores de peso en {-1, 0, +1}) con escalado, alcanzando 1,58 bits por peso y 1,75 bpw efectivos. La cuantización se realizó mediante entrenamiento consciente de cuantización (quantization-aware training) combinado con destilación, y no es una simple PTQ post-hoc. El autor reconstruyó el método a partir de literatura publicada, citando en los agradecimientos trabajos como QuaRot, SpinQuant, QuIP#, PV-Tuning, BitDistiller, TernaryLLM, LLM-QAT y OneBit.
+El modelo parte de Qwen3-1.7B y aplica un esquema de cuantizacion ternaria post-entrenamiento combinada con QAT y destilacion desde el profesor original. El proceso se articula en tres fases segun la model card: una fase inicial de destilacion por KL sobre la salida (v0.3), una fase de destilacion de caracteristicas que anade coincidencia por coseno de estados ocultos, y una fase final de recuperacion de fluidez con datos de instrucciones (ultrachat). El entrenamiento completo requirio aproximadamente tres sesiones de A100.
 
-La innovación del pipeline de v0.6 es la destilación en dos niveles: KL a nivel de salida, que transfiere la forma de la distribución del profesor, y coincidencia de coseno sobre los estados ocultos (feature-level distillation), que según el autor transfiere la capacidad de discriminación y no está acotada por la calidad del profesor. A esto se añade una fase de recuperación con datos de instrucciones (ultrachat) para restaurar la fluidez de generación. El entrenamiento se describe como aproximadamente tres sesiones en A100 (v0.3, luego feature-distill, luego recuperación con ultrachat). El modelo no publica el número total de tokens de entrenamiento ni la composición detallada del dataset.
+La innovacion principal no es arquitectonica sino experimental. El autor descubre que la coincidencia de distribucion a nivel de salida (KL) transfiere la forma de la distribucion, es decir, el estilo de generacion, mientras que el corpus dirigido dentro de la distribucion del profesor transfiere capacidad de discriminacion. Un experimento de control posterior (brazo 1a, solo KL con la misma mezcla de datos) atribuye +0,060 de acc_norm en sciq a la correccion del pipeline de datos, frente a un +0,027 (dentro del ruido) atribuible al emparejamiento por coseno, que si aporta +0,065 de precision bruta (2,7 sigma) por afinar la seleccion argmax. El autor retira explicitamente la afirmacion de que la saturacion de conocimiento es insensible al corpus.
 
 ## Capacidades
 
-- Generación de texto coherente: la v0.6 restaura la generación fluida respecto a versiones anteriores (v0.1-v0.3), que entraban en bucles y confabulaban.
-- Discriminación y selección de respuestas: capacidad destacada para elegir la opción correcta entre alternativas (por ejemplo, sciq).
-- Razonamiento de opción múltiple limitado: resultados funcionales pero modestos en ARC-Challenge.
-- No se documenta soporte explícito de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de visión, audio ni modo "thinking".
-- Tamaño muy reducido (424 MB), apto para entornos con memoria muy restringida.
+- Generacion de texto coherente: la version v0.6 recupera fluidez tras las primeras versiones, que entraban en bucles y confabulaban.
+- Discriminacion de opciones multiples: selecciona la respuesta correcta entre alternativas con mayor fiabilidad que la generacion libre (sciq acc_norm 0,485).
+- Razonamiento basico de preguntas cientificas y de sentido comun (evaluado en sciq y ARC-Challenge).
+- Capacidad de generacion libre limitada: el propio autor senala que el modelo puede seleccionar "Marte" entre opciones pero solo a veces lo genera en texto libre.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Clasificación y ranking de respuestas: el modelo está optimizado para seleccionar la opción correcta entre varias (por encima del 72% del rendimiento del modelo en precisión completa en sciq), por lo que encaja en tareas de reranking o filtrado de candidatos generados por otro sistema.
-- Componente de un pipeline RAG: dado que la generación factual en texto libre está limitada por la capacidad ternaria, su uso natural es generar respuestas apoyándose en contexto recuperado, no como fuente de conocimiento propia.
-- Despliegue en edge y dispositivos con poca memoria: con 424 MB de pesos, puede ejecutarse en GPUs integradas, CPU e incluso hardware embebido sin acelerador dedicado.
-- Modelo borrador para decodificación especulativa: su bajo coste de inferencia lo hace candidato a generar borradores que un modelo mayor verifica, si el formato ternario se integra en el runtime correspondiente.
-- Prototipado e investigación en cuantización: sirve como referencia reproducible para estudiar el efecto de la destilación a nivel de características frente a la destilación solo con KL.
-- Filtrado previo en pipelines de datos: descartar candidatos irrelevantes en la construcción de datasets antes de pasarlos a un modelo de mayor tamaño.
-- Aplicaciones educativas o de evaluación: por sus resultados en conjuntos tipo sciq/ARC, puede integrarse en herramientas de preguntas de opción múltiple.
+- Investigacion en cuantizacion extrema: reproducir el experimento de destilacion ternaria y comparar el efecto de KL frente a la coincidencia por coseno de estados ocultos, usando el repositorio del autor como referencia metodologica.
+- Despliegue en dispositivos con memoria muy restringida: con 424 MB, el modelo cabe en entornos embebidos o moviles donde un transformer de 1,7B en bf16 (unos 3,4 GB) no es viable, siempre que se acepte la perdida de calidad.
+- Clasificacion y seleccion entre opciones: tareas de multiple choice, filtrado de respuestas candidatas o ranking de hipotesis donde la discriminacion del modelo (acc_norm 0,485 en sciq) es mas fiable que su generacion.
+- Complemento de pipelines RAG: el autor recomienda explicitamente RAG para compensar la limitacion de recuperacion factual, de modo que el modelo genere a partir de contexto recuperado en lugar de memoria parametrica.
+- Evaluacion de recetas de muestreo en modelos ternarios: el modelo exige una receta concreta (temperatura 0,5, top-p 0,85, top-k 20, repeat-penalty 1,1), lo que lo convierte en un banco de pruebas para estudiar estabilidad de decodificacion en cuantizacion de 1,75 bpw.
+- Docencia y divulgacion: ilustrar de forma practica la diferencia entre "saber" y "decir" en modelos de lenguaje, con numeros medidos y un erratum documentado.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card. Las columnas marcadas como "FP" expresan el porcentaje del rendimiento respecto al modelo de 1.7B en precisión completa.
-
-| Benchmark | Valor | Relación con FP |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| sciq val (decontaminado, n=845) | acc 0,536 / acc_norm 0,485 | 72% del FP en acc_norm |
-| ARC-Challenge | acc 0,246 / acc_norm 0,279 | 74% del FP en acc_norm |
-| Wiki ppl (protocolo bf16) | 26,52 | 1,03× del FP de 1.7B |
-| Tamaño | 424 MB | 9,1× más pequeño (1,75 bpw) |
+| sciq val (descontaminado, n=845) | acc | 0,536 |
+| sciq val (descontaminado, n=845) | acc_norm | 0,485 |
+| ARC-Challenge | acc | 0,246 |
+| ARC-Challenge | acc_norm | 0,279 |
+| Wiki perplexity (protocolo bf16) | ppl | 26,52 (1,03x del 1.7B FP) |
 
-Comparativa interna entre versiones del propio modelo:
+Comparativa interna de ablacion publicada por el autor:
 
-| Versión | sciq acc_norm (FP) | ARC acc_norm (FP) | Generación | Wiki ppl |
-|---|---|---|---|---|
-| v0.1-v0.3 (solo KL) | ~0,40 (57%) | ~0,26 (69%) | Bucles / confabulación | 1,24-1,41× FP |
-| v0.6 (KL + coseno) | 0,485 (72%) | 0,279 (74%) | Texto coherente | 1,03× FP |
+| Variante | sciq acc | sciq acc_norm |
+|---|---|---|
+| v0.3 baseline (KL, corpus generico) | 0,376 | 0,398 |
+| 1a control (KL + stream completo de sciq) | 0,471 | 0,458 |
+| 1b = este modelo (+ coseno) | 0,536 | 0,485 |
 
-No se han publicado resultados de benchmarks estándar adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota: la comparacion entre v0.3 y las variantes 1a/1b no es estrictamente homogenea, ya que v0.3 se midio sobre n=1000 y las variantes sobre el subconjunto descontaminado n=845, que es mas dificil; el autor califica el +0,060 como conservador.
 
 ## Requisitos de hardware
 
-- VRAM para pesos: aproximadamente 0,42 GB (fichero de 424 MB); debe sumarse la caché KV, que depende del contexto configurado.
-- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en GPUs integradas con memoria compartida.
-- Puede ejecutarse en CPU sin acelerador dedicado, dado el tamaño del modelo.
-- Despliegue: requiere el fork de llama.cpp de PrismML (rama `prism`), enlazado en la model card. La rama principal de llama.cpp no puede cargar el formato PTQ1_0, por lo que no es directamente usable en vLLM, Ollama o TGI con los binarios estándar (no confirmado en la información disponible).
-- Receta de muestreo obligatoria según el autor: `--temp 0.5 --top-p 0.85 --top-k 20 --repeat-penalty 1.1`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB para los pesos (424 MB) mas overhead de contexto y buffers de llama.cpp; en la practica, menos de 2 GB en total para contextos moderados.
+- GPU recomendadas: cualquier GPU consumer con al menos 2-4 GB de VRAM; tambien es viable en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, GTX 1660, etc.) e incluso en iGPU con memoria unificada.
+- Opciones de despliegue: exclusivamente el fork PrismML de llama.cpp (rama `prism`); la version mainline de llama.cpp no puede cargar el formato PTQ1_0. No se documenta soporte en vLLM, Ollama ni TGI.
+- Receta de muestreo obligatoria: `--temp 0.5 --top-p 0.85 --top-k 20 --repeat-penalty 1.1`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Contexto | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Tritfold 1.7B feature (este) | ~2,03 mil M | Ternaria PTQ1_0, 1,75 bpw | No disponible (terceros: 4.096) | Apache-2.0 | Generación coherente + discriminación; pipeline especial |
-| benzeng/tritfold-1.7b-instruct-ptq1_0 | ~2,03 mil M | Ternaria PTQ1_0 | No disponible | Apache-2.0 | Variante ajustada con ultrachat (60%) + wiki (40%) |
-| Qwen/Qwen3-1.7B | ~2,03 mil M | bf16 / FP | No disponible en esta ficha | Apache-2.0 | Modelo base; sirve como referencia de máxima precisión (ppl 26,52 = 1,03× de este) |
+| Tritfold 1.7B feature-ptq1_0 | 2,03B (ternario, 1,75 bpw) | no disponible | GGUF (PTQ1_0) | Apache-2.0 | Requiere fork de llama.cpp; 424 MB |
+| Qwen/Qwen3-1.7B (modelo base) | 2,03B | no disponible en esta ficha | safetensors y GGUF estandar | Apache-2.0 | Referencia de calidad completa; ~3,4 GB en bf16 |
+| BitNet b1.58 (referencia conceptual) | no disponible | no disponible | no disponible | no disponible | Arquitectura nativamente ternaria; no es un derivado de Qwen3 |
 
-No se dispone de cifras comparables de otros modelos ternarios de tamano similar (por ejemplo, BitNet b1.58) en la información proporcionada, por lo que no se incluyen datos numéricos de terceros.
+No se dispone de datos de benchmarks de terceros para establecer una comparacion numerica directa con alternativas ternarias de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Capacidad factual limitada: el autor reconoce que 1,58 bits por peso no puede almacenar todos los hechos; el modelo puede seleccionar la respuesta correcta entre opciones pero falla al generarla en texto libre. La propia model card recomienda complementarlo con RAG.
-- Riesgo de confabulación en generación libre no asistida por contexto, aunque la v0.6 lo reduce frente a versiones anteriores.
-- Dependencia de un fork concreto de llama.cpp: sin la rama `prism` de PrismML el modelo no carga, lo que limita su portabilidad y su integración en stacks estándar.
-- Dependencia de una configuración de muestreo concreta; fuera de esa receta el comportamiento puede degradarse.
-- Idiomas soportados no especificados; el rendimiento multilingüe no está documentado.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia Apache-2.0, lo que permite uso comercial, pero al ser derivado de Qwen3-1.7B conviene conservar la atribución correspondiente.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte muy limitados, sin garantías de mantenimiento.
-- Adecuado solo para tareas en las que el tamaño y el coste sean críticos; no recomendado como modelo principal de conocimiento o generación de alta calidad.
-- La longitud de contexto no está confirmada por el autor; el dato de 4.096 tokens procede de un índice de terceros y debe verificarse antes de usarlo en producción.
+- Recuperacion factual limitada por capacidad: con 1,58-1,75 bits por peso no se pueden almacenar todos los hechos del profesor; el autor lo reconoce y recomienda RAG.
+- Brecha entre saber y decir: el modelo discrimina mejor de lo que genera; en texto libre puede confabular o no recuperar el dato correcto aunque lo tenga disponible en la seleccion.
+- Dependencia de un fork no estandar: sin el fork PrismML de llama.cpp el modelo no se puede cargar, lo que complica el despliegue en produccion y la integracion con herramientas estandar.
+- Sensibilidad a la receta de muestreo: fuera de los parametros indicados la calidad puede degradarse notablemente; no es un modelo robusto a configuraciones arbitrarias.
+- Idiomas y contexto no documentados: no hay informacion sobre cobertura multilingue ni longitud de contexto efectiva tras la cuantizacion.
+- Sesgos: no documentados por el autor; al derivar de Qwen3-1.7B hereda los sesgos del modelo base, no evaluados en esta ficha.
+- Madurez: se trata de un artefacto de investigacion (v0.6) con 104 descargas y sin validacion independiente; el propio autor publica erratas y correcciones retroactivas.
+- Licencia: Apache-2.0 permite uso comercial, pero la atribucion a Qwen3-1.7B (Alibaba Qwen) y el aviso de que no esta afiliado a PrismML ni a Caltech deben respetarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/benzeng/tritfold-1.7b-feature-ptq1_0
-- Variante base del mismo autor: https://huggingface.co/benzeng/tritfold-1.7b-ptq1_0
-- Variante instruct: https://huggingface.co/benzeng/tritfold-1.7b-instruct-ptq1_0
-- Repositorio GitHub del proyecto: https://github.com/benzeng/tritfold
-- Fork de llama.cpp requerido (PrismML, rama `prism`): https://github.com/PrismML-Eng/llama.cpp
-- Ficha en índice de terceros (Free2AITools): https://free2aitools.com/model/benzeng/tritfold-1.7b-ptq1_0
+- Repositorio del proyecto (codigo, notebooks y registro de experimentos): https://github.com/benzeng/tritfold
+- Fork de llama.cpp requerido (rama `prism`): https://github.com/PrismML-Eng/llama.cpp
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B

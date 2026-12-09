@@ -2,96 +2,104 @@
 
 ## Resumen
 
-phonon-31m-en es un modelo de texto a voz (TTS) desarrollado por Gradium, una startup francesa especializada en IA vocal fundada en 2025. El modelo convierte texto en ingles en audio mono a 24 kHz con una calidad que el autor califica de natural, y su rasgo diferencial es el tamano: 31 millones de parametros (41,1 millones contando el tokenizador de audio en los pesos publicados), lo que permite ejecutarlo en el navegador, en un telefono o en la CPU de un portatil sin GPU dedicada.
+phonon-31m-en es un modelo de síntesis de voz (text-to-speech) desarrollado por Gradium, diseñado para ejecutarse en dispositivos de consumo con recursos limitados. Convierte texto en inglés en audio mono a 24 kHz mediante un transformer de flow-matching que predice latentes de audio frame a frame (cada 80 ms), que posteriormente son decodificados por el códec Mimi de Kyutai. Su reducido tamaño y su capacidad de streaming lo hacen adecuado para aplicaciones en tiempo real.
 
-Tecnicamente es un transformer de flow matching que predice latentes de audio fotograma a fotograma (ventanas de 80 ms) a partir del texto, y un decodificador del codec Mimi (desarrollado por Kyutai) que transforma esos latentes en audio. La generacion es en streaming: el audio empieza a reproducirse mientras el resto de la frase aun se esta sintetizando, lo que reduce la latencia percibida en aplicaciones conversacionales.
+El modelo forma parte de la familia Phonon, que incluye variantes de 31M y 40M parámetros en varios idiomas. phonon-31m-en es la única variante con licencia Apache 2.0, lo que permite uso comercial sin restricciones. Está pensado para ejecutarse en navegadores, teléfonos y CPUs de portátiles, con pesos cuantizados a 8 bits en formato GGUF de solo 64,5 MB.
 
-Su relevancia actual radica en la combinacion de licencia Apache 2.0 (a diferencia del resto de la familia Phonon, que usa CC BY-NC 4.0), un peso cuantizado a 8 bits de solo 64,5 MB y soporte de multiples runtimes (Python, navegador via WASM, Core ML en Apple, Android e incluso un preview para NPU Snapdragon). Esto lo posiciona como una opcion viable para TTS en produccion comercial y en dispositivos con recursos muy limitados.
+Su relevancia actual radica en la combinación de un tamaño extremadamente pequeño (41M parámetros reales según safetensors), streaming de audio de baja latencia y un ecosistema de runtimes multiplataforma (Python, navegador, iOS, Android). Esto lo posiciona como una opción práctica para integración en aplicaciones de usuario final sin depender de infraestructura en la nube.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de flow matching (prediccion de latentes de audio) + decodificador del codec Mimi |
-| Parametros totales | 31M (excluyendo el tokenizador de audio); 41.096.035 en los pesos safetensors publicados |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q8 (GGUF de 64,5 MB); safetensors sin cuantizar |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer de flow-matching (predice latentes de audio) + decodificador del códec Mimi |
+| Parámetros totales | 41.096.035 (según safetensors); 31M excluyendo el tokenizador de audio |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | q8 (8 bits, archivo `model.q8.gguf` de 64,5 MB) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF (model.q8.gguf) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de dos etapas. Un transformer de flow matching toma el texto tokenizado y predice latentes de audio de forma autoregresiva, un fotograma de 80 ms por paso. Esos latentes se pasan al decodificador del codec Mimi de Kyutai, que los convierte en forma de onda PCM mono a 24 kHz. La arquitectura se apoya en el trabajo de Pocket TTS de Kyutai Labs, sobre el que Gradium construye su familia Phonon.
+phonon-31m-en emplea un transformer de flow-matching que genera latentes de audio a partir del texto de entrada, un frame de 80 ms cada vez. Estos latentes se transforman en audio mediante el decodificador del códec Mimi, desarrollado por Kyutai. El modelo se basa en Pocket TTS de Kyutai y hereda su enfoque de síntesis eficiente. La salida es audio mono a 24 kHz.
 
-No se han publicado en la informacion disponible datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card tampoco detalla innovaciones adicionales mas alla del streaming nativo y la integracion del codec Mimi. El modelo se distribuye con pesos en safetensors para su uso con Transformers (clase `GradiumPhononTTSForConditionalGeneration`) y en GGUF cuantizado a 8 bits para el runtime propio `ptts`.
+No se dispone de información detallada sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card no especifica estos aspectos. La innovación principal es la capacidad de streaming: el audio se reproduce mientras se sigue generando, lo que reduce la latencia percibida. El runtime incluye normalización de texto (números, símbolos, fechas) cuando se usa la interfaz `ptts`, aunque el tokenizador de Transformers no realiza esta normalización y requiere dividir textos largos con `processor.split_text`.
 
 ## Capacidades
 
-- Sintesis de voz en ingles a 24 kHz, mono, con calidad descrita como natural por el autor.
-- Generacion en streaming: los fragmentos de audio se emiten mientras el resto de la frase se sigue generando, lo que permite iniciar la reproduccion de inmediato.
-- Seleccion de voz mediante identificadores de hablante (por ejemplo, la voz "Easton" en ingles estadounidense); las voces se publican en el repositorio `gradium/phonon-voices`.
-- Normalizacion de texto dependiente del idioma en el runtime (numeros, simbolos, fechas, direcciones) mediante el parametro `lang`; en la ruta de Transformers esta normalizacion no se aplica y el texto largo debe dividirse con `processor.split_text`.
-- Ejecucion en multiples plataformas: scripts Python, navegador (WASM via npm `phonon-tts`), apps iOS/iPadOS/macOS con Core ML, Android y un preview para NPU Snapdragon.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento; es un modelo exclusivamente de texto a voz.
+- Generación de voz en inglés a partir de texto, con salida mono a 24 kHz.
+- Streaming de audio: los fragmentos se entregan mientras el modelo sigue generando, lo que permite reproducción inmediata.
+- Selección de voz mediante identificadores (por ejemplo, "Easton" para inglés estadounidense); las voces se cargan desde el repositorio `gradium/phonon-voices`.
+- Ejecución en dispositivos de consumo: navegador (WebAssembly), teléfonos (Core ML en iOS, Android), CPU de portátil y NPU Snapdragon (preview).
+- Integración con la librería Transformers (v5.21 o superior) mediante `GradiumPhononTTSForConditionalGeneration` y `AutoProcessor`.
+- Normalización de texto integrada en el runtime `ptts` para números, cantidades, símbolos y direcciones.
+- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso ni visión.
 
 ## Casos de uso
 
-- Lectura por voz en el navegador: con 64,5 MB en q8 y ejecucion WASM, se puede integrar un lector de articulos o de accesibilidad en una web sin enviar el texto a un servidor, lo que simplifica el cumplimiento de privacidad.
-- Asistentes conversacionales de baja latencia: el streaming nativo por fotogramas de 80 ms permite empezar a hablar al usuario antes de que termine la generacion, algo critico en turnos de voz interactivos.
-- Aplicaciones moviles offline: las guias para Core ML (iOS/iPadOS/macOS) y Android permiten empaquetar el modelo en la app y ofrecer TTS sin conexion, util en entornos con conectividad intermitente.
-- Audiolibros y podcasts automatizados: la licencia Apache 2.0 y la salida a 24 kHz hacen viable generar narraciones de forma comercial por lotes, con la salvedad de que la normalizacion de numeros y simbolos debe resolverse en el runtime `ptts` o preprocesando el texto.
-- Sistemas de anuncios y senalizacion: en transporte publico, comercios o edificios, un TTS ligero que corre en CPU permite generar avisos dinamicos sin infraestructura GPU.
-- Prototipado e investigacion en TTS: al ser un modelo pequeno con pesos abiertos y soporte en Transformers, sirve como base para experimentos de flow matching aplicado a audio o para comparativas de eficiencia frente a modelos mayores.
-- Integracion en pipelines de CI/CD para generar avisos hablados o resumenes de logs: el binario `ptts` y el paquete de PyPI permiten invocarlo desde scripts sin dependencias pesadas.
+- **Lectura de artículos o notificaciones en aplicaciones móviles**: el modelo puede ejecutarse en el propio dispositivo (iOS/Android) y sintetizar texto en tiempo real sin conexión, gracias a su tamaño reducido y a los runtimes nativos.
+- **Asistentes de voz en el navegador**: mediante el paquete npm `phonon-tts`, se puede integrar TTS en aplicaciones web sin servidor, con streaming de audio para respuestas conversacionales de baja latencia.
+- **Sistemas de accesibilidad**: conversión de texto a voz para personas con discapacidad visual en entornos de escritorio o móvil, donde el modelo cabe en CPU y no requiere GPU.
+- **Audioguías o kioscos interactivos**: generación de locuciones dinámicas en inglés para puntos de información, con la posibilidad de cambiar la voz según el contexto y sin depender de servicios en la nube.
+- **Prototipado rápido de interfaces de voz**: desarrolladores que necesitan un TTS ligero para pruebas de concepto en Python (`pip install ptts`) o en scripts de línea de comandos (`uvx ptts`), con pesos de 64,5 MB que se descargan rápidamente.
+- **Integración en pipelines de CI/CD para pruebas de audio**: generación automatizada de muestras de voz para validar sistemas de reconocimiento de voz o de procesamiento de audio, usando la API de Transformers o el binario `ptts`.
+- **Aplicaciones de lectura de correo o mensajes en entornos empresariales**: el streaming permite empezar a reproducir la síntesis antes de que se genere todo el audio, mejorando la experiencia en la lectura de textos largos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en q8; los pesos cuantizados ocupan 64,5 MB y el decodificador Mimi anade una carga adicional modesta. Cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU de portatil. En GPU, cualquier tarjeta con al menos 1-2 GB de memoria libre es suficiente (GTX 1650, RTX 3060, RTX 4090, A100, H100), aunque el modelo no esta pensado para aprovechar hardware de datacenter.
-- Cabe en GPU consumer: si, en practicamente todas, y tambien en moviles y navegador.
-- Opciones de despliegue: runtime `ptts` (binario standalone, PyPI, Homebrew), Transformers con `GradiumPhononTTSForConditionalGeneration`, npm `phonon-tts` para navegador, Core ML para Apple, guia Android y preview QNN para NPU Snapdragon. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se han publicado cifras concretas; el diseno en streaming con fotogramas de 80 ms sugiere una latencia inicial baja, pero no hay numeros verificables en la informacion disponible.
+- **VRAM estimada para inferencia**: el modelo cuantizado a 8 bits ocupa 64,5 MB en disco; en memoria, los pesos en q8 requieren aproximadamente esa misma cantidad, más el tokenizador de audio y las activaciones. No se especifica una VRAM mínima, pero por su tamaño es apto para entornos con menos de 1 GB de RAM.
+- **GPU recomendadas**: no se indican GPU específicas; el modelo está diseñado para ejecutarse en CPU, navegador y dispositivos móviles. Cualquier GPU moderna (incluso integrada) puede ejecutarlo.
+- **¿Cabe en GPU de consumo?**: sí, en cualquier GPU de consumo, e incluso en CPU sin GPU dedicada.
+- **Opciones de despliegue**:
+  - Python: paquete `ptts` (PyPI) y binario `ptts` (GitHub Releases, Homebrew).
+  - Navegador: paquete npm `phonon-tts` (WebAssembly).
+  - iOS/macOS: Core ML (guía Swift).
+  - Android: guía Android y preview para NPU Snapdragon.
+  - Transformers: `GradiumPhononTTSForConditionalGeneration` con `transformers>=5.21`.
+- **Latencia y throughput estimados**: no disponibles en la información proporcionada. La arquitectura de streaming está pensada para baja latencia, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Pesos q8 | Notas |
-|---|---|---|---|---|---|
-| phonon-31m-en | 31M | Ingles | Apache 2.0 | 64,5 MB | Uso comercial permitido; runtime multiple |
-| phonon-40m-en | 40M | Ingles | CC BY-NC 4.0 | 74,6 MB | Misma familia, no comercial |
-| phonon-40m-multilingual | 40M | 5 idiomas (en, fr, de, es, pt) | CC BY-NC 4.0 | 74,6 MB | Misma familia, no comercial |
-| Pocket TTS (Kyutai) | no disponible | no disponible | no disponible | no disponible | Base tecnica de Phonon; datos no disponibles en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| phonon-31m-en | 31M (41M reales) | No disponible | Inglés | Apache 2.0 | safetensors, GGUF | Hugging Face, runtimes multiplataforma |
+| phonon-40m-en | 40M | No disponible | Inglés | CC BY-NC 4.0 | safetensors, GGUF | Hugging Face, mismo runtime |
+| phonon-40m-multilingual | 40M | No disponible | 5 idiomas | CC BY-NC 4.0 | safetensors, GGUF | Hugging Face, mismo runtime |
+| Pocket TTS (Kyutai) | No disponible | No disponible | No disponible | No disponible | No disponible | GitHub (referencia base) |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento objetivo con alternativas de otros desarrolladores.
+La comparativa se limita a la propia familia Phonon y a Pocket TTS, ya que no se han proporcionado datos de otros modelos TTS comparables en la información disponible. La principal diferencia entre phonon-31m-en y las variantes de 40M es la licencia (Apache 2.0 frente a CC BY-NC 4.0) y el número de idiomas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se debe usar para sintetizar otros idiomas sin esperar degradacion severa.
-- La normalizacion de numeros, simbolos, fechas y direcciones solo ocurre en el runtime `ptts` con el parametro `lang`; en la ruta de Transformers el tokenizador no la aplica y el texto largo requiere division manual con `processor.split_text`.
-- No se han publicado evaluaciones de sesgo, robustez ante texto adversarial ni tasas de error de pronunciacion; en produccion conviene validar con un conjunto propio de frases.
-- Riesgo de alucinacion acustica: como todo TTS generativo, puede producir artefactos, prosodia incorrecta o pronunciaciones erroneas en nombres propios y terminos tecnicos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se apoya en el codec Mimi de Kyutai y en Pocket TTS; conviene revisar las licencias de esas dependencias antes de distribuirlo.
-- El resto de la familia Phonon (incluida la version multilingue con espanol) usa CC BY-NC 4.0, por lo que no es apta para uso comercial; solo phonon-31m-en ofrece Apache 2.0.
-- No hay informacion publica sobre el dataset de entrenamiento, lo que dificulta evaluar sesgos de acento, genero o procedencia de las voces.
+- **Idioma**: solo soporta inglés; no se ha entrenado para otros idiomas.
+- **Sesgos**: no se documentan sesgos específicos, pero al ser un modelo entrenado con datos de voz, puede heredar sesgos de pronunciación o entonación según el hablante.
+- **Riesgo de alucinación**: en TTS, el riesgo se manifiesta como pronunciaciones incorrectas o artefactos en el audio; no se proporcionan métricas de calidad objetiva.
+- **Normalización de texto**: el tokenizador de Transformers no normaliza números, símbolos ni direcciones; es necesario usar el runtime `ptts` o preprocesar el texto manualmente. Los textos largos deben dividirse con `processor.split_text`.
+- **Licencia**: Apache 2.0 permite uso comercial sin restricciones, pero las otras variantes de la familia (40M) tienen licencia CC BY-NC 4.0, lo que impide uso comercial. Es importante no confundir los modelos.
+- **Dependencia de voces externas**: las voces se cargan desde el repositorio `gradium/phonon-voices`; la voz por defecto incluida en el repo es `default-voice.safetensors`, pero el runtime requiere especificar un ID de voz.
+- **Compatibilidad**: la integración con Transformers requiere la versión 5.21 o superior, que puede no estar disponible en todos los entornos.
+- **Rendimiento en producción**: no se han publicado cifras de latencia o throughput, por lo que se recomienda validar el rendimiento en el hardware objetivo antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gradium/phonon-31m-en
-- Coleccion de la familia Phonon: https://huggingface.co/collections/gradium/phonon
-- Repositorio de voces: https://huggingface.co/gradium/phonon-voices
-- Demo en el navegador: https://huggingface.co/spaces/gradium/phonon
-- Runtime en GitHub: https://github.com/gradium-ai/xn-ptts
-- Paquete Python en PyPI: https://pypi.org/project/ptts/
-- Paquete npm para navegador: https://www.npmjs.com/package/phonon-tts
-- Documentacion de Transformers: https://huggingface.co/docs/transformers/main/en/model_doc/gradium_phonon_tts
-- Pocket TTS de Kyutai: https://github.com/kyutai-labs/pocket-tts
-- Discord: https://discord.gg/T85yt8kD33
-- Sitio de Gradium: https://gradium.ai/
-- Blog de lanzamiento de Gradium: https://gradium.ai/blog/gradium
-- Articulo de Le Monde sobre Gradium: https://www.lemonde.fr/economie/article/2025/12/02/gradium-nouvelle-start-up-francaise-specialiste-d-ia-vocale_6655699_3234.html
-- Articulo de L'Usine Digitale sobre la financiacion: https://www.usine-digitale.fr/start-up/financement/investissement/100-millions-de-dollars-de-financement-gradium-la-pepite-francaise-de-lia-vocale-accueille-nvidia-parmi-ses-investisseurs-et-setend-aux-etats-unis.ZDLFPAJCJBH6JHG5Z4HIFTPYG4.html
+- [Modelo en Hugging Face](https://huggingface.co/gradium/phonon-31m-en)
+- [Demo en el navegador](https://huggingface.co/spaces/gradium/phonon)
+- [Colección de modelos Phonon](https://huggingface.co/collections/gradium/phonon)
+- [Runtime en GitHub (xn-ptts)](https://github.com/gradium-ai/xn-ptts)
+- [Paquete Python en PyPI](https://pypi.org/project/ptts/)
+- [Paquete npm para navegador](https://www.npmjs.com/package/phonon-tts)
+- [Repositorio de voces](https://huggingface.co/gradium/phonon-voices)
+- [Documentación de Transformers para Gradium Phonon TTS](https://huggingface.co/docs/transformers/model_doc/gradium_phonon_tts)
+- [Guía de Python](https://github.com/gradium-ai/xn-ptts/blob/main/ptts-pyo3/README.md)
+- [Guía de navegador](https://github.com/gradium-ai/xn-ptts/blob/main/ptts-wasm/js/README.md)
+- [Guía de Swift (Core ML)](https://github.com/gradium-ai/xn-ptts/blob/main/ios/PhononTTS/README.md)
+- [Guía de Android](https://github.com/gradium-ai/xn-ptts/blob/main/android/README.md)
+- [Preview para NPU Snapdragon](https://github.com/gradium-ai/xn-ptts/blob/main/qnn/android/README.md)
+- [Pocket TTS (Kyutai)](https://github.com/kyutai-labs/pocket-tts)
+- [Discord de Gradium](https://discord.gg/T85yt8kD33)

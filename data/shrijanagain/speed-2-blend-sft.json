@@ -5,7 +5,7 @@
   "author": "Shrijanagain",
   "url": "https://huggingface.co/Shrijanagain/SPEED-2-BLEND-SFT",
   "created_at": "2026-12-07T22:03:43.000Z",
-  "updated_at": "2026-12-08T01:19:20.000Z",
+  "updated_at": "2026-12-09T03:44:16.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": 746280448,
   "parameters_human": "746.3M",

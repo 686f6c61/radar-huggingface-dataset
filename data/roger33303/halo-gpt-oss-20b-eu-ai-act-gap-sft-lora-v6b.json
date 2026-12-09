@@ -5,7 +5,7 @@
   "author": "roger33303",
   "url": "https://huggingface.co/roger33303/halo-gpt-oss-20b-eu-ai-act-gap-sft-lora-v6b",
   "created_at": "2026-12-06T11:35:22.000Z",
-  "updated_at": "2026-12-06T18:31:33.000Z",
+  "updated_at": "2026-12-09T08:12:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -56,6 +56,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "EU AI Act gap assessment",
+      "dataset": "EU AI Act Gap Cases",
+      "metric": "Task score, test split",
+      "value": 0.875
+    },
+    {
+      "task": "EU AI Act gap assessment",
+      "dataset": "EU AI Act Gap Cases",
+      "metric": "Task score, eval split",
+      "value": 0.865
+    },
+    {
+      "task": "MMLU (Halo exam_qa)",
+      "dataset": "MMLU",
+      "metric": "MMLU validation accuracy",
+      "value": 0.834
+    },
+    {
+      "task": "MMLU (Halo exam_qa)",
+      "dataset": "MMLU",
+      "metric": "MMLU test accuracy",
+      "value": 0.785
+    }
+  ],
   "sources": []
 }

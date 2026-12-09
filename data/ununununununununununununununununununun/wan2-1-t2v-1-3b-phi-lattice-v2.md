@@ -2,92 +2,95 @@
 
 ## Resumen
 
-`wan2.1-t2v-1.3b-phi-lattice-v2` es una versión optimizada mediante cuantización del modelo de generación de vídeo texto-a-vídeo `Wan-AI/Wan2.1-T2V-1.3B-Diffusers`, publicado por el usuario `ununununununununununununununununununun`. El modelo base, desarrollado por Wan-AI (Alibaba), es un transformer de difusión 3D de aproximadamente 1.419 millones de parámetros (1,42B) que genera clips de vídeo a partir de descripciones textuales. Esta variante aplica una técnica de cuantización denominada `phi-lattice-v2`, que combina pesos de 4 bits con un esquema de sparsity estructurada del 11,97%.
+wan2.1-t2v-1.3b-phi-lattice-v2 es una compilación cuantizada a 4 bits del transformer de difusión de vídeo 3D (`WanTransformer3DModel`, 1.418.996.800 parámetros en 825 tensores) del modelo Wan-AI/Wan2.1-T2V-1.3B-Diffusers. Lo publica el usuario de Hugging Face `ununununununununununununununununununun` bajo licencia Apache 2.0, y su objetivo es reducir drásticamente el coste de memoria del modelo base sin degradar en exceso la calidad del vídeo generado.
 
-El objetivo del modelo es reducir drásticamente el coste de almacenamiento y memoria del transformer manteniendo la calidad visual lo más cercana posible a la referencia en BF16. Frente al modelo original en FP32 (5,68 GB), el transformer en BF16 de este repositorio ocupa 2.706,6 MB y el archivo empaquetado en 4 bits ocupa 757,1 MB, lo que supone una reducción de 7,50x respecto al FP32 original. Los benchmarks publicados por el autor muestran una pérdida de calidad mínima: PSNR de vídeo de 18,54 dB frente a 18,26 dB de la cuantización uniforme estándar de 4 bits y 19,65 dB de SQNR de pesos.
+El modelo resuelve un problema práctico: el transformer original en FP32 ocupa unos 5.416 MiB de VRAM, lo que limita su despliegue en GPUs de consumo. Esta versión empaqueta los pesos en un archivo de 757,1 MiB (793,9 MB) y permite tres modos de carga que reducen la VRAM del transformer a 761,65 MiB, un ahorro de 3,56x frente a BF16 y 7,15x frente a FP32.
 
-Es relevante ahora porque permite ejecutar un modelo de difusión de vídeo en hardware más modesto, con menor VRAM y menor huella de disco, sin sacrificar de forma significativa la consistencia temporal ni la fidelidad de píxel. La licencia Apache 2.0 facilita su uso comercial, aunque se trata de un modelo de nicho con escasa tracción comunitaria (0 descargas y 0 likes en el momento de la ficha).
+La innovación central es el esquema de cuantización denominado "phi-lattice v2", que combina cuantización a 4 bits con una estructura de sparsity exacta (11,97% de pesos a cero) y kernels Triton fusionados de LUT-GEMM. Es relevante ahora porque permite ejecutar generación de vídeo texto-a-vídeo de 832x480 y 65 frames en hardware mucho más modesto que el requerido por el modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión 3D (`WanTransformer3DModel`) sobre pipeline `WanPipeline` con VAE `AutoencoderKLWan` |
-| Parametros totales | 1.418.996.800 (1,42B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-vídeo; no aplica ventana de contexto textual) |
-| Tipos de cuantizacion | BF16 (plug-and-play), 4-bit empaquetado (`phi-lattice-v2`) con sparsity del 11,97%; FP32 en el modelo base |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`transformer/diffusion_pytorch_model.safetensors`, BF16) y `.pt` empaquetado en 4 bits (`transformer/wan_transformer_phi_v2_packed_4bit.pt`) |
+| Arquitectura | Transformer de difusion 3D para video (WanTransformer3DModel) |
+| Parametros totales | 1.418.996.800 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits empaquetado (phi-lattice v2), BF16 fallback |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16 fallback), .pt empaquetado 4-bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusión tridimensional que opera sobre latentes de vídeo, integrado en el pipeline `WanPipeline` de la librería `diffusers`. El pipeline combina un VAE (`AutoencoderKLWan`) para codificar y decodificar fotogramas, un codificador de texto para las prompts y el transformer 3D que aplica el proceso de denoising iterativo sobre la secuencia de latentes. La variante de este repositorio no reentrena el modelo: parte de los pesos de `Wan-AI/Wan2.1-T2V-1.3B-Diffusers` y les aplica una cuantización post-entrenamiento con el esquema propietario `phi-lattice-v2`.
+El modelo es una compilación cuantizada del transformer de difusión 3D de Wan2.1-T2V-1.3B, no un modelo entrenado desde cero. La arquitectura subyacente es un diffusion transformer para generación de vídeo, con 825 tensores y 1.418.996.800 parámetros. La cuantización phi-lattice v2 aplica 4 bits con una distribución de pesos que fuerza un 11,97% de ceros exactos (166.624.550 de 1.391.984.640 pesos lineales cuantizados), lo que combina compresión con sparsity estructurada.
 
-La innovación técnica principal es el esquema de cuantización `phi-lattice-v2`, que combina pesos de 4 bits con una sparsity estructurada del 11,97% de los pesos. Según los datos publicados, esta combinación supera a la cuantización uniforme estándar de 4 bits en todas las métricas evaluadas: SQNR de pesos de 19,65 dB frente a 19,19 dB, PSNR de vídeo de 18,54 dB frente a 18,26 dB, SSIM de 0,7898 frente a 0,7832 y MAE de píxel de 17,60 frente a 19,31. No se dispone de información sobre el dataset de entrenamiento original del modelo base, el número de tokens utilizados ni sobre si hubo etapas de RLHF o DPO, ya que la model card de esta variante no los detalla.
+El repositorio incluye kernels Triton fusionados de LUT-GEMM y dequantización (`phi_lut_gemm.py`), un cargador independiente (`phi_loader.py`) con tres modos de carga y pruebas de auditoría en CPU que verifican la integridad del archivo (redondeo de 53,79 dB, SQNR de 19,65 dB frente a los shards FP32 originales). No se dispone de información sobre el dataset de entrenamiento original ni sobre procesos de RLHF o DPO, ya que esta ficha cubre únicamente la compilación cuantizada.
 
 ## Capacidades
 
-- Generación de vídeo texto-a-vídeo: produce clips de 17 fotogramas a resolución 832x480 con 20 pasos de inferencia y `guidance_scale` de 5,0, según el ejemplo de uso publicado.
-- Control fino de la generación mediante parámetros del pipeline: altura, anchura, número de fotogramas, pasos de inferencia y escala de guía.
-- Compatibilidad nativa con `diffusers` y exportación a MP4 mediante `export_to_video`.
-- Carga selectiva del transformer cuantizado manteniendo el VAE y el resto del pipeline del modelo base.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo de pensamiento (thinking), dado que es un modelo generativo de vídeo.
-- Capacidades multilingües: no disponibles; el modelo base no documenta idiomas en esta ficha.
+- Generación de vídeo texto-a-vídeo a 832x480 píxeles y 65 frames (4,06 s a 16 fps) con 25 pasos de inferencia y `guidance_scale=5.0`.
+- Tres modos de carga: `triton_4bit` (761,65 MiB de VRAM con LUT-GEMM fusionado en registros de GPU), `low_vram_4bit` (dequantización por capa sobre la marcha en PyTorch) y `unrolled_bf16` (desempaqueta a nn.Linear BF16 estándar para velocidad completa de cuBLAS).
+- Compatibilidad con el pipeline `WanPipeline` de la librería diffusers.
+- Integración con `AutoencoderKLWan` para el decodificado de vídeo.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo, ya que es un modelo generativo de vídeo.
 
 ## Casos de uso
 
-- Generación de vídeo para prototipado rápido en estaciones de trabajo con GPU de consumo: el transformer en 4 bits ocupa 757,1 MB, lo que permite cargar el pipeline completo en GPUs con VRAM moderada y generar clips de 17 fotogramas a 832x480 sin necesidad de hardware de centro de datos.
-- Creación de contenido para redes sociales y marketing: el modelo genera planos cinematográficos (por ejemplo, drones en calles de neón o escenas oceánicas) a partir de prompts descriptivos, útil para iterar storyboards antes de una producción final.
-- Previsualización de escenas en pipelines de VFX y animación: la reducción de 7,50x en almacenamiento respecto al FP32 permite distribuir el transformer en repositorios de CI o en entornos de artistas sin grandes requisitos de disco.
-- Investigación en cuantización de modelos de difusión: el repositorio incluye comparativas lado a lado (BF16, uniforme 4-bit y phi-lattice v2) con métricas de SQNR, PSNR, SSIM, MAE y consistencia temporal, lo que lo convierte en un banco de pruebas reproducible para estudiar el impacto de la cuantización en la calidad de vídeo.
-- Despliegue en entornos con restricciones de memoria: al cargar el transformer cuantizado junto con el VAE del modelo base, se puede servir el pipeline en instancias con menos VRAM que las requeridas por el modelo original en FP32.
-- Generación de clips cortos para demos y aplicaciones interactivas: con 17 fotogramas y 20 pasos, el coste por inferencia es acotado, lo que encaja en herramientas de generación bajo demanda con latencia moderada.
-- Fine-tuning o experimentación sobre el transformer: el formato safetensors en BF16 es directamente compatible con `WanTransformer3DModel.from_pretrained`, facilitando la experimentación sobre pesos cuantizados.
+- Generación de vídeo en GPUs de consumo: el modo `low_vram_4bit` reduce el transformer a 761,65 MiB de VRAM, lo que permite ejecutar el pipeline completo en tarjetas con 8-12 GB de VRAM junto con el VAE y los componentes auxiliares.
+- Prototipado rápido de vídeo publicitario: con 65 frames a 16 fps se generan clips de 4 segundos útiles para maquetas y pruebas de concepto antes de renderizar con el modelo completo en BF16.
+- Investigación en cuantización de modelos generativos: el repositorio incluye benchmarks cuantitativos (PSNR, SSIM, MAE, consistencia temporal) y scripts de auditoría que sirven para comparar esquemas de cuantización alternativos.
+- Despliegue en servidores con VRAM limitada: el modo `triton_4bit` evita materializar pesos en BF16 y mantiene la inferencia en registros de GPU, adecuado para entornos con múltiples instancias por GPU.
+- Generación de contenido para redes sociales: clips cortos de 4 segundos en resolución 832x480 aptos para formatos de vídeo breve.
+- Evaluación de calidad de cuantización: el archivo `benchmark_results.json` y los vídeos comparativos lado a lado permiten medir la degradación frente a BF16 y uniforme 4-bit en escenas concretas (calle de neón en Tokio, leopardo de las nieves, tortuga marina).
 
 ## Benchmarks y rendimiento
 
-Evaluación publicada por el autor sobre generación texto-a-vídeo multi-fotograma (832x480, 17 fotogramas, 20 pasos, semillas aleatorias idénticas):
+| Metodo | SQNR de pesos 4-bit | Sparsity exacta | PSNR de video | SSIM de video | MAE de pixel | Consistencia temporal |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline (BF16) | Referencia | 0,00% (0) | Referencia | 1,0000 | 0,00 | 1,0000 |
+| Uniforme estandar (4-bit) | 19,19 dB | 0,00% (0) | 13,30 dB | 0,6827 | 31,09 | 0,0682 |
+| phi-lattice v2 (este repo) | 19,65 dB | 11,97% (166.624.550) | 13,73 dB | 0,7285 | 29,35 | 0,0953 |
 
-| Metodo | SQNR de pesos 4-bit | Sparsity | PSNR de video | SSIM de video | MAE de pixel | Consistencia temporal |
-|---|---|---|---|---|---|---|
-| Baseline (BF16) | Referencia | 0,00% | Referencia | 1,0000 | 0,00 | 1,0000 |
-| Uniforme estandar (4-bit) | 19,19 dB | 0,00% | 18,26 dB | 0,7832 | 19,31 | 0,2075 |
-| phi-lattice v2 (este repo) | 19,65 dB | 11,97% | 18,54 dB | 0,7898 | 17,60 | 0,2087 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, dado que el modelo es de generación de vídeo y no de lenguaje.
+| Escena (65 frames a 16 fps) | Uniforme PSNR / SSIM / MAE | phi-lattice v2 PSNR / SSIM / MAE | Consistencia temporal (Uniforme vs v2) |
+|---|---|---|---|
+| 1. Tokyo Neon Street Walk | 12,20 dB / 0,4873 / 30,35 | 13,26 dB / 0,5649 / 26,51 | 0,0607 vs 0,0616 |
+| 2. Himalayan Snow Leopard | 14,51 dB / 0,7047 / 32,66 | 14,63 dB / 0,7610 / 31,46 | 0,0855 vs 0,1828 (2,14x) |
+| 3. Coral Reef Sea Turtle | 13,19 dB / 0,8561 / 30,26 | 13,29 dB / 0,8598 / 30,08 | 0,0585 vs 0,0414 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El transformer en BF16 ocupa 2.706,6 MB y el empaquetado en 4 bits 757,1 MB; a ello hay que sumar el VAE (`AutoencoderKLWan`) y el codificador de texto del pipeline base, cuyo consumo no se detalla en la información disponible.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño de pesos, el transformer en 4 bits (757 MB) es compatible con GPUs de consumo con 8-12 GB de VRAM, mientras que el BF16 (2,7 GB) requiere al menos 6-8 GB solo para el transformer.
-- Compatibilidad con GPU de consumo: plausible para el transformer cuantizado en 4 bits, aunque la VRAM total del pipeline completo no está documentada.
-- Opciones de despliegue: `diffusers` con `WanPipeline` y `WanTransformer3DModel` (uso documentado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión de vídeo.
-- Latencia y throughput: no disponibles. El ejemplo publicado usa 17 fotogramas, 832x480, 20 pasos de inferencia y `guidance_scale` 5,0, pero no se reportan tiempos de ejecución.
+- VRAM del transformer: 761,65 MiB en modos `triton_4bit` y `low_vram_4bit`; 2.708,02 MiB en modo `unrolled_bf16`; 5.416 MiB en el modelo original FP32.
+- Tamaño de descarga: 757,1 MiB para el archivo 4-bit empaquetado; 2,84 GB si se descarga el safetensors BF16 de fallback.
+- GPU recomendadas: el log de verificación incluido (`selftest_blackwell_300layers.log`) corresponde a una GPU Blackwell con 300/300 capas verificadas; no se especifican otros modelos concretos.
+- Cabe en GPU de consumo: sí, el transformer en 4 bits ocupa menos de 1 GB, aunque hay que sumar el VAE y el resto del pipeline para el total.
+- Opciones de despliegue: `phi_loader.py` con los modos `triton_4bit`, `low_vram_4bit` y `unrolled_bf16`, integrado con `WanPipeline` de diffusers; los kernels Triton requieren GPU compatible con Triton.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wan2.1-t2v-1.3b-phi-lattice-v2 (este repo) | 1,42B | Transformer de difusión 3D cuantizado | BF16 y 4-bit phi-lattice v2 | apache-2.0 | Hugging Face |
-| Wan-AI/Wan2.1-T2V-1.3B-Diffusers (base) | 1,42B | Transformer de difusión 3D | FP32 / BF16 | no disponible en esta ficha | Hugging Face |
-| Wan-AI/Wan2.1-T2V-14B | 14B | Transformer de difusión 3D | no disponible | no disponible en esta ficha | Hugging Face |
-
-El modelo base y la variante de 14B se citan como referencia de la familia Wan 2.1. No se dispone de datos de rendimiento comparativo entre la variante de 14B y la de 1,3B en la información proporcionada, ni de otros modelos de texto-a-vídeo comparables.
+| wan2.1-t2v-1.3b-phi-lattice-v2 | 1.418.996.800 | No disponible | 4-bit phi-lattice v2 + BF16 | Apache 2.0 | Hugging Face |
+| Wan-AI/Wan2.1-T2V-1.3B-Diffusers (base) | 1.418.996.800 | No disponible | FP32 / BF16 | Apache 2.0 | Hugging Face |
+| Uniforme 4-bit (referencia del benchmark) | 1.418.996.800 | No disponible | 4-bit uniforme | No aplica | Referencia interna del repo |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; la model card no documenta sesgos del modelo base ni de la variante cuantizada.
-- Riesgo de alucinación: inherente a los modelos generativos de difusión; el modelo puede producir contenido visual incoherente con el prompt, especialmente en escenas complejas o prompts ambiguos.
-- Limitaciones de contexto o idioma: no se documentan idiomas soportados ni límites de longitud de prompt; el pipeline de ejemplo usa prompts en inglés.
-- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial, pero conviene verificar la licencia del modelo base `Wan-AI/Wan2.1-T2V-1.3B-Diffusers`, no detallada en esta ficha.
-- Caveats para producción: la cuantización introduce pérdida de calidad medible (PSNR de 18,54 dB frente a la referencia BF16); la sparsity del 11,97% y el formato `.pt` empaquetado requieren un flujo de carga específico distinto del safetensors estándar; el repositorio tiene 0 descargas y 0 likes, sin validación comunitaria; el autor es un usuario individual sin historial verificable.
-- El tamaño del repositorio (3,6 GB) incluye archivos de comparación (MP4 e imagen de keyframes) además de los pesos, lo que conviene tener en cuenta al clonar.
+- La cuantización introduce degradación medible: PSNR de vídeo de 13,73 dB frente a la referencia BF16, SSIM de 0,7285 y MAE de 29,35 píxeles.
+- La consistencia temporal es baja en términos absolutos (0,0953 de media), lo que puede producir parpadeo o incoherencia entre frames en escenas complejas.
+- En la escena Coral Reef Sea Turtle la consistencia temporal de phi-lattice v2 (0,0414) es peor que la de la cuantización uniforme (0,0585), por lo que el esquema no mejora en todos los casos.
+- El modelo es una compilación de cuantización, no un modelo afinado: hereda los sesgos y limitaciones del Wan2.1-T2V-1.3B original, sobre los que no se aporta información.
+- Riesgo de alucinación visual y de artefactos en el vídeo generado, agravado por la pérdida de precisión de los pesos a 4 bits.
+- Solo se documentan escenas de prueba en inglés en los ejemplos; no hay información sobre soporte multilingüe de prompts.
+- El repositorio tiene 32 descargas y 0 likes, y el autor es un usuario anónimo, por lo que la validación comunitaria es mínima.
+- Los kernels Triton requieren hardware y versiones de software compatibles; el modo `unrolled_bf16` consume 2.708 MiB de VRAM y pierde la ventaja de memoria.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Wan2.1 antes de desplegar en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ununununununununununununununununununun/wan2.1-t2v-1.3b-phi-lattice-v2
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
-- Variante de 14B de la familia Wan 2.1: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B
-- Modelo base (página alternativa): https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
+- Vídeo comparativo Tokyo Neon Street Walk: https://huggingface.co/ununununununununununununununununununun/wan2.1-t2v-1.3b-phi-lattice-v2/resolve/main/assets/comparison_tokyo_neon_walk.mp4
+- Vídeo comparativo Himalayan Snow Leopard: https://huggingface.co/ununununununununununununununununununun/wan2.1-t2v-1.3b-phi-lattice-v2/resolve/main/assets/comparison_snow_leopard.mp4
+- Vídeo comparativo Coral Reef Sea Turtle: https://huggingface.co/ununununununununununununununununununun/wan2.1-t2v-1.3b-phi-lattice-v2/resolve/main/assets/comparison_corals_sea_turtle.mp4

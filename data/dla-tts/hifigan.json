@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": "dla-tts/hifigan",
+  "slug": "dla-tts-hifigan",
+  "author": "dla-tts",
+  "url": "https://huggingface.co/dla-tts/hifigan",
+  "created_at": "2026-12-08T09:45:13.000Z",
+  "updated_at": "2026-12-08T09:52:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "HIFI-GAN",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 928514,
+  "parameters_human": "928514",
+  "storage_bytes": 860317594,
+  "storage_human": "860 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

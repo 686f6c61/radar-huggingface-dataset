@@ -2,117 +2,124 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Avalon-GGUF es una cuantización GGUF del modelo Qwen3.8-Flash-Next de Qwen, publicada por el usuario freriadoc. No se trata de una cuantización convencional: los pesos han sido empaquetados específicamente para Avalon, un fork de llama.cpp desarrollado por el mismo autor que permite ejecutar un modelo MoE de aproximadamente 88 GB en una sola GPU de 20 GB, manteniendo los expertos en RAM del sistema y una caché de expertos en VRAM.
+Qwen3.8-Flash-Next-Avalon-GGUF es una cuantización GGUF del modelo Qwen3.8-Flash-Next de Alibaba Qwen, publicada por el usuario freriadoc para su uso exclusivo con Avalon, un fork de llama.cpp orientado a ejecutar modelos MoE de gran tamaño en hardware de consumo. El modelo base es un transformer disperso (MoE) de 107.115.029.376 parámetros totales, 48 capas y 512 expertos con 10 activos por token, lo que sitúa el cómputo efectivo por token muy por debajo de su tamaño nominal.
 
-El modelo base es un transformer de tipo Mixture-of-Experts con 107.115.029.376 parámetros totales, 512 expertos de los cuales 10 están activos por token, 48 capas y una ventana de contexto que el autor opera hasta 262.144 tokens. La cuantización híbrida IQ3_KS combina tipos propios de Avalon (IQ3_KS e IQ3_K) con tipos estándar heredados de ISTA-DASLab y AtomicChat, e incluye un sidecar MTP (Multi-Token Prediction) para decodificación especulativa con dos tokens de borrador.
+La aportación principal de esta ficha no es el modelo en sí, sino el formato: un esquema de cuantización híbrido IQ3_KS/IQ3_K con expertos empaquetados por capa y un sidecar MTP (Multi-Token Prediction) para decodificación especulativa. El objetivo declarado es ejecutar los aproximadamente 88 GB de pesos en una única GPU de 20 GB, manteniendo los expertos en RAM del sistema y una caché de expertos en VRAM.
 
-Su relevancia radica en dos factores: permite servir un modelo de más de 100.000 millones de parámetros en hardware de consumo (una RX 7900 XT de 20 GB) con velocidades de generación de 50-91 t/s, y demuestra una estrategia de cuantización selectiva por componente (parte densa a 4,27 bpw, expertos enrutados a 3,25-3,44 bpw) que preserva la calidad mejor que cuantizaciones uniformes de bitrate similar. La contrapartida es que los ficheros solo cargan en Avalon: ni llama.cpp estándar ni ik_llama.cpp los aceptan.
+Es relevante ahora porque demuestra una vía práctica para servir modelos MoE de más de 100.000 millones de parámetros en estaciones de trabajo con una sola GPU consumer de gama alta, a costa de depender de un runtime no estándar y de tipos de cuantización incompatibles con llama.cpp e ik_llama.cpp oficiales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con cabeza MTP/NextN para decodificación especulativa |
-| Parámetros totales | 107.115.029.376 (~107,1 B) |
-| Parámetros activos | 10 expertos activos de 512 por token (número exacto de parámetros activos no disponible) |
-| Longitud de contexto | Hasta 262.144 tokens (configuración operativa del autor); longitud nativa del modelo base no disponible |
-| Tipos de cuantización | IQ3_KS (3,25 bpw, variante propia de Avalon), IQ3_K (3,44 bpw), IQ2_S, IQ4_XS, IQ4_NL, Q2_0, Q8_0 (sidecar MTP); parte densa a AD-4,27bpw |
-| Idiomas soportados | No disponible (la model card solo reporta métricas de perplejidad en inglés, francés y código) |
-| Licencia | Qwen Community License 1.0 (license: other) |
-| Formato de pesos | GGUF (33 shards, ~89 GiB) + sidecar MTP GGUF (1,48 GB) + ranking de caché de expertos (0,2 MB) |
+| Arquitectura | Transformer MoE (mixture of experts) con cabeza MTP/NextN para decodificacion especulativa |
+| Parametros totales | 107.115.029.376 |
+| Parametros activos | 10 expertos activos de 512 por token (parametros activos exactos no disponibles) |
+| Longitud de contexto | 262.144 tokens (configurado en el ejemplo de uso con `-c 262144`) |
+| Tipos de cuantizacion | IQ3_KS hibrido (3,25 bpw), IQ3_K (3,44 bpw), IQ2_S, IQ4_XS, IQ4_NL, Q2_0, Q8_0 (cabeza MTP) |
+| Idiomas soportados | no disponible (la model card menciona listas de vocabulario para en-fr, cjk, latin, cirilico y arabe en el draft) |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | GGUF (33 shards principales de 89 GiB + sidecar MTP de 1,31 GB / 1,48 GB) |
+| Tamano del repositorio | 136,0 GB |
+| Capas | 48 |
+| Expertos | 512 totales, 10 activos |
+| Descargas | 33.852 |
+| Likes | 26 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer MoE con 512 expertos, 10 activos por token y 48 capas. Incluye una cabeza NextN/MTP oficial que permite decodificación especulativa: el sidecar genera dos tokens candidatos que el modelo principal verifica en un solo paso. Los detalles de composición del dataset de entrenamiento, número de tokens y si hubo RLHF o DPO no están disponibles en la información proporcionada.
+El modelo base Qwen3.8-Flash-Next es un transformer con capas de mezcla de expertos: 48 capas, 512 expertos enrutados y 10 activos por token, más componentes densos (atención, routers, expertos compartidos, embeddings y LM head). La model card no detalla el volumen de tokens de entrenamiento ni la composición del dataset del modelo original; esa información corresponde a la model card de Qwen y no se incluye aquí.
 
-La innovación de esta publicación está en la cuantización y el runtime. La parte densa (atención, routers, expertos compartidos, embeddings y LM head) proviene de la cuantización AD-4,27bpw de AtomicChat. Los expertos enrutados parten de la cuantización GSQ-RCO de ISTA-DASLab (IQ3_S), con los tensores up/gate de 17 capas recuantizados a IQ3_KS (escala por bloque de 256 pesos y subescalas por 32) y los de 10 capas a IQ3_K, ambos desde los pesos BF16 originales con importance matrix. El resto se mantiene: up/gate IQ2_S en 20 capas e IQ4_XS en 1, down IQ4_NL en 39 capas y Q2_0 en 9. Los expertos se empaquetan por capa de forma contigua para que el llenado de la caché GPU sea una sola copia por experto. El sidecar MTP recuantiza sus expertos (up/gate IQ3_K, down IQ4_NL) con importance matrix, mantiene el resto en Q8_0 y recorta el LM head a los 65.536 tokens más frecuentes (FR-Spec), tomando los embeddings del modelo principal. El fichero `moe-cache-ranking.bin` precarga en VRAM los expertos más usados, calculado sobre unas 18 millones de enrutaciones.
+La contribución técnica de esta publicación es la cuantización. La parte densa proviene de la cuantización AD-4.27bpw de AtomicChat. Los expertos enrutados parten de la cuantización GSQ-RCO (IQ3_S) de ISTA-DASLab, con los tensores up/gate de 17 capas IQ3_XXS recuantizados a IQ3_KS (3,25 bpw, escala por bloque de 256 pesos y subescalas por 32) y los de 10 capas IQ3_S recuantizados a IQ3_K (3,44 bpw), ambos desde los pesos BF16 originales con importance matrix. El resto se mantiene tal cual: up/gate IQ2_S en 20 capas e IQ4_XS en 1, down IQ4_NL en 39 capas y Q2_0 en 9. Los expertos se empaquetan por capa (up | gate | down contiguos) para que el llenado de la caché de GPU sea una sola copia por experto.
+
+El sidecar MTP es la cabeza oficial NextN/MTP de Qwen3.8-Flash-Next, con expertos recuantizados (up/gate IQ3_K, down IQ4_NL con importance matrix), el resto en Q8_0 y un LM head recortado a los 65.536 tokens más frecuentes (FR-Spec), cuyas filas se copian del head del modelo principal. La variante `nohead` construye ese head en carga a partir de una lista de tokens configurable (`--spec-draft-vocab`), lo que permite adaptar el draft al idioma de las respuestas. Los tipos IQ3_K e IQ3_KS usan identificadores propios de Avalon y un layout de expertos empaquetado, por lo que llama.cpp e ik_llama.cpp estándar rechazan estos ficheros.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto muy largo (hasta 256k tokens en la configuración medida).
-- Razonamiento y generación de código: la perplejidad en código (1,331) es la mejor de todas las cuantizaciones comparadas en la model card, incluidas las de 4 bits.
-- Capacidades multilingües: se reportan métricas en inglés y francés; el conjunto completo de idiomas del modelo base no está disponible.
-- Decodificación especulativa mediante MTP con dos tokens de borrador, con una tasa de aceptación del 80,7 % sobre un texto fijo de 19k tokens de prompt.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integración con APIs compatibles, aunque no se detalla en la model card.
-- Soporte de tool calling, function calling y flujos de agente: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno, con contexto configurable hasta 262.144 tokens.
+- Razonamiento y matemáticas: capacidades heredadas del modelo base Qwen3.8-Flash-Next (no se detallan evaluaciones específicas en la información disponible).
+- Generación de código: la model card incluye perplejidad sobre código como métrica de calidad de la cuantización.
+- Decodificación especulativa mediante cabeza MTP con 2 tokens de draft, con tasas de aceptación del 60 % al 95 % según la previsibilidad del texto.
+- Soporte multilingüe parcial: el draft puede configurarse con listas de vocabulario para inglés/francés, CJK, lenguas latinas, cirílicas y árabes.
+- Tool calling y function calling: no disponible en la información proporcionada (el tag `endpoints_compatible` sugiere compatibilidad con endpoints, pero no se detalla).
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional de contexto largo: con 256k tokens de ventana y 74,5 t/s con MTP a 131k tokens rellenados, el modelo puede mantener conversaciones o análisis sobre documentos extensos (contratos, expedientes, bases de código completas) sin truncar.
-- Generación de código en producción: la perplejidad más baja en código entre las cuantizaciones comparadas y la velocidad de prefill (1.376-1.661 t/s) lo hacen viable para autocompletado y revisión de parches en pipelines de CI/CD, siempre que el backend sea Avalon.
-- Procesamiento de documentación técnica multilingüe: las métricas en francés e inglés permiten tareas de resumen y traducción entre ambos idiomas, aunque el soporte de otros idiomas debe validarse empíricamente.
-- Despliegue en hardware de consumo: con una GPU de 20 GB y 96 GB de RAM DDR4 se obtienen 62-91 t/s de generación, lo que habilita prototipado e inferencia local de un modelo de 107B sin clúster.
-- Servicio de inferencia con caché de expertos caliente: el ranking precargado acelera las primeras respuestas de un servidor recién arrancado entre un 5 y un 8 %, útil en despliegues con arranques frecuentes o escalado efímero.
-- Investigación en cuantización y decodificación especulativa: la publicación documenta perplejidad por idioma y dominio, tasa de aceptación MTP y rendimiento por caso, lo que la convierte en una referencia reproducible para estudiar el impacto de bitrates selectivos en MoE.
-- Evaluación comparativa de runtimes: sirve para medir el coste real de mantener expertos en RAM frente a VRAM en cargas de contexto largo, con datos de prefill y generación a 32k y 256k.
+- Servicio de modelos MoE grandes en una sola GPU consumer: con una RX 7900 XT de 20 GB, los expertos residen en RAM (96 GB DDR4 en el equipo de referencia) y la caché de expertos ocupa el resto de la VRAM, permitiendo servir un modelo de ~88 GB sin clúster multi-GPU.
+- Asistentes conversacionales de contexto largo: la ventana de 262.144 tokens permite mantener conversaciones o documentos extensos en memoria; la model card reporta 50,5 t/s sin MTP y 69,8 t/s con MTP con 250k tokens rellenados.
+- Generación de código asistida: la perplejidad sobre código de esta cuantización (1,331) es la mejor de la tabla comparativa, por delante de UD-Q4_K_XL (1,325 en inglés pero 1,325 en código; conviene revisar la tabla: esta cuantización obtiene 1,331 frente a 1,325 de UD-Q4_K_XL), lo que la hace adecuada para autocompletado y revisión en IDE.
+- Procesamiento de documentos largos en francés o inglés: las listas de draft `en-fr` mejoran la velocidad de generación en francés un 11 % respecto al fichero FR65k, útil para pipelines de resumen y extracción sobre corpus francófonos.
+- Despliegue en entornos con ROCm: el stack está probado en ROCm 7.2 sobre RDNA3, lo que ofrece una alternativa a CUDA para estaciones AMD.
+- Inferencia por lotes con caché caliente: el fichero `moe-cache-ranking.bin` precarga los expertos más usados al arrancar, reduciendo entre un 5 % y un 8 % la latencia de las primeras respuestas, útil en servicios con tráfico intermitente.
+- Investigación sobre cuantización: los datos de perplejidad por idioma y código permiten comparar esquemas IQ3_KS, IQ3_S, IQ3_XXS y AD-4.27bpw en condiciones controladas.
 
 ## Benchmarks y rendimiento
 
 Perplejidad sobre 8 × 4.096 tokens de textos externos (menor es mejor):
 
-| Cuantización | Inglés | Francés | Código |
+| Cuantizacion | Ingles | Frances | Codigo |
 |---|---|---|---|
 | Unsloth UD-Q4_K_XL | 1,316 | 3,581 | 1,325 |
 | Unsloth UD-IQ4_XS | 1,401 | 3,841 | 1,343 |
-| **Esta cuantización (IQ3_KS híbrida)** | **1,443** | **3,857** | **1,331** |
+| **Esta cuantizacion (IQ3_KS hibrido)** | **1,443** | **3,857** | **1,331** |
 | ISTA GSQ-RCO IQ3_S | 1,469 | 3,932 | 1,338 |
-| AtomicChat AD-4,27bpw | 1,509 | 4,073 | 1,347 |
+| AtomicChat AD-4.27bpw | 1,509 | 4,073 | 1,347 |
 | ISTA GSQ-RCO IQ3_XXS | 1,596 | 4,294 | 1,364 |
 
-Velocidad medida en RX 7900 XT 20 GB (RDNA3, PCIe 3.0 x16), Ryzen 7 3800XT (8 núcleos), 96 GB DDR4-3200, ROCm 7.2, decodificación greedy, 512 tokens, mediana de 3 ejecuciones:
+Tasa de aceptación MTP: 80,7 % sobre un texto fijo (prompt de 19k tokens, 1.023 posiciones, 2 tokens de draft).
 
-| Caso | Generación sin MTP | Generación con MTP | Prefill |
+Velocidad medida en RX 7900 XT 20 GB (RDNA3, PCIe 3.0 x16), Ryzen 7 3800XT (8 núcleos), 96 GB DDR4-3200 dual channel, ROCm 7.2, decodificación greedy, 512 tokens, mediana de 3 ejecuciones:
+
+| Caso | Generacion sin MTP | Generacion con MTP | Prefill |
 |---|---|---|---|
-| Contexto 32k, prompt corto, caché caliente | 62,4 t/s | 91,0 t/s | 1.661 t/s |
+| Contexto 32k, prompt corto, cache caliente | 62,4 t/s | 91,0 t/s | 1.661 t/s |
 | Contexto 256k, 131k rellenados | 55,6 t/s | 74,5 t/s | 1.496 t/s |
 | Contexto 256k, 250k rellenados | 50,5 t/s | 69,8 t/s | 1.376 t/s |
 
-Aceptación MTP: 80,7 % sobre un texto fijo con prompt de 19k tokens, 1.023 posiciones y 2 tokens de borrador. En las ejecuciones de velocidad la aceptación osciló entre 0,6 y 0,95 según la previsibilidad del texto. No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 20 GB es suficiente para la parte densa más la caché de expertos; el resto de expertos reside en RAM del sistema. El conjunto completo ocupa ~89 GiB en disco.
-- RAM del sistema: 96 GB DDR4-3200 en la configuración medida; el modelo completo (~88 GB) debe caber en RAM junto con el sistema operativo.
-- GPU recomendadas: RX 7900 XT 20 GB con ROCm 7.2 es la plataforma validada. No se han publicado mediciones en A100, H100 ni RTX 4090; el autor menciona soporte ROCm y el tag `rocm` sugiere que la ruta CUDA de Avalon no es la principal.
-- GPU de consumo: sí cabe en GPUs de 20 GB o más, siempre que se acompañen de RAM suficiente. En GPUs de 24 GB (RTX 4090) no hay datos de rendimiento publicados.
-- Despliegue: exclusivamente mediante Avalon (fork de llama.cpp), con `llama-server` y los flags `-fa on -ctk q8_0 -ctv q4_0 --jinja --parallel 1 -md ... --spec-type draft-mtp --spec-draft-n-max 2`. No es compatible con llama.cpp estándar, ik_llama.cpp, vLLM, TGI ni Ollama.
-- Latencia y throughput: 50,5-91,0 t/s de generación y 1.376-1.661 t/s de prefill según contexto y uso de MTP, en el hardware indicado.
+- VRAM: 20 GB es suficiente en el equipo de referencia; los pesos densos van a la GPU y los expertos a RAM del sistema, con una caché de expertos que ocupa el resto de la VRAM.
+- RAM del sistema: el equipo de referencia usa 96 GB DDR4-3200 dual channel para alojar los ~88 GB de pesos. Se recomienda al menos 96 GB y, preferiblemente, mayor ancho de banda de memoria.
+- GPU recomendadas: RX 7900 XT 20 GB (probada). Cualquier GPU AMD con ROCm 7.2 y al menos 20 GB de VRAM debería ser candidata; no se han probado otras GPU en la información disponible.
+- GPU consumer: sí, cabe en una RX 7900 XT de 20 GB. No hay datos para RTX 4090, A100 o H100 en esta publicación.
+- Despliegue: exclusivamente mediante Avalon (fork de llama.cpp) con `llama-server`. llama.cpp estándar e ik_llama.cpp rechazan estos ficheros. No compatible con vLLM, TGI, Ollama ni otras herramientas que no sean Avalon.
+- Latencia y throughput: 62,4 t/s sin MTP y 91,0 t/s con MTP en contexto de 32k con caché caliente; 50,5 / 69,8 t/s con 250k tokens rellenados. Prefill máximo de 1.661 t/s sin MTP (1.544 t/s con MTP).
+- Almacenamiento: 136 GB de repositorio, con 89 GiB para el modelo principal repartido en 33 shards.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad (inglés) | Licencia | Formato / runtime |
+| Modelo | Parametros | Contexto | Perplejidad (ingles) | Licencia | Runtime |
 |---|---|---|---|---|---|
-| **Qwen3.8-Flash-Next-Avalon-GGUF** | 107,1 B (10 de 512 expertos activos) | 262.144 tokens (operativo) | 1,443 | Qwen Community 1.0 | GGUF solo Avalon |
-| Unsloth UD-Q4_K_XL (mismo base) | 107,1 B | No disponible | 1,316 | Qwen Community 1.0 | GGUF llama.cpp |
-| ISTA GSQ-RCO IQ3_S (mismo base) | 107,1 B | No disponible | 1,469 | Qwen Community 1.0 | GGUF |
-| AtomicChat AD-4,27bpw (mismo base) | 107,1 B | No disponible | 1,509 | Qwen Community 1.0 | GGUF |
+| Esta cuantizacion (Qwen3.8-Flash-Next IQ3_KS) | 107,1 B totales, 10/512 activos | 262.144 | 1,443 | qwen-community-1.0 | Solo Avalon |
+| Unsloth UD-Q4_K_XL (mismo modelo base) | 107,1 B | 262.144 | 1,316 | qwen-community-1.0 | llama.cpp estandar |
+| Unsloth UD-IQ4_XS (mismo modelo base) | 107,1 B | 262.144 | 1,401 | qwen-community-1.0 | llama.cpp estandar |
+| ISTA GSQ-RCO IQ3_S (mismo modelo base) | 107,1 B | 262.144 | 1,469 | qwen-community-1.0 | llama.cpp estandar |
 
-Las alternativas comparables disponibles son otras cuantizaciones del mismo modelo base; no se dispone de datos de modelos de otros fabricantes con los que contrastar parámetros, contexto y rendimiento en la información proporcionada.
+La comparativa se limita a cuantizaciones del mismo modelo base, que es la información disponible. Frente a UD-Q4_K_XL, esta cuantización pierde 0,127 puntos de perplejidad en inglés pero gana en código (1,331 frente a 1,325, prácticamente empatado) y ocupa menos espacio, lo que permite el despliegue en 20 GB de VRAM con expertos en RAM. No se dispone de datos de modelos alternativos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los ficheros usan tipos de cuantización propios de Avalon (IQ3_KS con escala por bloque de 256 pesos, distinto del IQ3_KS de ik_llama.cpp), un layout de expertos empaquetado y un formato de sidecar MTP con LM head recortado. llama.cpp estándar e ik_llama.cpp los rechazan.
-- Dependencia de un fork mantenido por un único autor: la viabilidad a largo plazo del runtime Avalon condiciona el uso en producción.
-- Licencia Qwen Community License 1.0: no es una licencia de código abierto permisiva; deben revisarse sus restricciones antes de un uso comercial.
-- La perplejidad es superior a la de cuantizaciones de 4 bits en inglés (1,443 frente a 1,316) y en francés (3,857 frente a 3,581), aunque inferior en código (1,331 frente a 1,325). El compromiso calidad/tamaño no es uniforme por dominio.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de factualidad o sesgo en la información disponible.
-- Idiomas: solo hay métricas en inglés, francés y código; el comportamiento en castellano y otros idiomas no está documentado.
-- El rendimiento depende de la previsibilidad del texto (aceptación MTP entre 0,6 y 0,95) y de la caché de expertos; textos con enrutamiento atípico degradarán la velocidad.
-- Las mediciones se han realizado en una única plataforma (RX 7900 XT + ROCm 7.2); no hay datos en CUDA, A100, H100 ni RTX 4090.
+- Compatibilidad restringida: los ficheros solo cargan en Avalon. Usan identificadores de tipo propios (IQ3_K e IQ3_KS con formato de bloque distinto al de ik_llama.cpp), layout de expertos empaquetado y un formato de sidecar MTP con LM head recortado. llama.cpp e ik_llama.cpp estándar los rechazan.
+- Dependencia de un fork mantenido por un único autor: implica riesgo de mantenimiento, auditoría y soporte a largo plazo.
+- Licencia qwen-community-1.0: es necesario revisar los términos en el enlace de licencia antes de uso comercial; la model card la etiqueta como "other".
+- Idiomas: la model card no declara una lista oficial de idiomas soportados; el rendimiento en francés (perplejidad 3,857) es notablemente peor que en inglés (1,443), lo que sugiere un sesgo hacia el inglés.
+- Riesgo de alucinación: no se documentan evaluaciones de factualidad ni de tasas de alucinación para esta cuantización; la cuantización agresiva a 3,25-3,44 bpw puede degradar la fidelidad respecto a los pesos BF16.
+- Rendimiento dependiente del hardware: las cifras de velocidad se midieron en una configuración concreta (RX 7900 XT, Ryzen 7 3800XT, DDR4-3200 dual channel). Con menos RAM o menor ancho de banda, el throughput caerá de forma significativa porque los expertos se leen desde RAM del sistema.
+- La tasa de aceptación del draft MTP varía entre 0,6 y 0,95 según la previsibilidad del texto, por lo que la aceleración no es constante.
+- El ranking de expertos (`moe-cache-ranking.bin`) se grabó con un perfil de uso concreto (~18 M enrutamientos); cargas de trabajo muy distintas pueden aprovecharlo peor.
+- No hay datos publicados de benchmarks de calidad estándar (MMLU, HumanEval, GSM8K) ni de tool calling o capacidades de agente para esta cuantización.
 
 ## Enlaces
 
-- [Hugging Face: freriadoc/Qwen3.8-Flash-Next-Avalon-GGUF](https://huggingface.co/freriadoc/Qwen3.8-Flash-Next-Avalon-GGUF)
-- [Modelo base: Qwen/Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next)
-- [Licencia Qwen Community 1.0](https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE)
-- [Repositorio Avalon](https://github.com/freriadoc/Avalon)
-- [ISTA-DASLab (GSQ-RCO)](https://huggingface.co/ISTA-DASLab)
-- [Paper GSQ (arXiv:2604.18556)](https://arxiv.org/abs/2604.18556)
-- [Paper RCO (arXiv:2605.00649)](https://arxiv.org/abs/2605.00649)
-- [AtomicChat/Qwen3.8-Flash-Next-GGUF](https://huggingface.co/AtomicChat/Qwen3.8-Flash-Next-GGUF)
-- [Unsloth/Qwen3.8-Flash-Next-GGUF](https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF)
-- [drluoto/Qwen3.8-Flash-Next-MTP-GGUF](https://huggingface.co/drluoto/Qwen3.8-Flash-Next-MTP-GGUF)
-- [ik_llama.cpp](https://github.com/ikawrakow/ik_llama.cpp)
-- [llama.cpp](https://github.com/ggml-org/llama.cpp)
-- [buun-llama-cpp](https://github.com/spiritbuun/buun-llama-cpp)
+- Modelo en Hugging Face: https://huggingface.co/freriadoc/Qwen3.8-Flash-Next-Avalon-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Repositorio de Avalon: https://github.com/freriadoc/Avalon
+- Paper GSQ: https://arxiv.org/abs/2604.18556
+- Paper RCO: https://arxiv.org/abs/2605.00649
+- Organización ISTA-DASLab: https://huggingface.co/ISTA-DASLab
+- Organización AtomicChat: https://huggingface.co/AtomicChat

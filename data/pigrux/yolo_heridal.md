@@ -2,70 +2,110 @@
 
 ## Resumen
 
-El repositorio `Pigrux/yolo_heridal` es un artefacto alojado en Hugging Face bajo la autoría de Pigrux, publicado bajo licencia AGPL-3.0 y etiquetado con la región `us`. Por el identificador del repositorio, el nombre sugiere un modelo basado en la familia YOLO (detección de objetos en imágenes) vinculado a un proyecto o conjunto de datos denominado "heridal", pero la model card no contiene ninguna descripción técnica, y el tamaño del repositorio es de 0.0 GB, lo que indica que no se han subido pesos ni ficheros de configuración.
+YOLO11n ajustado con HERIDAL es un detector de objetos de una sola clase (persona) especializado en imagenes aereas capturadas con dron en entornos naturales. Lo desarrolla Pigrux como proyecto final de la asignatura Aplicaciones y Servicios en la Nube de la Maestria en Sistemas Computacionales del ITESO, y parte de `yolo11n.pt` de Ultralytics preentrenado en COCO, sobre el que se aplica un ajuste fino supervisado con el dataset HERIDAL (imagenes de busqueda y rescate en terreno mediterraneo). El modelo resuelve un problema concreto: localizar personas en fotografias de dron de alta resolucion donde los individuos ocupan pocos pixeles y los detectores genericos fallan estrepitosamente (el YOLO11n sin ajuste cae a AP@0.5 = 0.104 en este dominio).
 
-La información disponible es mínima: no se declara pipeline, no se especifican idiomas, no hay descargas ni interacciones registradas y la model card solo contiene el bloque de licencia. Esto impide confirmar la arquitectura, el número de parámetros, el contexto o cualquier capacidad del modelo. Cualquier uso en producción requeriría contactar con el autor o esperar a que se publique documentación y pesos.
+La relevancia practica del modelo esta en su pipeline de inferencia: no se aplica sobre la foto completa, sino sobre mosaicos de 3 x 3 con 15 % de solape, lo que preserva la escala de las personas y permite alcanzar AP@0.5 = 0.803 en el conjunto de prueba de HERIDAL, muy por encima de alternativas comerciales como Amazon Rekognition (0.505). Se distribuye en dos formatos: pesos PyTorch de Ultralytics (`best.pt`) y un ONNX con entrada fija de 1536 x 1536 pensado para ejecucion en AWS Lambda sobre CPU arm64.
 
-A fecha de la información proporcionada el repositorio no es funcional ni evaluable: se trata de un contenedor vacío con metadatos de licencia. Esta ficha documenta lo que se sabe y marca explícitamente como "no disponible" todo aquello que no puede verificarse.
+Se trata de un modelo pequeno (variante nano de YOLO11, aproximadamente 2,6 M de parametros en la version base) y ligero, disenado para despliegue serverless de bajo coste mas que para competicion de benchmarks generales. Su alcance es deliberadamente estrecho: una unica clase, un unico dominio visual y una licencia AGPL-3.0 heredada de Ultralytics que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere YOLO, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | CNN detectora YOLO11n (Ultralytics), single-stage, anchor-free |
+| Parametros totales | no disponible (YOLO11n base: ~2,6 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible (exportable a ONNX; cuantizacion no documentada) |
+| Idiomas soportados | no aplica (deteccion visual, sin componente linguistico) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible (repositorio de 0.0 GB, sin ficheros) |
+| Formato de pesos | `best.pt` (PyTorch/Ultralytics) y `person.onnx` (ONNX, entrada 1536 x 1536) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura. El identificador `yolo_heridal` apunta a la familia YOLO de detectores de objetos, pero no hay model card, configuración ni pesos que permitan confirmar la variante (YOLOv5, YOLOv8, YOLO11 u otra), el backbone, la resolución de entrada o el número de clases.
+El modelo es un YOLO11n de Ultralytics, una red convolucional single-stage con cabeza de deteccion sin anclas (anchor-free) y asignacion dinamica de etiquetas. Se parte de los pesos preentrenados en COCO y se realiza ajuste fino supervisado con Ultralytics 8.4.226 sobre el dataset HERIDAL en su version PASCAL VOC de Pyrro (Zenodo). El conjunto se divide en 1.391 imagenes de entrenamiento, 155 de validacion y 101 de prueba (estas ultimas no tocadas durante el desarrollo). Cada imagen se fragmenta en 3 x 3 mosaicos con 15 % de solape antes de entrar a la red, de modo que el modelo ve a las personas al mismo tamano relativo que tendran en produccion.
 
-Tampoco hay datos sobre el conjunto de entrenamiento, el número de imágenes, el régimen de aumentación de datos ni si se aplicó algún tipo de destilación o ajuste fino. El repositorio, con 0.0 GB, no contiene artefactos que permitan inspeccionar la arquitectura de forma indirecta.
+La configuracion de entrenamiento usa `imgsz=1536`, 100 epocas con `patience=20` (no se activo), batch automatico de 14, optimizador auto (AdamW con LR maxima aproximada de 0.002), 3 epocas de calentamiento, `flipud=0.5`, AMP y semilla fija 0. El entrenamiento se completo en 63 minutos en una RTX 5090 de 24 GB, con la mejor epoca en la 84. No se documenta uso de RLHF ni de tecnicas de alineacion, algo esperable en un detector visual. La innovacion tecnica relevante no esta en la arquitectura sino en el pipeline: division en mosaicos, inferencia por mosaico a 1536 px, NMS intra-mosaico con IoU 0.45 y union inter-mosaico tipo SAHI (se fusionan cajas cuando la interseccion cubre al menos la mitad de la menor).
 
 ## Capacidades
 
-- No se puede confirmar ninguna capacidad del modelo a partir de la información disponible.
-- Por el nombre del repositorio, cabría esperar detección de objetos en imágenes, pero no hay evidencia documental ni pesos que lo respalden.
-- No hay información sobre tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No se declara soporte de visión, audio ni modos de razonamiento extendido.
+- Deteccion de personas en imagenes aereas RGB capturadas con dron en paisajes naturales (una unica clase: `persona`).
+- Inferencia sobre mosaicos de alta resolucion (hasta 1536 x 1536 por recorte) con agregacion de cajas entre mosaicos.
+- Exportacion a ONNX con entrada fija `[1, 3, 1536, 1536]` en float32 normalizado [0, 1] y letterbox con relleno gris 114.
+- Salida tensorial `[1, 5, 48384]` con centro x, centro y, ancho, alto y puntuacion de persona por prediccion.
+- NMS no incluido en el grafo ONNX: debe aplicarse externamente (IoU 0.45 intra-mosaico y fusion SAHI entre mosaicos).
+- Ejecucion en CPU arm64 (AWS Lambda con 3.008 MB de memoria) sin dependencia de GPU.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un detector visual.
+- No dispone de modo thinking, vision generativa, audio ni otras capacidades multimodales mas alla de la deteccion de objetos.
 
 ## Casos de uso
 
-- No es posible proponer casos de uso concretos y realistas sin pesos, documentación ni especificaciones verificables.
-- Cualquier aplicación práctica (por ejemplo, detección de objetos en imágenes aéreas o industriales) sería especulativa y no puede respaldarse con la información del repositorio.
-- Se recomienda no planificar integraciones en producción hasta que el autor publique la model card, los pesos y las métricas de evaluación.
+- Busqueda y rescate en entornos naturales: el modelo se integra en un pipeline serverless (S3 -> SQS -> Lambda -> DynamoDB -> SNS) donde cada fotografia subida por un dron se trocea en 9 mosaicos, se infiere en ONNX sobre CPU y las detecciones se persisten y notifican por correo al equipo de rescate, acelerando el triaje humano de cientos de imagenes.
+- Triaje automatico de barridos fotograficos: dado un vuelo completo de un dron sobre una zona de busqueda, el modelo prioriza las fotografias con detecciones de alta confianza para que el operador las revise primero, reduciendo el tiempo medio de localizacion.
+- Monitorizacion de aforo en espacios naturales: sobre imagenes aereas de playas, senderos o areas recreativas se pueden contar personas por recorte y agregar los resultados para estimar densidad, siempre con revision humana dado el riesgo de falsos positivos en rocas y sombras.
+- Apoyo a equipos de proteccion civil y emergencias: integrado como capa de preprocesado en plataformas de gestion de incidentes, marca automaticamente candidatos en las imagenes recibidas antes de que un analista las abra.
+- Investigacion en vision aerea aplicada a salvamento: sirve como baseline reproducible (pesos, dataset, configuracion y metrica documentados) para comparar nuevas tecnicas de deteccion de personas en imagenes de dron.
+- Docencia y proyectos academicos de cloud: el modelo es un ejemplo completo de despliegue serverless con inferencia ONNX en Lambda, util para asignaturas de arquitecturas cloud y MLOps por su bajo coste y su trazabilidad de metricas.
+- Vigilancia de zonas restringidas o peligrosas: deteccion de presencia humana en areas de acceso prohibido (canteras, laderas con riesgo de desprendimiento) a partir de vuelos periodicos, con alerta cuando el numero de detecciones supera un umbral.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en el conjunto de prueba de HERIDAL (101 fotos, 337 personas), medidos por foto completa con 3 x 3 mosaicos y la union de cajas de produccion. Criterio Pascal VOC (IoU >= 0.5).
+
+| Confianza minima | Recall | Precision | F1 |
+|---|---|---|---|
+| 0.25 | 0.834 | 0.846 | 0.840 |
+| 0.50 | 0.792 | 0.908 | 0.846 |
+| 0.70 | 0.727 | 0.935 | 0.818 |
+
+AP@0.5 global en prueba: 0.803.
+
+Comparativa en las mismas 101 fotos, 3 x 3 mosaicos y confianza minima 0.25:
+
+| Detector | AP@0.5 | Recall | Precision |
+|---|---|---|---|
+| Este modelo | 0.803 | 0.834 | 0.846 |
+| Amazon Rekognition (DetectLabels) | 0.505 | 0.570 | 0.736 |
+| YOLO11n de COCO sin ajuste | 0.104 | 0.119 | 0.755 |
+
+Validacion de Ultralytics por mosaico (no comparable directamente con la tabla de prueba): mAP50 = 0.950, mAP50-95 = 0.658, precision 0.897, recall 0.929.
+
+Latencia: aproximadamente 11 segundos por fotografia de 4000 x 3000 (9 mosaicos) en AWS Lambda arm64 con 3.008 MB de memoria y solo CPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos que cargar).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de YOLO11n y la entrada de 1536 x 1536, el uso es bajo (del orden de pocos GB en FP32 en GPU).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor entreno en una RTX 5090 de 24 GB, pero la inferencia no requiere esa capacidad.
+- Cabe en GPU consumer: si, practicamente cualquier GPU con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, etc.).
+- Despliegue en CPU: validado en AWS Lambda arm64 con 3.008 MB de memoria y ~11 s por foto de 4000 x 3000.
+- Opciones de despliegue: Ultralytics (PyTorch) para `best.pt`, onnxruntime para `person.onnx`; exportable a otros formatos via Ultralytics (TensorRT, OpenVINO, CoreML, etc.), aunque no se documentan en la model card.
+- Latencia y throughput: ~11 s por fotografia completa (9 mosaicos) en Lambda CPU; no se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No puede establecerse una comparativa con otras variantes de YOLO u otros detectores de objetos porque faltan los datos mínimos del modelo (parámetros, resolución de entrada, mAP, conjunto de evaluación).
+| Modelo | Parametros | Contexto/entrada | Rendimiento en HERIDAL | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pigrux/yolo_heridal | YOLO11n (~2,6 M) | 1536 x 1536 por mosaico | AP@0.5 = 0.803 | AGPL-3.0 | Hugging Face |
+| YOLO11n (COCO, sin ajuste) | ~2,6 M | 1536 x 1536 por mosaico | AP@0.5 = 0.104 | AGPL-3.0 | Ultralytics |
+| Amazon Rekognition (DetectLabels) | no disponible | imagen completa gestionada | AP@0.5 = 0.505 | propietaria (servicio) | AWS |
+
+No se dispone de datos de otros detectores de personas en imagenes aereas (por ejemplo, variantes de YOLOv8 ajustadas a HERIDAL) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio vacío: 0.0 GB y sin ficheros de pesos, configuración ni tokenizador.
-- Model card reducida al bloque de licencia, sin descripción, uso previsto ni limitaciones declaradas por el autor.
-- Sin descargas ni interacciones: no hay evidencia de uso o validación por parte de la comunidad.
-- La licencia AGPL-3.0 impone obligaciones copyleft fuertes: cualquier distribución o servicio en red basado en el modelo obliga a liberar el código fuente correspondiente. Es una restricción relevante para uso comercial en productos cerrados.
-- Riesgo de sesgos y alucinaciones: no evaluable sin pesos ni datos de entrenamiento.
-- No debe asumirse que el modelo existe operativamente solo por el nombre del repositorio.
+- Evaluacion restringida a HERIDAL: paisajes mediterraneos, luz diurna, RGB y alturas de vuelo de aproximadamente 40 a 65 m. En otros terrenos, condiciones de iluminacion, camaras o altitudes el rendimiento puede degradarse de forma significativa.
+- Falsos positivos documentados con rocas, sombras y objetos diversos, especialmente a confianzas bajas; conviene operar con umbrales de 0.5 o superiores si se prioriza precision (0.908 a costa de recall 0.792).
+- Personas situadas en el borde entre dos mosaicos pueden generar dos cajas duplicadas; la fusion SAHI mitiga pero no elimina el problema.
+- No es un sustituto de la revision humana en una mision de busqueda real: el autor lo presenta explicitamente como herramienta de apoyo al triaje.
+- Licencia AGPL-3.0 heredada de Ultralytics: cualquier uso en red o distribucion del software derivado obliga a liberar el codigo bajo la misma licencia, lo que puede ser incompatible con productos comerciales cerrados.
+- El dataset HERIDAL usado para el entrenamiento se distribuye en Zenodo con CC BY 3.0, lo que anade obligacion de atribucion si se redistribuye el modelo o se publican resultados derivados.
+- Una unica clase (`persona`): no detecta vehiculos, animales ni otros objetos de interes en rescate.
+- Sin NMS embebido en el ONNX: un integrador que cargue el modelo sin aplicar NMS obtendra salidas crudas inutilizables; es un paso obligatorio del pipeline.
+- Sin datos publicados sobre sesgos demograficos, robustez frente a oclusiones severas o comportamiento nocturno/infrarrojo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Pigrux/yolo_heridal
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Pigrux/yolo_heridal
+- Repositorio de Ultralytics YOLO11: https://github.com/ultralytics/ultralytics
+- Paper de HERIDAL (Božić-Štulić et al., IJCV 2019): https://doi.org/10.1007/s11263-019-01177-1
+- Dataset HERIDAL en formato keras-retinanet PASCAL VOC (Pyrro, Zenodo 2021): https://doi.org/10.5281/zenodo.5662350

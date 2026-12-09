@@ -77,31 +77,5 @@
       "value": 78.49
     }
   ],
-  "sources": [
-    {
-      "title": "Livres en kg : convertisseur lbs → kg instantané (sport, bagages, …",
-      "url": "https://www.lecalculateur.fr/convertisseur-livre-kg/",
-      "snippet": "Mar 9, 2026 · Vous cherchez à convertir des livres en kg rapidement ? Notre convertisseur livre-kilogramme en ligne vous permet de …"
-    },
-    {
-      "title": "Conversion de Livres en Kilogrammes",
-      "url": "https://www.metric-conversions.org/fr/poids/livres-en-kilogrammes.htm",
-      "snippet": "Cela signifie que pour convertir des livres en kilogrammes, il vous suffit de multiplier le nombre de livres par 0,453592 pour obtenir le …"
-    },
-    {
-      "title": "Convert Livres a Kilos (lb → kg)",
-      "url": "https://convertlive.com/fr/u/convert/livres/a/kilos",
-      "snippet": "Effectuer une conversion entre les unités (lb → kg) ou consultez le tableau de conversion."
-    },
-    {
-      "title": "750 lbs to kg Converter",
-      "url": "https://lb-to-kg.com/lbs-to-kg/750-lbs-to-kg/",
-      "snippet": "Convert 750 pounds to kilograms. 750 lbs equals 340.19 kg."
-    },
-    {
-      "title": "Livres en kg : convertisseur lb → kg | Poids.org",
-      "url": "https://poids.org/livres-en-kg/",
-      "snippet": "Pour convertir des livres en kg, multipliez par 0,453 6 : un poids affiché en livres (lb ou lbs) — sur une balance américaine, un haltère …"
-    }
-  ]
+  "sources": []
 }

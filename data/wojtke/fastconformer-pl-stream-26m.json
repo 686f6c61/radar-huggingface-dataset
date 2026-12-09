@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "wojtke/fastconformer-pl-stream-26m",
+  "slug": "wojtke-fastconformer-pl-stream-26m",
+  "author": "wojtke",
+  "url": "https://huggingface.co/wojtke/fastconformer-pl-stream-26m",
+  "created_at": "2026-12-09T12:04:23.000Z",
+  "updated_at": "2026-12-09T12:04:58.000Z",
+  "license": "evaluation-only",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "nemo",
+    "onnx",
+    "automatic-speech-recognition",
+    "streaming",
+    "fastconformer",
+    "ctc",
+    "polish",
+    "pl",
+    "base_model:nvidia/stt_en_fastconformer_hybrid_medium_streaming_80ms",
+    "base_model:quantized:nvidia/stt_en_fastconformer_hybrid_medium_streaming_80ms",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 171993760,
+  "storage_human": "172 MB",
+  "context_length": null,
+  "base_model": "nvidia/stt_en_fastconformer_hybrid_medium_streaming_80ms",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

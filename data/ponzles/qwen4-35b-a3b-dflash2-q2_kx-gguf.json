@@ -5,7 +5,7 @@
   "author": "ponzles",
   "url": "https://huggingface.co/ponzles/Qwen4-35B-A3B-DFlash2-Q2_KX-GGUF",
   "created_at": "2026-12-08T17:50:52.000Z",
-  "updated_at": "2026-12-08T17:55:50.000Z",
+  "updated_at": "2026-12-08T21:56:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

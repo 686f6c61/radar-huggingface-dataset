@@ -67,31 +67,5 @@
       "value": 0.147762
     }
   ],
-  "sources": [
-    {
-      "title": "WhatsApp Web",
-      "url": "https://web.whatsapp.com/",
-      "snippet": "Log in to WhatsApp Web for simple, reliable and private messaging on your desktop. Send and receive messages and files with …"
-    },
-    {
-      "title": "arabellako22/microduck-walk-seed42 · Hugging Face",
-      "url": "https://huggingface.co/arabellako22/microduck-walk-seed42",
-      "snippet": "This repository documents a personal study run that installs Pollen Robotics' Microduck simulator, trains a flat-ground walking policy with PPO, exports the normalized policy to ONNX, and validates the release artifacts before upload."
-    },
-    {
-      "title": "arabellako22 (Ara Ko) - Hugging Face",
-      "url": "https://huggingface.co/arabellako22",
-      "snippet": "Ara Ko arabellako22 Follow AI & ML interests None yet Recent Activity updateda bucket1 day ago"
-    },
-    {
-      "title": "Microduck - A tiny biped robot you can teach new tricks | Pollen Robotics",
-      "url": "https://pollen-robotics.com/microduck/",
-      "snippet": "Microduck is a 25 cm biped robot with 15 motors, a camera, LiDAR and a grasping beak. Playable out of the box, and its open-source stack lets you train new behaviours in simulation and run them on the robot. Pre-order at $399."
-    },
-    {
-      "title": "GitHub - pollen-robotics/microduck: A Tiny biped duck robot",
-      "url": "https://github.com/pollen-robotics/microduck",
-      "snippet": "A Tiny biped duck robot 🦆. Contribute to pollen-robotics/microduck development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

@@ -2,108 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER es una cuantización de precisión mixta en formato Apple MLX (oQ4e) del modelo base de DavidAU, un merge de la familia Qwen3.8 de 27B orientado a razonamiento, código y uso de agentes. La publica Solstice-AI como release de servicio para Apple Silicon, con el objetivo de comprimir la red completa de 27B en unos 17 GB de RAM para que funcione en MacBook de 16 GB y 24 GB mediante los runtimes Anvil y MLX-LM.
+Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER es una cuantización mixta de 4 bits en formato Apple MLX (etiqueta oQ4e) del modelo base de DavidAU, un merge del Qwen 3.8 de 27B orientado a razonamiento y código. La publica Solstice-AI como release de servicio para Apple Silicon, con el objetivo de comprimir una red de 27.781 millones de parámetros en unos 17 GB de pesos para que quepa en MacBook de 16 GB y 24 GB de memoria unificada. El checkpoint se presenta con 262.144 tokens de contexto nativo y un motor propio de inferencia, Anvil, sobre Metal.
 
-El modelo hereda del base una arquitectura híbrida de atención lineal (Gated Delta Recurrent Network en el 75 % de las capas) combinada con GQA global en el 25 % restante, lo que reduce la complejidad de memoria del contexto largo. Declara 262 144 tokens de contexto nativo y un total de 27 781 427 952 parámetros según los pesos en safetensors.
+El modelo hereda la arquitectura Qwen 3.8 híbrida: aproximadamente el 75 % de las capas usan atención lineal Gated Delta Recurrent Network con complejidad de memoria O(1), y el 25 % restante emplea Grouped-Query Attention global. Sobre esa base, DavidAU aplica un merge de pesos GAIN (Guided Activation Interleaved Normalization) y una ablación de alineamiento del Proyecto Heretic que elimina los vectores de rechazo, de ahí la etiqueta "uncensored". La cuantización oQ4e es no uniforme y está calibrada con una importance matrix que conserva en mayor profundidad de bits las cabezas de atención y las proyecciones de router críticas.
 
-Su relevancia actual reside en dos factores: por un lado, la posibilidad de ejecutar un modelo de razonamiento de 27B con contexto de 262K en hardware de consumo Apple; por otro, el empaquetado «uncensored» (Project Heretic) que elimina los vectores de rechazo, algo que interesa a equipos de seguridad y desarrollo de sistemas pero que conlleva riesgos de alineación importantes.
+La relevancia del release es doble: por un lado, demuestra que un modelo de 27B puede servirse en hardware de consumo Apple con contexto largo; por otro, la model card reclama una victoria en 9 de 9 disciplinas frente a Claude Opus 4.6 Max bajo el arnés de evaluación de Claude Code. Esos números proceden exclusivamente del autor y no están verificados de forma independiente, por lo que deben tratarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 75 % capas de atención lineal GDN (Gated Delta Recurrent Network) + 25 % GQA global; merge GAIN de pesos |
-| Parametros totales | 27 781 427 952 (~27,8B) |
-| Parametros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | 262 144 tokens (262K) nativo |
-| Tipos de cuantizacion | oQ4e (4 bits de precisión mixta calibrada con importance matrix); el modelo base admite otras cuantizaciones no detalladas |
+| Arquitectura | Transformer híbrido Qwen 3.8: ~75 % capas de atención lineal GDN (Gated Delta Recurrent Network) + ~25 % capas de Grouped-Query Attention global |
+| Parametros totales | 27.781.427.952 (27,78 B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantizacion | oQ4e (4 bits mixto calibrado con importance matrix); el repositorio base ofrece otras variantes no detalladas |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato Apple MLX (oQ4e); repositorio de 17,0 GB |
-| Pipeline | image-text-to-text |
-| Libreria | mlx |
-| Modelo base | DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU |
+| Formato de pesos | safetensors en formato MLX (librería mlx); repo de 17,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un transformer híbrido en el que el 75 % de las capas emplean atención lineal del tipo Gated Delta Recurrent Network, con complejidad de memoria O(1) respecto a la longitud de secuencia, y el 25 % restante usa Grouped-Query Attention global. Esta combinación busca mantener la calidad de recuperación de la atención completa en las capas críticas mientras se abarata el coste del contexto de 262K tokens. Sobre esa base, DavidAU aplica un merge de pesos denominado Cold Fusion GAIN (Guided Activation Interleaved Normalization), que combina checkpoints de razonamiento sin degradación declarada, y una abliteración de alineación (Project Heretic) que elimina los vectores de rechazo del modelo original.
+La arquitectura es un transformer híbrido de la familia Qwen 3.8. La mayor parte de las capas sustituye la atención cuadrática por bloques GDN de atención lineal recurrente, lo que reduce el coste de memoria del contexto a O(1) por capa; el resto mantiene GQA global para preservar la calidad en dependencias de largo alcance. Sobre el modelo base, DavidAU aplica un merge GAIN que intercala y normaliza activaciones para combinar pesos de distintos checkpoints sin degradación aparente, y una ablación de alineamiento (Proyecto Heretic) que elimina los patrones de rechazo aprendidos durante el ajuste. El resultado se etiqueta como "Fable" y "Cold Fusion", nombres comerciales del autor que no describen una técnica verificable de forma independiente.
 
-La cuantización de Solstice-AI es una oQ4e no uniforme: los pesos se distribuyen en 4 bits salvo cabezas de atención y proyecciones de router seleccionadas, que se mantienen a mayor profundidad de bits según el informe de importance matrix (`oq_imatrix_report.json`). El resultado ocupa 17,02 GB y preserva, según el autor, 719 puntos en ARC-C frente a los 735 de la versión de 8 bits. También se integra una cabeza de decodificación especulativa (MTP, Multi-Token Prediction) de doble flujo que genera dos tokens por pasada, con una aceleración declarada de 1,72x a 2,20x en Apple Silicon. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La cuantización oQ4e de Solstice-AI es un esquema de 4 bits no uniforme guiado por un informe de importance matrix (`oq_imatrix_report.json`): las cabezas de atención y las proyecciones de router se mantienen a mayor profundidad de bits para conservar el rendimiento en razonamiento abstracto. El modelo incorpora además una cabeza de Multi-Token Prediction (MTP) de doble flujo que actúa como borrador especulativo y genera dos tokens por paso forward, con una aceleración declarada de 1,72x a 2,20x en Apple Silicon. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de varios pasos, con modo de cadena de pensamiento (etiquetas think) según los tags del modelo.
-- Generación y depuración de código, incluyendo tareas de repositorio completo (tags swe-bench y swe-bench-pro).
-- Razonamiento científico y abstracción de nivel avanzado (resultados declarados en ARC-C y ARC-E).
-- Seguimiento de restricciones complejas en instrucciones (IFBench) y flujos de trabajo multiarchivo de largo horizonte (CoWorkBench).
-- Control de sistemas operativos y autonomía en entornos de escritorio y móviles (OSWorld-Verified, AndroidWorld).
-- Capacidades multimodales de entrada imagen-texto según el pipeline declarado (image-text-to-text).
-- Soporte de tool calling y function calling implícito en los escenarios de agentes evaluados (no se detalla el esquema exacto en la información disponible).
-- Multilingüe limitado a inglés y chino.
-- Decodificación especulativa con MTP para acelerar la inferencia en Metal.
+- Generación de texto y razonamiento multi-paso con modo de cadena de pensamiento (etiquetas think).
+- Generación y depuración de código, con orientación declarada a tareas de ingeniería de software agéntica (SWE-bench, SWE-bench Pro, LiveCodeBench).
+- Control de entornos de escritorio y móviles (OSWorld, AndroidWorld) según las evaluaciones del autor.
+- Seguimiento de restricciones complejas en instrucciones largas (IFBench) y flujos de trabajo multi-archivo de horizonte largo (CoWorkBench).
+- Procesamiento de imagen y texto: el pipeline declarado es image-text-to-text, aunque la model card no detalla el codificador visual ni la resolución soportada.
+- Capacidades multilingües limitadas a inglés y chino.
+- Sin filtros de rechazo por ablación, lo que permite contenido que otros modelos alineados bloquearían.
+- Decodificación especulativa integrada mediante la cabeza MTP.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Agente de ingeniería de software: el modelo puede resolver incidencias sobre repositorios completos y ejecutar parches en pipelines de CI/CD, aprovechando su contexto de 262K para cargar árboles de proyecto y trazas de error sin truncar.
-- Asistente de programación en local para desarrolladores con MacBook: al ocupar 17 GB, cabe en equipos de 24 GB y permite autocompletado, revisión de código y explicación de diffs sin enviar código a la nube.
-- Automatización de tareas de escritorio: con los resultados declarados en OSWorld-Verified y AndroidWorld, puede emplearse en agentes que operan interfaces gráficas, rellenan formularios o gestionan flujos administrativos repetitivos.
-- Análisis de documentos largos: informes técnicos, expedientes o bases de código de gran extensión caben en la ventana de 262K tokens, lo que permite resumir y extraer conclusiones sin fragmentar el material.
-- Investigación en seguridad ofensiva y análisis de sistemas: el carácter «uncensored» del modelo permite explorar escenarios de explotación y hardening sin los rechazos del modelo original, siempre bajo un marco de uso autorizado.
-- Razonamiento científico asistido: la puntuación declarada en ARC-C (735 en 8 bits, 719 en esta cuantización) lo hace adecuado para preguntas de abstracción científica en entornos educativos o de investigación.
-- Generación de documentación técnica multilingüe inglés-chino: útil para equipos con documentación en ambos idiomas, aunque no cubre castellano de forma nativa.
+- Asistente de programación en local para desarrolladores con Mac: el modelo cabe en 17 GB y puede ejecutarse con 262K de contexto, lo que permite cargar un repositorio mediano completo en la ventana y hacer preguntas sobre él sin enviar código a la nube.
+- Depuración de repositorios completos: con contexto largo y capacidades declaradas de SWE-bench, se puede usar para localizar la causa raíz de fallos en tests y proponer parches sobre múltiples archivos.
+- Automatización de flujos multi-archivo: para tareas de refactorización que requieren mantener coherencia entre decenas de ficheros, el contexto nativo evita trocear el proyecto en fragmentos.
+- Agentes de control de escritorio: las evaluaciones declaradas en OSWorld y AndroidWorld sugieren uso en agentes que operan interfaces gráficas, por ejemplo para testing automatizado de aplicaciones.
+- Procesamiento de documentación técnica con imágenes: al aceptar entrada image-text-to-text, puede extraer información de diagramas de arquitectura o capturas junto al texto.
+- Investigación sobre alineamiento y ablación: al ser un modelo con los vectores de rechazo eliminados, sirve como objeto de estudio para medir el efecto de la ablación en seguridad y utilidad.
+- Despliegue de API compatible con OpenAI en hardware Apple: Anvil permite servir el modelo como endpoint HTTP en un Mac Studio o MacBook, útil para prototipos y equipos pequeños.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del autor y no han sido verificados de forma independiente. Se presentan tal cual, con la advertencia de que las cifras de ARC-C y ARC-E se expresan en puntuación absoluta y no en porcentaje.
+Los datos siguientes proceden exclusivamente de la model card del autor. No se han verificado de forma independiente y las cifras de ARC se expresan como recuento de aciertos, no como porcentaje.
 
-| Suite | Enfoque | Modelo (esta cuantización) | Claude Opus 4.6 Max | Diferencia |
+| Suite | Enfoque | Modelo (según autor) | Claude Opus 4.6 Max | Margen declarado |
 |---|---|---|---|---|
 | SWE-bench Pro | Ingeniería de software agéntica | 61,7 % | 53,4 % | +8,3 |
 | LiveCodeBench v6 | Resolución de problemas en tiempo real | 90,3 % | 88,8 % | +1,5 |
 | QwenSWEBench | Depuración de repositorio completo | 79,0 % | 63,8 % | +15,2 |
-| OSWorld-Verified | Control de SO de escritorio | 84,3 % | 72,7 % | +11,6 |
+| OSWorld-Verified | Control de sistema operativo | 84,3 % | 72,7 % | +11,6 |
 | AndroidWorld | Autonomía en SO móvil | 81,9 % | 62,0 % | +19,9 |
 | IFBench | Seguimiento de restricciones complejas | 79,5 % | 62,5 % | +17,0 |
-| CoWorkBench | Flujos multiarchivo de largo horizonte | 70,7 % | 68,2 % | +2,5 |
-| ARC-C | Abstracción científica | 735 (8 bits) / 719 (4 bits) | ~710-720 | Nivel frontier |
-| ARC-E | Razonamiento de sentido común | 882 | ~870 | Superior |
+| CoWorkBench | Flujos multi-archivo de horizonte largo | 70,7 % | 68,2 % | +2,5 |
+| ARC-C (Challenge) | Abstracción científica | 735 (8 bits) / 719 (4 bits) | ~710–720 | No aplica |
+| ARC-E (Easy) | Razonamiento de sentido común | 882 | ~870 | No aplica |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otras suites estándar de conocimiento general.
+Condiciones declaradas de evaluación: arnés de Claude Code, contexto de 256K, temperatura 1,0 y top_p 0,95. No se especifica el número de muestras ni el protocolo exacto de cada suite.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 17,02 GB para los pesos en oQ4e; el contexto de 262K requiere memoria adicional para la caché KV, aunque la atención lineal GDN reduce su crecimiento respecto a un transformer clásico.
-- GPU recomendadas: Apple Silicon con memoria unificada; el autor indica funcionamiento en MacBook de 16 GB y 24 GB. No se declara soporte para GPU NVIDIA o AMD en esta cuantización concreta.
-- Cabe en GPU de consumo: sí, en equipos Apple con 16 GB o más de memoria unificada; no se garantiza en GPU discretas de consumo por el formato MLX.
-- Opciones de despliegue: Anvil Runtime (Metal, recomendado por el autor, con API y gestión de registro), MLX-LM; llama.cpp, Ollama, vLLM y TGI no se mencionan como compatibles con este checkpoint.
-- Latencia y throughput: el autor declara una aceleración de 1,72x a 2,20x gracias a la decodificación especulativa MTP en Apple Silicon, sin cifras absolutas de tokens por segundo.
+- VRAM/RAM estimada: 17,02 GB de pesos en oQ4e; con contexto de 262K la caché KV de las capas GQA añade varios GB adicionales, por lo que en la práctica se recomienda 24 GB o más de memoria unificada para aprovechar el contexto completo.
+- Hardware objetivo: Apple Silicon con memoria unificada. La model card afirma ejecución en MacBook de 16 GB y 24 GB; en 16 GB el contexto útil será muy inferior a 262K.
+- GPU dedicadas: el formato MLX no es compatible con CUDA. No hay pesos GGUF ni safetensors estándar publicados en este repositorio, por lo que no se puede ejecutar directamente en A100, H100 ni RTX 4090 sin reconvertir el checkpoint.
+- Despliegue: motor Anvil (repositorio Solstice-Labs/anvil) sobre Metal, o MLX-LM. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Aceleración: decodificación especulativa MTP con 1,72x–2,20x de mejora declarada en Apple Silicon.
+- Latencia y throughput: no disponibles más allá del factor de aceleración por MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-TURBO-Fable-Cold-Fusion (esta cuantización) | ~27,8B | 262K | Apache 2.0 | MLX oQ4e, 17 GB | Orientado a código y agentes, sin rechazos |
-| Modelo base DavidAU (sin cuantizar) | ~27,8B | 262K | Apache 2.0 | Safetensors completo | Mayor precisión, más memoria |
-| Claude Opus 4.6 Max | no disponible | no disponible | Propietaria | API | Referencia de comparación del autor; los márgenes declarados no están verificados |
-| Qwen3 estándar de tamaño similar | no disponible | no disponible | Apache 2.0 | Múltiples formatos | Alternativa sin merge ni abliteración |
+| Qwen3.8-27B-TURBO-Fable-Cold-Fusion (este) | 27,78 B | 262.144 | Apache 2.0 | MLX safetensors oQ4e | Hugging Face, 318 descargas |
+| Modelo base DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU | 27,78 B (estimado) | no disponible | Apache 2.0 | safetensors (no confirmado) | Hugging Face |
+| Claude Opus 4.6 Max | no disponible | no disponible | propietaria | API cerrada | Anthropic API |
 
-La comparación con modelos de la familia Qwen3 originales no puede cuantificarse porque la información disponible no incluye sus especificaciones exactas.
+La comparación con Claude Opus 4.6 Max solo puede hacerse a través de las cifras declaradas por el autor, que no son reproducibles sin acceso al arnés y a los conjuntos de evaluación. Frente a otras cuantizaciones del mismo modelo base (GGUF de 4 bits para llama.cpp, por ejemplo), la diferencia principal es el formato MLX y la calibración por importance matrix, que el autor vincula a una pérdida de solo 16 puntos en ARC-C (735 a 719) al pasar de 8 a 4 bits.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks declarados proceden del autor y no se han replicado de forma independiente; deben tomarse con cautela, especialmente las comparaciones con Claude Opus 4.6 Max.
-- El modelo está abliterado (Project Heretic): no rechaza peticiones potencialmente dañinas, lo que exige controles de uso y revisión legal antes de desplegarlo en producción.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está evaluado y probablemente sea inferior.
-- Riesgo de alucinación inherente a los modelos de 27B, agravado por la eliminación de mecanismos de rechazo que podrían haber filtrado respuestas inseguras.
-- La cuantización de 4 bits puede degradar tareas de razonamiento fino; el propio autor reconoce una caída de 735 a 719 en ARC-C respecto a 8 bits.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no hay soporte declarado para CUDA ni ROCm en este checkpoint.
-- El pipeline image-text-to-text sugiere capacidades multimodales, pero la información disponible no detalla el codificador visual ni su calidad.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y de los checkpoints fusionados antes de un uso comercial.
+- Las cifras de benchmarks proceden únicamente del autor y no han sido verificadas de forma independiente; la afirmación de superar a Claude Opus 4.6 Max en 9 de 9 disciplinas debe tomarse como no confirmada.
+- La ablación de alineamiento elimina los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido dañino, ilegal o inseguro en producción. No es apto para aplicaciones expuestas a usuarios sin filtros externos.
+- Riesgo de alucinación no cuantificado: no hay datos de evaluación de factualidad ni de calibración.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está evaluado y previsiblemente será inferior.
+- El formato MLX restringe el despliegue a hardware Apple Silicon; no hay pesos GGUF ni CUDA en este repositorio.
+- El contexto de 262K es nominal: en configuraciones de 16 GB de memoria unificada la ventana efectiva será mucho menor por el coste de la caché KV.
+- La licencia Apache 2.0 del checkpoint no exime de revisar las condiciones del modelo base y de los datos de entrenamiento originales, no documentados aquí.
+- El ecosistema alrededor del modelo (motor Anvil, marcas "Cold Fusion", "Fable", "TurboQuant") es de autor único y carece de validación externa; conviene auditar el código del motor antes de usarlo en producción.
+- La model card está truncada en la información disponible, por lo que pueden faltar detalles de despliegue y de la receta de cuantización.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-mlx-oQ4e
+- Modelo en Hugging Face: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-mlx-oQ4e
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
-- Repositorio de reproducción: https://huggingface.co/Solstice-AI/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-NEO-CODER-mlx-oQ4e/tree/main/reproduce
-- Runtime Anvil: https://github.com/Solstice-Labs/anvil
+- Perfil del autor del merge: https://huggingface.co/DavidAU
+- Perfil de Solstice-AI: https://huggingface.co/Solstice-AI
+- Motor Anvil: https://github.com/Solstice-Labs/anvil
 - Instalador de Anvil: https://anvil-llm.github.io/anvil/install.sh
+- Documentación de MLX: no disponible en la información proporcionada
+- Paper o blog técnico del modelo: no disponible en la información proporcionada

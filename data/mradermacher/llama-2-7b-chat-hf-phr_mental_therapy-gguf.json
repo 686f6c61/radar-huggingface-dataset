@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/llama-2-7b-chat-hf-phr_mental_therapy-GGUF",
+  "slug": "mradermacher-llama-2-7b-chat-hf-phr_mental_therapy-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/llama-2-7b-chat-hf-phr_mental_therapy-GGUF",
+  "created_at": "2024-12-22T11:24:29.000Z",
+  "updated_at": "2026-12-09T08:13:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:vibhorag101/phr_mental_therapy_dataset",
+    "dataset:jerryjalapeno/nart-100k-synthetic",
+    "base_model:vibhorag101/llama-2-7b-chat-hf-phr_mental_therapy",
+    "base_model:quantized:vibhorag101/llama-2-7b-chat-hf-phr_mental_therapy",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 142,
+  "trending_score": 0,
+  "parameters": 6738415616,
+  "parameters_human": "6.74B",
+  "storage_bytes": 59564809856,
+  "storage_human": "59.6 GB",
+  "context_length": 4096,
+  "base_model": "vibhorag101/llama-2-7b-chat-hf-phr_mental_therapy",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

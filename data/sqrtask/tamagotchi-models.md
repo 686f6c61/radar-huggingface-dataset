@@ -2,108 +2,104 @@
 
 ## Resumen
 
-sqrtask/tamagotchi-models no es un modelo entrenado desde cero, sino un repositorio de artefactos de conversion y reempaquetado publicado por el usuario sqrtask. Contiene dos modelos de origen distinto preparados para ejecutarse integramente en el navegador: una compilacion de gemma-4 E2B (base google/gemma-4-E2B-it) en ONNX y GGUF, y SDXS-512-0.9 (base IDKiro/sdxs-512-0.9), un modelo de difusion de un solo paso que genera iconos de 512x512. El repo ocupa 5,3 GB y suman 4.647.450.147 parametros segun los safetensors publicados.
+`sqrtask/tamagotchi-models` es un repositorio de distribucion que empaqueta dos familias de modelos para su ejecucion completamente local en el navegador: una LLM pequena (Gemma 4, variantes E2B y E4B) y un modelo de difusion para generacion de imagenes (SDXS-512-0.9). No se trata de un modelo entrenado por el autor, sino de conversiones y reempaquetados de pesos ajenos optimizados para `onnxruntime-web` (WASM y WebGPU) y `wllama`/`llama.cpp` (GGUF), pensados para una aplicacion tipo tamagotchi offline.
 
-El proposito declarado es un tamagotchi offline: la LLM responde preguntas sobre objetos ("¿es un objeto?", "¿cabe en un cubo de 1 m?"), traduce palabras al ingles y describe propiedades (material, comestibilidad), mientras SDXS dibuja el icono correspondiente. Todos los ficheros se sirven desde el CDN de Hugging Face con peticiones HTTP Range (respuesta 206) y cabecera `Access-Control-Allow-Origin: *`, de modo que el navegador los descarga en varios hilos sin backend alguno.
+El caso de uso declarado es acotado: la LLM responde preguntas booleanas sobre objetos («¿es un objeto?», «¿cabe en un cubo de 1 m?»), traduce palabras al ingles y describe propiedades fisicas, mientras que SDXS genera el icono correspondiente. El interes tecnico esta en las decisiones de ingenieria: recorte de tablas RoPE de 131 072 a 4 096 posiciones, cuantizacion de 2 bits con QAT mobile, troceado de GGUF en fragmentos de 512 MB y carga de embeddings por filas mediante peticiones HTTP Range para evitar superar los limites de memoria de WASM.
 
-Su relevancia es practica: demuestra un pipeline multimodal LLM + difusion completamente on-device con pesos de 2 bits, WebGPU/WASM, onnxruntime-web y llama.cpp compilado a WASM, con mediciones concretas de latencia y memoria en un equipo de 4 nucleos. Es material de referencia para quien trabaje en inferencia en el cliente, no un modelo de proposito general.
+El repositorio tiene 25,1 GB, 32 descargas y 0 likes en el momento de la consulta. La licencia es mixta: Apache 2.0 para las piezas derivadas de Gemma 4 y CreativeML OpenRAIL++-M para SDXS. El pipeline no esta declarado y los idiomas soportados no se especifican en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LLM transformer tipo gemma-4 E2B (capas de atencion global y local, embeddings por capa o PLE) mas un modelo de difusion SDXS-512-0.9 (U-Net con decodificador TAESD) |
-| Parametros totales | 4.647.450.147 (~4,65 mil millones) segun safetensors del repositorio |
+| Arquitectura | Transformer decoder-only (Gemma 4, variantes E2B y E4B) + U-Net de difusion (SDXS-512-0.9) |
+| Parametros totales | 4.647.450.147 (safetensors del repo); el decoder Gemma 4 E2B empaquetado ocupa 0,80 GB y los embeddings 1,30 GB en ONNX |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4.096 posiciones en estas compilaciones; las tablas RoPE se recortaron desde 131.072 posiciones (recorte de -195 MB, con respuestas identicas al modelo nativo hasta el cuarto decimal) |
-| Tipos de cuantizacion | ONNX q2f16 (pesos de 2 bits en decodificador y embeddings, decodificador que computa en fp16); GGUF Q3_K_M; int8 con escala por canal en el U-Net de SDXS y int8 en el encoder de texto; variante qat-mobile de Google entrenada con cuantizacion a 2 bits |
-| Idiomas soportados | no disponible; la model card reporta pruebas de traduccion desde 8 idiomas sin enumerarlos |
-| Licencia | apache-2.0-and-openrail-plus-plus: las carpetas de gemma-4 E2B bajo Apache 2.0 (condiciones de Google), la carpeta `sdxs/` bajo CreativeML OpenRAIL++-M con sus restricciones de uso |
-| Formato de pesos | ONNX (onnxruntime-web), GGUF troceado en 5 fragmentos para wllama/llama.cpp, `sdxsunet.pack` + ONNX external data para SDXS, y `.task` de LiteRT en el repo del autor original (no incluido aqui) |
-
-Nota sobre el contexto: la ventana efectiva de estas builds es de 4.096 tokens por decision de empaquetado, no por limitacion del modelo base (131.072 posiciones). En el decodificador ONNX, `files.json` recoge `kv_dims` con tamano de cabeza 512 en las capas de atencion global y 256 en las locales.
+| Longitud de contexto | 4 096 posiciones (tablas RoPE recortadas desde 131 072) |
+| Tipos de cuantizacion | 2 bits QAT mobile (ONNX q2f16), Q3_K_M (GGUF), int8 (SDXS: text encoder y U-Net) |
+| Idiomas soportados | no disponible (la model card menciona traduccion al ingles desde 8 idiomas en las pruebas) |
+| Licencia | Apache 2.0 (Gemma 4) + CreativeML OpenRAIL++-M (SDXS); declarada como `apache-2.0-and-openrail-plus-plus` |
+| Formato de pesos | ONNX (`decoder_model_merged_q2f16`, `embed_tokens_q2f16`), GGUF troceado en 5 partes, pack propietario para U-Net de SDXS |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena nada: solo convierte, cuantiza y trocea pesos de terceros. La parte de lenguaje procede de la build qat-mobile de gemma-4 E2B para ONNX publicada por onnx-community, con decodificador y embeddings separados en dos grafos; los embeddings se dividen en dos tablas, `emb` (2 bits, 1.536 valores por fila, empaquetados 4 valores por byte con los bits menos significativos primero, escala fp16 por bloque de 256, cero en 2 y multiplicador raiz de 1.536) y `ple`, los embeddings por capa (4 bits, 8.960 valores correspondientes a 35 capas por 256, cero en 8 y multiplicador 16). La cuantizacion a 2 bits proviene del entrenamiento con cuantizacion (QAT) de Google, no de este autor. El decodificador calcula en fp16 y requiere una GPU con `shader-f16` y la build `ort.webgpu` con el nuevo WebGPU EP, ya que el antiguo JSEP no soporta pesos de 2 bits.
+El componente de lenguaje son las variantes E2B y E4B de Gemma 4 en su version instruct, tomadas de las builds QAT mobile de Google y de las conversiones ONNX de `onnx-community`. El autor no reentrena: aplica transformaciones de empaquetado. En concreto, recorta las tablas RoPE de 131 072 a 4 096 posiciones (ahorro de 195 MB, con respuestas identicas hasta el cuarto decimal segun el autor), anade un `files.json` como indice de filas de las tablas de embeddings y, en la variante E4B, divide los datos del decoder en ficheros por debajo de 2 GB para respetar el limite de buffer del navegador.
 
-La variante GGUF parte de unsloth/gemma-4-E2B-it-GGUF en Q3_K_M y se trocea con `llama-gguf-split` en cinco piezas de 512 MB; la segunda pieza es una unica tabla de embeddings por capa de 1,32 GB que no se puede dividir porque superaria el limite de 2 GB por buffer del navegador. Para el cacheo de prefijo se indican `swa_full: true` y `checkpoint_min_step: 0`. La parte de imagen usa SDXS-512-0.9 con U-Net convertida a int8 con escala por canal y reconstruida en el navegador mediante `unpack.js` (que regenera el `.onnx.data` en memoria y lo entrega a onnxruntime via `externalData`); el encoder de texto va en int8 y el decodificador usa TAESD. La generacion es de un solo paso, con los parametros del paso en `meta.json`.
+La cuantizacion es de 2 bits con QAT (quantization-aware training) realizada por Google, no por el autor. Los embeddings se almacenan empaquetados a 4 valores por byte con escala fp16 por bloque de 256 y punto cero 2; los embeddings por capa (`ple`) usan 4 bits con punto cero 8 y 35 capas x 256 dimensiones. El decoder calcula en fp16, lo que exige soporte de `shader-f16` en WebGPU. La variante GGUF usa Q3_K_M de `unsloth`, partida con `llama-gguf-split` en fragmentos de 512 MB.
+
+El componente de imagen es SDXS-512-0.9, un modelo de difusion de un solo paso con U-Net y decoder TAESD. El autor lo convierte a int8 con escala por canal solo para transporte: los pesos viajan en un pack que se descomprime en memoria (`unpack.js`) y se entrega a onnxruntime como `externalData` en fp32. El text encoder tambien va en int8.
 
 ## Capacidades
 
-- Generacion de texto conversacional para preguntas cortas y cerradas, orientada a respuestas de si/no ("¿es un objeto?", "¿cabe en un cubo de 1 m?").
-- Clasificacion de propiedades de objetos: material (93 % de acierto medido) y comestibilidad (100 %).
-- Traduccion de palabras al ingles desde 8 idiomas, con un 93 % de acierto medido en el conjunto de prueba del autor.
-- Descripcion de propiedades de un objeto a partir de su nombre, usada como entrada para el generador de iconos.
-- Generacion de imagenes de 512x512 en un solo paso con SDXS, con el encoder de texto int8, el U-Net int8 y el decodificador TAESD.
-- Ejecucion integra en el cliente: ONNX en onnxruntime-web (CPU o WebGPU) y GGUF en wllama 3 sobre llama.cpp compilado a WASM.
-- Carga por trozos desde el CDN con peticiones Range y CORS abierto, apta para streaming por partes en el navegador.
-- No hay soporte documentado de tool calling, function calling, uso como agente, multi-step reasoning ni modo thinking.
-- No hay soporte documentado de vision, audio ni entrada multimodal: la parte visual es exclusivamente de salida (sintesis de imagenes).
+- Generacion de texto conversacional en el navegador, con respuestas de tipo si/no y descripciones cortas de propiedades.
+- Traduccion al ingles desde 8 idiomas segun las pruebas del autor (93% de acierto reportado).
+- Clasificacion de atributos fisicos: condicion de objeto, encaje en un cubo de 1 m, comestibilidad (100% reportado) y material (93% reportado).
+- Generacion de imagenes 512x512 en un solo paso con SDXS (5,6 s por icono en CPU de 4 nucleos).
+- Ejecucion 100% on-device: sin llamadas a servidor, con descarga por HTTP Range y CORS abierto desde el CDN de Hugging Face.
+- Soporte de cache de prefijo en wllama mediante `swa_full: true` y `checkpoint_min_step: 0`.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Juego tipo tamagotchi en el navegador: es el caso para el que se construyeron los artefactos; la LLM valida las acciones del jugador y SDXS dibuja el icono resultante, todo sin conexion tras la descarga inicial.
-- Clasificacion de objetos en el edge sin backend: con 1,65 s por consulta y 100 % de acierto en el conjunto de 175 palabras, sirve para filtros on-device donde la privacidad impide enviar datos al servidor.
-- Traduccion puntual al ingles en formularios o juegos: el modelo resuelve palabras sueltas con un 93 % de acierto y evita llamar a una API de traduccion.
-- Generacion de iconos y avatares en el cliente: SDXS produce imagenes de 512x512 en 5,6 s en CPU, utilizable en editores web o apps de personalizacion sin coste de inferencia en servidor.
-- Aplicaciones educativas infantiles offline: el par LLM + difusion permite describir un objeto y mostrarlo visualmente en tabletas o portatiles sin red.
-- Pruebas de concepto de inferencia WebGPU/WASM: el repo documenta el empaquetado de pesos de 2 bits, el troceado de GGUF y el cacheo de prefijo, y sirve como referencia para portar otros modelos al navegador.
-- PWAs con privacidad estricta: al descargarse los pesos al cliente y no existir endpoint, los datos del usuario no salen del dispositivo, lo que encaja en sectores regulados.
-- Prototipado de pipelines multimodales ligeros: la combinacion de modelos de 2 bits y difusion de un paso es un banco de pruebas para reducir memoria en dispositivos con 3-4 GB disponibles.
+- Juguetes y tamagotchis de navegador: el modelo responde preguntas booleanas sobre el objeto seleccionado y SDXS dibuja el icono, todo sin backend; encaja por el bajo consumo de memoria (pico de 3,4 GB en la variante GGUF) y la latencia de 1,65 s por respuesta.
+- Clasificacion ligera de atributos en el cliente: util para etiquetar objetos con propiedades fisicas (material, comestibilidad, tamano) en aplicaciones educativas o de catalogacion domestica, sin enviar datos a un servidor.
+- Traduccion puntual de terminos al ingles en interfaces web: el modelo traduce palabras sueltas con un 93% de acierto declarado, suficiente para glosarios o busquedas cross-lingue en una app estatica.
+- Generacion de iconos bajo demanda: SDXS produce una imagen 512x512 en 5,6 s en CPU, adecuada para avatares, inventarios de juego o placeholders generados en el dispositivo.
+- Demostraciones educativas de inferencia en el navegador: el repositorio sirve como referencia de como cargar LLM de 2 bits con onnxruntime-web, gestionar embeddings por filas con Range requests y trocear GGUF para wllama.
+- Aplicaciones con requisitos estrictos de privacidad: al no salir los datos del navegador, encaja en escenarios donde no se permite enviar texto del usuario a un servicio externo, como herramientas para menores o entornos sanitarios.
+- Prototipado de pipelines multimodales ligeros: combinacion de un LLM de clasificacion con un modelo de difusion de un paso para generar respuestas visuales a partir de texto, con un presupuesto total de memoria de aproximadamente 3 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni equivalentes). Las unicas mediciones facilitadas son de ejecucion en navegador, sobre CPU de 4 nucleos con Chromium 141 y backend WASM:
-
-| Compilacion | Carga | Pico de memoria de la pestana | Pregunta si/no en navegador | Calidad medida |
+| Medicion | GGUF Q3_K_M (wllama, CPU) | ONNX qat-mobile (CPU) | ONNX qat-mobile (WebGPU) | SDXS |
 |---|---|---|---|---|
-| GGUF Q3_K_M (wllama, CPU) | 2,54 GB | 3,4 GB | 1,65 s | "objeto + cabe en un cubo" correcto en el 100 % de 175 palabras; traduccion desde 8 idiomas 93 %; comestibilidad 100 %; material 93 % |
-| ONNX qat-mobile (onnxruntime-web, CPU, embeddings por filas) | 2,10 GB | 3,1 GB | 2,6-3,0 s | respuestas coincidentes con onnxruntime nativo |
-| ONNX qat-mobile (WebGPU) | 2,10 GB | ~1,3 GB en el proceso de GPU | no medido (sin tarjeta grafica) | no disponible |
-| SDXS (icono 512x512) | ~0,68 GB | no disponible | 5,6 s por icono | no disponible |
+| Tamano de descarga | 2,54 GB | 2,10 GB | 2,10 GB | ~0,68 GB |
+| Pico de memoria de la pestana | 3,4 GB | 3,1 GB | ~1,3 GB en proceso GPU | no disponible |
+| Latencia pregunta si/no | 1,65 s | 2,6-3,0 s | no medido | no aplica |
+| Latencia por icono 512x512 | no aplica | no aplica | no aplica | 5,6 s |
+| Calidad: objeto + cubo | 100% de 175 palabras | coincide con onnxruntime nativo | no medido | no aplica |
+| Calidad: traduccion (8 idiomas) | 93% | no medido | no medido | no aplica |
+| Calidad: comestibilidad | 100% | no medido | no medido | no aplica |
+| Calidad: material | 93% | no medido | no medido | no aplica |
+
+Entorno de medida: CPU de 4 nucleos, Chromium 141, backend WASM, calidad evaluada en ejecucion nativa. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Orientado a ejecucion en el cliente: el escenario medido es una CPU de 4 nucleos con Chromium 141 y WASM, con picos de memoria de pestana de 3,4 GB (GGUF) y 3,1 GB (ONNX).
-- WebGPU: requiere una GPU con soporte de `shader-f16` y la build `ort.webgpu` con el nuevo WebGPU EP; el EP JSEP antiguo no admite pesos de 2 bits. En ese modo el consumo medido baja a ~1,3 GB en el proceso de GPU (sin latencia medida).
-- Para despliegue en servidor, los tamanos de fichero son 2,54 GB (GGUF Q3_K_M) y 2,10 GB (ONNX qat-mobile); una ejecucion en fp16 de los ~4,65 mil millones de parametros rondaria los 9,3 GB de memoria, pero no hay cifras de VRAM publicadas para este repositorio (estimacion a partir del recuento de parametros, no medida).
-- No se documentan GPU de datacenter como A100 o H100: el proyecto es explicitamente on-device. En una GPU de consumo, la ruta practica es cargar los GGUF con llama.cpp o los ONNX con onnxruntime; la ruta WebGPU exige verificacion previa de `shader-f16`.
-- Opciones de despliegue soportadas: onnxruntime-web (CPU y WebGPU), wllama 3 sobre llama.cpp para los GGUF troceados, llama.cpp nativo con los mismos GGUF, onnxruntime nativo para los ONNX y, en el repo original de Google, LiteRT/MediaPipe con el fichero `.task` de 2,0 GB (solo WebGPU). No se mencionan vLLM, TGI ni Ollama.
-- Restriccion de memoria relevante: el navegador impone un limite de 2 GB por buffer, lo que obliga a trocear el GGUF y a leer las filas de embeddings por indice desde OPFS o por peticiones Range en lugar de cargar la tabla completa.
-- Latencias medidas: 1,65 s por consulta booleana en GGUF/CPU, 2,6-3,0 s en ONNX/CPU y 5,6 s por icono de 512x512 con SDXS. No hay datos de throughput agregado.
+- VRAM/RAM: la variante GGUF requiere un pico de 3,4 GB de memoria de pestana; la ONNX en CPU, 3,1 GB; la ONNX en WebGPU, aproximadamente 1,3 GB en proceso GPU mas memoria del sistema.
+- GPU: WebGPU requiere una tarjeta con soporte de `shader-f16` y la build `ort.webgpu` (nuevo WebGPU EP); el antiguo JSEP no admite pesos de 2 bits. No se especifican modelos concretos de GPU.
+- Consumer GPU: cabe en equipos de gama media con WebGPU moderno; no se detallan modelos concretos (RTX, Apple Silicon, etc.).
+- CPU: funciona en CPU de 4 nucleos via WASM, con latencias de 1,65 a 3,0 s por respuesta.
+- Despliegue: `wllama` 3 / `llama.cpp` para GGUF, `onnxruntime-web` (WASM o WebGPU) para ONNX, y un grafo ONNX independiente para SDXS.
+- Latencia y throughput: 1,65 s (GGUF/CPU) y 2,6-3,0 s (ONNX/CPU) por respuesta booleana; 5,6 s por imagen 512x512. No se reporta throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Formato y destino | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| sqrtask/tamagotchi-models | 4,65 mil millones; 5,3 GB de repo | 4.096 (recortado de 131.072) | ONNX + GGUF + pack; navegador | apache-2.0-and-openrail-plus-plus | Incluye LLM y difusion; 0 descargas y 0 likes en el momento de la consulta |
-| onnx-community/gemma-4-E2B-it-qat-mobile-ONNX | mismo modelo base | no disponible | ONNX | Apache 2.0 | Origen de la parte ONNX; aqui se le recortan las tablas RoPE y se anade `files.json` |
-| unsloth/gemma-4-E2B-it-GGUF | mismo modelo base | no disponible | GGUF | Apache 2.0 | Origen de la parte GGUF Q3_K_M; aqui se trocea para wllama |
-| litert-community/gemma-4-E2B-it-litert-lm | mismo modelo base | no disponible | `.task` (LiteRT/MediaPipe) | Apache 2.0 | Alternativa WebGPU no modificada, 2,0 GB, citada en la model card |
-| IDKiro/sdxs-512-0.9 | no disponible | no aplica | difusion, 512x512 | CreativeML OpenRAIL++-M | Origen de la parte de generacion de imagenes; aqui se cuantiza a int8 |
+| sqrtask/tamagotchi-models (Gemma 4 E2B/E4B) | 4,65 B (repo) | 4 096 | ONNX q2f16, GGUF Q3_K_M | Apache 2.0 + OpenRAIL++-M | LLM + difusion on-device en navegador |
+| onnx-community/gemma-4-E2B-it-qat-mobile-ONNX | no disponible | 4 096 (recortado por el autor) | ONNX | Apache 2.0 | Base de la variante ONNX, sin recorte de RoPE ni indice de filas |
+| unsloth/gemma-4-E2B-it-GGUF | no disponible | no disponible | GGUF | Apache 2.0 | Base de la variante GGUF, sin troceado para wllama |
+| litert-community/gemma-4-E2B-it-litert-lm | no disponible | no disponible | `.task` (LiteRT/MediaPipe) | Apache 2.0 | Alternativa de Google para WebGPU, 2,0 GB, solo WebGPU |
+| IDKiro/sdxs-512-0.9 | no disponible | no aplica | difusion original | CreativeML OpenRAIL++-M | Modelo de imagen de un paso, base del componente grafico |
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes y no declara pipeline: es material auxiliar de un proyecto concreto, sin validacion externa ni mantenimiento garantizado.
-- La ventana de contexto esta recortada a 4.096 posiciones; prompts mas largos no estan soportados por estas builds aunque el modelo base llegue a 131.072.
-- Los pesos de 2 bits solo funcionan con el nuevo WebGPU EP (`ort.webgpu`) y GPU con `shader-f16`; en equipos sin ese soporte hay que usar la ruta GGUF o ONNX en CPU, con latencias de 1,65-3,0 s por consulta.
-- La ruta ONNX no puede cargar la tabla completa de embeddings en WASM de 32 bits por falta de memoria, lo que obliga a leer filas por indice; cualquier integracion que ignore `files.json` fallara.
-- Los GGUF deben entregarse como los cinco fragmentos en orden y con los parametros de cacheo indicados (`swa_full: true`, `checkpoint_min_step: 0`); el segundo fragmento no se puede dividir ni recomprimir sin romper la carga.
-- Las capacidades declaradas son de clasificacion cerrada y traduccion de palabras; no hay evaluacion de razonamiento, codigo o matematicas, ni datos de robustez frente a entradas adversarias.
-- Riesgo de alucinacion no cuantificado: no se publican tasas de error fuera de los conjuntos internos de 175 palabras, y no se documentan sesgos por idioma, genero o cultura.
-- Idiomas: la model card solo menciona 8 idiomas de origen para la prueba de traduccion, sin enumerarlos ni declarar cobertura del resto; no se garantiza calidad fuera de ese conjunto.
-- Licencias: las carpetas de gemma-4 E2B siguen Apache 2.0 con las condiciones adicionales de Google, y `sdxs/` queda sujeta a CreativeML OpenRAIL++-M, con las restricciones de uso de esa licencia; el uso comercial debe revisarse por separado en cada parte.
-- El autor declara que los modelos originales son de terceros y que solo publica sus adaptaciones, por lo que la responsabilidad sobre sesgos y datos de entrenamiento recae en los emisores originales.
+- El contexto esta recortado a 4 096 posiciones frente a las 131 072 originales; no es apto para tareas de contexto largo.
+- La cuantizacion de 2 bits y el recorte de RoPE pueden degradar tareas fuera del dominio evaluado (preguntas booleanas, traduccion de palabras, atributos fisicos); no hay benchmarks generales publicados.
+- El autor no reporta evaluacion de sesgos, alucinacion ni robustez fuera de las 175 palabras de prueba.
+- La licencia es mixta: las piezas de Gemma 4 estan sujetas a los terminos de Google (Apache 2.0 con condiciones adicionales) y SDXS a CreativeML OpenRAIL++-M, que impone restricciones de uso; es obligatorio revisar `LICENSE.md` antes de uso comercial.
+- WebGPU exige `shader-f16` y la build `ort.webgpu`; en equipos sin ese soporte solo queda la ruta WASM, mas lenta y con mayor consumo de memoria.
+- El rendimiento medido corresponde a un unico entorno (Chromium 141, CPU de 4 nucleos); no hay datos de otros navegadores ni de GPU reales.
+- El repositorio no declara pipeline ni lista de idiomas; la cobertura multilingue solo esta respaldada por la prueba de traduccion del autor.
+- El uso previsto es una aplicacion de juego concreta; extrapolar el modelo a tareas generales de asistente no esta validado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sqrtask/tamagotchi-models
-- Licencia del repositorio: https://huggingface.co/sqrtask/tamagotchi-models/blob/main/LICENSE.md
-- Modelo base ONNX de partida: https://huggingface.co/onnx-community/gemma-4-E2B-it-qat-mobile-ONNX
-- Modelo base GGUF de partida: https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
-- Modelo base de difusion: https://huggingface.co/IDKiro/sdxs-512-0.9
-- Build de Google para WebGPU (LiteRT/MediaPipe), no modificada: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm
-- Condiciones de licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Codigo y mediciones del proyecto (rutas `appendix/tamagotchi/` y `appendix/small_imagegen/`): no disponible como enlace directo en la informacion proporcionada
-- Busqueda web: los resultados obtenidos (Sketchfab, PixAI, CGDream) corresponden a modelos 3D y LoRAs de tematica Tamagotchi sin relacion con este repositorio, y el articulo de Futurism sobre Claude Code tampoco esta vinculado; no aportan enlaces relevantes.
+- Build ONNX base (Gemma 4 E2B): https://huggingface.co/onnx-community/gemma-4-E2B-it-qat-mobile-ONNX
+- Build ONNX base (Gemma 4 E4B): https://huggingface.co/onnx-community/gemma-4-E4B-it-qat-mobile-ONNX
+- GGUF base (Gemma 4 E2B): https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
+- Modelo de imagen base: https://huggingface.co/IDKiro/sdxs-512-0.9
+- Build WebGPU de Google (LiteRT/MediaPipe): https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

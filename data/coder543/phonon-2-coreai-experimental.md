@@ -2,119 +2,116 @@
 
 ## Resumen
 
-Phonon-2 · experimental Core AI bundles es un conjunto de tres conversiones experimentales del modelo de reconocimiento automatico del habla Phonon-2, desarrollado por Fermion Research, adaptadas por el usuario coder543 para ejecutarse sobre Apple silicon mediante las APIs publicas de Core AI en macOS e iOS 27. El modelo subyacente es un FastConformer/TDT con un encoder muy pesado, derivado de NVIDIA Parakeet V3, y estas conversiones conservan los pesos de encoder entrenados (codificados en paletas de cinco valores) y los valores originales del decodificador en INT6, empleando activaciones en FP16.
+Phonon-2 Core AI Experimental es una conversión del modelo de reconocimiento automático del habla Phonon-2 de Fermion Research, empaquetada por el usuario independiente coder543 para su ejecución sobre Apple Silicon mediante las APIs de Core AI en macOS e iOS 27. Phonon-2 es un modelo de arquitectura FastConformer con decodificador TDT, derivado de NVIDIA Parakeet V3, con un encoder de gran tamaño relativo frente al decodificador. Esta conversión no entrena ni modifica los pesos: reempaqueta los pesos del encoder en paletas de cuantización de 6 y 4 bits (LUT6 y LUT4) y conserva los valores INT6 originales del decodificador, con activaciones en FP16.
 
-La relevancia de esta publicacion es de ingenieria: demuestra que un modelo ASR de alta calidad puede ejecutarse integramente en la Neural Engine (ANE) de un Mac o un iPhone con latencias muy bajas y huella de memoria reducida. Sobre un MacBook Air M3, la variante recomendada LUT6 transcribe el discurso completo de 18 minutos y 15 segundos de John F. Kennedy en 2,461 segundos (445,0x de tiempo real), frente a los 12,668 segundos (86,5x) del runtime MLX por defecto del publicador. La precision se mantiene: un WER de 2,93% en ese audio, identico al de una reconstruccion independiente en FP32.
+El interés de esta ficha es doble. Por un lado, documenta un caso práctico de despliegue de un modelo ASR en el Neural Engine de Apple, con trazas que muestran 493 predicciones en la ANE y cero intervalos de GPU en el proceso objetivo. Por otro, ofrece datos medidos de rendimiento y precisión sobre un corpus de referencia concreto (el discurso "We choose to go to the Moon" de JFK), lo que permite evaluar el compromiso entre tamaño de descarga, memoria de trabajo y latencia.
 
-El modelo esta pensado para el idioma ingles, se distribuye bajo licencia CC-BY-4.0 y no sigue los formatos habituales de pesos (safetensors o GGUF), sino que se empaqueta como activos nativos de Core AI con directorios propios de metadatos, vocabulario y decodificador compacto.
+El modelo está marcado explícitamente como experimental, solo cualifica el inglés y su licencia es CC BY 4.0. Se distribuye en tres variantes con perfiles distintos: LUT6 (recomendada por velocidad), LUT4 (equilibrio) y una variante orientada a tamaño que solo cualifica en Mac. El repositorio ocupa 1,8 GB e incluye archivos `.aimodel`, metadatos de runtime, vocabulario, constantes del frontend y datos compactos del decodificador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer/TDT (encoder-heavy), derivada de NVIDIA Parakeet V3 |
+| Arquitectura | FastConformer (encoder) con decodificador TDT; derivado de NVIDIA Parakeet V3 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; segmentacion basada en pausas de 25-35 s (objetivo 30 s) |
-| Tipos de cuantizacion | Paletas LUT6 (6 bits) y LUT4 (4 bits) en el encoder; decodificador INT6; activaciones FP16; variante "size" expandida a FP16 |
-| Idiomas soportados | Ingles (en), unico idioma cualificado |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | Activos Core AI (.aimodel) con metadata.json, runtime.json, vocabulario y decodificador compacto; archivos LZRAVEN para distribucion |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; segmentación por pausas de 25–35 s, objetivo 30 s |
+| Tipos de cuantizacion | Encoder en paletas LUT6 (6 bits) o LUT4 (4 bits), o registros empaquetados expandidos a FP16; decodificador en INT6; activaciones FP16 |
+| Idiomas soportados | inglés (idioma cualificado) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | `.aimodel` (Core AI), con `metadata.json`, `runtime.json`, vocabulario y datos de decodificador; archivos LZRAVEN como archivo portable |
+| Variantes | `lut6/` (583,4 MB desempaquetado, 283,2 MB archivo), `lut4/` (438,6 MB, 235,0 MB), `size/` (217,2 MB, 178,6 MB) |
+| Plataformas cualificadas | M3 Mac (macOS 27.0.1) e iPhone 15 Pro Max (A17 Pro, iOS 27.0.1); variante `size/` solo en Mac |
+| Modelo base | FermionResearch/Phonon-2 |
+| Relación con el base | quantized |
 
 ## Arquitectura y entrenamiento
 
-Phonon-2 es un modelo de reconocimiento automatico del habla con arquitectura FastConformer combinada con decodificacion TDT (Token-and-Duration Transducer), con un encoder muy pesado y un decodificador compacto. Deriva de NVIDIA Parakeet V3. Las conversiones de coder543 preservan los pesos de encoder entrenados, codificados en paletas de cinco valores, y los valores originales del decodificador en INT6, usando activaciones en FP16. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+Phonon-2 es un modelo ASR de tipo encoder-heavy: el encoder FastConformer concentra la mayor parte del cómputo y el decodificador TDT (Token-and-Duration Transducer) es comparativamente compacto. La conversión preserva los pesos entrenados del encoder en cinco valores y los valores INT6 originales del decodificador, usando activaciones FP16. No se ha realizado ningún reentrenamiento ni ajuste fino en esta conversión; se trata exclusivamente de un reempaquetado de pesos y de la configuración de runtime para Core AI.
 
-La innovacion tecnica principal de esta publicacion es la cuantizacion mediante paletas (lookup tables) especificas para la Neural Engine: LUT6 comparte paletas de seis bits exactas entre ocho filas y LUT4 comparte paletas de cuatro bits entre dos filas, mientras que la variante "size" conserva los registros de encoder empaquetados originales y los expande a tensores FP16 en tiempo de carga. La politica de segmentacion se basa en pausas (25-35 segundos, objetivo 30) y preserva todo el audio. Core AI especializa los activos .aimodel en el propio dispositivo; los archivos distribuidos contienen activos portables de origen, no caches del dispositivo. Las trazas completas muestran 493 predicciones en la ANE y cero intervalos de GPU en el proceso objetivo: 259 predicciones durante el submuestreo y la codificacion, y 234 durante la decodificacion por lotes.
+La innovación técnica de esta ficha no está en el entrenamiento sino en el despliegue. Las paletas LUT6 comparten seis bits entre ocho filas y las LUT4 comparten cuatro bits entre dos filas, lo que reduce el tamaño de almacenamiento a costa de una preparación inicial más lenta en el dispositivo: Core AI especializa los assets `.aimodel` en la primera ejecución (104,2 s en M3 para LUT6, 72,6 s en iPhone), tras lo cual la preparación cacheada baja a 0,18–0,66 s. La variante `size/` expande aproximadamente 1,21 GB de tensores FP16 del encoder en la carga, lo que explica su mayor memoria de trabajo y su tiempo de preparación cacheada. El pipeline aplica una política de chunking basada en pausas (25–35 s, objetivo 30 s) que preserva todo el audio. No se dispone de información sobre el número de tokens de entrenamiento ni sobre la composición del dataset original.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en ingles con calidad de produccion (WER de 2,93% en el audio de referencia).
-- Retorno de marcas de tiempo nativas a nivel de palabra, finitas y ordenadas dentro de cada fragmento.
-- Procesamiento de audio largo: el discurso completo de 18 minutos y 15 segundos se resuelve en una sola pasada con planificacion de fragmentos.
-- Ejecucion integra en la Neural Engine de Apple silicon, con soporte cualificado en Mac M3 y iPhone 15 Pro Max (A17 Pro).
-- Tres variantes con distintos compromisos de tamano de descarga, memoria de trabajo y velocidad de inferencia (LUT6, LUT4 y enfocada a tamano).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso, ya que es un modelo ASR.
-- No se documentan capacidades de vision, audio generativo ni otros idiomas distintos del ingles.
+- Reconocimiento automático del habla (ASR) en inglés sobre audio de entrada, con salida de texto y marcas de tiempo a nivel de palabra.
+- Segmentación automática por pausas con ventana objetivo de 30 s, que permite procesar grabaciones largas sin truncar audio.
+- Ejecución íntegra en el Neural Engine de Apple: las trazas muestran 493 predicciones en ANE (259 en subsampling/encoding y 234 en decodificación por lotes) y cero intervalos de GPU en el proceso objetivo.
+- Tres perfiles de despliegue con compensaciones explícitas entre tamaño de descarga, memoria de trabajo y velocidad.
+- Salida determinista entre variantes: las tres conversiones producen los mismos token IDs y el mismo texto en los dos clips de referencia, y las variantes cualificadas en iPhone coinciden con las de Mac.
+- Marcas de tiempo nativas de palabra, finitas y ordenadas dentro de cada chunk; su precisión frente a límites humanos no se ha medido de forma independiente.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Transcripcion de reuniones largas en local: la variante LUT6 procesa audios de mas de 18 minutos con 445,0x de tiempo real en un Mac M3, lo que permite transcribir una reunion de una hora en menos de diez segundos de computo efectivo.
-- Subtitulado automatico en macOS: las marcas de tiempo nativas a nivel de palabra permiten generar subtitulos sincronizados sin necesidad de un alineador externo.
-- Notas de voz en iPhone: con 3,075 segundos para el discurso completo en un iPhone 15 Pro Max y 1,03 GB de memoria, la variante LUT6 es viable para transcripcion en el propio dispositivo en una aplicacion iOS 27.
-- Procesamiento por lotes de archivos de audio en servidores Apple: la baja memoria (entre 0,90 y 2,18 GB segun variante) permite ejecutar varias instancias concurrentes en un unico Mac.
-- Archivado y busqueda de contenido audiovisual: la elevada tasa RTFx permite indexar grandes volumenes de grabaciones en ingles para busqueda por texto.
-- Aplicaciones de accesibilidad: dictado y transcripcion en tiempo real en dispositivos Apple sin enviar audio a la nube, lo que reduce riesgos de privacidad.
-- Integracion en pipelines de transcripcion existentes: al devolver marcas de tiempo y texto normalizado compatible con el normalizador ingles de Whisper, se puede encadenar con herramientas de post-procesado.
+- Transcripción de reuniones y entrevistas en Mac: el modelo procesa grabaciones largas mediante chunking por pausas y devuelve texto con marcas de tiempo por palabra, lo que facilita la alineación con notas o la generación de actas. La variante LUT6 completa un audio de 18 minutos en 2,461 s en un M3.
+- Subtitulado y búsqueda en archivos audiovisuales: las marcas de tiempo nativas por palabra permiten construir índices de búsqueda o ficheros de subtítulos sin un paso de alineación forzada adicional.
+- Dictado y notas de voz en iPhone: la variante LUT6 cualificada en iPhone 15 Pro Max procesa el discurso completo de 18 minutos en 3,075 s con 1,03 GB de memoria muestreada, lo que la hace viable en un dispositivo móvil de gama alta.
+- Transcripción en local con requisitos de privacidad: al ejecutarse en el Neural Engine sin dependencia de servicios en la nube, el audio no sale del dispositivo, lo que encaja en entornos con restricciones de confidencialidad.
+- Procesamiento por lotes de audio en estaciones de trabajo Apple Silicon: el rendimiento de 445× RTFx en LUT6 sobre M3 permite transcribir grandes volúmenes de grabaciones en minutos, siempre que el flujo sea en inglés.
+- Prototipado de pipelines ASR sobre Core AI: los archivos `metadata.json`, `runtime.json` y las constantes del frontend incluidos en cada directorio sirven como referencia para integrar el modelo en aplicaciones macOS/iOS 27 propias.
+- Evaluación comparativa de cuantización en hardware Apple: las tres variantes permiten medir en el mismo dispositivo el impacto de LUT6, LUT4 y la expansión FP16 sobre latencia y memoria, con datos publicados de referencia.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en MacBook Air M3, 16 GB, macOS 27.0.1 (medianas de tres ejecuciones tras preparacion y calentamiento; incluye frontend, encoder y decodificacion, excluye carga, lectura de archivos y planificacion de fragmentos):
+Datos medidos el 30 de septiembre de 2026 sobre el discurso "We choose to go to the Moon" de JFK (extracto de 20 s y grabación completa de 18 min 15 s). RTFx mayor significa más rápido; los valores de Core AI son medianas de tres ejecuciones tras preparación y calentamiento.
 
-| Variante | Extracto de 20 s | Discurso completo | RTFx (completo) | Memoria en pasada completa |
+M3 MacBook Air, 16 GB, macOS 27.0.1 (incluye frontend, encoder y decodificación; excluye carga, lectura de fichero y planificación de chunks):
+
+| Variante | Extracto 20 s | Discurso completo | RTFx completo | Memoria muestreada |
 |---|---:|---:|---:|---:|
-| LUT6 | 0,251 s | 2,461 s | 445,0x | 1,05-1,20 GB |
-| LUT4 | 0,330 s | 4,470 s | 245,0x | 0,90 GB |
-| Enfocada a tamano | 0,365 s | 5,335 s | 205,3x | 2,18 GB |
-| MLX por defecto del publicador | 0,231 s | 12,668 s | 86,5x | 11,34 GB |
+| LUT6 | 0,251 s | 2,461 s | 445,0× | 1,05–1,20 GB |
+| LUT4 | 0,330 s | 4,470 s | 245,0× | 0,90 GB |
+| Size-focused | 0,365 s | 5,335 s | 205,3× | 2,18 GB |
+| Defaults MLX del publicador (`fermion`) | 0,231 s | 12,668 s | 86,5× | 11,34 GB |
 
-Rendimiento en iPhone 15 Pro Max, A17 Pro, iOS 27.0.1, build Release (incluye lectura WAV acotada, planificacion de fragmentos, frontend, encoder y decodificacion; excluye preparacion y serializacion del informe):
+iPhone 15 Pro Max, A17 Pro, iOS 27.0.1, build Release (incluye lectura WAV acotada, planificación de chunks, frontend, encoder y decodificación):
 
-| Variante | Extracto de 20 s | Discurso completo | RTFx (completo) | Memoria en pasada completa |
+| Variante | Extracto 20 s | Discurso completo | RTFx completo | Memoria muestreada |
 |---|---:|---:|---:|---:|
-| LUT6 | 0,321 s | 3,075 s | 356,2x | 1,03 GB |
-| LUT4 | 0,370 s | 5,349 s | 204,8x | 0,90 GB |
-| Enfocada a tamano | no medido | no medido | no medido | no medido |
+| LUT6 | 0,321 s | 3,075 s | 356,2× | 1,03 GB |
+| LUT4 | 0,370 s | 5,349 s | 204,8× | 0,90 GB |
+| Size-focused | no medido | no medido | no medido | no medido |
 
-Tiempos de preparacion observados:
-
-| Variante | Primera preparacion (M3) | Preparacion en cache (M3) | Primera preparacion (iPhone) |
-|---|---:|---:|---:|
-| LUT6 | 104,2 s | 0,35 s | 72,6 s |
-| LUT4 | 179,1 s | 0,18-0,66 s | 243,1 s |
-| Enfocada a tamano | 49,7 s | 3,56-3,59 s | no medido |
-
-Precision: el WER del discurso completo es de 2,93% con el normalizador ingles de Whisper (65 errores sobre 2.220 palabras de referencia), igual a la secuencia de palabras normalizada de una reconstruccion independiente en FP32. Los valores por defecto de MLX del publicador obtienen 3,02%. Se trata de una unica grabacion, no de una clasificacion general de precision. Las marcas de tiempo a nivel de palabra son finitas, ordenadas y quedan dentro de cada fragmento, pero su precision frente a fronteras humanas no se ha medido de forma independiente; la variante enfocada a tamano desplaza ocho intervalos de palabra del discurso completo respecto a las variantes de paleta, como maximo 160 ms, sin cambiar la transcripcion.
+Precisión: WER del 2,93 % en el discurso completo con el normalizador inglés de Whisper (65 errores sobre 2.220 palabras de referencia), igual a la secuencia normalizada de una reconstrucción FP32 independiente; los defaults MLX del publicador obtienen 3,02 %. Es una sola grabación, no una clasificación general de precisión. Dos chunks del discurso completo difieren en tokenización respecto a FP32 sin alterar las palabras normalizadas. La variante `size/` desplaza ocho intervalos de palabra del discurso completo respecto a las variantes de paleta, como máximo 160 ms.
 
 ## Requisitos de hardware
 
-- Plataformas cualificadas: Mac con Apple M3 (y familia M, segun el publicador) con macOS 27, e iPhone 15 Pro Max (A17 Pro) con iOS 27; la variante enfocada a tamano solo esta cualificada en Mac.
-- Memoria en pasada completa (Mac M3): 1,05-1,20 GB (LUT6), 0,90 GB (LUT4) y 2,18 GB (enfocada a tamano).
-- Memoria en pasada completa (iPhone 15 Pro Max): 1,03 GB (LUT6) y 0,90 GB (LUT4).
-- No se documentan requisitos ni rendimiento en GPU NVIDIA o AMD; el modelo esta orientado a la Neural Engine de Apple silicon. Los datos de VRAM para A100, H100 o RTX 4090 no estan disponibles.
-- Opciones de despliegue: activos Core AI (.aimodel) especializados en el dispositivo, con metadata.json, runtime.json, vocabulario y decodificador compacto. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo ASR de Core AI).
-- Tamano de descarga: repositorio total de 1,8 GB; archivos LZRAVEN de 283,2 MB (LUT6), 235,0 MB (LUT4) y 178,6 MB (enfocada a tamano); tamaños descomprimidos de 583,4 MB, 438,6 MB y 217,2 MB respectivamente.
-- Latencia y throughput: RTFx de 445,0x (LUT6), 245,0x (LUT4) y 205,3x (enfocada a tamano) en Mac M3; 356,2x y 204,8x en iPhone 15 Pro Max para LUT6 y LUT4. El coste de la primera preparacion es elevado (hasta 243,1 s en iPhone para LUT4) y se amortiza en ejecuciones posteriores con cache (0,18-3,59 s).
+- Memoria de trabajo muestreada en inferencia: 1,05–1,20 GB (LUT6), 0,90 GB (LUT4), 2,18 GB (size-focused) en M3; 1,03 GB (LUT6) y 0,90 GB (LUT4) en iPhone 15 Pro Max. Las cifras combinan huella del proceso y memoria atribuida al acelerador sin huella; excluyen memoria de driver/compilador no atribuida.
+- Hardware cualificado: M3 Mac (macOS 27.0.1) e iPhone 15 Pro Max con A17 Pro (iOS 27.0.1). La variante `size/` solo está cualificada en Mac.
+- Cabe en hardware de consumo Apple Silicon: el modelo está diseñado específicamente para el Neural Engine de estos SoC, no para GPU de consumo convencionales.
+- Despliegue mediante las APIs de Core AI (assets `.aimodel`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Preparación inicial en dispositivo: 104,2 s (LUT6) y 179,1 s (LUT4) en M3; 72,6 s (LUT6) y 243,1 s (LUT4) en iPhone. Preparación cacheada: 0,35 s (LUT6) y 0,18–0,66 s (LUT4) en M3; 3,56–3,59 s para size-focused.
+- Throughput: 445,0× RTFx (LUT6), 245,0× (LUT4) y 205,3× (size-focused) en M3; 356,2× (LUT6) y 204,8× (LUT4) en iPhone. La planificación del fichero completo añade unos 0,06 s en M3.
+- El runtime del publicador alcanzó 12,09 GB en su CLI sin modificar; limpiar la caché de asignación tras completar redujo la huella a 2,30 GB sin cambiar los tensores activos.
 
 ## Comparativa con modelos similares
 
-Comparacion entre las variantes incluidas en esta publicacion y el runtime de referencia del publicador. No se dispone de datos comparativos de otros modelos ASR en la informacion proporcionada.
+| Modelo | Arquitectura | Parámetros | Contexto / chunking | WER (referencia) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Phonon-2 Core AI LUT6 (esta ficha) | FastConformer + TDT, Core AI | no disponible | Chunking por pausas 25–35 s | 2,93 % (JFK, normalizador Whisper) | CC BY 4.0 | Hugging Face, Apple Silicon |
+| Phonon-2 MLX del publicador | FastConformer + TDT, MLX | no disponible | Chunking por pausas | 3,02 % (misma referencia) | según modelo base | Hugging Face |
+| Reconstrucción FP32 de referencia | FastConformer + TDT | no disponible | Chunking por pausas | Igual secuencia normalizada que LUT6 | no disponible | Referencia interna del autor |
+| NVIDIA Parakeet V3 | FastConformer (origen de Phonon-2) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Arquitectura | RTFx (discurso completo, M3) | WER | Memoria (M3) | Licencia |
-|---|---|---:|---:|---:|---|
-| Phonon-2 Core AI LUT6 | FastConformer/TDT sobre Core AI/ANE | 445,0x | 2,93% | 1,05-1,20 GB | CC-BY-4.0 |
-| Phonon-2 Core AI LUT4 | FastConformer/TDT sobre Core AI/ANE | 245,0x | 2,93% | 0,90 GB | CC-BY-4.0 |
-| Phonon-2 Core AI enfocada a tamano | FastConformer/TDT sobre Core AI/ANE | 205,3x | 2,93% | 2,18 GB | CC-BY-4.0 |
-| Phonon-2 MLX por defecto (publicador) | FastConformer/TDT sobre MLX | 86,5x | 3,02% | 11,34 GB | no disponible |
-| NVIDIA Parakeet V3 | FastConformer/TDT | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos con otros modelos ASR de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como experimental por el autor; no es una version estable ni con soporte de mantenimiento garantizado.
-- Unicamente el ingles esta cualificado; no se documentan otros idiomas.
-- Los datos de precision proceden de una sola grabacion (el discurso de JFK), por lo que no constituyen una clasificacion general de rendimiento; el propio autor lo advierte de forma explicita.
-- Las marcas de tiempo a nivel de palabra no se han validado de forma independiente frente a fronteras humanas; la variante enfocada a tamano desplaza ocho intervalos hasta 160 ms.
-- La primera preparacion del modelo en el dispositivo es costosa (de 49,7 s a 243,1 s segun plataforma y variante) y el rendimiento medido corresponde a ejecuciones en cache.
-- Requiere macOS o iOS 27 y las APIs publicas de Core AI; no se documentan alternativas de despliegue fuera del ecosistema Apple.
-- La variante enfocada a tamano solo esta cualificada en Mac y expande unos 1,21 GB de tensores FP16 del encoder en carga.
-- Riesgo de alucinacion y errores de transcripcion propio de cualquier modelo ASR; el WER de 2,93% implica aproximadamente 65 errores sobre 2.220 palabras de referencia en el audio evaluado.
-- La licencia CC-BY-4.0 permite uso comercial siempre que se atribuya correctamente; incluye archivos de licencia y atribucion en cada directorio.
-- No se documentan sesgos especificos ni limitaciones de contexto adicionales; el tratamiento de audio se segmenta por pausas de 25-35 segundos.
-- Las conversiones solo estan cualificadas en hardware y versiones de sistema muy concretos (M3 y iPhone 15 Pro Max); el comportamiento en otros dispositivos Apple no esta verificado.
+- Modelo marcado como experimental por el autor; no debe asumirse estabilidad de API ni de formato entre versiones.
+- Solo el inglés está cualificado; no se documenta soporte multilingüe.
+- La precisión se ha medido sobre una única grabación (el discurso de JFK); el 2,93 % de WER no constituye una clasificación general de precisión.
+- Las marcas de tiempo por palabra no se han validado frente a límites humanos independientes; la variante `size/` desplaza ocho intervalos hasta 160 ms respecto a las variantes de paleta.
+- Dependencia estricta de plataforma: requiere macOS/iOS 27 y Neural Engine de Apple Silicon; la variante `size/` no está cualificada en iPhone.
+- La primera preparación en dispositivo es lenta (hasta 243,1 s en iPhone con LUT4) y consume almacenamiento y memoria adicionales; los archivos LZRAVEN son assets fuente portables, no cachés de dispositivo.
+- Las cifras de memoria excluyen memoria de driver/compilador no atribuida, por lo que la huella real del sistema puede ser superior.
+- Licencia CC BY 4.0: permite uso comercial con atribución; deben conservarse los avisos de licencia y atribución incluidos en cada directorio, y respetarse las condiciones del modelo base FermionResearch/Phonon-2.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado principalmente para inglés puede degradarse con acentos no representados en sus datos de entrenamiento.
+- Riesgo de alucinación en pasajes de audio con ruido o silencio; no se han publicado métricas de robustez en esas condiciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/coder543/phonon-2-coreai-experimental
-- Modelo base: https://huggingface.co/FermionResearch/Phonon-2
-- Fermion Research: https://huggingface.co/FermionResearch
-- No se han encontrado en la busqueda web enlaces relevantes (papers, blogs o repos) sobre este modelo; los resultados devueltos no guardan relacion con el contenido.
+- Modelo en Hugging Face: https://huggingface.co/coder543/phonon-2-coreai-experimental
+- Modelo base Phonon-2: https://huggingface.co/FermionResearch/Phonon-2
+- Repositorio del runtime del publicador (`fermion-research` 0.2.4): no disponible como enlace directo en la información proporcionada
+- Paper o blog técnico de Phonon-2: no disponible
+- Demo: no disponible

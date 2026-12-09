@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "EmotionMachine/PyraLM-100M",
+  "slug": "emotionmachine-pyralm-100m",
+  "author": "EmotionMachine",
+  "url": "https://huggingface.co/EmotionMachine/PyraLM-100M",
+  "created_at": "2026-12-08T11:09:56.000Z",
+  "updated_at": "2026-12-08T13:45:44.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "pyralm_next",
+    "text-generation",
+    "pyralm",
+    "causal-lm",
+    "custom-architecture",
+    "custom_code",
+    "slm",
+    "small-language-model",
+    "en",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 99546839,
+  "parameters_human": "99.5M",
+  "storage_bytes": 797196591,
+  "storage_human": "797 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "acc_norm (0-shot, author-reported FP32 eval)",
+      "value": 42.621
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy",
+      "metric": "acc_norm (0-shot, author-reported FP32 eval)",
+      "value": 65.3199
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "acc_norm (0-shot, author-reported FP32 eval)",
+      "value": 37.4573
+    },
+    {
+      "task": null,
+      "dataset": "PIQA",
+      "metric": "acc_norm (0-shot, author-reported FP32 eval)",
+      "value": 69.4233
+    },
+    {
+      "task": null,
+      "dataset": "ArithMark-3.0",
+      "metric": "acc_norm (0-shot, author-reported FP32 eval)",
+      "value": 69.1
+    }
+  ],
+  "sources": []
+}

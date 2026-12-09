@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "torch-pointcloud/regtr.3dmatch.zi-jian-yew",
+  "slug": "torch-pointcloud-regtr-3dmatch-zi-jian-yew",
+  "author": "torch-pointcloud",
+  "url": "https://huggingface.co/torch-pointcloud/regtr.3dmatch.zi-jian-yew",
+  "created_at": "2026-12-09T05:37:36.000Z",
+  "updated_at": "2026-12-09T05:37:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "torch-pointcloud",
+  "languages": [],
+  "tags": [
+    "torch-pointcloud",
+    "safetensors",
+    "point-cloud",
+    "3d",
+    "pytorch",
+    "regtr",
+    "registration",
+    "dataset:3dmatch",
+    "arxiv:2203.14517",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11714739,
+  "parameters_human": "11.7M",
+  "storage_bytes": 46876668,
+  "storage_human": "47 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "3DMatch",
+      "metric": "RR",
+      "value": 92.08
+    },
+    {
+      "task": null,
+      "dataset": "3DMatch",
+      "metric": "3DLoMatch/RR",
+      "value": 64.63
+    }
+  ],
+  "sources": []
+}

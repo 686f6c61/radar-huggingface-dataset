@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Unlimited SVG Works (identificador en Hugging Face `nokkela-ai/Unlimited-SVG`, espejo del modelo `baidu/Unlimited-SVG`) es un modelo multimodal vision-lenguaje desarrollado por Baidu que convierte imágenes en gráficos vectoriales SVG estructurados y editables. El modelo aborda un cuello de botella concreto: la generación de un SVG completo para una imagen compleja suele superar los 10.000 tokens, un régimen de contexto largo en el que los modelos densos se vuelven lentos y costosos. Unlimited SVG lo resuelve comprimiendo la entrada visual y reduciendo el coste de decodificación.
+Unlimited SVG Works es un modelo multimodal desarrollado por Baidu que convierte imagenes en representaciones SVG estructuradas y editables. El repositorio analizado, `nokkela-ai/Unlimited-SVG`, es una copia independiente (fork) del modelo original `baidu/Unlimited-SVG`, publicada por Nokkela.AI bajo licencia MIT. El modelo resuelve un problema concreto: generar un SVG completo de una imagen compleja suele superar los 10.000 tokens, un regimen de contexto largo donde los modelos grandes se vuelven lentos y costosos.
 
-La arquitectura se construye sobre DeepSeek-OCR y combina un codificador visual (DeepEncoder) que comprime una imagen de 2048 × 2048 en tan solo 1024 tokens visuales, con un transformer de mezcla de expertos (MoE) que activa aproximadamente 0.500 millones de parámetros por token. El resultado es un modelo de 3.340 millones de parámetros totales que puede mantener generación en tiempo real más allá de los 10.000 tokens, lo que hace viable la conversión de SVG complejos en hardware local en lugar de depender de APIs de frontera.
+La propuesta tecnica se apoya en dos decisiones de diseno. En la entrada, DeepEncoder comprime una imagen de 2048 x 2048 en tan solo 1024 tokens visuales, preservando texto pequeno, trazos finos y coordenadas espaciales exactas. En la decodificacion, una arquitectura de mezcla de expertos (MoE) activa aproximadamente 0,5B parametros por token, lo que permite mantener generacion en tiempo real mas alla de los 10.000 tokens.
 
-El modelo se publica con licencia MIT, en formato safetensors y con código personalizado (`trust_remote_code`), y está etiquetado para la región UE. Es relevante ahora porque demuestra que la conversión imagen-a-vector de alta fidelidad puede ejecutarse con un presupuesto de cómputo reducido, abriendo su uso en pipelines de diseño, CAD y documentación técnica que antes requerían modelos mucho mayores.
+El modelo cuenta con 3.336.106.240 parametros totales segun los pesos en safetensors, un repositorio de 6,7 GB y se distribuye en formato transformers con codigo personalizado (`trust_remote_code`). Esta construido sobre DeepSeek-OCR y esta pensado para despliegue local en GPU de consumo, como alternativa a APIs frontier para conversion de imagenes a SVG.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal MoE basado en DeepSeek-OCR (DeepEncoder + decodificador MoE) |
+| Arquitectura | Vision-language MoE basada en DeepSeek-OCR (DeepEncoder + decodificador MoE) |
 | Parametros totales | 3.336.106.240 (3,34B) |
 | Parametros activos | ~0,5B por token |
-| Longitud de contexto | Generacion sostenida mas alla de 10.000 tokens; longitud maxima de contexto no disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16) |
+| Longitud de contexto | No disponible (soporta generacion mas alla de 10.000 tokens) |
+| Tipos de cuantizacion | No disponible (inferencia documentada en BF16) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Resolucion de entrada | 2048 × 2048 (inferencia global, sin tiling) |
-| Tokens visuales por imagen | 1024 |
-| Tamano del repositorio | 6,7 GB |
+| Formato de pesos | safetensors (libreria transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema vision-lenguaje de dos etapas. En la entrada, DeepEncoder procesa la imagen completa a 2048 × 2048 y la comprime en 1024 tokens visuales, preservando detalles finos como texto pequeño, trazos delgados y coordenadas espaciales exactas. Esta compresión reduce drásticamente el prefijo visual antes de que empiece la decodificación. En la salida, un decodificador de mezcla de expertos activa solo alrededor de 0,5B parámetros por token, de modo que el coste por paso se mantiene bajo incluso en secuencias largas.
+El modelo sigue una arquitectura multimodal de tipo vision-language con un encoder visual denominado DeepEncoder, heredado de DeepSeek-OCR, que comprime imagenes de hasta 2048 x 2048 en 1024 tokens visuales. El decodificador es una red de mezcla de expertos que activa solo ~0,5B parametros por token, lo que reduce el coste computacional durante la generacion de secuencias largas. La combinacion de prefijo visual minimo y computo activo disperso es lo que permite sostener la generacion en tiempo real por encima de los 10.000 tokens.
 
-La combinación de un prefijo visual mínimo y un cómputo activo disperso permite sostener generación en tiempo real más allá de los 10.000 tokens, el régimen típico de los SVG complejos. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card no documenta innovaciones adicionales como decodificacion especulativa o atencion lineal mas alla del diseno MoE y la compresion visual. El modelo se distribuye como fine-tune del modelo base `baidu/Unlimited-SVG`.
 
 ## Capacidades
 
-- Conversión de imagen a SVG: redibuja cualquier imagen como un SVG estructurado y editable, incluyendo geometrías, trazos y texto.
-- Alta fidelidad en detalles finos: preserva texto pequeño, líneas delgadas y coordenadas espaciales exactas gracias a la compresión visual de DeepEncoder.
-- Generación de secuencias largas: mantiene la coherencia más allá de los 10.000 tokens, adecuado para ilustraciones y diagramas complejos.
-- Entrada multimodal: procesa imágenes de hasta 2048 × 2048 en una sola pasada global, sin tiling.
-- Control de muestreo por tipo de imagen: temperatura baja (0–0,3) para CAD, diagramas y gráficos; temperatura alta (0,5–0,8) para escenas naturales y fotos.
-- Gestión de transparencias: compone píxeles alfa sobre blanco para evitar artefactos negros.
-- Inferencia determinista opcional mediante decodificación greedy.
-- Soporte de tool calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
+- Conversion de imagenes a SVG: redibuja cualquier imagen como SVG estructurado y editable.
+- Procesamiento de imagenes de alta resolucion: inferencia global a 2048 x 2048 sin tiling.
+- Preservacion de detalle fino: texto pequeno, trazos finos y coordenadas espaciales exactas.
+- Generacion de secuencias largas: mantiene generacion en tiempo real mas alla de 10.000 tokens.
+- Control de temperatura por tipo de imagen: baja temperatura (0-0,3) para CAD, diagramas y graficos; alta (0,5-0,8) para escenas naturales y fotos.
+- Manejo de transparencia: composicion de pixeles alfa sobre blanco para evitar fondos negros.
+- Salida determinista: modo greedy por defecto (`do_sample=False` en Transformers, `temperature=0` en vLLM).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Digitalización de planos CAD y diagramas técnicos: con temperatura baja (0–0,3) el modelo preserva geometría y texto exactos, lo que permite convertir esquemas en SVG editables para documentación de ingeniería.
-- Vectorización de logotipos e iconos: a partir de una imagen rasterizada se obtiene un SVG editable que puede retocarse en herramientas de diseño, aprovechando la preservación de trazos delgados.
-- Conversión de gráficos y tablas en documentación: el modelo reproduce texto pequeño y coordenadas con precisión, útil para transformar capturas de gráficos en figuras vectoriales publicables.
-- Recreación de ilustraciones y escenas naturales: con temperatura de 0,5–0,8 se evitan bucles repetitivos y se generan trazos variados, adecuado para arte vectorial a partir de fotos.
-- Pipelines de diseño automatizado: al ejecutarse en hardware local con BF16 y activar solo ~0,5B parámetros por token, puede integrarse en flujos por lotes de conversión de activos gráficos sin depender de APIs externas.
-- Prototipado en herramientas de edición vectorial: la salida SVG estructurada se importa directamente en editores como Inkscape o Illustrator, reduciendo el trabajo manual de trazado.
-- Procesamiento de imágenes con transparencia: la composición alfa sobre blanco permite vectorizar PNG con canal alfa sin artefactos, útil en catálogos de productos.
+- Digitalizacion de diagramas tecnicos: convertir esquemas CAD, planos y diagramas de ingenieria en SVG editables con temperatura baja (0-0,3) para preservar geometria y texto exactos, lo que permite su posterior edicion en herramientas vectoriales.
+- Vectorizacion de logotipos y marcas: transformar imagenes de logotipos en SVG escalables y editables, aprovechando la preservacion de trazos finos y la gestion de transparencia del modelo.
+- Conversion de graficos y charts a formato vectorial: redibujar graficos estadisticos como SVG para su inclusion en publicaciones o dashboards, manteniendo etiquetas y ejes legibles.
+- Generacion de ilustraciones vectoriales: a partir de fotos o escenas naturales, producir SVG con estilos de trazo variados usando temperaturas de 0,5-0,8 para evitar bucles repetitivos.
+- Automatizacion de pipelines de diseno: integrar el modelo en flujos que conviertan lotes de imagenes raster en SVG dentro de herramientas de diseno, gracias a su despliegue local y generacion en tiempo real.
+- Prototipado rapido de assets web: generar iconos e ilustraciones SVG para interfaces web directamente desde bocetos o capturas, reduciendo el trabajo manual de vectorizacion.
+- Investigacion en vision-language: usar el modelo como base para experimentos de compresion visual y generacion de secuencias largas con computo activo reducido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en BF16 suman aproximadamente 6,7 GB, por lo que se requiere una GPU con al menos 8–10 GB de VRAM libre para cargar el modelo y procesar la entrada visual.
-- GPU recomendadas: cualquier GPU NVIDIA compatible con BF16; el ejemplo oficial usa `torch_dtype=torch.bfloat16` y `.cuda()`.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más de VRAM en BF16, aunque no se especifica el mínimo exacto en la información disponible.
-- Opciones de despliegue: Transformers (versión 4.46.3 en el ejemplo oficial) y vLLM (el modelo documenta parámetros de muestreo para vLLM); otras opciones como llama.cpp, Ollama o TGI no están confirmadas.
-- Latencia y throughput: el modelo declara generación en tiempo real más allá de 10.000 tokens, pero no se proporcionan cifras concretas de latencia ni tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 3,34B parametros totales en BF16, los pesos ocupan aproximadamente 6,7 GB, por lo que se necesita una GPU con al menos 8-10 GB de VRAM para margen de activaciones y contexto.
+- GPU recomendadas: se requiere una GPU compatible con BF16; el modelo esta pensado para despliegue local en hardware compacto, aunque no se especifican modelos concretos.
+- Cabe en GPU de consumo: si, dado el tamano de pesos (~6,7 GB en BF16) y los ~0,5B parametros activos por token.
+- Opciones de despliegue: Transformers (torch 2.6.0, transformers 4.46.3) y vLLM.
+- Latencia y throughput estimados: no se proporcionan cifras concretas; la model card afirma generacion en tiempo real mas alla de 10.000 tokens.
 - Requisitos de entorno: x86-64 Linux, `uv`, driver NVIDIA compatible y GPU con soporte BF16.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Unlimited SVG | 3,34B totales / ~0,5B activos | >10.000 tokens de generación | Imagen a SVG sobre DeepSeek-OCR | MIT | Hugging Face, ModelScope, demo en Spaces |
-| DeepSeek-OCR | No disponible | No disponible | OCR y comprensión de documentos | No disponible | Hugging Face |
-| Modelos de frontera tipo API (GPT, Claude) | No disponible | No disponible | Multimodal general | Propietaria | API |
+| Unlimited-SVG (este fork) | 3,34B totales / ~0,5B activos | No disponible (>10.000 tokens de generacion) | Imagen a SVG, MoE | MIT | Hugging Face, ModelScope |
+| baidu/Unlimited-SVG | No disponible | No disponible | Imagen a SVG, MoE | MIT | Hugging Face, ModelScope |
+| Modelos frontier propietarios (GPT-6.2 Astra, Claude Fable 5.2) | No disponible | No disponible | Multimodal general | Propietaria | API |
 
-La comparación con modelos de conversión imagen-a-SVG específicos no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: como modelo generativo, puede producir trazos o texto inexistentes en la imagen original; se recomienda validación del SVG resultante.
-- Bucles repetitivos: en escenas naturales con temperatura demasiado baja puede caer en repeticiones; el autor recomienda subir la temperatura a 0,5–0,8 en esos casos.
-- Dependencia de código personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar código del autor del modelo.
-- Resolución fija: la inferencia global está pensada para 2048 × 2048; imágenes mayores deben redimensionarse con `ImageOps.pad` preservando la relación de aspecto.
-- Idiomas soportados: no disponible, lo que impide garantizar el tratamiento de texto en idiomas distintos del incluido en el entrenamiento.
-- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución y sin garantías; conviene revisar los términos exactos del repositorio.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el espejo `nokkela-ai/Unlimited-SVG` no incluye información sobre idiomas ni benchmarks.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no documentado; en tareas de reconstruccion visual puede generar geometria o texto inexactos, especialmente en escenas complejas.
+- Limitaciones de contexto o idioma: no se especifica la ventana de contexto maxima ni los idiomas soportados; la generacion esta optimizada para secuencias superiores a 10.000 tokens.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribucion; el fork mantiene la licencia del modelo original.
+- Caveats para produccion: requiere `trust_remote_code=True` para cargar el modelo; la inferencia esta documentada solo para x86-64 Linux con GPU NVIDIA BF16; el ajuste de temperatura es critico (temperaturas altas en diagramas tecnicos degradan la precision geometrica).
+- Este repositorio es un fork independiente con 39 descargas y 0 likes; para produccion conviene evaluar el modelo original `baidu/Unlimited-SVG`.
 
 ## Enlaces
 
-- Modelo en Hugging Face (espejo): https://huggingface.co/nokkela-ai/Unlimited-SVG
-- Modelo original en Hugging Face: https://huggingface.co/baidu/Unlimited-SVG
-- Repositorio en GitHub: https://github.com/baidu/Unlimited-SVG
-- Modelo en ModelScope: https://modelscope.cn/models/baidu/Unlimited-SVG
+- Repositorio del fork: https://huggingface.co/nokkela-ai/Unlimited-SVG
+- Modelo original: https://huggingface.co/baidu/Unlimited-SVG
+- Codigo en GitHub: https://github.com/baidu/Unlimited-SVG
+- ModelScope: https://modelscope.cn/models/baidu/Unlimited-SVG
 - Blog del proyecto: https://Unlimited-SVG.github.io
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/akhaliq/Unlimited-SVG-ZeroGPU
-- Cuenta de Twitter de Baidu: https://x.com/Baidu_Inc
+- Twitter de Baidu: https://x.com/Baidu_Inc

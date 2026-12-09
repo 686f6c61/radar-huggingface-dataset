@@ -59,31 +59,5 @@
   "renamed_to": "KETI-NLP/HyperCLOVA-X-KETI-HAECHI-32B",
   "renamed_at": "2026-11-15T03:18:29.652Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "登录codex的时候弹出电话号码验证怎么办？ - 知乎",
-      "url": "https://www.zhihu.com/question/2031458671385911868",
-      "snippet": "一直磨，直到能用短效手机号注册whatsapp，将信息修改一下只有你可以登录（绑定邮箱之类的）。 注册成功后，whatsapp那边得加 …"
-    },
-    {
-      "title": "KETI-AIR/HyperCLOVA-X-KETI-HAECHI-32B · Hugging Face",
-      "url": "https://huggingface.co/KETI-AIR/HyperCLOVA-X-KETI-HAECHI-32B",
-      "snippet": "Instructions to use KETI-AIR/HyperCLOVA-X-KETI-HAECHI-32B with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "国内如何使用whatsapp？ - 知乎",
-      "url": "https://www.zhihu.com/question/2052047431735550018",
-      "snippet": "Jun 21, 2026 · 关注 直接使用 WhatsApp 往往会出现无法连接、收不到消息或无法语音通话的情况，因为 WhatsApp 在国内网络环境 …"
-    },
-    {
-      "title": "KETI-AIR/HyperCLOVA-X-KETI-HAECHI-32B at main - Hugging Face",
-      "url": "https://huggingface.co/KETI-AIR/HyperCLOVA-X-KETI-HAECHI-32B/tree/main",
-      "snippet": "Instructions to use KETI-AIR/HyperCLOVA-X-KETI-HAECHI-32B with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "怎样在whatsapp中加好友-百度经验",
-      "url": "https://jingyan.baidu.com/article/c33e3f483b65d5ea15cbb516.html",
-      "snippet": "May 6, 2019 · 怎样在whatsapp中加好友,使用WhatA的小伙伴们，知不知道如何在该软件中添加好友呢，接下来跟小编一起去看看吧。"
-    }
-  ]
+  "sources": []
 }

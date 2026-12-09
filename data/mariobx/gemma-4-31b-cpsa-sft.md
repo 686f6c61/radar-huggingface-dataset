@@ -2,91 +2,108 @@
 
 ## Resumen
 
-Gemma-4-31B-CPSA-SFT es un adaptador PEFT (LoRA) entrenado sobre el modelo base google/gemma-4-31B-it. Lo desarrolla el usuario mariobx y su objetivo es la sintesis de especificaciones formales en el Scheme de MITRE CPSA (versiones 4.4.8/4.4.9), el formato `.scm`, a partir de especificaciones de protocolos criptograficos y RFC de la IETF. Ademas de generar el artefacto formal, el adaptador produce trazas de razonamiento en espacio de hebras (strand space) mediante etiquetas think.
+Gemma-4-31B-CPSA-SFT es un adaptador PEFT (LoRA/QLoRA) de tipo SFT entrenado sobre el modelo base google/gemma-4-31B-it. Lo desarrolla el usuario independiente mariobx y su objetivo es muy específico: generar especificaciones de protocolos criptográficos en el lenguaje Scheme del estándar MITRE CPSA (versiones 4.4.8 y 4.4.9) a partir de especificaciones de protocolos e IETF RFC, además de trazas de razonamiento de strand space delimitadas por etiquetas think. El modelo no es de propósito general: es una especialización vertical para análisis formal de seguridad.
 
-El modelo resuelve un problema muy concreto: traducir descripciones textuales de protocolos de seguridad a representaciones formales verificables de forma automatica, reduciendo el trabajo manual de modelado. Es relevante para equipos de investigacion en metodos formales y seguridad de protocolos que necesiten acelerar la construccion de modelos CPSA y su verificacion con las herramientas `cpsa4` y `cpsa4roletran`.
+El adaptador se entrenó con Unsloth mediante QLoRA de 4 bits (r=32, alpha=64, 266,96 millones de parámetros entrenables) sobre todas las proyecciones de atención y MLP, con 721 ejemplos de entrenamiento y 37 de validación de hasta 16.384 tokens. El repositorio pesa 1,1 GB y contiene únicamente los pesos del adaptador, no el modelo base, que debe descargarse por separado.
 
-El adaptador se entreno con QLoRA de 4 bits y Unsloth sobre 2 GPU RTX A5000 de 24 GB, con 266,96 millones de parametros entrenables. El repositorio ocupa 1,1 GB y solo contiene los pesos del adaptador, no el modelo base completo. La licencia declarada es Apache 2.0 y el unico idioma soportado es el ingles.
+Su relevancia radica en el salto de rendimiento documentado: el modelo base sin ajustar no generó ni un solo AST de CPSA válido en 29 protocolos, mientras que tras una época de SFT el adaptador produce AST válidos en 22 de 24 estándares no vistos (91,7%) y cierra correctamente las trazas think en 29 de 29 protocolos. Es, por tanto, una herramienta de asistencia a analistas de protocolos criptográficos, no un generador de texto generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 4) con adaptador LoRA sobre proyecciones de atencion y MLP |
-| Parametros totales | No disponible (el adaptador entrena 266,96 M de parametros; el modelo base google/gemma-4-31B-it tiene 31B segun su nombre) |
+| Arquitectura | Transformer (Gemma 4) con adaptador LoRA/QLoRA sobre modelo base multimodal; el adaptador modifica proyecciones q, k, v, o, gate, up y down |
+| Parametros totales | No disponible para el adaptador (266,96 M entrenables); el modelo base google/gemma-4-31B-it tiene 31B según su nombre |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explicita; el entrenamiento uso ejemplos de hasta 16.384 tokens |
-| Tipos de cuantizacion | Entrenado en QLoRA de 4 bits; el adaptador se distribuye en safetensors. No se publican versiones GGUF de este adaptador |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | Entrenado con ejemplos de hasta 16.384 tokens; la evaluación usa slot_ctx=49152; contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | Entrenamiento en 4 bits (QLoRA); evaluación con Vulkan Q8_0 + BF16 LoRA; otras cuantizaciones no disponibles |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base por separado |
+| Formato de pesos | safetensors (adaptador PEFT); el modelo base en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre google/gemma-4-31B-it, un transformer decoder-only de la familia Gemma 4. El entrenamiento es un SFT con QLoRA de 4 bits y r=32, alpha=64, dropout=0.0, aplicado a todas las proyecciones de atencion y MLP (q, k, v, o, gate, up, down), lo que da 266,96 millones de parametros entrenables. Se uso Unsloth con `device_map=balanced` y el optimizador `adamw_8bit` sobre 2 GPU NVIDIA RTX A5000 de 24 GB.
+El adaptador se aplica sobre google/gemma-4-31B-it, un transformer multimodal (el código de carga usa AutoModelForImageTextToText). El ajuste es un QLoRA de 4 bits con r=32, alpha=64, dropout=0.0 y actualización de todas las proyecciones de atención y MLP (q, k, v, o, gate, up, down), lo que supone 266,96 M parámetros entrenables. El entrenamiento se ejecutó en 2x NVIDIA RTX A5000 de 24 GB con device_map=balanced y optimizador adamw_8bit, durante 1 época (91 pasos, batch efectivo 8, lr=1e-4 con schedule coseno) y pérdida solo sobre la completación del asistente. El tiempo total fue de 6,46 horas (23.254 s).
 
-El dataset es mariobx/rfc-cpsa-formal-verification, construido por el pipeline RFC-LLM. Las entradas de protocolo provienen de estandares publicos reales (RFC y drafts de la IETF, 3GPP, ITU-T y Noise), mientras que las trazas de razonamiento y las completaciones `.scm` candidatas se sintetizaron con modelos profesor (kimi-k3.1-pro, mistral-large-4-0, deepseek-v4-pro) y se verificaron contra MITRE `cpsa4` y `cpsa4roletran`. El split de entrenamiento contiene 721 ejemplos y el de validacion 37, todos de hasta 16.384 tokens. Se hizo 1 epoca (91 pasos, batch efectivo de 8, lr=1e-4 con decaimiento coseno y perdida solo sobre la completacion del asistente), con 6,46 horas de reloj. La perdida final fue de 0,7669 en entrenamiento y 0,6092 en validacion retenida.
+Los datos provienen de RFC-LLM (github.com/mariobx/RFC-LLM). Las especificaciones de entrada son estándares públicos (IETF RFC, Internet Drafts, 3GPP, ITU-T y Noise Protocol Framework). Los modelos .scm compilados de MITRE CPSA 4.4.9 fueron generados principalmente por Claude Haiku 5.5 y publicados en el dataset mariobx/cpsa-verified-models. Las trazas de razonamiento think, los splits SFT y los pares DPO de mariobx/synthetic-cpsa-thinking fueron generados por Kimi K3.1 Pro, Mistral Large 4.0 y DeepSeek V4 Pro, y verificados mecánicamente contra las herramientas MITRE cpsa4 y cpsa4roletran. La pérdida final fue de 0,7669 en entrenamiento y 0,6092 en validación retenida (split de 16K).
 
 ## Capacidades
 
-- Generacion de especificaciones formales en el Scheme de MITRE CPSA 4.4.8/4.4.9 (`.scm`) a partir de descripciones de protocolos criptograficos y RFC.
-- Razonamiento en espacio de hebras (strand space) mediante etiquetas think, orientado a justificar la construccion del modelo formal.
-- Modelado de protocolos de seguridad: mensajes, roles, nonces, claves y transformaciones criptograficas.
-- Traduccion de texto normativo (RFC, drafts, 3GPP, ITU-T, Noise) a artefactos verificables.
-- Generacion de texto conversacional en ingles (pipeline text-generation).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni capacidades multilingues mas alla del ingles.
+- Generación de especificaciones MITRE CPSA 4.4.8 y 4.4.9 en Scheme (.scm) a partir de descripciones de protocolos criptográficos e IETF RFC.
+- Producción de trazas de razonamiento de strand space delimitadas por etiquetas think, que se cierran de forma limpia (29 de 29 protocolos sin bucles de repetición en modo greedy).
+- Generación de AST de CPSA válidos y no triviales (91,7% en protocolos no vistos).
+- Traducción de protocolos a representaciones roletran (pasa cpsa4roletran en varios RFC).
+- Capacidad de razonamiento multi-paso orientada a análisis formal de seguridad.
+- Especialización en protocolos de seguridad: GSAKMP, GDOI, NEMO, MSRP, TCP Cookie Transactions, Needham-Schroeder-Lowe, entre otros.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de visión, audio o agentes generales: no documentadas para este adaptador.
 
 ## Casos de uso
 
-- Modelado formal de protocolos IETF: dado un RFC de handshake o intercambio de claves, el adaptador propone un `.scm` CPSA que el equipo revisa y verifica con `cpsa4`, acelerando la fase inicial de modelado manual.
-- Auditoria de seguridad de protocolos: generar modelos CPSA de un protocolo propietario o estandar y ejecutar `cpsa4roletran` para buscar ataques de confusion de roles antes de desplegarlo.
-- Docencia e investigacion en metodos formales: usar el adaptador para producir ejemplos de especificaciones CPSA y trazas de razonamiento que sirvan como material didactico o punto de partida en articulos.
-- Generacion de trazas de razonamiento verificables: el modelo emite etiquetas think con el razonamiento en espacio de hebras, utiles para auditar por que se eligio una estructura de protocolo concreta.
-- Construccion de datasets: emplear el adaptador como generador de candidatos `.scm` que luego se filtran con las herramientas CPSA, alimentando pipelines de datos sinteticos para otros modelos.
-- Pre-revision en pipelines de CI de especificaciones: integrar el adaptador como primer paso que propone un modelo formal y deja la verificacion automatica a `cpsa4`, reduciendo el tiempo de revision humana.
-- Analisis de estandares de telecomunicaciones: aplicar el modelo a especificaciones 3GPP o ITU-T para obtener borradores de modelos formales de los procedimientos de seguridad.
+- Auditoría de protocolos criptográficos: dado un RFC o Internet Draft, el modelo genera una especificación CPSA en .scm que el analista puede pasar por cpsa4 y cpsa4roletran para detectar fallos de autenticación y confidencialidad; el adaptador está entrenado precisamente sobre ese formato y esas herramientas.
+- Revisión de borradores IETF: un equipo de seguridad puede introducir el texto de un draft y obtener un modelo formal preliminar antes de su publicación, acelerando la detección de debilidades en fases tempranas.
+- Docencia e investigación en métodos formales: el modelo genera trazas think de strand space que sirven como material didáctico para explicar cómo se construye un modelo CPSA paso a paso.
+- Integración en pipelines de verificación automatizada: el adaptador puede encadenarse con cpsa4 y cpsa4roletran en un flujo CI que rechace especificaciones que no compilen o que no realicen las formas esperadas, usando el modelo como generador de candidatos.
+- Análisis de protocolos de telecomunicaciones: al haber sido entrenado con 3GPP e ITU-T, puede aplicarse a especificaciones de redes móviles y protocolos de grupo (GDOI, GSAKMP).
+- Generación de pares de entrenamiento y datos sintéticos: el modelo puede producir especificaciones y trazas que, tras verificación mecánica, alimenten datasets para ajustar modelos más pequeños o para DPO.
+- Asistencia a analistas en la traducción de prosa normativa a Scheme: reduce el trabajo manual de codificar a mano cada protocolo en el lenguaje de CPSA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los numeros del benchmark zero-shot Showcase-5 y Unseen-24 sobre MITRE CPSA 4.4.9 se anadiran cuando finalice la evaluacion. Los unicos datos de rendimiento publicados son las perdidas de entrenamiento (0,7669) y validacion (0,6092).
+Evaluación zero shot (pass@1, temperature=0.0, max_new_tokens=8192, slot_ctx=49152, sin máscara de gramática ni reintento de compilador) contra MITRE cpsa4 y cpsa4roletran:
+
+| Etapa | Show-5 think | Show-5 AST | Show-5 cpsa4 | Show-5 roletran | Unseen-24 think | Unseen-24 AST | Unseen-24 cpsa4 | Unseen-24 roletran |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base sin ajustar (control_base) | 0,0% | 0,0% | 0,0% | 0,0% | 16,7% | 0,0% | 0,0% | 0,0% |
+| Gemma-4-31B-CPSA-SFT (post_sft) | 100,0% (5/5) | 100,0% (5/5) | 0,0% (0/5) | 20,0% (1/5) | 100,0% (24/24) | 91,7% (22/24) | 12,5% (3/24) | 16,7% (4/24) |
+
+El autor indica que este adaptador logra las mejores métricas de Unseen-24 de su cartera de cuatro modelos. En zero shot sobre Unseen-24 supera tanto cpsa4 como cpsa4roletran en RFC 4535 (GSAKMP, 3 formas realizadas) y RFC 8263 (GDOI Groupkey Push Acknowledgement, 2 formas), supera cpsa4 en RFC 3963 (NEMO Basic Support, 2 formas) y supera cpsa4roletran en RFC 4976 (MSRP Relay Extensions), RFC 6013 (TCP Cookie Transactions) y Needham-Schroeder-Lowe canónico.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 1,1 GB, pero requiere cargar el modelo base google/gemma-4-31B-it, de 31B parametros. En bfloat16 el base necesita del orden de 62 GB de VRAM solo para los pesos, mas overhead de activaciones y cache KV.
-- Entrenamiento documentado: 2 GPU NVIDIA RTX A5000 de 24 GB con QLoRA de 4 bits y `device_map=balanced`. Esa configuracion es un punto de referencia realista para inferencia cuantizada a 4 bits.
-- En inferencia, una cuantizacion de 4 bits del base de 31B ocupa aproximadamente 16-18 GB de pesos, por lo que encaja en una RTX 4090 de 24 GB o en una A5000 de 24 GB, dejando poco margen para contexto largo.
-- Para contexto completo y mayor throughput se recomienda A100 80 GB o H100 80 GB en bfloat16.
-- Opciones de despliegue: transformers + peft (metodo documentado en la model card), vLLM o TGI fusionando el adaptador con el base, y llama.cpp/Ollama solo si se genera una version GGUF del modelo fusionado, que no se distribuye en este repositorio.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador en sí ocupa 1,1 GB, pero requiere cargar el modelo base google/gemma-4-31B-it completo en memoria.
+- Inferencia en BF16 del modelo base de 31B: aproximadamente 62 GB de VRAM solo para pesos, más overhead de activaciones y KV cache; se recomienda A100 80 GB, H100 80 GB o varias GPU con device_map.
+- Inferencia cuantizada: en 4 bits el modelo base ronda los 16-18 GB de VRAM, lo que permite ejecutarlo en una RTX 4090 de 24 GB o en una A5000 de 24 GB; en Q8_0 se acerca a los 32 GB y requiere GPU de 40 GB o más.
+- El autor entrenó con 2x RTX A5000 de 24 GB, lo que confirma que el ajuste es viable en hardware de gama profesional media.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con cuantización de 4 bits; en tarjetas de 16 GB probablemente no con contexto largo.
+- Opciones de despliegue: transformers + peft (carga documentada), Unsloth para entrenamiento; vLLM, llama.cpp, Ollama o TGI no están documentados para este adaptador en la información disponible, aunque al ser un adaptador PEFT se puede fusionar con el base para su uso en esos motores.
+- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento completo requirió 6,46 horas en 2x A5000.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento CPSA (Unseen-24 AST) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-31B-CPSA-SFT (este) | 31B base + adaptador de 266,96 M entrenables | Hasta 16.384 tokens en entrenamiento | SFT QLoRA sobre CPSA y RFC | Apache 2.0 | Adaptador PEFT en HF |
-| mariobx/Qwen3-32B-CPSA-SFT | 32B base + adaptador | Hasta 24K tokens en entrenamiento | SFT sobre CPSA | No disponible | Adaptador en HF |
-| mariobx/Gemma-4-12B-CPSA-DPO | 12B base | No disponible | SFT + DPO sobre CPSA | No disponible | Adaptador en HF |
-| mariobx/Qwen3-14B-CPSA-SFT-GGUF | 14B base | No disponible | SFT en BF16 con GGUF para Ollama | No disponible | Adaptador y GGUF en HF |
+| Gemma-4-31B-CPSA-SFT (este) | 31B base + 266,96 M adaptador | 16K entrenamiento, 49K evaluación | 91,7% | Apache 2.0 | Adaptador PEFT en HF |
+| Qwen3-32B-CPSA-SFT (mariobx) | 32B base + adaptador | No disponible | No disponible (val_loss 0,6481) | No disponible | Adaptador en HF |
+| Qwen3-14B-CPSA-DPO (mariobx) | 14B | No disponible | No disponible | No disponible | BF16 fusionado y GGUF |
+| Qwen3-14B-CPSA-SFT (mariobx) | 14B | No disponible | No disponible | No disponible | BF16 fusionado y GGUF |
+| Gemma-4-12B-CPSA-DPO (mariobx) | 12B | No disponible | No disponible | No disponible | Adaptador en HF |
 
-Los tres modelos hermanos comparten el mismo dominio (CPSA y verificacion formal) y permiten comparar tamanos y tecnicas de alineacion. El Qwen3-32B reporta una perdida de validacion de 0,6481 en el split de hasta 24K, frente a 0,6092 de este adaptador en el split de hasta 16K, aunque las particiones no son directamente comparables.
+La comparativa se limita a la cartera del mismo autor, ya que no se han identificado modelos públicos comparables especializados en generación de especificaciones MITRE CPSA. El autor afirma que este adaptador obtiene las mejores métricas de Unseen-24 de los cuatro modelos de su cartera, aunque no publica los números del resto.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo se ha entrenado en ingles; su comportamiento en castellano u otros idiomas no esta evaluado y probablemente degrade.
-- El entrenamiento uso datos sinteticos generados por modelos profesor y verificados con herramientas CPSA; pueden persistir errores de verificacion o sesgos heredados de esos profesores.
-- Riesgo de alucinacion en la generacion de `.scm`: el modelo puede producir especificaciones sintacticamente plausibles pero semanticamente incorrectas. Toda salida debe pasar por `cpsa4` y `cpsa4roletran` antes de considerarse valida.
-- El dataset de entrenamiento es pequeno (721 ejemplos) y de una sola epoca, lo que limita la generalizacion a protocolos muy distintos de los vistos.
-- La ventana de contexto efectiva de entrenamiento es de 16.384 tokens; entradas mas largas no estan cubiertas por el entrenamiento.
-- No se han publicado resultados de benchmarks, por lo que no hay evidencia cuantitativa de su calidad frente a alternativas.
-- El adaptador no incluye el modelo base: es necesario descargar google/gemma-4-31B-it por separado y cumplir su licencia ademas de la Apache 2.0 declarada para el adaptador.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- Especialización extrema: el modelo está ajustado para CPSA y RFC criptográficos; su utilidad como modelo de propósito general es limitada y puede degradar el comportamiento conversacional del base.
+- Tasa de éxito formal baja: en Unseen-24 solo el 12,5% pasa cpsa4 y el 16,7% pasa cpsa4roletran; la mayoría de los AST generados son sintácticamente válidos pero no se realizan en las herramientas. No debe usarse como sustituto de la verificación formal.
+- Requiere verificación humana y mecánica: el propio autor advierte de que hay que validar siempre las especificaciones con cpsa4 y cpsa4roletran y que un analista humano debe revisarlas antes de hacer afirmaciones de seguridad.
+- Riesgo de alucinación: puede generar protocolos o pasos plausibles pero incorrectos; los datos de entrenamiento son sintéticos y generados por otros LLM (Claude Haiku 5.5, Kimi K3.1 Pro, Mistral Large 4.0, DeepSeek V4 Pro), con el sesgo que ello conlleva.
+- Idioma: solo inglés; no se ha entrenado para castellano ni otros idiomas.
+- Contexto: los ejemplos de entrenamiento llegan a 16.384 tokens; protocolos o RFC muy largos pueden exceder la ventana útil aunque la evaluación use 49.152.
+- Licencia: Apache 2.0 para el adaptador, pero el uso comercial está sujeto además a los términos de google/gemma-4-31B-it, que deben revisarse por separado.
+- Madurez: 35 descargas y 0 likes en el momento de la consulta; es un artefacto de investigación reciente (diciembre de 2026) sin validación independiente.
+- Sin datos de sesgos demográficos ni de robustez frente a entradas malformadas o adversariales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mariobx/Gemma-4-31B-CPSA-SFT
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/mariobx/rfc-cpsa-formal-verification
-- Modelo hermano Qwen3-32B-CPSA-SFT: https://huggingface.co/mariobx/Qwen3-32B-CPSA-SFT
-- Modelo hermano Qwen3-14B-CPSA-SFT: https://huggingface.co/mariobx/Qwen3-14B-CPSA-SFT
-- Version GGUF del Qwen3-14B-CPSA-SFT: https://huggingface.co/mariobx/Qwen3-14B-CPSA-SFT-GGUF
-- Modelo hermano Gemma-4-12B-CPSA-DPO: https://huggingface.co/mariobx/Gemma-4-12B-CPSA-DPO
+- Dataset de trazas y pares DPO: https://huggingface.co/datasets/mariobx/synthetic-cpsa-thinking
+- Dataset de modelos CPSA verificados: https://huggingface.co/datasets/mariobx/cpsa-verified-models
+- Repositorio RFC-LLM: https://github.com/mariobx/RFC-LLM
+- Perfil del autor en GitHub: https://github.com/mariobx
+- Adaptador Qwen3-32B SFT: https://huggingface.co/mariobx/Qwen3-32B-CPSA-SFT
+- Qwen3-14B DPO: https://huggingface.co/mariobx/Qwen3-14B-CPSA-DPO
+- Qwen3-14B DPO GGUF: https://huggingface.co/mariobx/Qwen3-14B-CPSA-DPO-GGUF
+- Qwen3-14B SFT: https://huggingface.co/mariobx/Qwen3-14B-CPSA-SFT
+- Qwen3-14B SFT GGUF: https://huggingface.co/mariobx/Qwen3-14B-CPSA-SFT-GGUF
+- Gemma-4-12B DPO: https://huggingface.co/mariobx/Gemma-4-12B-CPSA-DPO

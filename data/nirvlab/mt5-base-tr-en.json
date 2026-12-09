@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "google/mt5-base · Hugging Face",
-      "url": "https://huggingface.co/google/mt5-base",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "AI Assistant - Developing programs - MetaEditor Help",
-      "url": "https://www.metatrader5.com/en/metaeditor/help/development/ai_assistant",
-      "snippet": "AI coding assistant MetaEditor features AI Assistant - the advanced automatic code completion tool powered by the OpenAI -based models. Write a trading idea in a natural language, and AI Assistant will offer its MQL5 implementation. This opportunity will be useful to everyone: Beginners receive ready-made code snippets to learn and to ..."
-    },
-    {
-      "title": "GitHub - Anaswar-ash/MT5-PY-AI-Tbot: A complete framework for creating ...",
-      "url": "https://github.com/Anaswar-ash/MT5-PY-AI-Tbot",
-      "snippet": "A complete framework for creating an Al-enhanced trading bot in MQL5, using Python for model training and the ONNX format for deployment on the MetaTrader 5 platform."
-    },
-    {
-      "title": "mT5 · Hugging Face",
-      "url": "https://huggingface.co/docs/transformers/model_doc/mt5",
-      "snippet": "mT5 mT5 is a multilingual variant of T5, trained on 101 languages. It also incorporates a new \"accidental translation\" technique to prevent the model from incorrectly translating predictions into the wrong language."
-    },
-    {
-      "title": "MQL5 Code Base",
-      "url": "https://www.mql5.com/en/code",
-      "snippet": "Market Replay Tool is an MT5 utility that seamlessly merges a Market Replay simulator with interactive TradingView-style Long & Short drawing tools. It allows traders to backtest strategies on historical data with adjustable playback speeds, while effortlessly mapping out risk-to-reward setups using dynamic, draggable entry, stop-loss, and take ..."
-    }
-  ]
+  "sources": []
 }

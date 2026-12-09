@@ -5,7 +5,7 @@
   "author": "toriset",
   "url": "https://huggingface.co/toriset/Qwen4-35B-A3B-EXL3-2.0bpw",
   "created_at": "2026-12-07T13:48:51.000Z",
-  "updated_at": "2026-12-07T20:43:32.000Z",
+  "updated_at": "2026-12-09T00:06:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 48,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 6061317760,
   "parameters_human": "6.06B",

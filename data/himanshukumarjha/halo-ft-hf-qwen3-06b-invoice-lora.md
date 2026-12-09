@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Halo invoice extractor es un adaptador LoRA de rango 16 entrenado sobre el modelo base Qwen/Qwen3-0.6B para una tarea muy concreta: la extraccion de informacion estructurada a partir de texto de facturas y recibos en ingles. Dado un texto de factura, el adaptador devuelve un objeto JSON con los campos vendor, reference, issue date, currency y total, usando `null` cuando un campo no aparece. El adaptador fue desarrollado por HIMANSHUKUMARJHA en el marco de la competicion White Circle Halo (`ft-hf`) y se publica bajo licencia Apache 2.0.
+Halo invoice extractor es un adaptador LoRA de rango 16 construido sobre el modelo Qwen3-0.6B, desarrollado por el usuario HIMANSHUKUMARJHA en el marco de la competición White Circle Halo (`ft-hf`). Su proposito es acotado y monoespecifico: recibir texto de facturas o recibos en ingles y devolver un objeto JSON con cinco campos estructurados (vendor, reference, issue date, currency y total), usando `null` cuando un campo no esta presente. No es un modelo generalista, sino un ajuste fino supervisado (SFT) orientado a extraccion de informacion.
 
-El modelo no es un modelo completo, sino un adaptador PEFT que debe combinarse con el modelo base Qwen3-0.6B en la revision `c1899de`. El interes practico esta en la mejora medida sobre la tarea: el adaptador eleva el exact match del registro JSON del 17,71 % al 98,96 % y la precision por campo del 68,19 % al 99,58 % respecto al modelo base, segun la evaluacion del autor sobre 96 registros sinteticos de prueba.
+La relevancia de esta ficha no reside en el tamano del modelo, sino en el contraste medido entre el modelo base y el adaptador: sobre 96 registros sinteticos de test con plantillas y proveedores no vistos, la exactitud de registro JSON completo pasa del 17,71% al 98,96%, y la exactitud por campo del 68,19% al 99,58%. Es un ejemplo limpio de como un adaptador pequeno sobre una base de 0,6B puede resolver una tarea de extraccion estructurada con alta fidelidad, a costa de perder capacidades generales.
 
-Se trata de una pieza muy especializada y de tamano minimo (0,6 mil millones de parametros en el base), pensada para integrarse en pipelines de extraccion documental donde el coste de inferencia y el determinismo del formato de salida importan mas que la capacidad general del modelo.
+El repositorio contiene unicamente el adaptador (formato PEFT/safetensors), no los pesos del modelo base, y debe combinarse con Qwen/Qwen3-0.6B en la revision concreta `c1899de`. La licencia declarada es Apache 2.0. El autor advierte explicitamente de que el adaptador no ha sido probado con facturas reales, salida de OCR, entrada multilingue ni maquetaciones complejas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA de rango 16 |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B); parametros del adaptador no disponibles |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3-0.6B) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
-| Idiomas soportados | no disponible (entrenado y evaluado solo con texto de facturas en ingles) |
+| Arquitectura | Adaptador LoRA (rango 16) sobre transformer decoder-only Qwen3-0.6B |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-0.6B tiene 0,6B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base; no especificada en la model card) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del despliegue del base) |
+| Idiomas soportados | Ingles (la tarea se define sobre texto de facturas en ingles); no se declaran otros idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3-0.6B |
+| Formato de pesos | PEFT / safetensors (adaptador); requiere el modelo base Qwen/Qwen3-0.6B en revision `c1899de` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. El entrenamiento se realizo con Halo SFT (supervised fine-tuning) usando un adaptador LoRA de rango 16, segun la receta publicada en la rama de competicion del repositorio del autor. El conjunto de datos de entrenamiento es `HIMANSHUKUMARJHA/halo-ft-hf-invoice-extraction`, generado de forma sintetica; la model card indica que la evaluacion se hizo sobre 96 registros sinteticos de prueba procedentes de familias de plantillas y proveedores no vistos durante el entrenamiento.
+El adaptador se entrena mediante SFT (supervision de instrucciones) sobre Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. El ajuste es un LoRA de rango 16, segun se indica en la rama de competicion del repositorio, que contiene la receta, el generador de datos, los comandos de evaluacion y los resultados en bruto. El dataset de entrenamiento es HIMANSHUKUMARJHA/halo-ft-hf-invoice-extraction, y la evaluacion se realiza sobre 96 registros sinteticos de test construidos con familias de plantillas y proveedores no vistos durante el entrenamiento.
 
-La inferencia utiliza la plantilla de chat de Qwen3 en modo no-thinking. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO; al tratarse de un adaptador de extraccion, lo esperable es un ajuste supervisado puro sobre pares entrada-salida JSON.
+La innovacion tecnica relevante no esta en la arquitectura, sino en el protocolo de evaluacion: se comparan base y adaptador con la misma plantilla de chat de Qwen3 en modo no-thinking, con tres semillas de decodificacion y medias emparejadas sobre una unica GPU H100. El scoring "standalone" elimina bloques de razonamiento iniciales y vallas JSON circundantes; el scoring "lenient" extrae el primer objeto parseable aunque este rodeado de prosa. Ambas variantes aceptan las dos lecturas ISO de fechas ambiguas con barra (por ejemplo, `11/09/2024`), regla que, segun el autor, no altero ninguna puntuacion en la reevaluacion emparejada. No se documentan detalles sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion de informacion estructurada: convierte texto de facturas o recibos en ingles en un objeto JSON con los campos vendor, reference, issue date, currency y total.
-- Manejo de campos ausentes: devuelve `null` cuando un campo no esta presente en el texto.
-- Salida JSON consistente: el 100 % de las respuestas fueron JSON valido tras normalizacion en la evaluacion del autor.
-- Generacion de texto: hereda la capacidad de generacion del modelo base Qwen3-0.6B, aunque el ajuste esta orientado a la tarea de extraccion.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking especifico para este adaptador.
-- Capacidades multilingues: no disponibles; solo se ha evaluado con entradas en ingles.
+- Extraccion de informacion estructurada: a partir de texto de factura o recibo en ingles, devuelve un objeto JSON con los campos vendor, reference, issue date, currency y total.
+- Manejo de campos ausentes: utiliza `null` de forma consistente cuando un campo no aparece en el documento.
+- Salida JSON valida: tanto el base como el adaptador alcanzan el 100% de validez JSON tras normalizacion; el adaptador lo hace sin necesidad de eliminar vallas de codigo.
+- Modo no-thinking: el adaptador se evalua con la plantilla de chat de Qwen3 en modo no-thinking, y el scoring elimina bloques de razonamiento iniciales si aparecen.
+- Capacidad residual de respuesta corta: en una prueba de 12 preguntas de respuesta corta no relacionadas, la exactitud sube del 41,67% (base) al 55,56% (adaptador), aunque el autor advierte que no es un benchmark de capacidad general.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni multilingueismo.
 
 ## Casos de uso
 
-- Automatizacion de cuentas a pagar: procesar el texto extraido por OCR de facturas y obtener un JSON con proveedor, referencia, fecha, divisa e importe para volcar directamente en el ERP, gracias al 98,96 % de exact match medido en la tarea.
-- Enriquecimiento de registros contables: normalizar lotes de recibos en ingles hacia un esquema fijo, usando `null` para los campos no encontrados y evitando post-procesado manual.
-- Pipeline de validacion documental: ejecutar el adaptador como primer paso de extraccion y comparar la salida con reglas de negocio (por ejemplo, importe positivo o fecha valida) antes de la revision humana.
-- Prototipado rapido en local: al apoyarse en un base de 0,6 mil millones de parametros, puede desplegarse en una GPU de consumo para pruebas de concepto de extraccion sin depender de APIs externas.
-- Generacion de datasets etiquetados: usar el adaptador para pre-anotar facturas sinteticas o reales y revisar manualmente solo las discrepancias, reduciendo el coste de anotacion.
-- Integracion en servicios de back office: exponer el adaptador detras de un endpoint de texto a JSON para digitalizar recibos en ingles con un formato de salida estable y facil de parsear.
-- Evaluacion comparativa de tecnicas de fine-tuning: servir como referencia reproducible (receta, datos y resultados publicados) para medir el efecto de un LoRA de rango 16 sobre un modelo pequeno en una tarea de extraccion.
+- Digitalizacion de facturas en pipelines contables: el adaptador recibe el texto extraido de una factura y devuelve vendor, reference, fecha, divisa y total listos para insertar en un ERP o base de datos, con la ventaja de que el 98,96% de los registros de test coinciden exactamente con la referencia.
+- Preprocesado para conciliacion de pagos: al normalizar referencia, fecha y total en JSON, permite cruzar facturas con movimientos bancarios de forma automatica, usando `null` para señalar campos que requieren revision manual.
+- Enriquecimiento de archivos documentales: integrado tras un extractor de texto (PDF a texto), convierte lotes de recibos en registros estructurados para busqueda y analitica, aprovechando la alta exactitud por campo (99,58%).
+- Clasificacion y validacion en ingesta documental: como primer paso de un pipeline, marca registros con campos nulos o divisas no reconocidas para escalado a revision humana, reduciendo el volumen de documentos que llegan a un operador.
+- Prototipado rapido en entornos con recursos limitados: al ser un adaptador sobre un modelo de 0,6B, puede desplegarse en una sola GPU consumer para pruebas de concepto de extraccion de facturas antes de invertir en modelos mayores.
+- Generacion de datos sinteticos de entrenamiento: el generador de datos y la receta publicados en la rama de competicion permiten reproducir el pipeline y crear variantes del adaptador para otros dominios documentales con plantillas controladas.
+- Evaluacion comparativa de adaptadores: sirve como caso de referencia metodologica (medias emparejadas, tres semillas, scoring standalone y lenient) para medir el efecto real de un LoRA frente a su base en tareas de extraccion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 96 registros sinteticos de prueba (medias emparejadas de tres semillas de decodificacion en una H100, plantilla de chat Qwen3 no-thinking):
+Resultados publicados en la model card: medias emparejadas de tres semillas de decodificacion sobre una H100, con 96 registros sinteticos de test de familias de plantillas y proveedores no vistos.
 
 | Metrica | Base Qwen3-0.6B | Adaptador LoRA |
 |---|---:|---:|
-| Exact match del registro JSON standalone | 17,71 % | 98,96 % |
-| Tasa de objeto JSON standalone | 100 % | 100 % |
-| Precision por campo standalone | 68,19 % | 99,58 % |
-| Precision por campo laxa | 68,19 % | 99,58 % |
-| Precision en 12 preguntas cortas no relacionadas | 41,67 % | 55,56 % |
+| Exactitud de registro JSON standalone (exact match) | 17,71% | 98,96% |
+| Tasa de objeto JSON standalone | 100% | 100% |
+| Exactitud por campo standalone | 68,19% | 99,58% |
+| Exactitud por campo lenient | 68,19% | 99,58% |
+| Exactitud en respuestas cortas no relacionadas (12 preguntas) | 41,67% | 55,56% |
 
-El autor advierte que la prueba de 12 preguntas cortas no es un benchmark de capacidad general. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La prueba de 12 preguntas de respuesta corta no constituye un benchmark de capacidad general, segun el propio autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con un base de 0,6 mil millones de parametros, la inferencia en FP16 requiere del orden de 1,2-1,5 GB solo para pesos, mas overhead de contexto y activaciones. En cuantizacion de 8 o 4 bits el consumo baja a menos de 1 GB para los pesos.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente en la practica; el autor realizo la evaluacion en una NVIDIA H100, pero no es un requisito.
-- GPU de consumo: si, cabe holgadamente en tarjetas como RTX 3060, RTX 4060, RTX 4090 o equivalentes, e incluso en CPU para volumentes bajos.
-- Opciones de despliegue: PEFT con Transformers (cargando el adaptador sobre Qwen/Qwen3-0.6B), llama.cpp u Ollama tras fusionar el adaptador con el base y convertir a GGUF, y vLLM o TGI si se fusionan los pesos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo de 0,6B, la huella es reducida y cabe holgadamente en GPUs consumer, aunque no se publican cifras concretas.
+- GPU recomendadas: la evaluacion se realizo en una H100; para inferencia del base de 0,6B con el adaptador son suficientes GPUs consumer, si bien no se documentan modelos concretos.
+- Cabe en GPU consumer: si, por el tamano del modelo base (0,6B), aunque no se especifican modelos ni cuantizaciones probadas.
+- Opciones de despliegue: PEFT con el modelo base Qwen/Qwen3-0.6B en revision `c1899de` y el tokenizador base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros adaptadores o modelos de extraccion de facturas en la informacion proporcionada. La unica comparacion publicada es contra el propio modelo base Qwen3-0.6B (ver seccion de benchmarks). Como referencia estructural:
+No se dispone de comparativas publicadas con otros adaptadores o modelos de extraccion de facturas en la informacion proporcionada. La unica comparacion documentada es contra el propio modelo base, recogida en la tabla de benchmarks.
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Exactitud de registro JSON | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Halo invoice extractor (este) | 0,6 mil millones (base) + LoRA | no disponible | Extraccion de facturas en ingles a JSON | Apache 2.0 | Hugging Face |
-| Qwen3-0.6B (base) | 0,6 mil millones | no disponible | Generacion de texto general | Apache 2.0 | Hugging Face |
-| Alternativas especializadas de extraccion | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Halo invoice extractor (LoRA sobre Qwen3-0.6B) | 0,6B (base) | No disponible | 98,96% | Apache 2.0 | Hugging Face |
+| Qwen3-0.6B (base) | 0,6B | No disponible | 17,71% | Apache 2.0 | Hugging Face |
+| Otros adaptadores de extraccion de facturas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El adaptador no ha sido probado con facturas reales, salida de OCR, entrada multilingue ni disenos complejos; la evaluacion se limita a 96 registros sinteticos de plantillas y proveedores no vistos.
-- Solo se ha entrenado y evaluado con texto de facturas en ingles; el rendimiento fuera de ese dominio o idioma es desconocido.
-- Riesgo de alucinacion: como cualquier modelo generativo, puede inventar valores para campos ausentes en lugar de devolver `null`, especialmente con entradas fuera de distribucion.
-- La salida puede incluir bloques de razonamiento o vallas de codigo JSON; el autor aplica normalizacion (eliminacion de bloques de pensamiento y de la valla JSON) para el scoring, por lo que en produccion conviene parsear y validar la respuesta.
-- El repositorio contiene solo el adaptador, no el modelo base; es imprescindible cargar Qwen/Qwen3-0.6B en la revision `c1899de` para reproducir los resultados.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre la exactitud en dominios reales.
-- El modelo es de 0,6 mil millones de parametros: su capacidad general es limitada y no debe usarse como sustituto de un modelo mayor para tareas abiertas.
-- No se documentan sesgos especificos ni evaluaciones de robustez frente a entradas adversarias.
+- No probado con facturas reales: el autor indica explicitamente que el adaptador no se ha testeado con facturas reales, salida de OCR, entrada multilingue ni maquetaciones complejas.
+- Evaluacion sobre datos sinteticos: los 96 registros de test son sinteticos, generados con familias de plantillas controladas; el rendimiento en documentos del mundo real puede diferir.
+- Solo ingles: la tarea se define sobre texto de facturas en ingles; no se declaran otros idiomas soportados.
+- Ambito restringido a cinco campos: vendor, reference, issue date, currency y total; no cubre lineas de detalle, impuestos desglosados ni otros campos de factura.
+- Riesgo de alucinacion en campos ausentes: aunque el modelo usa `null`, no se documenta una evaluacion especifica de falsos positivos en campos inexistentes.
+- Dependencia de revision concreta: requiere el modelo base Qwen/Qwen3-0.6B en la revision `c1899de`; usar otra revision puede alterar el comportamiento.
+- Perdida de capacidades generales: la prueba de respuesta corta sugiere un modelo muy especializado; no debe emplearse como modelo conversacional general.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre el cumplimiento normativo en el tratamiento de datos de facturas.
+- Sin datos de sesgo: no se documentan sesgos conocidos ni evaluaciones de robustez frente a entradas adversarias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HIMANSHUKUMARJHA/halo-ft-hf-qwen3-06b-invoice-lora
-- Modelo base Qwen/Qwen3-0.6B (revision c1899de): https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca
+- Modelo base Qwen/Qwen3-0.6B (revision `c1899de`): https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca
 - Dataset de entrenamiento: https://huggingface.co/datasets/HIMANSHUKUMARJHA/halo-ft-hf-invoice-extraction
-- Rama de competicion con la receta, generador de datos y resultados: https://github.com/himanshu748/halo/tree/ft-hf/competition/ft_hf
+- Rama de competicion con receta, generador de datos y resultados: https://github.com/himanshu748/halo/tree/ft-hf/competition/ft_hf

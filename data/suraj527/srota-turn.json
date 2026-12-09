@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Suraj527/srota-turn",
+  "slug": "suraj527-srota-turn",
+  "author": "Suraj527",
+  "url": "https://huggingface.co/Suraj527/srota-turn",
+  "created_at": "2026-12-09T04:56:48.000Z",
+  "updated_at": "2026-12-09T04:58:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "turn-taking",
+    "end-of-turn",
+    "endpointing",
+    "barge-in",
+    "backchannel",
+    "interruption",
+    "voice-agent",
+    "full-duplex",
+    "voice-activity-projection",
+    "speech",
+    "srota",
+    "audio-classification",
+    "en",
+    "dataset:otoearth/otoSpeech-full-duplex-280h",
+    "dataset:otoearth/otoSpeech-full-duplex-processed-141h",
+    "dataset:otoearth/otoSpeech-full-duplex-task-oriented-20h",
+    "dataset:otoearth/otoSpeech-full-duplex-task-oriented-v2",
+    "arxiv:2601.21337",
+    "base_model:Qwen/Qwen3-ASR-0.6B",
+    "base_model:finetune:Qwen/Qwen3-ASR-0.6B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 199778562,
+  "parameters_human": "199.8M",
+  "storage_bytes": 827748856,
+  "storage_human": "828 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-ASR-0.6B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "End of turn (shift vs hold), AUC at +200 ms",
+      "dataset": "TurnBench v2 (dev)",
+      "metric": "EOT AUC @ 200 ms",
+      "value": 0.866
+    },
+    {
+      "task": "Interruption vs backchannel, AUC at +200 ms",
+      "dataset": "TurnBench v2 (dev)",
+      "metric": "INT AUC @ 200 ms",
+      "value": 0.806
+    }
+  ],
+  "sources": []
+}

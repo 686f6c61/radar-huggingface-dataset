@@ -2,86 +2,90 @@
 
 ## Resumen
 
-El modelo `textclf/Llama-3.3-70B-Instruct-TQ-4bit` es una cuantización de 4 bits del modelo instructivo Llama-3.3-70B-Instruct, aunque el autor declara como modelo base `meta-llama/Llama-3.1-70B` en los metadatos. Esta discrepancia sugiere que podría tratarse de una versión cuantizada de Llama-3.1-70B con el nombre de Llama-3.3, o un error en la etiqueta. En cualquier caso, el repositorio ofrece un modelo de 70.000 millones de parámetros comprimido mediante la técnica TQ (Tensor Quantization) a 4 bits, lo que reduce el tamaño a 42,2 GB y permite su ejecución en hardware más asequible que el necesario para el modelo original en precisión completa.
+Llama-3.3-70B-Instruct-TQ-4bit es una cuantización a 4 bits del modelo denso meta-llama/Llama-3.3-70B-Instruct de Meta, publicada por el usuario textclf y generada con el esquema CQ (calibration-free quantization) de ThousandML. El objetivo es reducir el coste de memoria y de cómputo para servir un modelo de 70 000 millones de parámetros en infraestructura más modesta, manteniendo las capas lineales en 4 bits y dejando embeddings, normalizaciones y capa de salida en 16 bits.
 
-Desarrollado por el usuario `textclf`, este modelo está pensado para generación de texto multilingüe y conversación, con soporte para ocho idiomas: inglés, francés, italiano, portugués, hindi, español, tailandés y alemán. La cuantización a 4 bits mantiene la mayor parte de las capacidades del modelo original, aunque con posibles pérdidas menores de precisión, a cambio de una inferencia más rápida y un menor consumo de memoria. Es compatible con la librería `transformers` y con `text-generation-inference`, lo que facilita su despliegue en entornos de producción.
+La model card indica que el proceso CQ no requiere datos de calibración y que tras cuantizar cada matriz se comprueba su error (NMSE); cualquier matriz que supere el umbral de -22 dB se conserva automáticamente en 16 bits. El despliegue previsto es vLLM con el plugin `--quantization cq` (imagen Docker de ThousandML) y el ajuste fino mediante adaptadores GCMP sobre la base congelada en 4 bits.
 
-La relevancia de este modelo radica en que democratiza el acceso a modelos de gran tamaño: con 42,2 GB, puede ejecutarse en una GPU con 48 GB de VRAM o incluso en configuraciones con offloading a CPU, lo que lo convierte en una opción práctica para desarrolladores que necesitan un LLM de alto rendimiento sin disponer de clústeres de GPUs de última generación.
+Un detalle importante: el recuento de parámetros que muestra el Hub para este repositorio (4 233 371 648) no corresponde al tamaño real del modelo, sino al número de elementos de los tensores empaquetados en 4 bits; el modelo subyacente sigue siendo el Llama 3.3 70B Instruct original. El repo ocupa 42,2 GB y la licencia aplicable es la Llama 3.3 Community License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (decoder-only) con atención estándar |
-| Parametros totales | 4.233.371.648 (según safetensors; el modelo base tiene 70B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (el modelo original Llama-3.3-70B-Instruct soporta 128K tokens, pero no se confirma para esta cuantización) |
-| Tipos de cuantizacion | TQ 4-bit (técnica propietaria del autor) |
+| Arquitectura | Transformer denso (decoder-only), basado en Llama 3.3 70B Instruct |
+| Parametros totales | 70B en el modelo base; el Hub reporta 4 233 371 648 elementos en tensores empaquetados 4-bit (no equivalen al tamaño real) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Llama 3.3 70B Instruct) |
+| Tipos de cuantizacion | CQ 4-bit en capas lineales; embeddings, normas y capa de salida en 16 bits; matrices con error superior a -22 dB (NMSE) se mantienen en 16 bits |
 | Idiomas soportados | en, fr, it, pt, hi, es, th, de |
-| Licencia | Llama 3.3 Community License |
-| Formato de pesos | safetensors |
+| Licencia | llama3.3 (Llama 3.3 Community License) |
+| Formato de pesos | safetensors (libreria transformers; requiere plugin CQ para vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base declarado es `meta-llama/Llama-3.1-70B`, un transformer decoder-only con 70.000 millones de parámetros, entrenado por Meta con supervisión fina y RLHF para optimizar el diálogo y la utilidad de las respuestas. La cuantización TQ a 4 bits reduce el tamaño de los pesos mediante una técnica de compresión que no está documentada públicamente; el autor no proporciona detalles sobre el proceso de calibración ni sobre el dataset utilizado para la cuantización. Al ser una versión cuantizada, no se ha realizado ningún entrenamiento adicional sobre el modelo base; simplemente se han comprimido los pesos.
+El modelo base es Llama 3.3 70B Instruct, un transformer decoder-only denso de Meta con 70 000 millones de parámetros, ajustado por instrucciones. Esta ficha no aporta detalles adicionales sobre la composición del dataset de preentrenamiento ni sobre las fases de alineación (RLHF/DPO) del modelo original; esa información corresponde a la model card de Meta, no incluida aquí.
 
-Dado que el nombre del repositorio sugiere Llama-3.3-70B-Instruct, es posible que el autor haya cuantizado ese modelo en lugar de Llama-3.1-70B, pero los metadatos indican lo contrario. Esta ambigüedad no afecta al funcionamiento práctico, pero debe tenerse en cuenta al evaluar las capacidades exactas.
+La innovación de esta publicación es el esquema de cuantización CQ de ThousandML: cuantiza a 4 bits las capas lineales sin necesidad de datos de calibración, verifica el error de cada matriz tras la cuantización y conserva en 16 bits aquellas cuyo error normalizado supera el umbral de -22 dB (NMSE). Además, la model card describe GCMP, un método de ajuste fino tipo adaptador (alternativa a LoRA) que entrena muchos menos parámetros que LoRA, mantiene la base congelada en CQ 4-bit y permite servir múltiples adaptadores desde un único servidor vLLM seleccionándolos por nombre en cada petición.
 
 ## Capacidades
 
-- Generación de texto en ocho idiomas: inglés, francés, italiano, portugués, hindi, español, tailandés y alemán.
-- Conversación multi-turno y seguimiento de instrucciones, gracias a su ajuste instructivo.
-- Razonamiento básico y resolución de problemas matemáticos y lógicos, heredados del modelo base.
-- Generación de código en lenguajes comunes (Python, JavaScript, etc.), aunque la cuantización puede degradar ligeramente la precisión en tareas complejas.
-- Soporte de tool calling y function calling, si el modelo base lo incluye (no confirmado para esta cuantización).
-- Capacidad de procesar contextos largos, aunque la longitud exacta no está documentada en este repositorio.
-- Compatible con pipelines de `transformers` y con `text-generation-inference`, lo que permite integración en APIs REST.
+- Generación de texto y conversación multi-turno en modo instrucción, heredadas de Llama 3.3 70B Instruct.
+- Razonamiento, código y matemáticas: capacidades del modelo base; esta ficha no aporta evaluaciones específicas de la versión cuantizada.
+- Multilingüismo declarado para en, fr, it, pt, hi, es, th y de.
+- Ajuste fino mediante adaptadores GCMP sobre la base cuantizada, con datos en JSONL (texto plano o mensajes de chat).
+- Servicio multi-adaptador: un solo servidor vLLM puede atender varios adaptadores GCMP, seleccionados por nombre en cada petición.
+- API compatible con OpenAI (`/v1/chat/completions`) a través de vLLM.
+- Soporte de tool calling y de agentes: no confirmado en la información proporcionada para esta versión cuantizada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en varios idiomas, reduciendo la necesidad de agentes humanos en horario nocturno. Su tamaño cuantizado permite desplegarlo en una sola GPU de 48 GB, lo que abarata la infraestructura.
-- Generación de código en entornos de desarrollo: al soportar instrucciones en lenguaje natural, puede utilizarse como asistente de programación dentro de IDEs, generando fragmentos de código, explicaciones y refactorizaciones. La cuantización a 4 bits permite ejecutarlo en estaciones de trabajo con GPUs de gama alta.
-- Traducción automática entre los ocho idiomas soportados: aunque no está especializado en traducción, su capacidad multilingüe permite traducir textos con fluidez aceptable, especialmente en dominios generales.
-- Resumen de documentos largos: con una ventana de contexto amplia (si se conserva la del modelo original), puede resumir informes, artículos o contratos, extrayendo los puntos clave.
-- Chatbots de soporte técnico: integrado en plataformas como Slack o Discord, puede responder preguntas frecuentes y derivar casos complejos a humanos, gracias a su capacidad de seguir instrucciones y mantener el contexto.
-- Análisis de sentimiento y clasificación de texto: mediante prompts adecuados, puede clasificar opiniones, detectar tono o extraer entidades, aunque para tareas muy específicas se recomienda un fine-tuning posterior.
+- Despliegue de un asistente conversacional de 70B en hardware limitado: la cuantización CQ 4-bit reduce la huella de memoria de las capas lineales frente a los pesos en 16 bits, lo que permite servir el modelo con menos GPUs que la versión original, manteniendo la API compatible con OpenAI.
+- Atención al cliente automatizada: el modelo base soporta conversaciones multi-turno; con el contexto heredado de Llama 3.3 70B Instruct puede gestionar hilos largos, aunque conviene verificar el límite efectivo de contexto en esta cuantización.
+- Personalización por cliente con adaptadores GCMP: entrenar un adaptador por dominio o cliente sobre la misma base congelada y servirlos todos desde un único vLLM, seleccionando el adaptador por petición, lo que simplifica el aislamiento de personalizaciones.
+- Generación de código en pipelines internos: al ser una versión del 70B Instruct, es adecuado para tareas de completado y explicación de código; la integración se haría vía API OpenAI-compatible desde herramientas de CI/CD.
+- Procesamiento multilingüe: resúmenes, traducción y atención en los ocho idiomas declarados (en, fr, it, pt, hi, es, th, de), útil para equipos con documentación en varios idiomas.
+- Experimentación e investigación en cuantización: el esquema CQ con verificación por matriz (umbral -22 dB NMSE) permite estudiar el impacto de la cuantización 4-bit frente al modelo original con un coste de infraestructura menor.
+- Fine-tuning de bajo coste: con Training Factory y adaptadores GCMP se pueden iterar adaptadores sobre la base 4-bit sin desplegar una copia completa en 16 bits para el entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para esta cuantización específica. El modelo original Llama-3.3-70B-Instruct, según la documentación de Meta, supera a Llama-3.1-70B en la mayoría de tareas y se acerca a Llama-3.1-405B en algunas aplicaciones, pero no se dispone de cifras concretas para la versión TQ-4bit. Se recomienda evaluar el modelo en el caso de uso concreto antes de desplegarlo en producción.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el tamaño del repositorio es de 42,2 GB, por lo que se necesitan al menos 48 GB de VRAM para cargar el modelo completo en memoria. Con cuantización adicional o offloading a CPU, podría ejecutarse en GPUs de 24 GB, aunque con mayor latencia.
-- GPU recomendada: NVIDIA A100 40GB o 80GB, H100 80GB, o RTX 4090 (24GB) con offloading. También es posible usar configuraciones multi-GPU.
-- Compatibilidad con consumer GPU: sí, una RTX 4090 con 24 GB puede ejecutar el modelo si se utiliza offloading de capas a RAM, pero el rendimiento será limitado.
-- Opciones de despliegue: `transformers` con `device_map="auto"`, `text-generation-inference` (TGI), `vLLM` (si es compatible con la cuantización TQ), o `llama.cpp` si se convierte a GGUF.
-- Latencia y throughput: no disponibles. Dependen del hardware y del backend utilizado.
+- VRAM estimada: el repo ocupa 42,2 GB, por lo que los pesos cuantizados requieren aproximadamente esa cifra de memoria más el overhead de KV cache y activaciones; no se especifica el desglose exacto en la información proporcionada.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño de pesos, se necesita al menos una GPU con 48 GB o varias GPUs agregadas.
+- GPU de consumo: una RTX 4090 (24 GB) no puede alojar los pesos completos en una sola unidad; sería necesario repartir entre varias GPUs o usar un modelo menor.
+- Opciones de despliegue: vLLM con `--quantization cq` (imagen Docker `docker.io/thousandml/cq:4bit-main` o Training Factory instalado); en WSL2 se indica añadir `-e VLLM_WSL2_ENABLE_PIN_MEMORY=1`. No se mencionan llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Nota: los kernels nativos requieren una comprobación de licencia de ThousandML, gratuita durante el acceso anticipado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| textclf/Llama-3.3-70B-Instruct-TQ-4bit | 70B (base) | No disponible | Llama 3.3 Community | safetensors (TQ 4-bit) | Cuantización de 4 bits, 42,2 GB |
-| meta-llama/Llama-3.3-70B-Instruct | 70B | 128K | Llama 3.3 Community | safetensors (BF16) | Modelo original, ~140 GB |
-| meta-llama/Llama-3.1-70B-Instruct | 70B | 128K | Llama 3.1 Community | safetensors (BF16) | Versión anterior, similar en tamaño |
+| textclf/Llama-3.3-70B-Instruct-TQ-4bit | 70B (base); repo 42,2 GB | no disponible | CQ 4-bit (lineales), 16-bit (embeddings, normas, salida) | Llama 3.3 Community License | Hugging Face, requiere plugin CQ de ThousandML |
+| meta-llama/Llama-3.3-70B-Instruct | 70B | no disponible en esta ficha | 16-bit (original) | Llama 3.3 Community License | Hugging Face, ecosistema estándar (vLLM, TGI, etc.) |
+| Otras cuantizaciones 4-bit de Llama 3.3 70B (p. ej. GGUF/AWQ/GPTQ) | 70B | no disponible | 4-bit con calibración | Llama 3.3 Community License | Hugging Face, soporte amplio en llama.cpp/vLLM |
 
-La principal diferencia entre esta cuantización y los modelos originales es el tamaño: 42,2 GB frente a ~140 GB, lo que permite ejecutarla en hardware más modesto. El rendimiento será ligeramente inferior debido a la pérdida de precisión, pero para muchas tareas de generación de texto la diferencia es aceptable.
+No se dispone de datos de rendimiento comparado en la información proporcionada; la comparación se limita a parámetros, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits puede degradar la calidad de las respuestas en tareas complejas como razonamiento matemático avanzado o generación de código muy específico.
-- El autor no documenta el proceso de cuantización ni los datasets de calibración, por lo que no se puede verificar la fidelidad de la compresión.
-- Existe una discrepancia entre el nombre del modelo (Llama-3.3-70B-Instruct) y el modelo base declarado (Llama-3.1-70B), lo que genera incertidumbre sobre las capacidades exactas.
-- La licencia Llama 3.3 Community License impone restricciones: si el producto o servicio supera los 700 millones de usuarios activos mensuales, se requiere una licencia comercial adicional de Meta.
-- No se han publicado resultados de benchmarks para esta cuantización, por lo que el rendimiento real es desconocido.
-- El modelo puede alucinar o generar información incorrecta, especialmente en contextos largos o temas especializados. Se recomienda validar las salidas en aplicaciones críticas.
-- El soporte de tool calling y function calling no está confirmado para esta versión cuantizada; depende de si el modelo base los incluye.
+- La cuantización 4-bit introduce pérdida de precisión frente al modelo original; la model card mitiga el riesgo manteniendo en 16 bits las matrices con error superior a -22 dB NMSE, pero no se publican evaluaciones de calidad.
+- El recuento de parámetros del Hub (4 233 371 648) es engañoso: refleja tensores empaquetados, no el tamaño real del modelo. No debe usarse para estimar requisitos de memoria.
+- El despliegue requiere el plugin CQ de ThousandML y una comprobación de licencia para los kernels nativos; no es un formato estándar de vLLM ni de llama.cpp.
+- Riesgo de alucinación inherente al modelo base Llama 3.3 70B Instruct; no se documentan evaluaciones específicas de esta versión.
+- Sesgos: no documentados en la información proporcionada; se heredan los del modelo base de Meta.
+- Uso comercial sujeto a la Llama 3.3 Community License y a la política de uso aceptable de Meta; Training Factory y los componentes CQ/GCMP tienen su propia licencia.
+- El contexto máximo efectivo no se especifica en esta ficha; conviene verificar el comportamiento del plugin CQ con secuencias largas antes de producción.
+- El autor del repo (textclf) no coincide con el propietario de la herramienta de cuantización (thousandml) citada en la model card; conviene validar la procedencia de los pesos antes de usarlos en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/textclf/Llama-3.3-70B-Instruct-TQ-4bit
-- Modelo original de Meta: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
-- Documentación de Meta sobre Llama 3.3: https://developer.meta.com/ai/docs/model-cards-and-prompt-formats/llama3_3/
-- NVIDIA NIM para Llama-3.3-70B-Instruct: https://build.nvidia.com/meta/llama-3_3-70b-instruct/modelcard
-- Licencia Llama 3.3 Community: https://www.llama.com/llama3_3/use-policy
+- Modelo en Hugging Face: https://huggingface.co/textclf/Llama-3.3-70B-Instruct-TQ-4bit
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
+- Repositorio Training Factory: https://github.com/thousandml/training-factory
+- Licencia de Training Factory: https://github.com/thousandml/training-factory/blob/main/LICENSE.md
+- Issues de soporte: https://github.com/thousandml/training-factory/issues
+- Contacto: contact@thousandml.com

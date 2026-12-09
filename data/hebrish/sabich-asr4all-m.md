@@ -2,92 +2,89 @@
 
 ## Resumen
 
-Sabich-asr4all-M es un modelo de reconocimiento automático del habla (ASR) publicado por el usuario Hebrish en Hugging Face, obtenido mediante ajuste fino (fine-tuning) del modelo base `futo-org/asr4all-m`. Está diseñado para transcripción con salida CTC y soporte de streaming, con un enfoque explícito en despliegue on-device y adaptación a hablante. El modelo cubre inglés y hebreo, e incluye código de cambio de idioma (code-switching) y vocabulario técnico, además de una variante específica de inglés irlandés orientada a dictado.
+Sabich-asr4all-M es un modelo de reconocimiento automatico del habla (ASR) desarrollado por el usuario Hebrish, un fine-tuning del modelo base futo-org/asr4all-m. Su particularidad es que esta especializado en dictado y transcripcion con cambio de codigo (code-switching) entre ingles y hebreo, con enfasis en vocabulario tecnico y en variantes como el irlandes-ingles. Emplea una cabeza CTC sobre una arquitectura transformer y esta disenado tanto para inferencia por lotes como para streaming y ejecucion on-device.
 
-Con 55,77 millones de parámetros y un repositorio de 0,4 GB, se trata de un modelo compacto pensado para ejecutarse en entornos con recursos limitados, con pesos en safetensors y ONNX. Su pipeline declarado es `automatic-speech-recognition` y su licencia es la `futo-model-weights-ethical-use-1.0`, con acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargarlo.
+Con aproximadamente 55,7 millones de parametros y un repositorio de 0,4 GB, es un modelo compacto orientado a despliegues ligeros, donde la latencia y el consumo de recursos importan mas que la cobertura masiva de idiomas. Incorpora funcionalidades declaradas de adaptacion al hablante (speaker adaptation) y extraccion de caracteristicas, lo que lo hace util en pipelines de transcripcion personalizados.
 
-Su relevancia actual reside en la combinación de tamaño reducido, soporte de streaming y licencia con cláusulas éticas, un perfil poco habitual en modelos ASR multilingües que incluyen hebreo e inglés con cambio de código. No obstante, la información pública disponible es escasa y no se han publicado resultados de benchmarks en la ficha del modelo.
+Su relevancia actual radica en el nicho que cubre: ASR bilingue ingles-hebreo con terminologia tecnica, un caso poco atendido por los modelos generalistas. La licencia es la futo-model-weights-ethical-use-1.0, y el acceso al modelo esta restringido en Hugging Face (gated), por lo que es necesario aceptar las condiciones antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR con salida CTC; código personalizado, `custom_code`) |
+| Arquitectura | Transformer con cabeza CTC (base: futo-org/asr4all-m) |
 | Parametros totales | 55.770.225 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors y ONNX) |
-| Idiomas soportados | inglés (en), hebreo (he); incluye code-switching y inglés irlandés para dictado |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos safetensors y ONNX) |
+| Idiomas soportados | ingles (en), hebreo (he); cambio de codigo en-he; irlandes-ingles |
 | Licencia | futo-model-weights-ethical-use-1.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo se basa en `futo-org/asr4all-m` y emplea una cabeza de salida CTC (Connectionist Temporal Classification), con soporte explícito de streaming y de adaptación a hablante. El repositorio incluye código personalizado (`custom_code`) y exportación a ONNX, lo que sugiere un diseño orientado a inferencia eficiente y despliegue en dispositivo. No se detalla en la información proporcionada la arquitectura interna exacta (tipo de encoder, número de capas, mecanismo de atención) ni la composición del dataset de entrenamiento.
+El modelo parte de futo-org/asr4all-m y se presenta como un fine-tuning con cabeza CTC (Connectionist Temporal Classification), una eleccion habitual en ASR por su alineamiento implicito y su idoneidad para decodificacion en streaming. La informacion disponible indica soporte de feature-extraction y adaptacion al hablante, lo que sugiere un pipeline que combina representaciones acusticas con mecanismos de personalizacion por hablante.
 
-En cuanto a los datos, la ficha referencia los datasets `danielrosehill/Read-Aloud-Voice-Sentences` y `openslr/librispeech_asr`, lo que apunta a una combinación de datos de lectura y de voz en inglés, presumiblemente complementados con datos en hebreo. No se especifica el número de horas de audio, la composición exacta del corpus, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación (poco habituales en ASR). Tampoco se documentan innovaciones técnicas adicionales más allá del streaming, el CTC y la adaptación a hablante.
+Los datos de entrenamiento declarados incluyen los conjuntos danielrosehill/Read-Aloud-Voice-Sentences y openslr/librispeech_asr. No se especifican el numero total de horas de audio, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO (en ASR no es lo habitual). Tampoco se detalla la innovacion tecnica concreta mas alla del enfoque CTC, el streaming y la adaptacion al hablante. Cualquier dato adicional sobre el proceso de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- Reconocimiento automático del habla con salida CTC, adecuado para transcripción de audio a texto.
-- Modo streaming, que permite transcripción incremental con latencia reducida.
-- Adaptación a hablante (speaker adaptation), orientada a mejorar la precisión con voces concretas.
-- Soporte multilingüe limitado a inglés y hebreo.
-- Manejo de code-switching entre inglés y hebreo dentro de una misma emisión.
-- Vocabulario técnico (tech-vocabulary) incorporado en el entrenamiento.
-- Variante de inglés irlandés orientada a dictado.
-- Extracción de características (feature-extraction) según los tags del modelo.
-- Despliegue on-device gracias a su tamaño compacto y exportación ONNX.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplicable a un modelo ASR).
+- Reconocimiento automatico del habla (transcripcion de audio a texto) mediante decodificacion CTC.
+- Soporte de streaming, adecuado para transcripcion en tiempo real.
+- Ejecucion on-device, gracias a su tamano reducido (55,7 M de parametros).
+- Adaptacion al hablante (speaker adaptation) para mejorar la precision en voces concretas.
+- Extraccion de caracteristicas (feature-extraction) ademas de la transcripcion.
+- Manejo de cambio de codigo ingles-hebreo y de vocabulario tecnico.
+- Cobertura de irlandes-ingles y de tareas de dictado.
+- No se declaran capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Dictado en inglés irlandés: el modelo incorpora una variante específica para dictado en esta variedad, lo que permite transcribir notas de voz y documentos hablados con mayor fidelidad que un ASR genérico en inglés.
-- Transcripción bilingüe inglés-hebreo: gracias al soporte de code-switching, puede emplearse en reuniones o entrevistas donde los hablantes alternan ambos idiomas, evitando segmentar manualmente el audio por idioma.
-- Subtitulado en streaming: el modo streaming y la salida CTC permiten generar subtítulos incrementales en directo con latencia baja, adecuado para webinars o retransmisiones.
-- Asistentes de voz on-device: con 55,77 millones de parámetros y exportación ONNX, puede integrarse en aplicaciones de escritorio o móviles que requieran transcripción local sin enviar audio a la nube.
-- Adaptación a un hablante concreto: la funcionalidad de speaker adaptation permite ajustar el modelo a la voz de un usuario (por ejemplo, en un entorno clínico o de accesibilidad) para mejorar la precisión en dictados recurrentes.
-- Transcripción de vocabulario técnico: el entrenamiento con tech-vocabulary facilita la transcripción de términos especializados en contextos de ingeniería o soporte técnico, reduciendo errores en palabras poco frecuentes.
-- Procesamiento por lotes de audio en pipelines de datos: al ser un modelo pequeño con pesos safetensors y ONNX, puede ejecutarse en CPU o GPU modestas para transcribir grandes volúmenes de audio en tareas de etiquetado o minería de datos.
+- Dictado tecnico bilingue: transcripcion de notas de voz o reuniones donde se alterna ingles y hebreo con terminologia de ingenieria, aprovechando el enfasis del modelo en vocabulario tecnico y code-switching.
+- Subtitulado en streaming: integracion en pipelines de transcripcion en vivo gracias al soporte de streaming y a la baja huella computacional del modelo.
+- Asistentes de voz on-device: despliegue en dispositivos con recursos limitados (moviles, equipos embebidos) para dictado local sin depender de la nube.
+- Personalizacion por hablante: adaptacion del modelo a la voz de un usuario concreto para mejorar la precision en entornos de dictado recurrente.
+- Extraccion de caracteristicas para downstream: uso de las representaciones acusticas del modelo como entrada para clasificadores o sistemas de diarizacion.
+- Transcripcion de contenido en irlandes-ingles: cobertura de una variante linguistica poco atendida en modelos ASR generalistas.
+- Procesamiento por lotes de audios cortos: al ser un modelo pequeno, permite transcribir grandes volumenes con coste reducido en CPU o GPU modesta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 55,77 millones de parámetros, los pesos en precisión completa ocupan aproximadamente 0,22 GB (55,77 M × 4 bytes), por lo que la huella de memoria es muy reducida.
-- GPU recomendadas: no se especifican; por tamaño, el modelo es apto para GPUs de consumo como RTX 3060, RTX 4060 o superiores, e incluso para ejecución en CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM libre, aunque no se documentan requisitos oficiales.
-- Opciones de despliegue: transformers (librería declarada), ONNX Runtime para la exportación ONNX; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI (no disponible).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja; con 55,7 M de parametros, la inferencia en FP32 ocupa del orden de 0,2 GB de pesos, y menos aun en cuantizacion o en formato ONNX.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada puede ejecutarlo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y tambien en CPU.
+- Opciones de despliegue: transformers (libreria declarada), ONNX Runtime para inferencia optimizada; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto/audio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sabich-asr4all-M | 55,77 M | en, he | no disponible (streaming) | futo-model-weights-ethical-use-1.0 | gated en Hugging Face |
-| futo-org/asr4all-m (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Whisper (variantes pequeñas) | no disponible en la información | multilingüe | no disponible | no disponible | no disponible |
+| Sabich-asr4all-M | 55,7 M | no disponible | en, he | futo-model-weights-ethical-use-1.0 | Gated en HF |
+| Whisper (small) | ~244 M | 30 s de audio | multilingue | MIT | Abierto |
+| Wav2Vec2 base | ~95 M | no disponible | depende del fine-tuning | Apache 2.0 / MIT | Abierto |
 
-No se dispone en la información proporcionada de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría; los modelos citados se incluyen solo como referencia estructural y sus cifras no están verificadas en esta ficha.
+La comparativa se ofrece a titulo orientativo: no se dispone de datos de rendimiento de Sabich-asr4all-M que permitan una comparacion cuantitativa con Whisper o Wav2Vec2. Su ventaja diferencial es el nicho ingles-hebreo con code-switching y su tamano reducido; su desventaja es la cobertura limitada de idiomas y la licencia restrictiva.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Licencia `futo-model-weights-ethical-use-1.0`: incluye cláusulas de uso ético; debe revisarse antes de cualquier uso comercial o redistribución.
-- Cobertura lingüística limitada a inglés y hebreo; no se documenta soporte de castellano ni de otras lenguas.
-- No se han publicado benchmarks, por lo que el rendimiento real frente a alternativas no está verificado de forma independiente.
-- Riesgo de alucinación y errores de transcripción inherente a los modelos CTC, especialmente con audio ruidoso, acentos no representados o vocabulario fuera del dominio de entrenamiento.
-- No se documentan sesgos conocidos ni la composición demográfica de los datos de entrenamiento, lo que dificulta evaluar su comportamiento con distintos acentos y hablantes.
-- El tamaño reducido del modelo (55,77 M de parámetros) puede limitar la precisión en comparación con modelos ASR de mayor escala.
-- Información pública escasa: no se detallan la arquitectura interna, el volumen de datos de entrenamiento ni los requisitos oficiales de hardware.
-- El repositorio tiene muy poca tracción (12 descargas, 1 like en el momento de la consulta), lo que reduce la validación comunitaria disponible.
+- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face antes de su descarga.
+- Licencia futo-model-weights-ethical-use-1.0: no es una licencia permisiva estandar; conviene revisar las condiciones de uso comercial y etico antes de desplegarlo en produccion.
+- Cobertura limitada de idiomas: solo ingles y hebreo (con irlandes-ingles), por lo que no es adecuado para otros idiomas sin fine-tuning adicional.
+- Riesgo de alucinacion y errores de transcripcion: como todo modelo ASR, puede generar texto incorrecto en audio ruidoso, con acentos no vistos o con terminologia fuera de dominio.
+- Sesgos: no se documentan sesgos conocidos, pero al derivar de un fine-tuning sobre datasets concretos, puede heredar sesgos acusticos y lexicales de esos datos.
+- Datos de entrenamiento incompletos: no se especifican horas de audio ni composicion, lo que dificulta evaluar su robustez fuera de dominio.
+- Sin benchmarks publicados: la ausencia de metricas (WER, etc.) impide validar su calidad frente a alternativas.
+- Restricciones de contexto: se desconoce la longitud maxima de audio o contexto que admite, lo que limita su uso en audios muy largos sin segmentacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hebrish/Sabich-asr4all-M
 - Modelo base: https://huggingface.co/futo-org/asr4all-m
-- Dataset de referencia: https://huggingface.co/datasets/danielrosehill/Read-Aloud-Voice-Sentences
-- Dataset de referencia: https://huggingface.co/datasets/openslr/librispeech_asr
-- DOI: https://doi.org/10.57967/hf/11176
+- Dataset Read-Aloud-Voice-Sentences: https://huggingface.co/datasets/danielrosehill/Read-Aloud-Voice-Sentences
+- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
+- DOI del modelo: https://doi.org/10.57967/hf/11176

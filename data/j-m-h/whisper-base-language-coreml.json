@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "j-m-h/whisper-base-language-coreml",
+  "slug": "j-m-h-whisper-base-language-coreml",
+  "author": "j-m-h",
+  "url": "https://huggingface.co/j-m-h/whisper-base-language-coreml",
+  "created_at": "2026-12-09T07:55:32.000Z",
+  "updated_at": "2026-12-09T07:55:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "coreml",
+  "languages": [],
+  "tags": [
+    "coreml",
+    "apple-neural-engine",
+    "language-identification",
+    "audio-classification",
+    "base_model:openai/whisper-base",
+    "base_model:finetune:openai/whisper-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 42781152,
+  "storage_human": "43 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-base",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "J - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/J",
+      "snippet": "The Italian novelist Luigi Pirandello used j in vowel groups in his works written in Italian; he also wrote in his native Sicilian language, …Read more"
+    }
+  ]
+}

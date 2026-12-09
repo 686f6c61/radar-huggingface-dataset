@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "Gameguard/Qwen4-35B-A3B-Uncensored-oQ8e-mtp-MultilingualFix",
+  "slug": "gameguard-qwen4-35b-a3b-uncensored-oq8e-mtp-multilingualfix",
+  "author": "Gameguard",
+  "url": "https://huggingface.co/Gameguard/Qwen4-35B-A3B-Uncensored-oQ8e-mtp-MultilingualFix",
+  "created_at": "2026-12-09T04:51:44.000Z",
+  "updated_at": "2026-12-09T04:53:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen4_moe",
+    "oq8e",
+    "mtp",
+    "uncensored",
+    "abliterated",
+    "multilingual",
+    "lora-fused",
+    "korean",
+    "image-text-to-text",
+    "base_model:bulletshimeji/Qwen4-35B-A3B-Uncensored-oQ8e-mtp",
+    "base_model:finetune:bulletshimeji/Qwen4-35B-A3B-Uncensored-oQ8e-mtp",
+    "license:apache-2.0",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 62058624563,
+  "storage_human": "62.1 GB",
+  "context_length": null,
+  "base_model": "bulletshimeji/Qwen4-35B-A3B-Uncensored-oQ8e-mtp",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GameGuard - The best anti-cheat system for Counter-Strike",
+      "url": "https://gameguard.ac/",
+      "snippet": "GameGuard scans all processes, drivers, and loaded modules to ensure the highest possible level of detection of all potential …"
+    },
+    {
+      "title": "Performance Fishing, Hunting & Ranch Shirts | GameGuard",
+      "url": "https://gameguard.com/",
+      "snippet": "Vented, quick-dry shirts, camo, and gear for the field, the water, and the ranch. Home of GameGuard Camo, The Official Camo of …"
+    },
+    {
+      "title": "nProtect GameGuard - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/NProtect_GameGuard",
+      "snippet": "nProtect GameGuard (sometimes called GG) is an anti-cheating rootkit developed by INCA Internet. It is widely installed in many …"
+    },
+    {
+      "title": "nProtect GameGuard — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/NProtect_GameGuard",
+      "snippet": "nProtect GameGuard, souvent abrégé GameGuard voire GG, est un rootkit anti-triche, développé par INCA Internet."
+    },
+    {
+      "title": "GameGuardian for Android - Download the APK from Uptodown",
+      "url": "https://gameguardian.en.uptodown.com/android",
+      "snippet": "Download the APK of GameGuardian for Android for free. Get new advantages when playing your favorite video games. …"
+    }
+  ]
+}

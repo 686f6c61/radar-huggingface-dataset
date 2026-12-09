@@ -2,85 +2,105 @@
 
 ## Resumen
 
-ASC-Qwen3-Omni-30B-A3B es un ajuste fino del modelo multimodal Qwen3-Omni-30B-A3B-Instruct de Alibaba Qwen, publicado por el usuario HorizonWg. Su proposito es adaptar los pesos del modelo base para soportar Anchor-Segment Consolidation (ASC), un metodo de compresion de tokens audio-visuales orientado a la comprension de video de larga duracion. El checkpoint no introduce una arquitectura nueva, sino que modifica el comportamiento del modelo para operar con el pipeline de inferencia ASC.
+ASC-Qwen3-Omni-30B-A3B es un ajuste fino del modelo omni-modal Qwen3-Omni-30B-A3B-Instruct de Alibaba Qwen, desarrollado por HorizonWg (Wang et al.) para la compresion de tokens en comprension de video. El modelo implementa Anchor-Segment Consolidation (ASC), una tecnica presentada en el paper homonimo aceptado en AAAI 2027 que utiliza la saliencia audio-visual para determinar los limites de segmentos de video, poda parches redundantes antes del codificador visual y consolida los tokens de audio alrededor de anclas relevantes. El checkpoint esta pensado para reducir el coste computacional de la inferencia sobre video sin degradar la calidad de las respuestas.
 
-El modelo hereda la arquitectura Qwen3-Omni MoE, con aproximadamente 31.700 millones de parametros totales y unos 3.000 millones activos por token (la nomenclatura A3B del nombre base). Al tratarse de un modelo omni, esta disenado para procesar texto, imagen, audio y video de forma conjunta, lo que lo hace relevante para tareas de comprension multimodal con contexto audiovisual extenso.
+La propuesta es relevante porque ataca uno de los cuellos de botella practicos de los modelos omni-modales: el enorme numero de tokens que genera un video largo al pasar por el ViT y el codificador de audio. En el punto de operacion reportado, ASC retiene el 50% de los tokens visuales y el 50% de los tokens de audio, lo que se traduce en una reduccion del tiempo hasta el primer token (TTFT) de 1.650 ms a 750 ms en una NVIDIA H200, un speedup de 2,20x, manteniendo practicamente identicas las puntuaciones en cinco benchmarks de video.
 
-La relevancia actual del checkpoint es acotada: se trata de una publicacion reciente (diciembre de 2026) sin descargas ni interacciones registradas, sin licencia explicita en los metadatos de Hugging Face y sin resultados de benchmarks publicados. Su interes practico depende de la disponibilidad del codigo de inferencia ASC, que el autor referencia pero no enlaza en la model card.
+El checkpoint tiene 31.719.223.920 parametros totales (arquitectura MoE con aproximadamente 3B activos, segun el sufijo A3B del modelo base), un repositorio de 63,5 GB en safetensors y esta publicado como finetune del modelo instruct de Qwen3-Omni. Incluye embeddings de frame aprendidos (`frame_embeddings.safetensors`) que deben conservarse junto a los shards de pesos y los ficheros del procesador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-Omni MoE (transformer multimodal omni) |
+| Arquitectura | Transformer omni-modal MoE (qwen3_omni_moe) con ViT para video, encoder de audio y LLM de lenguaje |
 | Parametros totales | 31.719.223.920 |
-| Parametros activos | ~3.000 millones (nomenclatura A3B del modelo base) |
+| Parametros activos | aproximadamente 3B (segun nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en metadatos; la model card indica que el fichero LICENSE reproduce la licencia upstream de Qwen |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 63,5 GB |
-| Modelo base | Qwen/Qwen3-Omni-30B-A3B-Instruct |
+| Licencia | no disponible en la model card; el fichero LICENSE reproduce la licencia upstream de Qwen |
+| Formato de pesos | safetensors (mas `frame_embeddings.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de Qwen3-Omni-30B-A3B-Instruct, un modelo omni con arquitectura Mixture of Experts. La adaptacion publicada no describe cambios estructurales en la red: los pesos se han ajustado para integrarse con Anchor-Segment Consolidation, un esquema de compresion de tokens audio-visuales que consolida segmentos ancla para reducir el coste computacional en video largo. El repositorio incluye un fichero adicional `frame_embeddings.safetensors` que debe mantenerse junto a los shards del modelo y los ficheros del procesador.
+El modelo parte de Qwen3-Omni-30B-A3B-Instruct, un transformer omni-modal con mezcla de expertos que integra un codificador visual (ViT), un codificador de audio y un modelo de lenguaje. Sobre esa base, el ajuste ASC introduce un mecanismo de consolidacion por segmentos ancla: la saliencia de audio y video determina los limites de segmentos, se podan parches redundantes antes del ViT y los parches supervivientes de cada segmento se codifican conjuntamente. Ademas, los tokens de audio se consolidan alrededor de las anclas salientes. El checkpoint incorpora embeddings de frame aprendidos especificos de ASC-ViT.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni detalles del procedimiento de ajuste. La model card unicamente indica que se debe usar el codigo de inferencia ASC con este checkpoint, sin especificar hiperparametros ni metodologia.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en este ajuste. La innovacion tecnica documentada es la compresion de tokens en la entrada (50% visual y 50% audio en el punto de operacion), que reduce el computo del ViT de 124,6 TFLOPs a 82,2 TFLOPs y la latencia del ViT de 318 ms a 174 ms en H200.
 
 ## Capacidades
 
-- Comprension de video de larga duracion mediante compresion de tokens audio-visuales (ASC).
-- Procesamiento multimodal omni heredado del modelo base: texto, imagen, audio y video.
-- Generacion de texto y razonamiento multimodal sobre entradas audiovisuales.
-- Integracion con el pipeline de inferencia ASC, que requiere el fichero `frame_embeddings.safetensors`.
-- Capacidades de tool calling, agentes y multilingues: no confirmadas de forma explicita en la informacion disponible, aunque plausibles por herencia del modelo base.
+- Comprension de video con razonamiento sobre el contenido temporal, apoyada en la consolidacion de segmentos por saliencia audio-visual.
+- Procesamiento omni-modal: integra entrada visual (video) y audio en un unico modelo.
+- Generacion de texto y respuesta a preguntas sobre video (video question answering).
+- Inferencia eficiente en tokens: retiene la mitad de tokens visuales y de audio en el punto de operacion reportado.
+- Capacidades heredadas del modelo base Qwen3-Omni-30B-A3B-Instruct (generacion de texto, razonamiento, codigo y tool calling), aunque la model card no las detalla ni las valida para este checkpoint.
+- Capacidades multilingues: no documentadas especificamente para este ajuste.
 
 ## Casos de uso
 
-- Analisis de video largo en entornos de investigacion: el metodo ASC reduce el numero de tokens audio-visuales, lo que permite procesar grabaciones extensas sin agotar la ventana de contexto del modelo.
-- Resumen automatico de reuniones o clases grabadas: la compresion de segmentos ancla facilita condensar horas de audio y video en representaciones manejables para generar actas o resumenes.
-- Moderacion de contenido audiovisual: el modelo puede evaluar secuencias de video con audio para detectar contenido inapropiado, apoyandose en la consolidacion de segmentos para cubrir clips largos.
-- Indexado y busqueda semantica de archivos de video: la representacion comprimida de tokens permite generar embeddings o descripciones que alimenten un motor de busqueda sobre videotecas.
-- Investigacion en eficiencia multimodal: sirve como referencia para comparar el coste de tokens de ASC frente a metodos de muestreo de frames convencionales en tareas de video QA.
-- Prototipado de asistentes que interpretan video en tiempo casi real: con el pipeline ASC, un asistente podria describir o responder preguntas sobre una retransmision o grabacion de camara.
+- Analisis de video de vigilancia o monitorizacion: el modelo puede procesar secuencias largas con menor coste de tokens, lo que permite describir eventos y responder preguntas sobre clips extensos en pipelines automatizados.
+- Moderacion de contenido audiovisual: la consolidacion de tokens de audio alrededor de anclas salientes facilita detectar fragmentos relevantes (habla, sonidos) sin procesar el video completo a maxima resolucion.
+- Asistentes de accesibilidad: generar descripciones y resumenes de video para personas con discapacidad visual, aprovechando la reduccion de latencia (TTFT de 750 ms en H200) para respuestas casi interactivas.
+- Indexado y busqueda semantica de archivos de video: el modelo puede generar descripciones y metadatos por segmentos, adecuado para construir indices sobre grandes videotecas con coste de inferencia contenido.
+- Analisis de reuniones y clases grabadas: responder preguntas sobre contenido hablado y visual combinando los tokens de audio consolidados con los visuales.
+- Investigacion en eficiencia de modelos omni-modales: sirve como checkpoint de referencia para reproducir los resultados del paper ASC y comparar estrategias de compresion de tokens.
+- Prototipado de agentes que razonan sobre video: al reducir el coste por frame, permite iteraciones multi-paso sobre el mismo video dentro de un presupuesto de computo razonable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados en la model card (paper AAAI 2027), comparando tokens completos frente a ASC:
+
+| Benchmark | Full Tokens | ASC |
+|---|---:|---:|
+| VideoMME | 75,7 | 75,8 |
+| VideoMME v2 | 35,2 | 35,0 |
+| DailyOmni | 73,4 | 73,5 |
+| WorldSense | 53,9 | 54,0 |
+| OmniVideoBench | 43,5 | 43,6 |
+| Media de los cinco | 56,3 | 56,4 |
+
+Metricas de eficiencia medidas en una NVIDIA H200 (141 GB):
+
+| Metrica | Full Tokens | ASC |
+|---|---:|---:|
+| Latencia ViT | 318 ms | 174 ms |
+| TTFT total solo GPU | 1.650 ms | 750 ms |
+| Speedup solo GPU | 1,00x | 2,20x |
+| Computo ViT | 124,6 TFLOPs | 82,2 TFLOPs |
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 31.700 millones de parametros en safetensors (63,5 GB en el repositorio), la inferencia en precision completa requiere del orden de 60-70 GB de VRAM; en cuantizacion de 8 bits, alrededor de 32-35 GB; en 4 bits, alrededor de 16-20 GB. Estas cifras son estimaciones por tamano y no estan confirmadas para este checkpoint.
-- GPU recomendadas: A100 80 GB o H100 para precision completa; A100 40 GB o dos GPU de 24 GB para 8 bits; RTX 4090 (24 GB) podria alojar versiones cuantizadas a 4 bits, sujeto a soporte del pipeline ASC.
-- Cabe en GPU de consumo: probablemente solo en cuantizaciones agresivas (4 bits) y siempre que el codigo de inferencia ASC lo permita; no confirmado.
-- Opciones de despliegue: no disponible. El autor exige usar el codigo de inferencia ASC, por lo que vLLM, llama.cpp, Ollama o TGI no estan verificados con este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 31,7B parametros en safetensors y un repositorio de 63,5 GB, la inferencia en precision completa requiere varios aceleradores de alta memoria. Las mediciones del paper se realizaron en una NVIDIA H200 de 141 GB.
+- GPU recomendadas: NVIDIA H200 (usada en las mediciones); por tamano, se espera que requiera GPUs de clase A100/H100 o superiores para precision completa. No se documentan requisitos para GPUs de consumo.
+- GPU de consumo: no disponible; no se confirma que quepa en RTX 4090 u otras GPUs consumer en ninguna cuantizacion, dado que no se publican formatos cuantizados.
+- Opciones de despliegue: el autor proporciona un script de inferencia (`infer.py`) desde el repositorio ASC-Token-Compress; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: TTFT de 750 ms (solo GPU, entradas preparadas) y latencia ViT de 174 ms en H200 con ASC; no se reporta throughput de generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ASC-Qwen3-Omni-30B-A3B | 31,7 B (MoE, ~3 B activos) | no disponible | no disponible (hereda licencia Qwen upstream) | Hugging Face, 0 descargas |
-| Qwen/Qwen3-Omni-30B-A3B-Instruct | 31,7 B (MoE, ~3 B activos) | no disponible en esta ficha | licencia Qwen upstream | Hugging Face, modelo base publico |
-| Alternativas de video-LLM de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ASC-Qwen3-Omni-30B-A3B | 31,7B (MoE, ~3B activos) | no disponible | Omni-modal con compresion de tokens ASC | no disponible (upstream Qwen) | Hugging Face, 31 descargas |
+| Qwen3-Omni-30B-A3B-Instruct (base) | 30B clase (MoE, ~3B activos) | no disponible | Omni-modal sin compresion de tokens | licencia Qwen | Hugging Face, ampliamente disponible |
+| ASC-Qwen2.5-Omni-7B (companion) | clase 7B | no disponible | Omni-modal con ASC | no disponible | Hugging Face |
 
-La comparacion con otros modelos de comprension de video no puede completarse con la informacion proporcionada; el unico contraste fiable es con su modelo base, del que solo se diferencia por el ajuste ASC y el fichero adicional de embeddings de frames.
+La comparativa se limita a los modelos citados en la model card; no se dispone de datos de benchmarks cruzados con otras alternativas omni-modales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks ni evaluaciones que validen la calidad del ajuste ASC frente al modelo base.
-- La licencia no aparece en los metadatos de Hugging Face; la model card remite al fichero LICENSE, que reproduce la licencia upstream de Qwen. Es imprescindible revisarla antes de cualquier uso comercial.
-- El checkpoint requiere el codigo de inferencia ASC, no enlazado en la model card; sin el, los pesos pueden no funcionar correctamente.
-- Es necesario conservar `frame_embeddings.safetensors` junto a los shards y el procesador; su omision puede romper la inferencia.
-- Riesgo de alucinacion inherente a los modelos generativos multimodales, no cuantificado para este checkpoint.
-- Sesgos conocidos: no documentados en la informacion disponible; se heredarian los del modelo base.
-- Idiomas soportados no declarados; el rendimiento multilingue no esta verificado.
-- Repositorio sin descargas ni interacciones: no hay evidencia de uso en produccion ni de soporte por parte del autor.
-- Fecha de creacion en diciembre de 2026: verificad la vigencia del modelo base y de sus dependencias antes de desplegar.
+- La model card no detalla sesgos conocidos ni evaluaciones de seguridad especificas para este ajuste.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documenta mitigacion adicional en este checkpoint.
+- La compresion al 50% de tokens visuales y de audio puede degradar el rendimiento en escenarios con detalles finos o audio poco saliente; el paper solo reporta el punto de operacion evaluado.
+- La licencia no esta indicada de forma explicita en la model card; el fichero LICENSE reproduce la licencia upstream de Qwen, por lo que las restricciones de uso comercial dependen de dicha licencia y deben verificarse antes de produccion.
+- Idiomas soportados no documentados para este ajuste.
+- Requiere conservar `frame_embeddings.safetensors` junto a los shards y ficheros del procesador; una copia local incompleta rompe la inferencia.
+- El codigo de inferencia depende del repositorio ASC-Token-Compress; no hay integracion documentada con frameworks de serving estandar.
+- Modelo de investigacion con muy pocas descargas (31) y un unico like; no hay evidencia de uso en produccion ni mantenimiento continuado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HorizonWg/ASC-Qwen3-Omni-30B-A3B
+- Hugging Face: https://huggingface.co/HorizonWg/ASC-Qwen3-Omni-30B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- Checkpoint companion: https://huggingface.co/HorizonWg/ASC-Qwen2.5-Omni-7B
+- Codigo: https://github.com/HorizonWg/ASC-Token-Compress
+- Paper: Wang et al., "Anchor-Segment Consolidation for Token-Efficient Omni-Model Video Understanding", AAAI 2027 (referencia en la model card, sin URL directa disponible)

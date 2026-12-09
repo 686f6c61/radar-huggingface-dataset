@@ -2,96 +2,87 @@
 
 ## Resumen
 
-`Tomas0626/amparo-lora-qwen2.5-7b` es un adaptador LoRA (PEFT) entrenado mediante supervisión fina (SFT) sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`. No se trata por tanto de un modelo con pesos completos, sino de un conjunto de matrices de bajo rango que deben cargarse junto al modelo base para poder realizar inferencia. El repositorio publica los ficheros en formato safetensors y declara la librería `peft` junto con las etiquetas `lora`, `sft`, `transformers` y `trl`, lo que indica un flujo de entrenamiento típico con la librería TRL de Hugging Face.
+amparo-lora-qwen2.5-7b es un adaptador LoRA (PEFT) publicado por el usuario Tomas0626 sobre el modelo base Qwen/Qwen2.5-7B-Instruct. No se trata de un modelo entrenado desde cero, sino de un ajuste fino supervisado (SFT) mediante la libreria TRL sobre un transformer denso de 7.000 millones de parametros ya instruido. El repositorio contiene unicamente los pesos del adaptador en formato safetensors (0,3 GB), por lo que su uso requiere descargar el modelo base completo y cargar el adaptador encima.
 
-La relevancia de esta ficha es limitada y conviene ser explícito: la model card publicada es la plantilla por defecto sin rellenar, con todos los campos marcados como «More Information Needed». El autor no documenta el dataset de entrenamiento, los hiperparámetros, la licencia, los idiomas objetivo ni ningún resultado de evaluación. El repositorio aparece con 0 descargas y 0 likes, y el tamaño declarado es de 0.0 GB, por lo que se desconoce incluso el volumen real de los pesos del adaptador.
+El modelo hereda la arquitectura, la ventana de contexto y las capacidades del Qwen2.5-7B-Instruct original, pero la model card no documenta que datos, hiperparametros ni objetivos concretos se han usado en el ajuste. Tampoco se especifican licencia, idiomas soportados ni resultados de evaluacion, lo que limita seriamente su uso en produccion sin una validacion previa por parte del integrador.
 
-En consecuencia, esta ficha describe principalmente las características heredadas del modelo base Qwen2.5-7B-Instruct (transformer decoder-only de 7.610 millones de parámetros, contexto nativo de 32.768 tokens ampliable a 131.072, licencia Apache 2.0) y marca como «no disponible» todo aquello que depende del adaptador. Cualquier uso en producción debería ir precedido de una evaluación propia, dado que no existe información verificable sobre qué se ha entrenado ni con qué datos.
+Su relevancia es limitada y de nicho: se trata de un experimento de fine-tuning con 20 descargas y ningun "me gusta" en el momento de la consulta. Resulta util como ejemplo de pipeline PEFT/TRL sobre Qwen2.5, pero no como componente listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (modelo base Qwen2.5-7B-Instruct) |
-| Parametros totales | No disponible para el adaptador; el modelo base tiene 7.610 millones de parametros (7,61B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el adaptador; el modelo base soporta 32.768 tokens nativos ampliables a 131.072 mediante RoPE scaling |
-| Tipos de cuantizacion | No disponible (el repositorio solo publica pesos del adaptador en precision completa; la cuantizacion dependeria del modelo base fusionado) |
-| Idiomas soportados | No disponible para el adaptador; el modelo base declara soporte para 29 idiomas |
-| Licencia | No disponible (el repositorio no declara licencia; el modelo base se distribuye bajo Apache 2.0) |
-| Formato de pesos | safetensors (formato de adaptador PEFT / LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformer denso decoder-only Qwen2.5-7B-Instruct |
+| Parametros totales | 7.000 millones en el modelo base; tamano del adaptador no disponible (repo de 0,3 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-7B-Instruct soporta hasta 131.072 tokens segun su propia documentacion |
+| Tipos de cuantizacion | no disponible para el adaptador; el modelo base admite cuantizaciones de la comunidad (GGUF, AWQ, GPTQ) no verificadas aqui |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El objeto publicado es un adaptador LoRA, es decir, un conjunto de matrices de descomposición de bajo rango que se insertan en las capas del modelo base congelado y que se suman a las proyecciones originales durante la inferencia. La arquitectura subyacente es la del modelo base: un transformer decoder-only con normalización RMSNorm, atención con RoPE, sesgo de atención QKV, GQA (28 cabezas de consulta y 4 de clave/valor), activación SwiGLU y 28 capas, con embeddings de 3.584 dimensiones, 28.672 dimensiones intermedias y embeddings atados.
+El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only denso con atencion por rotacion posicional (RoPE), normalizacion RMSNorm y activacion SwiGLU, entrenado por Alibaba Qwen. El adaptador en si es un conjunto de matrices de bajo rango insertadas en las capas del modelo base, con rango, alpha y modulos objetivo no documentados en la model card.
 
-La model card no especifica la composición del dataset, el número de tokens de entrenamiento, la configuración de LoRA (rango, alpha, capas objetivo), la precisión usada ni la duración del entrenamiento. La etiqueta `sft` y la dependencia declarada de TRL y Transformers indican un ajuste supervisado clásico con `SFTTrainer`, sin que haya evidencia de etapas de RLHF, DPO u optimización por preferencias. Tampoco se documenta ninguna innovación técnica adicional. La versión de PEFT registrada en el repositorio es la 0.20.0.
+El entrenamiento se realizo con TRL (etiqueta `sft`), es decir, ajuste fino supervisado sobre pares instruccion-respuesta. No se especifican el numero de tokens, la composicion del dataset, si hubo fases de RLHF/DPO, la precision usada (fp16, bf16, fp32) ni el hardware empleado. La unica informacion tecnica verificable es la version de PEFT declarada en la model card (0.21.2) y la fecha de creacion del repositorio (17 de septiembre de 2026).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno: capacidad heredada del modelo base, que está ajustado para instrucciones y diálogo.
-- Razonamiento, matemáticas y generación de código: el modelo base Qwen2.5-7B-Instruct cubre estas tareas, pero no hay evidencia de que el adaptador las preserve o las mejore.
-- Soporte de tool calling y function calling: presente en el modelo base mediante plantillas de chat específicas; el adaptador podría haber degradado o alterado este comportamiento, ya que no se documenta.
-- Uso como agente y razonamiento en varios pasos: el modelo base soporta este tipo de flujos, con la misma advertencia anterior.
-- Capacidades multilingües: el modelo base declara 29 idiomas, incluyendo español, inglés, chino, francés, alemán, portugués, italiano, ruso, árabe y japonés, entre otros.
-- Capacidades especiales: no disponibles. No se documenta modo de pensamiento explícito, visión, audio ni ninguna otra modalidad adicional.
-- Especialización del adaptador: no disponible. El nombre del repositorio no permite inferir de forma fiable el dominio de ajuste.
+- Generacion de texto conversacional multi-turno, heredada del modelo base instruido.
+- Razonamiento y resolucion de problemas de matematicas de nivel medio, segun las capacidades del Qwen2.5-7B-Instruct original.
+- Generacion de codigo en varios lenguajes, tambien heredada del base.
+- Soporte de tool calling y function calling en el modelo base; no se confirma que el adaptador lo preserve.
+- Capacidades multilingues del base (castellano, ingles, chino y otros); no verificadas tras el ajuste.
+- No se documenta soporte de vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Evaluación interna de adaptadores LoRA: el caso de uso más realista hoy, dado que el modelo no está documentado, es reproducir la carga del adaptador sobre Qwen2.5-7B-Instruct y medir su comportamiento frente al modelo base en un conjunto de validación propio antes de plantear cualquier despliegue.
-- Asistente conversacional en español: si el adaptador se ha entrenado sobre datos en castellano (algo plausible por el nombre, pero no confirmado), podría emplearse en atención al cliente multi-turno aprovechando la ventana de contexto del modelo base, que admite conversaciones largas sin truncar el historial.
-- Prototipado rápido de chatbots sectoriales: al ser un adaptador ligero, permite iterar sobre un asistente de dominio concreto (legal, sanitario, educativo) manteniendo el modelo base intacto y alternando entre varias LoRA según la tarea.
-- Clasificación y extracción de información estructurada: tareas de etiquetado, resumen de documentos o extracción de campos que se benefician de un ajuste supervisado sobre un dominio específico, siempre que el adaptador se haya entrenado con ese objetivo.
-- Generación asistida de textos administrativos: redacción de borradores, correos y respuestas a reclamaciones, con revisión humana obligatoria dado que no hay datos de calidad ni de sesgo.
-- Servicio de inferencia multi-tenant con vLLM: vLLM permite cargar varios adaptadores LoRA sobre una misma instancia del modelo base, de modo que este adaptador podría coexistir con otros en un mismo servidor compartiendo memoria de pesos.
-- Fine-tuning incremental sobre dominio propio: partir de este adaptador como inicialización y continuar el entrenamiento con datos propios, aunque sin información sobre el dataset original existe riesgo de olvido catastrófico.
+- Prototipado rapido de asistentes conversacionales especializados: el adaptador permite experimentar con un tono o dominio concreto sin reentrenar el modelo completo, cargando el base en bf16 y el adaptador encima en una sola GPU de 24 GB.
+- Investigacion academica sobre fine-tuning eficiente: sirve como referencia reproducible de un pipeline TRL + PEFT sobre Qwen2.5, util para comparar hiperparametros o rangos LoRA.
+- Evaluacion de tecnicas de merging de adaptadores: al ser un LoRA pequeno (0,3 GB), se puede fusionar con el base mediante `merge_and_unload` y comparar el comportamiento antes y despues.
+- Generacion de codigo asistida en entornos controlados: si el ajuste no ha degradado las capacidades del base, puede usarse para autocompletar funciones o explicar fragmentos en un IDE, siempre con revision humana.
+- Clasificacion y extraccion de informacion en textos largos: aprovechando la ventana de contexto del base (hasta 131.072 tokens), adecuado para resumir documentos o extraer entidades en pipelines por lotes.
+- Base para un segundo ajuste supervisado: el adaptador puede servir como punto de partida (continued fine-tuning) para un dominio mas especifico, reduciendo el coste frente a partir del modelo original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye la sección de evaluación cumplimentada y la búsqueda web no ha devuelto ningún resultado relacionado con el modelo, el autor ni evaluaciones independientes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ningun otro conjunto, y tampoco compara el adaptador con el modelo base para medir la ganancia o la degradacion introducida.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador LoRA: el adaptador en sí ocupa pocos megabytes o un par de gigabytes como máximo, pero no puede ejecutarse sin cargar el modelo base.
-- VRAM para el modelo base en fp16/bf16: aproximadamente 15-16 GB de pesos, más el coste de la caché KV, que con 32.768 tokens de contexto y GQA (4 cabezas KV, 28 capas, dimensión de cabeza 128) ronda 0,5 GB por secuencia.
-- VRAM para el modelo base cuantizado a 4 bits: aproximadamente 4,5-5,5 GB de pesos, lo que permite ejecución en GPU de consumo.
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para fp16 con lotes grandes; RTX 4090 (24 GB) o RTX 3090 (24 GB) para fp16 con lotes pequeños, y RTX 4060 Ti 16 GB, RTX 4070 Ti Super o similares para cuantización a 4 bits.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más si el modelo base se cuantiza a 4 bits; en 24 GB sin cuantizar.
-- Opciones de despliegue: transformers + peft (`PeftModel.from_pretrained`), vLLM con soporte de LoRA, TGI, Ollama y llama.cpp siempre que el adaptador se fusione previamente con el modelo base y se convierta a GGUF.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones para este adaptador.
+- VRAM para inferencia: el adaptador solo ocupa 0,3 GB, pero requiere cargar el Qwen2.5-7B-Instruct completo. En bf16/fp16 se necesitan aproximadamente 14-16 GB de VRAM; en cuantizacion 4 bits (bitsandbytes), unos 5-6 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegues concurrentes con contexto largo; RTX 4090 (24 GB) o RTX 3090 (24 GB) para uso individual en bf16; RTX 4070 Ti o superiores para cuantizacion 4 bits.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 en bf16 y en GPUs de 8-12 GB con cuantizacion de 4 bits, siempre que se cargue el adaptador mediante PEFT.
+- Opciones de despliegue: transformers + PEFT (referencia), vLLM con soporte de adaptadores LoRA, TGI con adaptadores, y llama.cpp/Ollama solo si se fusiona previamente el adaptador con el base y se convierte a GGUF.
+- Latencia y throughput: no disponibles; dependen del hardware y del backend, no hay mediciones publicadas para este adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|
-| amparo-lora-qwen2.5-7b | Adaptador LoRA sobre 7,61B | Heredado del base (32.768 / 131.072) | No disponible | Hugging Face, 0 descargas | No disponible |
-| Qwen/Qwen2.5-7B-Instruct | 7,61B | 32.768 nativo, 131.072 ampliado | Apache 2.0 | Hugging Face, ampliamente usado | Publicado por el autor del modelo base |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 131.072 | Llama 3.1 Community License | Hugging Face, acceso con aceptacion de terminos | Publicado por Meta |
-| mistralai/Mistral-7B-Instruct-v0.3 | 7,25B | 32.768 | Apache 2.0 | Hugging Face | Publicado por Mistral AI |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| amparo-lora-qwen2.5-7b | 7B (base) + LoRA | no disponible (base hasta 131.072) | no disponible | Hugging Face, 20 descargas |
+| Qwen/Qwen2.5-7B-Instruct | 7B | 131.072 tokens | Apache 2.0 (segun el repositorio oficial) | Hugging Face, ampliamente usado |
+| Mistral-7B-Instruct-v0.3 | 7B | 32.768 tokens | Apache 2.0 | Hugging Face |
+| Llama-3.1-8B-Instruct | 8B | 131.072 tokens | Llama 3.1 Community License | Hugging Face |
 
-La comparacion de rendimiento entre el adaptador y las alternativas no puede realizarse: no existe ningun dato de evaluacion del adaptador, y ademas un LoRA no es estrictamente comparable con un modelo completo, ya que depende del modelo base sobre el que se aplique.
+El adaptador no aporta mejoras documentadas frente al Qwen2.5-7B-Instruct original, por lo que en terminos practicos la comparativa relevante es la del modelo base. Frente a Mistral-7B-Instruct-v0.3 y Llama-3.1-8B-Instruct, el base de Qwen ofrece una ventana de contexto comparable a Llama 3.1 y muy superior a Mistral v0.3, con licencia Apache 2.0 mas permisiva que la de Llama.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card es la plantilla por defecto sin rellenar. Se desconoce el dataset, el objetivo de entrenamiento, la configuración de LoRA y los hiperparámetros.
-- Licencia no declarada: el repositorio no incluye licencia, lo que genera incertidumbre jurídica para uso comercial. El modelo base es Apache 2.0, pero eso no cubre automáticamente los pesos derivados.
-- Riesgo de alucinación: como cualquier modelo de 7B, el modelo base presenta tasas notables de confabulación. Sin datos de evaluación del adaptador, no puede descartarse que el ajuste haya incrementado este comportamiento.
-- Sesgos: el adaptador puede haber amplificado sesgos presentes en el dataset de ajuste, que se desconoce. No hay ninguna evaluación de sesgo publicada.
-- Degradación de capacidades del modelo base: el ajuste supervisado sobre un dominio concreto suele reducir el rendimiento en tareas generales (código, matemáticas, tool calling, multilingüismo) por olvido catastrófico. No hay datos que permitan cuantificar este efecto.
-- Ambigüedad de alcance: el nombre «amparo» no viene acompañado de ninguna descripción, por lo que no puede confirmarse el dominio ni el idioma objetivo del ajuste.
-- Idiomas no verificados: aunque el modelo base soporte 29 idiomas, el adaptador podría haber perdido competencia en todos salvo en el idioma de entrenamiento, que no se declara.
-- Metadatos inconsistentes: el repositorio declara un tamaño de 0.0 GB y una fecha de creación de 17-09-2026, poco habitual, lo que apunta a metadatos incompletos o erróneos.
-- Ausencia de validación externa: 0 descargas, 0 likes y ningún resultado en la búsqueda web. No hay terceros que hayan verificado el modelo.
-- Dependencia del modelo base: no es un artefacto autónomo; requiere descargar Qwen2.5-7B-Instruct y conocer la versión exacta para reproducir resultados.
+- La model card es una plantilla sin rellenar: no hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni uso previsto, lo que impide auditar el ajuste.
+- Licencia no declarada: no se puede asumir uso comercial permitido; hay que verificar la licencia del modelo base (Apache 2.0) y consultar al autor del adaptador.
+- Riesgo de sobreajuste y degradacion: al no haber benchmarks, no se puede descartar que el SFT haya reducido capacidades del base (codigo, matematicas, multilingue).
+- Riesgo de alucinacion: inherente a los modelos de 7B, acentuado si el dataset de ajuste era pequeno o de baja calidad.
+- Idiomas no documentados: no se garantiza un buen comportamiento en castellano tras el ajuste, aunque el base lo soporte.
+- Repositorio con muy poca traccion (20 descargas, 0 likes) y sin mantenimiento documentado; la ultima actualizacion es del 13 de octubre de 2026.
+- Para produccion se recomienda validar con un conjunto propio de evaluacion antes de desplegar y comparar siempre contra el Qwen2.5-7B-Instruct sin adaptador.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Tomas0626/amparo-lora-qwen2.5-7b
+- Repositorio del adaptador: https://huggingface.co/Tomas0626/amparo-lora-qwen2.5-7b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Librería PEFT: https://github.com/huggingface/peft
-- Librería TRL: https://github.com/huggingface/trl
-- Paper de referencia sobre impacto ambiental citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
-
-No se han encontrado otros enlaces relevantes (papers, blogs, demos o repositorios) asociados a este modelo en la busqueda web realizada.
+- Repositorio de PEFT: https://github.com/huggingface/peft
+- Repositorio de TRL: https://github.com/huggingface/trl
+- Articulo citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto medioambiental: https://mlco2.github.io/impact

@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Lvetter Oxygen 32B es un modelo de lenguaje multimodal presentado por el autor Lvetter bajo el paraguas del denominado ecosistema Lvetter. Segun su model card, se trata de un modelo vision-language de 32 mil millones de parametros con procesamiento nativo del polaco y capacidades de percepcion visual orientadas al analisis de interfaces, capturas de pantalla, codigo y graficos. El modelo se distribuye con licencia Apache 2.0 y esta etiquetado como agente autonomo y multimodal.
+Lvetter Oxygen 32B es un modelo multimodal de lenguaje y visión publicado por el desarrollador independiente Lvetter dentro de su ecosistema denominado Lvetter AI. Se presenta como un agente autónomo orientado a programación, arquitectura de sistemas, operaciones DevOps y percepción visual, con el polaco como idioma nativo declarado. La model card lo describe como un modelo de 32 mil millones de parámetros con una identidad analítica propia denominada "Zero Yes-Man", orientada a la verificación de hechos y a la confrontación de premisas erróneas.
 
-La propuesta del autor incide en una identidad analitica denominada "Zero Yes-Man", que segun la documentacion implica verificacion de hechos y ausencia de complacencia ante premisas erroneas, junto con un estilo de comunicacion directo en segunda persona. Sin embargo, la informacion publica disponible es muy limitada: el repositorio ocupa 0,6 GB, no registra descargas ni interacciones, y la model card no incluye detalles sobre arquitectura interna, datos de entrenamiento, tokenizador ni resultados de evaluacion.
+El repositorio tiene un tamaño de 67,5 GB y, según los metadatos de safetensors, contiene 33.452.718.336 parámetros totales. La etiqueta de arquitectura es `qwen2_5_vl`, lo que sugiere que se trata de un ajuste fino o una derivación sobre la familia Qwen2.5-VL, aunque el autor no documenta explícitamente la relación con el modelo base ni el proceso de entrenamiento. La licencia declarada es Apache 2.0.
 
-Por tanto, esta ficha recoge exclusivamente lo declarado por el autor y marca como no disponible todo aquello que no aparece en la informacion proporcionada. El modelo debe considerarse, a fecha de esta ficha, sin validacion externa ni evidencia empirica publicada.
+Su relevancia es limitada y muy específica: se trata de un modelo de nicho para el mercado polaco con capacidades multimodales, publicado con muy poca documentación técnica y un volumen de descargas reducido (31 en el momento de la consulta). No se han publicado resultados de benchmarks ni detalles sobre el dataset de entrenamiento, por lo que su evaluación rigurosa requiere pruebas propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | multimodal vision-language (segun model card); detalles internos no disponibles |
-| Parametros totales | 32 000 millones (32B, segun model card) |
-| Parametros activos | no disponible |
+| Arquitectura | qwen2_5_vl (vision-language transformer, según etiqueta del repo) |
+| Parametros totales | 33.452.718.336 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors) |
-| Idiomas soportados | polaco (pl) declarado como idioma nativo |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras variantes) |
+| Idiomas soportados | pl (polaco) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como una arquitectura multimodal vision-language de 32B, con procesamiento nativo del polaco y percepcion visual orientada a interfaces, capturas de pantalla, codigo y graficos. No se especifica si emplea un transformer denso, una mezcla de expertos (MoE), un encoder visual acoplado a un decoder de lenguaje ni que tipo de atencion utiliza. Tampoco se detalla el tokenizador, la longitud de contexto efectiva ni el esquema de posiciones.
+La etiqueta `qwen2_5_vl` del repositorio indica que el modelo parte de la arquitectura Qwen2.5-VL, un transformer multimodal con codificador visual y módulo de proyección hacia el espacio de tokens del modelo de lenguaje. El autor no detalla si se trata de un ajuste fino completo, un merge de pesos o una adaptación con técnicas de alineación adicionales, ni especifica la composición del dataset, el número de tokens de entrenamiento o si se aplicaron fases de RLHF o DPO.
 
-No hay informacion publicada sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. El unico elemento diferencial declarado es la identidad analitica "Zero Yes-Man", que el autor presenta como principio de funcionamiento (verificacion de hechos y analisis logico sin complacencia), pero sin documentacion tecnica que explique como se implementa. El tamano del repositorio (0,6 GB) es llamativamente inferior al esperable para pesos de 32B en safetensors, lo que sugiere que el repositorio podria no contener los pesos completos o que se trata de una publicacion parcial; esta circunstancia no se aclara en la informacion disponible.
+La model card menciona una "identidad analítica Zero Yes-Man" y un estilo de comunicación directo, lo que apunta a un trabajo de ajuste de comportamiento mediante datos de instrucción y preferencias, pero no se aporta ninguna evidencia técnica ni métrica que lo respalde. Tampoco se documentan innovaciones como decodificación especulativa, atención lineal o modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto conversacional en polaco, declarada como comunicacion nativa sin traduccion intermedia.
-- Percepcion visual: analisis de interfaces de usuario, capturas de pantalla, codigo y graficos, segun la model card.
-- Programacion y analisis de arquitectura de software, citados como capacidades del modelo.
-- Operaciones sistemicas y planificacion de tareas, en el marco de su etiquetado como agente autonomo.
-- Estilo de respuesta directo, en segunda persona, descrito por el autor como el de un mentor joven y locutor tecnico.
-- Principio "Zero Yes-Man": verificacion de hechos y rechazo de premisas erroneas, segun la documentacion del autor.
-- Soporte de tool calling / function calling: no disponible.
-- Razonamiento multi-paso y agentes: el modelo se etiqueta como autonomous-agent, pero no se documenta el mecanismo.
-- Capacidades multilingues: solo se declara polaco; no se confirma soporte de otros idiomas.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generación de texto conversacional en polaco con registro directo y tuteo.
+- Percepción visual: análisis de interfaces de usuario, capturas de pantalla, código en imágenes y gráficos, según declara el autor.
+- Programación y arquitectura de sistemas: el modelo se presenta orientado a tareas de diseño de software y microservicios.
+- Operaciones DevOps y planificación de tareas, en el marco de un uso como agente autónomo.
+- Soporte de plantilla de chat conversacional mediante `apply_chat_template`.
+- Soporte de tool calling / function calling: no disponible (no se documenta).
+- Capacidades multilingües: únicamente polaco declarado; el resto de idiomas no está garantizado.
+- Modo de razonamiento extendido o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Asistencia tecnica en polaco para desarrolladores: el modelo puede mantener conversaciones tecnicas en polaco nativo sobre arquitectura de software y depuracion, aprovechando su declarada especializacion linguistica.
-- Analisis de capturas de pantalla e interfaces: dado su enfoque vision-language en analisis de UI, podria emplearse para revisar pantallas de aplicaciones, detectar incoherencias visuales o describir flujos de interfaz a partir de imagenes.
-- Revision de codigo con soporte visual: combinando percepcion de codigo y generacion de texto, podria comentar fragmentos de codigo presentados como imagen o texto en entornos de revision.
-- Interpretacion de graficos y diagramas: el modelo declara capacidad de analisis de graficos, lo que permitiria extraer conclusiones de figuras en informes tecnicos o dashboards.
-- Planificacion de tareas en flujos automatizados: su etiqueta de agente autonomo sugiere uso en orquestacion de tareas y operaciones sistemicas, aunque sin documentacion sobre herramientas o APIs soportadas.
-- Interaccion conversacional directa en entornos de soporte interno: su estilo directo y su principio de no complacencia podrian encajar en escenarios donde se prioriza la correccion sobre la cortesia, como revisiones tecnicas internas.
-- Prototipado de asistentes para el mercado polaco: al ser uno de los pocos modelos etiquetados con foco nativo en polaco y vision, podria servir para experimentos de asistentes multimodales en ese idioma, siempre con validacion previa.
+- Asistencia a desarrolladores polacos: el modelo puede mantener conversaciones técnicas multi-turno en polaco nativo, lo que resulta útil para equipos que trabajan íntegramente en ese idioma y prefieren no depender de traducciones intermedias.
+- Revisión de código en imágenes o capturas: gracias a su componente visual, puede analizar fragmentos de código pegados como captura de pantalla y señalar problemas, algo habitual en revisiones informales y soporte técnico.
+- Análisis de interfaces y QA visual: puede describir y evaluar pantallas de aplicaciones para detectar problemas de usabilidad o incoherencias en maquetas, integrándose en flujos de revisión de diseño.
+- Planificación de tareas DevOps: el modelo está orientado a descomponer tareas de despliegue y arquitectura, por lo que puede emplearse como asistente en la redacción de planes de migración o runbooks.
+- Soporte técnico interno en polaco: con su estilo directo, encaja en mesas de ayuda para desarrolladores donde se requiere respuestas concisas y verificación de premisas erróneas del usuario.
+- Extracción de información de gráficos: su capacidad visual permite transcribir y comentar gráficos en informes, útil para documentación técnica o análisis de métricas presentadas visualmente.
+- Prototipado de agentes autónomos: al estar etiquetado como autonomous-agent, puede servir de base para experimentos de agentes con herramientas, aunque la ausencia de documentación sobre function calling limita su fiabilidad en producción.
 
 ## Benchmarks y rendimiento
 
@@ -56,28 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia general para un modelo denso de 32B, la inferencia en FP16 requeriria del orden de 64 GB de VRAM, y en cuantizaciones de 8 o 4 bits del orden de 32 GB o 16-20 GB respectivamente; estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria del peso real y de la cuantizacion, que no se documentan.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 67 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 80 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU con dos RTX 4090 (24 GB cada una) mediante sharding.
+- En consumer GPU: no cabe en una única GPU de consumo; requiere reparto entre varias o cuantización, que el autor no documenta.
+- Opciones de despliegue: `transformers` con `device_map="auto"` y `trust_remote_code=True` según la model card; vLLM, llama.cpp, Ollama o TGI no están documentados oficialmente para este modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lvetter Oxygen 32B | 33,45 B | no disponible | pl | Apache 2.0 | Hugging Face, 31 descargas |
+| Qwen2.5-VL-32B | ~32 B | no disponible en esta ficha | multilingüe | Apache 2.0 (según variante) | Ampliamente disponible |
+| Qwen2.5-32B-Instruct | ~32 B | 128 K (según documentación de Qwen) | multilingüe | Apache 2.0 | Ampliamente disponible |
+
+La comparación con Qwen2.5-VL-32B es la más directa por la etiqueta de arquitectura, pero no se dispone de datos de rendimiento del modelo de Lvetter que permitan establecer diferencias cuantitativas. Frente a las alternativas de Qwen, Lvetter Oxygen 32B ofrece especialización en polaco y una identidad de comportamiento concreta, a cambio de una documentación mucho menor y una comunidad prácticamente inexistente.
 
 ## Limitaciones y advertencias
 
-- Ausencia de validacion externa: el repositorio no registra descargas ni interacciones, y no hay benchmarks ni evaluaciones independientes publicadas.
-- Documentacion tecnica insuficiente: no se detallan arquitectura interna, contexto, tokenizador, datos de entrenamiento ni proceso de alineamiento.
-- Tamano del repositorio incoherente con 32B: 0,6 GB resulta muy inferior a lo esperable para pesos completos en safetensors, por lo que conviene verificar que el repositorio contiene los artefactos necesarios antes de cualquier uso.
-- Cobertura linguistica limitada: solo se declara polaco; no hay evidencia de soporte de castellano ni de otros idiomas.
-- Riesgo de alucinacion: no cuantificado; como en cualquier modelo generativo sin evaluacion publicada, debe asumirse un riesgo no medido.
-- Sesgos conocidos: no documentados por el autor.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni documenta procedencia de datos, lo que traslada al usuario la responsabilidad sobre el cumplimiento y la calidad.
-- Estilo "Zero Yes-Man": el tono directo y la ausencia declarada de complacencia pueden no ser adecuados para todos los contextos de produccion (atencion al cliente, comunicaciones sensibles).
-- Etiqueta de agente autonomo sin especificacion: no se documentan herramientas, protocolos ni salvaguardas para ejecucion de acciones.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad en MMLU, HumanEval, GSM8K ni tareas visuales.
+- Documentación mínima: no se especifican datos de entrenamiento, contexto, proceso de alineación ni limitaciones conocidas.
+- Sesgos: el estilo "Zero Yes-Man" y el tono directo pueden producir respuestas excesivamente confrontativas o descartar premisas válidas del usuario; no se ha evaluado su calibración.
+- Riesgo de alucinación: sin datos de evaluación, el riesgo es desconocido y potencialmente alto en tareas de código y arquitectura.
+- Cobertura lingüística: solo se declara polaco; el rendimiento en castellano u otros idiomas no está garantizado y probablemente sea deficiente.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no aclara la procedencia de los pesos base ni posibles obligaciones derivadas de la familia Qwen.
+- `trust_remote_code=True`: la model card exige ejecutar código remoto, lo que introduce un riesgo de seguridad que debe evaluarse antes de desplegar en producción.
+- Adopción muy baja (31 descargas, 0 likes): no hay comunidad, issues ni validación externa que permitan confiar en el modelo para entornos críticos.
+- Fecha de creación futura en los metadatos (2026-11-20): conviene verificar la integridad y procedencia del repositorio antes de su uso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lvetter/lvetter-oxygen-32b
+- Repositorio de Qwen2.5-VL (arquitectura base probable): https://huggingface.co/Qwen/Qwen2.5-VL-32B-Instruct
+- Documentación de Qwen2.5-VL: https://qwenlm.github.io/blog/qwen2.5-vl/
+- Paper de Qwen2.5-VL: https://arxiv.org/abs/2502.13923

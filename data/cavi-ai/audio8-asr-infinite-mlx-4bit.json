@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - Edge0-AI/Audio8-ASR-Infinite",
-      "url": "https://github.com/Edge0-AI/Audio8-ASR-Infinite",
-      "snippet": "Audio8 ASR Infinite is a native streaming speech recognition model built to be as responsive as possible. It offers a selectable audio clock (80/120/160 ms) and a transcription delay (240-560 ms). With our adapted vLLM build it transcribes unlimited-length audio 24/7 without drifting."
-    },
-    {
-      "title": "Edge0/Audio8-ASR-Infinite · Hugging Face",
-      "url": "https://huggingface.co/Edge0/Audio8-ASR-Infinite",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "FAISALFAZALHUSSAIN/Audio8-ASR-Infinite · Hugging Face",
-      "url": "https://huggingface.co/FAISALFAZALHUSSAIN/Audio8-ASR-Infinite",
-      "snippet": "Audio8 ASR Infinite is a native streaming speech recognition model built to be as responsive as possible. It offers a selectable audio clock (80/120/160 ms) and a transcription delay (240-560 ms)."
-    },
-    {
-      "title": "Audio8-ASR-Infinite/README.md at main · Edge0-AI/Audio8-ASR ... - GitHub",
-      "url": "https://github.com/Edge0-AI/Audio8-ASR-Infinite/blob/main/README.md",
-      "snippet": "Audio8 ASR Infinite is a native streaming speech recognition model built to be as responsive as possible. It offers a selectable audio clock (80/120/160 ms) and a transcription delay (240-560 ms)."
-    },
-    {
-      "title": "Audio8 ASR Infinite: Open Streaming Speech Recognition That Never Stops",
-      "url": "https://www.mindstudio.ai/blog/audio8-asr-infinite-streaming-model",
-      "snippet": "What is Audio8 ASR Infinite? Audio8 ASR Infinite is an open-weight streaming speech recognition model released by Edge0 under Apache 2.0. It transcribes Chinese and English audio in real time and, thanks to a rolling KV cache, can keep transcribing indefinitely without the memory or latency growth that normally limits streaming transformers."
-    }
-  ]
+  "sources": []
 }

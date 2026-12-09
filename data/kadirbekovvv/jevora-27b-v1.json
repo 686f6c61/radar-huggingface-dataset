@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "kadirbekovvv/jevora-27b-v1",
+  "slug": "kadirbekovvv-jevora-27b-v1",
+  "author": "kadirbekovvv",
+  "url": "https://huggingface.co/kadirbekovvv/jevora-27b-v1",
+  "created_at": "2026-12-09T09:02:49.000Z",
+  "updated_at": "2026-12-09T09:39:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "zero-shot-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "decision-model",
+    "multiple-choice",
+    "choice-probabilities",
+    "custom-loader",
+    "lora",
+    "bf16",
+    "zero-shot-classification",
+    "en",
+    "base_model:Qwen/Qwen3.5-27B",
+    "base_model:finetune:Qwen/Qwen3.5-27B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 54748653869,
+  "storage_human": "54.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-27B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Decision among supplied options",
+      "dataset": "Decision Index public 0.3",
+      "metric": "Public balanced skill (chance-corrected, coverage-adjusted, 0-100)",
+      "value": 59.52
+    }
+  ],
+  "sources": []
+}

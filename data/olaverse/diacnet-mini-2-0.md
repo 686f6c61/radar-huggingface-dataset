@@ -2,101 +2,105 @@
 
 ## Resumen
 
-diacnet-mini-2.0 es un modelo encoder-decoder de nivel de byte (byte-level) desarrollado por olaverse, afinado a partir de google/byt5-small, cuyo objetivo es restaurar diacríticos, marcas de tono y vocales árabes (tashkeel) en textos que carecen de ellos. Con 299.637.760 parámetros y un tamaño de pesos de aproximadamente 1,2 GB en fp32, cubre once etiquetas de idioma: yoruba, igbo, hausa, vietnamita, polaco, turco, portugués, español, francés, italiano y árabe (con variante sin marcas de caso).
+diacnet-mini-2.0 es un modelo encoder-decoder de nivel de byte (byte-level) desarrollado por olaverse, especializado en la restauración de diacríticos, marcas tonales y vocales árabes (tashkeel) en texto sin marcar. Parte de google/byt5-small y se ha afinado para operar en 11 idiomas con un único conjunto de pesos de aproximadamente 300 millones de parámetros.
 
-El modelo resuelve un problema concreto y frecuente en corpus digitales: la pérdida de marcas diacríticas en lenguas donde estas son fonémicas o léxicamente distintivas (yoruba, igbo, hausa, vietnamita, árabe). Frente a su predecesor diacnet-1.1, reduce la tasa de error en yoruba de 0,174 a 0,081 y añade diacritización completa del árabe. Incorpora un helper de alineación que garantiza que el texto de entrada nunca se modifica: solo se añaden las marcas, de modo que el cumplimiento de formato es del 100 % por construcción.
+El modelo resuelve un problema concreto: la mayoría del texto digital en lenguas como yoruba, igbo, hausa, vietnamita o árabe se escribe sin sus marcas diacríticas o tonales, lo que dificulta la lectura, la pronunciación correcta y el procesamiento posterior. diacnet-mini-2.0 reconstruye esas marcas a partir del contexto, con una innovación destacable: un helper de alineación que garantiza que el texto original nunca se modifica (solo se añaden marcas), lo que da un cumplimiento del 100 % por construcción.
 
-Es relevante ahora porque ofrece una solución ligera (300M parámetros) y de licencia Apache 2.0 para una tarea de normalización lingüística que normalmente requiere modelos mayores o pipelines ad hoc, con soporte opcional de detección automática de idioma y de pistas de significado para palabras ambiguas.
+Es relevante ahora porque cubre 11 idiomas con un solo modelo pequeño (1,2 GB en fp32), incluye detección automática de idioma, admite pistas de significado para palabras ambiguas y añade árabe con dos modos (con y sin terminaciones de caso). Todo ello bajo licencia Apache 2.0, lo que facilita su uso comercial y su despliegue en infraestructura modesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ByT5-small (encoder-decoder byte-level, transformer) |
-| Parametros totales | 299.637.760 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | aproximadamente 300 caracteres por llamada (el helper divide textos largos) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32 safetensors; se usa bf16 en GPU) |
-| Idiomas soportados | yo, ig, ha, vi, pl, tr, pt, es, fr, it, ar (incluye `<ara-nocase>` y `<auto>`) |
+| Arquitectura | ByT5-small (encoder-decoder byte-level, transformer); 12 capas de encoder + 4 de decoder, d_model 1472, 6 cabezas |
+| Parametros totales | 299.637.760 (aprox. 300M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como ventana formal; la model card indica entrada de hasta unos 300 caracteres por llamada (el helper divide textos más largos) |
+| Tipos de cuantizacion | no disponible (pesos publicados en fp32 safetensors; la model card sugiere bf16 en GPU) |
+| Idiomas soportados | yo (yoruba), ig (igbo), ha (hausa), vi (vietnamita), pl (polaco), tr (turco), pt (portugués), es (español), fr (francés), it (italiano), ar (árabe); más etiqueta `<auto>` para detección automática |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp32) |
+| Formato de pesos | safetensors (fp32, 1,2 GB); repositorio de 2,4 GB |
 
 ## Arquitectura y entrenamiento
 
-diacnet-mini-2.0 es un modelo ByT5-small: 12 capas de encoder y 4 de decoder, dimensión de modelo 1472 y 6 cabezas de atención. Al operar a nivel de byte, evita dependencias de tokenizador específicas por idioma y puede procesar directamente alfabetos con caracteres combinantes (marcas diacríticas, tonos, tashkeel árabe) sin fragmentación. El modelo se ha afinado sobre google/byt5-small con los datasets olaverse/diacnet-1.1-train y olaverse/diacbench.
+diacnet-mini-2.0 es un fine-tune de google/byt5-small, un transformer encoder-decoder que opera directamente sobre bytes UTF-8 en lugar de tokens subword. Esta elección es clave para el problema: al trabajar a nivel de byte, el modelo puede representar de forma nativa caracteres con marcas combinantes (tonos yoruba, diacríticos vietnamitas, vocales árabes) sin depender de un vocabulario subword que fragmentaría esas marcas. La arquitectura concreta es de 12 capas de encoder y 4 de decoder, con dimensión de modelo 1472 y 6 cabezas de atención.
 
-La model card no detalla el número exacto de tokens de entrenamiento ni la composición completa del dataset, ni si se aplicaron fases de RLHF o DPO (no disponible). Sí se documentan innovaciones de uso destacables: el helper de alineación basado en difflib que preserva cada letra de la entrada y toma únicamente las marcas del output; el modo `<auto>` de detección de idioma con desviación de error de solo 0,0012 respecto a la etiqueta explícita; las pistas de significado `[g: word=meaning]` que elevan la precisión en palabras ambiguas del vietnamita de 0,53 a 0,78; y la preservación de marcas ya presentes en la entrada (99,9–100 %).
+El entrenamiento se realizó sobre los datasets olaverse/diacnet-1.1-train y olaverse/diacbench. La model card no detalla el número exacto de tokens ni la composición completa del dataset, ni si se empleó RLHF o DPO; indica que es un fine-tune supervisado de text-to-text. Las innovaciones técnicas destacables incluyen: el esquema de etiquetas de idioma (`<yor>`, `<ibo>`, `<ara>`, `<auto>`, etc.), el modo árabe sin terminaciones de caso (`<ara-nocase>`), las pistas de significado con sintaxis `[g: word=meaning]` para palabras cuya vocalización depende del sentido (mejora la precisión en vietnamita de 0,53 a 0,78) y la preservación de marcas ya presentes en la entrada (99,9–100 %). El helper de alineación basado en difflib garantiza que el texto de entrada no se altere, tomando únicamente las marcas del output.
 
 ## Capacidades
 
-- Restauración de diacríticos y marcas de tono en yoruba, igbo, hausa, vietnamita, polaco, turco, portugués, español, francés e italiano.
-- Diacritización completa del árabe (tashkeel) y modo sin marcas de caso (`<ara-nocase>`).
-- Detección automática de idioma mediante la etiqueta `<auto>`.
-- Alineación de salida que garantiza que el texto de entrada no se altera (solo se añaden marcas).
-- Preservación de marcas ya presentes en el texto de entrada y relleno de las ausentes.
-- Pistas de significado para desambiguar palabras cuya diacritización depende del sentido.
-- Procesamiento por fragmentos de aproximadamente 300 caracteres con helper de división.
-- Generación de texto text2text (pipeline text-generation) y compatibilidad con endpoints y text-generation-inference.
+- Restauración de diacríticos y marcas tonales en 11 idiomas desde un único modelo de 300M.
+- Diacritización completa de árabe (tashkeel) con modo con terminaciones de caso (`<ara>`) y sin ellas (`<ara-nocase>`).
+- Detección automática de idioma mediante la etiqueta `<auto>`, con una tasa de error a 0,0012 del tag explícito.
+- Preservación de marcas ya presentes en el texto de entrada (99,9–100 %) y relleno del resto.
+- Soporte de pistas de significado (`[g: word=meaning]`) para desambiguar palabras cuya vocalización depende del contexto.
+- Alineación de salida que impide modificar el texto original: solo se añaden marcas.
+- Procesamiento por fragmentos para textos largos (helper que divide en bloques de unos 300 caracteres).
+- Generación de texto text-to-text genérica (pipeline text-generation), aunque su uso principal es la diacritización.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Normalización de corpus lingüísticos: restaurar diacríticos en textos yoruba, igbo o hausa recolectados de redes sociales para entrenar modelos de traducción o ASR con datos correctamente marcados.
-- Publicación editorial en vietnamita: añadir tonos a textos escritos sin ellos antes de su publicación, usando pistas de significado para palabras ambiguas y elevando la precisión de 0,53 a 0,78.
-- Procesamiento de árabe clásico: diacritizar textos religiosos o literarios con el modo `<ara>` o `<ara-nocase>` según se requieran marcas de caso, con tasas de error de 0,110 y 0,082 respectivamente.
-- Enriquecimiento de bases de datos multilingües: pasar lotes de registros por el modelo con `<auto>` para añadir marcas sin necesidad de etiquetar el idioma manualmente, con desviación mínima respecto a la etiqueta explícita.
-- Preprocesado para TTS: restaurar tonos y diacríticos en la entrada de sistemas de síntesis de voz en yoruba o vietnamita, donde la ausencia de marcas degrada la pronunciación.
-- Integración en pipelines de corrección: usar la salida alineada para añadir marcas sin modificar el texto original, apto para sistemas que exigen inmutabilidad del contenido fuente.
-- Servicio API sin GPU: desplegar mediante el endpoint `POST /v1/diacritize` de Olaverse para aplicaciones que no dispongan de infraestructura de aceleración.
+- Normalización de corpus en lenguas africanas: restaurar tonos en textos yoruba, igbo o hausa antes de entrenar modelos de TTS o ASR, donde la ausencia de marcas degrada la pronunciación. El modelo reduce la tasa de error en yoruba de 0,174 a 0,081 frente a diacnet-1.1.
+- Publicación editorial en vietnamita: añadir automáticamente los diacríticos tonales a textos escritos sin ellos (por ejemplo, entradas de teclado rápida o mensajes de usuarios), usando pistas de significado para palabras ambiguas.
+- Preprocesado de árabe para NLP: aplicar tashkeel a texto clásico o religioso antes de tareas de análisis morfológico, con la opción `<ara-nocase>` para evitar terminaciones de caso cuando no se necesitan.
+- Accesibilidad y lectura asistida: mejorar la legibilidad de textos en lenguas con diacríticos para hablantes nativos y estudiantes, garantizando que el texto original no se altere gracias al helper de alineación.
+- Enriquecimiento de datasets multilingües: procesar grandes volúmenes de texto en 11 idiomas con un único modelo de 300M desplegable en GPU consumer, usando `<auto>` para no tener que etiquetar el idioma de cada fragmento.
+- Integración vía API sin GPU: la model card ofrece el endpoint `POST /v1/diacritize` en la API de Olaverse, útil para aplicaciones que no quieren gestionar infraestructura propia.
+- Limpieza y corrección de texto: la salida cruda (sin alineación) corrige además erratas, lo que permite usarla en pipelines de normalización lingüística.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | diacnet-mini-2.0 | Referencia |
-|---|---|---|
-| Tasa de error yoruba (DER) | 0,081 | diacnet-1.1: 0,174 |
-| Oraciones yoruba exactas | 9 % | diacnet-1.1: 0,8 % |
-| DER arabe clasico (`<ara>`) | 0,110 | no disponible |
-| DER arabe sin marcas de caso (`<ara-nocase>`) | 0,082 | no disponible |
-| Precision palabras ambiguas vietnamita (con pistas) | 0,78 | sin pistas: 0,53 |
-| Desviacion `<auto>` vs etiqueta explicita | 0,0012 | no disponible |
-| Preservacion de marcas existentes | 99,9–100 % | no disponible |
-| Comparacion con diactag-2.0 | Mejor en polaco, portugués, español, francés e italiano; igual en hausa | diactag-2.0 |
+La model card proporciona tasas de error (DER, diacritic error rate) en lugar de benchmarks estándar tipo MMLU o HumanEval, que no aplican a esta tarea.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Comparación | Resultado |
+|---|---|
+| Yoruba vs diacnet-1.1 | DER 0,174 → 0,081 (2,1× menor); 9 % de frases exactas (antes 0,8 %) |
+| vs diactag-2.0 | Mejor en polaco, portugués, español, francés e italiano; idéntico en hausa |
+| Árabe clásico (`<ara>`) | DER 0,110 |
+| Árabe sin terminaciones de caso (`<ara-nocase>`) | DER 0,082 |
+| Detección automática `<auto>` | Diferencia de 0,0012 respecto al tag explícito |
+| Pistas de significado en vietnamita | Precisión en palabras ambiguas 0,53 → 0,78 |
+| Preservación de marcas existentes | 99,9–100 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no son aplicables a esta tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,4 GB en fp32; alrededor de 1,2 GB en bf16 para los pesos, más memoria de activaciones para batches.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100, H100 o RTX 4090 sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en GTX 1650, RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: transformers (AutoModelForSeq2SeqLM), text-generation-inference, endpoints compatibles y la API de Olaverse sin GPU.
-- Latencia y throughput: no disponibles en la información proporcionada; la model card recomienda batching de entradas de longitud similar con padding="longest" y ejecución en bf16 sobre GPU.
+- VRAM estimada: los pesos en fp32 ocupan 1,2 GB; en bf16 aproximadamente 0,6 GB. Con overhead de inferencia, cabe holgadamente en GPUs de 4–8 GB.
+- GPU recomendadas: cualquier GPU moderna con soporte bf16 (RTX 3060/4060 en adelante, A100, H100). La model card sugiere ejecutar en GPU con bf16 para lotes de entradas de longitud similar.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer con al menos 4 GB de VRAM; también funciona en CPU en float32.
+- Opciones de despliegue: transformers (AutoModelForSeq2SeqLM), text-generation-inference (según tags), endpoints compatibles; también la API de Olaverse sin GPU propia.
+- Latencia y throughput: no disponibles de forma explícita; la model card recomienda batchear entradas de longitud similar con `padding="longest"` y `num_beams=1` para maximizar throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Idiomas | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| diacnet-mini-2.0 | 300M | ~300 caracteres por llamada | 11 | Apache 2.0 | Byte-level, alineación de salida, árabe incluido |
-| diacnet-1.1 | no disponible | no disponible | no disponible | no disponible | Predecesor; DER yoruba 0,174 |
-| diactag-2.0 | no disponible | no disponible | no disponible | no disponible | Superado en 5 de 10 idiomas por diacnet-mini-2.0 |
-| google/byt5-small | ~300M | no disponible | multilingüe (byte-level) | Apache 2.0 | Modelo base sin afinado para diacritización |
+| diacnet-mini-2.0 | 300M | 11 (yo, ig, ha, vi, pl, tr, pt, es, fr, it, ar) | Byte-level ByT5, diacritización multilingüe | Apache 2.0 | Hugging Face + API |
+| diacnet-1.1 | no disponible | subconjunto (incluye yoruba) | Byte-level, versión previa | no disponible en la información | Hugging Face |
+| diactag-2.0 | no disponible | 10 idiomas según comparación | Diacritización por etiquetado | no disponible en la información | Hugging Face |
+
+diacnet-mini-2.0 supera a diactag-2.0 en 5 de 10 idiomas y a diacnet-1.1 en yoruba con una tasa de error 2,1 veces menor. No se dispone de datos de parámetros ni licencia de los modelos comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al operar sobre corpus de entrenamiento multilingüe, puede heredar sesgos de esos datos.
-- Riesgo de alucinación: la salida cruda puede corregir erratas y alterar el texto; se recomienda usar el helper de alineación para garantizar inmutabilidad.
-- Longitud de contexto limitada a unos 300 caracteres por llamada; textos más largos requieren fragmentación manual.
-- Cobertura limitada a los once idiomas etiquetados; el rendimiento en otras lenguas no está garantizado.
-- La precisión en palabras ambiguas del vietnamita depende de las pistas de significado; sin ellas baja a 0,53.
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías de calidad en dominios específicos.
-- No se han publicado resultados de benchmarks estándar, lo que dificulta la comparación con modelos de propósito general.
+- Ventana de entrada limitada a unos 300 caracteres por llamada; los textos más largos requieren el helper de fragmentación, lo que puede introducir inconsistencias en los límites entre fragmentos.
+- El modelo está especializado en diacritización; no es un modelo generalista de generación, razonamiento o código, pese a la etiqueta text-generation.
+- Riesgo de alucinación en la vocalización: puede asignar marcas incorrectas en palabras ambiguas o poco frecuentes; las pistas de significado mitigan pero no eliminan el problema (precisión de 0,78 en vietnamita ambiguo).
+- Cobertura desigual entre idiomas: los resultados publicados se centran en yoruba y árabe; el rendimiento en turco, italiano o francés no se detalla con cifras.
+- La salida cruda puede corregir erratas del texto original, lo que puede ser indeseable si se requiere fidelidad absoluta; el helper de alineación evita este efecto.
+- No se documentan sesgos específicos ni evaluaciones de robustez frente a dominios (redes sociales, texto médico, etc.).
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento (diacnet-1.1-train, diacbench) si se redistribuye el modelo.
+- El modelo base byt5-small tiene una capacidad limitada; para vocabularios muy especializados o dominios técnicos puede requerir fine-tuning adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/olaverse/diacnet-mini-2.0
+- Modelo en Hugging Face: https://huggingface.co/olaverse/diacnet-mini-2.0
 - Modelo base: https://huggingface.co/google/byt5-small
-- Predecesor: https://huggingface.co/olaverse/diacnet-1.1
-- Modelo comparable: https://huggingface.co/olaverse/diactag-2.0
+- Versión previa: https://huggingface.co/olaverse/diacnet-1.1
+- Modelo comparado: https://huggingface.co/olaverse/diactag-2.0
 - Dataset de entrenamiento: https://huggingface.co/datasets/olaverse/diacnet-1.1-train
-- Dataset de evaluación: https://huggingface.co/datasets/olaverse/diacbench
+- Benchmark: https://huggingface.co/datasets/olaverse/diacbench
 - Consola de desarrollador: https://console.olaverselab.com
-- Documentación de API: https://docs.olaverselab.com/api/diacritics/
+- Documentación de la API: https://docs.olaverselab.com/api/diacritics/

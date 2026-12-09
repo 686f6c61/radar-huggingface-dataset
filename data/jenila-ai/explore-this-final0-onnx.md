@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Explore This! final0 (ONNX) es la exportación a formato ONNX en precisión fp32 del checkpoint final0 de Explore This!, un modelo de seguimiento de pulso (beat tracking) y de parte fuerte de compás (downbeat tracking) publicado en ISMIR 2026 por Robert Kihlborg, André Holzapfel y Jan Schlüter. Se trata de un fork de Beat This!, desarrollado en el Institute of Computational Perception de la JKU Linz, y su función es estimar una rejilla rítmica (tatum grid) aprendida a partir de audio musical.
+Explore This! final0 es un modelo de seguimiento de pulso y compás (beat and downbeat tracking) derivado de Beat This!, un sistema desarrollado en el Institute of Computational Perception de la JKU Linz. La variante publicada por jenila-ai no es un modelo de lenguaje, sino un export de inferencia del checkpoint final0 a formato ONNX (fp32) y Core ML (FP16, ML Program), pensado para ejecutar la detección de pulsos musicales fuera de PyTorch, sobre CPU y en entornos de producción ligeros.
 
-El modelo no es un modelo de lenguaje: es un modelo de audio especializado que recibe un espectrograma log-mel de 1 x 1500 x 128 (22,05 kHz, hop 441, 50 fotogramas por segundo, 30 segundos por fragmento) y devuelve máscaras de pulso y de parte fuerte, así como sus activaciones, con una salida de 1 x 1500 por cada una. La decodificación de rejilla y subrejilla por umbral está integrada dentro del grafo ONNX, lo que simplifica el despliegue.
+El modelo recibe un espectrograma log-mel de 1 x 1500 x 128 (22,05 kHz, hop 441, 50 fotogramas por segundo, equivalente a fragmentos de 30 segundos) y devuelve máscaras y activaciones de pulso y de primer pulso de compás. La decodificación de la rejilla y subrejilla (grid y subgrid) está integrada en el propio grafo, de modo que la salida ya contiene la decisión umbralizada, sin necesidad de post-procesado en Python.
 
-Su relevancia es acotada pero clara: ofrece una alternativa portable y sin dependencia de PyTorch para integrar seguimiento rítmico en pipelines de producción basados en ONNX Runtime, con licencia MIT y verificación de que las máscaras coinciden con las de la implementación original en PyTorch sobre entradas de prueba.
+Su relevancia actual es práctica: permite integrar el seguimiento de pulso de un modelo de investigación (ISMIR 2026) en aplicaciones de análisis musical, sincronización o producción audiovisual mediante ONNX Runtime o Core ML, con licencia MIT y un repositorio de 0,1 GB. El tamaño exacto en parámetros no se detalla en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de audio derivado de Beat This!, exportado con torch.onnx.export, opset 18) |
+| Arquitectura | Red neuronal de seguimiento de pulso derivada de Beat This! (detalles de capas no disponibles); entrada fija 1 x 1500 x 128 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de 1 x 1500 x 128 (30 segundos de audio por fragmento) |
-| Tipos de cuantizacion | fp32 (unica version publicada) |
-| Idiomas soportados | no disponible (modelo de audio, no linguistico) |
+| Longitud de contexto | no aplica; entrada fija de 30 segundos por fragmento (1500 fotogramas a 50 fps) |
+| Tipos de cuantizacion | ONNX fp32; Core ML FP16 (ML Program); versiones FP32 anteriores disponibles en el commit 49e2c55 |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (explore_this_final0.onnx) |
+| Formato de pesos | ONNX (opset 18) y Core ML `.mlpackage` (manifest JSON, `.mlmodel` y `.bin`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de su procedencia: es un fork de Beat This! (JKU Linz), presentado en ISMIR 2026, que aprende una rejilla de tatum y de ella deriva pulsos y partes fuertes. La exportación se realizó desde el commit upstream `408db038b41bdc18104e70c5a8ac8daabd9cd496` mediante `torch.onnx.export` con opset 18, en fp32, y el autor verifica que las máscaras producidas coinciden con las de PyTorch en entradas de prueba.
+La información disponible describe el modelo como un seguidor de pulso y compás que aprende una rejilla de tatum, fork de Beat This! (JKU Linz) y presentado en ISMIR 2026 por Robert Kihlborg, André Holzapfel y Jan Schlüter. La entrada es el espectrograma log-mel propio de Beat This! (22,05 kHz, hop 441, 50 fotogramas por segundo). La salida son cuatro tensores de 1 x 1500: `beat_mask`, `downbeat_mask`, `beat_activation` y `downbeat_activation`. La decodificación de rejilla y subrejilla con umbral se ejecuta dentro del grafo.
 
-La entrada es un espectrograma log-mel de Beat This! (22,05 kHz, hop 441, 50 fotogramas por segundo) con forma fija 1 x 1500 x 128, correspondiente a fragmentos de 30 segundos. Las salidas son `beat_mask` y `downbeat_mask` (valores 0 o 1 por fotograma) y `beat_activation` y `downbeat_activation`, cada una de forma 1 x 1500. La decodificación de rejilla y subrejilla basada en umbral está incluida dentro del grafo. No se dispone de datos sobre volumen de entrenamiento, composición del dataset ni uso de RLHF/DPO.
+El export se realizó desde el commit upstream `408db038b41bdc18104e70c5a8ac8daabd9cd496` mediante `torch.onnx.export` con opset 18, y las máscaras coinciden con las de PyTorch en las entradas de prueba. La versión Core ML se convirtió desde PyTorch con el max pooling y la máscara de la decodificación reescritos en una forma aceptada por Core ML y la misma aritmética, pensada para ejecución `cpuOnly`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Seguimiento de pulso (beat tracking) sobre audio musical.
-- Seguimiento de parte fuerte de compás (downbeat tracking).
-- Estimación de una rejilla de tatum aprendida y decodificación de rejilla y subrejilla por umbral integrada en el grafo.
-- Salida de máscaras binarias por fotograma y de activaciones continuas por fotograma.
-- Procesamiento por fragmentos fijos de 30 segundos (1500 fotogramas a 50 fps).
-- Ejecución portable mediante ONNX Runtime sin dependencia de PyTorch en inferencia.
-- No soporta tool calling, agentes, razonamiento multi-step, visión, audio general (ASR) ni capacidades multilingües.
+- Seguimiento de pulso (beat tracking) sobre audio musical con entrada de 30 segundos por fragmento.
+- Detección de primer pulso de compás (downbeat tracking).
+- Salida de máscaras binarias por fotograma (0 o 1) y activaciones continuas para pulso y downbeat.
+- Decodificación de rejilla y subrejilla integrada en el grafo, con umbralización incluida.
+- Export a ONNX (fp32, opset 18) y a Core ML (FP16, ML Program) con la misma interfaz de entrada y salida.
+- Ejecución en CPU mediante Core ML `cpuOnly`; en tres registros de referencia encuentra todos los pulsos y downbeats que encuentra PyTorch FP32, con una tolerancia de un fotograma y como máximo cuatro más por registro.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de audio especializado.
 
 ## Casos de uso
 
-- Análisis rítmico en producción musical: extraer pulsos y partes fuertes de pistas de 30 segundos para alinear ediciones, loops o samples, aprovechando la salida de máscaras por fotograma.
-- Sincronización de visuales o luces con la música: usar `beat_activation` y `downbeat_activation` como señal de temporización en tiempo casi real dentro de un pipeline ONNX Runtime.
-- DJ tools y software de mezcla: detectar la rejilla rítmica para beatmatching y cuantización de cortes, con la ventaja de un grafo autocontenido que incluye la decodificación.
-- Anotación automática de corpus musicales: generar etiquetas de beat y downbeat para datasets de investigación, dado que las máscaras coinciden con la implementación de referencia en PyTorch.
-- Despliegue en entornos sin PyTorch: integrar el modelo en servicios C++, C# o Java mediante ONNX Runtime, algo inviable con el checkpoint original.
-- Educación musical y análisis asistido: visualizar la estructura rítmica de una pieza por fragmentos de 30 segundos para estudiar compás y tempo.
-- Preprocesado en pipelines MIR (music information retrieval): usar la rejilla de tatum como entrada para tareas posteriores de transcripción o segmentación estructural.
+- Análisis musical automatizado: procesar fragmentos de 30 segundos para extraer la rejilla rítmica y los downbeats, útil en musicología computacional y catalogación de archivos.
+- Sincronización audiovisual: alinear visuales, luces o efectos con los pulsos detectados en una pista, usando las activaciones por fotograma a 50 fps.
+- Producción musical asistida: generar marcadores de compás y pulso para DAWs o herramientas de edición a partir de la máscara de downbeat.
+- Aplicaciones móviles o de escritorio en macOS/iOS: el paquete Core ML permite ejecutar en CPU sin dependencias de PyTorch, adecuado para apps nativas de Apple.
+- Pipelines en servidor con ONNX Runtime: desplegar el modelo en servicios de análisis de audio sin necesidad de un entorno de deep learning completo, gracias al grafo autocontenido.
+- Investigación reproducible: comparar las salidas ONNX y Core ML con la referencia PyTorch sobre los mismos registros, ya que el autor documenta la equivalencia de máscaras y la tolerancia de un fotograma.
+- Herramientas de DJing o entrenamiento rítmico: detección de pulso en tiempo casi real por fragmentos para visualización de compás.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que las máscaras del modelo ONNX coinciden con las de PyTorch en entradas de prueba, sin cifras de precisión, F1 ni comparaciones cuantitativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una validación cualitativa: en tres registros de referencia, la versión Core ML encuentra todos los pulsos y downbeats que encuentra PyTorch FP32, dentro de un fotograma, con como máximo cuatro más por registro.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publica el número de parámetros ni el tamaño del grafo).
-- GPU recomendadas: no disponible; al ser un modelo de audio de tamaño presumiblemente moderado y en fp32, es probable que quepa en GPU de consumo, pero no hay datos que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada por el autor.
-- Opciones de despliegue: ONNX Runtime (principal), con posibles backends de ejecución compatibles con ONNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada: no disponible; el modelo está pensado para ejecución en CPU (Core ML `cpuOnly`) y ONNX Runtime, con un repositorio de 0,1 GB.
+- GPU recomendadas: no disponibles; no se documenta uso de GPU para este export.
+- ¿Cabe en GPU de consumo? No se especifica; por tamaño (0,1 GB de repositorio) es probable que quepa en cualquier GPU de consumo, pero no hay datos confirmados.
+- Opciones de despliegue: ONNX Runtime (modelo `explore_this_final0.onnx`, opset 18) y Core ML en macOS/iOS (`.mlpackage` con manifest, `.mlmodel` y `.bin`).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Licencia | Formato | Notas |
+| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Explore This! final0 (ONNX) | Beat/downbeat tracking | Espectrograma log-mel 1 x 1500 x 128 (30 s) | MIT | ONNX (fp32) | Decodificación integrada en el grafo |
-| Beat This! (JKU Linz) | Beat/downbeat tracking | Espectrograma log-mel | no disponible en la informacion | PyTorch | Modelo original del que deriva este fork |
-| Explore This! (checkpoint PyTorch) | Beat/downbeat tracking | Espectrograma log-mel | no disponible en la informacion | PyTorch | Checkpoint final0 original, del que se exportó esta versión |
+| Explore This! final0 (este) | Seguidor de pulso y compás, export ONNX/Core ML | Espectrograma log-mel 1 x 1500 x 128 (30 s) | Máscaras y activaciones de beat y downbeat (1 x 1500) | MIT | Hugging Face (jenila-ai) |
+| Beat This! (JKU Linz) | Seguidor de pulso original en PyTorch | Espectrograma log-mel de Beat This! | Máscaras de beat y downbeat | no disponible en la información | GitHub CPJKU/beat_this |
+| Explore This! (upstream) | Seguidor de pulso y compás en PyTorch | Espectrograma log-mel de Beat This! | Máscaras de beat y downbeat | no disponible en la información | GitHub CPJKU/explore_this |
 
-No se dispone de datos de parámetros, contexto ni rendimiento de las alternativas para una comparación cuantitativa.
+No se dispone de datos de benchmarks ni de parámetros de los modelos comparables en la información proporcionada, por lo que la comparación se limita a formato, entrada, salida y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en ritmo: no genera texto, no razona, no procesa lenguaje ni imágenes.
-- Entrada de forma fija: solo acepta fragmentos de 30 segundos con la configuración exacta de espectrograma (22,05 kHz, hop 441, 128 bandas mel); cualquier audio debe preprocesarse para ajustarse a ese formato.
-- Solo se publica la versión fp32 en ONNX; no hay variantes cuantizadas ni GGUF.
-- No se documentan sesgos, tasas de error ni comportamiento en géneros musicales concretos, lo que dificulta evaluar su robustez en dominios alejados del entrenamiento.
-- Riesgo de errores en tempo muy variable, compases irregulares o música sin pulso claro: no cuantificado en la información disponible.
-- Licencia MIT: permite uso comercial y modificación, pero se recomienda conservar el aviso de copyright y citar el trabajo original de ISMIR 2026.
-- El repositorio muestra 0 descargas y 0 likes, y un tamaño de 0.0 GB, lo que sugiere una publicación muy reciente y sin validación comunitaria; conviene verificar el archivo y su SHA-256 antes de usarlo en producción.
-- No hay información sobre idiomas porque el modelo no procesa lenguaje.
+- Modelo especializado en audio: no es un modelo de lenguaje ni admite texto, tool calling ni razonamiento general.
+- Entrada fija de 30 segundos y 1 x 1500 x 128: no admite longitudes variables sin trocear el audio y recomponer la rejilla.
+- La equivalencia con PyTorch está documentada solo sobre entradas de prueba y tres registros de referencia; puede haber divergencias en otros materiales.
+- La versión Core ML está pensada para CPU (`cpuOnly`); no se documenta rendimiento en GPU o Neural Engine.
+- No se detallan sesgos, composición del dataset de entrenamiento ni riesgos de alucinación (no aplica al ser una tarea de detección).
+- Licencia MIT: permite uso comercial, pero conviene revisar el LICENSE del repositorio y las condiciones de los modelos upstream (Beat This! y Explore This!) antes de redistribuir.
+- Idiomas soportados no disponibles; al ser un modelo de audio, la cobertura depende del tipo de música del dataset de entrenamiento, no documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jenila-ai/explore-this-final0-onnx
-- Licencia: https://huggingface.co/jenila-ai/explore-this-final0-onnx/blob/main/LICENSE
-- Repositorio Explore This!: https://github.com/CPJKU/explore_this
+- Hugging Face: https://huggingface.co/jenila-ai/explore-this-final0-onnx
+- Repositorio upstream Explore This!: https://github.com/CPJKU/explore_this
 - Repositorio Beat This!: https://github.com/CPJKU/beat_this
-- Sitio del usuario: https://www.jenila.com
+- Licencia: https://huggingface.co/jenila-ai/explore-this-final0-onnx/blob/main/LICENSE
+- Uso comercial por Jenila: https://www.jenila.com

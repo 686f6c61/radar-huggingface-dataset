@@ -2,107 +2,108 @@
 
 ## Resumen
 
-`loom-fun/unsloth-gpt-oss-20b-loom` es un paquete de despliegue para AMD Loom, no un modelo entrenado desde cero. Empaqueta el checkpoint GGUF sin modificar `unsloth/gpt-oss-20b-GGUF` (concretamente `gpt-oss-20b-Q4_K_M.gguf`) en forma de programas `.loom` y una tarjeta `model.json`, generados con el flujo de trabajo loom-skills sobre un AMD Ryzen AI Max+ 395 "Strix Halo". El autor es la organizacion `loom-fun`, vinculada al runtime Loom (hrx-system) de ROCm.
+`loom-fun/unsloth-gpt-oss-20b-loom` es un paquete de despliegue distribuido en formato Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF sin modificar `unsloth/gpt-oss-20b-GGUF`, en su variante `gpt-oss-20b-Q4_K_M.gguf`. El modelo subyacente es gpt-oss-20b, un modelo abierto de OpenAI de tipo transformer con mezcla de expertos (MoE) y 20 mil millones de parametros, del que unsloth publica la cuantizacion GGUF. Este paquete lo adapta especificamente a las GPUs AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB), y se genera con el flujo de trabajo loom-skills.
 
-El modelo subyacente es gpt-oss-20b, un modelo de texto de aproximadamente 21B parametros distribuido por Unsloth en formato GGUF. El paquete Loom anade un servidor compatible con la API `/v1/chat/completions` de OpenAI, soporte de tool calling, modo de razonamiento siempre activo con `reasoning_effort` configurable, contexto de 131.072 tokens por peticion y concurrencia de 4 peticiones.
+El objetivo del paquete no es reentrenar ni modificar el modelo, sino ofrecer un artefacto listo para servir con alto rendimiento en hardware AMD mediante el motor `loom-serve` (del proyecto ROCm/hrx-system). La model card documenta comparativas de throughput frente a llama.cpp en ROCm y Vulkan sobre Strix Halo, con mejoras notables en prefill (entre +50 % y +57 %) y paridad o mejora ligera en decode de contexto corto (+3 %) y en agregado de 4 streams (+19 %).
 
-Su relevancia es acotada pero concreta: demuestra la ejecucion de un GGUF de 20B en hardware AMD integrado (Strix Halo, gfx1151) con un motor propio, con mediciones de throughput frente a llama.cpp y una bateria de pruebas de correccion (kernels, golden, agent, needle, sampling) publicadas con evidencia de ejecucion. No aporta pesos nuevos ni fine-tuning; aporta un artefacto de despliegue reproducible y verificado.
+Es relevante para desarrolladores e investigadores que trabajen con hardware AMD de consumo o workstation y quieran ejecutar un modelo MoE de 20B en cuantizacion Q4_K_M con una ruta de despliegue optimizada, integrable con Lemonade y con la API compatible con OpenAI que expone `loom-serve`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base gpt-oss-20b; el paquete es un runtime Loom sobre GGUF) |
-| Parametros totales | 21B (segun la ficha de `unsloth/gpt-oss-20b-GGUF`) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (GGUF empaquetado) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun el modelo base gpt-oss-20b |
+| Parametros totales | 20 mil millones (modelo base gpt-oss-20b) |
+| Parametros activos | no disponible en la informacion proporcionada |
+| Longitud de contexto | hasta 64k tokens en la configuracion de referencia de llama.cpp ROCm (`-c 65536`); el paquete Loom no declara un valor propio |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (empaquetado como programas `.loom` + `weights.loom`) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (Q4_K_M); el paquete se distribuye como programas `.loom` y `model.json` |
 
 ## Arquitectura y entrenamiento
 
-El paquete no define arquitectura propia: envuelve el GGUF `gpt-oss-20b-Q4_K_M.gguf` de Unsloth, que a su vez corresponde al modelo gpt-oss-20b de aproximadamente 21B parametros. La capa anadida por Loom consiste en programas `.loom` generados a partir de un `llm_config.json`, mas un tokenizador (`tokenizer.json`) y una tarjeta `model.json` con los ficheros fuente fijados por hash SHA-256, que `loom-fetch` verifica al materializar el paquete.
+El paquete no introduce cambios en los pesos: sirve el GGUF `gpt-oss-20b-Q4_K_M.gguf` de unsloth, que corresponde al modelo gpt-oss-20b de OpenAI. La arquitectura del modelo base es un transformer con mezcla de expertos (MoE) de 20B parametros totales; la model card de este paquete no detalla el numero de parametros activos, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones de atencion ni decodificacion especulativa propias del modelo.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre si hubo RLHF o DPO en el modelo base. La innovacion tecnica del paquete es de inferencia: kernels generados y validados contra implementaciones de referencia (35/35 tests superados), comparacion token a token contra llama.cpp sobre el mismo GGUF, y soporte de razonamiento con `reasoning_effort` en tres niveles (low, medium, high; por defecto medium). La decodificacion especulativa no esta soportada.
+La innovacion tecnica de este artefacto esta en el runtime: `loom-serve` ejecuta el GGUF sobre GPUs AMD mediante el backend `amdgpu://`, con opciones como `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria). La model card menciona que existe un modelo de drafting (`z-lab/gpt-oss-20b-DFlash`) pero que no hay GGUF cargable por llama.cpp aguas arriba, por lo que las mediciones se hicieron sin decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento (thinking) siempre activo y esfuerzo de razonamiento configurable via `reasoning_effort`.
-- Tool calling en formato OpenAI (`tools` y `tool_calls`), con bucle multi-turno verificado por la puerta `agent`.
-- Servidor HTTP compatible con `/v1/chat/completions` de OpenAI en `127.0.0.1:8080`.
-- Muestreo con `temperature`, `top_p`, `top_k` y `seed`.
-- Contexto de 131.072 tokens por peticion y hasta 4 peticiones concurrentes.
-- Limite de salida de 4.096 tokens mediante el preset `max_tokens`.
-- Sin soporte de entrada de imagen, audio ni salida de audio.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno a traves de una API compatible con OpenAI (`/v1/chat/completions`).
+- Parametro `reasoning_effort` (por ejemplo `low`) expuesto en la peticion, heredado de gpt-oss.
+- Razonamiento y respuestas de tipo asistente, segun el comportamiento del modelo base gpt-oss-20b.
+- Soporte de contexto largo: las pruebas de rendimiento cubren prompts de hasta 32k tokens y la configuracion de llama.cpp de referencia usa 64k.
+- Servicio concurrente: la model card reporta mediciones agregadas con 4 streams paralelos.
+- Integracion con Lemonade mediante `lemonade pull loom-fun/unsloth-gpt-oss-20b-loom`.
+- Capacidades especificas de codigo, matematicas, tool calling, agentes, vision o audio: no disponibles en la informacion proporcionada para este paquete.
 
 ## Casos de uso
 
-- Despliegue local en hardware AMD Strix Halo: `loom-serve` con `--device=amdgpu` y `--memory_bytes=28000000000` permite servir el modelo en un Ryzen AI Max+ 395 sin GPU dedicada, con throughput de decodificacion medido de 77,5 tok/s en prompt corto.
-- Procesamiento de documentos largos: con 131.072 tokens de contexto y prefill de 2.470,1 tok/s en documentos de 8k, es adecuado para resumir o extraer informacion de contratos, informes o expedientes de decenas de miles de tokens en una sola peticion.
-- Agentes con herramientas: el soporte de `tool_calls` estilo OpenAI y el bucle `agent` verificado permiten construir asistentes que consultan APIs, bases de datos o sistemas internos con historial reutilizado.
-- Backend de chat para aplicaciones internas: la API compatible con OpenAI permite sustituir un endpoint remoto por uno local sin cambiar el codigo cliente, usando los SDK existentes.
-- Razonamiento con coste controlado: los niveles `low`, `medium` y `high` de `reasoning_effort` permiten ajustar latencia y profundidad segun la tarea, desde clasificacion rapida hasta analisis multi-paso.
-- Evaluacion de motores de inferencia: el paquete incluye mediciones y puertas de correccion reproducibles, util para comparar Loom frente a llama.cpp sobre el mismo GGUF en hardware AMD.
-- Prototipado en entornos con requisitos de privacidad: al ejecutarse en local con pesos Apache 2.0, los datos no salen de la maquina, lo que encaja en entornos con restricciones de tratamiento de datos.
+- Despliegue local en workstation AMD: servir el modelo con `loom-serve` sobre una Radeon AI PRO R9700 de 32 GB para prototipado y evaluacion de asistentes conversacionales, aprovechando que el GGUF Q4_K_M cabe en la VRAM de la tarjeta.
+- Inferencia en equipos Strix Halo: ejecutar el modelo en un Ryzen AI Max+ 395 para entornos de desarrollo sin GPU dedicada, con un decode de aproximadamente 80 tok/s en contexto corto y 53,6 tok/s a 32k de contexto.
+- Procesamiento de documentos largos: usar el prefill medido de 1.995 a 2.597 tok/s para indexar o resumir documentos de hasta 32k tokens en pipelines de recuperacion aumentada.
+- Servicio multi-cliente ligero: con 4 streams el sistema alcanza 173,4 tok/s agregados, adecuado para un pequeno equipo interno que consulte el modelo de forma concurrente.
+- Integracion en herramientas compatibles con OpenAI: cualquier cliente que hable el protocolo de chat completions puede apuntar a `http://127.0.0.1:8080/v1/chat/completions` sin adaptadores adicionales.
+- Evaluacion comparativa de motores: usar el paquete como referencia reproducible para medir Loom frente a llama.cpp ROCm o Vulkan sobre el mismo GGUF y las mismas prompts.
+- Distribucion via Lemonade: incorporar el modelo a un catalogo local con un solo comando, util para equipos que estandarizan su stack de inferencia en AMD.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido sobre AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151, Ubuntu 24.04), mismo GGUF en ambos motores:
+Rendimiento en AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), Loom frente al mejor llama.cpp (ROCm o Vulkan), mismo GGUF y mismas prompts:
 
-| Metrica | llama.cpp | Loom | Techo roofline |
+| Metrica | Loom (tok/s) | Margen vs mejor llama.cpp | % de roofline |
 |---|---|---|---|
-| Decodificacion tok/s, prompt corto | no medido | no medido | 92,7 |
-| Decodificacion tok/s, contexto 2k | no medido | no medido | 90,7 |
-| Decodificacion tok/s, contexto 32k | no medido | no medido | 69,2 |
-| Prefill tok/s, documento 1k | 1.454,8 | 2.167,7 | 9.527,3 |
-| Prefill tok/s, documento 2k | 1.489,2 | 2.356,6 | 9.378,4 |
-| Prefill tok/s, documento 8k | 1.500,7 | 2.470,1 | 8.574,5 |
-| Prefill tok/s, documento 16k | 1.263,5 | 2.217,1 | 7.695,0 |
-| Prefill tok/s, documento 32k | 982,8 | 1.881,1 | 6.385,2 |
-| 4 streams, decodificacion agregada tok/s | 135,2 | 160,5 | 162,0 |
-| Decodificacion especulativa | n/a | n/a | n/a |
+| Decode, prompt corto | 80,6 | +3 % | 87 % |
+| Decode, contexto 2k | 75,6 | +0 % | 83 % |
+| Decode, contexto 32k | 53,6 | -11 % | 77 % |
+| Prefill, documento 1k | 2.322,6 | +51 % | 24 % |
+| Prefill, documento 2k | 2.478,5 | +50 % | 26 % |
+| Prefill, documento 8k | 2.597,0 | +57 % | 30 % |
+| Prefill, documento 16k | 2.334,1 | +51 % | 30 % |
+| Prefill, documento 32k | 1.995,8 | +53 % | 31 % |
+| 4 streams, decode agregado | 173,4 | +19 % | 48 % |
+| Decodificacion especulativa, tokens aceptados | n/a | n/a | n/a |
 
-Los valores de decodificacion en los escenarios de prompt corto, 2k y 32k no se registraron como media en la tabla de la model card; solo constan los valores individuales de DevLab (75,0 frente a 77,5 tok/s en prompt corto; 71,3 frente a 73,2 en 2k; 60,2 frente a 52,1 en 32k). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Notas de metodologia segun la model card: llama.cpp ROCm `llamacpp-rocm/b1374` y Vulkan `llamacpp-vulkan/b12211`, medidos el 2026-11-13; Loom medido el 2026-12-01 con hrx-loom 0.3.0; medianas de 3 sesiones (2 en el caso de 4 streams); sin barrido de tuning en ningun motor; sin drafting en ninguna de las filas. La seccion de rendimiento para Radeon AI PRO R9700 aparece truncada en la informacion disponible, por lo que no se incluyen cifras para esa GPU.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el ejemplo oficial arranca con `--memory_bytes=28000000000` (28 GB) para el GGUF Q4_K_M en memoria unificada.
-- Hardware de referencia: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), 216 GB/s de ancho de banda y 59 TFLOP/s segun el calculo roofline del autor.
-- GPU dedicadas (A100, H100, RTX 4090): no disponible en la informacion proporcionada; el paquete esta orientado a `--device=amdgpu` en el runtime Loom.
-- Despliegue: `pip install "hrx-loom[hf]"`, `loom-fetch` para materializar el paquete y `loom-serve` para servir la API. No se documenta soporte de vLLM, TGI, Ollama o llama.cpp para este paquete concreto (llama.cpp se usa solo como referencia de comparacion).
-- Throughput medido: 77,5 tok/s de decodificacion en prompt corto, 160,5 tok/s agregados con 4 streams y hasta 2.470,1 tok/s de prefill en documentos de 8k.
-- Concurrencia maxima soportada: 4 peticiones simultaneas.
+- GPUs soportadas explicitamente: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
+- VRAM estimada: el GGUF Q4_K_M de un modelo de 20B ocupa del orden de 12-13 GB; la R9700 dispone de 32 GB, por lo que sobra margen para contexto largo y pool fijo. En Strix Halo la memoria es unificada y la model card cita 216 GB/s de ancho de banda y 59 TFLOP/s como techo de roofline.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 16 GB de VRAM para Q4_K_M; la model card solo certifica el rendimiento en las dos GPUs AMD indicadas.
+- Opciones de despliegue: `loom-serve` (via `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch`), Lemonade (`lemonade pull`), y llama.cpp ROCm o Vulkan como alternativas para cargar el mismo GGUF.
+- Latencia y throughput: ver tabla de benchmarks; decode de 80,6 tok/s en contexto corto y prefill de hasta 2.597 tok/s en Strix Halo.
+- Ajustes recomendados: `completion_spin_ns=4294967295` y `--pool_backing=fixed` para reproducir las mediciones de la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| loom-fun/unsloth-gpt-oss-20b-loom | 21B | 131.072 | GGUF empaquetado en `.loom` | Apache 2.0 | Runtime Loom para AMD Strix Halo |
-| unsloth/gpt-oss-20b-GGUF | 21B | no disponible | GGUF | no disponible | Pesos GGUF del modelo base |
-| unsloth/gpt-oss-20b | 21B | no disponible | safetensors | no disponible | Pesos originales del modelo base |
+| loom-fun/unsloth-gpt-oss-20b-loom | 20B (MoE) | hasta 64k en config de referencia | MIT | GGUF Q4_K_M + paquete Loom | Optimizado para Strix Halo y R9700 con loom-serve |
+| unsloth/gpt-oss-20b-GGUF | 20B (MoE) | no disponible | MIT (heredada del base) | GGUF | Checkpoint origen, sin paquete de despliegue |
+| gpt-oss-20b (OpenAI) | 20B (MoE) | no disponible | MIT | pesos originales | Modelo base sin cuantizar |
 
-La comparacion con alternativas de otros fabricantes (Llama, Qwen, Mistral) no esta disponible en la informacion proporcionada. La diferencia practica frente a los dos anteriores es el motor: Loom aporta servidor OpenAI, tool calling, razonamiento configurable y pruebas de correccion, a cambio de atarse al runtime hrx-loom.
+No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos de la misma categoria para comparar rendimiento; las unicas cifras son las de Loom frente a llama.cpp sobre el mismo GGUF.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y un tamano de 0,0 GB en el momento de la consulta; verificar la integridad de los ficheros antes de usarlo en produccion.
-- No es un modelo nuevo ni afinado: cualquier sesgo, alucinacion o limitacion linguistica proviene del gpt-oss-20b subyacente, sobre el que no se aporta informacion en esta ficha.
-- Sin soporte de vision, audio ni decodificacion especulativa.
-- La puerta `needle_full` (needle-in-the-haystack a contexto completo) no tiene evidencia registrada; el autor solo certifica hasta la mitad del contexto.
-- Limite de salida de 4.096 tokens, insuficiente para generaciones largas sin trocear.
-- Concurrencia maxima de 4 peticiones; no apto para cargas de alta concurrencia sin escalado horizontal.
-- Dependencia del runtime hrx-loom `0.1.0` y de hardware AMD gfx1151; no hay evidencia de funcionamiento en otras GPU.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base `unsloth/gpt-oss-20b-GGUF`, no disponible en la informacion proporcionada.
-- Las mediciones de decodificacion y prefill no se registraron como media en varios escenarios, y la comparacion local frente a DevLab es informativa, no concluyente.
+- El paquete no modifica los pesos: hereda todos los sesgos, riesgos de alucinacion y limitaciones del modelo base gpt-oss-20b, que no se documentan en esta model card.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto a los pesos originales; no se han publicado evaluaciones de calidad para esta variante en la informacion disponible.
+- Idiomas soportados no declarados; no se puede garantizar un comportamiento multilingue concreto.
+- El rendimiento certificado se limita a Strix Halo y Radeon AI PRO R9700; en otras GPUs AMD o en NVIDIA no hay mediciones.
+- El decode a 32k de contexto es un 11 % mas lento que el mejor llama.cpp, por lo que en cargas de contexto muy largo llama.cpp puede ser preferible.
+- El paquete depende de versiones concretas (`hrx-loom[hf]==0.3.0`) y de un flujo de trabajo propio (loom-skills); la reproducibilidad futura no esta garantizada.
+- El repositorio ocupa 0.0 GB segun los metadatos, lo que sugiere que los pesos se descargan aparte mediante `loom-fetch`; conviene verificar la integridad del GGUF antes de produccion.
+- La licencia MIT permite uso comercial, pero conviene revisar las condiciones del modelo base gpt-oss-20b y del checkpoint de unsloth.
+- Los resultados de busqueda web disponibles no son relevantes para este modelo (corresponden a la herramienta de grabacion de pantalla Loom), por lo que no aportan informacion adicional.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-fun/unsloth-gpt-oss-20b-loom
-- Modelo base GGUF: https://huggingface.co/unsloth/gpt-oss-20b-GGUF
-- Modelo base (pesos originales): https://huggingface.co/unsloth/gpt-oss-20b
-- Runtime Loom (hrx-system): https://github.com/ROCm/hrx-system
+- Hugging Face: https://huggingface.co/loom-fun/unsloth-gpt-oss-20b-loom
+- Modelo base (GGUF): https://huggingface.co/unsloth/gpt-oss-20b-GGUF
+- Repositorio Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
 - Flujo loom-skills: https://github.com/loom-fun/loom-skills
-- Ejecucion de referencia DevLab Dispatch: https://github.com/loom-fun/loom-skills/actions/runs/42408229600
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade (instalacion): https://lemonade-server.ai/docs/guide/install/
+- Run de medicion Loom (DevLab Dispatch): https://github.com/loom-fun/loom-skills/actions/runs/46557006880
+- Run de medicion llama.cpp (DevLab Dispatch): https://github.com/loom-fun/loom-skills/actions/runs/43392400146/job/131775276660

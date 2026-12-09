@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Facebook verrouillé et code reçu par whatsapp - Facebook",
-      "url": "https://forums.commentcamarche.net/forum/affich-38130243-facebook-verrouille-et-code-recu-par-whatsapp",
-      "snippet": "Dec 5, 2024 · Bonjour, Mon compte Facebook est bloqué car on me demande un code par Whatsapp (que je n'utilise pas) ou deux …"
-    },
-    {
-      "title": "Jak wejść w Menedżer urządzeń w Windows 10 - CCM",
-      "url": "https://pl.ccm.net/faq/7063-jak-wejsc-w-menedzer-urzadzen-w-windows-10",
-      "snippet": "Oct 15, 2020 · Menedżer urządzeń to narzędzie, dzięki kt&oacute;remu możesz zmienić ustawienia komponent&oacute;w …"
-    },
-    {
-      "title": "Messenger - jak grać w szachy - CCM",
-      "url": "https://pl.ccm.net/faq/8196-messenger-jak-grac-w-szachy",
-      "snippet": "Oct 11, 2020 · Messenger to nie tylko rozbudowany komunikator do prowadzenia rozm&oacute;w tekstowych oraz wideo. …"
-    },
-    {
-      "title": "Comment répondre à un message en MP",
-      "url": "https://forums.commentcamarche.net/forum/affich-8329429-comment-repondre-a-un-message-en-mp",
-      "snippet": "Sep 8, 2008 · Bonsoir Quelqu'un m'a dit qu'il m'avait envoyé un message en MP pour que je lui réponde en privé ou sur ma …"
-    },
-    {
-      "title": "Messenger - jak grać w piłkę - CCM",
-      "url": "https://pl.ccm.net/faq/9116-messenger-jak-grac-w-pilke",
-      "snippet": "Sep 29, 2020 · Messenger ma kolejną ukrytą grę. Po koszyk&oacute;wce i szachach przyszła pora na piłkę nożną. Pokazujemy, jak …"
-    }
-  ]
+  "sources": []
 }

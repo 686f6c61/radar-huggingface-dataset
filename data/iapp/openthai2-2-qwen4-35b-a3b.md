@@ -2,98 +2,104 @@
 
 ## Resumen
 
-OpenThai2.2-Qwen4-35b-a3b es un ajuste fino del modelo multimodal Qwen4-35B-A3B desarrollado por el equipo OpenThai (iApp Technology en colaboracion con AIEAT, la asociacion tailandesa de empresas de inteligencia artificial). El modelo parte de una arquitectura MoE de 35B parametros totales con 3B activos, codificador de vision y cabeza MTP, y su proposito es corregir un defecto concreto del modelo base: la aparicion de caracteres chinos y de otros alfabetos dentro de respuestas en tailandes e ingles.
+OpenThai2.2-Qwen4-35b-a3b es un ajuste fino del modelo Qwen4-35B-A3B desarrollado por el equipo OpenThai (iApp Technology en colaboración con AIEAT, la asociación tailandesa de empresas de inteligencia artificial). El objetivo del modelo es resolver un problema muy concreto de los modelos multilingües de origen chino: la contaminación del texto generado con caracteres de otros alfabetos (especialmente chino) y con palabras en inglés insertadas dentro de frases en tailandés. Según la model card, el modelo base introduce caracteres ajenos al tailandés y al inglés en el 30% de sus respuestas con el modo de razonamiento desactivado y en el 59% con él activado; esta versión reduce esas cifras al 0,15% y al 0,25% respectivamente.
 
-El ajuste no modifica la arquitectura, el tokenizador, la plantilla de chat, la torre de vision ni la cabeza MTP; solo cambia el comportamiento linguistico de salida. Segun la model card, el modelo original introduce caracteres ajenos al tailandes y al ingles en el 30% de las respuestas con el modo de razonamiento desactivado y en el 59% con el modo activado; tras el ajuste, esas cifras bajan al 0,15% y al 0,12% respectivamente sobre 4.060 indicaciones en tailandes e ingles.
+La versión 2.2.1 (7 de diciembre de 2026) añade una corrección específica sobre las palabras inglesas intercaladas en oraciones tailandesas, que bajan del 39% al 1,3% (modo sin razonamiento) y del 79% al 7% (modo con razonamiento). El modelo conserva la arquitectura, el tokenizador, la plantilla de chat, la torre de visión y la cabeza MTP del modelo base, por lo que se ejecuta con los mismos comandos y en los mismos entornos que Qwen4-35B-A3B.
 
-El modelo conserva la capacidad de escribir chino cuando el usuario lo solicita explicitamente y se distribuye en dos revisiones: `main`, que permite escribir otros alfabetos a peticion, y `strict`, en la que esos tokens estan desactivados y el modelo no puede producirlos en ningun caso. Es relevante para equipos que despliegan Qwen4-35B-A3B en entornos de produccion en tailandes o ingles y necesitan respuestas limpias sin contaminacion de scripts.
+Se distribuye con licencia Apache 2.0, en formato BF16 safetensors (33 shards, 114 GB) y con builds cuantizados GGUF, MLX 4-bit y NVFP4. Está pensado para despliegues en producción que requieran respuestas limpias en tailandés e inglés, con capacidad de visión, razonamiento y tool calling.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (vision-language) con cabeza MTP, derivada de Qwen4-35B-A3B |
-| Parametros totales | 56.823.261.843 (segun safetensors); la model card indica 35B en la descripcion del base |
-| Parametros activos | 3B (MoE) |
+| Arquitectura | Transformer MoE con encoder de visión y cabeza MTP (heredada de Qwen4-35B-A3B) |
+| Parámetros totales | 56.823.261.843 (~56,8 mil millones, dato real de safetensors) |
+| Parámetros activos | 3B (según denominación del modelo base) |
 | Longitud de contexto | 1M tokens en el modelo base; servido y probado a 65.536 tokens |
-| Tipos de cuantizacion | BF16 en los pesos publicados; la model card menciona uso como Q4_K_M en llama.cpp para las pruebas comparativas |
-| Idiomas soportados | Tailandes (th) e ingles (en); chino bajo peticion explicita en la revision `main` |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16, 33 shards, 114 GB) |
+| Tipos de cuantización | BF16 (original), GGUF (llama.cpp), MLX 4-bit, NVFP4 |
+| Idiomas soportados | Tailandés (th) e inglés (en); chino bajo petición explícita |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (BF16, 33 shards, 114 GB); GGUF; MLX; NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda integramente la arquitectura del base Qwen4-35B-A3B: un transformer con mezcla de expertos (MoE) de 35B parametros con aproximadamente 3B activos por token, codificador de vision para entrada image-text-to-text y una cabeza MTP (multi-token prediction). El tokenizador, la plantilla de chat y la torre de vision son los del modelo original, por lo que se ejecuta con los mismos comandos y en los mismos entornos que Qwen4-35B-A3B.
+El modelo mantiene íntegramente la arquitectura del base Qwen4-35B-A3B: un transformer de mezcla de expertos (MoE) con 35B parámetros declarados y 3B activados por token, un encoder de visión para entrada image-text-to-text y una cabeza MTP (multi-token prediction). El ajuste fino no modifica la arquitectura, el tokenizador, la plantilla de chat, la torre de visión ni la cabeza MTP; solo cambian los pesos. En concreto, 250 tensores difieren del modelo base.
 
-El entrenamiento consistio en una compuerta (gate) sobre 100.525 tokens de salida seguida de un ajuste LoRA de rango 64 fusionado en los pesos; 250 tensores difieren del modelo base. Los datos de entrenamiento suman 60.084 conversaciones: 31.794 chats ordinarios respondidos por el propio modelo y conservados solo si superaban comprobaciones programaticas, 22.936 preguntas de conocimiento tailandes procedentes de los datos de entrenamiento de OpenThai 2.0 y 5.354 peticiones de otra lengua respondidas por el modelo original. El razonamiento esta activado por defecto y se desactiva mediante `chat_template_kwargs={"enable_thinking": false}`.
+El entrenamiento se realizó en dos fases: primero una compuerta (gate) sobre 100.525 tokens de salida y después un ajuste LoRA de rango 64 fusionado en los pesos. En la versión 2.2.1 se añadió además una edición de 90.954 filas de la capa de salida que reduce la probabilidad de palabras inglesas mientras se está generando texto en tailandés, inspirada conceptualmente en el enfoque de Wisp (Centillex) pero implementada sobre los pesos ya entrenados y sin usar su código ni sus archivos. El conjunto de datos consta de 60.084 conversaciones: 31.794 chats ordinarios generados por el propio modelo y filtrados con comprobaciones programáticas, 22.936 preguntas de conocimiento tailandés procedentes de los datos de entrenamiento de OpenThai 2.0 y 5.354 peticiones en otros idiomas respondidas por el modelo original.
 
 ## Capacidades
 
-- Generacion de texto en tailandes e ingles sin contaminacion de caracteres de otros alfabetos en las respuestas.
-- Razonamiento con modo de pensamiento activado por defecto (etiquetas think) y desactivable por parametro de plantilla de chat.
-- Comprension de imagenes y texto (pipeline image-text-to-text) gracias al codificador de vision heredado del base.
-- Soporte de tool calling y function calling, segun las etiquetas del modelo.
-- Escritura de chino y otros alfabetos bajo peticion explicita en la revision `main`; bloqueo total en la revision `strict`.
-- Capacidades multilingues limitadas a tailandes e ingles como idiomas de respuesta por defecto.
-- Razonamiento multi-paso y uso en agentes, heredado de las capacidades del modelo base.
+- Generación de texto en tailandés e inglés con salida limpia, sin caracteres de otros alfabetos ni palabras inglesas intercaladas en frases tailandesas.
+- Modo de razonamiento (thinking) activado por defecto, desactivable mediante `chat_template_kwargs={"enable_thinking": false}`.
+- Capacidad de escritura en chino cuando el usuario lo solicita explícitamente.
+- Comprensión de imágenes (pipeline image-text-to-text) gracias al encoder de visión heredado del base.
+- Tool calling / function calling, según los tags del modelo.
+- Razonamiento multi-paso y uso en flujos de agentes.
+- Decodificación con cabeza MTP para acelerar la generación.
+- Multilingüismo limitado a tailandés e inglés como idiomas de respuesta por defecto.
 
 ## Casos de uso
 
-- Atencion al cliente en tailandes: el modelo mantiene conversaciones multi-turno con contexto de hasta 65.536 tokens probados, lo que permite arrastrar historiales largos e informacion de productos sin perder el hilo y sin que aparezcan caracteres chinos en las respuestas al cliente.
-- Generacion de contenido editorial en tailandes e ingles: redaccion de articulos, resumenes y respuestas de FAQ donde la presencia de caracteres de otros alfabetos seria un defecto visible; el ajuste reduce esa contaminacion al 0,15% con razonamiento desactivado.
-- Procesamiento de documentos con imagenes: al conservar el codificador de vision, puede extraer y describir contenido de capturas, formularios o facturas en tailandes, integrado en pipelines de digitalizacion.
-- Asistentes con tool calling: la herencia del soporte de function calling permite conectarlo a APIs internas para consultas de estado, reservas o calculos, manteniendo las respuestas en el idioma del usuario.
-- Despliegue en produccion con vLLM: la publicacion de pesos BF16 completos con torre de vision y cabeza MTP, junto con la revision `strict`, permite servir el modelo en entornos donde no debe emitir ningun alfabeto distinto del tailandes o el ingles.
-- Evaluacion y ajuste de modelos para tailandes: util como base para experimentos de alineacion linguistica, ya que documenta el metodo (gate sobre tokens de salida mas LoRA fusionado) y las metricas de contaminacion antes y despues.
-- Traduccion y localizacion: puede responder en ingles a peticiones en tailandes y viceversa, y escribir chino cuando se solicite, lo que cubre flujos de localizacion entre estos tres idiomas.
+- Atención al cliente en tailandés: el modelo mantiene conversaciones multi-turno con contexto largo (probado a 65.536 tokens) y evita mezclar caracteres chinos o palabras inglesas, lo que reduce la necesidad de postprocesado en respuestas automatizadas.
+- Generación de contenido editorial en tailandés: redacción de artículos, resúmenes y respuestas de FAQ con salida limpia, adecuada para publicación directa sin revisión ortográfica adicional.
+- Asistentes con razonamiento y tool calling: integración en agentes que necesitan encadenar llamadas a APIs y razonar en varios pasos, con el modo thinking activable o desactivable según la latencia requerida.
+- Procesamiento de documentos con imágenes: extracción y descripción de información a partir de capturas, formularios o gráficos, combinando la torre de visión con la generación en tailandés.
+- Traducción y adaptación entre tailandés e inglés: respuestas controladas en uno u otro idioma, útil en sistemas de soporte bilingüe.
+- Despliegue en entornos con recursos limitados: las builds GGUF, MLX 4-bit y NVFP4 permiten ejecutar el modelo en Mac y en GPUs de consumo, manteniendo el comportamiento lingüístico corregido.
+- Evaluación lingüística y control de calidad: la revisión `strict`, que desactiva por completo los tokens de otros alfabetos, sirve para pipelines donde no se tolera ningún carácter ajeno.
 
 ## Benchmarks y rendimiento
 
-La model card no presenta una tabla de benchmarks estandar (MMLU, HumanEval, GSM8K) con puntuaciones numericas. Indica que ninguna medida de benchmark queda por debajo de la del original en mas del doble de su error estandar, salvo en indicaciones que exigen una respuesta completa en otra lengua. Los datos publicados son recuentos de contaminacion linguistica sobre 4.060 indicaciones, con razonamiento desactivado y decodificacion greedy, ambos modelos como Q4_K_M en llama.cpp b12977:
+La model card proporciona métricas de calidad lingüística y de velocidad, no benchmarks académicos estándar (MMLU, HumanEval, GSM8K). Los datos disponibles son:
 
-| Respuestas con caracteres fuera de tailandes e ingles | Wisp (Centillex) | Este modelo |
-|---|---:|---:|
-| Todas las indicaciones simples, de 4.060 | 249 | 5 |
-| Indicaciones ordinarias en tailandes, de 2.150 | 25 | 2 |
-| Indicaciones en tailandes sobre temas chinos, de 280 | 139 | 2 |
-| Indicaciones en ingles, de 1.630 | 85 | 1 |
+| Métrica | Modelo base | OpenThai 2.2.0 | OpenThai 2.2.1 |
+|---|---|---|---|
+| Respuestas con caracteres ajenos (thinking off) | 30% | no disponible | 0,15% |
+| Respuestas con caracteres ajenos (thinking on) | 59% | no disponible | 0,25% |
+| Palabras inglesas en frases tailandesas (thinking off) | 39% | 22% | 1,3% |
+| Palabras inglesas en frases tailandesas (thinking on) | 79% | 63% | 7% |
+| Throughput en H100 (tokens/s) | no disponible | no disponible | 161 (frente a 50 de OpenThai 2.0) |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+Las métricas se midieron sobre 4.060 prompts en tailandés e inglés. La model card indica que ningún benchmark medido queda por debajo del original en más de dos veces su error estándar, salvo en prompts que exigen una respuesta completa en otro idioma. No se han publicado resultados de benchmarks académicos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: los pesos ocupan 114 GB en 33 shards, por lo que se necesita al menos un nodo multi-GPU con 128 GB o mas de memoria agregada.
-- Cuantizacion Q4_K_M: la model card menciona su uso en llama.cpp con un tamano de archivo de aproximadamente 36 GB para el modelo comparable, lo que situa la inferencia cuantizada en el rango de 40 GB de VRAM.
-- GPU recomendadas: para BF16, multiples A100 80 GB o H100 80 GB; para cuantizacion de 4 bits, una unica GPU de 48 GB o configuraciones consumer de gama alta con suficiente VRAM.
-- Cabe en GPU consumer solo en cuantizaciones agresivas; no se especifican configuraciones concretas en la informacion disponible.
-- Opciones de despliegue: vLLM para los pesos BF16 completos con torre de vision y cabeza MTP; llama.cpp para cuantizaciones GGUF, segun las pruebas del autor.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 114 GB de pesos, por lo que requiere múltiples GPUs o GPUs de gran memoria (A100 80GB x2, H100 80GB x2 o superior).
+- Cuantización GGUF: permite despliegue en llama.cpp con requisitos notablemente menores; la model card menciona un archivo Q4_K_M usado en las pruebas comparativas.
+- MLX 4-bit: orientado a equipos Mac con memoria unificada suficiente.
+- NVFP4: formato cuantizado de 4 bits para GPUs NVIDIA compatibles.
+- GPU recomendadas: H100 (la model card reporta 161 tokens/s en una H100), A100, y GPUs de consumo mediante cuantización.
+- Opciones de despliegue: vLLM (hay pesos completos para vLLM según la model card), llama.cpp, MLX y entornos compatibles con transformers.
+- Latencia y throughput: 161 tokens/s en H100 para la versión 2.2.1, frente a 50 tokens/s de OpenThai 2.0 en la misma GPU (3,2 veces más rápido).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque de correccion linguistica | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenThai2.2-Qwen4-35b-a3b (este modelo) | 35B totales, 3B activos | 1M (probado a 65.536) | Gate sobre la capa de salida mas LoRA fusionado (250 tensores) | Apache-2.0 | BF16 safetensors, 114 GB |
-| Wisp (Centillex, Qwen4-35B-A3B-TH-GGUF) | Base Qwen4-35B-A3B | No disponible | Edicion de la capa de salida en forma cerrada (rango 3), sin entrenamiento | No disponible | GGUF 4 bits, 36 GB |
-| Qwen4-35B-A3B (modelo base) | 35B totales, 3B activos | 1M | Sin correccion: 30% de respuestas contaminadas con razonamiento off | Apache-2.0 | safetensors |
+| OpenThai2.2-Qwen4-35b-a3b | ~56,8B totales, 3B activos | 1M (probado a 65.536) | Ajuste fino para salida limpia en tailandés/inglés | Apache 2.0 | Hugging Face, con GGUF, MLX y NVFP4 |
+| Qwen4-35B-A3B (base) | 35B declarados, 3B activos | 1M | Modelo base multilingüe con visión y MTP | según modelo base | Hugging Face |
+| Wisp (Centillex) | derivado de un modelo base | no disponible | Corrección sin entrenamiento, solo capa final, GGUF 4 bits, conserva caracteres chinos entre paréntesis | no disponible | GGUF 4 bits |
+| OpenThai 2.0 | no disponible | no disponible | Versión anterior de la familia OpenThai | no disponible | Hugging Face |
 
-El modelo se posiciona frente a Wisp como una solucion entrenada que integra la correccion en los pesos y mantiene la torre de vision y la cabeza MTP, mientras que Wisp opera solo sobre la capa de salida y se distribuye como GGUF de 4 bits. Segun la model card, este modelo lidera en recuento de contaminacion total (5 frente a 249 respuestas de 4.060) y Wisp lidera en palabras inglesas intercaladas en frases tailandesas (3,5% frente a 18,8% de las respuestas tailandesas).
+Según la model card, en el mismo conjunto de prueba y con Q4_K_M, OpenThai 2.2.1 produce 3 respuestas de 4.060 con caracteres ajenos frente a 249 de Wisp, y un 1,2% de respuestas tailandesas con palabras inglesas frente al 5,7% de Wisp (7,2% frente a 12,2% en modo thinking). Wisp supera a este modelo en respuestas que se repiten hasta la longitud máxima (63 frente a 118 de 4.698) y en escritura en chino bajo petición (240 de 240 frente a 207 de 240).
 
 ## Limitaciones y advertencias
 
-- La model card reconoce que Wisp obtiene menos palabras inglesas intercaladas en frases tailandesas (3,5% frente a 18,8%) y menos respuestas que se alargan hasta el limite de longitud.
-- El modelo puede seguir generando respuestas que se extienden hasta la longitud maxima, segun la comparacion con Wisp.
-- Riesgo de alucinacion inherente al modelo base; no se documentan evaluaciones especificas de veracidad en la informacion disponible.
-- La correccion linguistica se ha medido sobre 4.060 indicaciones; no hay garantia de cobertura completa en dominios especializados.
-- La revision `strict` impide escribir cualquier alfabeto distinto del tailandes y el ingles, lo que puede ser una limitacion si se necesita salida en otros idiomas.
-- El contexto probado es de 65.536 tokens, muy por debajo del maximo de 1M del base; el rendimiento a contextos mayores no esta documentado.
-- Licencia Apache-2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de la comunidad.
-- La fecha de creacion indicada es 2026-12-05, posterior a la mayoria de referencias del ecosistema; conviene verificar la disponibilidad real del modelo base Qwen4-35B-A3B antes de planificar un despliegue.
+- El ajuste se centra en el idioma de salida; la model card no reporta mejoras en capacidades cognitivas, de código o matemáticas respecto al modelo base.
+- Persisten respuestas con caracteres ajenos en un porcentaje pequeño (0,15% y 0,25%) y con palabras inglesas intercaladas (1,3% y 7%), por lo que en producción puede requerirse un filtro adicional.
+- La revisión `strict` desactiva por completo la escritura en otros alfabetos, incluido el chino bajo petición; no es adecuada si se necesita salida multilingüe amplia.
+- El modelo solo está orientado a tailandés e inglés como idiomas de respuesta por defecto; otros idiomas no están garantizados.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas en la información disponible.
+- Sesgos conocidos: no se detallan en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
+- El contexto declarado de 1M tokens solo se ha servido y probado a 65.536 tokens; el rendimiento más allá de esa longitud no está validado.
+- El tamaño real de parámetros (56,8B) difiere de la denominación comercial (35B), lo que afecta al dimensionamiento de hardware.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iapp/OpenThai2.2-Qwen4-35b-a3b
+- GGUF: https://huggingface.co/iapp/OpenThai2.2-Qwen4-35b-a3b-GGUF
+- MLX 4-bit: https://huggingface.co/iapp/OpenThai2.2-Qwen4-35b-a3b-MLX-4bit
+- NVFP4: https://huggingface.co/iapp/OpenThai2.2-Qwen4-35b-a3b-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo comparable Wisp de Centillex: https://huggingface.co/centillex/Qwen4-35B-A3B-TH-GGUF
-- Assets de la model card: https://huggingface.co/datasets/iapp/OpenThai2.0-model-card-assets
+- Recursos gráficos de la model card: https://huggingface.co/datasets/iapp/OpenThai2.0-model-card-assets

@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Boedo Local · Tema 1 es una variante experimental del modelo Salamandra 2B Instruct desarrollado por el Barcelona Supercomputing Center (BSC), publicada por el usuario boedo-de-castrejon dentro del llamado Proyecto Eloísa. Se distribuye como un archivo GGUF cuantizado en Q4_K_M de aproximadamente 1,5 GB, pensado para ejecutarse en local con llama.cpp o LM Studio. El modelo conserva sin cambios los pesos del Salamandra 2B Instruct original: no es un modelo entrenado desde cero ni un ajuste fino de pesos, sino una redistribución con una plantilla conversacional modificada y material documental añadido.
+Boedo Local · Tema 1 es un asistente conversacional local especializado en Boedo de Castrejón, un pueblo, y no un modelo de lenguaje generalista. El repositorio identificado como `boedo-de-castrejon/boedo-local-tema-1-gguf` no contiene un GGUF propio: la model card indica explicitamente que el ZIP distribuido incluye el programa, las fichas documentales y la documentación, pero no pesos nuevos. El motor de generación es Qwen3-4B-Instruct-2507 en cuantización Q4_K_M, descargado por separado a través de LM Studio y sin modificaciones en sus pesos.
 
-La propuesta del autor es empaquetar las fichas públicas del "Tema 1: Identidad y localización" junto con el modelo base, de modo que el usuario pueda consultar datos concretos (por ejemplo, la altitud de Boedo, distinguiendo entre una cota aproximada de 1.100 m y la cota puntual de 1.098 m registrada por el IGN). El paquete incluye además un modo de chat acotado en un ZIP opcional que muestra los datos y las fuentes de las fichas, en contraposición al texto libre que genera el GGUF por sí solo.
+El modelo base declarado en los metadatos es BSC-LT/salamandra-2b-instruct, con 2.253.490.176 parámetros reales en safetensors, mientras que la model card describe un flujo de ejecución sobre Qwen3-4B. Esta discrepancia entre los metadatos del repositorio y el procedimiento documentado debe tenerse en cuenta al evaluar el artefacto.
 
-Con 2.253.490.176 parámetros, licencia Apache 2.0 y soporte únicamente para español, el modelo es relevante como ejemplo de distribución de un LLM pequeño en formato GGUF para entornos sin GPU y como caso de estudio de cómo separar la generación libre de la consulta documental verificable. No incorpora los otros 17 temas del proyecto y no está afiliado al BSC.
+El proyecto se enmarca en el Proyecto Eloísa y la etiqueta boedo-data, con licencia Apache 2.0 y soporte exclusivo para español. Su relevancia es limitada fuera del dominio del pueblo: se trata de una prueba de concepto de asistente documental local con recuperación de fichas, orientada a Windows y a LM Studio, que ilustra un patrón de despliegue de RAG ligero sobre un modelo pequeño cuantizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Salamandra 2B Instruct; no se detalla en la informacion disponible) |
-| Parametros totales | 2.253.490.176 |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer decoder-only (heredada del modelo base; no se detalla en la informacion disponible) |
+| Parametros totales | 2.253.490.176 (safetensors del repositorio); el motor documentado es Qwen3-4B-Instruct-2507 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo GGUF publicado) |
-| Idiomas soportados | es (espanol) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors |
+| Tipos de cuantizacion | Q4_K_M (GGUF del motor Qwen3-4B-Instruct-2507, descargado aparte) |
+| Idiomas soportados | es |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en el repositorio; GGUF para el motor Qwen3-4B-Instruct-2507 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Salamandra 2B Instruct del BSC, un transformer decoder-only de 2.253.490.176 parámetros. La model card no detalla la composición del dataset de entrenamiento original, el número de tokens, ni si hubo fases de RLHF o DPO; esa información corresponde al modelo base y no se reproduce en la documentación proporcionada. Tampoco se especifica la longitud de contexto soportada.
+No se dispone de información sobre la arquitectura interna, el volumen de tokens de entrenamiento, la composición del dataset ni las fases de alineación (RLHF, DPO u otras) del artefacto publicado. Los metadatos apuntan a BSC-LT/salamandra-2b-instruct como modelo base, un modelo de 2.250 millones de parámetros orientado a lenguas ibéricas, pero la model card describe un flujo de ejecución sobre Qwen3-4B-Instruct-2507 en Q4_K_M, sin modificar sus pesos.
 
-Lo relevante desde el punto de vista técnico es que Boedo Local no modifica los pesos: parte de la conversión GGUF Q4_K_M publicada por el usuario rdrgzln (revisión `aa89dd25b41657ede5ff8f6d3fcb84485202ac91`) y solo altera el nombre y los metadatos de la plantilla de conversación, añadiendo instrucciones y fichas del Tema 1. El autor verifica el archivo con el SHA-256 `5b93efa4cca376c2739a16820b4bf284be9e19c3c7938f5985ff7d1eb3f60ec0` y confirma que se probó en CPU con llama.cpp. No se verificó la instalación en el LM Studio de un usuario final.
+La innovación técnica del proyecto no reside en el modelo, sino en el envoltorio: un script en Python (`boedo.py`) que se conecta al servidor local de LM Studio en el puerto 1234, carga las fichas del Proyecto Eloísa y responde con datos concretos sobre identidad, localización y nombre del pueblo. Las referencias documentales se conservan por separado del texto generado, lo que sugiere un esquema de recuperación con citas desacopladas.
 
 ## Capacidades
 
-- Generación de texto conversacional en español, heredada de Salamandra 2B Instruct.
-- Consulta de las fichas del Tema 1 (identidad y localización), con distinción entre valores aproximados y cotas puntuales.
-- Plantilla conversacional adaptada al proyecto, que debe permanecer activa en el chat.
-- Modo acotado opcional (ZIP) que muestra datos y fuentes de las fichas y descarta las respuestas libres del modelo.
-- Ejecución en CPU mediante llama.cpp, sin necesidad de GPU.
-- Importación en LM Studio mediante `lms import`.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generación de texto conversacional en español sobre el dominio restringido de Boedo de Castrejón.
+- Respuesta a preguntas de identidad, localización y toponimia del pueblo a partir de fichas documentales.
+- Recuperación documental con referencias conservadas aparte del texto generado.
+- Ejecución local en Windows mediante LM Studio, sin dependencia de servicios en la nube.
+- Interfaz de línea de comandos con comandos de sesión, como `/salir`.
+- Modo alternativo sin instalación: buscador documental en Hugging Face Spaces.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Consulta documental local sin conexión: el usuario descarga el GGUF y el ZIP, importa el modelo en LM Studio y consulta las fichas del Tema 1 sin depender de servicios en la nube, gracias a que el paquete funciona íntegramente en CPU.
-- Despliegue en equipos sin GPU: al tratarse de un Q4_K_M de 1,5 GB, cabe en portátiles modestos y permite probar un LLM conversacional en español con llama.cpp como único requisito.
-- Demostración educativa de separación entre generación libre y respuesta verificable: el modo acotado del ZIP sirve para ilustrar por qué un modelo pequeño puede alucinar y cómo una capa documental con fuentes corrige ese comportamiento.
-- Prototipado de asistentes temáticos de alcance reducido: el patrón de empaquetar fichas junto al modelo es replicable para otros dominios (normativa local, catálogos, guías internas) con un coste de infraestructura mínimo.
-- Evaluación de la plantilla conversacional de Salamandra: el GGUF permite comparar el comportamiento del modelo base con y sin la plantilla modificada por el proyecto.
-- Consulta puntual de datos geográficos de Boedo: preguntas encadenadas del tipo "¿A qué altitud está Boedo?" y "¿Y qué cifra marca el IGN en el mapa?" se resuelven contra las fichas, no contra el conocimiento paramétrico del modelo.
-- Base para experimentos de cuantización: al estar disponible el SHA-256 y la revisión exacta del GGUF de origen, sirve como referencia reproducible para comparar Q4_K_M con otras cuantizaciones del mismo modelo base.
+- Consulta vecinal sobre el pueblo: un residente o visitante pregunta por la carretera de acceso desde Cantoral y el asistente responde a partir de las fichas, adecuado por el alcance acotado del dominio.
+- Punto de información turística local: despliegue en un portátil con LM Studio para responder preguntas frecuentes sobre ubicación e identidad del municipio sin conexión a internet.
+- Demostración de RAG ligero: el ZIP incluye pruebas y límites documentados, lo que permite usar el proyecto como ejemplo didáctico de recuperación sobre corpus pequeño con un modelo de 4B cuantizado.
+- Archivo toponímico consultable: respuesta a preguntas sobre el cambio de nombre de Boedo, con las referencias separadas para verificación manual.
+- Evaluación de asistentes de dominio cerrado: medición de la tasa de respuestas correctas y de rechazo fuera de ámbito en un corpus controlado de fichas.
+- Prototipo de asistente municipal offline: base para extender el patrón a otros temas del pueblo añadiendo fichas al mismo envoltorio.
+- Integración en flujos de LM Studio: uso del servidor local en el puerto 1234 para conectar el asistente a otras herramientas del equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones específicas del dominio, y solo menciona pruebas realizadas en Windows con LM Studio Bionic y Qwen, cuyos resultados y límites se incluyen en el ZIP sin cifras públicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica de forma estricta; el archivo Q4_K_M ocupa aproximadamente 1,5 GB y puede ejecutarse en RAM de sistema.
-- GPU recomendadas: no se especifican; el autor solo confirma pruebas en CPU con llama.cpp.
-- Cabe en GPU de consumo: sí, cualquier GPU con al menos 2 GB de VRAM libre podría alojar el archivo cuantizado, aunque no se ha verificado ni documentado.
-- Opciones de despliegue: llama.cpp (verificado) y LM Studio mediante `lms import` (documentado, no verificado por el autor). No se mencionan vLLM, TGI, Ollama ni otros servidores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el motor Qwen3-4B-Instruct-2507 en Q4_K_M ocupa del orden de 2,5 GB de pesos; con overhead de contexto, se recomienda un mínimo de 4-6 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más, como RTX 3060, RTX 4060 o RTX 4070; en el extremo alto, A100 o H100 no aportan ventaja para este tamaño.
+- Cabe en GPU consumer: sí, en tarjetas de gama media con 6-8 GB de VRAM; también puede ejecutarse en CPU con latencia mayor.
+- Opciones de despliegue: LM Studio con servidor local en el puerto 1234, invocado mediante `py -3 boedo.py --model qwen_qwen3-4b-instruct-2507`; el ecosistema GGUF permite además llama.cpp u Ollama, aunque no se documentan en la model card.
+- Latencia y throughput: no disponibles; dependen del hardware y de la longitud de las fichas recuperadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Boedo Local · Tema 1 | 2,25 B | no disponible | es | Apache 2.0 | GGUF Q4_K_M | Variante de Salamandra con fichas del Tema 1 |
-| Salamandra 2B Instruct (BSC-LT) | 2,25 B | no disponible | es y otros | Apache 2.0 | safetensors | Modelo base oficial, sin material documental añadido |
-| Salamandra 2B Instruct GGUF (rdrgzlng) | 2,25 B | no disponible | es y otros | Apache 2.0 | GGUF | Conversión de origen sobre la que se construye Boedo Local |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Boedo Local · Tema 1 | 2,25 B (metadatos); motor Qwen3-4B | no disponible | Asistente documental de dominio cerrado | Apache 2.0 | Hugging Face, ZIP para LM Studio |
+| BSC-LT/salamandra-2b-instruct | 2 B | no disponible | Instrucción generalista en lenguas ibéricas | no disponible en esta ficha | Hugging Face |
+| Qwen3-4B-Instruct-2507 | 4 B | no disponible | Instrucción generalista | no disponible en esta ficha | Hugging Face, GGUF en bartowski |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento relativo entre estas variantes.
+La comparación directa es limitada: Boedo Local no es un modelo entrenado, sino un envoltorio y un corpus de fichas sobre un motor existente. Frente a Salamandra-2B-Instruct y Qwen3-4B-Instruct-2507, su ventaja es la precisión en el dominio del pueblo y la conservación de referencias; su desventaja es la ausencia de capacidades generalistas y de métricas publicadas.
 
 ## Limitaciones y advertencias
 
-- El GGUF directo genera texto libre y puede equivocarse o salirse del tema; el propio autor lo advierte.
-- Solo incorpora el Tema 1 de los 18 del proyecto; el resto de temas no está cubierto.
-- Los pesos son idénticos al Salamandra 2B Instruct original: no hay mejora de capacidades por el hecho de llamarse Boedo Local.
-- Riesgo de alucinación inherente a un modelo de 2,25 B parámetros, especialmente en preguntas factuales fuera de las fichas.
-- Idioma limitado al español; no se documenta soporte multilingüe.
-- Longitud de contexto no especificada, lo que impide planificar conversaciones largas con garantías.
-- La instalación en LM Studio no fue verificada por el autor; solo se probó en CPU con llama.cpp.
-- El Proyecto Eloísa no está afiliado al BSC; la licencia Apache 2.0 se hereda del modelo base y conviene revisar los términos de atribución al redistribuir.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
+- No es una IA generalista: solo cubre identidad, localización y nombre del pueblo, no todos los temas de Boedo.
+- Discrepancia entre metadatos y model card: los safetensors declaran 2,25 B parámetros de Salamandra-2B, pero la ejecución documentada usa Qwen3-4B-Instruct-2507; conviene verificar qué artefacto se está evaluando.
+- El repositorio no contiene un GGUF nuevo pese al sufijo `-gguf` en el identificador; el ZIP incluye programa, fichas y documentación.
+- Riesgo de alucinación fuera del corpus de fichas: al ser un modelo pequeño y sin datos de alineación publicados, las respuestas fuera de ámbito pueden ser inventadas.
+- Cobertura lingüística exclusiva en español; no se documentan otros idiomas.
+- Dependencia de LM Studio y del puerto local 1234, con instrucciones específicas para Windows y Python 3.
+- Licencia Apache 2.0 favorable al uso comercial, pero el motor Qwen3-4B se rige por su propia licencia, que debe revisarse por separado.
+- Sin métricas públicas de calidad, sesgo ni robustez; las pruebas incluidas en el ZIP no se han publicado como resultados.
+- Versión de prueba 2.5, sin garantía de estabilidad ni de soporte a largo plazo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/boedo-de-castrejon/boedo-local-tema-1-gguf
-- Descarga directa del GGUF: https://huggingface.co/boedo-de-castrejon/boedo-local-tema-1-gguf/resolve/main/Boedo-Local-Tema-1-Salamandra-2B-Q4_K_M.gguf?download=true
-- Paquete de chat acotado (ZIP): https://huggingface.co/boedo-de-castrejon/boedo-local-tema-1-gguf/resolve/main/Boedo_Local_Tema_1_para_LM_Studio.zip?download=true
-- Documentación de importación en LM Studio: https://lmstudio.ai/docs/app/advanced/import-model
-- Demo documental del Tema 1: https://huggingface.co/spaces/boedo-de-castrejon/boedo-data-tema-1
-- Modelo base Salamandra 2B Instruct: https://huggingface.co/BSC-LT/salamandra-2b-instruct
-- Conversión GGUF de origen: https://huggingface.co/rdrgzlng/salamandra-2b-instruct-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/boedo-de-castrejon/boedo-local-tema-1-gguf
+- Descarga del ZIP para LM Studio: https://huggingface.co/boedo-de-castrejon/boedo-local-tema-1-gguf/resolve/main/Boedo_Local_Tema_1_para_LM_Studio.zip?download=true
+- Buscador documental de Boedo (Space): https://huggingface.co/spaces/boedo-de-castrejon/boedo-data-tema-1
+- Motor Qwen3-4B-Instruct-2507 en Q4_K_M: https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF/blob/main/Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+- Modelo base declarado: https://huggingface.co/BSC-LT/salamandra-2b-instruct

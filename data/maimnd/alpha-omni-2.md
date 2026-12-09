@@ -2,52 +2,54 @@
 
 ## Resumen
 
-ALPHA OMNI 2 es un adaptador LoRA desarrollado por maimnd (Sadik Laskar) sobre el modelo base Qwen/Qwen2.5-Omni-3B, un modelo multimodal de la familia Qwen2.5-Omni de Alibaba. El adaptador se ha entrenado para modificar el comportamiento del componente "Thinker" (la parte lingüística del modelo) con el objetivo de conseguir un estilo de respuesta más directo, en inglés prioritario, con salidas estructuradas en JSON y listas, y con cierta conciencia ante inyecciones de prompt.
+ALPHA OMNI 2 es un ajuste fino multimodal desarrollado por Sadik Laskar (publicado bajo la organizacion `maimnd`) a partir de Qwen2.5-Omni-3B. Se trata de un modelo any-to-any que hereda la arquitectura de Qwen2.5-Omni, capaz de procesar entradas de texto, imagen, audio y video, y de generar texto y voz. El ajuste fino se ha orientado a un estilo de respuesta en ingles claro, directo y estructurado, y se ha distribuido como checkpoint completo fusionado en FP16 Safetensors, sin necesidad de adaptador LoRA separado.
 
-El modelo hereda las capacidades multimodales del base: visión, comprensión de audio, comprensión de vídeo, generación de voz y razonamiento textual. Sin embargo, el entrenamiento LoRA solo afecta al componente de lenguaje; los codificadores multimodales, el aligner y el generador de voz permanecen congelados. Se trata de un adaptador de investigación con un volumen de entrenamiento muy reducido (26 pasos, 26 ejemplos), por lo que debe considerarse un experimento de ajuste fino más que un modelo listo para producción.
+El modelo cuenta con 5.537.120.640 parametros totales y un repositorio de 12,0 GB distribuido en 7 shards. El entrenamiento se realizo mediante LoRA (rank 4, alpha 8) con el framework MS-SWIFT y PEFT sobre una GPU NVIDIA Tesla T4 en Google Colab, y los pesos del adaptador se fusionaron en el modelo base. El foco del ajuste estuvo en el componente de lenguaje/Thinker; el resto de componentes multimodales se heredan sin modificaciones del modelo original.
 
-Es relevante ahora como ejemplo de adaptación ligera sobre modelos omni de 3B parámetros, y para quienes quieran evaluar cómo un LoRA de bajo rango (rank 4) modifica el estilo de respuesta de un modelo multimodal sin reentrenar los encoders. La licencia es la Qwen Research License, restringida a investigación y evaluación no comercial.
+Es relevante por su tamano contenido (3B) dentro de la categoria multimodal any-to-any, lo que lo hace accesible para prototipado y despliegue en hardware modesto, y por ofrecer una via de integracion directa con Transformers, FastAPI, LangChain y RAG.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 4, alpha 8) sobre Qwen2.5-Omni-3B (transformer multimodal con componentes Thinker/Talker) |
-| Parametros totales | No disponible (adaptador LoRA; el base Qwen2.5-Omni-3B tiene 3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-Omni-3B) |
-| Tipos de cuantizacion | No disponible (el repo solo contiene pesos LoRA en safetensors) |
-| Idiomas soportados | Ingles (politica de entrenamiento); sin bloqueo tecnico garantizado |
-| Licencia | other (Qwen Research License Agreement, solo investigacion no comercial) |
-| Formato de pesos | safetensors (adaptador LoRA; no incluye GGUF ni pesos completos) |
+| Arquitectura | Transformer multimodal any-to-any (Qwen2.5-Omni: Thinker + Talker) |
+| Parametros totales | 5.537.120.640 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (distribucion en FP16 Safetensors; no se documentan otras) |
+| Idiomas soportados | en (ingles; el ajuste es English-first, no restriccion dura) |
+| Licencia | other (qwen-research) |
+| Formato de pesos | safetensors (FP16, 7 shards, ~11,15 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Omni-3B, un modelo multimodal que combina un componente de lenguaje (Thinker) con codificadores de visión y audio, un aligner y un generador de voz (Talker). El entrenamiento LoRA se dirigió exclusivamente al componente Thinker; los encoders multimodales, el aligner y el generador de voz quedaron congelados, por lo que las capacidades de percepción y síntesis de voz no se han modificado respecto al base.
+ALPHA OMNI 2 hereda la arquitectura de Qwen2.5-Omni-3B, un modelo multimodal any-to-any que combina un componente Thinker (procesamiento de lenguaje y comprension multimodal) con un componente Talker para generacion de voz. Soporta entradas de texto, imagen, audio y video, y salidas de texto y habla. El ajuste fino se aplico exclusivamente sobre el componente de lenguaje/Thinker; el resto de modulos multimodales se mantienen tal cual el modelo base.
 
-Los detalles de entrenamiento son muy limitados: método LoRA con rank 4 y alpha 8, 26 pasos registrados, 26 ejemplos de entrenamiento y 8 de evaluación, sobre una GPU Google Colab Tesla T4. No se especifica el número de tokens, la composición del dataset, ni si hubo RLHF o DPO. Los objetivos declarados (respuesta directa, reducción de repeticiones, JSON estructurado, conciencia de incertidumbre, ejemplos de inyección de prompt) son objetivos de entrenamiento, no garantías certificadas de rendimiento o seguridad.
+El entrenamiento consistio en un ajuste LoRA con rank 4 y alpha 8, ejecutado con MS-SWIFT y PEFT sobre una NVIDIA Tesla T4 en Google Colab. Posteriormente, los pesos del adaptador se fusionaron en el checkpoint original, generando un modelo completo en FP16 Safetensors. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre el componente Thinker del base.
-- Comprensión de visión, audio y vídeo heredada del Qwen2.5-Omni-3B (encoders congelados).
-- Generación de voz heredada del base (Talker congelado).
-- Respuestas en estilo "Direct Answer" y reducción de respuestas repetitivas (objetivo de entrenamiento).
-- Salidas estructuradas en JSON y listas (objetivo de entrenamiento).
-- Respuestas conscientes de la incertidumbre (objetivo de entrenamiento).
-- Conciencia ante ejemplos de inyección de prompt (objetivo de entrenamiento, no garantía de seguridad).
-- Comportamiento de instrucción en inglés prioritario (sin bloqueo técnico de idioma).
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Generacion de texto con estilo de respuesta en ingles claro y estructurado (objetivo del ajuste).
+- Comprension de imagenes (heredada del modelo base).
+- Comprension de audio (heredada del modelo base).
+- Comprension de video (heredada del modelo base, requiere ffmpeg para procesamiento).
+- Generacion de voz/habla (retenida de la arquitectura base).
+- Respuesta a preguntas sobre documentos, imagenes, audio y video.
+- Integracion como modelo de generacion en pipelines RAG y LangChain.
+- Capacidades multilingues: limitadas al ingles segun la model card (English-first, no restriccion estricta).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación de adaptadores LoRA sobre modelos omni: útil para investigadores que quieran medir cómo un LoRA de rank 4 altera el estilo de respuesta del componente lingüístico sin tocar los encoders multimodales.
-- Generación de respuestas estructuradas en JSON: el adaptador se entrenó para producir salidas en JSON y listas, lo que puede emplearse en prototipos de extracción de datos o formateo de respuestas.
-- Asistente multimodal de investigación: al heredar visión, audio y vídeo del base, puede usarse en experimentos de comprensión de imágenes o audio con respuestas en inglés directo.
-- Prototipos de atención al cliente en inglés: el estilo "Direct Answer" y la reducción de repeticiones pueden encajar en pruebas de conversación multi-turno, siempre con filtros de idioma externos.
-- Pruebas de robustez frente a inyección de prompt: los ejemplos de entrenamiento permiten evaluar si el adaptador muestra mayor resistencia, sin asumir garantías de seguridad.
-- Experimentos de generación de voz con respuestas breves: el Talker del base permanece disponible para síntesis, aunque el estilo del texto lo marca el adaptador.
-- Docencia y demostraciones: por su tamaño (base de 3B) y su naturaleza de adaptador, es adecuado para entornos de aprendizaje con recursos limitados.
+- Asistente personal de estudio: el modelo puede responder preguntas y explicar conceptos en ingles con respuestas estructuradas, aprovechando su ajuste hacia un estilo claro y directo.
+- Preguntas y respuestas sobre imagenes: se puede enviar una imagen junto con una pregunta y obtener una descripcion o respuesta textual, usando el componente de vision heredado del modelo base.
+- Transcripcion y analisis de audio: el modelo procesa entradas de audio para responder preguntas sobre su contenido, util en aplicaciones de accesibilidad o analisis de reuniones.
+- Comprension de video: permite hacer preguntas sobre el contenido de un video (requiere ffmpeg para el procesamiento), adecuado para analisis de material audiovisual.
+- Generacion de voz para asistentes: el componente Talker permite sintetizar respuestas habladas, util para interfaces conversacionales por voz.
+- Asistente de documentacion y knowledge base: integrado en un sistema RAG con LangChain, FAISS o Chroma, el modelo genera respuestas a partir de documentos recuperados.
+- Integracion en aplicaciones React: mediante un backend FastAPI que expone el modelo, se puede conectar a un frontend React para construir interfaces de chat multimodales.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en ingles con respuestas estructuradas, aunque no se documenta validacion en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma específica para el adaptador; el base Qwen2.5-Omni-3B requiere varios GB según cuantización y si se cargan los componentes de audio y voz.
-- GPU recomendadas: el entrenamiento se realizó en una Tesla T4 (Google Colab), lo que indica que el adaptador es ligero; para inferencia del base se recomienda al menos una GPU con memoria suficiente para el modelo de 3B y sus encoders.
-- Cabe en GPU de consumo: probablemente sí para el base en cuantizaciones bajas, aunque no se documenta en la información proporcionada.
-- Opciones de despliegue: transformers (librería declarada); no se documenta soporte de vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos en FP16 ocupan aproximadamente 11,15 GiB; se necesita memoria adicional para el procesamiento de entradas multimodales y la generacion, por lo que se recomienda un GPU con al menos 16-24 GB de VRAM para inferencia comoda en FP16.
+- GPU recomendadas: NVIDIA A100, H100 o GPUs con 24 GB o mas (RTX 3090, RTX 4090) para FP16. El entrenamiento se realizo en una Tesla T4 (16 GB), lo que sugiere que la inferencia puede funcionar con offloading o cuantizacion, aunque no se documentan opciones de cuantizacion.
+- Cabe en consumer GPU: si, en GPUs de 24 GB (RTX 3090/4090) en FP16; en GPUs de 16 GB puede requerir offloading.
+- Opciones de despliegue: Transformers (con `Qwen2_5OmniForConditionalGeneration` y `Qwen2_5OmniProcessor`), accelerate para `device_map="auto"`, backend FastAPI para servir el modelo. No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ALPHA OMNI 2 (adaptador) | LoRA sobre 3B | No disponible | Qwen Research (no comercial) | Hugging Face (adaptador) |
-| Qwen2.5-Omni-3B (base) | 3B | No disponible en esta ficha | Qwen Research | Hugging Face |
-| Otros adaptadores LoRA sobre Qwen2.5-Omni | Variable | No disponible | Según autor | Hugging Face |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ALPHA OMNI 2 | 5.537.120.640 | no disponible | texto, imagen, audio, video; salida texto y voz | qwen-research (other) | Hugging Face |
+| Qwen2.5-Omni-3B | no disponible en la informacion | no disponible | texto, imagen, audio, video; salida texto y voz | qwen-research | Hugging Face |
+| Qwen2.5-Omni-7B | no disponible en la informacion | no disponible | texto, imagen, audio, video; salida texto y voz | qwen-research | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo ni de alternativas concretas documentadas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (benchmarks) en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento muy reducido: 26 pasos y 26 ejemplos, lo que limita la fiabilidad de los objetivos declarados.
-- Es un adaptador LoRA, no un modelo autónomo; requiere cargar Qwen/Qwen2.5-Omni-3B y no incluye GGUF.
-- Los encoders multimodales, el aligner y el generador de voz están congelados: las capacidades de visión, audio y voz no se han mejorado.
-- La política de inglés no es un bloqueo técnico; se recomienda implementar filtros de idioma de entrada y salida.
-- Los objetivos de seguridad (conciencia de inyección de prompt) no son garantías certificadas.
-- Riesgo de alucinación inherente al modelo base, no evaluado en esta ficha.
-- Licencia Qwen Research: solo investigación y evaluación no comercial; el uso comercial requiere licencia separada.
-- Sin datos de benchmarks, sesgos o evaluación de calidad publicados.
-- Fecha de creación del repo: 2026-12-06; descargas y likes: 0, lo que indica ausencia de validación comunitaria.
+- El ajuste fino se centro en el componente de lenguaje/Thinker; las capacidades de imagen, audio, video y voz se heredan sin validacion independiente en este proyecto.
+- El modelo esta orientado a ingles (English-first), lo que puede degradar el rendimiento en otros idiomas.
+- No se documentan datos de entrenamiento, composicion del dataset ni procesos de alineacion (RLHF/DPO), lo que limita la evaluacion de sesgos.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan evaluaciones de fidelidad.
+- La licencia es `qwen-research` (other), lo que puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE del repositorio.
+- El modelo se entreno en una Tesla T4 con LoRA de rank 4, lo que sugiere un ajuste ligero; no hay garantia de mejora significativa frente al modelo base en tareas generales.
+- No se documentan capacidades de tool calling ni de agentes multi-paso.
+- No se documentan opciones de cuantizacion (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de gama baja.
+- El autor indica que los casos de uso son potenciales y no han sido validados independientemente en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/maimnd/alpha-omni-2
+- Modelo en Hugging Face: https://huggingface.co/maimnd/alpha-omni-2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Omni-3B
+- Repositorio oficial Qwen2.5-Omni: https://github.com/QwenLM/Qwen2.5-Omni
+- Documentacion de Transformers para Qwen2.5-Omni: https://huggingface.co/docs/transformers/model_doc/qwen2_5_omni
 - Contacto del autor: sadiklaskar.dev@gmail.com
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

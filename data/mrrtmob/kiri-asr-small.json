@@ -29,8 +29,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 2,
-  "downloads_30d": 22,
+  "likes": 3,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": 23756374,
   "parameters_human": "23.8M",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kiritts/kiri-asr-small",
+  "renamed_at": "2026-12-09T10:12:56.644Z",
   "benchmarks": [],
   "sources": []
 }

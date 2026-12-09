@@ -22,7 +22,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 6,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": 2086984704,
   "parameters_human": "2.09B",
@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "2022–23 Premier League - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/2022%E2%80%9323_Premier_League",
-      "snippet": "The 2022–23 Premier League was the 31st season of the Premier League and the 124th season of top-flight English football overall. …"
-    },
-    {
-      "title": "2023–24 Premier League - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League",
-      "snippet": "The 2023–24 Premier League was the 32nd season of the Premier League and the 125th season of top-flight English football overall. …"
-    },
-    {
-      "title": "Premier League Table, Standings & Form Guide for 2023/24 season",
-      "url": "https://www.premierleague.com/en/tables/premier-league/2023-24",
-      "snippet": "*Nottingham Forest deducted four points following a breach of the Premier League’s Profitability and Sustainability Rules."
-    },
-    {
-      "title": "Premier League Football News, Fixtures, Scores & Results",
-      "url": "https://www.premierleague.com/",
-      "snippet": "Visit the official website of the Premier League, for all the latest Premier League news and features."
-    },
-    {
-      "title": "Premier League 2023/2024 Table, Results, Stats and Fixtures",
-      "url": "https://www.footballcritic.com/premier-league/season-2023-2024/2/68731",
-      "snippet": "The latest table, results, stats and fixtures from the 2023/2024 Premier League season. See who scored the most goals, cards, shots …"
-    }
-  ]
+  "sources": []
 }

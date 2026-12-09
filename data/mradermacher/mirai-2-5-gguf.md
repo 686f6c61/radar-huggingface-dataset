@@ -2,95 +2,101 @@
 
 ## Resumen
 
-MiRAI-2.5-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo MiRAI-2.5, publicado originalmente por K-Ai-Official y convertido por el usuario mradermacher. El modelo base cuenta con 7.248.023.552 parametros (aproximadamente 7.250 millones, es decir, un modelo de escala 7B), lo que lo situa en la categoria de modelos compactos aptos para inferencia en hardware de consumo. La conversion a GGUF permite su despliegue con llama.cpp y derivados como Ollama, reduciendo los requisitos de VRAM frente a los pesos originales en safetensors.
+MiRAI-2.5 es un modelo de lenguaje de 7.248 millones de parámetros (aproximadamente 7,2 mil millones) desarrollado por K-Ai-Official y publicado bajo licencia Apache 2.0. La versión analizada aquí es la cuantización GGUF realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo está etiquetado como multilingüe y está afinado con QLoRA sobre una base de arquitectura Mistral, según los tags del repositorio.
 
-La relevancia de esta ficha radica en que el repositorio ofrece un abanico amplio de cuantizaciones (desde Q2_K hasta F16, incluyendo variantes IQ4_XS y Q4_K_M), lo que facilita ajustar el equilibrio entre calidad y consumo de memoria. Sin embargo, la informacion publica disponible es muy limitada: no se detallan la licencia, los idiomas soportados, la arquitectura interna, los datos de entrenamiento ni resultados de benchmarks. El repositorio se marca como "conversational" y "endpoints_compatible", lo que sugiere un uso orientado a dialogos, pero sin documentacion adicional que lo confirme.
+El modelo se presenta como conversacional y multilingüe, con soporte declarado para indonesio (id), inglés (en) y japonés (ja). Su entrenamiento se apoya en datasets públicos como CohereLabs/aya_dataset, google-research-datasets/tydiqa, openai/gsm8k y google-research-datasets/mbpp, lo que sugiere un enfoque en conversación multilingüe, respuesta a preguntas, razonamiento matemático y generación de código.
 
-Esta ficha se limita a documentar lo que consta en la informacion disponible y marca explicitamente como "no disponible" todo aquello que no se ha publicado. No se debe asumir ninguna capacidad, licencia o rendimiento que no aparezca en las fuentes citadas.
+La relevancia de esta ficha radica en que el repositorio original (K-Ai-Official/MiRAI-2.5) no cuenta con una model card detallada en la información proporcionada, por lo que la versión GGUF de mradermacher es el punto de acceso práctico para desarrolladores que quieran desplegar el modelo en local. La información técnica disponible es limitada y muchos parámetros clave (contexto, composición exacta del dataset, benchmarks) no están publicados en la documentación accesible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 7.248.023.552 (aprox. 7,25B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (base Mistral, según tags del repo) |
+| Parámetros totales | 7.248.023.552 (≈7,25 B) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas), safetensors en el modelo base |
-| Tamano del repo | 29,1 GB |
-| Pipeline | no disponible |
-| Etiquetas | gguf, endpoints_compatible, region:us, conversational |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | indonesio (id), inglés (en), japonés (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo base MiRAI-2.5 en la documentacion disponible. El recuento de parametros (7.248.023.552) es coherente con un transformer denso de escala 7B, pero no se confirma el tipo de arquitectura (transformer, MoE, SSM o hibrida). Tampoco constan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+La información disponible indica que MiRAI-2.5 se basa en la arquitectura Mistral, un transformer decoder-only con atención de ventana deslizante y activación SwiGLU, aunque no se detallan las capas, dimensiones ocultas ni el número de cabezas de atención. El modelo base fue afinado mediante QLoRA, una técnica de ajuste eficiente en parámetros que congela los pesos originales e inyecta adaptadores de bajo rango, lo que reduce los requisitos de memoria durante el entrenamiento.
 
-Respecto al proceso de cuantizacion, la model card del repositorio GGUF indica los metadatos del pipeline de conversion: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que la conversion se realizo a partir de pesos en formato Hugging Face. Las cuantizaciones generadas incluyen metodos K-quant (Q2_K a Q6_K), IQ4_XS y Q8_0, ademas de F16. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Los datasets declarados en la model card son CohereLabs/aya_dataset (instrucciones multilingües), google-research-datasets/tydiqa (respuesta a preguntas en múltiples idiomas), openai/gsm8k (problemas matemáticos de primaria) y google-research-datasets/mbpp (generación de código Python). No se especifica el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el repositorio esta etiquetado como "conversational", lo que indica un uso previsto para dialogos multi-turno, aunque no se detallan capacidades especificas.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que el modelo puede servirse mediante APIs compatibles con el formato estandar de Hugging Face.
-- Razonamiento, codigo y matematicas: no disponible en la informacion publicada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Despliegue en llama.cpp y derivados: confirmado por el formato GGUF y la variedad de cuantizaciones.
+- Generación de texto conversacional en indonesio, inglés y japonés.
+- Respuesta a preguntas extractivas y generativas (entrenado con tydiqa).
+- Razonamiento matemático básico (entrenado con GSM8K).
+- Generación de código Python (entrenado con MBPP).
+- Capacidad multilingüe limitada a los tres idiomas declarados.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
+- No se documenta modo thinking, visión ni audio.
+- Compatible con endpoints (tag endpoints_compatible), lo que sugiere uso vía API compatible con OpenAI.
 
 ## Casos de uso
 
-- Despliegue local en equipos de desarrollo: al tratarse de un modelo de 7B en GGUF, puede ejecutarse con llama.cpp u Ollama en estaciones de trabajo con GPU de consumo, permitiendo prototipar asistentes conversacionales sin depender de servicios en la nube. La cuantizacion Q4_K_M ofrece un equilibrio razonable entre calidad y memoria para este escenario.
-- Experimentacion con cuantizaciones: el repositorio incluye 12 variantes de cuantizacion, lo que permite comparar la degradacion de calidad entre Q2_K y F16 en un mismo modelo y elegir la mas adecuada para un presupuesto de VRAM concreto.
-- Integracion en pipelines de inferencia con endpoints compatibles: la etiqueta "endpoints_compatible" sugiere que puede exponerse mediante servidores de inferencia estandar, util para entornos de prueba internos.
-- Chatbot de proposito general en entornos controlados: dado el etiquetado "conversational", puede emplearse como base para asistentes de dialogo en fases de evaluacion, siempre que se valide su comportamiento y se resuelva la licencia.
-- Evaluacion comparativa de modelos 7B: sirve como punto de referencia adicional en pruebas internas de calidad conversacional frente a otros modelos de tamano similar.
-- Educacion e investigacion: util para estudiar el impacto de la cuantizacion en modelos de 7B y para practicas de despliegue local con llama.cpp.
+- Asistente conversacional multilingüe para indonesio, inglés y japonés: el modelo puede gestionar diálogos multi-turno en estos tres idiomas, adecuado para productos dirigidos a mercados del sudeste asiático y Japón.
+- Respuesta a preguntas sobre documentación: gracias al entrenamiento con tydiqa, puede extraer respuestas de pasajes de texto, útil en sistemas de búsqueda aumentada (RAG) con corpus en los idiomas soportados.
+- Tutor de matemáticas básicas: el entrenamiento con GSM8K permite resolver problemas aritméticos de nivel escolar, útil en aplicaciones educativas.
+- Generación de código Python en entornos de desarrollo: el entrenamiento con MBPP permite autocompletar funciones sencillas, adecuado para asistentes de código en IDE con hardware modesto.
+- Despliegue en local para prototipado: las cuantizaciones Q4_K_M (4,5 GB) y Q5_K_M (5,2 GB) permiten ejecutar el modelo en portátiles con 8-16 GB de RAM, ideal para pruebas de concepto sin GPU dedicada.
+- Chatbot de atención al cliente en indonesio: el modelo puede gestionar conversaciones en este idioma con un coste de inferencia bajo gracias a las cuantizaciones pequeñas (Q3_K_M, 3,6 GB).
+- Filtrado y clasificación de texto multilingüe: puede usarse para tareas de etiquetado o resumen en los tres idiomas soportados, aunque no se documenta un rendimiento específico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximaciones segun cuantizacion y recuento de parametros de 7,25B; no confirmadas por el autor):
-  - F16: aproximadamente 14-15 GB.
-  - Q8_0: aproximadamente 8 GB.
-  - Q6_K: aproximadamente 6 GB.
-  - Q5_K_M / Q5_K_S: aproximadamente 5-5,5 GB.
-  - Q4_K_M / Q4_K_S: aproximadamente 4-4,5 GB.
-  - IQ4_XS: aproximadamente 4 GB.
-  - Q3_K_L / Q3_K_M / Q3_K_S: aproximadamente 3-3,5 GB.
-  - Q2_K: aproximadamente 2,5-3 GB.
-- GPU recomendadas: no disponibles en la informacion publicada. Por tamano, una GPU con 8 GB o mas permite ejecutar cuantizaciones Q4 y Q5; una RTX 4090 (24 GB) permite F16 y Q8_0 con holgura.
-- Cabe en GPU de consumo: si, en modelos con 6-8 GB o mas de VRAM para cuantizaciones Q4/Q5; las variantes Q2_K y Q3 pueden caber en GPUs de 4 GB, con degradacion de calidad esperable.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF. No se confirma soporte de vLLM o TGI para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia según cuantización:
+  - Q2_K (2,8 GB): cabe en GPUs con 4 GB de VRAM o en CPU con 4 GB de RAM.
+  - Q3_K_M (3,6 GB): requiere ~4 GB de VRAM/RAM.
+  - Q4_K_M (4,5 GB): requiere ~6 GB de VRAM/RAM; recomendado para RTX 3060 6 GB o superiores.
+  - Q5_K_M (5,2 GB): requiere ~7 GB de VRAM/RAM.
+  - Q6_K (6,0 GB): requiere ~8 GB de VRAM/RAM; cabe en RTX 4060 Ti 8 GB.
+  - Q8_0 (7,8 GB): requiere ~10 GB de VRAM/RAM; cabe en RTX 3080 10 GB.
+  - f16 (14,6 GB): requiere ~16 GB de VRAM; A100 40 GB, H100, RTX 4090 24 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100, H100 para f16.
+- Cabe en GPU de consumo: sí, desde Q2_K hasta Q8_0 en GPUs de 8-16 GB.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, text-generation-webui, y servidores compatibles con la API de OpenAI (tag endpoints_compatible). Para el modelo base en safetensors: vLLM o TGI (no verificado en la información disponible).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento, licencia ni contexto del modelo MiRAI-2.5 que permitan una comparacion rigurosa con alternativas. Se indica "no disponible" para evitar inferencias sin respaldo.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| MiRAI-2.5 (este) | 7,25 B | no disponible | Apache 2.0 | GGUF, safetensors | Hugging Face |
+| Mistral-7B-v0.1 | 7,24 B | 8k (típico en Mistral) | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Llama-3.1-8B | 8,03 B | 128k | Llama 3.1 Community | safetensors, GGUF | Hugging Face |
+| Qwen2.5-7B | 7,62 B | 128k | Apache 2.0 | safetensors, GGUF | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| MiRAI-2.5-GGUF | 7,25B | no disponible | no disponible | GGUF |
-| Alternativas de escala 7B | no disponible | no disponible | no disponible | no disponible |
+La comparativa se basa en características públicas de modelos de tamaño similar; no se dispone de datos de rendimiento de MiRAI-2.5 para comparar benchmarks. La principal diferencia es el enfoque multilingüe declarado (id, en, ja) frente a los modelos generalistas, y el uso de QLoRA sobre base Mistral.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta publicada: no se puede confirmar si el uso comercial esta permitido. Es imprescindible contactar con el autor original (K-Ai-Official) antes de cualquier despliegue en produccion.
-- No se declaran los idiomas soportados, por lo que el rendimiento en castellano es desconocido y debe validarse empiricamente.
-- No hay informacion sobre sesgos, datos de entrenamiento ni procesos de alineacion, lo que impide evaluar riesgos de sesgo o toxicidad.
-- Riesgo de alucinacion: inherente a los modelos generativos de esta escala; no hay evaluaciones publicadas que lo cuantifiquen.
-- Longitud de contexto desconocida: no se puede garantizar el manejo de conversaciones largas ni de documentos extensos.
-- Las cuantizaciones agresivas (Q2_K, Q3_K_S) degradan la calidad de forma notable; para produccion se recomienda Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No se confirma compatibilidad con servidores de inferencia de alto rendimiento (vLLM, TGI); el uso previsto es llama.cpp y derivados.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse con datasets públicos, puede heredar sesgos de aya_dataset y tydiqa.
+- Riesgo de alucinación: no cuantificado; como todo modelo de 7B, puede generar información falsa, especialmente en dominios no cubiertos por sus datasets de entrenamiento.
+- Limitaciones de contexto: la longitud de contexto no está publicada; se desconoce si soporta ventanas largas.
+- Limitaciones de idioma: solo se declaran indonesio, inglés y japonés; el rendimiento en castellano no está garantizado ni documentado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base original (K-Ai-Official/MiRAI-2.5) por si hubiera condiciones adicionales no reflejadas en el repo GGUF.
+- Caveat para producción: la model card del repo GGUF es una plantilla de mradermacher y no incluye información sobre el entrenamiento, evaluación o limitaciones del modelo original; se desconoce la calidad real del ajuste QLoRA.
+- El repositorio tiene solo 2 likes y 1.763 descargas, lo que sugiere poca validación por parte de la comunidad.
+- No se documenta soporte de tool calling, agentes ni modo thinking, lo que limita su uso en pipelines agénticos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/MiRAI-2.5-GGUF
 - Modelo base: https://huggingface.co/K-Ai-Official/MiRAI-2.5
+- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/MiRAI-2.5-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#MiRAI-2.5-GGUF
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

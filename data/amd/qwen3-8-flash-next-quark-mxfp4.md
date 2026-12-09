@@ -2,116 +2,117 @@
 
 ## Resumen
 
-AMD Qwen3.8-Flash-Next-Quark-MXFP4 es un checkpoint cuantizado del modelo multimodal Qwen/Qwen3.8-Flash-Next, publicado por AMD y optimizado para su despliegue sobre aceleradores AMD Instinct MI350 y MI355 con ROCm. El modelo original es un transformer híbrido de tipo Qwen4ExpForConditionalGeneration que combina atención completa con proyecciones de atención lineal de estilo Mamba, e incorpora una arquitectura MoE (mixture of experts) en la capa de lenguaje, además de una torre de visión para entradas de imagen y vídeo. Cuenta con aproximadamente 119.484 millones de parámetros totales y un repositorio de 182,3 GB en precisión de origen.
+Qwen3.8-Flash-Next-Quark-MXFP4 es una versión cuantizada del modelo multimodal Qwen3.8-Flash-Next de Qwen, publicada por AMD a través de su herramienta de optimización AMD-Quark. El checkpoint reduce a MXFP4 (formato de coma flotante de 4 bits definido por OCP) todos los expertos MoE del modelo de lenguaje, incluido el experto compartido, mientras que el resto de componentes (atención completa, proyecciones de atención lineal de estilo Mamba, cabeza MTP, routers, torre de visión, mixers de hiperconexión y `lm_head`) se mantienen en bf16. Con 119.484.039.059 parámetros totales y un repositorio de 182,3 GB, es un modelo de gran escala orientado a despliegue en hardware AMD Instinct MI350 y MI355.
 
-La aportación de esta versión de AMD no es un nuevo entrenamiento, sino una cuantización de precisión reducida realizada con AMD-Quark (v0.13): todos los expertos MoE enrutados y el experto compartido se cuantizan a OCP MXFP4 (pesos estáticos y activaciones dinámicas), mientras que el resto de componentes —atención completa, proyecciones de atención lineal, cabezas MTP, gates del router, torre de visión, mixers de hiperconexión, ruta n-gram PLE y `lm_head`— permanecen en bf16. El resultado es una reducción sustancial del peso del modelo con una recuperación de precisión muy alta respecto al original en los benchmarks publicados.
+El modelo resuelve el problema de servir un modelo multimodal de razonamiento de gran tamaño con requisitos de memoria reducidos y pérdida de precisión mínima: en los benchmarks publicados por AMD, la diferencia frente al modelo original en bf16 es inferior a un punto en la mayoría de tareas, con alguna excepción notable como DeepSWE v1.1 (61,06 frente a 56,64). Es relevante ahora porque demuestra que la cuantización MXFP4 de extremo a extremo sobre arquitecturas MoE híbridas es viable en producción con vLLM sobre ROCm.
 
-Es relevante ahora porque permite ejecutar un modelo multimodal de escala ~120B con razonamiento, código y visión sobre hardware AMD con vLLM, un stack que hasta hace poco carecía de checkpoints cuantizados de referencia para modelos frontera. La licencia es "other", con enlace a un LICENSE propio que debe revisarse antes de cualquier uso comercial.
+La arquitectura subyacente es `Qwen4ExpForConditionalGeneration`, con entrada de texto, imagen y vídeo y salida de texto. La licencia es "other", con enlace a un fichero LICENSE propio del repositorio, y el único idioma declarado es inglés. La librería es transformers (5.16.1) y el motor de inferencia recomendado es vLLM.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen4ExpForConditionalGeneration (transformer híbrido: atención completa + atención lineal estilo Mamba, con MoE en la capa de lenguaje y torre de visión) |
-| Parametros totales | 119.484.039.059 (~119,5B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los scripts de evaluación usan hasta 131.072 tokens de generación, pero no se especifica la ventana de contexto del modelo) |
-| Tipos de cuantizacion | MXFP4 (OCP) en expertos MoE enrutados y compartido; bf16 en el resto de capas |
+| Arquitectura | Qwen4ExpForConditionalGeneration (transformer MoE híbrido con atención lineal estilo Mamba, torre de visión, cabeza MTP y mixers de hiperconexión) |
+| Parámetros totales | 119.484.039.059 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | MXFP4 estático en pesos de expertos MoE; MXFP4 dinámico en activaciones de expertos MoE; resto en bf16 |
 | Idiomas soportados | en |
-| Licencia | other (ver LICENSE en el repositorio) |
+| Licencia | other (enlace a LICENSE en el repositorio) |
 | Formato de pesos | safetensors |
-| Entradas | Texto, imagen, vídeo |
-| Salida | Texto |
 | Hardware soportado | AMD MI350 / MI355 |
 | ROCm | 7.2.3 |
 | PyTorch | 2.12.0+git6bbd260 |
 | Transformers | 5.16.1 |
 | Motor de inferencia | vLLM |
-| Cuantizador | AMD-Quark v0.13 |
-| Tamano del repositorio | 182,3 GB |
-| Descargas | 16.867 |
-| Likes | 12 |
+| Optimizador de cuantización | AMD-Quark V0.13 |
+| Tamaño del repositorio | 182,3 GB |
+| Modalidades de entrada | texto, imagen, vídeo |
+| Modalidad de salida | texto |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura híbrida: capas de self-attention completa conviven con proyecciones de atención lineal de inspiración Mamba (referidas en la model card como `linear_attn`), lo que reduce el coste de atención en contextos largos. La capa de lenguaje es de tipo MoE, con expertos enrutados y un experto compartido; el checkpoint incluye además una cabeza MTP (multi-token prediction), gates de router y de experto compartido, mixers de hiperconexión y una ruta n-gram denominada PLE. La torre de visión (`model.visual`) habilita entradas de imagen y vídeo.
+El checkpoint no se ha reentrenado: es una cuantización post-entrenamiento del modelo base Qwen/Qwen3.8-Flash-Next aplicada con AMD-Quark V0.13. La arquitectura del modelo base es `Qwen4ExpForConditionalGeneration`, un transformer con mezcla de expertos (MoE) que combina atención completa con proyecciones de atención lineal de estilo Mamba, e incorpora componentes adicionales como una cabeza MTP (multi-token prediction), routers con puertas separadas para expertos enrutados y expertos compartidos, un camino PLE basado en n-gramas, mixers de hiperconexión y una torre de visión para el procesamiento de imágenes y vídeo.
 
-Esta variante no ha sido reentrenada: es una cuantización post-entrenamiento realizada con AMD-Quark sobre el checkpoint original. La configuración excluye explícitamente de la cuantización `lm_head`, `*mlp.gate`, `*shared_expert_gate`, `mtp.*`, `model.visual.*`, `*hyper_connection*`, `*ple.*`, `*linear_attn.*` y `*self_attn.*`, de modo que solo los pesos y activaciones de los expertos MoE (incluido el compartido) se convierten a MXFP4. Los pesos fusionados `gate_up_proj` y `down_proj` se separan por experto con `SplitFusedExperts` antes de cuantizar. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO del modelo base en la información proporcionada.
+La cuantización afecta exclusivamente a los pesos y activaciones de los expertos MoE (tanto enrutados como compartidos), que pasan a OCP MXFP4. Se excluyen explícitamente de la cuantización `lm_head`, las puertas del router (`*mlp.gate`), la puerta del experto compartido, la cabeza MTP, la torre visual, los mixers de hiperconexión, el camino PLE, las proyecciones de atención lineal y las proyecciones de autoatención. El script de cuantización usa `SplitFusedExperts` para descomponer `gate_up_proj` y `down_proj` antes de cuantizar. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base, ya que la model card no los detalla.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento matemático de alta dificultad, evidenciado por los resultados en GSM8K, AIME26 y GPQA Diamond.
-- Generación y razonamiento sobre código, con evaluación específica en SciCode.
-- Comprensión multimodal de imagen y vídeo (entrada image-text-to-text), evaluada con MMMU Pro en modo estándar y visión.
-- Seguimiento de instrucciones complejas, medido con IFBench.
-- Razonamiento de largo contexto y recuperación de información, medido con AA-LCR.
-- Soporte de tool calling / function calling: los comandos de despliegue de vLLM incluyen `--enable-auto-tool-choice` y `--tool-call-parser qwen3_coder`.
-- Modo de razonamiento explícito: el servidor se lanza con `--reasoning-parser qwen3`.
-- Capacidad de decodificación multi-token gracias a la cabeza MTP presente en el checkpoint (mantenida en bf16).
-- Soporte multilingüe limitado: la model card declara únicamente inglés (`en`).
+- Generación de texto y razonamiento multi-paso, con modo de razonamiento configurable a través del parser `qwen3` en vLLM.
+- Comprensión de imágenes y vídeo (pipeline image-text-to-text), evaluada en MMMU Pro en sus variantes estándar y vision.
+- Razonamiento matemático de alto nivel, con resultados en AIME26 y GSM8K.
+- Generación y razonamiento sobre código, evaluado en SciCode y DeepSWE v1.1.
+- Tool calling y function calling, con soporte nativo en vLLM mediante `--enable-auto-tool-choice` y el parser `qwen3_coder`.
+- Capacidad de agente y razonamiento multi-paso, evidenciada por las evaluaciones de DeepSWE v1.1.
+- Soporte de contexto largo en la práctica: las configuraciones de evaluación usan `max_tokens` de hasta 131.072 en generación.
+- Capacidad de predicción multi-token mediante la cabeza MTP (mantenida en bf16).
+- Multilingüismo limitado: solo inglés declarado.
 
 ## Casos de uso
 
-- Razonamiento matemático y científico asistido: el modelo obtiene 96,5 en GSM8K y 98,33 en AIME26 (mean@16), por lo que es adecuado para tutores automáticos, verificación de demostraciones y generación de problemas resueltos con trazas de razonamiento.
-- Análisis de documentación técnica con imágenes: gracias a la torre de visión y a MMMU Pro (80,00 en modo estándar), puede procesar manuales, diagramas y capturas para extraer especificaciones o responder preguntas sobre ellos.
-- Agentes de código en pipelines de CI/CD: con tool calling nativo y buen rendimiento en SciCode (48,58 en subproblem, mean@8), puede integrarse como agente que consulta repositorios, ejecuta tests y propone parches.
-- Asistencia sobre vídeo e imagen en entornos industriales: la entrada de vídeo permite inspección visual automatizada, resumen de grabaciones o generación de informes descriptivos a partir de material audiovisual.
-- Recuperación y síntesis sobre contextos largos: con AA-LCR en 80,63 (mean@16) y generaciones de hasta 131.072 tokens en las evaluaciones, encaja en tareas de análisis de corpus extensos, auditoría documental o resumen de expedientes.
-- Despliegue de un asistente conversacional de altas prestaciones en infraestructura AMD: al estar cuantizado a MXFP4 y validado con vLLM sobre MI350/MI355, permite servir un modelo de ~120B con menor huella de memoria que la versión bf16 en clústeres con ROCm.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la pérdida de precisión de MXFP4 frente a bf16 en modelos MoE multimodales, con recuperaciones publicadas entre el 98,75 % y el 102,71 % según benchmark.
+- Razonamiento matemático asistido: el modelo obtiene 96,5 en GSM8K y 98,33 en AIME26, por lo que es adecuado para tutorización matemática, verificación de demostraciones y generación de problemas resueltos con trazas de razonamiento largas.
+- Agentes de ingeniería de software: con 56,64 en DeepSWE v1.1 y soporte de tool calling, puede integrarse en pipelines que resuelven issues reales sobre repositorios, ejecutan tests y aplican parches de forma autónoma.
+- Análisis de documentación técnica con imágenes: al aceptar imagen y vídeo como entrada, sirve para extraer información de diagramas de arquitectura, capturas de pantalla, gráficos y documentación escaneada, con resultados de 80,00 en MMMU Pro standard.
+- Asistencia científica y QA experto: sus 91,67 en GPQA Diamond lo hacen apto para responder preguntas de nivel posgrado en física, química y biología, siempre con revisión humana dado el riesgo de alucinación.
+- Generación de código en producción: con 48,58 en SciCode (subproblem) y tool calling habilitado, puede integrarse en pipelines de CI/CD para generar código científico, completar funciones y validar resultados contra sandboxes de ejecución.
+- Evaluación de instrucciones complejas: 82,67 en IFBench indica buen seguimiento de restricciones múltiples, útil para sistemas de extracción estructurada, formateo de datos y generación de informes con requisitos estrictos de formato.
+- Procesamiento de contexto largo: con 80,63 en AA-LCR (mean@16), es adecuado para resumir y razonar sobre documentos extensos, contratos o transcripciones de reuniones en una sola pasada.
+- Atención al cliente automatizada multi-turno: combinando comprensión de imágenes (capturas de error, productos) y tool calling para consultar sistemas internos, puede gestionar conversaciones con contexto amplio y derivar a agentes humanos cuando sea necesario.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen3.8-Flash-Next (bf16) | Quark-MXFP4 (este modelo) | Recuperación |
-|---|---|---|---|
-| GSM8K (5-shot) | 96,8 | 96,5 | 99,7 % |
-| GPQA Diamond (mean@8) | 91,67 | 91,67 | 100,00 % |
-| AIME26 (mean@16) | 99,17 | 98,33 | 99,15 % |
-| MMMU Pro, standard (mean@1) | 79,65 | 80,00 | 100,44 % |
-| MMMU Pro, vision (mean@1) | 78,38 | 77,40 | 98,75 % |
-| SciCode, subproblem (mean@8) | 49,01 | 48,58 | 99,12 % |
-| AA-LCR (mean@16) | 78,50 | 80,63 | 102,71 % |
-| IFBench (mean@5) | 83,27 | 82,67 | 99,28 % |
+Resultados publicados por AMD, comparando el modelo cuantizado con el original en bf16. Evaluados con vLLM, EvalScope 1.14.1 y lm-evaluation-harness.
 
-Evaluación realizada con vLLM, EvalScope 1.14.1 y lm-evaluation-harness. Para SciCode se usó la imagen de sandbox `scicode-benchmark:7687150b169df5091c158abb`. Los resultados pueden variar entre ejecuciones.
+| Benchmark | Qwen3.8-Flash-Next (bf16) | Quark-MXFP4 (este modelo) |
+|---|---|---|
+| GSM8K (5-shot) | 96,8 | 96,5 |
+| GPQA Diamond (mean@8) | 91,67 | 91,67 |
+| AIME26 (mean@16) | 99,17 | 98,33 |
+| MMMU Pro, standard (mean@1) | 79,65 | 80,00 |
+| MMMU Pro, vision (mean@1) | 78,38 | 77,40 |
+| SciCode, subproblem (mean@8) | 49,01 | 48,58 |
+| AA-LCR (mean@16) | 78,50 | 80,63 |
+| IFBench (mean@5) | 83,27 | 82,67 |
+| DeepSWE v1.1 (mean@3) | 61,06 | 56,64 |
+
+La degradación es mínima en la mayoría de tareas (por debajo de un punto) y el modelo cuantizado incluso supera al original en MMMU Pro standard y AA-LCR. La mayor pérdida se concentra en DeepSWE v1.1, con una caída de 4,42 puntos. AMD advierte que los resultados pueden variar entre ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 182,3 GB, lo que da una cota inferior del espacio en disco necesario; en memoria, los expertos MoE en MXFP4 (4 bits) reducen aproximadamente a la mitad el peso de esas capas frente a bf16, mientras que atención, torre de visión, `lm_head` y el resto de componentes siguen en bf16.
-- GPU soportadas oficialmente: AMD Instinct MI350 y MI355. La receta de vLLM se ejecuta con `--tensor-parallel-size 2`, es decir, dos aceleradores como mínimo en la configuración validada.
-- GPU de consumo: no hay soporte declarado. El modelo no cabe en GPU consumer actuales por tamaño y por dependencia de ROCm 7.2.3 y del stack AITER en hardware Instinct.
-- Software: ROCm 7.2.3, PyTorch 2.12.0+git6bbd260, Transformers 5.16.1, vLLM (imagen `vllm/vllm-openai-rocm:nightly-83c078d955cd6e0c63d3b12abe669c8de936a370`), AMD-Quark v0.13 para la cuantización. Sistema operativo Linux.
-- Opciones de despliegue: vLLM con frontend Rust (`VLLM_USE_RUST_FRONTEND=1`), AITER habilitado (`VLLM_ROCM_USE_AITER=1`, `VLLM_ROCM_USE_AITER_FUSION_SHARED_EXPERTS=1`), backend de prefill `aiter_flydsl`, `--gpu-memory-utilization 0.90`, `--max-num-seqs 256` y `--enable-prefix-caching`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. La configuración de referencia usa 256 secuencias máximas simultáneas y caché de prefijos, pero no se publican cifras de tokens por segundo.
+- VRAM estimada: el repositorio ocupa 182,3 GB en safetensors, por lo que la inferencia requiere al menos esa cantidad de memoria más overhead de activaciones y caché KV. Con 119,5 mil millones de parámetros totales, no cabe en GPUs de consumo.
+- GPU recomendadas: AMD Instinct MI350 o MI355, el hardware para el que está validado el checkpoint. La configuración de referencia usa `--tensor-parallel-size 2` con `--gpu-memory-utilization 0.90`, lo que implica al menos dos aceleradores de esa familia.
+- Para DeepSWE v1.1 se recomienda `--tensor-parallel-size 4 --enable-expert-parallel`, es decir, cuatro aceleradores.
+- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola GPU consumer; el tamaño del checkpoint lo impide incluso con cuantización adicional.
+- Opciones de despliegue: vLLM sobre ROCm 7.2.3 con la imagen `vllm/vllm-openai-rocm:nightly-83c078d955cd6e0c63d3b12abe669c8de936a370`. Se recomienda activar `VLLM_USE_RUST_FRONTEND=1`, `VLLM_ROCM_USE_AITER=1`, `VLLM_ROCM_USE_AITER_FUSION_SHARED_EXPERTS=1`, `AITER_USE_FLYDSL_MOE_SORTING=1` y `--gdn-prefill-backend aiter_flydsl`.
+- Latencia y throughput: no disponible. La model card no publica métricas de latencia ni de tokens por segundo; solo se indica `--max-num-seqs 256` y `--enable-prefix-caching` como configuración de referencia.
+- No se documenta soporte para llama.cpp, Ollama, TGI ni otras herramientas fuera del stack ROCm/vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Hardware objetivo | Formato |
+| Modelo | Parámetros totales | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| amd/Qwen3.8-Flash-Next-Quark-MXFP4 | ~119,5B | no disponible | other | AMD MI350 / MI355 | safetensors MXFP4 + bf16 |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible | safetensors bf16 |
-| Otras cuantizaciones del mismo modelo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+| amd/Qwen3.8-Flash-Next-Quark-MXFP4 | 119,48 B | no disponible | other | Hugging Face, safetensors | Cuantizado MXFP4 en expertos MoE, validado en MI350/MI355 |
+| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | Hugging Face | Modelo base en bf16; sirve de referencia de precisión en los benchmarks |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre otros modelos comparables en la documentación proporcionada |
 
-La información proporcionada solo permite comparar de forma fiable esta variante con su modelo base. No se dispone de datos sobre alternativas de otros fabricantes con parámetros, contexto o licencia verificables en esta ficha.
+La comparación cuantitativa más directa es contra el modelo base, con las diferencias recogidas en la sección de benchmarks. No se han proporcionado datos de otros modelos de la misma categoría para establecer una comparativa adicional.
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card declara únicamente inglés; el rendimiento en castellano u otras lenguas no está documentado.
-- Licencia "other": es imprescindible revisar el fichero LICENSE del repositorio antes de cualquier uso comercial o redistribución; no se especifican términos en la información disponible.
-- Dependencia de hardware: el checkpoint está validado exclusivamente sobre AMD MI350/MI355 con ROCm 7.2.3; no hay garantías de funcionamiento en otras arquitecturas ni con versiones distintas del stack.
-- Cuantización agresiva en MoE: aunque la recuperación media es alta, MMMU Pro en modo visión cae al 98,75 % y SciCode al 99,12 %; en dominios sensibles a la precisión numérica conviene validar contra el modelo bf16.
-- Riesgo de alucinación: no se documentan tasas de alucinación ni evaluaciones de factualidad; los benchmarks publicados son de razonamiento, código y multimodalidad, no de veracidad.
-- Contexto: la longitud de contexto del modelo no se declara; los 131.072 tokens que aparecen en los scripts son límites de generación de la evaluación, no la ventana del modelo.
-- Parámetros activos: al ser MoE, el coste de cómputo real depende del número de expertos activados, dato que no se proporciona.
-- Reproducibilidad: la propia model card advierte de que los resultados pueden variar entre ejecuciones; las evaluaciones con mean@8 y mean@16 implican múltiples muestras y no son directamente comparables con evaluaciones de una sola pasada.
-- Producción: el uso de imágenes nightly de vLLM y de variables de entorno específicas de AITER sugiere que el soporte puede ser inestable entre versiones.
+- Pérdida de precisión por cuantización: DeepSWE v1.1 cae 4,42 puntos respecto al bf16 (61,06 a 56,64), lo que puede afectar a tareas de agente sobre repositorios reales.
+- Riesgo de alucinación: es un modelo de razonamiento de gran escala; los resultados en GPQA y AIME no garantizan corrección factual en dominios abiertos. Requiere verificación humana en producción.
+- Idiomas: solo se declara inglés. No hay garantía de calidad en castellano ni en otros idiomas, aunque el modelo base pudiera tener capacidades adicionales no documentadas.
+- Licencia "other": las condiciones de uso comercial dependen del fichero LICENSE del repositorio y, en última instancia, de la licencia del modelo base Qwen3.8-Flash-Next. Es imprescindible revisarlas antes de un despliegue comercial.
+- Dependencia de hardware: el checkpoint está validado exclusivamente para AMD MI350/MI355 con ROCm 7.2.3, PyTorch 2.12.0 y Transformers 5.16.1. No se documenta compatibilidad con CUDA ni con GPUs NVIDIA.
+- Dependencia de versiones concretas de vLLM y de la imagen nightly indicada; cambios de versión pueden alterar el rendimiento o el comportamiento del parser.
+- Contexto máximo no documentado: aunque las evaluaciones usan hasta 131.072 tokens de generación, la longitud de contexto oficial no aparece en la información disponible.
+- Resultados variables: AMD advierte explícitamente de que los resultados pueden variar entre ejecuciones, especialmente en benchmarks con mean@N.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/amd/Qwen3.8-Flash-Next-Quark-MXFP4
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Licencia: https://huggingface.co/amd/Qwen3.8-Flash-Next-Quark-MXFP4/blob/main/LICENSE
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Documentación de AMD-Quark: https://quark.docs.amd.com/latest/index.html
 - Documentación de vLLM: https://docs.vllm.ai/en/latest/
 - Receta de vLLM para Qwen3.8-Flash-Next en MI355X: https://recipes.vllm.ai/Qwen/Qwen3.8-Flash-Next?hardware=mi355x&variant=bf16&frontend=rust

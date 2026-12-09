@@ -2,110 +2,104 @@
 
 ## Resumen
 
-GLiNER2.5-Decide-4bit es una conversión a MLX en 4 bits del modelo fastino/GLiNER2.5-Decide, un clasificador guiado por esquemas (schema-driven) de 486.444.053 parámetros según los pesos safetensors, aunque la model card del modelo base lo describe como un modelo de 340M. Se construye sobre un encoder DeBERTa-v3-large más las cabezas GLiNER2, y funciona pasándole un conjunto de etiquetas definido en tiempo de llamada para obtener una decisión en una única pasada hacia delante, sin generar tokens. No es un modelo de lenguaje: no se puede cargar con mlx_lm ni mlx_vlm, sino con el script gliner2_mlx.py incluido en el repositorio.
+GLiNER2.5-Decide-4bit es una conversión a 4 bits para MLX del modelo fastino/GLiNER2.5-Decide, un clasificador guiado por esquema (schema-driven) construido sobre un encoder DeBERTa-v3-large con las cabezas de GLiNER2. No es un modelo generativo: recibe un conjunto de etiquetas en tiempo de llamada y devuelve una decisión en un único forward pass, sin generar tokens. Lo publica el usuario souuzaa como port a Apple Silicon, pensado para ejecutarse nativamente en la GPU del Mac con memoria unificada mediante el framework MLX de Apple.
 
-El modelo original lo desarrolla fastino y está orientado a la toma de decisiones estructurada: evalúa preguntas tipadas definidas por el usuario y decodifica respuestas relacionadas de forma conjunta bajo restricciones explícitas, devolviendo probabilidades, puntuaciones de confianza y metadatos de viabilidad. Esta versión concreta la publica el usuario souuzaa como port a MLX en 4 bits para Apple Silicon, con licencia Apache-2.0.
+El modelo resuelve tareas de clasificación zero-shot, clasificación multietiqueta y extracción de entidades nombradas (NER) definiendo las etiquetas en la propia llamada, lo que evita reentrenar un clasificador para cada esquema nuevo. Su relevancia práctica está en el rendimiento en hardware de consumo: según la model card, en un Apple M4 la variante 4 bits tarda unos 99 ms de latencia mediana por llamada con batch 1 y consume 0,63 GB de RAM pico, frente a 215 ms y 4,39 GB del gliner2 original en PyTorch sobre MPS.
 
-Su relevancia práctica es que permite ejecutar clasificación zero-shot y extracción de entidades en hardware Apple con una memoria pico de 1,19 GB y una latencia mediana de 117 ms por llamada a predict(), manteniendo en el split de desarrollo de fast-decisions una precisión de 63,7%, idéntica a la referencia fp32, y un 97,2% de respuestas coincidentes con fp32.
+El repositorio ocupa 0,4 GB y declara 486.444.053 parámetros en los safetensors, aunque la model card describe el modelo base como un clasificador de 340M parámetros; la discrepancia probablemente se debe a que el recuento incluye las cabezas y embeddings de posición relativa además del encoder. La licencia es Apache-2.0 y el idioma declarado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder DeBERTa-v3-large + cabezas GLiNER2 (clasificador, count y span) |
-| Parametros totales | 486.444.053 (según safetensors); la model card del modelo base indica 340M |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits MLX (cuantización afín, group size 64) en encoder; cabezas y embeddings de posición relativa en bfloat16 sin cuantizar |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer encoder DeBERTa-v3-large con cabezas GLiNER2 (clasificador, count y span) |
+| Parametros totales | 486.444.053 (safetensors); la model card describe el base como 340M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits afín con group size 64 en capas lineales y embeddings de palabra; cabezas y embeddings de posición relativa en bfloat16 sin cuantizar |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato MLX); librería mlx |
+| Formato de pesos | safetensors (MLX), con código Python propio (`gliner2_mlx.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un encoder DeBERTa-v3-large con las cabezas de GLiNER2 (clasificador, count y span). Es una arquitectura de encoder, no autoregresiva: en lugar de generar tokens, realiza una única pasada hacia delante sobre el texto y las etiquetas y produce directamente las decisiones. Para la conversión a MLX, las capas lineales y los embeddings de palabras se cuantizaron a 4 bits con cuantización afín y group size 64, mientras que las cabezas y los embeddings de posición relativa se mantuvieron en bfloat16 sin cuantizar. Los ficheros del tokenizador se copiaron sin cambios. La conversión se realizó con convert.py (mlx 0.32.3), y los scripts de paridad y evaluación están en el mismo repositorio.
+El modelo es un encoder DeBERTa-v3-large al que se añaden las cabezas de GLiNER2: una cabeza de clasificación por tarea, una cabeza de conteo y una cabeza de span para extracción de entidades. El flujo es de una sola pasada: el texto y el esquema de etiquetas se procesan conjuntamente y se obtiene una distribución de probabilidad por cada tarea definida, sin decodificación autoregresiva. La conversión a MLX cuantiza a 4 bits las capas lineales y los embeddings de palabra del encoder, mientras que las cabezas y los embeddings de posición relativa se mantienen en bfloat16 para preservar precisión.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO. La model card del modelo base sí menciona un ajuste fino de clasificación subido en el paso 95500. La innovación destacable es el enfoque de decisión guiada por esquema: se pasa cualquier conjunto de etiquetas en tiempo de llamada —como lista, como diccionario {etiqueta: descripción} o como configuración con labels, multi_label, cls_threshold, prompt, examples y class_act— y se obtiene la decisión sin generación de tokens. Se menciona además que GLiNER2 no tiene límite fijo de longitud de span para la extracción de entidades.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base; la model card del port no los detalla. La innovación destacable es la propia conversión: el autor reporta paridad numérica con el modelo PyTorch fp32 de aproximadamente 1e-6 y una coincidencia del 97,2% de respuestas idénticas en la variante 4 bits, con una desviación media absoluta de probabilidad de 0,0265 y máxima de 0,364 sobre el split de desarrollo de fast-decisions.
 
 ## Capacidades
 
-- Clasificación de texto zero-shot: recibe etiquetas definidas en tiempo de llamada y devuelve la etiqueta aplicable.
-- Clasificación multi-etiqueta con umbral configurable mediante cls_threshold.
-- Extracción de entidades nombradas (NER) con etiquetas personalizadas, a través de la cabeza de span de GLiNER2.
-- Decodificación conjunta de respuestas relacionadas bajo restricciones explícitas, con probabilidades, puntuaciones de confianza y metadatos de viabilidad.
-- Soporte de ejemplos few-shot mediante el campo examples de la configuración de tarea.
-- Clasificación por lotes con batch_classify_text(texts, tasks, batch_size=8).
-- Modo con puntuaciones: include_confidence=True devuelve scores, y model.predict(text, tasks) devuelve la distribución completa de probabilidad de cada tarea.
-- No soporta tool calling, function calling, agentes ni multi-step reasoning generativo.
-- Capacidades multilingües: solo inglés.
-- Capacidades especiales: no hay modo thinking, visión ni audio.
+- Clasificación zero-shot: acepta listas de etiquetas, diccionarios `{etiqueta: descripción}` o configuraciones con `labels`, `multi_label`, `cls_threshold`, `prompt`, `examples` y `class_act`.
+- Clasificación multietiqueta por aspecto: permite definir aspectos independientes (por ejemplo, batería, teclado, pantalla) con umbral propio.
+- Extracción de entidades nombradas mediante la cabeza de span de GLiNER2.
+- Salida de confianza por tarea con `include_confidence=True` y distribución completa de probabilidades con `model.predict(text, tasks)`.
+- Procesamiento por lotes con `batch_classify_text(texts, tasks, batch_size=8)`.
+- Ejecución nativa en MLX sobre GPU de Apple Silicon con memoria unificada, sin dependencia de PyTorch.
+- No soporta generación de texto, tool calling, agentes, visión ni audio: no es un modelo de lenguaje y `mlx_lm` / `mlx_vlm` no pueden cargarlo.
 
 ## Casos de uso
 
-- Clasificación de sentimiento y análisis de aspectos en reseñas: el ejemplo de la model card procesa un texto de opinión sobre un portátil y devuelve simultáneamente el sentimiento (positive, negative, mixed, neutral) y los aspectos detectados con multi_label activado y umbral 0,4.
-- Enrutamiento de tickets de soporte: dada una consulta y un conjunto de categorías definidas en tiempo de llamada, el modelo asigna la categoría en una sola pasada (117 ms), lo que permite clasificar grandes volúmenes sin coste de generación.
-- Extracción de entidades en documentos: con extract_entities se extraen etiquetas como person, product o location de un texto, útil para pipelines de enriquecimiento de datos.
-- Etiquetado a escala en pipelines de datos: gracias al procesamiento por lotes (batch_size=8) y a la baja memoria pico (1,19 GB), se puede anotar dataset completos en un portátil Apple Silicon.
-- Pre-filtrado en pipelines de LLM: usar el modelo como etapa de decisión rápida y barata antes de invocar un LLM, aprovechando su salida con confianza y probabilidades para decidir si merece la pena el coste de un modelo generativo.
-- Moderación o categorización de contenido: clasificar textos de entrada según políticas o taxonomías predefinidas, con umbrales ajustables para controlar la sensibilidad.
-- Detección de intenciones en asistentes: clasificar la intención de una consulta frente a una lista de intenciones para derivarla al flujo adecuado.
-- Análisis de feedback de producto: combinar sentimiento y aspectos (battery, keyboard, screen, camera, price, support) para generar informes agregados por característica.
+- Moderación y triaje de reseñas de producto: clasificar sentimiento global y por aspecto (batería, pantalla, precio) en una sola llamada, aprovechando la clasificación multietiqueta con umbral configurable.
+- Enrutado de tickets de soporte: asignar categorías predefinidas a cada mensaje entrante en local, sin enviar datos a la nube, gracias a que el modelo corre en un Mac con 0,63 GB de RAM pico.
+- Extracción de entidades en documentos: detectar personas, productos y ubicaciones en textos cortos con `extract_entities`, útil para poblar índices de búsqueda o bases de datos.
+- Anotación asistida de datasets: preetiquetar corpus con esquemas definidos en el momento y revisión humana posterior, dado que el modelo no requiere reentrenamiento por cada esquema.
+- Clasificación de correo y documentos internos: aplicar etiquetas de departamento o sensibilidad sobre lotes de textos con `batch_classify_text`, manteniendo el procesamiento en el dispositivo.
+- Prototipado rápido de clasificadores en Mac: validar un esquema de etiquetas antes de invertir en un modelo entrenado específicamente, con latencias de aproximadamente 100 ms por llamada en un M4.
+- Filtrado previo en pipelines de datos: descartar o marcar registros por categoría antes de pasarlos a un modelo mayor, reduciendo coste computacional.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card, medidos sobre 1700 filas y 2900 cabezas del split dev de fastino/fast-decisions. La precisión es coincidencia exacta a nivel de cabeza promediada sobre 17 dominios; las cabezas multi-etiqueta usan umbral 0,5. La latencia es por llamada a predict() con batch size 1.
+Datos de la model card sobre el split de desarrollo de `fastino/fast-decisions` (1700 filas, 2900 cabezas, 17 dominios; precisión como exact match por cabeza, umbral 0,5 en multietiqueta). El autor advierte que no son comparables con el benchmark publicado, que usa un split de test reservado.
 
 | Variante | Tamano | Precision (dev) | Misma respuesta que fp32 | Delta p medio / maximo | Latencia mediana | Memoria pico |
 |---|---|---|---|---|---|---|
-| fp32 reference | 1,9 GB | 63,7% | — | — | 140 ms | 3,01 GB |
-| GLiNER2.5-Decide-bf16 | 973 MB | 63,7% | 99,5% | 0,0025 / 0,038 | 110 ms | 1,67 GB |
-| GLiNER2.5-Decide-8bit | 567 MB | 63,8% | 99,6% | 0,0037 / 0,056 | 118 ms | 1,37 GB |
-| GLiNER2.5-Decide-4bit | 350 MB | 63,7% | 97,2% | 0,0265 / 0,364 | 117 ms | 1,19 GB |
+| fp32 referencia | 1,9 GB | 63,7% | — | — | 140 ms | 3,01 GB |
+| bf16 | 973 MB | 63,7% | 99,5% | 0,0025 / 0,038 | 110 ms | 1,67 GB |
+| 8 bits | 567 MB | 63,8% | 99,6% | 0,0037 / 0,056 | 118 ms | 1,37 GB |
+| 4 bits | 350 MB | 63,7% | 97,2% | 0,0265 / 0,364 | 117 ms | 1,19 GB |
 
-Advertencia de la propia model card: el benchmark publicado por fastino usa un split de test reservado, por lo que estas precisiones del split dev no son comparables con él. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
+Comparativa de la model card frente a PyTorch `gliner2` en Apple M4, batch 1:
+
+| Implementacion | Latencia mediana | RAM pico del proceso |
+|---|---|---|
+| PyTorch `gliner2` (MPS) | 215 ms | 4,39 GB |
+| MLX bf16 | 105 ms | 1,23 GB |
+| MLX 4 bits | 99 ms | 0,63 GB |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- Ejecución sobre Apple Silicon mediante MLX; no requiere torch ni CUDA.
-- Memoria pico medida para la variante 4 bits: 1,19 GB.
-- Tamano de los pesos: 350 MB; tamano del repositorio: 0,4 GB.
-- Latencia mediana: 117 ms por llamada a predict() con batch size 1 (frente a 140 ms de la referencia fp32).
-- Cabe en cualquier equipo con Apple Silicon; el consumo de memoria es compatible con portátiles de gama media.
-- Instalación: pip install mlx tokenizers huggingface_hub.
-- Opciones de despliegue: únicamente mediante el script gliner2_mlx.py incluido; no es compatible con vLLM, llama.cpp, Ollama, TGI ni mlx_lm/mlx_vlm, ya que no es un modelo de lenguaje.
-- Throughput: no disponible de forma explícita; solo se documenta batch_classify_text con batch_size=8 y la latencia de una llamada individual.
+- VRAM/RAM: 0,63 GB de RAM pico del proceso en la variante 4 bits según la model card; el repo pesa 0,4 GB en disco.
+- Hardware objetivo: Macs con Apple Silicon (M1, M2, M3, M4 y posteriores) con memoria unificada; no se documenta soporte para GPU NVIDIA ni CPU x86.
+- Cabe en cualquier Mac Apple Silicon, incluidos modelos con 8 GB de memoria unificada.
+- Despliegue: exclusivamente mediante MLX con el script incluido `gliner2_mlx.py`; requiere `mlx`, `numpy` y `tokenizers`, sin PyTorch. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 99 ms de mediana por llamada en Apple M4 con batch 1 (frente a 215 ms de PyTorch en MPS); el throughput con lotes no se detalla más allá de la existencia de `batch_classify_text` con `batch_size=8`.
 
 ## Comparativa con modelos similares
 
-Comparativa entre la variante 4 bits y las otras conversiones del mismo modelo base, con los datos de la model card.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLiNER2.5-Decide-4bit (este) | 486M (safetensors) | No disponible | Clasificación zero-shot y NER | Apache-2.0 | Hugging Face, solo MLX |
+| fastino/GLiNER2.5-Decide (base) | 340M según model card | No disponible | Clasificación zero-shot y NER | Apache-2.0 | Hugging Face, PyTorch |
+| GLiNER2.5-Decide-8bit (misma familia) | No disponible | No disponible | Clasificación zero-shot y NER | Apache-2.0 | Hugging Face, MLX |
 
-| Modelo | Parametros | Tamano | Precision (dev) | Misma respuesta que fp32 | Memoria pico | Latencia | Licencia |
-|---|---|---|---|---|---|---|---|
-| GLiNER2.5-Decide-4bit (este) | 486.444.053 | 350 MB | 63,7% | 97,2% | 1,19 GB | 117 ms | Apache-2.0 |
-| GLiNER2.5-Decide-8bit | no disponible | 567 MB | 63,8% | 99,6% | 1,37 GB | 118 ms | Apache-2.0 |
-| GLiNER2.5-Decide-bf16 | no disponible | 973 MB | 63,7% | 99,5% | 1,67 GB | 110 ms | Apache-2.0 |
-| fp32 reference | no disponible | 1,9 GB | 63,7% | — | 3,01 GB | 140 ms | Apache-2.0 |
-
-Frente a GLiNER2.5 (modelo de extracción de información de la misma familia, orientado a extracción de entidades y relaciones), la información disponible no aporta una comparativa numérica directa. No se dispone de comparaciones con modelos de clasificación zero-shot alternativos en los datos proporcionados.
+Frente al base en PyTorch, este port ofrece menor latencia y memoria en Apple Silicon a cambio de una ligera pérdida de fidelidad numérica (97,2% de respuestas idénticas). Frente a la variante 8 bits, la 4 bits ocupa menos memoria (1,19 GB frente a 1,37 GB de pico en la medición de la model card) con precisión equivalente en el split de desarrollo, aunque con mayor desviación de probabilidad. No se dispone de datos de otros clasificadores zero-shot comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni un modelo de lenguaje; solo se puede ejecutar con gliner2_mlx.py.
-- Alcance limitado a clasificación y extracción de entidades: la extracción de relaciones (extract_relations) y la extracción de JSON estructurado (extract_json) del gliner2 original no están portadas, y tampoco los helpers de fragmentación *_long.
-- Código personalizado: el repositorio incluye Python (gliner2_mlx.py) que hay que importar y ejecutar; conviene revisarlo antes de usarlo en entornos sensibles.
-- Solo admite inglés como idioma.
-- La cuantización 4 bits reduce la fidelidad respecto a fp32: solo un 97,2% de respuestas idénticas a fp32, con un delta de probabilidad máximo de 0,364, muy superior al de las variantes bf16 (0,038) y 8 bits (0,056). Para aplicaciones sensibles a la calibración de probabilidades podría ser preferible la variante de 8 bits.
-- Las precisiones reportadas provienen del split dev de fast-decisions y no son comparables con el benchmark publicado sobre el split de test reservado.
-- La longitud de contexto no está especificada en la información disponible; hay que verificarla antes de diseñar entradas largas.
-- Licencia Apache-2.0, que en principio permite uso comercial, pero se recomienda verificar la licencia y condiciones del modelo base fastino/GLiNER2.5-Decide.
-- El repositorio no tiene descargas ni validación por parte de la comunidad, por lo que no hay evidencia externa de robustez en producción.
+- No es un modelo de lenguaje: no genera texto, no soporta chat ni tool calling, y no puede cargarse con `mlx_lm` o `mlx_vlm`.
+- Solo funciona con el código incluido `gliner2_mlx.py`; no hay integración con frameworks de serving estándar.
+- No están portadas la extracción de relaciones (`extract_relations`), la extracción de JSON estructurado (`extract_json`) ni los helpers de chunking `*_long` del gliner2 original.
+- Solo inglés declarado; el rendimiento en otros idiomas no está documentado.
+- La cuantización a 4 bits reduce la fidelidad: 97,2% de respuestas idénticas al fp32 y desviación máxima de probabilidad de 0,364, lo que puede alterar decisiones cercanas al umbral.
+- Riesgo de alucinación de entidades o etiquetas en textos ambiguos o fuera de dominio; no se documentan sesgos específicos.
+- El repositorio incluye código Python de ejecución propio; conviene revisarlo antes de usarlo en entornos con requisitos de seguridad.
+- Licencia Apache-2.0, que permite uso comercial, pero el modelo base y el código del port deben verificarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/souuzaa/GLiNER2.5-Decide-4bit
 - Modelo base: https://huggingface.co/fastino/GLiNER2.5-Decide
-- Repositorio de conversión (convert.py y scripts de evaluación): https://github.com/souuzaa/gliner2-mlx
-- Blog de fastino sobre GLiNER2.5-Decide: https://fastino.ai/blog/gliner-2-5-decide-open-weight-decision-model
-- Página de GLiNER2.5 en fastino: https://fastino.ai/models/gliner2-5
-- Ficha en Theresanaiforthat: https://theresanaiforthat.com/model/gliner2-5-decide/
-- Árbol de ficheros del modelo base: https://huggingface.co/fastino/GLiNER2.5-Decide/tree/main
+- Repositorio del conversor, paridad y benchmarks: https://github.com/souuzaa/gliner2-mlx
+- Framework MLX: https://github.com/ml-explore/mlx

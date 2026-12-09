@@ -2,49 +2,49 @@
 
 ## Resumen
 
-kera-songwriter-e4b es un modelo de lenguaje especializado en composicion de letras de canciones, desarrollado por Vortexal2 y publicado originalmente en Hugging Face. Se trata de un ajuste fino mediante LoRA sobre una base que el autor etiqueta como "gemma4", orientado a tareas de songwriting, generacion de letras y text-to-music. El repositorio que nos ocupa es una recuantizacion a formato GGUF realizada por mradermacher, un conocido publicador de versiones cuantizadas de modelos open source.
+kera-songwriter-e4b-GGUF es la distribucion en formato GGUF del modelo Vortexal2/songwriter-e4b, un ajuste fino mediante LoRA orientado a la composicion de letras de canciones. Lo publica mradermacher, un conocido cuantizador de la comunidad que convierte modelos en versiones ejecutables con llama.cpp y otros runners compatibles con GGUF. El modelo base es un transformer de tipo Gemma (la etiqueta interna indica "gemma4") con aproximadamente 7.518 millones de parametros totales, segun los pesos en safetensors.
 
-El modelo cuenta con aproximadamente 7.518 millones de parametros (7,5B), lo que lo situa en la gama media de modelos densos, con un tamano de repositorio de 76,9 GB que incluye todas las variantes de cuantizacion disponibles. Esta disenado exclusivamente para ingles y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El modelo resuelve la tarea de generar letras, estructuras de cancion e ideas de composicion a partir de instrucciones en lenguaje natural, y esta etiquetado como conversacional y compatible con endpoints. Su relevancia practica esta en que ofrece una version cuantizada que cabe en GPUs de consumo, algo que el modelo original en precision completa no permite con comodidad. El repositorio incluye cuantizaciones estaticas desde Q2_K hasta Q8_0 y f16, ademas de ficheros mmproj que sugieren un componente multimodal en el modelo base.
 
-Su relevancia actual radica en ser una de las pocas propuestas abiertas especificamente afinadas para generacion de letras y composicion musical, un nicho poco cubierto por los modelos generalistas. La disponibilidad de cuantizaciones GGUF desde Q2_K hasta f16 facilita su despliegue en hardware de consumo, aunque la informacion publica sobre arquitectura, contexto y entrenamiento es muy limitada.
+La licencia es Apache 2.0, lo que facilita el uso comercial, aunque conviene revisar las condiciones del modelo base original. El idioma declarado es unicamente ingles, y no se han publicado datos de benchmarks ni especificaciones detalladas de entrenamiento en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base etiquetada como "gemma4", detalles no disponibles) |
-| Parametros totales | 7.518.069.290 (aproximadamente 7,5B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (recuantizacion de los pesos originales en transformers/safetensors) |
+| Arquitectura | Transformer tipo Gemma (etiqueta "gemma4" en la model card) |
+| Parametros totales | 7.518.069.290 (aprox. 7,5 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta "gemma4" en los tags del repositorio, lo que sugiere que la base es un modelo de la familia Gemma (posiblemente una variante o version no publica ampliamente). El modelo original Vortexal2/kera-songwriter-e4b fue ajustado mediante LoRA, segun indican los tags "lora" y la referencia al adaptador base. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo es un ajuste fino del modelo Vortexal2/songwriter-e4b mediante LoRA, segun las etiquetas de la model card. La arquitectura subyacente es un transformer de la familia Gemma, con aproximadamente 7,5 mil millones de parametros. El proceso de cuantizacion realizado por mradermacher es estatico (convert_type: hf, output_tensor_quantised: 1), sin versiones ponderadas ni imatrix disponibles en el momento de la publicacion.
 
-La presencia de archivos mmproj (multi-modal projection) en las cuantizaciones indica que el modelo base tiene capacidades multimodales, presumiblemente vision, aunque la model card no lo confirma explicitamente. La recuantizacion realizada por mradermacher es de tipo "static" (sin imatrix), y el autor senala que las versiones con imatrix no estaban disponibles en el momento de la publicacion.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se aplicaron tecnicas de RLHF o DPO. La presencia de ficheros mmproj indica que el modelo base incorpora un componente multimodal (probablemente vision), aunque la model card no detalla su funcionamiento ni su integracion con la tarea de composicion de letras.
 
 ## Capacidades
 
-- Generacion de letras de canciones en ingles, incluyendo estructuras como estrofas, estribillos y puentes.
-- Composicion creativa orientada a songwriting y text-to-music.
-- Conversacion multi-turno (tag "conversational" en el repositorio).
-- Soporte multimodal potencial gracias a los archivos mmproj incluidos, aunque no confirmado en la documentacion.
-- Capacidad de ajuste fino adicional mediante LoRA, dado que el modelo original es un adaptador.
+- Generacion de texto conversacional en ingles, orientada a la composicion de letras de canciones.
+- Generacion de estructuras de cancion (versos, estribillos, puentes) e ideas tematicas.
+- Soporte multimodal aparente mediante los ficheros mmproj del repositorio, sin documentacion adicional.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
 - No se documenta soporte explicito de tool calling, function calling ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documenta modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- Generacion de letras para produccion musical: el modelo puede crear letras completas con estructura de cancion a partir de un prompt tematico, adecuado para compositores que necesitan borradores rapidos en ingles.
-- Asistencia a compositores en estudios de grabacion: integrado en un flujo local con llama.cpp u Ollama, permite iterar sobre versos y estribillos sin depender de servicios en la nube.
-- Prototipado de contenido para plataformas de text-to-music: sirve como generador de letras que alimenta pipelines de sintesis vocal o modelos de generacion musical.
-- Educacion musical y talleres de composicion: util como herramienta de apoyo para explorar estructuras liricas y metricas en ingles.
-- Generacion de jingles y contenido publicitario: la licencia Apache 2.0 permite uso comercial en campanas que requieran letras originales.
-- Creacion de contenido para redes sociales y videojuegos: letras tematicas para bandas sonoras de proyectos indie, con despliegue en GPU de consumo gracias a las cuantizaciones Q4.
-- Investigacion en generacion creativa: base para experimentos academicos sobre creatividad computacional y evaluacion de letras generadas.
+- Generacion de letras por encargo: el modelo puede producir borradores de letras a partir de una descripcion de tematica, genero y estructura, adecuado para compositores que necesitan material inicial rapido.
+- Asistencia a compositores en bloqueo creativo: se le puede pedir variaciones sobre un estribillo existente o alternativas de rima, aprovechando su ajuste especifico en songwriting.
+- Prototipado de canciones para produccion musical: integrado en un pipeline que genere letra y la pase a un sintetizador o modelo text-to-music, dado el tag text-to-music del repositorio.
+- Educacion musical: generacion de ejemplos de estructuras liricas para clases de composicion, con cuantizaciones ligeras ejecutables en portatiles.
+- Herramientas de escritura creativa: integracion en editores o asistentes que sugieran versos alternativos manteniendo el tono y la metrica.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (5,4 GB) permiten ejecutar el modelo en GPUs de consumo para pruebas y demos sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,5-5,5 GB con cuantizaciones Q2_K a Q4_K_M; 6-8 GB con Q5-Q8; 15-16 GB con f16.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para cuantizaciones altas; A100 o H100 para despliegues de produccion con f16 y alto throughput.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 6 GB o mas usando Q4_K_M (5,4 GB). Las variantes Q2_K (4,5 GB) permiten incluso GPUs de 4-6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI requeririan conversion a safetensors del modelo original.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~4,5 GB; Q4_K_M ~5,4 GB; Q8_0 ~8,1 GB; f16 ~15,2 GB. Anadir margen para el contexto y el componente mmproj (0,7-1,1 GB adicionales si se usa multimodal).
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M con contexto moderado; RTX 4090 o A100/H100 para f16 y contextos largos.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para cuantizaciones Q4 y Q5; 12 GB o mas para Q8_0.
+- Opciones de despliegue: llama.cpp, Ollama, y runners compatibles con GGUF; el modelo base es compatible con transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| kera-songwriter-e4b | 7,5B | No disponible | Apache 2.0 | Songwriting/letras | GGUF (este repo) y transformers |
-| Gemma 2 9B | 9B | 8K | Gemma license | Generalista | Amplia |
-| Mistral 7B | 7,3B | 32K | Apache 2.0 | Generalista | Amplia |
-| Llama 3.1 8B | 8B | 128K | Llama license | Generalista | Amplia |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| kera-songwriter-e4b-GGUF | ~7,5 mil millones | no disponible | Apache 2.0 | Letras de canciones (LoRA sobre Gemma) |
+| Modelos Gemma base de ~7B | ~7-8 mil millones | no disponible | Gemma license | Proposito general |
+| Alternativas especializadas en songwriting | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa es limitada porque no existen muchos modelos abiertos especializados en songwriting. Frente a los generalistas, kera-songwriter-e4b ofrece un ajuste especifico para letras, pero carece de la documentacion, contexto y benchmarks de los modelos de referencia.
+No se dispone de informacion suficiente para comparar rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se garantiza calidad en castellano ni otros idiomas.
-- La model card no documenta sesgos conocidos, pero al ser un modelo afinado sobre datos creativos puede reproducir estereotipos presentes en letras de canciones.
-- Riesgo de alucinacion en contenido factual; no es un modelo de conocimiento general.
-- No se dispone de informacion sobre la longitud de contexto, lo que limita la planificacion de conversaciones largas.
-- Las cuantizaciones Q2_K y Q3 pueden degradar notablemente la calidad creativa; se recomienda Q4_K_M o superior.
-- La ausencia de imatrix en las cuantizaciones puede reducir la calidad respecto a versiones optimizadas.
-- Aunque la licencia es Apache 2.0, el modelo base ("gemma4") podria estar sujeto a terminos adicionales de Google; conviene verificar la licencia del modelo original Vortexal2/kera-songwriter-e4b antes de uso comercial.
-- La documentacion es minima: no hay informacion sobre datos de entrenamiento, evaluacion ni limitaciones declaradas por el autor.
+- El modelo solo declara soporte de ingles; el uso en castellano producira resultados de calidad inferior.
+- Riesgo de alucinacion en contenido factual y en la coherencia de letras largas, comun en modelos ajustados con LoRA sobre bases pequenas.
+- No hay datos publicados sobre sesgos, evaluacion de calidad ni benchmarks, lo que dificulta validar su rendimiento en produccion.
+- La licencia Apache 2.0 del repositorio cuantizado no exime de revisar la licencia del modelo base original (Gemma), que puede imponer condiciones adicionales de uso comercial.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior.
+- No hay versiones imatrix ni ponderadas, por lo que la calidad de las cuantizaciones es la estandar de mradermacher.
+- El componente multimodal (mmproj) no esta documentado; su uso en produccion requiere validacion previa.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/kera-songwriter-e4b-GGUF
-- Modelo base original: https://huggingface.co/Vortexal2/kera-songwriter-e4b
-- Pagina de descargas de mradermacher: https://hf.tst.eu/model#kera-songwriter-e4b-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Modelo base: https://huggingface.co/Vortexal2/songwriter-e4b
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#kera-songwriter-e4b-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

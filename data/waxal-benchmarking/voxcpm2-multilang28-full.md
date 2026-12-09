@@ -2,102 +2,96 @@
 
 ## Resumen
 
-VoxCPM2 (identificador `waxal-benchmarking/voxcpm2-multilang28-full`) es una distribución del modelo de síntesis de voz VoxCPM 2 desarrollado por OpenBMB: un sistema TTS sin tokenizador de 2.290.065.984 parámetros (2,29B) entrenado sobre 2,36 millones de horas de audio multilingüe según la documentación oficial del proyecto. El repositorio analizado lo publica la cuenta `waxal-benchmarking`, contiene pesos en formato safetensors y ocupa 1.127,1 GB, lo que sugiere un conjunto con múltiples checkpoints o artefactos derivados más que un único fichero de pesos.
+WAXAL VoxCPM2 es un ajuste fino completo del modelo VoxCPM2 de OpenBMB (2.290 millones de parametros) sobre 28 lenguas africanas, desarrollado por el proyecto WAXAL en LyngualLabs. Se trata de un modelo de sintesis de voz (text-to-speech) con capacidad de clonacion de voz, disenado especificamente para lenguas de bajos recursos que habitualmente quedan fuera de los sistemas TTS comerciales. El checkpoint es de investigacion, no de produccion.
 
-El modelo aborda la generación de habla operando íntegramente en el espacio latente de AudioVAE V2, mediante un pipeline de cuatro etapas (LocEnc → TSLM → RALM → LocDiT) que produce audio nativo a 48 kHz. Sus capacidades declaradas incluyen diseño de voz a partir de prompts en lenguaje natural, clonación controlable y control de estilo, además de cobertura multilingüe amplia (30 idiomas y 9 dialectos chinos según la web del proyecto, aunque el nombre del repositorio apunta a 28 idiomas).
+La innovacion principal respecto al modelo base es la incorporacion de 28 etiquetas de idioma (`<lang:XX>`) registradas como tokens reales en el tokenizer y en la tabla de embeddings de texto, ya que VoxCPM2 original no dispone de mecanismo para especificar el idioma en inferencia y deduce la pronunciacion unicamente de la ortografia. El modelo base emplea una arquitectura de difusion autorregresiva sin tokenizer, con un codec AudioVAE congelado durante el ajuste.
 
-Su relevancia actual radica en que acerca la calidad y el control de un TTS de escala 2B al ecosistema abierto, con salida a 48 kHz nativa. No obstante, esta copia concreta presenta señales de cautela para producción: no declara licencia, no declara idiomas ni pipeline en la ficha de Hugging Face, acumula 27 descargas y 0 likes, y su tamaño de repositorio (1,1 TB) complica el despliegue directo.
+El entrenamiento se realizo sobre un total de 7.424 horas brutas de audio procedentes de la coleccion AfroNet, con remuestreo por temperatura cuadrada (peso proporcional a la raiz cuadrada de las horas) para equilibrar lenguas que varian en un factor de 35x entre la mayor (yoruba, 1.038,7 h) y la menor (acholi, 29,7 h). El resultado es un modelo capaz de sintetizar voz en lenguas como yoruba, swahili, kinyarwanda, igbo, hausa, amharico, oromo y otras hasta 28, con clonacion de voz opcional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de cuatro etapas (LocEnc → TSLM → RALM → LocDiT) sobre el espacio latente de AudioVAE V2; TTS sin tokenizador |
-| Parametros totales | 2.290.065.984 (2,29B) |
-| Parametros activos | No aplica / no disponible (no se documenta arquitectura MoE) |
-| Longitud de contexto | No disponible (modelo de síntesis de voz; no se documenta ventana de contexto textual) |
-| Tipos de cuantizacion | No disponible (el repositorio solo publica safetensors) |
-| Idiomas soportados | La ficha de Hugging Face no los declara; la web del proyecto indica 30 idiomas y 9 dialectos chinos; el identificador del repositorio sugiere 28 idiomas |
-| Licencia | No disponible |
+| Arquitectura | Difusion autorregresiva (diffusion-AR) sin tokenizer, con codec AudioVAE |
+| Parametros totales | 2.290.065.984 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el modelo base admite carga con `optimize=False`) |
+| Idiomas soportados | 28 lenguas africanas: yo, sw, rw, ig, ha, wal, luo, am, om, sid, tig, kik, kal, mlg, lug, dagr, som, ewe, ikp, wol, dagb, maa, sna, aka, nya, mas, lus, ach |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 1.127,1 GB |
-| Frecuencia de muestreo de salida | 48 kHz nativos (según documentación del proyecto) |
-| Datos de entrenamiento | 2,36 millones de horas de audio multilingüe (según documentación del proyecto) |
 
 ## Arquitectura y entrenamiento
 
-VoxCPM2 no es un transformer autoregresivo convencional de texto: es un sistema de síntesis de voz sin tokenizador que trabaja directamente en el espacio latente de un códec de audio (AudioVAE V2). La generación se organiza en cuatro etapas encadenadas —LocEnc, TSLM, RALM y LocDiT— que transforman la entrada (texto y, en su caso, referencia de voz o prompt de estilo) en representaciones latentes y, finalmente, en audio a 48 kHz. El enfoque «tokenizer-free» evita la discretización intermedia típica de los TTS basados en códecs de tokens discretos, lo que según el proyecto favorece la expresividad y la fidelidad de la clonación.
+El modelo parte de VoxCPM2 de OpenBMB, un TTS de difusion autorregresiva sin tokenizer que incorpora un codec AudioVAE. Durante el ajuste fino se congelo el codec AudioVAE y se entrenaron todos los demas parametros (ajuste completo). Antes de iniciar el entrenamiento se anadieron 28 tokens `<lang:XX>` al tokenizer y se redimensiono la tabla de embeddings de texto con filas inicializadas por la media, que luego se aprendieron durante el ajuste. Se trata de una ejecucion independiente desde cero, no construida sobre ajustes finos anteriores mas estrechos.
 
-En cuanto a entrenamiento, la documentación oficial indica 2,36 millones de horas de datos multilingües, un salto de escala respecto a la serie 1.x, que se traduce en mayor capacidad, calidad y controlabilidad. La información disponible no detalla la composición del dataset, el número de tokens de entrenamiento, ni si se aplicaron etapas de RLHF, DPO u optimización por preferencias; tampoco se documentan innovaciones como decodificación especulativa o atención lineal en esta ficha. Las versiones 2.x incorporan de forma explícita diseño de voz y control de estilo como funcionalidades de primera clase.
+Los datos proceden de la coleccion de habla AfroNet (7.424 horas brutas en total). Para compensar el desequilibrio de tamano entre lenguas se aplico remuestreo por temperatura cuadrada: peso proporcional a la raiz cuadrada de las horas, renormalizado para preservar el volumen total. Esto reduce las lenguas grandes al 58-97% de sus horas brutas y amplia las pequenas a 1,4-3,4x mediante submuestreo y repeticion controlada. El conjunto resultante contiene 2.929.563 filas de entrenamiento (clips) y 9.450 filas de validacion reservadas. El entrenamiento duro 44.000 pasos (aproximadamente 0,99 epocas sobre el conjunto remuestreado), con tamano de lote 3 x acumulacion de gradiente 11 x 2 GPU (lote efectivo 66), sobre 2x NVIDIA H200 mediante `torchrun` DDP, con tasa de aprendizaje 1e-5 y 100 pasos de calentamiento.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe: generación de habla en 30 idiomas y 9 dialectos chinos según la web del proyecto (28 idiomas según el identificador de este repositorio).
-- Salida de audio nativa a 48 kHz, sin necesidad de upsampling posterior.
-- Diseño de voz (voice design): creación de voces nuevas a partir de descripciones en lenguaje natural.
-- Clonación de voz controlable a partir de muestras de referencia, con grados de fidelidad variables según la documentación.
-- Control de estilo: ajuste de atributos expresivos y de estilo del habla mediante instrucciones.
-- Generación sin tokenizador en el espacio latente de AudioVAE V2, orientada a preservar matices prosódicos.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje de propósito general, sino un modelo de audio.
-- No se documentan capacidades de visión, audio de entrada o comprensión multimodal en la información disponible.
+- Sintesis de voz (text-to-speech) en 28 lenguas africanas, con etiqueta de idioma obligatoria (`<lang:XX>`) antepuesta al texto.
+- Clonacion de voz: acepta `prompt_wav_path` y `prompt_text` (transcripcion literal del audio de referencia) junto al texto etiquetado.
+- Generacion de audio controlable mediante `cfg_value` (valor de guia sin clasificador) e `inference_timesteps`.
+- Soporte de texto con ortografia nativa de cada lengua (por ejemplo, caracteres yoruba con diacriticos).
+- No dispone de soporte documentado de tool calling, agentes, vision ni audio de entrada.
+- Capacidades multilingues limitadas a las 28 lenguas listadas; el modelo base infiere pronunciacion de la ortografia, pero este ajuste anade el control explicito por etiqueta.
 
 ## Casos de uso
 
-- Audiolibros y contenido editorial: generación de narración en varios idiomas con voces diseñadas por prompt, aprovechando la salida a 48 kHz para distribución comercial de audio de alta calidad.
-- Doblaje y localización de vídeo: clonación de la voz del actor original y re-síntesis en otro idioma, manteniendo el timbre mediante la referencia de voz, con revisión humana obligatoria por posibles inestabilidades en entradas largas.
-- Asistentes de voz y agentes conversacionales: capa de TTS de baja latencia integrada junto a un LLM que gestione el diálogo; el control de estilo permite adaptar el tono (formal, cercano, informativo) según el contexto.
-- Accesibilidad: conversión de documentos, artículos o interfaces a audio para personas con discapacidad visual, con voces configurables por el usuario.
-- Videojuegos y contenidos interactivos: generación dinámica de líneas de diálogo para NPC con voces diferenciadas por personaje, evitando grabar cada variante de guion.
-- Sistemas de atención telefónica (IVR): mensajes y respuestas habladas personalizadas por marca, aprovechando el diseño de voz para mantener una identidad sonora coherente.
-- Producción de pódcast y contenido sintético: generación de episodios completos con múltiples locutores sintéticos y control de estilo por sección.
-- Prototipado de producto de voz: evaluación rápida de voces candidatas antes de contratar locución humana, usando clonación y diseño de voz como herramienta de maquetación.
+- Audiolibros y narracion en lenguas africanas: el modelo sintetiza texto largo en yoruba, swahili o amharico con pronunciacion controlada por etiqueta de idioma, adecuado para digitalizar contenidos educativos en lenguas con poca presencia en TTS comerciales.
+- Accesibilidad y lectura de pantalla: integracion en lectores de pantalla para usuarios de lenguas de bajos recursos, donde los sistemas convencionales no ofrecen voces nativas.
+- Locucion para medios locales: generacion de voces para radios comunitarias o podcasts en lenguas como hausa, igbo o wolof, con la posibilidad de clonar la voz de un locutor concreto a partir de una muestra de referencia.
+- Preservacion linguistica: creacion de archivos de audio en lenguas con pocos hablantes (acholi, masaaba, lusoga) a partir de textos escritos, apoyando la documentacion y ensenanza.
+- Prototipado de asistentes de voz: experimentacion con interfaces conversacionales en lenguas africanas antes de invertir en grabaciones de estudio, usando clonacion para mantener una identidad de voz coherente.
+- Investigacion en TTS multilingue: banco de pruebas para estudiar el equilibrio entre lenguas de distinto tamano, el efecto del remuestreo por temperatura cuadrada y la evaluacion con ASR y DNSMOS en lenguas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion automatica con CER basado en ASR (Omnilingual ASR de Meta, `omniASR_CTC_7B`) comparando la transcripcion del audio generado con el texto de entrada, y DNSMOS como proxy de naturalidad sin referencia. Los resultados piloto se obtuvieron con 5 clips de validacion reservados por lengua y sin voz de referencia.
+
+| Metrica | Resultado |
+|---|---|
+| DNSMOS (naturalidad) | 2,78-3,41 en las 28 lenguas, sin valores atipicos |
+| CER (ASR) | Dato no disponible en la informacion proporcionada (la model card menciona el metodo pero no los valores) |
+
+Advertencia del autor: DNSMOS esta entrenado con valoraciones de oyentes de ingles y lenguas de altos recursos, por lo que los valores deben interpretarse como relativos entre lenguas y checkpoints, no como absolutos. Varias lenguas presentan CER no trivial incluso en grabaciones humanas reales (por ejemplo, fante en un piloto previo de AfroNet obtuvo CER 0,49-0,57 sobre audio real), por lo que un CER de TTS sin esa linea base carece de significado.
 
 ## Requisitos de hardware
 
-- Pesos: con 2,29B parámetros, el almacenamiento necesario es de aproximadamente 9,2 GB en fp32, 4,6 GB en bf16/fp16, 2,3 GB en int8 y 1,2 GB en int4 (estimaciones derivadas del recuento de parámetros; el repositorio publica safetensors, presumiblemente en precisión completa o media).
-- VRAM de inferencia: se estima en torno a 6-8 GB en bf16/fp16 sumando pesos y memoria de activaciones del decodificador de audio; en int8 podría bajar a 3-4 GB. Son estimaciones, no cifras publicadas por el proyecto.
-- GPU recomendadas: para desarrollo y uso individual, RTX 3060 12 GB, RTX 4070/4080 y RTX 4090; para servicio en producción con concurrencia, A100 40/80 GB, H100 o L40S.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8-12 GB de VRAM en bf16/fp16 y en tarjetas de 4-6 GB con cuantización a int8/int4, siempre según estimaciones y no según requisitos oficiales.
-- Almacenamiento: descargar el repositorio completo implica 1.127,1 GB; conviene seleccionar únicamente los ficheros de pesos necesarios mediante descarga parcial.
-- Opciones de despliegue: no disponible en la información proporcionada. Al tratarse de un modelo de audio con pipeline propio (AudioVAE V2 + LocEnc/TSLM/RALM/LocDiT), requiere el código de inferencia del proyecto VoxCPM; no se documentan versiones GGUF ni integraciones con vLLM, llama.cpp, Ollama o TGI para esta variante.
-- Latencia y throughput: no disponible. El proyecto declara salida a 48 kHz, pero no se han encontrado cifras de RTF, latencia de primera muestra ni rendimiento por GPU.
-- Caveat de despliegue: el repositorio analizado no declara licencia ni pipeline, por lo que la viabilidad comercial debe verificarse antes de integrarlo.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 2.290 millones de parametros, en precision completa (fp32) serian aproximadamente 9,2 GB solo de pesos, y en fp16/bf16 unos 4,6 GB, mas el codec AudioVAE y los buffers de inferencia.
+- GPU recomendadas: el autor entreno con 2x NVIDIA H200; para inferencia se puede usar una sola GPU de gama alta (A100, H100) o consumer con suficiente VRAM.
+- Cabe en GPU consumer: probablemente si en RTX 4090 (24 GB) y RTX 3090 (24 GB) en fp16; en tarjetas de 8-12 GB requeriria cuantizacion, no documentada.
+- Opciones de despliegue: libreria `voxcpm` (con `load_denoiser=False` y `optimize=False`); `optimize=False` es obligatorio porque `torch.compile` conflicta con algunos entornos de inferencia como HF ZeroGPU Spaces.
+- Latencia y throughput: no disponibles. El autor indica que desactivar `optimize` reduce la velocidad pero evita fallos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VoxCPM2 (`waxal-benchmarking/voxcpm2-multilang28-full`) | 2,29B | 30 idiomas y 9 dialectos chinos según la web del proyecto; 28 según el identificador del repo | 48 kHz nativos | No disponible en este repositorio | Hugging Face, safetensors |
-| VoxCPM2 (`openbmb/VoxCPM2`, repositorio oficial) | 2,29B (mismo modelo base) | Según documentación oficial | 48 kHz nativos | No disponible en la información proporcionada | Hugging Face |
-| XTTS-v2 (Coqui) | No disponible en la información proporcionada | Multilingüe | No disponible | No disponible | Hugging Face |
-| CosyVoice 2 (Alibaba) | No disponible en la información proporcionada | Multilingüe (chino, inglés y otros) | No disponible | No disponible | Hugging Face |
-| OpenAudio / Fish Speech | No disponible en la información proporcionada | Multilingüe | No disponible | No disponible | Hugging Face |
+| WAXAL VoxCPM2 multilang28 | 2.290 M | No disponible | 28 lenguas africanas | Apache 2.0 | Hugging Face (28 descargas) |
+| openbmb/VoxCPM2 (base) | 2.290 M | No disponible | No disponible en la informacion | No disponible en la informacion | Hugging Face (modelo base) |
+| Otros TTS multilingue de bajos recursos | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Los datos de parámetros, licencia y especificaciones de los modelos alternativos no se han proporcionado en la búsqueda realizada, por lo que se marcan como «no disponible» en lugar de estimarse. El rasgo diferencial documentado de VoxCPM2 frente a la generación anterior de TTS abiertos es la combinación de escala 2B, pipeline sin tokenizador sobre latentes de AudioVAE V2 y salida nativa a 48 kHz.
+No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: la ficha de `waxal-benchmarking/voxcpm2-multilang28-full` no especifica licencia, por lo que no puede asumirse uso comercial libre. Es imprescindible verificar la licencia del repositorio oficial de OpenBMB antes de cualquier despliegue productivo.
-- Repositorio de terceros: los pesos los publica la cuenta `waxal-benchmarking`, no OpenBMB; conviene contrastar que los ficheros son idénticos a los del repositorio oficial antes de usarlos.
-- Inestabilidad documentada: la documentación oficial de VoxCPM 2.0 advierte de que el modelo puede mostrar inestabilidad ocasional, especialmente con entradas muy largas o muy expresivas.
-- Control de voz variable: aunque el diseño de voz y el control de estilo son funcionalidades de primera clase, la propia documentación señala que los resultados «pueden variar».
-- Idiomas: existe discrepancia entre el nombre del repositorio (28 idiomas) y la web del proyecto (30 idiomas y 9 dialectos chinos). La ficha de Hugging Face no declara ningún idioma, así que la cobertura real debe validarse empíricamente.
-- Riesgo de uso indebido en clonación: un sistema de clonación de voz con salida a 48 kHz puede emplearse para suplantación; requiere consentimiento explícito y mecanismos de verificación si se expone a usuarios finales.
-- Coste de almacenamiento y despliegue: 1.127,1 GB de repositorio complican el aprovisionamiento; es recomendable descargar solo los ficheros necesarios.
-- Sin benchmarks publicados: no hay datos de MMLU, HumanEval, GSM8K ni métricas de calidad de audio (MOS, WER, similitud de hablante) en la información disponible, por lo que la evaluación comparativa debe hacerse de forma interna.
-- Sin soporte documentado de integraciones: no se confirman versiones GGUF, ni compatibilidad con vLLM, llama.cpp, Ollama o TGI, lo que limita las opciones de escalado estándar.
-- No es un modelo de lenguaje: no debe esperarse razonamiento, tool calling ni generación de texto; su uso es exclusivamente de síntesis de voz.
-- Fecha de publicación anómala: la ficha indica creación el 2026-10-12, dato que conviene verificar antes de citarlo.
+- Checkpoint de investigacion: el autor advierte explicitamente que no esta pulido para produccion y que no debe usarse mas alla de la experimentacion.
+- La etiqueta `<lang:XX>` es obligatoria; omitirla produce un comportamiento no definido, ya que el modelo base no infiere el idioma.
+- Desequilibrio de datos: las lenguas pequenas (acholi 29,7 h, lusoga 39,0 h, masaaba 42,7 h) tienen mucha menos cobertura y probablemente peor calidad que yoruba o swahili.
+- Riesgo de sobreajuste y repeticion en lenguas pequenas por el remuestreo con repeticion controlada.
+- DNSMOS no es una metrica absoluta para estas lenguas; no debe usarse para afirmar calidad objetiva.
+- El CER de TTS carece de sentido sin la linea base de CER sobre audio humano real de la misma lengua.
+- No hay datos publicados de sesgos, alucinacion (en TTS, artefactos o pronunciacion incorrecta) ni latencia.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de investigacion del checkpoint desaconseja produccion sin validacion adicional.
+- `optimize=False` es necesario en ciertos entornos; no se documentan alternativas de cuantizacion ni despliegue en llama.cpp, vLLM u Ollama.
 
 ## Enlaces
 
-- Repositorio analizado en Hugging Face: https://huggingface.co/waxal-benchmarking/voxcpm2-multilang28-full
-- Repositorio oficial del modelo en Hugging Face (OpenBMB): https://huggingface.co/openbmb/VoxCPM2
-- Documentación oficial de VoxCPM 2: https://voxcpm.readthedocs.io/en/latest/models/voxcpm2.html
-- Documentación general de VoxCPM 2.0: https://voxcpm.readthedocs.io/en/latest/
-- Repositorio GitHub del proyecto (waydame/voxcpm): https://github.com/waydame/voxcpm
-- Sitio web del proyecto VoxCPM2: https://voxcpm.space/
+- Modelo en Hugging Face: https://huggingface.co/waxal-benchmarking/voxcpm2-multilang28-full
+- Modelo base VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
+- Proyecto WAXAL en Hugging Face: https://huggingface.co/waxal-benchmarking
+- LyngualLabs: https://lynguallabs.org
+- Demo Space: https://huggingface.co/spaces/Professor/voxcpm-multilingual28-demo
+- Coleccion AfroNet (datos de habla): https://huggingface.co/Professor
+- Omnilingual ASR (Meta): https://github.com/facebookresearch/omnilingual-asr

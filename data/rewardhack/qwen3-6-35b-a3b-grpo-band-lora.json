@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Topological superconductivity from unconventional band ... - Nature",
-      "url": "https://www.nature.com/articles/s41467-024-52156-1",
-      "snippet": "Sep 12, 2024 · Here, the authors propose a scheme for realizing topological superconductivity based on the bulk energy bands and …"
-    }
-  ]
+  "sources": []
 }

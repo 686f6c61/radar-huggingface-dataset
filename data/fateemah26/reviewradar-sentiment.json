@@ -55,13 +55,13 @@
   "benchmarks": [
     {
       "task": "Sentiment analysis",
-      "dataset": null,
+      "dataset": "UCI Roman Urdu + Amazon reviews (English), held-out test split",
       "metric": "Macro F1 (test)",
       "value": 0.677
     },
     {
       "task": "Sentiment analysis",
-      "dataset": null,
+      "dataset": "UCI Roman Urdu + Amazon reviews (English), held-out test split",
       "metric": "Accuracy (test)",
       "value": 0.679
     }

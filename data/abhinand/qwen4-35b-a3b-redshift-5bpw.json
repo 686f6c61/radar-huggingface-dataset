@@ -5,7 +5,7 @@
   "author": "abhinand",
   "url": "https://huggingface.co/abhinand/Qwen4-35B-A3B-RedShift-5bpw",
   "created_at": "2026-12-06T05:55:01.000Z",
-  "updated_at": "2026-12-06T11:29:51.000Z",
+  "updated_at": "2026-12-08T14:12:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,8 +35,8 @@
   "trending_score": 0,
   "parameters": 34856643219,
   "parameters_human": "34.86B",
-  "storage_bytes": 48435399238,
-  "storage_human": "48.4 GB",
+  "storage_bytes": 52584291103,
+  "storage_human": "52.6 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "abhinand/Qwen4-35B-A3B-RedShift-6bpw",
+  "renamed_at": "2026-12-09T05:53:07.407Z",
   "benchmarks": [],
   "sources": []
 }

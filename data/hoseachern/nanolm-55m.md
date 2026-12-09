@@ -2,104 +2,100 @@
 
 ## Resumen
 
-nanoLM-55M es un modelo de lenguaje causal (decoder-only) de 55.326.720 parámetros entrenado desde cero por HoseaChern, un autor individual, sobre un corpus en chino. Se trata de un experimento de escala reducida cuyo interés principal es metodológico: demuestra que es posible preentrenar un transformer tipo GPT funcional en una única GPU de consumo, concretamente una RTX 4060 Laptop con 8 GB de VRAM, en 15,04 horas y procesando 1.500 millones de tokens.
+nanoLM-55M es un modelo de lenguaje causal (decoder-only) de 55.326.720 parámetros, entrenado desde cero por HoseaChern sobre un corpus chino. Se trata de un proyecto educativo de reproducción: el objetivo declarado no es proponer una arquitectura novedosa, sino verificar de extremo a extremo el pipeline de preentrenamiento bajo un presupuesto realista, concretamente una única GPU RTX 4060 Laptop con 8 GB de VRAM durante 15,04 horas.
 
-La arquitectura es un transformer denso convencional de 12 capas y anchura 512, con FFN SwiGLU de dimensión oculta 1408, 8 cabezas de atención de dimensión 64, normalización Pre-LN RMSNorm, embeddings rotatorios RoPE con base 10000, QK-Norm y embeddings de entrada/salida atados. El contexto está fijado en 1024 tokens y el vocabulario es de 32.768 entradas mediante SentencePiece BPE.
+El modelo emplea una arquitectura transformer tipo GPT con 12 capas, anchura 512, 8 cabezas de atención de dimensión 64, FFN SwiGLU con dimensión oculta 1408, normalización Pre-LN RMSNorm, RoPE con base 10000 y atención causal SDPA con QK-Norm. La ventana de contexto está fijada en 1024 tokens y el vocabulario es de 32.768 entradas con tokenizador SentencePiece BPE. Los pesos están atados (input embedding y proyección de salida comparten matriz).
 
-Su relevancia es acotada: no compite con modelos de producción, sino que sirve como referencia reproducible de un pipeline completo de preentrenamiento de bajo coste, con informe técnico publicado, código de entrenamiento y evaluación de transferencia en tareas de clasificación en chino (THUCNews y ChnSentiCorp). Es adecuado para experimentación educativa, ablaciones arquitectónicas y como línea base de modelos en chino de tamaño muy reducido.
+La relevancia del modelo es fundamentalmente didáctica y de referencia: demuestra que es posible entrenar un LM chino funcional con 1.500 millones de tokens en hardware de consumo, con logs de experimentos y un informe técnico publicados. No está pensado para producción ni para tareas de razonamiento complejo, sino como caso de estudio reproducible y como base para experimentos de ajuste fino en clasificación de texto chino.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT), denso, Pre-LN RMSNorm, RoPE base 10000, atención causal SDPA con QK-Norm, FFN SwiGLU |
-| Parametros totales | 55.326.720 (embeddings atados) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (fija, sin extrapolación validada) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32; el autor menciona bf16 para inferencia en GPU) |
-| Idiomas soportados | chino (zh); inglés solo de forma incidental |
+| Arquitectura | Transformer decoder-only tipo GPT (Pre-LN, SwiGLU, RoPE) |
+| Parámetros totales | 55.326.720 (embeddings atados) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantización | no disponible (pesos publicados en fp32; el autor recomienda bf16 para GPU) |
+| Idiomas soportados | chino (zh); inglés incidental |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors), más config.yaml y tokenizer.json; librería PyTorch |
-| Capas / anchura | 12 / 512 |
-| Cabezas / dim. de cabeza | 8 / 64 |
-| FFN oculto | 1408 (SwiGLU) |
-| Vocabulario | 32.768 (SentencePiece BPE) |
-| Precision de pesos | fp32 |
-| Tamano del repositorio | 0,2 GB |
+| Formato de pesos | safetensors (model.safetensors), configuración en config.yaml, tokenizador en tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseño GPT clásico: pila de 12 bloques transformer con atención causal multi-cabeza (8 cabezas de 64 dimensiones), QK-Norm para estabilizar los productos query-key, normalización RMSNorm en configuración Pre-LN, activación SwiGLU en la FFN con dimensión intermedia 1408 y codificación posicional rotatoria RoPE con base 10000. Los embeddings de entrada y la proyección de salida están atados, por lo que el checkpoint solo almacena `token_embedding.weight` y la carga debe hacerse con `strict=False`. La atención usa SDPA causal y el sampler incorpora caché KV por defecto.
+El modelo es un transformer decoder-only con 12 capas y anchura 512. Cada bloque usa atención causal implementada con SDPA (scaled dot-product attention) e incorpora QK-Norm, una técnica de estabilización que normaliza las proyecciones de query y key antes del producto escalar. La FFN es SwiGLU con dimensión oculta 1408. La normalización es Pre-LN RMSNorm y las posiciones se codifican con RoPE de base 10000. El vocabulario de 32.768 tokens se construye con SentencePiece BPE. Los embeddings de entrada y la proyección de salida están atados, de modo que solo se almacena `token_embedding.weight` y `lm_head.weight` se ignora al cargar con `strict=False`.
 
-El preentrenamiento se realizó sobre el corpus tinybrain (split nano, alojado en ModelScope), con 986,7 millones de tokens de entrenamiento disponibles y 1.500 millones de tokens vistos en 15.274 pasos, lo que supone aproximadamente 1,5 épocas. El batch efectivo fue de 98.208 tokens por paso, con optimizador AdamW (betas 0,9 y 0,95, weight decay 0,1) y un schedule WSD con pico de learning rate 1e-3, 300 pasos de warmup y un 20 % de decaimiento. El entrenamiento se ejecutó en bf16 sobre una RTX 4060 Laptop de 8 GB durante 15,04 horas, alcanzando 50,6 K tokens/s con `torch.compile`. No se documenta ninguna fase de RLHF, DPO o SFT; el artefacto publicado son los pesos de preentrenamiento puros.
+El entrenamiento utilizó el corpus tinybrain (split nano, disponible en ModelScope), con 986,7 millones de tokens de entrenamiento, y el modelo vio 1.500 millones de tokens en 15.274 pasos. El batch efectivo fue de 98.208 tokens por paso. Se usó AdamW con betas (0,9; 0,95) y weight decay 0,1, con un schedule WSD (warmup-stable-decay) de learning rate pico 1e-3, 300 pasos de warmup y un 20 % de decay. El entrenamiento se ejecutó en fp32 con bf16 durante el cómputo, sobre una RTX 4060 Laptop de 8 GB, con un throughput de 50,6 K tokens por segundo usando `torch.compile`. No se menciona RLHF, DPO ni ajuste por instrucciones en la información disponible.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en chino con fluidez local (frases y párrafos cortos coherentes).
-- Modelado de lenguaje causal: útil como base para fine-tuning supervisado.
-- Clasificación de texto tras fine-tuning completo: el informe reporta macro-F1 de 0,9381 en THUCNews (14 clases) y 0,9150 en ChnSentiCorp.
-- Extracción de representaciones para probing lineal y adaptación con LoRA (evaluados como líneas base en el informe).
-- Tokenización BPE específica para chino con vocabulario de 32.768 entradas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso explícito, visión, audio ni modo "thinking".
-- Capacidad multilingüe prácticamente nula: el tokenizador y el corpus son chino-first.
+- Generación de texto causal en chino: completado de frases y continuación de prompts cortos.
+- Fluidez local: produce texto gramatical a nivel de frase y párrafo breve.
+- Clasificación de texto chino mediante ajuste fino completo: el autor reporta resultados en THUCNews (14 clases) y ChnSentiCorp.
+- Ajuste fino supervisado: el repositorio incluye baselines de inicialización aleatoria, linear probe y LoRA.
+- Inferencia con KV cache: el sampler incluido en el repositorio usa caché de claves y valores por defecto.
+- Ejecución en CPU y GPU: los pesos pueden cargarse en CPU y moverse a CUDA convirtiendo a bf16.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think) según la información disponible.
+- Multilingüe limitado: el tokenizador y el corpus son chino-first; la calidad en inglés es incidental.
 
 ## Casos de uso
 
-- Línea base reproducible para investigación en preentrenamiento: sirve para comparar variantes arquitectónicas (QK-Norm sí/no, SwiGLU frente a GELU, RoPE frente a posicional aprendido) con un coste de cómputo de una sola GPU de portátil.
-- Fine-tuning de clasificación de texto en chino: con un conjunto etiquetado pequeño, el modelo alcanza F1 superior a 0,91 en tareas de sentimiento, lo que lo hace útil para prototipos de moderación o categorización de reseñas.
-- Material docente: el repositorio incluye código de entrenamiento, evaluación y muestreo, lo que permite recorrer el ciclo completo de un LLM desde cero en un curso práctico.
-- Generación de texto de relleno o completion local en aplicaciones de demostración en chino, siempre que las salidas sean cortas (decenas de tokens) para evitar deriva de tema.
-- Experimentación con técnicas de eficiencia (cuantización, `torch.compile`, caché KV) en un modelo lo bastante pequeño como para iterar en minutos.
-- Base para estudios de destilación: al ser un modelo de 55 M, puede actuar como alumno en experimentos de destilación desde modelos mayores en chino.
-- Pruebas de pipelines de despliegue ligero en CPU, dado que el checkpoint en fp32 ocupa unos 0,2 GB y la inferencia no requiere GPU.
+- Estudio y reproducción de pipelines de preentrenamiento: sirve como referencia completa (código, logs, informe) para quien quiera replicar un entrenamiento de LM desde cero en una GPU de 8 GB, con todas las decisiones documentadas (WSD, QK-Norm, SwiGLU, throughput con `torch.compile`).
+- Clasificación de noticias chinas: ajuste fino completo sobre THUCNews con 14 clases, donde el autor reporta macro-F1 de 0,9381 ± 0,0009, adecuado para experimentos de transferencia en dominios periodísticos.
+- Análisis de sentimiento en chino: ajuste fino sobre ChnSentiCorp con macro-F1 de 0,9150 ± 0,0071, útil como baseline ligero en tareas de polaridad.
+- Base para experimentos de eficiencia: al ser un modelo pequeño con contexto de 1024 y pesos atados, permite probar técnicas de cuantización, destilación o poda con coste mínimo de cómputo.
+- Generación de texto de relleno o prototipado: para demos locales de completado de texto en chino donde la fluidez a nivel de frase sea suficiente y no se requiera coherencia de largo alcance.
+- Docencia de arquitecturas transformer: la implementación en el repositorio (configuración YAML, modelo GPT, sampler con KV cache) es un material didáctico directo para explicar atención causal, RoPE y QK-Norm.
+- Benchmark de infraestructura doméstica: el throughput reportado (50,6 K tok/s en RTX 4060 Laptop) sirve como referencia para calibrar expectativas de entrenamiento en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Pérdida de validación | 2,9349 nats/token |
-| Bits por token | 4,2342 |
-| Entropía unigrama del corpus (H1) | 11,8063 bit/token |
-| THUCNews 14 clases, macro-F1 (fine-tuning completo) | 0,9381 ± 0,0009 |
-| ChnSentiCorp, macro-F1 (fine-tuning completo) | 0,9150 ± 0,0071 |
+| Validation loss | 2,9349 nats/token |
+| Bits per token | 4,2342 |
+| Entropía unigrama del corpus H1 | 11,8063 bit/token |
+| THUCNews 14 clases, macro-F1 (fine-tune completo) | 0,9381 ± 0,0009 |
+| ChnSentiCorp, macro-F1 (fine-tune completo) | 0,9150 ± 0,0071 |
+| Throughput de entrenamiento | 50,6 K tok/s con `torch.compile` |
+| Tiempo de entrenamiento | 15,04 h en RTX 4060 Laptop (8 GB) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, C-Eval) en la información disponible. Las cifras de clasificación son medias sobre tres semillas y corresponden a fine-tuning completo; el informe incluye además líneas base de inicialización aleatoria, probing lineal y LoRA, pero sus valores no se detallan en la información proporcionada.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras de clasificación son medias sobre tres semillas; el informe incluye baselines de inicialización aleatoria, linear probe y LoRA.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en fp32: aproximadamente 0,25-0,3 GB para pesos, más caché KV y activaciones; en la práctica cabe en cualquier GPU con 2 GB o más.
-- VRAM en bf16: en torno a 0,15 GB para pesos; el autor indica llamar a `model.to("cuda").to(torch.bfloat16)` tras la carga.
-- GPU recomendadas: cualquiera moderna; el propio modelo se entrenó en una RTX 4060 Laptop de 8 GB. Para servir varias peticiones concurrentes son suficientes tarjetas de gama baja (GTX 1650, RTX 3050) o incluso A100/H100 si se busca throughput agregado.
-- Cabe holgadamente en GPU de consumo; también funciona en CPU, como muestra el ejemplo de la model card.
-- Opciones de despliegue: el autor proporciona código propio basado en PyTorch y safetensors (`nanolm.models.gpt.GPT`, `nanolm.eval.sample.generate`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ni se publican pesos en GGUF.
-- Throughput de entrenamiento documentado: 50,6 K tokens/s con `torch.compile` en una RTX 4060 Laptop. No se publican latencias ni throughput de inferencia.
+- VRAM estimada para inferencia: con 55,3 M de parámetros, los pesos en fp32 ocupan aproximadamente 221 MB; en bf16, unos 111 MB. La KV cache para contexto 1024 con 12 capas, 8 cabezas y dimensión 64 es pequeña (del orden de decenas de MB en bf16), por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; el autor entrenó en una RTX 4060 Laptop de 8 GB. Para inferencia, una GTX 1650, RTX 3050 o superior es más que suficiente.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU consumer modernas e incluso en CPU.
+- Opciones de despliegue: el repositorio oficial usa PyTorch con safetensors y un sampler propio con KV cache; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible. Al no publicarse pesos en GGUF, el despliegue con llama.cpp requeriría conversión manual.
+- Latencia y throughput: no se reporta latencia de inferencia; solo el throughput de entrenamiento (50,6 K tok/s). Dado el tamaño, la generación en GPU consumer debería ser de milisegundos por token, aunque no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nanoLM-55M | 55,3 M | 1024 | zh | Apache-2.0 | Entrenado desde cero en una GPU de 8 GB; sin benchmarks estándar publicados |
-| Qwen2.5-0.5B | 0,49 B | 32.768 | multilingüe | Apache-2.0 | Modelo de producción con RLHF y benchmarks publicados; requiere bastante más cómputo |
-| SmolLM2-135M | 135 M | 8192 | inglés principalmente | Apache-2.0 | Referencia de preentrenamiento pequeño con evaluación publicada; no orientado a chino |
-| GPT-2 small | 124 M | 1024 | inglés | MIT | Línea base histórica de escala comparable; sin soporte de chino |
+| nanoLM-55M | 55,3 M | 1024 | zh | Apache-2.0 | Hugging Face + GitHub |
+| GPT-2 small | 124 M | 1024 | en (principalmente) | MIT | Hugging Face |
+| TinyLlama-1.1B | 1,1 B | 2048 | en, zh | Apache-2.0 | Hugging Face |
+| Qwen2.5-0.5B | 0,49 B | 32.768 | multilingüe | Apache-2.0 | Hugging Face |
 
-La comparación con modelos de la misma categoría (menos de 200 M de parámetros) es desfavorable en cobertura funcional: nanoLM-55M no publica resultados en benchmarks estándar ni soporte multilingüe, y su contexto es de 1024 tokens. Su ventaja es la reproducibilidad completa del pipeline y el coste de entrenamiento (15 horas en hardware de consumo).
+La comparación es orientativa: nanoLM-55M es un proyecto educativo de 55 M de parámetros centrado en chino, mientras que las alternativas son modelos de producción de mayor tamaño y con contextos más amplios. No se dispone de benchmarks comunes que permitan una comparación directa de rendimiento; el autor no publica MMLU, HumanEval ni GSM8K. En tareas de clasificación china, los resultados reportados (macro-F1 0,9381 en THUCNews y 0,9150 en ChnSentiCorp) no son directamente comparables con los de los modelos anteriores sin ejecutar el mismo protocolo de ajuste fino.
 
 ## Limitaciones y advertencias
 
-- Con 55 M de parámetros y 1.500 millones de tokens, la fluidez es solo local; son esperables deriva de tema y repeticiones en generaciones largas.
-- Contexto fijo de 1024 tokens; no se ha validado extrapolación de longitud, por lo que superar esa ventana produce degradación no controlada.
-- Tokenizador y corpus son chino-first; la calidad en inglés es incidental y no debe asumirse para otros idiomas.
-- Los resultados de clasificación provienen de tareas relativamente sencillas (THUCNews, ChnSentiCorp) y no deben generalizarse a tareas más difíciles.
-- Riesgo de alucinación y de generar contenido factualmente incorrecto: el modelo no ha pasado por RLHF ni por filtrado de seguridad documentado.
-- No se documentan evaluaciones de sesgo; al entrenarse sobre un corpus web chino, es probable que herede sesgos del mismo.
-- La licencia del modelo es Apache-2.0, pero el corpus de preentrenamiento (tinybrain) y los conjuntos de clasificación conservan sus licencias originales, lo que puede condicionar el uso comercial derivado de esos datos.
-- La carga de pesos requiere `strict=False` por el atado de embeddings; un uso incorrecto puede dejar `lm_head` sin atar y degradar la generación.
-- Proyecto de autor individual, con 0 descargas y 0 likes en el momento de la consulta: no hay garantía de mantenimiento ni soporte.
+- Con 55 M de parámetros y 1,5 B tokens vistos, el modelo solo alcanza fluidez local; el autor advierte de deriva temática y repetición en generaciones largas.
+- La longitud de contexto está fijada en 1024 tokens y no se ha validado la extrapolación de longitud.
+- El tokenizador y el corpus son chino-first; la calidad en inglés es incidental y no debe asumirse.
+- Los resultados de clasificación corresponden a tareas relativamente fáciles según el propio autor, por lo que las ganancias de transferencia no deben generalizarse a tareas más difíciles.
+- Riesgo de alucinación: al ser un modelo pequeño entrenado con pocos tokens, la generación de hechos es poco fiable; no debe usarse como fuente de información.
+- Sesgos: no se documentan evaluaciones de sesgo; el corpus tinybrain puede contener sesgos propios de su procedencia.
+- Licencia Apache-2.0 permite uso comercial del modelo y los pesos, pero el corpus de preentrenamiento (tinybrain) y los datasets de clasificación conservan sus licencias originales, que deben verificarse por separado.
+- Para producción, el modelo no ofrece tool calling, agentes ni modo de razonamiento; su uso realista se limita a experimentación, docencia y ajuste fino en clasificación.
+- El checkpoint ata embeddings, por lo que la carga requiere `strict=False` para ignorar `lm_head.weight`; un uso incorrecto puede romper el atado de pesos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HoseaChern/nanoLM-55M
-- Repositorio de código: https://github.com/HoseaChern/nanoLM-55M
+- Repositorio GitHub: https://github.com/HoseaChern/nanoLM-55M
 - Informe técnico (PDF): https://github.com/HoseaChern/nanoLM-55M/blob/main/docs/report/report.pdf
-- Corpus tinybrain (ModelScope, split nano): no disponible (enlace directo no incluido en la información proporcionada)
+- Corpus tinybrain (ModelScope, split nano): no disponible como enlace directo en la información proporcionada

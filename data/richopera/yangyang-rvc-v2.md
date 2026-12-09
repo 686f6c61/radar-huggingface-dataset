@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Yangyang-rvc-v2 es un modelo de conversión de voz (voice conversion) basado en la arquitectura RVC v2 (Retrieval-based Voice Conversion), publicado por el usuario Richopera en Hugging Face. Convierte grabaciones vocales existentes a la voz de Yangyang, personaje del videojuego Wuthering Waves, cuya actriz de doblaje en chino es 虫虫. No genera voz a partir de texto: su entrada es audio, y su salida es ese mismo audio con el timbre del personaje, lo que lo sitúa en la categoría de audio-to-audio y de conversión de voz cantada (SVC).
+Yangyang-rvc-v2 es un modelo de conversión de voz (voice conversion, VC) basado en la arquitectura RVC v2 (Retrieval-based Voice Conversion) y entrenado con el framework Applio. Lo desarrolla el usuario Richopera y convierte pistas vocales existentes en la voz de Yangyang, personaje del videojuego Wuthering Waves, con doblaje en chino a cargo de 虫虫. A diferencia de los modelos texto-a-voz como GPT-SoVITS, este modelo recibe audio como entrada, no texto, y su aplicación principal es la conversión de voz cantada (singing voice conversion, SVC) para producir covers a partir de voces aisladas.
 
-El modelo se ha entrenado con el framework Applio sobre los pesos preentrenados oficiales de RVC v2, con un vocoder HiFi-GAN a 40 kHz, extracción de tono mediante RMVPE y embeddings de contenido ContentVec. El repositorio ocupa 2,1 GB e incluye 20 checkpoints (uno cada 10 épocas, de 10e a 200e) y dos índices de recuperación: uno completo de 991 MB con 313.847 frames y otro comprimido de 31,6 MB con 10.000 centroides.
+El modelo parte de los pesos preentrenados oficiales de RVC v2 y se ha afinado con 119,6 minutos de audio de diálogos y perfiles del personaje, segmentados en unas 3.294 clips. El resultado es un modelo de 40 kHz con vocoder HiFi-GAN, extracción de tono RMVPE y embeddings de contenido ContentVec, empaquetado en 20 checkpoints (uno cada 10 épocas) junto con un índice de recuperación completo de 991 MB y una versión comprimida de 31,6 MB.
 
-Su relevancia es acotada pero concreta: es un modelo de nicho para aficionados al doblaje y a la creación de covers, con una licencia propia restrictiva (Richopera Voice Model License v2.0) que limita el uso a fines no comerciales. No compite con modelos fundacionales de voz, sino que cubre una tarea muy específica de clonación de timbre sobre audio ya existente.
+Es relevante para quienes trabajan en pipelines de conversión de voz para doblaje, producción musical amateur o preservación de voces de personajes, porque ofrece un caso bien documentado de entrenamiento con Applio sobre hardware de consumo (RTX 5090) y unas guías de ajuste de tono calibradas por escucha. Su licencia propia restringe el uso comercial, lo que limita su adopción en producción sin acuerdo previo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RVC v2 (Retrieval-based Voice Conversion) con vocoder HiFi-GAN a 40 kHz |
+| Arquitectura | RVC v2 (Retrieval-based Voice Conversion) con vocoder HiFi-GAN, 40 kHz |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo audio-to-audio, no procesa texto) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en formato .pth, sin variantes cuantizadas publicadas) |
-| Idiomas soportados | zh (chino) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo audio-audio, no secuencial de texto) |
+| Tipos de cuantizacion | no disponible (checkpoints .pth de ~55 MB; no se documentan variantes cuantizadas) |
+| Idiomas soportados | chino (zh) |
 | Licencia | Richopera Voice Model License v2.0 (uso personal no comercial) |
-| Formato de pesos | .pth (checkpoints) e índices .index |
+| Formato de pesos | .pth (checkpoints) e índices .index de recuperación |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura RVC v2, un esquema de conversión de voz basado en recuperación (retrieval-based) que combina un extractor de características de contenido (ContentVec), un extractor de tono (RMVPE) y un decoder con vocoder HiFi-GAN que sintetiza la forma de onda a 40 kHz. El índice de recuperación actúa como memoria de timbre: almacena representaciones del hablante objetivo y las recupera en tiempo de inferencia para mejorar la fidelidad de la conversión. Se inicializó desde los pesos preentrenados oficiales de RVC v2 y se afinó con Applio.
+El modelo sigue la arquitectura RVC v2, un sistema de conversión de voz que combina un encoder de contenido (ContentVec) para extraer representaciones lingüísticas independientes del hablante, un extractor de tono RMVPE para el F0, y un decoder con vocoder HiFi-GAN que sintetiza la forma de onda a 40 kHz. La recuperación (retrieval) se apoya en un índice de vecinos que sustituye features del hablante de entrada por los del hablante objetivo, lo que mejora la similitud tímbrica. La inicialización usa los pesos preentrenados oficiales de RVC v2 y el entrenamiento se realizó con Applio.
 
-El entrenamiento se realizó sobre 1.269 archivos de audio (119,6 minutos, aproximadamente 3.294 clips tras segmentación automática), procedentes de diálogos de historia y perfiles de personaje del videojuego. Se ejecutaron 200 épocas y 82.400 pasos con batch size de 8, el 22 de septiembre de 2026, en una instancia cloud con RTX 5090 (24 GB), en unas 3 horas y 20 minutos. La pérdida final del generador fue de 25,572, con un mínimo de 16,473 en la época 80. El conjunto de datos es exclusivamente de habla, no de canto: la capacidad de cantar proviene del modelo preentrenado RVC v2, lo que limita el rendimiento en notas sostenidas y agudas.
+El dataset consta de 1.269 archivos (119,6 minutos, unos 3.294 clips tras segmentación automática) extraídos de diálogos de historia y perfiles del personaje, curado por jugadores. Se entrenaron 200 épocas y 82.400 pasos con batch size 8, en una instancia cloud con RTX 5090 (24 GB) durante aproximadamente 3 horas y 20 minutos. La pérdida final del generador fue 25,572, con mínimo de 16,473 en la época 80. No se documenta uso de RLHF ni DPO, al no tratarse de un modelo generativo de texto. El índice completo contiene 313.847 frames; el comprimido usa 10.000 centroides.
 
 ## Capacidades
 
-- Conversión de voz audio-to-audio: transforma una pista vocal aislada al timbre de Yangyang manteniendo el contenido lingüístico y la melodía.
-- Conversión de voz cantada (SVC): permite crear covers a partir de voces aisladas, con control de tono en semitonos.
-- Extracción de tono con RMVPE, con un rango medido en el conjunto de entrenamiento de 188–310 Hz (p10–p90) y mediana de 238 Hz.
-- Embeddings de contenido ContentVec para preservar la inteligibilidad del habla original.
-- Dos modos de índice: completo (mayor calidad) y comprimido (carga más rápida, con posibles artefactos).
-- 20 checkpoints intermedios que permiten comparar resultados entre épocas (recomendado comparar 200e, 150e y 80e).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo puramente de audio.
-- Capacidad multilingüe: no disponible; el modelo está etiquetado únicamente para chino.
+- Conversión de voz audio-a-audio: transforma una pista vocal aislada en la voz del personaje objetivo.
+- Conversión de voz cantada (SVC): permite generar covers a partir de voces secas.
+- Extracción de tono con RMVPE, con mediana de 238 Hz y rango p10–p90 de 188–310 Hz en el conjunto de entrenamiento.
+- Ajuste de tono por semitonos y formant shifting (recomendado desactivado).
+- Procesado de grabaciones largas mediante la opción Split Audio.
+- Soporte de dos índices de recuperación intercambiables (completo y comprimido) con los 20 checkpoints.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente de audio.
+- Capacidad multilingüe limitada al chino; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Creación de covers de canciones: se aísla la pista vocal, se convierte con el checkpoint 200e y el índice completo, y después se mezcla con la instrumentación original. El ajuste de tono se calibra por oído (por ejemplo, −4 semitonos para voces femeninas medias o +5 a +8 para masculinas).
-- Doblaje amateur de contenido de Wuthering Waves: se convierte el audio de un actor de doblaje aficionado al timbre de Yangyang para vídeos de fans, manteniendo la interpretación original.
-- Prototipado de voces para mods y proyectos de fangame: el modelo permite generar líneas de voz del personaje a partir de grabaciones propias, útil en fases de preproducción no comercial.
-- Comparación de checkpoints para investigación de calidad: los 20 checkpoints permiten estudiar la relación entre pérdida de entrenamiento y calidad perceptual (el mínimo de pérdida en 80e no coincide necesariamente con el mejor resultado auditivo).
-- Evaluación de pipelines RVC/Applio: sirve como caso de prueba realista para medir el efecto del índice completo frente al comprimido en artefactos y transiciones.
-- Educación y divulgación sobre conversión de voz: permite demostrar en talleres cómo funcionan ContentVec, RMVPE y la recuperación por índice sin necesidad de entrenar un modelo desde cero.
+- Producción de covers musicales: convertir una voz aislada de una canción en la voz de Yangyang, ajustando el tono según la guía del autor (por ejemplo, −4 semitonos para voces femeninas medias o +7 para voces masculinas) y añadiendo la instrumentación después de la conversión.
+- Doblaje de personajes en proyectos de fans: generar líneas de voz para mods o cortometrajes usando grabaciones secas de actores y el checkpoint de 150e o 200e según la calidad percibida.
+- Creación de contenido para vídeo: convertir narraciones o voces en off a la voz del personaje para vídeos de comunidad, siempre que se respete la licencia no comercial.
+- Investigación en conversión de voz: usar el modelo como referencia reproducible de un pipeline Applio entrenado con datos de un solo personaje y comparar checkpoints (80e, 150e, 200e) para estudiar la relación entre pérdida de entrenamiento y calidad perceptual.
+- Pruebas de robustez de RVC: evaluar cómo afectan la reverberación, la mezcla con acompañamiento o los pasajes agudos a la inteligibilidad y al timbre, dado que el autor documenta estas limitaciones con rangos de frecuencia concretos.
+- Educación y demostraciones: mostrar en talleres o clases el flujo completo de Applio (colocación de checkpoints en `logs/Yangyang/`, refresco de modelos, selección de índice y conversión) con un caso real y bien documentado.
+- Prototipado de herramientas de accesibilidad o entretenimiento: integrar la conversión en un pipeline local que reciba voces secas y devuelva audio convertido, asumiendo las restricciones de licencia para uso no comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta métricas de entrenamiento: pérdida final del generador de 25,572, mínimo de 16,473 en la época 80, 200 épocas, 82.400 pasos y batch size 8. No hay datos de MMLU, HumanEval, GSM8K ni de métricas de calidad de voz como MOS o similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de entrenamiento: pérdida final del generador de 25,572, mínimo de 16,473 en la época 80, 200 épocas y 82.400 pasos, y un rango de tono medido con RMVPE (mediana 238 Hz, p10–p90 188–310 Hz). No hay comparaciones numéricas con otros modelos de conversión de voz.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; cada checkpoint ocupa aproximadamente 55 MB y el índice completo 991 MB, por lo que el grueso del consumo proviene del índice cargado en memoria y del proceso de inferencia de Applio.
-- GPU recomendadas: el entrenamiento se realizó en una RTX 5090 (24 GB); para inferencia, una GPU consumer de gama media-alta con al menos 8 GB de VRAM es un punto de partida razonable, aunque no hay cifras oficiales.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas como RTX 3060, 4060, 4070 o superiores; el índice comprimido de 31,6 MB reduce el uso de memoria en previsualizaciones.
-- Opciones de despliegue: Applio (WebUI oficial, con carpeta `logs/Yangyang/`), y por extensión el ecosistema RVC. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. El tiempo de entrenamiento fue de aproximadamente 1 minuto por época en una RTX 5090.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento se realizó con una RTX 5090 de 24 GB, y la inferencia de RVC v2 suele requerir bastante menos, aunque el autor no publica cifras.
+- GPU recomendadas: RTX 5090 (usada en entrenamiento); para inferencia se puede usar cualquier GPU consumer con suficiente VRAM, si bien no se documentan mínimos.
+- Cabe en GPU consumer: probablemente sí, pero no se confirma en la información disponible.
+- Opciones de despliegue: Applio (WebUI), con checkpoints colocados en `logs/Yangyang/`; también es compatible con el ecosistema RVC (Retrieval-based Voice Conversion WebUI), aunque el autor solo documenta Applio.
+- Latencia y throughput: no disponibles. El entrenamiento tardó unas 3 horas y 20 minutos (aproximadamente 1 minuto por época).
+- Almacenamiento: el repositorio ocupa 2,1 GB, de los cuales 991 MB corresponden al índice completo y unos 55 MB por cada uno de los 20 checkpoints.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Idiomas | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | Contexto / frecuencia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Yangyang-rvc-v2 (Richopera) | RVC v2, audio-to-audio | Audio | zh | Richopera Voice Model License v2.0 (no comercial) | Hugging Face |
-| Yangyang-gpt-sovits-v2proplus (Richopera) | GPT-SoVITS, text-to-speech | Texto | zh | no disponible en la informacion proporcionada | Hugging Face |
-| RVC v2 preentrenado oficial | RVC v2, base | Audio | no disponible | no disponible en la informacion proporcionada | Repositorio RVC-Project |
+| Yangyang-rvc-v2 | RVC v2 (SVC/VC) | Audio | 40 kHz, índice de 313.847 frames | Richopera Voice Model License v2.0 (no comercial) | Hugging Face, 49 descargas |
+| Yangyang-gpt-sovits-v2proplus | GPT-SoVITS (TTS) | Texto | no disponible | no disponible en la información | Hugging Face (mismo autor) |
+| RVC v2 preentrenado oficial | RVC v2 (base) | Audio | 40 kHz | licencia del proyecto RVC | GitHub / Hugging Face |
 
-La comparación directa con modelos de la misma categoría (otros RVC v2 de personajes) no está disponible en la información proporcionada. La diferencia clave frente al modelo GPT-SoVITS del mismo autor es la modalidad: aquel parte de texto y este de audio, por lo que no son intercambiables.
+La comparación con el modelo GPT-SoVITS del mismo autor es la más directa: aquel genera voz desde texto y este desde audio, por lo que cubren tareas complementarias. Frente al RVC v2 preentrenado, este modelo aporta el timbre específico del personaje y un índice de recuperación entrenado, pero hereda las limitaciones de la arquitectura base. No se dispone de datos de benchmarks que permitan comparar rendimiento objetivo entre ellos.
 
 ## Limitaciones y advertencias
 
-- Distribución de tono estrecha: el rango p10–p90 de 188–310 Hz es más limitado que el de la mayoría de modelos del proyecto, lo que reduce la naturalidad fuera de esa banda.
-- Poco margen en notas agudas: los pasajes muy por encima de 310 Hz pueden sonar tensos o metálicos; en el análisis de *Riding a White Horse*, entre el 17 % y el 33 % de los frames superaban 310 Hz con −2 o −3 semitonos. Las notas graves pueden sonar apagadas o con crujido.
-- Requiere voces secas y aisladas: la instrumentación o la reverberación intensa en la entrada provocan ruido y roturas del timbre convertido.
+- Distribución de tono relativamente estrecha: el rango p10–p90 de 188–310 Hz es más limitado que el de otros modelos del proyecto, lo que puede forzar transposiciones y alterar el timbre percibido.
+- Poco margen en notas agudas: los pasajes muy por encima de 310 Hz pueden sonar tensos o metálicos; en el análisis de *Riding a White Horse*, entre el 17 % y el 33 % de los frames superaban 310 Hz con −2 o −3 semitonos. Las notas graves pueden sonar apagadas o chirriantes.
+- Requiere voces secas: el acompañamiento o la reverberación intensa en la entrada provocan ruido y roturas en el timbre convertido.
 - Los pasajes densos y el vibrato pueden reducir la inteligibilidad; las baladas lentas funcionan mejor.
-- Entrenado solo con habla: la capacidad de canto depende del preentrenado RVC v2, lo que limita las notas sostenidas y agudas.
-- Riesgo de alucinación acústica: el modelo puede introducir artefactos o sonidos no presentes en la entrada, especialmente con el índice comprimido.
-- Licencia restrictiva: la Richopera Voice Model License v2.0 permite uso personal no comercial y publicación no comercial de obras generadas con atribución obligatoria; la redistribución del modelo original está restringida. El uso comercial requiere consultar los términos del archivo LICENSE.md.
-- Implicaciones de derechos de imagen y voz: el modelo replica la voz de un personaje de un videojuego comercial y de su actriz de doblaje; su uso público debe respetar los derechos de Kuro Games y de la intérprete.
-- Sin datos de sesgo lingüístico más allá del chino: no se ha evaluado su comportamiento con entradas en otros idiomas.
+- Los datos de entrenamiento son solo de habla, no de canto: la capacidad de canto proviene del modelo preentrenado RVC v2, lo que limita el rendimiento en notas sostenidas y agudas.
+- Riesgo de alucinación no aplica en el sentido de texto, pero sí de artefactos y distorsiones en el audio generado.
+- Licencia restrictiva: la Richopera Voice Model License v2.0 permite uso personal no comercial y publicación no comercial de obras generadas con la atribución requerida; el uso comercial no está permitido sin acuerdo.
+- Idiomas: solo chino; no se documenta soporte para otras lenguas.
+- Posibles sesgos derivados del dataset de un único personaje y de las escenas y emociones cubiertas, que pueden no representar todos los registros.
+- Para producción, conviene validar el checkpoint y el índice elegidos (el mínimo de pérdida en 80e no garantiza la mejor calidad perceptual) y comprobar la licencia antes de distribuir cualquier resultado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Richopera/Yangyang-rvc-v2
 - Modelo GPT-SoVITS del mismo autor: https://huggingface.co/Richopera/Yangyang-gpt-sovits-v2proplus
-- Repositorio Applio: https://github.com/IAHispano/Applio
-- Repositorio RVC-Project: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
+- Dataset de voz: https://huggingface.co/datasets/Richopera/Yangyang-voice
+- Applio (framework de entrenamiento): https://github.com/IAHispano/Applio
+- Applio en Hugging Face: https://huggingface.co/IAHispano/Applio
+- RVC WebUI: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
 - RMVPE (DDSP-SVC): https://github.com/yxlllc/DDSP-SVC
-- Página del personaje en Wuthering Waves: https://wutheringwaves.kurogames.com/en/main/
-- Perfil de la actriz de doblaje 虫虫 en Bilibili: https://space.bilibili.com/1981409
-- Hilo de la comunidad AI Hobbyist: https://www.ai-hobbyist.com/thread-160090-1-1.html
-- Espejo en ModelScope: https://modelscope.cn/models/Richopera/Yangyang-rvc-v2
-- Ejemplo de audio (voces aisladas): https://img.imgbed.dev/file/1795205693456_riding_a_white_horse_yangyang_minus4_vocals.m4a
+- Wuthering Waves: https://wutheringwaves.kurogames.com/en/main/
+- Perfil de la actriz de voz 虫虫 en Bilibili: https://space.bilibili.com/1981409
+- Ejemplo de audio (vocales aisladas): https://img.imgbed.dev/file/1795205693456_riding_a_white_horse_yangyang_minus4_vocals.m4a

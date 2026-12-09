@@ -2,90 +2,97 @@
 
 ## Resumen
 
-RE-USE-Lite-Inworld-GGUF es la version cuantizada en formato GGUF de RE-USE-Lite-Inworld, un modelo de mejora de voz (speech enhancement) de tipo audio-a-audio desarrollado por el usuario Lucasgitguy-co. El modelo resuelve la tarea de eliminar ruido de fondo y mejorar la calidad de grabaciones de voz, transformando audio degradado en audio limpio dentro de la misma modalidad (audio a audio). Es relevante porque emplea una arquitectura basada en Mamba en lugar del transformer clasico, lo que permite inferencia eficiente en CPU mediante la herramienta audio.cpp.
+RE-USE-Lite-Inworld-GGUF es la version cuantizada en formato GGUF del modelo RE-USE-Lite-Inworld, un sistema de mejora de voz (speech enhancement) que opera como tarea audio-a-audio: recibe una senal de voz con ruido y devuelve la misma senal con el ruido suprimido. Lo desarrolla el usuario Lucasgitguy-co y se distribuye bajo licencia OpenMDW-1.1. El modelo base esta etiquetado con la familia `nemotron_reuse` y emplea una arquitectura basada en Mamba, lo que lo aleja de los transformers clasicos y lo orienta a procesamiento secuencial eficiente de audio.
 
-El modelo es extremadamente compacto: cuenta con 2.382.659 parametros totales segun los datos reales de safetensors, lo que lo situa en la categoria de modelos ultraligeros. Esta orientado exclusivamente al idioma ingles y se distribuye bajo la licencia OpenMDW-1.1. Su publicacion es reciente y cuenta con cero descargas y cero likes en el momento de la consulta, lo que indica que es un lanzamiento incipiente.
+La relevancia de esta ficha esta en su naturaleza: no es un modelo de lenguaje, sino un modelo de senal de audio con solo 2.382.659 parametros (unos 2,4 millones), extremadamente pequeno para los estandares actuales. Su interes practico reside en que puede ejecutarse en CPU mediante la herramienta audio.cpp (familia `reuse`), sin necesidad de GPU, lo que lo hace apto para entornos embebidos, preprocesado en pipelines de ASR o limpieza de audio en tiempo casi real.
 
-La version GGUF esta pensada para ejecutarse con audio.cpp (familia `reuse`), una herramienta que permite procesar audio en backend CPU. Existe tambien una version original en safetensors y una version MLX para hardware Apple. El modelo se entrena sobre el dataset VoiceBank-DEMAND-16k, un corpus de referencia en tareas de mejora de voz.
+La version GGUF se publico en diciembre de 2026 y esta pensada para inferencia ligera y portable. El autor reporta que la salida coincide estrechamente con la del modelo PyTorch original, de modo que las metricas de calidad del modelo base son aplicables a esta copia cuantizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba (audio-a-audio, speech enhancement) |
+| Arquitectura | Mamba (familia `nemotron_reuse`), audio-a-audio |
 | Parametros totales | 2.382.659 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
-| Idiomas soportados | ingles (en) |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | GGUF (original en safetensors, version MLX disponible) |
+| Idiomas soportados | en (ingles) |
+| Licencia | OpenMDW-1.1 (`openmdw-1.1`) |
+| Formato de pesos | GGUF (original en safetensors; tambien existe version MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura basada en Mamba, un modelo de espacio de estados (SSM) selectivo que sustituye la atencion cuadratica de los transformers por recurrencias lineales. En el contexto de mejora de voz, esta arquitectura procesa la senal de audio de entrada y genera una version mejorada de la misma, operando en la modalidad audio-a-audio. La etiqueta `mamba` en la model card confirma esta eleccion arquitectonica, y el pipeline declarado es `audio-to-audio`.
+El modelo emplea una arquitectura basada en Mamba, un modelo de espacio de estados (SSM) selectivo que procesa secuencias con coste lineal en lugar de la atencion cuadratica de los transformers. En el contexto de mejora de voz, esto permite manejar clips de audio de duracion variable de forma eficiente y con menor huella de memoria, algo coherente con un modelo de apenas 2,4 millones de parametros. La tarea declarada es audio-to-audio: la entrada y la salida son formas de onda, no texto.
 
-El entrenamiento se realizo sobre el dataset JacobLinCool/VoiceBank-DEMAND-16k, un corpus estandar en investigacion de speech enhancement que combina grabaciones de voz limpias con ruido DEMAND a 16 kHz. La model card remite a la carpeta `training/` del repositorio de GitHub para los detalles de entrenamiento y fine-tuning, y a `calibration/README.md` para la calibracion aplicable a este repositorio, con la herramienta lvw-calibrate. No se especifican en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base se entreno sobre el dataset VoiceBank-DEMAND-16k (JacobLinCool/VoiceBank-DEMAND-16k), un corpus estandar de mejora de voz con pares ruido/limpio a 16 kHz. El autor indica que el repositorio incluye documentacion de calibracion (`calibration/README.md`) y de entrenamiento y fine-tuning (`training/`), asi como herramientas de calibracion (lvw-calibrate) y scripts de entrenamiento y evaluacion en el repositorio de GitHub. No se especifican en la informacion disponible el numero de tokens, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables de forma tipica a un modelo de senal).
 
 ## Capacidades
 
-- Mejora de voz (speech enhancement): elimina ruido de fondo y artefactos de grabaciones degradadas.
-- Procesamiento audio-a-audio: recibe un fichero de audio y devuelve un fichero de audio mejorado.
-- Inferencia en CPU: la version GGUF esta disenada para ejecutarse con audio.cpp en backend CPU.
-- Soporte multilingue: limitado al ingles segun la model card.
-- Tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades especiales: arquitectura Mamba para eficiencia en secuencias de audio; variante MLX para Apple Silicon.
+- Mejora de voz (speech enhancement): suprime ruido de fondo de una senal de voz y devuelve el audio limpio.
+- Procesamiento audio-a-audio: entrada y salida en formato de onda (WAV), sin conversion a texto.
+- Operacion en CPU: disenado para ejecutarse sin GPU mediante audio.cpp.
+- Procesamiento de clips de duracion variable (el benchmark usa clips de 3 a 11 segundos).
+- Modelo de senal ligero (2,4 M de parametros), apto para entornos con recursos limitados.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No dispone de modo thinking, vision ni audio-texto.
 
 ## Casos de uso
 
-- Limpieza de grabaciones de podcast: el modelo puede procesar pistas de voz grabadas en entornos ruidosos y devolver audio limpio, adecuado por su pipeline audio-a-audio y su bajo coste computacional.
-- Preprocesado para sistemas de reconocimiento de voz (ASR): mejorar la relacion senal-ruido antes de alimentar un motor ASR reduce la tasa de error en transcripciones de audio degradado.
-- Videollamadas y telefonia VoIP: integrable como etapa de mejora en tiempo casi real en backend CPU gracias a sus 2,38 millones de parametros y a la inferencia ligera de Mamba.
-- Restauracion de archivos de audio historicos o de baja calidad: util para archivos de voz con ruido estacionario, entrenado sobre VoiceBank-DEMAND.
-- Preprocesado en pipelines de datos de voz para entrenamiento de otros modelos: limpiar corpus ruidosos antes de usarlos como datos de entrenamiento de modelos ASR o TTS.
-- Despliegue en dispositivos de borde (edge): al ser un modelo ultraligero y ejecutable en CPU con audio.cpp, puede integrarse en sistemas embebidos o portatiles sin GPU.
-- Prototipado e investigacion en speech enhancement: sirve como linea base reproducible con scripts de entrenamiento y evaluacion publicos en GitHub.
+- Preprocesado para ASR: limpiar el audio de entrada antes de pasarlo a un sistema de reconocimiento de voz, reduciendo el ruido y mejorando la tasa de acierto en entornos ruidosos; su ligereza permite encadenarlo sin coste apreciable.
+- Limpieza de grabaciones de reuniones y llamadas: eliminar ruido ambiental de grabaciones de 3 a 11 segundos o clips mas largos procesados por tramos, ejecutandose en CPU en servidores sin GPU.
+- Pipelines de voz en dispositivos embebidos: al pesar apenas 2,4 M de parametros y correr en CPU con audio.cpp, puede integrarse en dispositivos de borde (Raspberry Pi, moviles) para mejora de voz en tiempo casi real.
+- Preparacion de datasets de audio: normalizar y limpiar corpus de voz ruidosos antes de usarlos para entrenar otros modelos de ASR o TTS.
+- Transcripcion de podcasts y contenido web: limpiar el audio descargado antes de la transcripcion automatica, mejorando la calidad del texto resultante.
+- Prototipado e investigacion en mejora de voz: servir como linea base reproducible y ligera para comparar tecnicas de enhancement, con scripts de evaluacion y calibracion disponibles en el repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica una unica metrica de fidelidad de formato, no de calidad de mejora. Se midio el 2026-12-08 contra el modelo PyTorch original (commit `cf82b44`) en CPU, sobre ocho clips de voz ruidosa (hablantes de LibriTTS-R test-clean mezclados con ruido MUSAN a 0-10 dB, de 3 a 11 s), usando la relacion senal-a-diferencia de la salida mejorada (mayor es mas cercano; a 40 dB la diferencia es el 1 % de la amplitud de la senal).
+
+| Formato | Minimo | Media |
+|---|---:|---:|
+| GGUF (`model.gguf`, audio.cpp CPU) | 72,2 dB | 76,3 dB |
+
+El autor indica que la salida coincide estrechamente con PyTorch y que, por tanto, los resultados de calidad de la model card de RE-USE-Lite-Inworld son aplicables a esta copia. No se han publicado en la informacion disponible resultados de benchmarks de calidad (PESQ, STOI, SI-SDR) para este repositorio concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula en GPU; el modelo esta pensado para CPU (backend `cpu` en audio.cpp).
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente dado el tamano de 2,38 millones de parametros.
-- Cabe en GPU consumer: si, en cualquier GPU consumer, aunque no es necesario.
-- Opciones de despliegue: audio.cpp (familia `reuse`, comando `audiocpp_cli --task s2s --family reuse --model model.gguf --backend cpu --audio in.wav --out out.wav`); version MLX para Apple Silicon.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no aplica en la ruta principal; el modelo esta pensado para CPU y su tamano (2,4 M de parametros) implica una huella de memoria minima (del orden de decenas de MB segun cuantizacion, dato no confirmado en la informacion disponible).
+- GPU recomendadas: no se especifican; el modelo no requiere GPU. Cualquier GPU consumer (por ejemplo, RTX 4090) seria sobredimensionada para este modelo.
+- Cabe en cualquier GPU consumer e incluso en CPU y dispositivos embebidos.
+- Opciones de despliegue: audio.cpp (`audiocpp_cli --task s2s --family reuse --model model.gguf --backend cpu --audio in.wav --out out.wav`); existe tambien una version MLX para Apple Silicon.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| RE-USE-Lite-Inworld-GGUF | 2.382.659 | no disponible | speech enhancement | OpenMDW-1.1 | GGUF |
-| RE-USE-Lite-Inworld (original) | 2.382.659 | no disponible | speech enhancement | OpenMDW-1.1 | safetensors |
-| RE-USE-Lite-Inworld-MLX | 2.382.659 | no disponible | speech enhancement | OpenMDW-1.1 | MLX |
+| RE-USE-Lite-Inworld-GGUF | 2,4 M | Mejora de voz (audio-a-audio) | no disponible | OpenMDW-1.1 | GGUF, MLX |
+| RE-USE-Lite-Inworld (original) | 2,4 M | Mejora de voz | no disponible | OpenMDW-1.1 | safetensors |
+| Modelos de speech enhancement de mayor tamano (p. ej., Demucs, DeepFilterNet) | no disponible | Mejora de voz / separacion | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre modelos de terceros comparables en la documentacion proporcionada; las unicas alternativas documentadas son las otras distribuciones del mismo modelo (original y MLX).
+No se dispone en la informacion proporcionada de datos de rendimiento comparativos con alternativas de la misma categoria; la comparativa se limita a variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en ingles; no soporta otros idiomas segun la model card.
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- Entrenado sobre VoiceBank-DEMAND-16k, por lo que su rendimiento puede degradarse con tipos de ruido o dominios no representados en ese corpus.
-- Riesgo de artefactos o sobre-suavizado en la senal de audio mejorada, comun en modelos de enhancement de este tamano.
-- Licencia OpenMDW-1.1: es necesario revisar el fichero LICENSE del repositorio para confirmar las condiciones exactas de uso comercial.
-- Cero descargas y cero likes en el momento de la consulta: ecosistema de validacion practicamente inexistente, lo que implica riesgo de adopcion en produccion.
-- El repositorio indica un tamano de 0.0 GB, lo que puede reflejar que los pesos GGUF concretos no estan publicados o que el repositorio esta incompleto.
-- Dependencia de la herramienta audio.cpp, de terceros, para la ejecucion de la version GGUF.
+- Solo soporta ingles segun la model card; el rendimiento en otros idiomas no esta documentado.
+- Es un modelo de senal, no de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- Entrenado sobre VoiceBank-DEMAND-16k; puede generalizar mal a dominios de ruido o tipos de microfono no representados en ese corpus.
+- Riesgo de artefactos o sobre-suavizado en la senal mejorada, habitual en modelos de enhancement pequenos; no se documentan metricas perceptuales (PESQ/STOI) en esta ficha.
+- La licencia OpenMDW-1.1 debe revisarse antes de uso comercial; la model card la etiqueta como "other" con nombre `openmdw-1.1`.
+- Las variantes de cuantizacion GGUF concretas no estan detalladas en la informacion disponible; conviene verificar los archivos del repositorio.
+- El repositorio figura con 0,0 GB de tamano y 129 descargas, lo que sugiere un proyecto de autor individual sin validacion comunitaria extensa (0 likes).
+- No se han publicado resultados de benchmarks de calidad en la informacion disponible; el dato de 76,3 dB mide fidelidad respecto a PyTorch, no calidad de mejora.
 
 ## Enlaces
 
 - Hugging Face (GGUF): https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld-GGUF
-- Hugging Face (original): https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld
-- Hugging Face (MLX): https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld-MLX
-- Repositorio GitHub (codigo, entrenamiento y evaluacion): https://github.com/Gitguy268/re-use-lite-inworld
+- Modelo base (original): https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld
+- Version MLX: https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld-MLX
+- Repositorio de codigo, entrenamiento y evaluacion: https://github.com/Gitguy268/re-use-lite-inworld
+- Herramienta de inferencia audio.cpp: https://github.com/0xShug0/audio.cpp
 - Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
-- audio.cpp: https://github.com/0xShug0/audio.cpp
+- Repositorio lvw-clone (scripts de benchmark): https://github.com/Gitguy268/lvw-clone
 - Dataset VoiceBank-DEMAND-16k: https://huggingface.co/datasets/JacobLinCool/VoiceBank-DEMAND-16k

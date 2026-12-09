@@ -2,101 +2,85 @@
 
 ## Resumen
 
-QueryPatch-Qwen3.5-2B-SQLite es un adaptador LoRA de tipo PEFT publicado por el usuario jerru2007 sobre el modelo base Qwen/Qwen3.5-2B. Su proposito es muy concreto: reparar consultas SQLite 3 de solo lectura. El adaptador recibe el esquema de la base de datos, el resultado esperado, la consulta candidata y, opcionalmente, el mensaje de error de SQLite, y devuelve un objeto JSON con los campos `status`, `corrected_sql`, `explanation` y `error_type`. Cuando falta algun dato imprescindible, puede responder con `needs_clarification` y `corrected_sql` a null.
+QueryPatch-Qwen3.5-2B-SQLite es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario jerru2007 sobre el modelo base Qwen/Qwen3.5-2B. Su propósito declarado es la reparación de consultas SQLite de solo lectura en inglés: dado un query SQL que falla o es incorrecto, el adaptador ajusta el modelo base para proponer una versión corregida. No es un modelo completo, sino un conjunto de pesos delta que debe cargarse junto al modelo base mediante la librería PEFT.
 
-El modelo se entrena en el marco de la HackCulture Adaptive Intelligence Challenge mediante Adaption AutoScientist. El conjunto de entrenamiento supervisado consta de 1.440 ejemplos de instrucciones en ingles generados a partir de 12 plantillas de reparacion SQLite escritas a mano, sin aumentacion de dominio ni de diversidad. Se trata, por tanto, de un adaptador de cobertura estrecha y orientado a una tarea acotada, no de un modelo generalista.
+El checkpoint corresponde a la exportación del 5 de diciembre de 2026 de un experimento interno de la plataforma Adaption (identificador 1bed72df-00d6-4d1d-a924-9d93245a66f7), entrenado sobre un dataset de 1.584 filas con rango 16, alpha 32, tres épocas y tasa de aprendizaje 0,00005. El autor advierte explícitamente de que este checkpoint no ha sido evaluado de forma independiente y de que la puntuación 2/5 de la versión anterior no es aplicable a estos pesos nuevos.
 
-Su relevancia es limitada pero clara para un nicho: demuestra como un adaptador pequeno y barato de entrenar puede imponer un contrato de salida JSON estricto sobre un modelo de 2B y mejorar la validez estructural de las respuestas en tareas de reparacion de SQL. No obstante, los resultados publicados proceden de una suite de solo cinco casos, por lo que cualquier evaluacion debe tomarse con cautela.
+Se trata de un prototipo de investigación asistido por IA, con licencia Apache 2.0 y un tamaño de repositorio de 0,1 GB (coherente con un adaptador LoRA de rango bajo, no con un modelo completo). Su relevancia es limitada y acotada: sirve como ejemplo de adaptación ligera de un modelo pequeño a una tarea de dominio muy concreto (reparación de SQL sobre SQLite), no como un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-2B |
-| Parametros totales | no disponible (adaptador LoRA con rango 16; el modelo base es de 2B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-2B) |
-| Tipos de cuantizacion | no disponible (los pesos del adaptador se publican en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen3.5-2B |
+| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el modelo base Qwen3.5-2B tiene 2B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la model card) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre el modelo base Qwen3.5-2B, un transformer de 2.000 millones de parametros. La parte entrenada es un LoRA de rango 16 y alpha 32, exportado en formato PEFT. El entrenamiento se realizo durante tres epocas con una tasa de aprendizaje de 0,00005 sobre 1.440 ejemplos de instrucciones en ingles derivados de 12 plantillas de reparacion SQLite escritas a mano. No hubo aumentacion de dominio ni de diversidad, y se usaron las completaciones controladas originales.
+El adaptador aplica LoRA sobre el modelo base Qwen/Qwen3.5-2B, un transformer decoder-only de aproximadamente 2.000 millones de parámetros. Los hiperparámetros declarados son rango 16, alpha 32, tres épocas y tasa de aprendizaje 0,00005. El dataset de entrenamiento consta de 1.584 filas, según la página del dataset referenciada por el autor, orientadas a la reparación de consultas SQLite de solo lectura en inglés. No se especifica la composición detallada del dataset, el número de tokens ni si hubo etapas de RLHF o DPO; al tratarse de un adaptador de tarea, lo habitual es un ajuste supervisado, pero no se confirma en la información disponible.
 
-El export registro el identificador del proveedor de entrenamiento como `togethercomputer/Qwen3.5-2B` sin revision, mientras que la configuracion de publicacion apunta al checkpoint publico de Qwen usado para inferencia local. Segun la model card, los pesos del adaptador publicados coinciden byte a byte con el export de Adaption (SHA-256 `7c87f88fe292408faac1bbd08b9b0a6af729ee568ba797a896dad4799eb34549`). No se documenta uso de RLHF ni DPO; el entrenamiento es puramente supervisado.
+Un detalle técnico relevante es que la configuración de exportación original nombra togethercomputer/Qwen3.5-2B sin revisión fijada, mientras que la model card recomienda cargar con PEFT usando un modelo base público explícito (Qwen/Qwen3.5-2B). Esta discrepancia en el identificador del modelo base puede provocar errores de carga si no se corrige manualmente. El autor remite a manifest.json para el hash exacto y la procedencia de los pesos.
 
 ## Capacidades
 
-- Reparacion de consultas SQLite 3 de solo lectura a partir de esquema, resultado esperado, consulta candidata y mensaje de error opcional.
-- Generacion de una respuesta JSON con contrato fijo de cuatro campos: `status`, `corrected_sql`, `explanation` y `error_type`.
-- Deteccion de informacion faltante mediante el estado `needs_clarification`, con `corrected_sql` a null.
-- Clasificacion del tipo de error en el campo `error_type`.
-- Generacion de explicaciones en lenguaje natural sobre la correccion aplicada (calidad sujeta a revision manual segun el autor).
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (vision, audio, thinking mode): no documentadas para el adaptador; el modelo base se carga con `AutoModelForImageTextToText`, pero el adaptador no declara capacidades multimodales.
+- Reparación de consultas SQLite: el adaptador está entrenado para reescribir consultas SQL que fallan o son incorrectas sobre esquemas SQLite, en inglés.
+- Generación de texto: hereda las capacidades del modelo base Qwen3.5-2B, aunque el ajuste LoRA está especializado y puede degradar el comportamiento general fuera de la tarea.
+- Operación de solo lectura: el caso de uso declarado restringe las consultas a lectura, no a escritura ni a DDL.
+- Soporte de tool calling: no disponible (no se documenta en la model card).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma declarada.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Reparacion automatica de consultas en herramientas de BI: el adaptador puede recibir el esquema de una base SQLite y una consulta fallida generada por un usuario o por otro modelo, y devolver una version corregida con explicacion, integrandose en un asistente de analitica.
-- Validacion de SQL generado por LLM en pipelines de datos: tras la generacion de una consulta por un modelo mayor, QueryPatch actua como paso de correccion y normalizacion del contrato JSON antes de ejecutar contra la base de datos.
-- Asistentes de soporte para analistas de datos: dado un error de SQLite y el resultado esperado, el adaptador propone una correccion y clasifica el tipo de fallo, reduciendo el tiempo de depuracion manual.
-- Educacion y formacion en SQL: el campo `explanation` permite mostrar al estudiante por que su consulta era incorrecta y como se ha corregido, en un entorno controlado de solo lectura.
-- Automatizacion de pruebas de regresion SQL: integrado en un arnes de evaluacion que compara resultados de consultas contra filas esperadas en bases de datos ficticias, el adaptador puede reparar casos que fallen el contrato de salida.
-- Preprocesamiento en agentes de datos: como paso intermedio que garantiza una respuesta JSON valida y una consulta corregida antes de que un agente mayor decida si ejecutar o escalar la consulta.
-- Clasificacion de errores SQL en telemetria: el campo `error_type` permite agregar y monitorizar los tipos de fallo mas frecuentes en un sistema que genera SQL de forma automatica.
+- Reparación automática de consultas en herramientas de BI: integrar el adaptador en un asistente que reciba un query SQLite fallido y devuelva una versión corregida, aprovechando el ajuste específico sobre errores de sintaxis y esquema.
+- Asistencia en el editor SQL de aplicaciones de escritorio: sugerir correcciones en línea cuando el usuario comete un error de columna o de tabla en una base SQLite local, con el modelo base de 2B ejecutándose en el propio equipo.
+- Generación de migraciones de consultas legacy: traducir consultas antiguas que ya no funcionan contra el esquema actual a versiones válidas, revisando siempre la salida antes de aplicarla.
+- Soporte en pipelines de pruebas de datos: generar queries corregidas para tests de integración que validan el esquema de una base SQLite en CI, reduciendo el tiempo de depuración manual.
+- Formación y tutoriales de SQL: usar el adaptador como corrector didáctico que explica y reescribe consultas erróneas en entornos de aprendizaje, con la advertencia de revisar el SQL antes de ejecutarlo.
+- Prototipado de agentes de datos: emplear el adaptador como componente de reparación dentro de un agente mayor que consulta bases SQLite de solo lectura, siempre con validación humana y sandbox.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados proceden de una suite de cinco casos reservados (held-out) con esquemas escritos por separado, decodificacion determinista y la misma revision del modelo base para ambas variantes.
-
-| Casos SQLite reservados | Qwen base publico | Adaptador QueryPatch |
-|---|---:|---:|
-| Resultado correcto y respuesta valida | 1/5 | 2/5 |
-| Respuesta JSON valida de cuatro campos | 3/5 | 5/5 |
-
-El autor indica ademas que AutoScientist mostro una mejora del 79,8 %, metrica de la plataforma. En la suite reservada, ambos modelos preservaron filas duplicadas en el caso de operaciones de conjunto; QueryPatch corrigio el caso de precedencia booleana, pero sus reparaciones de particion de ventana y de join con NULL devolvieron filas incorrectas, y el caso de consulta recursiva excedio el presupuesto de instrucciones del evaluador. La calidad de las explicaciones requiere revision manual. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que el checkpoint no ha sido evaluado de forma independiente y que la puntuación 2/5 de la versión anterior no es aplicable a estos pesos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma especifica para el adaptador; al cargarse sobre Qwen3.5-2B en bfloat16, el modelo completo ronda los 4 GB de pesos, mas overhead de activaciones y contexto.
-- GPU recomendadas: no documentadas por el autor. Por tamano del modelo base, una GPU consumer con 8 GB o mas deberia ser suficiente en bfloat16; para cuantizacion de 4 bits, 4-6 GB.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de 2B del modelo base, aunque el autor no lo confirma.
-- Opciones de despliegue: Transformers + PEFT (metodo documentado en la model card). vLLM, llama.cpp, Ollama y TGI no estan documentados para este adaptador.
-- Latencia y throughput: no disponibles. La evaluacion uso bfloat16, decodificacion greedy, thinking desactivado y un limite de 512 tokens de completacion.
+- VRAM estimada para inferencia: el adaptador LoRA añade un coste marginal; el grueso corresponde al modelo base Qwen3.5-2B. En fp16 se estiman en torno a 4-5 GB para el modelo base; en cuantización de 8 bits, alrededor de 2-3 GB; en 4 bits, en torno a 1,5-2 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16; RTX 3060/4060, RTX 4090, A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB y RTX 4090, siempre que se cargue el modelo base en cuantización adecuada.
+- Opciones de despliegue: PEFT con transformers, vLLM (con soporte de adaptadores LoRA), llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF, y TGI con adaptadores.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de modelos comparables en la informacion proporcionada. Como referencia estructural, el adaptador se apoya en Qwen/Qwen3.5-2B (2B parametros, licencia del modelo base segun su propia model card) y se distingue de un modelo generalista por su especializacion en reparacion de SQLite y su contrato JSON fijo. No hay cifras de rendimiento comparables mas alla de la suite de cinco casos frente al modelo base.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QueryPatch-Qwen3.5-2B-SQLite | Adaptador LoRA sobre base de 2B | no disponible | Reparacion SQLite | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-2B (base) | 2B | no disponible | Generacion de texto general | segun model card del base | Hugging Face |
-| Alternativas especializadas en SQL | no disponible | no disponible | no disponible | no disponible | no disponible |
+| QueryPatch-Qwen3.5-2B-SQLite | Adaptador LoRA sobre 2B | No disponible | Reparacion SQLite | Apache 2.0 | Hugging Face (35 descargas) |
+| Qwen/Qwen3.5-2B (base) | ~2B | No disponible | Generico | No disponible en la informacion | Hugging Face |
+| Adaptadores SQL genericos sobre modelos de 2-7B | Variable | Variable | Text-to-SQL / reparacion | Variable | Variable |
+
+No se dispone de datos de rendimiento comparativos publicados para este adaptador frente a alternativas, por lo que la comparativa se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Cobertura de entrenamiento muy estrecha: 12 plantillas y 1.440 ejemplos, sin aumentacion de dominio ni diversidad.
-- Evaluacion sobre solo cinco casos reservados; los resultados no son estadisticamente significativos.
-- La metrica del 79,8 % procede de la plataforma de entrenamiento y no es una evaluacion independiente.
-- Fallos documentados en reparaciones de particion de ventana y de join con NULL, que devolvieron filas incorrectas.
-- El caso de consulta recursiva excedio el presupuesto de instrucciones del evaluador.
-- Solo soporta instrucciones en ingles; no se declaran otros idiomas.
-- Disenado exclusivamente para SQLite 3 de solo lectura; no se documenta soporte para otros dialectos SQL.
-- Riesgo de alucinacion: una consulta puede coincidir con los fixtures de prueba y fallar con otros datos, segun advierte el propio autor.
-- La calidad de las explicaciones no esta evaluada de forma automatica y requiere revision manual.
-- Recomendacion explicita del autor: revisar el SQL sugerido antes de usarlo contra una base de datos en produccion.
-- Licencia apache-2.0 para el adaptador, pero el uso esta sujeto tambien a la licencia del modelo base Qwen3.5-2B.
-- El identificador del proveedor de entrenamiento (`togethercomputer/Qwen3.5-2B`) no incluye revision, lo que introduce una posible ambiguedad sobre la procedencia exacta del base.
+- Checkpoint no evaluado de forma independiente: el propio autor lo advierte; no hay métricas que respalden su calidad.
+- Sesgos conocidos: no documentados; al entrenarse solo en inglés y sobre SQLite, el comportamiento fuera de ese dominio es incierto.
+- Riesgo de alucinación: alto en la generación de SQL; el autor recomienda revisar el SQL antes de usarlo con cualquier base de datos real.
+- Limitación de idioma: solo inglés declarado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B tiene su propia licencia que debe verificarse por separado.
+- Discrepancia en el modelo base: la configuración de exportación nombra togethercomputer/Qwen3.5-2B sin revisión; debe cargarse con un identificador explícito para evitar errores.
+- Uso en producción: no recomendado sin validación previa, sandbox y revisión humana; es un prototipo de investigación.
+- Operación de solo lectura: no debe emplearse para generar DDL ni escrituras sin controles adicionales.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/jerru2007/QueryPatch-Qwen3.5-2B-SQLite
-- Repositorio del proyecto: https://github.com/ANTOJERRIN/QueryPatch
-- Model card y licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- HackCulture Adaptive Intelligence Challenge: https://hackculture.io/hackathons/adaptive-intelligence-challenge
-- Bundle de evaluacion: https://huggingface.co/jerru2007/QueryPatch-Qwen3.5-2B-SQLite/blob/main/evaluation.zip
+- Hugging Face: https://huggingface.co/jerru2007/QueryPatch-Qwen3.5-2B-SQLite
+- Repositorio del proyecto e inference runner: https://github.com/ANTOJERRIN/QueryPatch
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

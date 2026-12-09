@@ -2,116 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-KF4-DenseINT8-QEngine es un checkpoint cuantizado del modelo Qwen/Qwen4-35B-A3B, publicado por el usuario bpx03 para su uso con el motor de inferencia QEngine (version 1.7.3 o superior). No se trata de un modelo entrenado desde cero, sino de una conversion de pesos pensada para ejecutar un modelo MoE de gran tamano en hardware de consumo: el checkpoint completo ocupa 46,1 GB y esta disenado para correr en una sola tarjeta de 24 GB de VRAM, o en dos tarjetas sin necesidad de P2P entre GPUs.
+Qwen4-35B-A3B-KF4-DenseINT8-QEngine es un checkpoint cuantizado del modelo Qwen/Qwen4-35B-A3B, un transformer MoE (mixture of experts) desarrollado originalmente por Alibaba Qwen. Este checkpoint lo publica el usuario bpx03 y esta empaquetado especificamente para QEngine, un motor de inferencia propio del mismo autor. El objetivo es ofrecer una version lista para ejecutar del modelo original con un consumo de VRAM reducido, manteniendo una calidad cercana al modelo en BF16.
 
-La propuesta tecnica del checkpoint es una cuantizacion mixta: los expertos enrutados se almacenan a 4 bits por peso con una rejilla simetrica no uniforme de 16 niveles (denominada "kf", con un bit de signo y 8 magnitudes, sin nivel cero) y escala fp16 por grupo de 128, redondeada con GPTQ. El experto compartido, las claves y valores de embedding por capa y las capas densas (atencion y proyecciones Gated DeltaNet) se mantienen en INT8. La cabeza MTP se conserva como en el modelo original.
+La cuantizacion combina expertos enrutados a 4 bits con una rejilla simetrica no uniforme de 16 niveles (denominada "kf"), escalas fp16 por grupo de 128 y redondeo GPTQ, mientras que el experto compartido, las proyecciones densas y las claves/valores por capa se mantienen en INT8. El resultado cabe en una sola GPU de 24 GB, o en dos tarjetas sin necesidad de P2P entre GPU.
 
-La relevancia de esta publicacion es practica: segun el autor, este checkpoint A-KF logra una divergencia KL frente al modelo BF16 de 0,0717 (frente a 0,0880 del checkpoint A con expertos INT4), con un 90,0 % de acuerdo en top-1, manteniendo practicamente la misma velocidad de decodificacion que el checkpoint A. Es, por tanto, una opcion intermedia orientada a quien prioriza fidelidad al modelo original sin renunciar al despliegue en una sola GPU.
+Es relevante porque permite desplegar un modelo de clase 35B (con 25.051.048.339 parametros reales en safetensors) en hardware de consumo y en servidores de una sola tarjeta, con velocidades de decodificacion de 293 tok/s en narrativa y 452 tok/s en codigo sobre una RTX 3090. Ademas incluye la torre de vision, la cabeza MTP y soporte opcional de drafts acelerados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con capas densas de atencion y proyecciones Gated DeltaNet (modelo base Qwen4-35B-A3B) |
-| Parametros totales | 25.051.048.339 (dato real de safetensors) |
-| Parametros activos | no disponible (el modelo base se denomina A3B, pero la cifra exacta de parametros activos no consta en la informacion proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos enrutados a 4 bits con rejilla "kf" de 16 niveles y escala fp16 por grupo de 128 (GPTQ); experto compartido, claves/valores de embedding y capas densas en INT8 |
-| Idiomas soportados | no disponible (la evaluacion menciona texto en ingles, japones y chino, pero no se declara una lista oficial) |
+| Arquitectura | Transformer MoE (qwen4_moe), con capas densas y proyecciones Gated DeltaNet |
+| Parametros totales | 25.051.048.339 (segun safetensors) |
+| Parametros activos | no disponible (el nombre indica A3B, es decir, aproximadamente 3B activos, pero no se confirma en la informacion disponible) |
+| Longitud de contexto | no disponible (la model card menciona prompts de 90K tokens en pruebas de prefill, pero no declara el contexto maximo) |
+| Tipos de cuantizacion | Expertos enrutados a 4 bits (rejilla kf de 16 niveles), experto compartido y capas densas en INT8, claves/valores por capa en INT8 |
+| Idiomas soportados | no disponible (el conjunto de evaluacion incluye texto en ingles, japones y chino) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (checkpoint para QEngine) |
+| Formato de pesos | safetensors (repo de 46.1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint hereda la arquitectura del modelo base Qwen/Qwen4-35B-A3B: un modelo de mezcla de expertos (MoE) con experto compartido y capas densas que incluyen atencion y proyecciones Gated DeltaNet. Incluye ademas una cabeza MTP (multi-token prediction) tal como la entrega el modelo original, junto con los ficheros que el motor utiliza para borradores (drafts) y para el prompt lookup. Esta disponible una torre de vision, que solo se activa con el flag `--vision 1`.
+El modelo base es un transformer con arquitectura MoE, con expertos enrutados y un experto compartido, ademas de proyecciones Gated DeltaNet en las capas densas. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion corresponde al modelo original Qwen/Qwen4-35B-A3B y no se reproduce aqui.
 
-No se ha realizado ningun entrenamiento adicional: la publicacion es una conversion de pesos del modelo base. El proceso de cuantizacion combina una rejilla simetrica no uniforme de 16 niveles para los expertos enrutados (un bit de signo y ocho magnitudes colocadas para pesos con distribucion normal, sin nivel cero), escala fp16 por grupo de 128 y redondeo GPTQ. El resto de componentes (experto compartido, claves y valores de embedding por capa y capas densas) se mantiene en INT8. El autor ofrece ademas un borrador opcional (RadixArk/Qwen4-35B-A3B-Dflash2) para acelerar la decodificacion especulativa.
+La innovacion principal de este checkpoint es el esquema de cuantizacion: los expertos enrutados usan 4 bits por peso con una rejilla simetrica no uniforme de 16 niveles (un bit de signo mas 8 magnitudes colocadas para pesos con distribucion normal, sin nivel cero), con escala fp16 por grupo de 128 y redondeo GPTQ. El experto compartido, las proyecciones densas (atencion, Gated DeltaNet) y las claves/valores por capa se mantienen en INT8. Se conserva la cabeza MTP original y se anaden ficheros para drafts y prompt lookup. Opcionalmente se puede descargar un modelo de drafts (RadixArk/Qwen4-35B-A3B-Dflash2) para acelerar la decodificacion especulativa. La torre de vision se incluye y se activa con el flag `--vision 1`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo base es un MoE de proposito general; el checkpoint conserva sus capacidades al nivel que permite la cuantizacion descrita.
-- Generacion de codigo: la evaluacion del autor incluye documentos de codigo en varios lenguajes y reporta velocidades de 452 tok/s en codigo y unos 600 tok/s en dos tarjetas (RTX 3090).
-- Matematicas: el conjunto de evaluacion incluye texto matematico, aunque no se aportan resultados de benchmarks especificos.
-- Vision: soportada mediante la torre de vision incluida, activable con `--vision 1`.
-- Decodificacion especulativa: compatible con la cabeza MTP del modelo original y con el borrador opcional Dflash2, gestionados por el motor QEngine.
-- Prompt lookup: el checkpoint incluye los ficheros que el motor usa para esta funcion.
-- Tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: la evaluacion menciona texto en ingles, japones y chino, pero no se declara una lista oficial de idiomas.
+- Generacion de texto y narrativa, con velocidades medidas de 293 tok/s en una RTX 3090 (single stream).
+- Generacion de codigo, con 452 tok/s en el mismo hardware y pruebas sobre documentos de codigo en varios lenguajes.
+- Razonamiento y matematicas, evaluado en el conjunto de held-out que incluye documentos de matematicas.
+- Capacidades multilingues parciales: el conjunto de evaluacion incluye Wikipedia en ingles, japones y chino.
+- Vision: la torre de vision esta incluida y se activa con `--vision 1`.
+- Decodificacion especulativa mediante la cabeza MTP y drafts opcionales (Dflash2) y prompt lookup.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en una sola GPU de 24 GB: el checkpoint esta disenado explicitamente para ejecutarse en una tarjeta de 24 GB con QEngine 1.7.3 o superior, lo que permite servir un MoE de gran tamano en estaciones de trabajo con una RTX 3090 o similar.
-- Servicio de inferencia de texto de alta velocidad: con 293 tok/s en narrativa y 452 tok/s en codigo en una RTX 3090 (valores por defecto del servidor, flujo unico), es adecuado para aplicaciones interactivas que requieran baja latencia de generacion.
-- Procesamiento de prompts largos: el autor reporta 0,61 s hasta el primer token con un prompt de 10K tokens y 5,1 s con uno de 90K en configuracion de dos tarjetas, lo que lo hace util para tareas de resumen o analisis de documentos extensos.
-- Evaluacion y comparacion de cuantizaciones: al publicarse junto a los checkpoints A, A-INT6 y B del mismo modelo base, sirve para medir el compromiso entre fidelidad (KL frente a BF16) y velocidad en un pipeline de investigacion sobre cuantizacion.
-- Generacion de codigo en local: la velocidad en codigo (452 tok/s en una tarjeta) y la presencia de documentos de codigo en su conjunto de evaluacion lo hacen apto para asistentes de programacion autoalojados.
-- Prototipado con vision: la torre de vision incluida permite experimentar con tareas multimodales activando `--vision 1`, sin necesidad de un checkpoint separado.
-- Aceleracion mediante decodificacion especulativa: la integracion con el borrador Dflash2 y la cabeza MTP permite aumentar el throughput en entornos donde el motor QEngine ya este desplegado.
+- Despliegue en una sola GPU de 24 GB: el checkpoint esta disenado para ejecutarse en una tarjeta de 24 GB (o dos sin P2P), lo que permite servir el modelo en estaciones de trabajo con RTX 3090 o RTX 4090 sin infraestructura de centro de datos.
+- Generacion de codigo en produccion: con 452 tok/s en codigo sobre RTX 3090, es adecuado para asistentes de programacion y autocompletado en entornos de desarrollo, integrable mediante el servidor de QEngine (`server/run.sh`).
+- Narrativa y generacion de contenido largo: los 293 tok/s en narrativa y el prefill de 0.61 s para prompts de 10K tokens permiten generar articulos, resumenes o guiones con baja latencia percibida.
+- Procesamiento de documentos extensos: el prefill de 5.1 s para prompts de 90K tokens en dos tarjetas habilita tareas de resumen y extraccion sobre documentos largos.
+- Evaluacion de calidad de cuantizaciones: con KL de 0.072 frente a BF16 y 90.0 % de acuerdo top-1, sirve como referencia para comparar esquemas de cuantizacion en pipelines de investigacion.
+- Modo de VRAM reducida: con QEngine 2.0.0 o superior se ejecuta en tarjetas de 8, 12 o 16 GB (80 / 136 / 240 tok/s en narrativa con memoria limitada en RTX 3090), util para prototipado en portatiles o GPUs de gama media.
+- Tareas con vision: activando `--vision 1` se puede usar la torre de vision incluida para tareas multimodales, aunque la model card no detalla el alcance exacto.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados en benchmarks estandar (MMLU, HumanEval, GSM8K). Los datos disponibles son metricas de fidelidad de cuantizacion y de velocidad:
-
-| Metrica | A-KF (este checkpoint) | A (INT4) | A-INT6 | B (INT4 denso) |
+| Metrica | A-KF (este checkpoint) | A-INT6 | A (INT4) | B (INT4 dense) |
 |---|---:|---:|---:|---:|
-| KL del siguiente token vs BF16 | 0,0717 | 0,0880 | 0,041 | 0,131 |
-| Acuerdo top-1 | 90,0 % | 88,9 % | no disponible | no disponible |
-| NLL en texto reservado (menor es mejor) | 0,020 por debajo de A | referencia | no disponible | no disponible |
-| Velocidad vs A | similar (paso de decodificacion +1-2 %) | referencia | -8 a -10 % (una conversacion, 2 tarjetas); -25 % con 4 | mas rapido que A |
-| Tarjetas necesarias | 1 o 2 | 1 o 2 | 2 | 1 o 2 |
+| KL next-token vs BF16 | 0.072 | 0.041 | 0.088 | 0.131 |
+| Acuerdo top-1 | 90.0 % | no disponible | 88.9 % | no disponible |
+| NLL en held-out vs A | -0.020 (mejor) | no disponible | referencia | no disponible |
+| Velocidad vs A | similar (decode +1-2 %) | -8 a -10 % (1 conversacion), -25 % (4 a la vez) | referencia | mas rapido que A |
+| Tarjetas necesarias | 1 o 2 | 2 | 1 o 2 | 1 o 2 |
 
-Velocidad medida en RTX 3090 (valores por defecto del servidor, 6 de diciembre de 2026, flujo unico):
+Rendimiento medido en RTX 3090, servidor por defecto, 6 de diciembre de 2026, single stream:
 
-| Escenario | 1 tarjeta | 2 tarjetas |
+| Metrica | 1 tarjeta | 2 tarjetas |
 |---|---:|---:|
-| Narrativa / codigo (tok/s) | 293 / 452 | 391 / ~600 |
-| Prefill 10K / 90K tokens (tiempo al primer token) | no disponible | 0,61 s / 5,1 s |
+| Narrativa (tok/s) | 293 | 391 |
+| Codigo (tok/s) | 452 | ~600 |
+| Prefill 10K tokens (TTFT) | no disponible | 0.61 s |
+| Prefill 90K tokens (TTFT) | no disponible | 5.1 s |
 
-La evaluacion de calidad se realizo sobre 35 documentos y 71,6K tokens (Wikipedia en ingles, japones y chino, codigo en varios lenguajes y matematicas).
+Modo de VRAM reducida (QEngine 2.0.0+, RTX 3090 con memoria limitada, narrativa single-stream): 80 tok/s en 8 GB, 136 tok/s en 12 GB, 240 tok/s en 16 GB.
 
 ## Requisitos de hardware
 
-- VRAM: el checkpoint esta pensado para una sola tarjeta de 24 GB; el repo ocupa 46,1 GB, por lo que en una GPU de 24 GB el motor debe gestionar el intercambio o la compresion interna segun su diseno (no se detalla en la informacion disponible).
-- Configuracion de dos tarjetas: soportada sin necesidad de P2P entre GPUs.
-- GPU recomendadas: RTX 3090 es la referencia medida por el autor; cualquier GPU con 24 GB de VRAM deberia ser candidata segun la afirmacion del autor.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB como la RTX 3090.
-- Despliegue: exclusivamente mediante QEngine 1.7.3 o superior (versiones anteriores rechazan el checkpoint al cargar). El comando de arranque es `server/run.sh 8080 --model models/Qwen4-35B-A3B-QE-KF`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 293 tok/s (narrativa) y 452 tok/s (codigo) en una RTX 3090; 391 tok/s y ~600 tok/s en dos tarjetas; primer token en 0,61 s (prompt de 10K) y 5,1 s (prompt de 90K) con dos tarjetas.
-- Borrador opcional: `RadixArk/Qwen4-35B-A3B-Dflash2`, descargable en la subcarpeta `dflash2` del modelo.
+- VRAM estimada: 24 GB para una tarjeta en modo normal; 8, 12 o 16 GB en modo de VRAM reducida (QEngine 2.0.0 o superior, mas lento).
+- Configuracion multi-GPU: dos tarjetas sin necesidad de P2P entre GPU.
+- GPU recomendadas: RTX 3090 (mediciones oficiales), RTX 4090 y GPUs de 24 GB en general; A100 y H100 no se mencionan en la informacion disponible.
+- Cabe en GPU de consumo: si, en RTX 3090 y previsiblemente en RTX 4090 (24 GB); tambien en GPUs de 8-16 GB con el modo de VRAM reducida.
+- Opciones de despliegue: QEngine 1.7.3 o superior (obligatorio; versiones anteriores rechazan el checkpoint al cargar). Compatible con Linux y Windows mediante el instalador. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 293/452 tok/s (narrativa/codigo) en una RTX 3090; 391/~600 tok/s en dos; TTFT de 0.61 s para 10K tokens y 5.1 s para 90K tokens en dos tarjetas.
 
 ## Comparativa con modelos similares
 
-Comparativa con los otros checkpoints QEngine del mismo modelo base publicados por el mismo autor:
+| Modelo | Parametros | Contexto | Calidad (KL vs BF16) | Velocidad | Tarjetas | Licencia |
+|---|---|---|---|---|---|---|
+| A-KF (este) | 25.05B (safetensors) | no disponible | 0.072 | referencia | 1 o 2 | no disponible |
+| A-INT6 | mismo base | no disponible | 0.041 | -8 a -10 % (1 conv.), -25 % (4 conv.) | 2 | no disponible |
+| A (INT4) | mismo base | no disponible | 0.088 | referencia | 1 o 2 | no disponible |
+| B (INT4 dense) | mismo base | no disponible | 0.131 | mas rapido que A | 1 o 2 | no disponible |
 
-| Checkpoint | Cuantizacion de expertos | KL vs BF16 | Velocidad relativa | Tarjetas |
-|---|---|---:|---|---|
-| A-KF (este) | 4 bits, rejilla kf | 0,072 | similar a A (+1-2 % en paso de decodificacion) | 1 o 2 |
-| A-INT6 | 6 bits | 0,041 | -8 a -10 % (una conversacion); -25 % con 4 | 2 |
-| A | INT4 | 0,088 | referencia | 1 o 2 |
-| B | INT4, denso INT4 | 0,131 | mas rapido que A | 1 o 2 |
-
-No se dispone de datos para comparar con alternativas de otros autores o con el modelo base sin cuantizar en terminos de benchmarks estandar.
+No se dispone de comparaciones con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del motor: solo funciona con QEngine 1.7.3 o superior; versiones anteriores lo rechazan al cargar. No se declara compatibilidad con otros runners.
-- Fidelidad limitada por cuantizacion: la divergencia KL de 0,0717 frente al BF16 y el 90,0 % de acuerdo top-1 implican que la salida no es identica al modelo original; en tareas sensibles a la precision puede ser preferible el checkpoint A-INT6, a costa de requerir dos tarjetas y perder velocidad.
-- Licencia no disponible: no consta la licencia del checkpoint ni la del modelo base en la informacion proporcionada, por lo que no puede confirmarse el uso comercial.
-- Idiomas no declarados: aunque la evaluacion cubre ingles, japones y chino, no hay una lista oficial de idiomas soportados.
-- Riesgo de alucinacion: no se aportan datos especificos; es un riesgo inherente al modelo base y no se documenta mitigacion.
-- Sesgos: no disponible.
-- Contexto maximo: no se especifica la longitud de contexto soportada.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 6 de diciembre de 2026; se trata de una publicacion muy reciente y sin validacion independiente.
-- Parametros: el dato real de safetensors (25.051.048.339) no coincide con la denominacion comercial "35B" del modelo base; conviene verificar el conteo antes de dimensionar el despliegue.
+- Requiere QEngine 1.7.3 o superior; versiones anteriores rechazan el checkpoint al cargar, lo que limita la portabilidad a otros motores de inferencia.
+- La cuantizacion introduce perdida de calidad respecto a BF16: KL de 0.072 y acuerdo top-1 del 90.0 %, inferior al checkpoint A-INT6 (KL 0.041) a costa de velocidad y de requerir dos tarjetas.
+- El modo de VRAM reducida (8-16 GB) es notablemente mas lento (80-240 tok/s frente a 293 tok/s en 24 GB).
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; hay que consultar la licencia del modelo base Qwen/Qwen4-35B-A3B.
+- Idiomas soportados no declarados; la evaluacion solo cubre ingles, japones y chino, ademas de codigo en varios lenguajes.
+- Longitud de contexto maxima no declarada, aunque se han probado prompts de 90K tokens.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; se heredan del modelo base.
+- El checkpoint es una publicacion de un tercero (bpx03), no del equipo oficial de Qwen, por lo que la trazabilidad del proceso de cuantizacion depende de la documentacion del autor.
+- La torre de vision solo se activa con `--vision 1`; su comportamiento por defecto no esta detallado.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/bpx03/Qwen4-35B-A3B-KF4-DenseINT8-QEngine
+- Hugging Face: https://huggingface.co/bpx03/Qwen4-35B-A3B-KF4-DenseINT8-QEngine
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de QEngine: https://github.com/bpx03/QEngine
+- Repositorio QEngine: https://github.com/bpx03/QEngine
 - Documentacion del modelo en QEngine: https://github.com/bpx03/QEngine/blob/main/docs/models/qwen4-35b-a3b.md
+- Guia de Windows: https://github.com/bpx03/QEngine/blob/main/docs/windows.md
 - Checkpoint A-INT6: https://huggingface.co/bpx03/Qwen4-35B-A3B-INT6-DenseINT8-QEngine
-- Checkpoint A: https://huggingface.co/bpx03/Qwen4-35B-A3B-INT4-DenseINT8-QEngine
-- Checkpoint B: https://huggingface.co/bpx03/Qwen4-35B-A3B-INT4-DenseINT4-QEngine
-- Borrador Dflash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Checkpoint A (INT4): https://huggingface.co/bpx03/Qwen4-35B-A3B-INT4-DenseINT8-QEngine
+- Checkpoint B (INT4 dense): https://huggingface.co/bpx03/Qwen4-35B-A3B-INT4-DenseINT4-QEngine
+- Drafts opcionales: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

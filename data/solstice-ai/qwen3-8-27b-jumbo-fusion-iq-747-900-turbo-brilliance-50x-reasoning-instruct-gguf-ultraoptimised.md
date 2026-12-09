@@ -2,97 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-27B Jumbo-Fusion IQ-747-900 Turbo-Brilliance 50X Reasoning Instruct (GGUF UltraOptimised) es una cuantizacion GGUF curada por Solstice-AI sobre el modelo base de DavidAU, a su vez un fusion multi-etapa construido sobre la arquitectura Qwen3.8-27B del equipo Qwen de Alibaba. El modelo combina veinte modelos fundacionales en un unico checkpoint de 27.320.697.856 parametros, orientado a razonamiento explicito, generacion de codigo y tareas de agente con cadenas de pensamiento largas.
+Qwen3.8-27B-Jumbo-Fusion-IQ-747-900-Turbo-Brilliance-50X-Reasoning-Instruct es una distribución en formato GGUF de un modelo de lenguaje de 27.320 millones de parámetros (27,3B) construido por DavidAU mediante la fusión de veinte modelos fundacionales sobre una base Qwen3.8-27B de Alibaba. Esta versión concreta la empaqueta y cuantiza Solstice-AI bajo su pipeline "UltraOptimised" con calibración NEO-Imatrix MAX, y se publica con licencia Apache 2.0 en Hugging Face.
 
-La propuesta diferencial del autor es un supuesto rendimiento de 747 en ARC-C y 900 en ARC-E, que segun la model card situa al modelo en la "zona de inteligencia de OpenAI, Claude y Gemini". Estas cifras no vienen acompanadas de una metodologia reproducible en la informacion disponible y deben tratarse con cautela. El modelo incorpora ademas cabezas de prediccion multi-token (MTP) para decodificacion especulativa, con una aceleracion declarada de 2,5x a 3,1x en el decode.
+El modelo se presenta como una variante orientada a razonamiento e instrucciones, con modos de operación precalibrados que el autor denomina "15 AI Constructs" (profesor universal, arquitecto de software sénior, analista de investigación profunda, agente autónomo, entre otros) y una capa de "Turbo-Brilliance 50X" que inyecta primings de razonamiento estructurado. Incorpora además cabezas de predicción multi-token (MTP) para decodificación especulativa, que el autor cifra en una mejora de throughput de decodificación de 2,5x a 3,1x en runtimes compatibles.
 
-El repositorio se distribuye unicamente en formato GGUF con cinco niveles de cuantizacion (de IQ3_M a Q8_0), lo que lo hace desplegable en llama.cpp y Ollama sobre hardware de consumo. La licencia declarada es Apache 2.0. El modelo esta pensado para desarrolladores que necesitan un modelo local de razonamiento de ~27B con contexto de 32K y soporte de 12 idiomas.
+Es relevante ahora porque combina un tamaño manejable en GPUs de consumo (16,6 GB en Q4_K_M) con un contexto nativo de 32.768 tokens según los ejemplos de despliegue de la model card, y porque el ecosistema de cuantizaciones GGUF permite ejecutarlo en llama.cpp y Ollama sin infraestructura dedicada. Las cifras de benchmark que declara el autor (747 en ARC-C y 900 en ARC-E) no vienen acompañadas de una metodología reproducible en la información disponible, por lo que deben tratarse con cautela.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con atencion lineal (base Qwen3.8-27B), fusion multi-modelo, cabezas MTP |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 32.768 tokens (valor configurado en los ejemplos de despliegue de la model card) |
-| Tipos de cuantizacion | IQ3_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Arquitectura | Transformer híbrido con atención lineal (base Qwen3.8-27B), fusionado y con cabezas MTP de predicción multi-token |
+| Parámetros totales | 27.320.697.856 (27,3B) |
+| Parámetros activos | no disponible (no se declara como MoE) |
+| Longitud de contexto | 32.768 tokens (según ejemplos de despliegue de la model card) |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ3_M (calibración NEO-Imatrix MAX) |
 | Idiomas soportados | en, zh, ar, de, fr, hi, it, ja, ko, pt, ru, es |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (calibracion NEO-Imatrix MAX) |
+| Formato de pesos | GGUF (repo de 126,2 GB con múltiples cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura hibrida de atencion lineal de Qwen3.8-27B, sobre la que DavidAU aplica un proceso de fusion multi-etapa que integra caracteristicas de veinte modelos fundacionales. La model card describe tres innovaciones principales: Turbo-Brilliance 50X, que inyecta "primers" de razonamiento estructurado para reducir tokens exploratorios; quince constructos de IA precalibrados (Universal Teacher, Senior Architect Coder, Deep Research Analyst, Autonomous Agent, entre otros) que se activan sin andamiaje externo; y cabezas de prediccion multi-token (MTP) para decodificacion especulativa.
+La base es la arquitectura Qwen3.8-27B de Alibaba, descrita por el autor como un transformer híbrido con atención lineal, sobre la que DavidAU aplica una fusión multi-etapa de veinte modelos fundacionales ("Jumbo-Fusion"). El proceso de fusión no se detalla en la información disponible: no se especifican los modelos de origen individuales, los pesos de mezcla, ni si hubo una fase posterior de ajuste fino supervisado o de preferencias (RLHF/DPO). Los datasets declarados en los metadatos son DavidAU/Polar-STRICT-Datasets, DavidAU/F451-STRICT-Datasets y Solstice-AI/Solace-1.0-Omni, sin cifras de tokens ni composición publicadas.
 
-La cuantizacion emplea la suite NEO-Imatrix MAX, que segun el autor aplica una calibracion ponderada por precision para proteger cabezas de atencion criticas en las capas de razonamiento profundo. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. Los datasets referenciados en los metadatos son DavidAU/Polar-STRICT-Datasets, DavidAU/F451-STRICT-Datasets y Solstice-AI/Solace-1.0-Omni.
+Las innovaciones técnicas que declara la model card son tres. Primero, "Turbo-Brilliance 50X", que según el autor inyecta primings de razonamiento estructurado para concentrar el cómputo en la ejecución en lugar de en tokens exploratorios. Segundo, los "15 AI Constructs", modos operativos precalibrados que se activan sin andamiaje externo. Tercero, las cabezas MTP (multi-token prediction) heredadas del diseño de Qwen, que habilitan decodificación especulativa con una aceleración declarada de 2,5x a 3,1x. La cuantización emplea calibración NEO-Imatrix MAX, que el autor describe como una ponderación de precisión que protege cabezas de atención críticas en capas de razonamiento profundo. Ninguna de estas afirmaciones viene respaldada por un informe técnico o una evaluación independiente en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento explicito con cadenas de pensamiento (etiquetas think en la plantilla de chat).
-- Generacion de codigo y asistencia en tareas de ingenieria de software.
-- Razonamiento matematico y resolucion de problemas de varios pasos.
-- Quince modos operativos precalibrados (constructos de IA) activables por prompt.
-- Decodificacion especulativa mediante cabezas MTP en runtimes compatibles.
-- Soporte multilingue en 12 idiomas: ingles, chino, arabe, aleman, frances, hindi, italiano, japones, coreano, portugues, ruso y espanol.
-- Compatibilidad con llama.cpp y Ollama.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Generación de texto conversacional multi-turno con plantilla de chat estilo ChatML (`<|im_start|>` / `<|im_end|>`).
+- Razonamiento explícito en modo cadena de pensamiento: la plantilla de Ollama abre un bloque de etiquetas think antes de la respuesta del asistente.
+- Generación de código y tareas de instrucción, con un constructo dedicado a "Senior Architect Coder".
+- Análisis de investigación profunda y síntesis documental, según el constructo "Deep Research Analyst".
+- Operación como agente autónomo y razonamiento multi-paso, según el constructo "Autonomous Agent".
+- Soporte multilingüe declarado en doce idiomas: inglés, chino, árabe, alemán, francés, hindi, italiano, japonés, coreano, portugués, ruso y español.
+- Decodificación especulativa mediante cabezas MTP en runtimes compatibles.
+- No se declaran capacidades de visión, audio ni tool calling explícito en la información disponible.
 
 ## Casos de uso
 
-- Razonamiento local en estaciones de trabajo: con la cuantizacion Q4_K_M (16,6 GB) el modelo cabe en una GPU de 20-24 GB y permite ejecutar tareas de razonamiento multi-paso sin depender de APIs externas.
-- Asistencia de codigo en el IDE: los constructos "Senior Architect Coder" permiten invocar un modo especializado de generacion de codigo mediante instrucciones de sistema, integrable en flujos de revision o generacion de parches.
-- Analisis de documentos largos: la ventana de 32K tokens admite resumir informes, contratos o articulos tecnicos completos en una sola pasada.
-- Agentes autonomos con planificacion: el constructo "Autonomous Agent" y las cadenas de pensamiento largas facilitan descomponer tareas en subtareas y ejecutar bucles de razonamiento.
-- Investigacion academica local: el constructo "Deep Research Analyst" esta orientado a sintesis de literatura y extraccion estructurada de hallazgos.
-- Atencion multilingue: con soporte para 12 idiomas, sirve para traduccion asistida, clasificacion de tickets o resumen de conversaciones en entornos internacionales.
-- Prototipado rapido con Ollama: el Modelfile incluido en la model card permite levantar un endpoint compatible con la API de chat en pocos minutos sobre hardware de consumo.
+- Asistencia a desarrolladores en IDE: el modelo puede generar y explicar código en un contexto de 32.768 tokens, suficiente para incluir varios ficheros de un módulo y su historial de conversación, con la cuantización Q4_K_M ejecutándose en una GPU de 24 GB.
+- Revisión de código en pipelines de CI/CD: integrado como servicio llama-server con la API compatible de endpoints, puede procesar diffs y generar resúmenes de cambios o detectar patrones problemáticos antes del merge.
+- Agentes autónomos de tareas multi-paso: el constructo "Autonomous Agent" y el modo de razonamiento permiten descomponer objetivos en subtareas, aunque la ausencia de tool calling documentado obliga a implementar el bucle de herramientas en el orquestador externo.
+- Análisis de documentación técnica extensa: con 32K de contexto puede resumir manuales, contratos o informes de varias decenas de páginas en una sola pasada, útil para equipos de soporte y legal.
+- Atención al cliente multilingüe: los doce idiomas declarados permiten atender consultas en español, inglés, francés o alemán desde un único despliegue en Ollama, con temperatura 0,6 y top-p 0,95 como valores recomendados.
+- Generación de material didáctico: el constructo "Universal Teacher" está pensado para explicar conceptos con progresión pedagógica, aplicable a plataformas de formación técnica.
+- Prototipado en estaciones de trabajo móviles: la cuantización IQ3_M de 12,9 GB cabe en GPUs de 16 GB como la RTX 4080, lo que permite llevar un modelo de 27B a portátiles de gama alta para pruebas offline.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado declarado | Referencia indicada en la model card |
+| Benchmark | Resultado declarado | Comparación declarada |
 |---|---|---|
-| ARC-C | 747 | 156 puntos por encima de "vanilla Qwen 3.8 27B" |
-| ARC-E | 900 | "Zona de inteligencia de OpenAI, Claude y Gemini" |
-| Aceleracion MTP (decode) | 2,5x - 3,1x | Runtimes compatibles con cabezas MTP |
+| ARC-C | 747 | +156 puntos sobre Qwen3.8-27B vanilla |
+| ARC-E | 900 | "zona de inteligencia de OpenAI, Claude y Gemini" |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. Las cifras de ARC-C y ARC-E no incluyen metodologia de evaluacion reproducible en la model card.
+No se han publicado resultados de benchmarks verificables en la información disponible más allá de las cifras de ARC-C y ARC-E que declara el autor en la model card. No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones independientes, ni se especifica la metodología de medición de ARC. Las cifras deben considerarse no auditadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada por cuantizacion: IQ3_M 12,9 GB; Q4_K_M 16,6 GB; Q5_K_M 19,4 GB; Q6_K 22,5 GB; Q8_0 29,1 GB.
-- GPU recomendadas segun el autor: RTX 4080 o estaciones moviles para IQ3_M; RTX 3090/4090 o GPU de 20-24 GB para Q4_K_M y Q5_K_M; RTX 4090 o A6000 (32 GB+) para Q8_0.
-- Cabe en GPU de consumo: si, desde una RTX 4080 (16 GB) con IQ3_M hasta una RTX 4090 (24 GB) con Q5_K_M o Q6_K.
-- Mac: 64 GB de memoria unificada recomendados para Q8_0.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama. No se mencionan vLLM ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en cifras absolutas; solo se declara una aceleracion relativa de 2,5x a 3,1x con MTP.
+- VRAM estimada según cuantización: IQ3_M 12,9 GB; Q4_K_M 16,6 GB; Q5_K_M 19,4 GB; Q6_K 22,5 GB; Q8_0 29,1 GB. Hay que añadir la memoria de la caché KV para el contexto configurado.
+- GPU recomendadas por el autor: RTX 4080 o estaciones móviles para IQ3_M; RTX 3090/4090 para Q4_K_M y Q5_K_M; RTX 4090 o A6000 (32 GB+) para Q8_0; Mac con 64 GB de memoria unificada para Q8_0.
+- Cabe en GPU de consumo: sí, desde una RTX 4080 de 16 GB con IQ3_M hasta una RTX 4090 de 24 GB con Q5_K_M o Q6_K.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (Modelfile incluido en la model card) y cualquier runtime compatible con GGUF. No se documenta soporte de vLLM ni TGI en la información disponible.
+- Parámetros de muestreo recomendados: temperatura 0,6, top-p 0,95, contexto 32.768, `-ngl 99` para descarga completa en GPU.
+- Latencia y throughput: el autor declara una aceleración de 2,5x a 3,1x en decodificación gracias a las cabezas MTP, sin cifras absolutas de tokens por segundo ni hardware de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia |
-|---|---|---|---|---|
-| Qwen3.8-27B Jumbo-Fusion (este) | 27,3B | 32K | GGUF | Apache 2.0 |
-| Qwen3.8-27B base (Alibaba) | ~27B | no disponible | safetensors/GGUF | no disponible |
-| Modelos de ~27-32B de la familia Qwen | ~27-32B | no disponible | safetensors/GGUF | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Jumbo-Fusion (este) | 27,3B | 32.768 | Apache 2.0 | GGUF | Fusión de 20 modelos, MTP, ARC-C 747 declarado |
+| Qwen3.8-27B base (DavidAU NEO-MAX MTP) | 27,3B | no disponible | Apache 2.0 | GGUF | Modelo base directo de esta cuantización |
+| Qwen3-32B | 32,8B | 32.768 (extensible) | Apache 2.0 | safetensors, GGUF | Referencia de la familia Qwen, ampliamente evaluada |
+| Gemma 2 27B | 27,2B | 8.192 | Gemma license | safetensors, GGUF | Tamaño comparable, contexto menor |
 
-No se dispone de datos comparativos de rendimiento frente a alternativas concretas en la informacion proporcionada. La model card unicamente referencia el Qwen3.8-27B base como punto de partida, sin ofrecer cifras de ese modelo para contrastar.
+La comparación cuantitativa de rendimiento con alternativas no está disponible: no hay resultados de benchmarks independientes de este modelo ni tablas comparativas publicadas por el autor frente a Qwen3-32B o Gemma 2 27B. La única referencia es la mejora declarada de 156 puntos en ARC-C sobre el Qwen3.8-27B vanilla.
 
 ## Limitaciones y advertencias
 
-- Las cifras de ARC-C (747) y ARC-E (900) no incluyen metodologia de evaluacion verificable; deben interpretarse como afirmaciones del autor y no como resultados auditados.
-- El modelo es una fusion de veinte modelos, lo que puede introducir comportamientos inconsistentes o modos degenerados en dominios alejados de los datos de calibracion.
-- Los quince constructos de IA se activan por prompt y su fiabilidad real no esta documentada con ejemplos reproducibles.
-- Riesgo de alucinacion inherente a los modelos de razonamiento con cadenas de pensamiento largas, especialmente en tareas factuales.
-- El contexto maximo documentado es de 32K tokens; no se garantiza un rendimiento estable mas alla de esa ventana.
-- La licencia Apache 2.0 permite uso comercial, pero al tratarse de una fusion de modelos con procedencias diversas conviene verificar las licencias de los modelos originales integrados antes de un despliegue en produccion.
-- El rendimiento de MTP (2,5x-3,1x) depende de que el runtime implemente soporte para las cabezas de prediccion multi-token; en otros entornos la aceleracion no se aplica.
-- La model card no documenta el numero de tokens de entrenamiento ni las fases de alineacion, lo que dificulta estimar sesgos sistematicos.
+- Las cifras de ARC-C (747) y ARC-E (900) provienen únicamente de la model card del autor, sin metodología publicada ni verificación independiente; no deben usarse como garantía de calidad en producción.
+- Es una fusión de veinte modelos sin documentación de los componentes, pesos de mezcla ni datos de entrenamiento posteriores; la reproducibilidad del proceso no está garantizada.
+- Riesgo de alucinación inherente a los modelos de 27B, agravado por el modo de razonamiento extendido: las cadenas de pensamiento pueden contener afirmaciones plausibles pero incorrectas que el modelo no señala.
+- Los "15 AI Constructs" y "Turbo-Brilliance 50X" son denominaciones del autor sin definición técnica pública; su comportamiento real puede diferir de lo descrito.
+- El contexto declarado de 32.768 tokens es el configurado en los ejemplos de despliegue, no necesariamente el máximo entrenado; no se documenta la ventana nativa máxima ni el rendimiento en contextos largos.
+- El soporte multilingüe en doce idiomas es una declaración de metadatos; no hay evaluaciones por idioma, y el rendimiento en hindi, árabe o coreano puede ser notablemente inferior al de inglés o chino.
+- La licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen y de una fusión de veinte modelos conviene verificar las licencias de todos los componentes originales antes de un despliegue comercial.
+- El repo ocupa 126,2 GB por incluir todas las cuantizaciones; la descarga debe limitarse al fichero GGUF necesario.
+- Solo 2 likes y 6.078 descargas en el momento de la ficha: comunidad pequeña, sin validación externa ni issues documentados.
+- No se declara soporte de tool calling nativo ni de visión, lo que limita su uso directo en pipelines de agentes que dependan de function calling.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Solstice-AI/Qwen3.8-27B-Jumbo-Fusion-IQ-747-900-Turbo-Brilliance-50X-Reasoning-Instruct-GGUF-UltraOptimised
+- Modelo en Hugging Face: https://huggingface.co/Solstice-AI/Qwen3.8-27B-Jumbo-Fusion-IQ-747-900-Turbo-Brilliance-50X-Reasoning-Instruct-GGUF-UltraOptimised
 - Modelo base (DavidAU): https://huggingface.co/DavidAU/Qwen3.8-27B-Jumbo-Fusion-IQ-747-900-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF
-- Notas de construccion y scripts de reproduccion: https://huggingface.co/Solstice-AI/Qwen3.8-27B-Jumbo-Fusion-IQ-747-900-Turbo-Brilliance-50X-Reasoning-Instruct-GGUF-UltraOptimised/tree/main/reproduce
-- Perfil de DavidAU: https://huggingface.co/DavidAU
-- Perfil de Solstice-AI: https://huggingface.co/SolsticeAI
+- Organización DavidAU: https://huggingface.co/DavidAU
+- Organización Solstice-AI: https://huggingface.co/SolsticeAI
 - Equipo Qwen (Alibaba): https://huggingface.co/Qwen
+- Dataset Polar-STRICT: https://huggingface.co/datasets/DavidAU/Polar-STRICT-Datasets
+- Dataset F451-STRICT: https://huggingface.co/datasets/DavidAU/F451-STRICT-Datasets
+- Dataset Solace-1.0-Omni: https://huggingface.co/datasets/Solstice-AI/Solace-1.0-Omni

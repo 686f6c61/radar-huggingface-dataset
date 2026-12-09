@@ -5,7 +5,7 @@
   "author": "webbrain-one",
   "url": "https://huggingface.co/webbrain-one/WebBrain-LingLoop-8B-A1.3B-GGUF",
   "created_at": "2026-11-30T23:29:04.000Z",
-  "updated_at": "2026-12-04T14:44:17.000Z",
+  "updated_at": "2026-12-08T15:50:32.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 18,
-  "downloads_30d": 9111,
+  "downloads_30d": 9987,
   "trending_score": 16,
   "parameters": 7906024864,
   "parameters_human": "7.91B",

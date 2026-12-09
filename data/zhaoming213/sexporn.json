@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 33,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": 93410304,
   "parameters_human": "93.4M",
@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Meinsje de Paauw | kunststukken101.nl",
-      "url": "https://www.kunststukken101.nl/kunstenaar/meinsje-de-paauw",
-      "snippet": "Ik schilder niet óp zijde maar ik schilder mét zijde. Resten van kapotte sjaaltjes en resten na het maken van kleding. Soms gebruik ik …"
-    },
-    {
-      "title": "KUNSTSTUKKEN 101",
-      "url": "https://www.kunststukken101.nl/",
-      "snippet": "KUNSTSTUKKEN 101 WANT: ‘THE EARTH WITHOUT ART IS JUST EH.’ Kunst is geen eerste levensbehoefte. Je krijgt er niets van …"
-    },
-    {
-      "title": "Marijke van Gent | kunststukken101.nl",
-      "url": "https://www.kunststukken101.nl/kunstenaar/marijke-van-gent",
-      "snippet": "Discipline (s): keramiek Website: https://www.instagram.com/keramiekenzo/ Vallende Vogels Vogelschaal Ouderschap vogel met …"
-    },
-    {
-      "title": "Ger Jansen | kunststukken101.nl",
-      "url": "https://www.kunststukken101.nl/kunstenaar/ger-jansen",
-      "snippet": "Ger Jansen (11-8-1936 – 21-12-2010) was een beeldend kunstenares die sinds 1958 in Den Haag woonde en werkte. De …"
-    },
-    {
-      "title": "Paul Padding | kunststukken101.nl",
-      "url": "https://www.kunststukken101.nl/kunstenaar/paul-padding",
-      "snippet": "Contact Kunststukken101 Thomsonlaan 101 2565 HZ Den Haag +31 (0)6 22464143 Privacy Privacy statement Cookies"
-    }
-  ]
+  "sources": []
 }

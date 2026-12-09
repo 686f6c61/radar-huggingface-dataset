@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Instagram",
-      "url": "https://www.instagram.com/",
-      "snippet": "Create an account or log in to Instagram - Share what you're into with the people who get you."
-    },
-    {
-      "title": "Instagram",
-      "url": "https://www.instagram.com/?hl=fa",
-      "snippet": "حسابی ایجاد کنید یا وارد Instagram شوید - چیزهایی را که به آن‌ها علاقه‌مندید با افرادی که برایتان اهمیت دارند به‌اشتراک بگذارید."
-    },
-    {
-      "title": "Instagram - برنامه‌ها در Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.instagram.android&hl=fa",
-      "snippet": "- زندگی خود را به یک فیلم تبدیل کنید و ویدیوهای کوتاه و سرگرم کننده را در اینستاگرام با Reels کشف کنید. - پست های خود را با قالب های انحصاری، موسیقی، برچسب ها و فیلترها سفارشی …"
-    },
-    {
-      "title": "Instagram APK برای دانلود اندروید - APKPure.com",
-      "url": "https://apkpure.com/fa/instagram-app/com.instagram.android",
-      "snippet": "- زندگی خود را به یک فیلم تبدیل کنید و ویدیوهای کوتاه و سرگرم کننده را در اینستاگرام با Reels کشف کنید. - پست های خود را با قالب های انحصاری، موسیقی، برچسب ها و فیلترها سفارشی …"
-    },
-    {
-      "title": "Instagram - دانلود و نصب رایگان در Windows |‏ Microsoft Store",
-      "url": "https://apps.microsoft.com/detail/9nblggh5l9xt?hl=fa-IR&gl=US",
-      "snippet": "Bringing you closer to the people and things you love. – Instagram from Meta. Connect with friends, share what you're up to or see …"
-    }
-  ]
+  "sources": []
 }

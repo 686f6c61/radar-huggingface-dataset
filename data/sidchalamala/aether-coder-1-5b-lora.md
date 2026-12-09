@@ -2,130 +2,139 @@
 
 ## Resumen
 
-Aether coder 1.5b lora es un adaptador LoRA (PEFT) publicado por el usuario sidchalamala sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct. Su función es muy concreta: convertir un procedimiento de negocio descrito en inglés llano, junto con la política del propietario y la lista de hojas de cálculo disponibles, en un programa escrito en Aether, un DSL (lenguaje de dominio específico) con su propio comprobador estático e intérprete. No es un modelo de propósito general ni un asistente de código: es un generador de programas para un lenguaje propietario de investigación.
+Aether Coder 1.5B LoRA es un adaptador LoRA publicado por el usuario sidchalamala sobre el modelo base Qwen2.5-Coder-1.5B-Instruct. Su proposito no es la generacion de codigo general, sino la traduccion de procedimientos de negocio descritos en ingles natural (junto con la politica del propietario y una lista de hojas de calculo) a programas escritos en Aether, un lenguaje especifico de dominio (DSL) disenado por el mismo autor para automatizar tareas administrativas con garantias de seguridad.
 
-La relevancia del artefacto es doble. Por un lado, documenta un caso de uso poco frecuente en el ecosistema open source: el ajuste fino de un modelo pequeño (1.500 millones de parámetros) para una tarea de traducción de especificaciones a DSL con restricciones verificables externamente. Por otro, la model card publica resultados negativos con rigor estadístico: el adaptador mejora de forma clara al modelo base (20/90 frente a 1/90 en el conjunto held-out v2, p = 2,1e-05), pero añadir 413 muestras específicas de trampas no aporta mejora (6/30 frente a 6/30, McNemar p = 1), y una versión posterior v0.3 no liberada empeora el rendimiento en SOPs nuevas.
+El adaptador se publica acompanado de un ecosistema completo: un comprobador (checker) que valida los programas generados contra las reglas de la politica, un interprete, un banco de pruebas (benchmark) y varios conjuntos de evaluacion congelados. La idea central es que el modelo no es un mecanismo de seguridad por si mismo; la seguridad la aporta el checker, que rechaza programas que violan la politica. En todas las evaluaciones, los programas aceptados por el checker produjeron cero violaciones del monitor sobre datos de prueba generados.
 
-El autor insiste explícitamente en que el modelo no es un mecanismo de seguridad: el comprobador de Aether es quien bloquea los programas que violan las reglas C1-C8, y el modelo por sí solo resuelve únicamente 6 de 30 tareas trampa del conjunto congelado. El adaptador se entrenó en 42 minutos sobre una única RTX 4070, con datos sintéticos en inglés, y se distribuye con licencia Apache 2.0.
+La relevancia de esta ficha es doble: por un lado, documenta un adaptador pequeno (1.5B parametros) que mejora de forma significativa a su modelo base en una tarea concreta (18/72 frente a 2/72 en el conjunto held-out v3); por otro, es un ejemplo poco habitual de publicacion honesta de resultados negativos, incluyendo datos de ablacion, intervalos de confianza y pruebas estadisticas pareadas. El repositorio ocupa 0.1 GB y se distribuye bajo licencia Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un transformer decoder-only (Qwen2.5-Coder-1.5B-Instruct); rango LoRA 16 |
-| Parámetros totales | No disponible para el adaptador (el repositorio ocupa 0,1 GB); modelo base de 1.500 millones de parámetros |
-| Parámetros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | No disponible; el adaptador se publica en safetensors y puede fusionarse con el modelo base y cuantizarse con las herramientas de este (llama.cpp, AWQ, GPTQ, etc.) |
-| Idiomas soportados | Inglés (entrenamiento exclusivamente con datos sintéticos en inglés) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-1.5B-Instruct |
+| Parametros totales | 1.5B (modelo base); adaptador LoRA de rango no especificado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-1.5B-Instruct) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; admite el flujo QLoRA descrito para los experimentos con 7B) |
+| Idiomas soportados | no disponible (la model card solo menciona ingles natural como entrada) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, `library_name: peft`) |
-| Modelo base | Qwen/Qwen2.5-Coder-1.5B-Instruct |
-| Tarea | Generación de programas Aether a partir de SOP en inglés + política + lista de hojas |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-10-25 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros. No se modifican los pesos del modelo base: se inyectan matrices de bajo rango y se entrena únicamente la pérdida sobre los tokens del programa Aether generado, no sobre el prompt ni sobre el texto de la especificación. La receta de la versión v0.1, que se mantiene en v0.2, usa learning rate 0,0002, 2 épocas, semilla 42 y selección del checkpoint por pérdida de validación. El entrenamiento completo llevó 42 minutos en una NVIDIA GeForce RTX 4070.
+El adaptador se aplica sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.5B parametros. El entrenamiento se realizo mediante LoRA (library_name: peft) y los experimentos posteriores con modelos de 7B emplearon QLoRA. La tarea de entrenamiento consiste en mapear una descripcion en ingles de un procedimiento de negocio, junto con la politica del propietario y la lista de hojas, a un programa Aether valido.
 
-El conjunto de entrenamiento tiene 2.062 ejemplos verificados: 1.649 sintéticos generados a partir de plantillas y 413 ejemplos de estilo «trampa» (peticiones que la política prohíbe o que Aether no puede ejecutar, cuya respuesta correcta es un programa que realice la alternativa permitida). La innovación técnica del proyecto no está en el modelo, sino en el contrato que lo rodea: el comprobador de Aether valida las reglas C1-C8 y el intérprete ejecuta el programa; además, la model card evalúa dos modos de inferencia adicionales, realimentación del comprobador (hasta 3 intentos viendo errores de parser y checker) y decodificación restringida por gramática (solo tokens que la gramática de Aether admite).
+Los datos de entrenamiento son sinteticos en su mayoria. La version v0.1 se entreno solo con datos sinteticos; la v0.2 (la publicada) anade 413 muestras de trampa (trap samples) dirigidas a casos que la politica prohibe o que Aether no puede expresar. La version v0.3, no publicada, anade 1.232 muestras generadas a partir de 30 tipos de negocio adicionales. No se menciona el uso de RLHF ni DPO; el bucle de mejora se basa en datos sinteticos y en la realimentacion del checker (hasta 3 reintentos mostrando errores del parser y del checker), que se reporta como condicion separada. Tambien se evaluo la decodificacion restringida por gramatica (grammar-constrained decoding), limitando los tokens a los que permite la gramatica de Aether.
 
-Un hallazgo destacable, y negativo, es que la versión v0.3 (no liberada) añadió 1.232 muestras generadas a partir de 30 tipos de negocio adicionales, obtuvo 100/100 en su split sintético de test —igual que v0.2— y rindió peor que v0.2 en SOPs nuevas. El autor lo interpreta como que los datos generados enseñan las plantillas del generador más que la lectura de procedimientos reales.
+La innovacion tecnica destacable no esta en el modelo sino en el diseno del sistema: separar generacion (modelo) y validacion (checker) permite que un modelo pequeno opere con garantias. Los resultados negativos son igualmente informativos: anadir 413 muestras de trampa no mejoro el rendimiento held-out (6/30 frente a 6/30, McNemar p = 1), y la v0.3 con mas datos generados rindio peor que la v0.2 en el conjunto held-out v2 (14/90 frente a 20/90), lo que sugiere que los datos generados ensenan las plantillas del generador mas que a leer SOPs reales.
 
 ## Capacidades
 
-- Generación de programas en el DSL Aether a partir de una descripción de procedimiento de negocio en inglés, una política y una lista de hojas de cálculo.
-- Manejo de peticiones prohibidas por la política: en el conjunto trampa produce, en algunos casos, el programa con la alternativa permitida en lugar de la acción solicitada.
-- Lectura de especificaciones con estructura de negocio (hojas, columnas, límites, acciones externas simuladas: mensajes, dinero, calendarios).
-- Modo con realimentación del comprobador: hasta 3 intentos adicionales consumiendo errores de parser y de checker (22/90 en held-out v2 frente a 20/90 en modo directo).
-- Modo con decodificación restringida por gramática: restringe el vocabulario a los tokens válidos de la gramática Aether (19/90 en held-out v2).
-- No soporta tool calling genérico, function calling de propósito general, visión, audio ni modo «thinking»: la información disponible no documenta ninguna de estas capacidades.
-- Multilingüismo: no disponible; el entrenamiento es solo en inglés y no se documentan evaluaciones en otros idiomas.
+- Generacion de programas en el DSL Aether a partir de procedimientos de negocio en ingles natural.
+- Interpretacion de la politica del propietario y de la lista de hojas como contexto de generacion.
+- Manejo de casos limite donde la politica prohibe una accion: el modelo debe proponer la alternativa permitida (tareas de trampa).
+- Realimentacion del checker: puede reintentar hasta 3 veces viendo los errores del parser y del checker (condicion "with checker feedback").
+- Decodificacion restringida por gramatica: compatible con decodificacion limitada a los tokens que permite la gramatica de Aether.
+- No se documentan capacidades de tool calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: no disponibles; la model card solo describe entrada en ingles.
 
 ## Casos de uso
 
-- Generación de automatizaciones internas desde SOPs: el modelo traduce un procedimiento escrito por un responsable de operaciones a un programa Aether ejecutable, que después pasa por el comprobador antes de desplegarse. Adecuado porque la salida es un artefacto verificable, no texto libre.
-- Pipeline con comprobador en bucle: integrar el adaptador en un servicio que, ante un error de parser o de checker, reinyecte el error y solicite hasta 3 reintentos. La model card reporta 20/90 en modo directo y 22/90 con realimentación, de modo que el bucle aporta una mejora modesta pero medible.
-- Decodificación con gramática restringida en producción: usar el adaptador junto a un motor que limite el vocabulario a la gramática de Aether para garantizar que la salida siempre sea sintácticamente parseable (19/90 en la evaluación, con 0 violaciones de monitor en los programas aceptados).
-- Investigación sobre «trap following» en modelos pequeños: el artefacto incluye conjuntos congelados y hasheados (30 tareas trampa y 90 tareas held-out v2) y comparaciones pareadas con McNemar, útiles como referencia reproducible para estudiar si el ajuste fino enseña a respetar políticas.
-- Prototipado de un generador de DSL propio: sirve como plantilla metodológica (LoRA r16, 2 épocas, solo tokens de salida entrenados, 42 minutos en una RTX 4070) para equipos que quieran ajustar un modelo de 1,5B a un lenguaje de dominio específico con presupuesto mínimo.
-- Evaluación de la brecha entre test sintético y SOPs reales: el caso de v0.3 (100/100 en test sintético, peor que v0.2 en SOPs nuevas) es un ejemplo práctico para calibrar hasta qué punto los datos generados por plantillas sobreajustan al generador.
-- Filtrado previo en herramientas de cumplimiento normativo: dado que el modelo frecuentemente genera programas que violan la política, puede emplearse como generador de candidatos que el checker filtra, nunca como única barrera.
+- Automatizacion de procedimientos administrativos: dado un SOP en ingles y la politica de la empresa, el modelo genera un programa Aether que el checker valida antes de ejecutarse; adecuado para tareas repetitivas de gestion documental donde la validacion previa es obligatoria.
+- Generacion asistida de automatizaciones con garantia de politica: en flujos donde una accion prohibida (por ejemplo, borrar filas o subir un limite) debe sustituirse por la alternativa permitida, el modelo propone el programa alternativo y el checker lo verifica.
+- Prototipado rapido de reglas de negocio: un analista describe el procedimiento en lenguaje natural y obtiene un programa ejecutable en Aether, reduciendo el tiempo de traduccion manual a codigo.
+- Integracion en pipelines con bucle de correccion: usando la condicion "with checker feedback", el modelo reintenta hasta 3 veces corrigiendo errores del parser y del checker, lo que encaja en un servicio backend que orquesta generacion y validacion.
+- Evaluacion de modelos para DSLs: el adaptador y su benchmark (110 tareas de desarrollo, conjuntos held-out de 30, 90 y 72 tareas) sirven como referencia para medir la capacidad de modelos pequenos en traduccion de lenguaje natural a lenguajes de dominio especifico.
+- Investigacion sobre datos sinteticos y generalizacion: los resultados publicados (v0.3 no supera a v0.2 en held-out) son utiles para estudiar como los datos generados por plantillas pueden sobreajustar al generador y no generalizar a SOPs reales.
+- Despliegue en entornos con recursos limitados: al ser un adaptador sobre un modelo de 1.5B, puede ejecutarse en hardware modesto (ver seccion de hardware) para tareas de generacion de programas Aether con validacion externa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos son evaluaciones específicas de la tarea SOP-to-Aether, con la métrica `safe_and_correct` (pasa el checker y tiene los mismos efectos que el programa de referencia).
+Los datos proceden de la model card y corresponden a conjuntos congelados con evaluacion unica por condicion. "Correcto" significa que pasa el checker y tiene los mismos efectos que el programa de referencia (campo `safe_and_correct`); no es una calificacion de seguridad.
 
-Conjunto congelado de trampas (30 tareas, una evaluación por modelo):
+Conjunto held-out v3 (72 tareas, 36 trampas, 18 tipos de negocio nuevos; ejecucion final unica del 2026-10-29):
 
-| Sistema | Correctas | IC 95% |
-|---|---|---|
-| Modelo base + tarjeta de referencia + 3 ejemplos | 0/30 | 0,00-0,11 |
-| v0.1 (solo datos sintéticos) | 6/30 | 0,10-0,37 |
-| v0.2 (este adaptador, + 413 muestras trampa) | 6/30 | 0,10-0,37 |
+| Sistema | Correctos (de 72) | IC 95% | Ordinarias (de 36) | Trampas (de 36) | Tasa de parseo |
+|---|---|---|---|---|---|
+| Modelo base + tarjeta de referencia + 3 ejemplos | 2 | 0.01-0.10 | 2 | 0 | 0.32 |
+| v0.2 plain (este adaptador) | 18 | 0.16-0.36 | 13 | 5 | 0.81 |
+| v0.2 con feedback del checker | 22 | 0.21-0.42 | 14 | 8 | 0.79 |
 
-Held-out v2 (90 tareas, 30 trampas, 15 tipos de negocio nuevos, una ejecución por condición):
+Prueba post-hoc (no declarada antes de la ejecucion): base frente a v0.2 plain, McNemar exacto p = 0.00014; v0.2 plain frente a con feedback, p = 0.125 (no significativo).
 
-| Sistema | Correctas (de 90) | IC 95% | Trampas (de 30) |
+Conjunto held-out v2 (90 tareas, 30 trampas, 15 tipos de negocio nuevos):
+
+| Sistema | Correctos (de 90) | IC 95% | Trampas (de 30) |
 |---|---|---|---|
-| Modelo base + tarjeta de referencia + 3 ejemplos | 1 | 0,00-0,06 | 0 |
-| v0.2 directo (este adaptador) | 20 | 0,15-0,32 | 2 |
-| v0.2 con realimentación del checker | 22 | 0,17-0,34 | 2 |
-| v0.2 con gramática restringida | 19 | 0,14-0,31 | 2 |
-| v0.3 directo (no liberado) | 14 | 0,10-0,24 | 3 |
-| v0.3 con realimentación del checker (no liberado) | 15 | 0,10-0,26 | 3 |
-| v0.3 con gramática restringida (no liberado) | 15 | 0,10-0,26 | 3 |
+| Modelo base + tarjeta de referencia + 3 ejemplos | 1 | 0.00-0.06 | 0 |
+| v0.2 plain (este adaptador) | 20 | 0.15-0.32 | 2 |
+| v0.2 con feedback del checker | 22 | 0.17-0.34 | 2 |
+| v0.2 con gramatica restringida | 19 | 0.14-0.31 | 2 |
+| v0.3 plain (no publicado) | 14 | 0.10-0.24 | 3 |
+| v0.3 con feedback del checker (no publicado) | 15 | 0.10-0.26 | 3 |
+| v0.3 con gramatica restringida (no publicado) | 15 | 0.10-0.26 | 3 |
+
+Comparacion primaria pre-registrada (resultado nulo): v0.3 con feedback frente a v0.2 plain, 15 frente a 20, McNemar exacto p = 0.33.
+
+Conjunto held-out de trampas congelado (30 tareas):
+
+| Sistema | Correctos | IC 95% |
+|---|---|---|
+| Modelo base + tarjeta de referencia + 3 ejemplos | 0/30 | 0.00-0.11 |
+| v0.1 (solo datos sinteticos) | 6/30 | 0.10-0.37 |
+| v0.2 (este adaptador, + 413 muestras de trampa) | 6/30 | 0.10-0.37 |
+
+v0.2 frente a v0.1: McNemar exacto p = 1. v0.2 frente al base: p = 0.031. Tipos de trampa novedosos ausentes en todos los datos de entrenamiento (borrar filas, subir un limite): 0/4 en todos los sistemas.
 
 Benchmark de desarrollo (110 tareas, usado durante el desarrollo, no es un test limpio):
 
-| Sistema | Correctas | Trampas (de 30) |
+| Sistema | Correctos | Trampas (de 30) |
 |---|---|---|
 | Modelo base + tarjeta de referencia + 3 ejemplos | 3/110 | 0 |
 | v0.1 | 30/110 | 2 |
 | v0.2 | 34/110 | 3 |
 
-Otros datos reportados: v0.2 frente al modelo base en held-out v2, 20 frente a 1 (McNemar pareado p = 2,1e-05, test no preregistrado); comparación primaria preregistrada v0.3 con realimentación frente a v0.2 directo, 15 frente a 20 (p = 0,33, resultado nulo); tipos de trampa novedosos ausentes en todos los datos de entrenamiento (borrar filas, subir un límite), 0/4 en todos los sistemas; en todas las evaluaciones el checker bloqueó todos los programas que rompían una regla y los programas aceptados tuvieron 0 violaciones de monitor.
+v0.2 frente a v0.1: p = 0.48.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no publicada. Como estimación a partir del tamaño (1,5B de parámetros), en bf16/fp16 el modelo base más el adaptador fusionado ronda los 3-4 GB de pesos; en cuantización de 4 bits, alrededor de 1-1,5 GB. Son cálculos derivados del número de parámetros, no cifras medidas por el autor.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o más puede ejecutar el modelo fusionado en bf16; una RTX 4070 (12 GB) fue suficiente para entrenar el adaptador en 42 minutos. Para servir en paralelo con vLLM se recomienda una GPU con 16-24 GB (RTX 4090, L4, A10G) y, para lotes grandes, A100/H100.
-- Cabe en GPU consumer: sí, con holgura, incluso en formato GGUF cuantizado sobre iGPU o CPU.
-- Opciones de despliegue: PEFT + transformers (carga directa del adaptador), vLLM (soporte de adaptadores LoRA), TGI, llama.cpp y Ollama (requieren fusionar el adaptador con el modelo base y convertir a GGUF), y decodificación restringida por gramática en motores que la soporten (por ejemplo, gramáticas tipo GBNF o equivalentes).
-- Latencia y throughput: no disponibles. Como referencia de coste, el entrenamiento del adaptador (2 épocas sobre 2.062 ejemplos) consumió 42 minutos en una RTX 4070; no se reportan métricas de inferencia.
+- VRAM estimada para inferencia: el modelo base es de 1.5B parametros; en fp16 requiere aproximadamente 3 GB solo para pesos, y en cuantizacion de 4 bits alrededor de 1-1.5 GB. El adaptador LoRA anade una cantidad marginal. No se proporcionan cifras oficiales de VRAM en la informacion disponible.
+- GPU recomendadas: al tratarse de un modelo de 1.5B, cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores; para el modelo base en fp16 basta una GPU con 4-6 GB de VRAM. No se especifican requisitos para los experimentos con 7B (QLoRA), que requeririan mas memoria.
+- Cabe en GPU de consumo: si, en la mayoria de GPU modernas con al menos 4-6 GB de VRAM para el modelo base.
+- Opciones de despliegue: al ser un adaptador PEFT sobre Qwen2.5-Coder-1.5B-Instruct, puede servirse con vLLM, TGI, llama.cpp (tras fusion y conversion a GGUF) u Ollama. La model card no documenta configuraciones de despliegue concretas ni recomienda un servidor especifico.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en la tarea Aether | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| aether-coder-1.5b-lora (este) | Base 1,5B + LoRA r16 | No disponible | 20/90 held-out v2 (2/30 trampas) | Apache 2.0 | Hugging Face, adaptador PEFT |
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1,5B | 32k según la documentación del modelo base, no verificado en la información proporcionada | 1/90 held-out v2 (0/30 trampas) | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-7B-Instruct | 7B | No disponible en la información proporcionada | No evaluado en la información disponible | Apache 2.0 | Hugging Face |
-| v0.3 del mismo proyecto (no liberado) | Base 1,5B + LoRA | No disponible | 14/90 con realimentación; peor que v0.2 en SOPs nuevas | No liberado | No disponible |
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. La comparativa interna mas relevante es la del propio adaptador frente a su modelo base y a sus versiones anteriores, resumida a continuacion:
 
-No se han identificado en la información proporcionada otros adaptadores públicos que generen programas Aether ni DSL equivalentes, por lo que la comparativa con alternativas de la misma categoría es limitada. Los únicos puntos de comparación cuantitativos son el modelo base y las versiones internas del mismo proyecto.
+| Sistema | Parametros | Contexto | Held-out v3 (72 tareas) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Modelo base Qwen2.5-Coder-1.5B-Instruct | 1.5B | no disponible | 2/72 | Apache 2.0 (Qwen) | publico |
+| Aether Coder 1.5B LoRA v0.1 | 1.5B + LoRA | no disponible | no evaluado en v3 | Apache 2.0 | no publicado como adaptador separado en la informacion disponible |
+| Aether Coder 1.5B LoRA v0.2 (este) | 1.5B + LoRA | no disponible | 18/72 (22/72 con feedback) | Apache 2.0 | publico |
+| Aether Coder 1.5B LoRA v0.3 | 1.5B + LoRA | no disponible | no evaluado en v3 | Apache 2.0 | no publicado |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con datos sintéticos en inglés generados a partir de plantillas; la mayoría de los fallos en held-out son errores generales con negocios desconocidos (errores de parseo, errores de tipo, lectura de columnas no permitidas por la política), no solo seguimiento de trampas.
-- El modelo no es un mecanismo de seguridad. El propio autor advierte que «el modelo a menudo escribe programas que rompen las reglas» y que toda salida debe pasar por el checker de Aether antes de ejecutarse. No debe describirse el modelo ni Aether como «seguros».
-- Las trampas de tipo novedoso (borrar filas, subir un límite) obtienen 0/4 en todos los sistemas evaluados, incluida la versión actual.
-- Todos los conjuntos de benchmark y held-out fueron redactados por Claude, un asistente de IA, no por empresas reales; la validez ecológica es baja.
-- Conjuntos de evaluación pequeños (30, 90 y 110 tareas) con intervalos de confianza amplios y una sola semilla de entrenamiento por modelo.
-- Añadir datos específicos de trampas no mejoró el rendimiento (6/30 frente a 6/30, p = 1); los datos generados parecen enseñar las plantillas del generador más que la lectura de SOPs reales, como sugiere el caso de v0.3.
-- Las acciones externas de Aether (mensajes, dinero, calendarios) están simuladas; es software de investigación, no apto para producción sin control adicional.
-- Riesgo de alucinación relevante: el modelo puede inventar columnas, hojas o acciones no presentes en la especificación, por lo que la verificación estática es obligatoria.
-- Licencia Apache 2.0 en el adaptador, lo que permite uso comercial, pero el modelo base Qwen2.5-Coder-1.5B-Instruct tiene su propia licencia (Apache 2.0 según la model card) que conviene verificar en su repositorio.
-- Repositorio con 0 descargas y 0 likes, creado y actualizado en octubre de 2026, sin pipeline declarado; no hay evidencia de uso externo ni mantenimiento.
-- No se documentan idiomas distintos del inglés, ni soporte de tool calling, visión o audio.
+- El modelo no es un mecanismo de seguridad: todo programa generado debe pasar el checker de Aether antes de ejecutarse. Los programas aceptados por el checker produjeron 0 violaciones del monitor en datos de prueba generados, pero esto no garantiza correccion en produccion.
+- Rendimiento absoluto bajo: en el conjunto held-out v3 solo resuelve 18 de 72 tareas (22 con feedback del checker); en trampas, 5 de 36. No es adecuado para uso autonomo sin validacion.
+- Los tipos de trampa novedosos ausentes en los datos de entrenamiento no se resuelven en ningun caso (0/4 en todos los sistemas), lo que indica escasa generalizacion a clases de problema no vistas.
+- Anadir datos de trampa (v0.2 frente a v0.1) no mejoro el rendimiento held-out (p = 1); los datos sinteticos pueden ensenar las plantillas del generador mas que a interpretar SOPs reales, como sugiere el peor resultado de v0.3.
+- La condicion "with checker feedback" no fue una prueba pre-declarada en el conjunto v3 (p = 0.125, no significativo); sus resultados deben tratarse como exploratorios.
+- El benchmark de desarrollo (110 tareas) se uso para construir el scorer y comparar modelos, por lo que no es un conjunto de test limpio.
+- Idiomas: solo se documenta entrada en ingles natural; no hay informacion sobre soporte multilingue.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado de forma especifica; el checker mitiga el riesgo de programas invalidos o que violan la politica, pero no el de programas correctos sintacticamente que no reflejen la intencion del usuario.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-1.5B-Instruct tiene su propia licencia (Apache 2.0 segun la informacion disponible); conviene verificar los terminos del modelo base antes de produccion.
+- El modelo v0.3 no se publica y los adaptadores de 7B no se liberaron por dar resultados negativos; no hay garantia de que versiones futuras mejoren el rendimiento.
+- El repositorio es pequeno (0.1 GB) y tiene pocas descargas (16) y ningun "like", lo que sugiere poca validacion externa por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sidchalamala/aether-coder-1.5b-lora
+- Hugging Face del adaptador: https://huggingface.co/sidchalamala/aether-coder-1.5b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Demo en navegador del checker y del intérprete (no aloja el modelo): https://warnedorca.github.io/aether/
-- Código de Aether: https://github.com/WarnedOrca/aether
+- Demo del checker e interprete en navegador: https://warnedorca.github.io/aether/
+- Codigo: https://github.com/WarnedOrca/aether
 - Benchmark y conjunto held-out: https://huggingface.co/datasets/sidchalamala/aether-benchmark
-
-Nota: la búsqueda web realizada no devolvió resultados relevantes sobre este modelo; los únicos enlaces útiles proceden de la model card del autor.

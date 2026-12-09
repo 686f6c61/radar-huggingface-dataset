@@ -2,115 +2,104 @@
 
 ## Resumen
 
-OpenMed/LFM2-2.6B-Longevity-ONNX es una conversión a formato ONNX del modelo LiquidAI/LFM2-2.6B-Longevity, el ajuste fino "Longevity-LLM" desarrollado conjuntamente por Liquid AI e Insilico Medicine sobre la arquitectura LFM2. OpenMed, un tercero sin afiliación con los autores originales, ha exportado y cuantizado los pesos para que el modelo pueda ejecutarse en local mediante ONNX Runtime y Transformers.js. El resultado mantiene los 2.570 millones de parámetros del original pero reduce el peso de los tensores de 16 bits por peso a 5,84 bits por peso medidos, ocupando 1,75 GiB.
+LFM2-2.6B-Longevity-ONNX es la conversion a formato ONNX Runtime del modelo LiquidAI/LFM2-2.6B-Longevity, un ajuste fino de LFM2 desarrollado conjuntamente por Liquid AI e Insilico Medicine y especializado en biologia del envejecimiento. Esta version la publica OpenMed, que no tiene vinculo con los autores originales, y esta pensada para inferencia en dispositivo (Android, escritorio y navegador) mediante ONNX Runtime y Transformers.js.
 
-El modelo resuelve un problema muy concreto: llevar un LLM de dominio biomédico especializado en biología del envejecimiento a dispositivos sin GPU y sin conexión, como móviles Android, navegadores o portátiles con CPU. Para ello combina una cuantización int4 asimétrica del cuerpo del modelo con int8 en las capas que más degradación sufren a 4 bits (según la heurística de llama.cpp Q4_K_M) y en la tabla de embeddings compartida.
+El modelo conserva los 2.570 millones de parametros del original, pero los pesos se cuantizan a un cuerpo int4 asimetrico con capas sensibles y la tabla de embeddings compartida en int8, lo que deja el repositorio en 1,75 GiB y una media medida de 5,84 bits por peso. La fidelidad respecto al modelo fuente es alta: una divergencia KL media de 0,057 y un 88,2 % de coincidencia en el token mas probable sobre 4.092 tokens de prosa de dominio publico.
 
-Arquitectónicamente es un modelo híbrido `lfm2` de Liquid AI: 30 capas, de las cuales solo 8 son de atención con grouped-query attention y las otras 22 son convoluciones cortas con puertas. El tamaño oculto es de 2.048 y el vocabulario de 65.536 tokens con embeddings de entrada y salida atados. Está pensado exclusivamente para investigación y educación; el propio autor advierte de que no es un producto sanitario.
+La arquitectura es un modelo hibrido de Liquid AI: 30 capas, de las cuales 8 son de atencion con grouped-query attention y 22 son convoluciones cortas con compuertas. El contexto y el vocabulario (65.536 tokens con embeddings atados) se mantienen del modelo base. Es relevante para quien necesite un modelo especializado en longevidad ejecutable sin GPU y sin conexion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `lfm2` (`Lfm2ForCausalLM`); híbrida: 22 capas de convolución corta con puertas y 8 capas de grouped-query attention sobre 30 capas totales |
+| Arquitectura | lfm2 (Lfm2ForCausalLM), hibrida: convoluciones cortas con compuertas y atencion GQA |
 | Parametros totales | 2,57 B (2.570 millones) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no se documenta en la información proporcionada) |
-| Tipos de cuantizacion | Cuerpo en int4 asimétrico round-to-nearest (uint4 + zero point empaquetado), bloque 32, escalas fp32, MatMulNBits accuracy_level 4; tensores sensibles y tabla compartida de embedding/salida en int8 asimétrico bloque 32. Medido: 5,84 bits por peso |
-| Idiomas soportados | en (inglés) |
-| Licencia | LFM Open License v1.0 (etiquetada como `other` / `lfm1.0` en Hugging Face) |
-| Formato de pesos | ONNX (grafo `onnx/model_q4.onnx` + datos externos `onnx/model_q4.onnx_data`); no hay safetensors ni GGUF en este repositorio |
-| Tamano oculto | 2.048 |
-| Numero de capas | 30 (8 de atención, 22 de convolución) |
-| Vocabulario | 65.536 tokens, embeddings de entrada y salida atados |
-| Tamano del repositorio | 1,9 GB (pesos medidos desde los tensores: 1,75 GiB; `onnx_data` 1.821,4 MiB) |
-| Modelo base | LiquidAI/LFM2-2.6B-Longevity, revisión `05b12a8dc8a1e095038ae1a0a4524f8b21153916` |
-| Biblioteca declarada | transformers.js |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | int4 asimetrico round-to-nearest (uint4 + zero point empaquetado, bloque 32, escalas fp32); int8 asimetrico en capas sensibles y en la tabla de embeddings/salida; media medida de 5,84 bits por peso |
+| Idiomas soportados | ingles (en) |
+| Licencia | LFM Open License v1.0 (lfm1.0) |
+| Formato de pesos | ONNX (model_q4.onnx + model_q4.onnx_data), compatible con Transformers.js |
 
 ## Arquitectura y entrenamiento
 
-El modelo original pertenece a la familia LFM2 de Liquid AI, un diseño híbrido que sustituye la mayor parte de las capas de atención por convoluciones cortas con puertas. De las 30 capas, 22 son convoluciones y solo 8 son de atención, y esas 8 usan grouped-query attention. Con un tamaño oculto de 2.048 y un vocabulario de 65.536 tokens con embeddings atados, el objetivo del diseño es reducir el coste de memoria y cómputo del caché durante la decodificación, algo coherente con el enfoque on-device de esta conversión. Sobre esta base, Liquid AI e Insilico Medicine aplicaron un ajuste fino de dominio denominado Longevity-LLM, orientado a biología del envejecimiento. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El modelo fuente es un transformer hibrido de la familia LFM2 de Liquid AI: 30 capas con tamano oculto 2048, de las que 8 son capas de atencion con grouped-query attention y 22 son capas de convolucion corta con compuertas. El vocabulario es de 65.536 tokens con embeddings de entrada y salida atados. Esta variante Longevity es un ajuste fino realizado por Liquid AI e Insilico Medicine sobre el modelo base, orientado a biologia del envejecimiento; no se dispone en la informacion proporcionada del volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación de esta ficha concreta es la conversión y cuantización, no el entrenamiento. OpenMed exportó el grafo a FP32 con `Liquid4All/onnx-export` (el exportador oficial de Liquid) y lo cuantizó con `MatMulNBitsQuantizer` de onnxruntime 1.30.0 sin datos de calibración, es decir, con round-to-nearest puro. Las capas que más pierden a 4 bits —`down_proj` en el primer y último octavo de capas y en una de cada tres intermedias, y `v_proj` bajo la misma regla sobre las capas de atención— se mantienen a 8 bits, igual que la tabla compartida de embedding y cabeza de salida, que se almacena una sola vez en int8 bloque 32 y se lee con `GatherBlockQuantized` (embedding) y `MatMulNBits` a 8 bits (cabeza). El tokenizador, la plantilla de chat y los valores por defecto de generación son los originales sin modificar.
+La conversion realizada por OpenMed parte de un grafo FP32 exportado con Liquid4All/onnx-export (el exportador oficial de Liquid) y se cuantiza con MatMulNBitsQuantizer de onnxruntime 1.30.0, sin datos de calibracion (round-to-nearest). Las capas que mas degradan a 4 bits se mantienen en 8 bits siguiendo la regla de Q4_K_M de llama.cpp: down_proj en el primer y ultimo octavo de capas y en cada tercera capa intermedia, y v_proj con la misma regla sobre las capas de atencion. El tokenizador, la plantilla de chat y los valores por defecto de generacion son los archivos originales sin modificar.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés, con plantilla de chat incluida (`chat_template.jinja`).
-- Conocimiento especializado en biología del envejecimiento y longevidad, procedente del ajuste fino Longevity-LLM sobre LFM2.
-- Interpretación de vocabulario biomédico general (biomarcadores, paneles sanguíneos, literatura del área) según el ejemplo incluido en la model card.
-- Directiva `/no_think` en el mensaje de usuario, lo que indica que el modelo admite control del modo de razonamiento. El comportamiento detallado de ese modo no se documenta en la información disponible.
-- Ejecución on-device: el grafo funciona en ONNX Runtime con el execution provider de CPU y en Transformers.js 4.3.0, que produjeron tokens greedy idénticos.
-- El grafo expone cachés de convolución (`past_conv.*`) y de atención (`past_key_values.*`), por lo que soporta decodificación incremental paso a paso.
-- Tool calling / function calling: no documentado en la información proporcionada.
-- Capacidades de agente, razonamiento multi-paso explícito, visión o audio: no documentadas.
-- Capacidades multilingües: limitadas a inglés según el campo `language` del repositorio.
+- Generacion de texto conversacional en ingles, con soporte de plantilla de chat multi-turno.
+- Razonamiento y respuesta sobre biologia del envejecimiento y temas biomedicos afines (proposito del ajuste fino).
+- Modo de razonamiento controlable mediante la directiva `/no_think` en el prompt.
+- Ejecucion en dispositivo: navegador, Node, Android y escritorio mediante ONNX Runtime y Transformers.js.
+- Inferencia con cache de estado: entradas `past_conv.*` y `past_key_values.*` realimentadas paso a paso.
+- No se documenta soporte de tool calling ni de function calling en la informacion disponible.
+- No se documenta soporte de vision ni de audio.
+- Capacidad multilingue limitada al ingles segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Asistente de literatura científica sobre envejecimiento: dado que el modelo está ajustado sobre Longevity-LLM, puede resumir y explicar conceptos de biología del envejecimiento para investigadores, sin salir del dispositivo y por tanto sin enviar manuscritos no publicados a un servicio externo.
-- Aplicación Android sin conexión para consultas formativas: empaquetando `onnxruntime-android` y los 1,75 GiB de pesos, se puede ofrecer un chat educativo sobre biomarcadores de edad biológica en un móvil de gama alta, útil en entornos con conectividad limitada.
-- Módulo de chat en navegador con Transformers.js: el pipeline declarado (`pipeline("text-generation", ..., { dtype: "q4" })`) permite integrar el modelo en una aplicación web sin backend, descargando los pesos una vez y ejecutándolos en el cliente.
-- Preprocesado de paneles sanguíneos en investigación: el modelo puede generar explicaciones sobre qué marcadores de una analítica rutinaria se relacionan con la edad biológica, tal y como muestra el ejemplo de la model card, siempre como material de estudio y no como diagnóstico.
-- Prototipado de producto sanitario: sirve para validar la viabilidad de un LLM de dominio en hardware de consumo antes de invertir en un modelo mayor o en infraestructura GPU, gracias a su huella de 1,75 GiB.
-- Evaluación de pipelines de cuantización: la model card publica métricas de fidelidad respecto al modelo original (KL, acuerdo top-1, perplejidad), de modo que el repositorio es un caso de estudio útil para comparar estrategias int4 frente a int8 en arquitecturas híbridas convolución-atención.
-- Generación de material docente: creación de preguntas, resúmenes y glosarios sobre longevidad para cursos o divulgación, con la advertencia de que las salidas deben verificarse.
-- Filtrado y clasificación previa de texto biomédico en local: por privacidad, permite procesar notas o resúmenes sensibles sin salir del equipo, aunque la ausencia de benchmarks de clasificación hace necesaria una validación propia.
+- Consulta educativa sobre biomarcadores de edad biologica: el modelo responde preguntas como que parametros de un analisis de sangre dicen mas sobre el envejecimiento y por que, con la directiva `/no_think` para respuestas directas.
+- Asistente de estudio offline en el navegador: integrado con Transformers.js, permite desplegar un asistente biomedico sin servidor ni conexion, usando el pipeline `text-generation` con `dtype: "q4"`.
+- Aplicacion Android de divulgacion cientifica: el grafo ONNX se ejecuta con `onnxruntime-android` y un decoder estandar, adecuado para apps que necesiten inferencia local sin envio de datos a la nube.
+- Prototipado de investigación en longevidad: util para generar borradores de hipotesis o resumenes de literatura en un entorno controlado, siempre con verificacion humana de las salidas.
+- Demostraciones y docencia: el tamano de 1,75 GiB y la ejecucion en CPU permiten montar talleres o demos sobre modelos especializados sin infraestructura GPU.
+- Filtrado y preprocesado de textos biomedicos: generacion de resumenes o reformulaciones de fragmentos en ingles dentro de pipelines de procesamiento por lotes en CPU.
+- Evaluacion comparativa de cuantizacion: sirve como caso de estudio de la perdida de fidelidad de una cuantizacion int4/int8 mixta frente al modelo BF16 original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni métricas comparativas frente a otros modelos. Sí se publican métricas de fidelidad de la cuantización respecto al modelo original en FP32, medidas sobre 4.092 tokens de prosa de dominio público (Project Gutenberg) con ONNX Runtime 1.30.0 en CPU:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo incluye metricas de fidelidad de la cuantizacion frente al modelo fuente en FP32:
 
 | Metrica | Valor |
 |---|---|
 | Divergencia KL media de las distribuciones del siguiente token | 0,057 |
-| Acuerdo top-1 del siguiente token | 88,2 % |
+| Coincidencia top-1 del siguiente token | 88,2 % |
 | Cambio de perplejidad | -0,2 % |
-| Bits por peso (medido desde los tensores) | 5,84 (frente a 16 en el original BF16) |
-| Peso de los tensores | 1,75 GiB |
-
-El export FP32 del que se cuantizó este build coincide con el modelo original (acuerdo top-1 del 100 %), por lo que toda la diferencia anterior procede de la cuantización. No hay datos de rendimiento en tareas de razonamiento, código o matemáticas.
+| Tokens de evaluacion | 4.092 (prosa de dominio publico, Project Gutenberg) |
+| Entorno de medida | ONNX Runtime 1.30.0, CPU |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 2 GB solo para los pesos (1,75 GiB medidos). Hay que sumar el caché de claves y valores de las 8 capas de atención, más los estados de las 22 convoluciones, cuyo tamaño depende de la longitud de contexto, no documentada.
-- GPU recomendadas: no disponibles. La model card solo documenta pruebas con el execution provider de CPU de ONNX Runtime en macOS; no se menciona ningún backend CUDA, DirectML o similar.
-- Cabe en GPU de consumo: sí, por tamaño de pesos cualquier GPU con 4 GB o más de memoria lo alojaría, pero no hay validación publicada de ejecución en GPU para este grafo. La vía soportada y probada es CPU.
-- Opciones de despliegue: ONNX Runtime 1.30 o superior (incluido `onnxruntime-android` en Android) y Transformers.js 4.3.0 en navegador o Node. El grafo usa operadores `com.microsoft` (`MatMulNBits`, `GatherBlockQuantized`, `GroupQueryAttention`), por lo que runtimes anteriores a la versión 1.30 no servirán.
-- vLLM, llama.cpp, Ollama o TGI: no aplicables a esta conversión, ya que el repositorio no incluye pesos GGUF ni safetensors.
-- Latencia y throughput estimados: no disponibles. La model card indica explícitamente que el modelo todavía no se ha medido en un dispositivo Android y no publica cifras de tokens por segundo.
+- Peso de los pesos medido: 1,75 GiB (1.821,4 MiB en `onnx/model_q4.onnx_data`); el repositorio completo ocupa 1,9 GB.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los pesos, cabe en GPUs consumer con 4 GB o mas si se ejecuta con el execution provider CUDA, aunque las pruebas publicadas son en CPU.
+- GPU recomendadas: no se especifican; el modelo esta disenado para CPU y ejecucion en dispositivo, no para aceleracion en A100/H100.
+- Cabe en GPU consumer: si, por tamano de pesos, aunque no hay mediciones publicadas en GPU.
+- Despliegue: ONNX Runtime 1.30 o superior (incluido `onnxruntime-android`), Transformers.js 4.3.0 o superior. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles. La model card indica que aun no se ha medido en un dispositivo Android.
+- Operadores requeridos: `MatMulNBits`, `GatherBlockQuantized` y `GroupQueryAttention` del espacio `com.microsoft`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Bits por peso | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| OpenMed/LFM2-2.6B-Longevity-ONNX (esta ficha) | 2,57 B | no disponible | 5,84 (int4 + int8 selectivo) | ONNX cuantizado | LFM Open License v1.0 | Repositorio Hugging Face, 1,9 GB |
-| LiquidAI/LFM2-2.6B-Longevity (modelo base en BF16) | 2,57 B | no disponible | 16 | PyTorch (BF16) | LFM Open License v1.0 | Repositorio Hugging Face del autor original |
-| LiquidAI/LFM2-2.6B (modelo LFM2 sin ajuste de longevidad) | 2,57 B (según la familia LFM2) | no disponible | no disponible | no disponible | no disponible | Repositorio Hugging Face de Liquid AI |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| OpenMed/LFM2-2.6B-Longevity-ONNX | 2,57 B | no disponible | ONNX int4/int8 | LFM Open License v1.0 | Conversion para on-device; sin benchmarks de tareas publicados |
+| LiquidAI/LFM2-2.6B-Longevity | 2,57 B | no disponible | PyTorch BF16 | LFM Open License v1.0 | Modelo fuente; fidelidad de referencia para esta conversion |
+| LFM2-2.6B (base de Liquid AI) | 2,57 B | no disponible | PyTorch, GGUF | LFM Open License v1.0 | Modelo generalista del que deriva el ajuste Longevity; sin datos de rendimiento en la informacion disponible |
 
-No se dispone de datos de contexto, licencia ni formato de pesos de las alternativas más allá de lo indicado, ni de benchmarks que permitan comparar calidad entre ellas. Cualquier otro modelo comparable (por ejemplo, otros LLM de 2 a 3 B cuantizados para on-device) queda fuera de la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de tareas frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el campo `language` del repositorio declara únicamente `en`; no hay soporte multilingüe documentado.
-- Longitud de contexto no documentada: no se puede planificar un caso de uso con ventanas largas sin verificarla experimentalmente.
-- No es un producto sanitario: la model card indica que es para investigación y educación sobre biología del envejecimiento y que no sustituye el consejo, diagnóstico o tratamiento médico profesional. Las salidas pueden ser erróneas y deben verificarse.
-- Riesgo de alucinación en dominio biomédico: al ser un ajuste fino de dominio, existe riesgo de generar afirmaciones clínicas plausibles pero incorrectas; no debe usarse para decisiones sobre pacientes.
-- Degradación por cuantización: el acuerdo top-1 del 88,2 % frente al original implica que aproximadamente uno de cada ocho tokens siguientes difiere del modelo sin cuantizar, y el error puede acumularse en generaciones largas.
-- Cuantización sin calibración: se aplicó round-to-nearest sin datos de calibración, la opción más simple pero no la más precisa.
-- Dependencia de operadores propietarios de Microsoft: requiere ONNX Runtime 1.30 o superior con los operadores `com.microsoft`, lo que limita la portabilidad a otros motores de inferencia.
-- Sin validación en Android: aunque el repositorio está etiquetado como `android` y `on-device`, la model card afirma que no se ha medido todavía en un dispositivo Android.
-- Licencia: LFM Open License v1.0, la licencia del modelo original. Los términos concretos de uso comercial no se detallan en la información proporcionada y deben revisarse en el fichero `LICENSE` antes de cualquier despliegue productivo.
-- Conversión de terceros: OpenMed no está afiliado ni respaldado por los autores del modelo, y el repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción.
-- Sesgos: no documentados en la información disponible.
-- Especialización estrecha: al ser un ajuste fino sobre longevidad, es previsible cierto deterioro en conocimiento general respecto al LFM2-2.6B base, aunque no se aportan datos que lo cuantifiquen.
+- No es un dispositivo medico ni sustituye el consejo, diagnostico o tratamiento profesional; las salidas pueden ser erroneas y deben verificarse.
+- Uso previsto limitado a investigacion y educacion sobre biologia del envejecimiento.
+- Riesgo de alucinacion en contenido biomedico: el modelo puede generar afirmaciones plausibles pero incorrectas.
+- Solo soporta ingles segun los metadatos; el rendimiento en castellano no esta documentado.
+- La cuantizacion introduce desviaciones: 88,2 % de coincidencia top-1 y divergencia KL de 0,057 frente al modelo FP32.
+- No se ha medido el rendimiento en dispositivos Android reales; las pruebas se hicieron en CPU de macOS.
+- Requiere ONNX Runtime 1.30 o superior por el uso de operadores `com.microsoft`; versiones anteriores no son compatibles.
+- La licencia LFM Open License v1.0 impone condiciones propias para uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en produccion.
+- OpenMed no esta afiliado ni respaldado por Liquid AI o Insilico Medicine; los grafos ONNX son archivos modificados respecto al original.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta conversión: https://huggingface.co/OpenMed/LFM2-2.6B-Longevity-ONNX
-- Modelo base: https://huggingface.co/LiquidAI/LFM2-2.6B-Longevity
+- Modelo en Hugging Face: https://huggingface.co/OpenMed/LFM2-2.6B-Longevity-ONNX
+- Modelo fuente: https://huggingface.co/LiquidAI/LFM2-2.6B-Longevity
+- Revision del modelo fuente: `05b12a8dc8a1e095038ae1a0a4524f8b21153916`
+- Licencia: https://huggingface.co/OpenMed/LFM2-2.6B-Longevity-ONNX/blob/main/LICENSE
 - ONNX: https://onnx.ai
 - ONNX Runtime: https://onnxruntime.ai
-- Documentación de Transformers.js: https://huggingface.co/docs/transformers.js
-- Exportador oficial de Liquid AI: Liquid4All/onnx-export
-- Licencia del modelo: fichero `LICENSE` dentro del repositorio (LFM Open License v1.0)
-- La búsqueda web realizada no ha devuelto ningún resultado relevante sobre este modelo; los enlaces obtenidos no guardan relación con el contenido de esta ficha.
+- Documentacion de Transformers.js: https://huggingface.co/docs/transformers.js
+- Exportador oficial de Liquid: https://huggingface.co/Liquid4All/onnx-export

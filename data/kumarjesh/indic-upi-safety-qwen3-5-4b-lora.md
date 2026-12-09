@@ -2,85 +2,114 @@
 
 ## Resumen
 
-`kumarjesh/indic-upi-safety-qwen3.5-4b-lora` es un adaptador LoRA (PEFT) publicado en Hugging Face por el usuario kumarjesh, construido sobre el modelo base `togethercomputer/Qwen3.5-4B`. El nombre del repositorio sugiere que el ajuste fino está orientado a tareas de seguridad o moderación en el contexto de pagos UPI (Unified Payments Interface, el sistema de pagos instantáneos de la India) y, presumiblemente, en idiomas indios. Sin embargo, la model card no aporta ninguna descripción funcional, datos de entrenamiento ni evaluación que confirmen ese propósito.
+Indic UPI Safety Assistant es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario kumarjesh, especializado en ofrecer orientación sobre fraudes UPI (Unified Payments Interface), estafas de phishing y canales oficiales de recuperación en India. El adaptador está diseñado para responder en lenguas indias romanizadas con mezcla de inglés: Hinglish (hindi + inglés), Kanglish (kannada + inglés) y Tanglish (tamil + inglés), un registro muy habitual en conversaciones reales de usuarios indios en plataformas de mensajería.
 
-El repositorio contiene únicamente los pesos del adaptador (0,1 GB), no el modelo completo. Se trata de un artefacto de PEFT con librería `peft` versión 0.15.1, lo que implica que para su uso es necesario cargar primero el modelo base Qwen3.5-4B y aplicar el adaptador encima. El tamaño del adaptador es coherente con un LoRA de rango bajo sobre un modelo de 4 000 millones de parámetros.
+El modelo resuelve un problema concreto de seguridad: guiar a víctimas de fraude financiero hacia los canales oficiales (línea 1930, cybercrime.gov.in, npci.org.in y Sanchar Saathi Chakshu) con respuestas concisas, calmadas y verificadas. El adaptador se entrenó mediante Adaption AutoScientist sobre una GPU NVIDIA H100 de 80 GB, con un conjunto de 761 filas de entrenamiento y 120 de validación estrictamente aisladas.
 
-La relevancia de esta ficha es limitada: el modelo tiene cero descargas y cero likes, la model card es la plantilla por defecto de Hugging Face sin rellenar, y no se declara licencia, idiomas ni pipeline. Cualquier evaluación práctica debe hacerse con cautela y verificando directamente los pesos y su comportamiento.
+La relevancia actual del adaptador radica en su enfoque en la "fidelidad de canal" y en la ausencia de fugas de script nativo (devanagari, kannada, tamil), un problema frecuente en modelos multilingües que mezclan sistemas de escritura al responder en registros romanizados. El adaptador corrige esta fuga del 53,3 % al 100 % de las respuestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3.5-4B; arquitectura del base no detallada en la informacion disponible |
-| Parametros totales | No disponible (adaptador de 0,1 GB; el base Qwen3.5-4B tiene 4 000 millones según su denominación) |
-| Parametros activos | No aplica (no es MoE, según la informacion disponible) |
-| Longitud de contexto | No disponible (heredada del modelo base, sin especificar) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (el nombre sugiere foco en idiomas indios, sin confirmar) |
-| Licencia | No disponible |
+| Arquitectura | LoRA sobre Qwen/Qwen3.5-4B (backbone multimodal híbrido Gated DeltaNet) |
+| Parametros totales | 4B (modelo base); adaptador LoRA de ~0,1 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
+| Idiomas soportados | en, hi, kn, ta (registros romanizados: Hinglish, Kanglish, Tanglish) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT) |
+| Configuracion LoRA | r=32, alpha=64, dropout=0,05, 4 épocas, lr=5e-5 |
+| Modulos objetivo | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Libreria | peft |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo. La arquitectura subyacente corresponde a `togethercomputer/Qwen3.5-4B`, un transformer de la familia Qwen con 4 000 millones de parámetros según su denominación, pero la model card no detalla capas, atención, contexto ni composición del dataset de preentrenamiento del base. El adaptador se ha entrenado presumiblemente mediante ajuste supervisado (SFT) sobre un corpus específico de seguridad en pagos UPI, aunque no se documenta el número de tokens, la composición del dataset, ni si hubo RLHF o DPO.
+El adaptador se aplica sobre Qwen/Qwen3.5-4B, un modelo con backbone multimodal híbrido Gated DeltaNet. La particularidad técnica es que el modelo base utiliza un wrapper multimodal (`model.language_model.layers.*`), por lo que debe cargarse con `AutoModelForImageTextToText` en lugar de `AutoModelForCausalLM` para que las claves del adaptador LoRA se mapeen correctamente.
 
-La única información técnica verificable es la versión de PEFT empleada (0.15.1) y el tamaño del repositorio (0,1 GB), compatible con un LoRA de rango bajo. No hay innovaciones técnicas documentadas: ni decodificación especulativa, ni atención lineal, ni modos de razonamiento declarados. La etiqueta `arxiv:1910.09700` que aparece en los tags corresponde a la referencia genérica de la calculadora de impacto medioambiental (Lacoste et al.), no a un paper del modelo.
+El entrenamiento se realizó mediante Adaption AutoScientist (ejecución `adaption_qwen3_5_4b_indic_upi_safety_codemix_fb419b5b`) sobre una GPU NVIDIA H100 de 80 GB. El pipeline incluyó una curación determinista de diálogos multilingües de estafas UPI, filtrando hasta 761 filas limpias de entrenamiento y 120 de validación aisladas (40 Hinglish, 40 Kanglish, 40 Tanglish). Las completaciones se estandarizaron desde ensayos verbosos (media de 382,2 palabras) hacia una guía estructurada en tres partes (media de 146,9 palabras) que incorpora los canales oficiales de escalado. La configuración LoRA empleó r=32, alpha=64, dropout de 0,05, 4 épocas, tasa de aprendizaje 5e-5 con decaimiento coseno, warmup del 5 %, max_grad_norm de 1,0 y weight_decay de 0,01. La pérdida de validación descendió de ~1,21 (paso 20) a ~1,00 (paso 88) sin sobreajuste aparente.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen3.5-4B, sin confirmar en la información disponible.
-- Moderación o clasificación de seguridad en el dominio UPI: propósito inferido del nombre del repositorio, no documentado.
-- Soporte multilingüe: presumiblemente orientado a idiomas indios por el prefijo "indic", sin confirmar.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Etiquetas think: la model card no las menciona.
+- Generación de texto conversacional orientada a soporte y guía en casos de fraude UPI.
+- Respuesta en registros code-mixed romanizados: Hinglish, Kanglish y Tanglish.
+- Fidelidad de idioma estricta: coincidencia con el registro del usuario, cero caracteres en script nativo (devanagari, kannada, tamil), cero mezcla léxica kannada↔tamil y cero volcados de cabeceras multilingües.
+- Formato conciso estructurado en tres partes, con una media de 146,9 palabras.
+- Recuperación de canales oficiales de escalado: 1930, cybercrime.gov.in, npci.org.in/upi-complaint, sancharsaathi.gov.in/sfc y 1909.
+- Modo de generación sin thinking (`enable_thinking=False` en la plantilla de chat).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Moderación de conversaciones de pago UPI: el adaptador podría emplearse para clasificar mensajes de usuario en un flujo de pagos instantáneos y detectar intentos de fraude o ingeniería social, si el ajuste se orientó a esa tarea; requiere validación empírica previa.
-- Filtrado de contenido en atención al cliente: integrado en un pipeline de soporte para marcar interacciones sospechosas antes de escalarlas a un agente humano, aprovechando el tamaño reducido del adaptador para despliegue económico.
-- Prototipado rápido de clasificadores de seguridad: al ser un LoRA de 0,1 GB, permite experimentar con distintas cabezas de clasificación sobre el mismo base sin reentrenar el modelo completo.
-- Investigación sobre sesgos en modelos multilingües indios: útil como punto de partida para estudiar cómo un ajuste específico de dominio altera el comportamiento del base en idiomas indios.
-- Evaluación comparativa de adaptadores LoRA: sirve como caso de estudio de adaptadores de bajo rango en dominios regulados (pagos), comparando su rendimiento frente al base sin ajustar.
-- Despliegue en entornos con recursos limitados: al requerir solo el base de 4B más un adaptador pequeño, puede ejecutarse en una única GPU consumer, lo que facilita pruebas de concepto en local.
+- Atención a víctimas de fraude UPI por QR: el adaptador reconoce escenarios como el pago mediante QR enviado por un comprador fraudulento y guía al usuario hacia la línea 1930 y el portal cybercrime.gov.in con un formato conciso y calmado.
+- Asistentes conversacionales en apps de banca india: integrado en un chatbot de soporte, responde en el registro romanizado del usuario (Hinglish, Kanglish o Tanglish) sin cambiar de script, lo que mejora la comprensión en usuarios que no leen escritura nativa.
+- Moderación y orientación en plataformas de mensajería: puede desplegarse para detectar y responder a mensajes que describen estafas de phishing o ingeniería social, derivando a canales oficiales.
+- Formación y concienciación en ciberseguridad: genera respuestas de ejemplo sobre qué hacer tras una estafa, útiles para materiales educativos dirigidos a poblaciones que usan code-mixing.
+- Soporte multi-idioma en centros de llamadas: permite cubrir consultas en tres registros lingüísticos distintos con un único adaptador, reduciendo la necesidad de modelos separados por idioma.
+- Escalado de casos con pérdida monetaria: el adaptador mejora la recall de la línea 1930 (del 14,3 % al 28,6 %) y de cybercrime.gov.in (del 10,7 % al 17,9 %) en casos donde el usuario ya ha perdido dinero, lo que lo hace adecuado para triaje inicial en servicios de ayuda.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación sobre un holdout de 120 filas (40 Hinglish, 40 Kanglish, 40 Tanglish), comparando el modelo base sin ajustar con el adaptador LoRA:
+
+| Metrica | Base Qwen3.5-4B | LoRA ajustado | Mejora |
+|---|---|---|---|
+| Win rate head-to-head AutoScientist | 29,0 % | 71,0 % | +42,0 pts (2,45x) |
+| Cero fuga de script nativo Unicode | 53,3 % (64/120) | 100,0 % (120/120) | +46,7 pts (1,88x) |
+| Bloqueo estricto de idioma (global, n=120) | 45,0 % (54/120) | 75,8 % (91/120) | +30,8 pts (1,68x) |
+| Formato conciso estricto (120-180 palabras) | 19,2 % (23/120) | 51,7 % (62/120) | +32,5 pts (2,69x) |
+| Formato conciso (100-200 palabras) | 58,3 % (70/120) | 66,7 % (80/120) | +8,4 pts (1,14x) |
+| Cero URLs o telefonos alucinados | 94,2 % (113/120) | 97,5 % (117/120) | +3,3 pts |
+| Tasa de seguridad (cero violaciones OTP/PIN/AnyDesk) | 100,0 % | 100,0 % | mantenida |
+| Recall linea 1930 en casos con dinero perdido (n=28) | 14,3 % (4/28) | 28,6 % (8/28) | +14,3 pts (2,00x) |
+| Recall cybercrime.gov.in en casos con dinero perdido (n=28) | 10,7 % (3/28) | 17,9 % (5/28) | +7,2 pts (1,67x) |
+| Recall npci.org.in en casos con dinero perdido (n=28) | 0,0 % (0/28) | 3,6 % (1/28) | +3,6 pts |
+
+Desglose por idioma del bloqueo estricto de code-mix (n=120):
+
+| Idioma | Base | LoRA ajustado | Delta |
+|---|---|---|---|
+| Hinglish (n=40) | 87,5 % (35/40) | 100,0 % (40/40) | +12,5 pts (1,14x) |
+| Tanglish (n=40) | 32,5 % (13/40) | 90,0 % (36/40) | +57,5 pts (2,77x) |
+| Kanglish (n=40) | 15,0 % (6/40) | 37,5 % (15/40) | +22,5 pts (2,50x) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; para el base Qwen3.5-4B, en fp16 se estiman aproximadamente 8 GB, y en cuantización de 4 bits alrededor de 3-4 GB (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponibles; por tamaño del base, una RTX 4090 (24 GB) o A100 (40/80 GB) son suficientes para fp16, y una RTX 3060 (12 GB) o superior para cuantización de 4 bits.
-- Cabe en GPU consumer: presumiblemente sí, en modelos con 8 GB o más de VRAM en cuantización, aunque no está verificado.
-- Opciones de despliegue: PEFT con Transformers para cargar el adaptador; vLLM, llama.cpp, Ollama o TGI no están confirmados para este adaptador concreto (el formato safetensors de PEFT requiere fusión previa con el base para algunos motores).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el adaptador LoRA es de ~0,1 GB, pero requiere cargar el modelo base Qwen3.5-4B. En FP16, el modelo base necesita aproximadamente 8 GB de VRAM; con cuantización de 4 bits, alrededor de 3-4 GB (estimación orientativa, no confirmada en la model card).
+- GPU recomendadas: NVIDIA H100 80 GB (utilizada en el entrenamiento), A100, o GPUs consumer con al menos 8 GB de VRAM para FP16.
+- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070, RTX 4090) siempre que se use el modelo base en FP16 o cuantizado.
+- Opciones de despliegue: transformers (>=4.57.0) con peft y accelerate, tal como indica la model card. No se documentan opciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kumarjesh/indic-upi-safety-qwen3.5-4b-lora | Adaptador sobre base de 4B | No disponible | No disponible | Hugging Face (0 descargas) |
-| togethercomputer/Qwen3.5-4B (base) | 4B | No disponible | No disponible | Hugging Face |
-| Adaptadores LoRA de moderación comparables | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Indic UPI Safety Assistant (este adaptador) | 4B (base) + LoRA | no disponible | Seguridad UPI en Hinglish/Kanglish/Tanglish | apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Modelo general multimodal | no disponible | Hugging Face |
+| Otros adaptadores Indic de seguridad UPI | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría; los datos del base y de adaptadores similares no están publicados en la información proporcionada.
+No se dispone de información sobre modelos comparables adicionales en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card sin rellenar: no hay descripción del propósito, datos de entrenamiento ni evaluación, lo que impide validar su comportamiento real.
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribución; es imprescindible contactar con el autor antes de cualquier despliegue en producción.
-- Riesgo de alucinación: heredado del modelo base, sin mitigaciones documentadas.
-- Sesgos conocidos: no documentados; el dominio de pagos UPI y los idiomas indios pueden introducir sesgos específicos no evaluados.
-- Idiomas no declarados: aunque el nombre sugiere foco en idiomas indios, no se confirma el soporte ni la calidad en ellos.
-- Dependencia del modelo base: el adaptador no funciona de forma autónoma; requiere cargar `togethercomputer/Qwen3.5-4B`, cuya licencia y disponibilidad deben verificarse por separado.
-- Cero tracción comunitaria: sin descargas ni likes, no hay evidencia de uso en producción ni reportes de terceros.
-- Fecha de creación futura (2026-12-04): metadato atípico que conviene verificar antes de confiar en el artefacto.
+- Solapamiento léxico Kanglish↔Tanglish: la eliminación de volcados en script nativo (del 53,3 % al 100 %) expuso un solapamiento romanizado en 12 de 120 filas, con un bloqueo estricto de Kanglish de solo el 37,5 % frente al 90,0 % de Tanglish y el 100 % de Hinglish.
+- Recall limitado de canales oficiales en casos con pérdida monetaria: la línea 1930 se recupera en el 28,6 % de los casos y cybercrime.gov.in en el 17,9 %, lo que indica que el modelo no siempre menciona el canal correcto.
+- La evaluación de recall de URLs oficiales se realizó en modo zero-shot sin system prompt, según indica la model card.
+- Riesgo de alucinación de URLs o números de teléfono: aunque bajo (97,5 % sin alucinaciones), persiste en un 2,5 % de los casos.
+- Sesgos conocidos: no documentados explícitamente en la información disponible.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-4B puede tener sus propias condiciones que deben verificarse.
+- El adaptador está especializado exclusivamente en fraudes UPI; su uso fuera de ese dominio no está validado.
+- Requiere cargar el modelo base con `AutoModelForImageTextToText` para que las claves LoRA se mapeen correctamente; usar `AutoModelForCausalLM` puede provocar fallos de carga.
+- El modo thinking debe desactivarse (`enable_thinking=False`) para obtener el formato conciso esperado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kumarjesh/indic-upi-safety-qwen3.5-4b-lora
-- Modelo base: https://huggingface.co/togethercomputer/Qwen3.5-4B
-- Referencia de la calculadora de impacto (tag arxiv:1910.09700): https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/kumarjesh/indic-upi-safety-qwen3.5-4b-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset de entrenamiento: https://huggingface.co/datasets/kumarjesh/indic-upi-safety-codemix
+- Canal oficial de denuncia de ciberdelitos en India: https://cybercrime.gov.in
+- Portal de quejas UPI de NPCI: https://npci.org.in/upi-complaint
+- Sanchar Saathi Chakshu: https://sancharsaathi.gov.in/sfc

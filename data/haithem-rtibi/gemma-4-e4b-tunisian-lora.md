@@ -2,108 +2,107 @@
 
 ## Resumen
 
-`gemma-4-e4b-tunisian-lora` es un adaptador LoRA de tipo QLoRA (4 bits) entrenado por el desarrollador independiente Haithem Rtibi sobre el modelo base `unsloth/gemma-4-e4b-it-unsloth-bnb-4bit` (una versión cuantizada a 4 bits de Gemma 4 E4B IT de Google). El adaptador está especializado en árabe tunecino (Derja), Arabizi tunecino (árabe escrito en caracteres latinos con dígitos como 3, 7, 9) y code-switching técnico entre tunecino, francés e inglés, preservando el modo de razonamiento nativo del modelo base (etiquetas think).
+`gemma-4-e4b-tunisian-lora` es un adaptador LoRA de tipo QLoRA (r=8) desarrollado por haithem-rtibi sobre el modelo base `unsloth/gemma-4-e4b-it-unsloth-bnb-4bit`, una versión cuantizada a 4 bits de Gemma 4 E4B IT de Google. El adaptador está orientado a mejorar el comportamiento del modelo en árabe tunecino (derja), arabizi tunecino (árabe escrito en caracteres latinos con dígitos como 3, 7, 9) y en situaciones de code-switching técnico entre tunecino, francés e inglés. Resuelve un problema concreto: los LLM generalistas tienden a generar arabizi corrupto o a derivar hacia el dariya marroquí cuando se les pide hablar en tunecino.
 
-El problema que aborda es concreto: los LLM genéricos, incluido Gemma 4, tienden a producir Arabizi corrupto, derivar hacia el dariya marroquí o alucinar referencias culturales cuando se les pide responder en tunecino. Este adaptador corrige ese comportamiento sin reentrenar miles de millones de pesos, empleando un adaptador de 84,9 MB y 21,2 millones de parámetros entrenables que cabe en una GPU gratuita de Google Colab (Tesla T4, 11,1 GB de VRAM, aproximadamente 20 tok/s).
+El adaptador es extremadamente ligero: 84,9 MB en formato PEFT (21,2M parámetros) en GPU, y 34,9 MB en formato GGUF para despliegue en CPU. Preserva el modo de razonamiento híbrido nativo de Gemma 4 (etiquetas think). Se trata de un experimento personal de I+D publicado de forma abierta, no de un producto comercial, según declara el propio autor.
 
-Se trata de un experimento de I+D personal, no de un producto comercial, publicado con código, notebook de Colab, interfaz Gradio y registros de evaluación abiertos. Su relevancia radica en demostrar que el ajuste fino eficiente (QLoRA con r=8) puede resolver problemas de dialecto y code-switching en un modelo de tamaño moderado con recursos mínimos, y en servir como referencia reproducible para la comunidad de IA tunecina.
+Por su tamaño reducido y su enfoque en una variante dialectal concreta, resulta relevante para desarrolladores que necesiten asistentes conversacionales o herramientas de procesamiento de lenguaje natural para el mercado tunecino sin disponer de infraestructura de GPU de gama alta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (QLoRA 4 bits) sobre transformer Gemma 4 E4B IT |
-| Parametros totales | 21,2 M parámetros entrenables en el adaptador (tamaño del adaptador: 84,9 MB) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | LoRA (QLoRA r=8) sobre transformer Gemma 4 E4B IT |
+| Parámetros totales | 21,2M (adaptador LoRA); modelo base no disponible en la información |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Base en 4 bits (bnb-4bit); adaptador en safetensors; se menciona ejecución en float32 en T4 |
+| Tipos de cuantización | 4-bit bnb (GPU); Q4_K_M GGUF (CPU); LoRA en F16 GGUF |
 | Idiomas soportados | aeb (árabe tunecino), ar (árabe estándar), en (inglés), fr (francés) |
-| Licencia | Gemma (license: other, license_name: gemma) |
-| Formato de pesos | safetensors (adaptador PEFT), base en bnb-4bit |
+| Licencia | gemma (términos de Google: https://ai.google.dev/gemma/terms) |
+| Formato de pesos | safetensors (PEFT), GGUF (adaptador y modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante SFT con QLoRA de 4 bits sobre el modelo base cuantizado, usando el stack Unsloth + TRL + PEFT 0.18.1. La configuración LoRA emplea r=8, lora_alpha=8 (escalado 1.0), lora_dropout=0.0 y módulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. El entrenamiento se realizó el 4 de mayo de 2026. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
+El adaptador se entrena mediante SFT (supervised fine-tuning) con QLoRA de rango 8 sobre el modelo base cuantizado a 4 bits. Utiliza las librerías Unsloth, TRL y Transformers. El adaptador resultante tiene 21,2M parámetros y ocupa 84,9 MB en formato PEFT (safetensors) y 34,9 MB en formato GGUF F16 para llama.cpp. El entrenamiento se realizó el 4 de mayo de 2026 según la model card.
 
-La innovación principal es la preservación del modo de razonamiento híbrido nativo de Gemma 4 (etiquetas think) tras el ajuste fino, de modo que el modelo mantiene el razonamiento paso a paso en prompts matemáticos y lógicos en Arabizi tunecino. El adaptador corrige la deriva dialectal hacia el dariya marroquí y la corrupción de tokens en Arabizi sin degradar significativamente el rendimiento: la sobrecarga de LoRA medida en T4 es de aproximadamente un 6,5 % en throughput.
+La innovación principal no reside en la arquitectura sino en la preservación del modo de razonamiento híbrido de Gemma 4 (etiquetas think) durante el fine-tuning, de forma que el adaptador mantiene la capacidad de razonamiento paso a paso en prompts matemáticos y lógicos en arabizi tunecino. El autor reporta que el adaptador elimina el pseudo-arabizi roto y la deriva hacia el dariya marroquí que muestra el modelo base en modo zero-shot, sin necesidad de system prompt. No se detalla en la información disponible la composición exacta del dataset de entrenamiento ni el número de tokens utilizados.
 
 ## Capacidades
 
-- Generación de texto conversacional en árabe tunecino (Derja) y Arabizi tunecino con cadencia natural (por ejemplo, خويا, لاباس, شنية, نجم, برشة, توة).
-- Comprensión y generación de Arabizi limpio sin corrupción de tokens (por ejemplo, 3aslema, kifech najem n7assen el anglais mta3i fisaa?).
-- Code-switching tunecino-francés-inglés para vocabulario técnico.
-- Modo de razonamiento híbrido (etiquetas think) preservado al 100 % en prompts de matemáticas y lógica en Arabizi.
-- Razonamiento aritmético multi-paso en contexto tunecino (por ejemplo, desglose de presupuesto mensual en dinares).
-- Anclaje cultural local: recomendación de lugares de Túnez (Kasbah, Museo Nacional de Túnez, avenida Habib Bourguiba) sin alucinaciones.
-- Generación de tablas Markdown con contenido localizado en tunecino.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: parcial, vía modo de razonamiento, sin datos específicos sobre uso agéntico.
-- Capacidades multilingües: aeb, ar, en, fr.
-- Capacidad especial: thinking mode nativo de Gemma 4.
+- Generación de texto conversacional en árabe tunecino (derja) y arabizi tunecino.
+- Comprensión y generación de arabizi limpio sin corrupción de tokens (evita formas como "mteharriss" o "5ayefou" del modelo base).
+- Code-switching entre tunecino, francés e inglés en contextos técnicos.
+- Modo de razonamiento híbrido (thinking mode) preservado, con razonamiento paso a paso en prompts de matemáticas y lógica expresados en arabizi.
+- Comprensión de árabe estándar (ar), inglés (en) y francés (fr) heredada del modelo base.
+- Generación conversacional multi-turno (pipeline text-generation, conversational).
+- No se documenta soporte explícito de tool calling, function calling ni capacidades de agente multi-paso en la información disponible.
+- No se documenta soporte de visión ni audio en el adaptador.
 
 ## Casos de uso
 
-- Atención al cliente en tunecino: el adaptador puede gestionar conversaciones en Derja y Arabizi sin derivar al dariya marroquí ni producir pseudo-Arabizi roto, lo que lo hace adecuado para chatbots de soporte dirigidos a usuarios tunecinos que escriben en caracteres latinos.
-- Procesamiento de reseñas y redes sociales: interpretación de texto tunecino mixto (árabe, Arabizi, francés) en tareas de análisis de sentimiento o clasificación, aprovechando la comprensión limpia de Arabizi que el modelo base no ofrece.
-- Asistente educativo localizado: explicaciones paso a paso en tunecino de conceptos de matemáticas o lógica, usando el modo de razonamiento preservado para desglosar problemas aritméticos en dinares o presupuestos domésticos.
-- Traducción y adaptación de contenido técnico: conversión de documentación en inglés o francés a tunecino con code-switching natural para términos técnicos, útil para material de formación interna.
-- Turismo y recomendación local: generación de guías y respuestas sobre lugares de Túnez (Kasbah, Museo Nacional de Túnez, avenida Habib Bourguiba) con anclaje cultural correcto, evitando alucinaciones geográficas.
-- Prototipado rápido en entornos con recursos limitados: despliegue del adaptador sobre el base cuantizado en una Tesla T4 gratuita de Colab (11,1 GB de VRAM, aproximadamente 20 tok/s), adecuado para demos, pruebas de concepto e investigación académica.
-- Investigación en dialectología y NLP de bajo recurso: base reproducible para estudiar el ajuste fino eficiente en dialectos árabes y el efecto del QLoRA r=8 sobre el comportamiento dialectal.
+- Atención al cliente en tunecino: el adaptador puede gestionar conversaciones multi-turno en derja y arabizi sin derivar al dariya marroquí, lo que lo hace adecuado para chatbots de soporte dirigidos a usuarios tunecinos que escriben en dialecto.
+- Procesamiento de reseñas y redes sociales: normalización y comprensión de texto en arabizi (frecuente en comentarios y publicaciones tunecinas) para análisis de sentimiento o extracción de opiniones.
+- Asistentes educativos bilingües: explicaciones de conceptos técnicos con code-switching tunecino-francés-inglés, útil en el sistema educativo tunecino donde el francés es habitual en materias científicas.
+- Traducción y adaptación dialectal: conversión de contenido entre árabe estándar y tunecino, o entre arabizi y árabe tunecino en escritura árabe, para localización de contenidos.
+- Razonamiento matemático en arabizi: gracias al modo thinking preservado, puede resolver problemas paso a paso cuando el usuario plantea el enunciado en arabizi, escenario habitual en tutorías informales.
+- Despliegue en entornos sin GPU: con el adaptador GGUF de 34,9 MB sobre el modelo base Q4_K_M, puede ejecutarse en CPU con 7,53 GB de RAM y sin VRAM, adecuado para prototipos en portátiles o servidores modestos.
+- Investigación lingüística sobre dialectos tunecinos: el adaptador sirve como herramienta de generación controlada de texto en derja y arabizi para creación de corpus o evaluación de modelos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la evaluación cualitativa y de throughput realizada por el autor en una NVIDIA Tesla T4, comparando el modelo base con el adaptador sobre los mismos pesos de 4 bits (temperature=0.7, top_p=0.95, top_k=64, repetition_penalty=1.08, seed=42).
+La model card incluye una comparativa de hardware y throughput entre GPU (Tesla T4) y CPU pura, así como una calibración empírica de temperatura y una comparación cualitativa. No se publican resultados en benchmarks estándar (MMLU, HumanEval, GSM8K).
 
-| Metrica | Base Gemma 4 E4B (4-bit) | gemma-4-e4b-tunisian-lora |
+| Perfil de despliegue | Hardware | Formato / motor | Memoria | Carga en frío | Velocidad media | Sobre coste LoRA |
+|---|---|---|---|---|---|---|
+| Modelo base (GPU) | NVIDIA Tesla T4 | Unsloth 4-bit (bnb) | ~11,0 GB VRAM | ~210 s | 20,94 tok/s | referencia |
+| LoRA tunecino (GPU) | NVIDIA Tesla T4 | Unsloth 4-bit + PEFT 84,9 MB | 11,10 GB VRAM | 210,9 s | 19,58 tok/s | ~6,5% |
+| Thinking mode (GPU) | NVIDIA Tesla T4 | Unsloth 4-bit (1024 tok) | 11,10 GB VRAM | 210,9 s | 20,22 tok/s | ~5,9% |
+| Modelo base (solo CPU) | Intel Xeon (2 vCPU, 0 GPU) | Unsloth Q4_K_M GGUF (4,98 GB) | 7,50 GB RAM | 6,62 s | 1,99 tok/s | referencia |
+| LoRA tunecino (solo CPU) | Intel Xeon (2 vCPU, 0 GPU) | Q4_K_M + LoRA GGUF 34,9 MB | 7,53 GB RAM | 4,90 s | 2,12 tok/s | ~0% |
+
+Calibración de temperatura reportada por el autor:
+
+| Temperatura | Calidad observada en derja tunecina | Veredicto |
 |---|---|---|
-| GPU | NVIDIA Tesla T4 (15,64 GB) | NVIDIA Tesla T4 (15,64 GB) |
-| VRAM asignada | ~11,0 GB | 11,10 GB |
-| Throughput medio de generacion | 20,94 tok/s | 19,58 tok/s (~6,5 % de sobrecarga LoRA) |
-| Thinking mode (1024 tok) | 21,50 tok/s | 20,22 tok/s |
-
-| Dimension cualitativa | Base Gemma 4 E4B IT | gemma-4-e4b-tunisian-lora |
-|---|---|---|
-| Arabizi zero-shot (sin system prompt) | Pseudo-Arabizi corrupto (mteharriss, 5ayefou, Matnātch) | Comprensión limpia de 3aslema, kifech najem n7assen el anglais mta3i fisaa?, sin corrupción de tokens |
-| Árabe tunecino zero-shot | Deriva a dariya marroquí (إذا بغيتي... الخدمة ديالك) | Deriva marroquí eliminada; Derja tunecina natural con prompt de persona |
-| Anclaje local en Túnez | Alucina "Jardin d'Antibes" y etiqueta mal el Museo del Bardo | Recomienda correctamente Kasbah, Museo Nacional de Túnez y avenida Habib Bourguiba |
-| Thinking mode (presupuesto de 1500 DT en Arabizi, 1024 tok) | Razonamiento correcto | Preservado al 100 %: resuelve 1220 + 250 = 1470 DT/mes y genera tabla Markdown en tunecino |
-
-Calibración de temperatura observada: 0,4 produce fraseo rígido y repetitivo; 0,7 se recomienda por cadencia tunecina natural; 1,0 genera alucinación léxica e idiomática. No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible.
+| 0,4 | Coherente pero rígido y repetitivo | Demasiado conservador |
+| 0,7 | Cadencia tunecina natural, alta fluidez | Recomendado |
+| 1,0 | Alucinación léxica e idiomática | Demasiado ruidoso |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 11,1 GB con el base en 4 bits y el adaptador cargado (medido en Tesla T4).
-- GPU recomendadas: NVIDIA Tesla T4 (validada), y según el autor, Ampere/Ada (L4, A100, RTX 30xx/40xx) mejoran VRAM y velocidad al soportar bfloat16 nativo.
-- Cabe en GPU de consumo: sí, en RTX 30xx/40xx con suficiente VRAM (el autor indica que bfloat16 reduce VRAM frente a la T4); no se detalla el mínimo exacto en estas GPU.
-- Nota de precisión: la T4 (Compute Capability 7.5) no soporta bfloat16 nativo, por lo que Unsloth ejecuta las activaciones en float32 manteniendo los pesos en 4 bits.
-- Opciones de despliegue: transformers + PEFT (stack validado: Unsloth, TRL, PEFT 0.18.1); se publica interfaz Gradio y notebook de Colab; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: 19,58 tok/s de media en T4 (20,22 tok/s en thinking mode de 1024 tokens); el base alcanza 20,94 tok/s.
+- VRAM para inferencia en GPU: aproximadamente 11,1 GB con el modelo base en 4-bit bnb más el adaptador PEFT, medido en Tesla T4.
+- RAM para inferencia en CPU: 7,53 GB con el modelo base Q4_K_M GGUF (4,98 GB) más el adaptador GGUF (34,9 MB), sin uso de GPU.
+- GPU recomendadas: NVIDIA Tesla T4 (validada por el autor); por el perfil de memoria, cabría en GPUs consumer con 12 GB o más de VRAM, aunque no se han publicado pruebas en RTX 4090, A100 o H100.
+- Cabe en GPU consumer: sí, en tarjetas con al menos 12 GB de VRAM según las mediciones en T4; el adaptador en sí ocupa menos de 100 MB.
+- Opciones de despliegue: Unsloth con bnb 4-bit en GPU; llama.cpp con GGUF en CPU (`-ngl 0`); PEFT con Transformers y TRL. No se documenta despliegue con vLLM, TGI u Ollama.
+- Latencia y throughput: 19,58 tok/s en T4 con el adaptador (20,94 tok/s el base); 2,12 tok/s en CPU de 2 vCPU con GGUF (1,99 tok/s el base). Carga en frío de ~210 s en T4 y ~4,9 s en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gemma-4-e4b-tunisian-lora | 21,2 M entrenables (adaptador sobre Gemma 4 E4B) | no disponible | Dialecto tunecino y Arabizi vía QLoRA | Gemma | Hugging Face (0 descargas, 0 likes) |
-| Base Gemma 4 E4B IT (unsloth, 4-bit) | no disponible | no disponible | Modelo generalista multilingüe | Gemma | Hugging Face |
-| Alternativas de ajuste dialectal árabe | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks estándar que permitan una comparación cuantitativa con otros adaptadores o modelos. La model card solo compara el adaptador con su propio modelo base en pruebas cualitativas y de throughput.
 
-No se dispone en la información proporcionada de otros adaptadores o modelos comparables de dialecto tunecino con datos verificables; la comparación directa más fiable es contra el modelo base, cuyos resultados cualitativos y de throughput se recogen en la sección de benchmarks.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gemma-4-e4b-tunisian-lora | LoRA QLoRA sobre Gemma 4 E4B IT | 21,2M (adaptador) | no disponible | gemma | Hugging Face, 35 descargas |
+| Gemma 4 E4B IT (base) | Transformer instruct | no disponible | no disponible | gemma | Hugging Face (unsloth) |
+| Alternativas de adaptadores dialectales tunecinos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y personal: el autor lo declara explícitamente no comercial y de curiosidad investigadora; no debe tratarse como producto listo para producción.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre un modelo base generalista, puede heredar sesgos de Gemma 4.
-- Riesgo de alucinación: persiste en temperature=1.0 (alucinación léxica e idiomática); se recomienda 0.7. El autor documenta alucinaciones del base en anclaje local que el adaptador corrige, pero no garantiza ausencia total.
-- Limitaciones de contexto e idioma: la longitud de contexto no está especificada; el ajuste se centra en tunecino, Arabizi y code-switching con francés e inglés, por lo que el rendimiento en otros dialectos árabes no está validado.
-- Restricciones de licencia: licencia Gemma (license: other, license_name: gemma, enlace a los términos de Google); el uso comercial está sujeto a los términos de Gemma, que deben revisarse antes de cualquier despliegue productivo.
-- Caveat de hardware: las mediciones se realizaron en Tesla T4 sin bfloat16 nativo; el rendimiento en otras GPU puede diferir y no se han publicado cifras para A100, H100 o RTX 4090.
-- Madurez: 0 descargas y 0 likes en el momento de la ficha; ecosistema de herramientas limitado a transformers/PEFT, sin soporte documentado para vLLM, llama.cpp u Ollama.
+- El autor declara explícitamente que es un experimento personal de I+D y no un producto comercial; no debe asumirse estabilidad de producción.
+- Riesgo de alucinación léxica e idiomática con temperaturas altas; el autor recomienda 0,7 y advierte de degradación a 1,0.
+- La licencia es la de Gemma (license: other, license_name: gemma), con términos de Google que imponen restricciones al uso comercial; es necesario revisar https://ai.google.dev/gemma/terms antes de cualquier despliegue comercial.
+- El adaptador solo cubre cuatro idiomas (aeb, ar, en, fr); no se documenta comportamiento en otros idiomas ni en otras variantes dialectales.
+- No se documenta la longitud de contexto soportada ni el dataset de entrenamiento, lo que limita la evaluación de sesgos y cobertura.
+- El rendimiento en CPU es bajo (2,12 tok/s), adecuado solo para prototipos o uso no interactivo.
+- No se documentan capacidades de tool calling, agentes o multimodalidad; no deben asumirse.
+- Solo 35 descargas y 1 like en el momento de la ficha, lo que implica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/haithem-rtibi/gemma-4-e4b-tunisian-lora
+- Repositorio GitHub (código, UI Gradio, suite de evaluación): https://github.com/haithem-rtibi/gemma-4-e4b-tunisian-lora
+- Notebook Colab con GPU: https://colab.research.google.com/github/haithem-rtibi/gemma-4-e4b-tunisian-lora/blob/main/notebooks/gemma_4_e4b_tunisian_lora.ipynb
+- Notebook Colab solo CPU (benchmark GGUF): https://colab.research.google.com/github/haithem-rtibi/gemma-4-e4b-tunisian-lora/blob/main/notebooks/gemma_4_e4b_tunisian_cpu_benchmark.ipynb
 - Modelo base: https://huggingface.co/unsloth/gemma-4-e4b-it-unsloth-bnb-4bit
-- Repositorio GitHub (código, suite de evaluación, UI Gradio): https://github.com/haithem-rtibi/gemma-4-e4b-tunisian-lora
-- Notebook de Colab: https://colab.research.google.com/github/haithem-rtibi/gemma-4-e4b-tunisian-lora/blob/main/notebooks/gemma_4_e4b_tunisian_lora.ipynb
 - Términos de licencia Gemma: https://ai.google.dev/gemma/terms

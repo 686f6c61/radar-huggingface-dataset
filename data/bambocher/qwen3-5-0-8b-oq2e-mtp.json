@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - musistudio/claude-code-router: One local control plane for ...",
-      "url": "https://github.com/musistudio/claude-code-router",
-      "snippet": "One local control plane for every AI agent: route across models, fuse new capabilities, orchestrate tools, and stay fully in control. - …"
-    },
-    {
-      "title": "claude-mythos · GitHub Topics · GitHub",
-      "url": "https://github.com/topics/claude-mythos",
-      "snippet": "Oct 6, 2026 · ai ml torch pytorch attention deepmind claude sonnet jax gpt-5 anthropic claude-ai claude-sonnet looped-transformers …"
-    },
-    {
-      "title": "Claude AI là gì? Cách đăng ký tài khoản và sử dụng Claude AI",
-      "url": "https://cellphones.com.vn/sforum/cach-su-dung-claude-ai",
-      "snippet": "Mar 20, 2026 · Tìm hiểu Claude AI là gì? Hướng dẫn cách đăng ký tài khoản và sử dụng Claude AI khám phá những tính năng nổi …"
-    },
-    {
-      "title": "Claude Bị Lỗi? 10+ Cách Khắc Phục Lỗi Khi Dùng Claude AI",
-      "url": "https://cellphones.com.vn/sforum/cach-khac-phuc-claude-bi-loi",
-      "snippet": "Jun 15, 2026 · Claude bị lỗi là tình trạng khá nhiều người dùng gặp phải trong quá trình sử dụng AI, từ lỗi không phản hồi đến việc …"
-    },
-    {
-      "title": "如何看待英伟达、Palantir等金主集体限制Anthropic Claude使用？",
-      "url": "https://www.zhihu.com/question/2083117744707352472",
-      "snippet": "Sep 15, 2026 · 英伟达，开始限制Claude使用了 Anthropic 能给出那么详尽的报告，企业停止在敏感地方用 Anthropic 不是很正常么。 …"
-    }
-  ]
+  "sources": []
 }

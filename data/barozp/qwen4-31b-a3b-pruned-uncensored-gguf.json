@@ -5,7 +5,7 @@
   "author": "barozp",
   "url": "https://huggingface.co/barozp/Qwen4-31B-A3B-Pruned-Uncensored-GGUF",
   "created_at": "2026-12-06T17:28:58.000Z",
-  "updated_at": "2026-12-07T16:15:01.000Z",
+  "updated_at": "2026-12-08T13:00:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2163,
+  "downloads_30d": 2653,
   "trending_score": 0,
   "parameters": 30991996800,
   "parameters_human": "30.99B",

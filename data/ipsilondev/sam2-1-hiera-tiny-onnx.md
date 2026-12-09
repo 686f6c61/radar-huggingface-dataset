@@ -2,45 +2,50 @@
 
 ## Resumen
 
-El modelo `ipsilondev/sam2.1-hiera-tiny-ONNX` es una conversión a formato ONNX con precisión FP16 del modelo de segmentación de imágenes y vídeo **SAM 2.1 Hiera Tiny**, desarrollado originalmente por Meta. El autor de esta conversión es `ipsilondev` y la variante publicada se deriva del repositorio `onnx-community/sam2.1-hiera-tiny-ONNX`. El objetivo principal de esta versión es permitir la ejecución mediante **ONNX Runtime** en entornos móviles y de baja capacidad, manteniendo las capacidades de segmentación del modelo original.
+sam2.1-hiera-tiny-ONNX es una distribucion en formato ONNX del modelo Segment Anything 2.1 (SAM 2.1) en su variante Hiera Tiny, desarrollado originalmente por Meta Platforms y convertido a ONNX por la comunidad onnx-community. Esta version concreta, publicada por el usuario ipsilondev, empaqueta los dos grafos FP16 de esa conversion como ficheros ONNX autocontenidos, sin dependencias de datos externos, con el objetivo declarado de facilitar la inferencia en movil mediante ONNX Runtime.
 
-SAM 2.1 es una evolución del modelo Segment Anything 2, diseñado para segmentar objetos a partir de indicaciones (puntos, cajas o máscaras) en imágenes y vídeos. La variante "Hiera Tiny" corresponde a una arquitectura ligera dentro de la familia, especialmente adecuada para aplicaciones con recursos limitados. Esta conversión ONNX FP16 facilita su integración en aplicaciones móviles y sistemas embebidos, aunque la información disponible en la ficha no detalla los datos técnicos completos del modelo.
+No se trata de un modelo de lenguaje, sino de un modelo de segmentacion de imagenes y video guiado por prompts (puntos y cajas). El flujo tipico es: el codificador de imagen procesa cada foto una sola vez y genera embeddings multiescala; despues, el codificador de prompt y el decodificador de mascaras se ejecutan una vez por cada interaccion del usuario (cada toque o caja dibujada), devolviendo tres mascaras candidatas con puntuaciones IoU.
+
+Su relevancia actual radica en que permite integrar segmentacion de alta calidad en aplicaciones moviles y entornos con recursos limitados sin reentrenar ni exportar el modelo desde PyTorch: los pesos son identicos a los de la conversion upstream, la licencia es Apache-2.0 y el tamano del repositorio es de solo 0,2 GB. La arquitectura subyacente es Hiera (un transformer jerarquico) con los componentes de prompt encoder y mask decoder propios de SAM 2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Segment Anything 2.1 (SAM2) con backbone Hiera-Tiny |
-| Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no aplicable (modelo de vision) |
-| Tipos de cuantizacion | FP16 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | ONNX |
-
-Ademas, el repositorio de Hugging Face indica un tamaño de 0,2 GB.
+| Arquitectura | Hiera (transformer jerarquico) con prompt encoder y mask decoder de SAM 2.1 |
+| Parametros totales | no disponible (variante "tiny" de SAM 2.1; el repositorio pesa 0,2 GB en FP16) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen fija de 1024x1024) |
+| Tipos de cuantizacion | FP16 (grafos ONNX); no se documentan otras variantes en este repositorio |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (opset 18), dos grafos autocontenidos sin `onnx_data` externo |
 
 ## Arquitectura y entrenamiento
 
-El modelo corresponde a la arquitectura **SAM 2.1**, que combina un backbone jerárquico **Hiera Tiny** con un mecanismo de prompts para segmentar objetos en imágenes y vídeos. SAM 2.1 introduce mejoras respecto a SAM 2 en el seguimiento de objetos en vídeo y en la precisión de la segmentación. Los datos de entrenamiento y el proceso específico de la conversión a ONNX FP16 no se detallan en la información proporcionada; no se indica si se aplicó RLHF, DPO u otra técnica de alineación, ya que se trata de un modelo de visión sin componente de lenguaje. La innovación destacable de esta publicacion es la optimización a **ONNX FP16**, que reduce el peso de los archivos y permite su ejecución en dispositivos móviles mediante ONNX Runtime.
+El modelo sigue la arquitectura de SAM 2.1: un codificador de imagen basado en Hiera que extrae embeddings jerarquicos a tres escalas (32x256x256, 64x128x128 y 256x64x64), y un modulo conjunto de prompt encoder y mask decoder que recibe puntos y cajas en el marco de 1024x1024 y produce mascaras candidatas. En esta distribucion los grafos estan exportados a ONNX en precision FP16, con entradas `pixel_values` en float32 de forma [batch, 3, 1024, 1024] y salidas de embeddings en float32. El decodificador devuelve `pred_masks` con logits de forma [1, 1, 3, 256, 256], `iou_scores` [1, 1, 3] y `object_score_logits`.
+
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes, ni sobre procesos de RLHF o ajuste fino en la informacion proporcionada; esos detalles corresponden a la model card original de Meta, no incluida aqui. La innovacion tecnica de esta publicacion es de empaquetado: los dos grafos FP16 se ofrecen como ficheros ONNX individuales y autocontenidos, lo que simplifica el despliegue en ONNX Runtime movil y elimina la necesidad de gestionar ficheros de datos externos. Los pesos son identicos a los de la conversion upstream, sin modificacion.
 
 ## Capacidades
 
-- Segmentacion de objetos en imágenes a partir de prompts (puntos, cajas o máscaras).
-- Segmentacion y seguimiento de objetos en vídeo, característica propia de SAM 2.1.
-- Ejecucion en formato ONNX con precisión FP16, optimizada para inferencia en dispositivos móviles.
-- Compatibilidad con frameworks que soporten ONNX Runtime, como aplicaciones Android/iOS, entornos web y sistemas embebidos.
-- No incluye capacidades de generación de texto, tool calling, agentes ni razonamiento de lenguaje.
+- Segmentacion de imagenes guiada por prompts: puntos (foreground/background) y cajas delimitadoras.
+- Generacion de multiples mascaras candidatas por prompt (tres por defecto) con puntuacion IoU estimada y logit de objeto.
+- Segmentacion jerarquica multiescala gracias a los tres niveles de embeddings del codificador de imagen.
+- Reutilizacion del embedding de imagen: el codificador se ejecuta una vez por foto y el decodificador por cada interaccion, lo que habilita flujos interactivos.
+- Inferencia en movil y entornos ligeros mediante ONNX Runtime con grafos FP16.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un modelo de vision.
+- Capacidades multilingues: no aplica.
 
 ## Casos de uso
 
-- Edicion de fotografias en aplicaciones móviles: el modelo permite al usuario tocar un objeto en la pantalla y obtener una segmentación precisa en tiempo real, gracias a la baja carga computacional de la variante Hiera Tiny y al formato ONNX FP16.
-- Realidad aumentada: se puede integrar para detectar y segmentar objetos del entorno en dispositivos móviles, lo que facilita su uso en aplicaciones de visualización interactiva, con latencia reducida al ejecutarse localmente.
-- Agricultura de precision: mediante imágenes capturadas con drones o smartphones, el modelo puede segmentar plantas, hojas o zonas de cultivo, permitiendo análisis automatizado en el propio dispositivo, sin necesidad de enviar los datos a servidores externos.
-- Inspeccion visual en entornos industriales: el modelo puede utilizarse para segmentar defectos o piezas en imágenes tomadas con cámaras móviles o embebidas, lo que agiliza el control de calidad en fábricas con recursos de hardware limitados.
-- Analisis de comportamiento en vídeo: gracias a las capacidades de seguimiento de SAM 2.1, puede aplicarse para segmentar y rastrear sujetos en vídeos grabados con dispositivos móviles, por ejemplo, en estudios de interacción o en control de acceso.
-- Segmentacion de imagenes medicas en entornos de baja capacidad: el modelo puede ejecutarse en dispositivos clínicos portátiles para segmentar estructuras en imágenes de ecografía o radiografía, siempre que se cuente con las licencias pertinentes, lo que resulta especialmente útil en zonas con conectividad limitada.
+- Edicion fotografica en aplicaciones moviles: el usuario toca un objeto y el modelo devuelve la mascara para recortarlo o aplicar efectos; el codificador se ejecuta una vez por foto y el decodificador en cada toque, con latencia baja en dispositivo.
+- Herramientas de borrado de objetos: seleccion con puntos o cajas para eliminar elementos no deseados de una imagen y rellenar el hueco con tecnicas de inpainting.
+- Anotacion semiautomatica de datasets: preetiquetado de mascaras para tareas de vision por computador, con revision humana posterior; reduce el coste de etiquetado manual en pipelines de datos.
+- Segmentacion interactiva en navegador o escritorio: integracion via ONNX Runtime Web o runtime nativo para herramientas de diseno grafico que necesitan seleccion precisa sin backend.
+- Procesamiento por lotes en servidores modestos: al ser un modelo tiny en FP16, puede ejecutarse en CPU o GPU de gama baja para segmentar grandes volumenes de imagenes con cajas predefinidas.
+- Funciones de realidad aumentada: separacion de primer plano y fondo en tiempo real para filtros o composicion de video, aprovechando la reutilizacion de embeddings entre fotogramas.
+- Aplicaciones de accesibilidad: seleccion asistida de regiones de una imagen mediante pocos toques, con mascaras candidatas alternativas cuando la primera no es correcta.
 
 ## Benchmarks y rendimiento
 
@@ -48,26 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio tiene un tamaño de 0,2 GB, por lo que los pesos FP16 son ligeros y compatibles con la memoria de dispositivos móviles de gama media.
-- VRAM estimada para inferencia: no disponible; no obstante, al tratarse de un formato ONNX con pesos pequeños, se estima que puede ejecutarse en la GPU integrada de muchos smartphones o incluso en CPU.
-- GPU recomendadas: no disponible.
-- Es apto para dispositivos móviles y hardware embebido gracias al formato ONNX sin arquitectura completa.
-- Opciones de despliegue: ONNX Runtime en aplicaciones móviles (Android/iOS), entornos web (WebAssembly) y sistemas embebidos; tambien es compatible con herramientas como vLLM o llama.cpp, aunque no es lo habitual para este tipo de modelo y no se ha verificado su soporte en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma oficial; el repositorio completo ocupa 0,2 GB y los grafos suman aproximadamente 78 MB, por lo que la huella de pesos es muy reducida. La memoria de activaciones depende del tamano de lote y de la resolucion de entrada fija de 1024x1024.
+- GPU recomendadas: cualquier GPU con soporte de ONNX Runtime (CUDA o TensorRT); para movil, GPU integradas o NPU con backend ONNX Runtime Mobile.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna e incluso CPU, dado el tamano de los grafos FP16.
+- Opciones de despliegue: ONNX Runtime (nativo, movil y web), con posibilidad de ejecucion en CPU o GPU; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; dependen del hardware y del numero de prompts por imagen.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para realizar una comparativa con modelos similares. La unica referencia encontrada es el repositorio de origen `onnx-community/sam2.1-hiera-tiny-ONNX`, del que deriva esta publicacion, pero no se aportan datos de rendimiento ni especificaciones adicionales en la informacion disponible.
+| Modelo | Parametros | Contexto/entrada | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| ipsilondev/sam2.1-hiera-tiny-ONNX | variante tiny (no disponible en detalle) | imagen 1024x1024 | ONNX FP16 | Apache-2.0 | Esta ficha; grafos autocontenidos para movil |
+| onnx-community/sam2.1-hiera-tiny-ONNX | variante tiny | imagen 1024x1024 | ONNX | Apache-2.0 | Conversion upstream; puede requerir ficheros de datos externos |
+| facebook/sam2.1-hiera-tiny | variante tiny | imagen 1024x1024 | PyTorch | Apache-2.0 | Modelo original de Meta; requiere exportacion para movil |
+| Variantes mayores de SAM 2.1 (large, etc.) | mayores que tiny | imagen 1024x1024 | PyTorch/ONNX | Apache-2.0 | Mayor precision a costa de mas memoria y latencia; datos concretos no disponibles |
 
 ## Limitaciones y advertencias
 
-- La licencia del modelo no se especifica en la ficha de Hugging Face, por lo que su uso en producción o con fines comerciales requiere verificar los términos legales del modelo original de Meta y de la conversión.
-- Los datos de entrenamiento y la meta información detallada del modelo no se proporcionan, lo que limita la auditoría de sesgos y la evaluación de su comportamiento en escenarios concretos.
-- No se disponen de evaluaciones de rendimiento mediante benchmarks publicos, por lo que la precisión en tareas especificas debe validarse en cada caso de uso.
-- Al ser un modelo de segmentacion, no gestiona texto ni lenguaje, lo que excluye su uso en tareas de comprension o generacion de contenido textual.
-- La ausencia de informacion sobre cuantizaciones alternativas (INT8, etc.) impide conocer el comportamiento frente a exigencias de memoria muy restrictivas.
+- Modelo exclusivamente de vision: no genera texto ni admite prompts en lenguaje natural; solo puntos y cajas.
+- La entrada esta fijada a 1024x1024 con redimensionado estirado (sin padding), lo que puede distorsionar imagenes con relaciones de aspecto muy distintas.
+- El postprocesado (sigmoide, reescalado, refinamiento de bordes) corre a cargo de la aplicacion; el modelo solo devuelve logits.
+- Riesgo de mascaras imprecisas en objetos muy pequenos, oclusiones severas o bordes ambiguos; se recomienda validar con las tres mascaras candidatas y sus puntuaciones IoU.
+- No se documentan sesgos especificos en la informacion disponible, pero al ser un modelo entrenado por Meta sobre datasets no descritos aqui, pueden existir sesgos de representacion en la segmentacion.
+- Licencia Apache-2.0 permite uso comercial, pero deben conservarse los avisos de copyright upstream (Meta y onnx-community) al redistribuir.
+- Los pesos son identicos a la conversion upstream; cualquier problema de precision en FP16 respecto a FP32 no se documenta en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: [ipsilondev/sam2.1-hiera-tiny-ONNX](https://huggingface.co/ipsilondev/sam2.1-hiera-tiny-ONNX)
-- Repositorio de origen: [onnx-community/sam2.1-hiera-tiny-ONNX](https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX)
+- Repositorio Hugging Face: https://huggingface.co/ipsilondev/sam2.1-hiera-tiny-ONNX
+- Modelo base (conversion ONNX): https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX
+- Modelo original de Meta: https://huggingface.co/facebook/sam2.1-hiera-tiny

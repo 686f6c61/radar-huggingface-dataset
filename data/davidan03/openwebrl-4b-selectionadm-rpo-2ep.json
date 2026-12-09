@@ -5,7 +5,7 @@
   "author": "davidan03",
   "url": "https://huggingface.co/davidan03/openwebrl-4b-selectionadm-rpo-2ep",
   "created_at": "2026-11-09T19:27:34.000Z",
-  "updated_at": "2026-12-08T00:04:04.000Z",
+  "updated_at": "2026-12-08T07:48:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "davidan03/Web-4B-ADM-RPO",
+  "renamed_at": "2026-12-09T06:57:53.807Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,0 +1,268 @@
+{
+  "schema": 2,
+  "id": "muhib-karim/shobdo",
+  "slug": "muhib-karim-shobdo",
+  "author": "muhib-karim",
+  "url": "https://huggingface.co/muhib-karim/shobdo",
+  "created_at": "2026-12-09T09:34:49.000Z",
+  "updated_at": "2026-12-09T09:35:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "onnx",
+  "languages": [
+    "bn",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "shobdo-multimodal-onnx",
+    "bangla",
+    "bengali",
+    "int8",
+    "edge-ai",
+    "wasm",
+    "tts",
+    "asr",
+    "ocr",
+    "clean-room",
+    "text-to-speech",
+    "automatic-speech-recognition",
+    "text2text-generation",
+    "onnxruntime",
+    "audio-to-audio",
+    "bn",
+    "en",
+    "dataset:SPRINGLab/IndicTTS_Bengali",
+    "dataset:SUST-CSE-Speech/SUBAK.KO",
+    "dataset:psdn-ai/bangla-10k",
+    "dataset:bengaliAI/Ben-10",
+    "dataset:ai4bharat/Rasa",
+    "dataset:ai4bharat/indicvoices_r",
+    "dataset:ai4bharat/Shrutilipi",
+    "dataset:ai4bharat/Kathbath",
+    "dataset:ARTPARK-IISc/Vaani",
+    "dataset:google/fleurs",
+    "dataset:blabble-io/libritts_r",
+    "dataset:aplycaebous/BanglaTLit",
+    "dataset:zmsali/bangla-dialect-normalization",
+    "dataset:ai4bharat/Aksharantar",
+    "dataset:aplycaebous/BnSentMix",
+    "dataset:nahid-hub/BanglaGEC",
+    "dataset:mehedihasanbijoy/BanglaPRCorpus",
+    "dataset:ai4bharat/sangraha",
+    "dataset:ai4bharat/IndicCorpV2",
+    "dataset:HPLT/HPLT2.0_cleaned",
+    "dataset:shaoncsecu/BN-HTRd_Splitted",
+    "dataset:rifathridoy/bengali-ocr-synthetic",
+    "dataset:Reza2kn/bangla-ocr-double-benchmark",
+    "base_model:google/flan-t5-small",
+    "base_model:quantized:google/flan-t5-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 140241271,
+  "storage_human": "140 MB",
+  "context_length": null,
+  "base_model": "n4ze3m/tiny-voca, google/flan-t5-small",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Bangla Multi-Locale TTS (Voice v2.0 Safe-INT8)",
+      "dataset": "IndicTTS_Bengali + SUBAK.KO Held-Out Test",
+      "metric": "Voice v2.0 Pro-A Safe-INT8 BanglaASR PER (%)",
+      "value": 5
+    },
+    {
+      "task": "Bangla Multi-Locale TTS (Voice v2.0 Safe-INT8)",
+      "dataset": "IndicTTS_Bengali + SUBAK.KO Held-Out Test",
+      "metric": "Voice v2.0 Lite Safe-INT8 BanglaASR PER (%)",
+      "value": 6.02
+    },
+    {
+      "task": "Bangla Multi-Locale TTS (Voice v2.0 Safe-INT8)",
+      "dataset": "IndicTTS_Bengali + SUBAK.KO Held-Out Test",
+      "metric": "Human Studio Reference BanglaASR PER (%)",
+      "value": 10.54
+    },
+    {
+      "task": "Bangla Multi-Locale TTS (Voice v2.0 Safe-INT8)",
+      "dataset": "IndicTTS_Bengali + SUBAK.KO Held-Out Test",
+      "metric": "Voice v2.0 Pro-A Matched-80 Safe-INT8 PER (%)",
+      "value": 22.91
+    },
+    {
+      "task": "Bangla Multi-Locale TTS (Voice v2.0 Safe-INT8)",
+      "dataset": "IndicTTS_Bengali + SUBAK.KO Held-Out Test",
+      "metric": "Voice v2.0 Lite Matched-80 Safe-INT8 PER (%)",
+      "value": 23.03
+    },
+    {
+      "task": "Bangla Multi-Locale TTS (Voice v2.0 Safe-INT8)",
+      "dataset": "IndicTTS_Bengali + SUBAK.KO Held-Out Test",
+      "metric": "Voice v2.0 Pro-A INT8 minus FP32 PER Drift (pp)",
+      "value": 0.03
+    },
+    {
+      "task": "Bangla Multi-Locale TTS (Voice v2.0 Safe-INT8)",
+      "dataset": "IndicTTS_Bengali + SUBAK.KO Held-Out Test",
+      "metric": "Voice v2.0 Lite CPU 1T Real-Time Factor",
+      "value": 43.7
+    },
+    {
+      "task": "Bangla Multi-Locale TTS (Voice v2.0 Safe-INT8)",
+      "dataset": "IndicTTS_Bengali + SUBAK.KO Held-Out Test",
+      "metric": "Voice v2.0 Pro-A CPU 1T Real-Time Factor",
+      "value": 29.7
+    },
+    {
+      "task": "Bangla 10-Mode Transliteration, Dialect & Repair (Sense v2.0 Pure-INT8)",
+      "dataset": "Vashantor 5-Region Dialect, BanglaTLit, BnSentMix & BanglaPR",
+      "metric": "Vashantor 5-Region ID Accuracy (%)",
+      "value": 86
+    },
+    {
+      "task": "Bangla 10-Mode Transliteration, Dialect & Repair (Sense v2.0 Pure-INT8)",
+      "dataset": "Vashantor 5-Region Dialect, BanglaTLit, BnSentMix & BanglaPR",
+      "metric": "Vashantor Dialect Normalization CER (%)",
+      "value": 18.17
+    },
+    {
+      "task": "Bangla 10-Mode Transliteration, Dialect & Repair (Sense v2.0 Pure-INT8)",
+      "dataset": "Vashantor 5-Region Dialect, BanglaTLit, BnSentMix & BanglaPR",
+      "metric": "BanglaTLit Transliteration CER (%)",
+      "value": 16.41
+    },
+    {
+      "task": "Bangla 10-Mode Transliteration, Dialect & Repair (Sense v2.0 Pure-INT8)",
+      "dataset": "Vashantor 5-Region Dialect, BanglaTLit, BnSentMix & BanglaPR",
+      "metric": "Code-Mix (<mix>) CER (%)",
+      "value": 17.09
+    },
+    {
+      "task": "Bangla 10-Mode Transliteration, Dialect & Repair (Sense v2.0 Pure-INT8)",
+      "dataset": "Vashantor 5-Region Dialect, BanglaTLit, BnSentMix & BanglaPR",
+      "metric": "ASR Error Repair (<fix>) CER (%)",
+      "value": 5.52
+    },
+    {
+      "task": "Bangla 10-Mode Transliteration, Dialect & Repair (Sense v2.0 Pure-INT8)",
+      "dataset": "Vashantor 5-Region Dialect, BanglaTLit, BnSentMix & BanglaPR",
+      "metric": "Punctuation Restoration (<punct>) CER (%)",
+      "value": 2.32
+    },
+    {
+      "task": "Bangla 10-Mode Transliteration, Dialect & Repair (Sense v2.0 Pure-INT8)",
+      "dataset": "Vashantor 5-Region Dialect, BanglaTLit, BnSentMix & BanglaPR",
+      "metric": "CPU 1T Decode Throughput (tok/s)",
+      "value": 90.2
+    },
+    {
+      "task": "Streaming Bangla ASR (Ear FC22 v1.4 EXP-EAR-008)",
+      "dataset": "SUBAK.KO (bn-BD), IndicTTS (bn-IN) & FLEURS-bn (320ms Streaming INT8)",
+      "metric": "SUBAK.KO (bn-BD) Streaming Beam-8 CER (%)",
+      "value": 7.71
+    },
+    {
+      "task": "Streaming Bangla ASR (Ear FC22 v1.4 EXP-EAR-008)",
+      "dataset": "SUBAK.KO (bn-BD), IndicTTS (bn-IN) & FLEURS-bn (320ms Streaming INT8)",
+      "metric": "SUBAK.KO (bn-BD) Streaming Beam-8 WER (%)",
+      "value": 20.83
+    },
+    {
+      "task": "Streaming Bangla ASR (Ear FC22 v1.4 EXP-EAR-008)",
+      "dataset": "SUBAK.KO (bn-BD), IndicTTS (bn-IN) & FLEURS-bn (320ms Streaming INT8)",
+      "metric": "IndicTTS (bn-IN) Streaming Beam-8 CER (%)",
+      "value": 7.76
+    },
+    {
+      "task": "Streaming Bangla ASR (Ear FC22 v1.4 EXP-EAR-008)",
+      "dataset": "SUBAK.KO (bn-BD), IndicTTS (bn-IN) & FLEURS-bn (320ms Streaming INT8)",
+      "metric": "FLEURS-bn Zero-Shot Streaming Beam-8 CER (%)",
+      "value": 30.18
+    },
+    {
+      "task": "Streaming Bangla ASR (Ear FC22 v1.4 EXP-EAR-008)",
+      "dataset": "SUBAK.KO (bn-BD), IndicTTS (bn-IN) & FLEURS-bn (320ms Streaming INT8)",
+      "metric": "CPU 1T 320ms Chunk Latency (ms)",
+      "value": 8.66
+    },
+    {
+      "task": "Streaming Bangla ASR (Ear FC22 v1.4 EXP-EAR-008)",
+      "dataset": "SUBAK.KO (bn-BD), IndicTTS (bn-IN) & FLEURS-bn (320ms Streaming INT8)",
+      "metric": "CPU 1T Real-Time Factor",
+      "value": 0.0274
+    },
+    {
+      "task": "Bangla Document & Wild-Camera OCR (Read v2.2 EXP-READ-005)",
+      "dataset": "UI, Multi-Font Printed, Synthetic, Wild Camera & BN-HTRd Handwritten",
+      "metric": "UI Screenshots INT8 CER (%)",
+      "value": 1.57
+    },
+    {
+      "task": "Bangla Document & Wild-Camera OCR (Read v2.2 EXP-READ-005)",
+      "dataset": "UI, Multi-Font Printed, Synthetic, Wild Camera & BN-HTRd Handwritten",
+      "metric": "Printed Multi-Font INT8 CER (%)",
+      "value": 1.87
+    },
+    {
+      "task": "Bangla Document & Wild-Camera OCR (Read v2.2 EXP-READ-005)",
+      "dataset": "UI, Multi-Font Printed, Synthetic, Wild Camera & BN-HTRd Handwritten",
+      "metric": "Synthetic Bangla OCR INT8 CER (%)",
+      "value": 3.47
+    },
+    {
+      "task": "Bangla Document & Wild-Camera OCR (Read v2.2 EXP-READ-005)",
+      "dataset": "UI, Multi-Font Printed, Synthetic, Wild Camera & BN-HTRd Handwritten",
+      "metric": "Wild Camera Printed INT8 CER (%)",
+      "value": 3.96
+    },
+    {
+      "task": "Bangla Document & Wild-Camera OCR (Read v2.2 EXP-READ-005)",
+      "dataset": "UI, Multi-Font Printed, Synthetic, Wild Camera & BN-HTRd Handwritten",
+      "metric": "BN-HTRd Real Handwritten INT8 CER (%)",
+      "value": 16.02
+    },
+    {
+      "task": "Bangla Document & Wild-Camera OCR (Read v2.2 EXP-READ-005)",
+      "dataset": "UI, Multi-Font Printed, Synthetic, Wild Camera & BN-HTRd Handwritten",
+      "metric": "CPU 1T 10-Line Page Latency (ms)",
+      "value": 131.1
+    },
+    {
+      "task": "Cross-Modal Quantization & Adversarial Red-Team Audit",
+      "dataset": "Shobdo v1.0.0 10-Task Matched Quantization & 10-Category Red-Team Suite",
+      "metric": "Matched 10-Task INT8 vs FP32 Permutation p-value",
+      "value": 0.476562
+    },
+    {
+      "task": "Cross-Modal Quantization & Adversarial Red-Team Audit",
+      "dataset": "Shobdo v1.0.0 10-Task Matched Quantization & 10-Category Red-Team Suite",
+      "metric": "Matched 10-Task Mean INT8 minus FP32 Drift (pp)",
+      "value": 0.031
+    },
+    {
+      "task": "Cross-Modal Quantization & Adversarial Red-Team Audit",
+      "dataset": "Shobdo v1.0.0 10-Task Matched Quantization & 10-Category Red-Team Suite",
+      "metric": "Live ONNX Red-Team Pass Rate (%)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

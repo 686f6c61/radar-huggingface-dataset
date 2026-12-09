@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "CladeTeam/Ouroboros-770M",
+  "slug": "cladeteam-ouroboros-770m",
+  "author": "CladeTeam",
+  "url": "https://huggingface.co/CladeTeam/Ouroboros-770M",
+  "created_at": "2026-12-09T11:21:11.000Z",
+  "updated_at": "2026-12-09T11:25:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "biology",
+    "protein",
+    "text-to-protein",
+    "protein-to-text",
+    "t5",
+    "ouroboros",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 973248000,
+  "parameters_human": "973.2M",
+  "storage_bytes": 3893083200,
+  "storage_human": "3.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

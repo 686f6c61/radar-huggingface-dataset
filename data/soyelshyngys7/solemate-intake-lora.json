@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "soyelshyngys7/solemate-intake-lora",
+  "slug": "soyelshyngys7-solemate-intake-lora",
+  "author": "soyelshyngys7",
+  "url": "https://huggingface.co/soyelshyngys7/solemate-intake-lora",
+  "created_at": "2026-12-09T08:55:33.000Z",
+  "updated_at": "2026-12-09T09:03:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "mlx",
+    "lora",
+    "apple-silicon",
+    "structured-output",
+    "recommendation",
+    "en",
+    "ru",
+    "base_model:mlx-community/Qwen3.5-9B-4bit",
+    "base_model:adapter:mlx-community/Qwen3.5-9B-4bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 40132916,
+  "storage_human": "40 MB",
+  "context_length": null,
+  "base_model": "mlx-community/Qwen3.5-9B-4bit",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}
